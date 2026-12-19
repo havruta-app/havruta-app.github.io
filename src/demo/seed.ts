@@ -19,6 +19,7 @@ export const DEMO_COURSES = [
   { n: 2, code: "00440131", he: "אותות ומערכות", en: "Signals and Systems", icon: "📡" },
   { n: 3, code: "01040022", he: 'חדו"א 2מ׳', en: "Calculus 2M", icon: "📐" },
   { n: 4, code: "01140071", he: "פיזיקה 1", en: "Physics 1", icon: "🧲" },
+  { n: 5, code: "02340114", he: "מבוא למדעי המחשב מ׳", en: "Intro to Computer Science M", icon: "🖥️", staff: true },
 ];
 
 /** Opens the demo vault (creating it and the data the first time). Called before the first render. */
@@ -37,7 +38,7 @@ async function seed(lang: "he" | "en") {
 
   const courses: Course[] = DEMO_COURSES.map((c) => ({
     id: `${ACC}:${c.n}`, accountId: ACC, moodleId: c.n, shortname: `${c.code}.200`, fullname: he ? c.he : c.en,
-    courseHash: `demo-${c.code}-2026a`, courseKey: `demo-${c.code}`, courseCode: c.code, role: "student", semester: "2026a", lastSync: Date.now(),
+    courseHash: `demo-${c.code}-2026a`, courseKey: `demo-${c.code}`, courseCode: c.code, role: "staff" in c && c.staff ? "staff" : "student", ...("staff" in c && c.staff ? { roleNames: [he ? "מתרגל/ת" : "Teaching assistant"] } : {}), semester: "2026a", lastSync: Date.now(),
   }));
   await db.courses.bulkPut(courses);
   const cid = (n: number) => `${ACC}:${n}`;
@@ -54,6 +55,20 @@ async function seed(lang: "he" | "en") {
       ...(w === 1 ? [{ id: c.n * 100 + 99, name: he ? "הקלטות ההרצאות (Panopto)" : "Lecture recordings (Panopto)", modname: "lti", url: `https://sandbox.moodledemo.net/mod/lti/view.php?id=${c.n * 100 + 99}` }] : []),
     ],
   }))));
+  // Past exams, as courses often keep them: a folder of exams and solutions with years and exam dates in the names.
+  const examFiles = (n: number, names: string[]) => names.map((filename, k) => ({ filename, fileurl: `https://sandbox.moodledemo.net/pluginfile.php/${n}/exams/${k}/${encodeURIComponent(filename)}` }));
+  await db.sections.bulkPut([
+    { id: `${cid(1)}:90`, courseId: cid(1), name: he ? "מבחני עבר" : "Past exams", summary: "", modules: [
+      { id: 190, name: he ? "מבחנים ופתרונות" : "Exams and solutions", modname: "folder", files: examFiles(1, [
+        'מבחן_מבני_נתונים_תשפ"ה_מועד_א.pdf', 'פתרון_מבחן_תשפ"ה_מועד_א.pdf', 'מבחן_מבני_נתונים_תשפ"ה_מועד_ב.pdf',
+        "DS1_exam_202301_moed_A.pdf", "DS1_exam_202301_moed_A_solution.pdf", "DS1_exam_202301_moed_B.pdf", "DS1_exam_202302_moed_A_with_solutions.pdf",
+        'בוחן_אמצע_תשפ"ד.pdf', 'פתרון_בוחן_אמצע_תשפ"ד.pdf']) },
+    ] },
+    { id: `${cid(3)}:90`, courseId: cid(3), name: he ? "בחינות קודמות" : "Previous exams", summary: "", modules: [
+      { id: 390, name: he ? "בחינות 2022–2024" : "Exams 2022–2024", modname: "folder", files: examFiles(3, [
+        "calc2_final_2024_moed_a.pdf", "calc2_final_2024_moed_a_sol.pdf", "calc2_final_2023_moed_b.pdf", "calc2_final_2022_moed_a.pdf", "calc2_final_2022_moed_a_solution.pdf"]) },
+    ] },
+  ]);
 
   const a = (n: number, id: number, name: string, inDays: number, status?: string): Assignment =>
     ({ id: `${cid(n)}:${id}`, courseId: cid(n), assignId: id, cmid: id + 1000, name, intro: "", duedate: t + Math.round(inDays * DAY), submissionStatus: status });

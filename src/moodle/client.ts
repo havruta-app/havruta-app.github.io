@@ -200,9 +200,13 @@ export class MoodleClient {
     return this.call<{ courses: { id: number; options: { name: string; available: boolean }[] }[] }>("core_course_get_user_administration_options", { courseids });
   }
 
-  /** Append the token so the browser can download pluginfile.php resources. */
+  /** Append the token so the browser can download pluginfile.php resources. Only ever for this Moodle
+   * site's own file links: a link to any other site opens as it is, so the token never leaves Moodle. */
   fileUrl(fileurl: string) {
     const u = new URL(fileurl);
+    let site: URL | undefined;
+    try { site = new URL(this.o.siteUrl); } catch { /* bad site address: never add the token */ }
+    if (!site || u.origin !== site.origin || !/\/(webservice\/)?pluginfile\.php\//.test(u.pathname)) return u.toString();
     u.searchParams.set("token", this.o.token);
     return u.toString();
   }

@@ -28,6 +28,7 @@ import { go } from "../components/hooks";
 const NotesTab = lazy(() => import("./NotesTab").then((m) => ({ default: m.NotesTab })));
 const StaffTools = lazy(() => import("../components/StaffTools").then((m) => ({ default: m.StaffTools })));
 const Announcements = lazy(() => import("../components/Announcements"));
+const PastExams = lazy(() => import("../components/PastExams"));
 const CourseSidePanel = lazy(() => import("../components/CourseSidePanel"));
 const StudyTab = lazy(() => import("../components/Study").then((m) => ({ default: m.StudyTab })));
 
@@ -43,6 +44,12 @@ export function CoursePage({ courseId }: { courseId: string }) {
   const [openMsg, setOpenMsg] = useState<string | null>(null);
   const initialTab = (params.get("tab") as Tab) || (courseId.startsWith("local:") ? "notes" : "materials");
   const [tab, setTab] = useState<Tab>(initialTab);
+  // A link to another tab of the same course (help assistant, tour, dashboard) switches tabs in place.
+  useEffect(() => {
+    const h = () => { const t2 = new URLSearchParams(location.hash.split("?")[1]).get("tab") as Tab | null; if (t2) setTab(t2); };
+    window.addEventListener("hashchange", h);
+    return () => window.removeEventListener("hashchange", h);
+  }, []);
   const course = useLiveQuery(() => db.courses.get(courseId), [courseId]);
   const sections = useLiveQuery(() => db.sections.where("courseId").equals(courseId).toArray(), [courseId]);
   const unreadForums = useLiveQuery(() => db.discussions.where("courseId").equals(courseId).filter((d) => !d.read).count(), [courseId]) ?? 0;
@@ -160,6 +167,7 @@ export function CoursePage({ courseId }: { courseId: string }) {
       {tab === "feed" && <CourseGroups course={course} />}
       {tab === "feed" && isStaff && account && <StaffKeyCard courseId={course.id} courseHash={course.courseHash} moodleUserId={account.userId} siteUrl={account.siteUrl} />}
       {tab === "feed" && <Feed courseHash={course.courseHash} courseKey={course.courseKey} context={`${course.fullname} ${course.shortname}`} staffName={staffName} />}
+      {tab === "exams" && !isLocalCourse(course) && <Suspense fallback={null}><PastExams courseId={course.id} /></Suspense>}
       {tab === "exams" && <CourseCode courseId={course.id} code={course.courseCode} />}
       {tab === "exams" && <Feed key="exams" exams courseHash={course.courseHash} courseKey={course.courseKey} context={`${course.fullname} ${course.shortname}`} staffName={staffName} showAds={false} />}
       {tab === "notes" && <Suspense fallback={<MaterialsSkeleton />}><NotesTab courseId={courseId} courseName={courseName(course)} open={params.get("note") ?? undefined} /></Suspense>}

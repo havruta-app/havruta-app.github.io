@@ -2624,5 +2624,44 @@
       "app": "The app",
       "staff": "Teaching staff"
     }
+  },
+  "pexams": {
+    "title": "Past exams from the course files",
+    "found": "Found {{exams}} past exams and {{sols}} solutions",
+    "none": "No exams found in the course files. If there are some, try \"Rescan\".",
+    "rescan": "Rescan Moodle",
+    "filter": {
+      "all": "All",
+      "paired": "With solution",
+      "missing": "No solution"
+    },
+    "search": "Search by file name…",
+    "pinned": "Pinned",
+    "noYear": "Year unknown",
+    "noMatch": "Nothing matches this filter.",
+    "exam": "Exam",
+    "examWithSol": "Exam + solution",
+    "solution": "Solution",
+    "noSolution": "No solution",
+    "pin": "Pin",
+    "notExam": "Not an exam",
+    "hidden": "Removed from the list",
+    "showHidden": "Removed ({{count}})",
+    "hideHidden": "Hide the list",
+    "restore": "Restore",
+    "note": "The list is built on your device from the Moodle files, by file and folder names. Files open through Moodle.",
+    "moed": {
+      "a": "Moed A",
+      "b": "Moed B",
+      "c": "Moed C",
+      "special": "Special date",
+      "midterm": "Midterm",
+      "other": "Exam"
+    },
+    "sem": {
+      "a": "Winter",
+      "b": "Spring",
+      "summer": "Summer"
+    }
   }
 }

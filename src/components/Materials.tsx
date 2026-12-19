@@ -20,7 +20,7 @@ const stripHtml = (html: string) => new DOMParser().parseFromString(html || "", 
 type Mod = CourseSection["modules"][number];
 type File = NonNullable<Mod["files"]>[number];
 
-async function openFile(courseId: string, f: File) {
+export async function openFile(courseId: string, f: Pick<File, "fileurl">) {
   const course = await db.courses.get(courseId);
   const acc = course && (await db.accounts.get(course.accountId));
   if (acc) window.open((await clientFor(acc)).fileUrl(f.fileurl), "_blank", "noopener");
