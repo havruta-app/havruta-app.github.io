@@ -527,7 +527,18 @@
     "turnOk": "Server works: relay address in {{ms}} ms",
     "turnFail": "No relay address came back. Check the address, user and password (or the network blocks the server too).",
     "turnGuide": "No TURN server? Open a free personal account with a TURN provider (e.g. Metered or Cloudflare Calls) and copy the address (turns:…:443 works best on university networks), user and password here. They are kept only in your encrypted vault.",
-    "screenTaken": "{{name}} started presenting, so your screen share stopped. One presenter at a time."
+    "screenTaken": "{{name}} started presenting, so your screen share stopped. One presenter at a time.",
+    "float": "Float cameras",
+    "floatHint": "A small window with the cameras that stays open on other screens",
+    "dock": {
+      "label": "Study room, floating window",
+      "size": "Change size",
+      "popOut": "Pop out of the browser window",
+      "back": "Back to the room",
+      "pin": "Pin as the main camera",
+      "noVideo": "No cameras on",
+      "resize": "Drag to change width"
+    }
   },
   "remind": {
     "title": "⏰ {{name}}",

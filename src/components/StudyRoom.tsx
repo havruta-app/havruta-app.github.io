@@ -8,6 +8,7 @@ import { saveToCloud } from "../cloud";
 import { Alert, Button, Card, Input, Textarea, errMsg } from "./ui";
 import { toast } from "./fx";
 import { AiChat, type AiPreset } from "./AiChat";
+import { leaveActiveRoom, setActiveRoom, setFloating, useActiveRoom } from "../social/activeRoom";
 import { roomContext } from "./aiContext";
 
 const Whiteboard = lazy(() => import("./Whiteboard"));
@@ -15,7 +16,8 @@ const Whiteboard = lazy(() => import("./Whiteboard"));
 /** Card on the group page: who is in the live room now, and the way in. */
 export function StudyRoomCard({ group, staffName }: { group: Group; staffName?: string }) {
   const { t } = useTranslation();
-  const [room, setRoom] = useState<StudyRoom | null>(null);
+  const active = useActiveRoom();
+  const room = active?.groupId === group.id ? active.room : null;
   const [present, setPresent] = useState<string[]>([]);
   const [err, setErr] = useState("");
 
@@ -26,19 +28,19 @@ export function StudyRoomCard({ group, staffName }: { group: Group; staffName?: 
     return () => stop?.();
   }, [group, room]);
 
-  useEffect(() => () => { void room?.leave(); }, [room]);
-
   async function join() {
     setErr("");
     try {
+      // One room at a time: joining here leaves a room open in another group.
+      if (active) await leaveActiveRoom();
       const name = staffName || (await getKV<string>("settings.displayName", "")) || t("feed.anonymous");
       const r = new StudyRoom(await nostrTransport(group), name);
       await r.start();
-      setRoom(r);
+      setActiveRoom({ room: r, groupId: group.id, groupName: group.name });
     } catch (e) { setErr(errMsg(e)); }
   }
 
-  if (room) return <RoomView room={room} groupName={group.name} onLeave={async () => { await room.leave(); setRoom(null); }} />;
+  if (room) return <RoomView room={room} groupName={group.name} onLeave={() => void leaveActiveRoom()} />;
 
   return (
     <Card className="flex flex-wrap items-center gap-3">
@@ -102,7 +104,8 @@ function RoomView({ room, groupName, onLeave }: { room: StudyRoom; groupName: st
         {canShare && (room.videoKind === "screen"
           ? <Button variant="subtle" onClick={() => room.stopVideo()} aria-pressed>🖥️ {t("room.shareStop")}</Button>
           : <Button variant="subtle" onClick={() => void video("screen")}>🖥️ {t("room.share")}</Button>)}
-        <Button variant="subtle" className="ms-auto !border-red-200 !text-red-700 hover:!bg-red-50" onClick={onLeave}>🚪 {t("room.leave")}</Button>
+        <Button variant="subtle" className="ms-auto" onClick={() => setFloating(true)} title={t("room.floatHint")}>🪟 {t("room.float")}</Button>
+        <Button variant="subtle" className="!border-red-200 !text-red-700 hover:!bg-red-50" onClick={onLeave}>🚪 {t("room.leave")}</Button>
       </div>
       {voiceErr && <Alert tone="error">{voiceErr}</Alert>}
       {!room.listening && peers.length > 0 && <p className="text-xs text-slate-500">🔇 {t("room.notListening")}</p>}
@@ -152,7 +155,6 @@ function Participants({ room, peers }: { room: StudyRoom; peers: PeerView[] }) {
           <li key={p.id} className={`flex items-center gap-1 rounded-full py-1 ps-3 pe-1 ${room.mutedPeers.has(p.id) ? "bg-slate-200 text-slate-500" : "bg-slate-100"}`} title={t(`room.status.${p.status}`)}>
             <span className={`h-2 w-2 rounded-full ${dot(p.status)}`} /> {p.name}{p.stream?.getAudioTracks().length ? " 🔊" : ""}
             {p.status === "connected" && p.path && <span className="rounded bg-white px-1 text-[10px] text-slate-500" title={t(`room.path.${p.path}Hint`)}>{t(`room.path.${p.path}`)}</span>}
-            {p.stream && <RemoteAudio stream={p.stream} muted={!room.listening || room.mutedPeers.has(p.id)} />}
             {p.stream?.getAudioTracks().length ? (
               <button className="ms-1 rounded-full px-1.5 py-0.5 text-xs hover:bg-white" onClick={() => room.togglePeerMute(p.id)} aria-pressed={room.mutedPeers.has(p.id)}
                 aria-label={room.mutedPeers.has(p.id) ? t("room.unmutePeer", { name: p.name }) : t("room.mutePeer", { name: p.name })} title={room.mutedPeers.has(p.id) ? t("room.unmutePeer", { name: p.name }) : t("room.mutePeer", { name: p.name })}>
@@ -200,13 +202,6 @@ function VideoEl({ stream, mirror, contain }: { stream: MediaStream; mirror: boo
   useEffect(() => { if (ref.current && ref.current.srcObject !== stream) ref.current.srcObject = stream; }, [stream]);
   // Muted: sound plays through RemoteAudio, which follows the room's listen and mute choices.
   return <video ref={ref} autoPlay playsInline muted className={`h-full w-full ${contain ? "object-contain" : "object-cover"} ${mirror ? "-scale-x-100" : ""}`} />;
-}
-
-function RemoteAudio({ stream, muted }: { stream: MediaStream; muted: boolean }) {
-  const ref = useRef<HTMLAudioElement>(null);
-  useEffect(() => { if (ref.current && ref.current.srcObject !== stream) ref.current.srcObject = stream; }, [stream]);
-  useEffect(() => { if (ref.current) ref.current.muted = muted; }, [muted]);
-  return <audio ref={ref} autoPlay muted={muted} />;
 }
 
 function Timer({ room }: { room: StudyRoom }) {

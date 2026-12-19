@@ -47,6 +47,8 @@ import { startAnalytics } from "./analytics";
 import { Shortcuts } from "./components/Shortcuts";
 const CommandPalette = lazy(() => import("./components/CommandPalette"));
 const Tour = lazy(() => import("./tour/Tour"));
+const RoomDock = lazy(() => import("./components/RoomDock"));
+import { useActiveRoom } from "./social/activeRoom";
 import { tourDone } from "./tour/steps";
 const PairReceive = lazy(() => import("./components/Pairing").then((m) => ({ default: m.PairReceive })));
 import { Alert } from "./components/ui";
@@ -63,6 +65,7 @@ export default function App() {
   const queued = useLiveQuery(() => db.outbox.count(), []) ?? 0;
   useCoursePrefs(); // keeps course names of your own and hidden courses fresh across the app
   const route = useRoute();
+  const liveRoom = useActiveRoom();
   // A shared item waiting to be saved ("Save to my Havruta"): offered once the app is unlocked.
   const [importing, setImporting] = useState(false);
   useEffect(() => { if (unlocked && route[0] !== "s" && pendingPayload()) setImporting(true); }, [unlocked, route[0]]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -262,6 +265,7 @@ export default function App() {
       {shell && <BottomNav {...navProps} />}
       {shell && <Suspense fallback={null}><FeedbackBubble /></Suspense>}
       {tour && unlocked && <Suspense fallback={null}><Tour onClose={() => setTour(false)} /></Suspense>}
+      {liveRoom && unlocked && <Suspense fallback={null}><RoomDock /></Suspense>}
     </div>
   );
 }

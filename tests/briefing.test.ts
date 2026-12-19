@@ -97,3 +97,12 @@ describe("calendar edge resizing", () => {
     expect(resizeTimes(1200, 1260, "end", 300, 15, 420, 1320)).toEqual({ start: 1200, end: 1320 });
   });
 });
+
+import { clampPos } from "../src/components/RoomDock";
+describe("floating room window", () => {
+  it("stays inside the window", () => {
+    expect(clampPos(-50, -50, 300, 200, 1280, 800)).toEqual({ x: 12, y: 12 });
+    expect(clampPos(5000, 5000, 300, 200, 1280, 800)).toEqual({ x: 968, y: 588 });
+    expect(clampPos(100, 100, 300, 200, 1280, 800)).toEqual({ x: 100, y: 100 });
+  });
+});
