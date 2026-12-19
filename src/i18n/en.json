@@ -2582,5 +2582,35 @@
       "title": "You're all set",
       "body": "Everything here is sample data. Connect Moodle whenever you like and your own data shows up the same way."
     }
+  },
+  "help": {
+    "title": "Havruta helper",
+    "sub": "Instant answers, works offline too",
+    "tab": {
+      "ask": "Ask",
+      "contact": "Feedback & bugs"
+    },
+    "hello": "Hi! Ask how to do something in the app, or pick a topic.",
+    "popular": "Common questions",
+    "topics": "Topics",
+    "placeholder": "e.g. How do I hide a course?",
+    "send": "Send",
+    "take": "Take me there",
+    "related": "Related:",
+    "maybe": "Did you mean:",
+    "notSure": "I couldn't find a sure answer. Try other words, pick a topic, or write to us.",
+    "toContact": "Write to us / report a problem",
+    "cats": {
+      "start": "Getting started",
+      "courses": "Courses",
+      "deadlines": "Deadlines",
+      "calendar": "Calendar",
+      "grades": "Grades",
+      "social": "Groups & rooms",
+      "study": "Notes & tools",
+      "data": "Backup & privacy",
+      "app": "The app",
+      "staff": "Teaching staff"
+    }
   }
 }

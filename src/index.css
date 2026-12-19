@@ -47,6 +47,8 @@
   --animate-word-in: word-in 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
+@keyframes help-flash { 0%, 100% { box-shadow: 0 0 0 0 rgb(59 91 219 / 0); } 30%, 70% { box-shadow: 0 0 0 6px rgb(59 91 219 / 0.35); } }
+.help-flash { animation: help-flash 1.2s ease-in-out 2; border-radius: 1rem; }
 @keyframes fade-up { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
 @keyframes pop { 0% { opacity: 0; transform: scale(0.6); } 100% { opacity: 1; transform: scale(1); } }
 @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }

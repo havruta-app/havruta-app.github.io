@@ -47,15 +47,30 @@ export function StuckHelp({ institution, method, className = "" }: { institution
   );
 }
 
-export function StuckDialog({ info, onClose, title, body }: { info: string; onClose: () => void; title?: string; body?: string }) {
+/** The contact actions: Instagram, copy non-sensitive details, GitHub. Also used inside the help assistant. */
+export function StuckActions({ info }: { info: string }) {
   const { t } = useTranslation();
-  const box = useRef<HTMLDivElement>(null);
-  useFocusTrap(box, true, onClose);
   const [manual, setManual] = useState(false);
   const copy = async () => {
     try { await navigator.clipboard.writeText(info); toast(t("common.copied")); } catch { setManual(true); }
   };
   const issue = `${ISSUES_URL}?${new URLSearchParams({ title: t("stuck.issueTitle"), body: `${t("stuck.issueBody")}\n\n\`\`\`\n${info}\n\`\`\`` })}`;
+  return (
+    <div className="space-y-3">
+      <a href={INSTAGRAM_URL} target="_blank" rel="noopener noreferrer"
+        className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-fuchsia-600 to-orange-500 px-4 font-semibold text-white">📸 {t("stuck.instagram")}</a>
+      <Button variant="subtle" className="w-full" onClick={() => void copy()}>📋 {t("stuck.copy")}</Button>
+      {manual && <Textarea readOnly rows={6} value={info} dir="ltr" autoFocus onFocus={(e) => e.currentTarget.select()} aria-label={t("stuck.copy")} />}
+      <p className="text-xs text-slate-500">{t("stuck.safe")}</p>
+      <a href={issue} target="_blank" rel="noopener noreferrer" className="block text-center text-sm text-slate-600 underline-offset-2 hover:underline">🐙 {t("stuck.github")}</a>
+    </div>
+  );
+}
+
+export function StuckDialog({ info, onClose, title, body }: { info: string; onClose: () => void; title?: string; body?: string }) {
+  const { t } = useTranslation();
+  const box = useRef<HTMLDivElement>(null);
+  useFocusTrap(box, true, onClose);
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 sm:items-center sm:p-4" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div ref={box} role="dialog" aria-modal="true" aria-labelledby="stuck-title" tabIndex={-1}
@@ -65,12 +80,7 @@ export function StuckDialog({ info, onClose, title, body }: { info: string; onCl
           <button type="button" onClick={onClose} className="min-h-9 rounded-lg px-2 text-slate-500 hover:bg-slate-100" aria-label={t("common.close")}>✕</button>
         </div>
         <p className="text-sm text-slate-600">{body ?? t("stuck.body")}</p>
-        <a href={INSTAGRAM_URL} target="_blank" rel="noopener noreferrer"
-          className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-fuchsia-600 to-orange-500 px-4 font-semibold text-white">📸 {t("stuck.instagram")}</a>
-        <Button variant="subtle" className="w-full" onClick={() => void copy()}>📋 {t("stuck.copy")}</Button>
-        {manual && <Textarea readOnly rows={6} value={info} dir="ltr" autoFocus onFocus={(e) => e.currentTarget.select()} aria-label={t("stuck.copy")} />}
-        <p className="text-xs text-slate-500">{t("stuck.safe")}</p>
-        <a href={issue} target="_blank" rel="noopener noreferrer" className="block text-center text-sm text-slate-600 underline-offset-2 hover:underline">🐙 {t("stuck.github")}</a>
+        <StuckActions info={info} />
       </div>
     </div>,
     document.body,
