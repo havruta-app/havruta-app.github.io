@@ -82,3 +82,18 @@ describe("agenda lookahead and message dismissal", () => {
     expect(put.map((x) => x.id)).toEqual(["b"]);
   });
 });
+
+import { resizeTimes } from "../src/planner/personal";
+describe("calendar edge resizing", () => {
+  it("snaps to 15 minutes, or 5 with Shift", () => {
+    expect(resizeTimes(600, 660, "end", 37)).toEqual({ start: 600, end: 690 });
+    expect(resizeTimes(600, 660, "end", 37, 5)).toEqual({ start: 600, end: 695 });
+    expect(resizeTimes(600, 660, "start", -22)).toEqual({ start: 585, end: 660 });
+  });
+  it("keeps a minimum length and stays inside the day", () => {
+    expect(resizeTimes(600, 660, "end", -200)).toEqual({ start: 600, end: 615 });
+    expect(resizeTimes(600, 660, "start", 200)).toEqual({ start: 645, end: 660 });
+    expect(resizeTimes(480, 540, "start", -300, 15, 420, 1320)).toEqual({ start: 420, end: 540 });
+    expect(resizeTimes(1200, 1260, "end", 300, 15, 420, 1320)).toEqual({ start: 1200, end: 1320 });
+  });
+});

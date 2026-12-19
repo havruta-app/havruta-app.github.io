@@ -10,7 +10,7 @@ import { MODULE_ICON, courseLook } from "../components/look";
 import { Alert, Button, Card, Field, Input, Select } from "../components/ui";
 import { addDays, fromMin, hourRange, layoutDay, parseIcs, slotId, toMin, weekStart } from "../calendar/timetable";
 import { toast } from "../components/fx";
-import { KIND_CHIP, draftFromItem, newDraft as newPersonal, setDone, type PersonalDraft } from "../planner/personal";
+import { KIND_CHIP, draftFromItem, newDraft as newPersonal, resizeTimes, setDone, type PersonalDraft } from "../planner/personal";
 import { DropZone, MoodleDropDialog, dragProps, type DragPayload } from "../planner/dnd";
 const PersonalItemDialog = lazy(() => import("../components/PersonalItemDialog"));
 type MoodleDrop = { item: Extract<DragPayload, { moodle: unknown }>["moodle"]; day: Date };
@@ -99,6 +99,8 @@ export function CalendarPage() {
     toast(t("cal.imported", { count: slots.length }));
   }
 
+  const [rz, setRz] = useState<{ id: string; due: number; end: number } | null>(null);
+  const resizedAt = useRef(0);
   const openItem = (id: string) => void db.plannerItems.get(id).then((p) => p && setPdraft(draftFromItem(p)));
   const DueChip = ({ x }: { x: DueItem }) => {
     const late = x.due * 1000 < now.getTime();
@@ -122,14 +124,53 @@ export function CalendarPage() {
       </a>
     );
   };
+  /** Drag the top or bottom edge of a timed item to change when it starts or ends (15-minute steps, Shift: 5). */
+  const startResize = (e: React.PointerEvent, x: DueItem, edge: "start" | "end") => {
+    e.preventDefault(); e.stopPropagation();
+    const p = x.personal!, y0 = e.clientY;
+    const day = new Date(x.due * 1000); day.setHours(0, 0, 0, 0);
+    const base = day.getTime() / 1000;
+    const s0 = (x.due - base) / 60, e0 = (p.end! - base) / 60;
+    let cur = { start: s0, end: e0 };
+    const move = (ev: PointerEvent) => {
+      cur = resizeTimes(s0, e0, edge, ((ev.clientY - y0) / HOUR_PX) * 60, ev.shiftKey ? 5 : 15, range.from * 60, range.to * 60);
+      setRz({ id: x.id, due: base + cur.start * 60, end: base + cur.end * 60 });
+    };
+    const up = () => {
+      removeEventListener("pointermove", move); removeEventListener("pointerup", up); removeEventListener("pointercancel", up);
+      resizedAt.current = Date.now();
+      setRz(null);
+      if (cur.start !== s0 || cur.end !== e0) {
+        void db.plannerItems.update(p.id, { due: base + cur.start * 60, endAt: base + cur.end * 60, updatedAt: Date.now() });
+        toast(t("cal.resized", { when: `${timeOf(base + cur.start * 60)}–${timeOf(base + cur.end * 60)}` }), 3500,
+          { label: t("dnd.undo"), run: () => void db.plannerItems.update(p.id, { due: x.due, endAt: p.end, updatedAt: Date.now() }) });
+      }
+    };
+    addEventListener("pointermove", move); addEventListener("pointerup", up); addEventListener("pointercancel", up);
+  };
   const TimedBlock = ({ x, style }: { x: DueItem; style?: React.CSSProperties }) => {
     const p = x.personal!;
+    const live = rz?.id === x.id ? rz : null;
+    const due = live?.due ?? x.due, end = live?.end ?? p.end!;
+    const hours = Math.round(((end - due) / 3600) * 100) / 100;
+    const handle = (edge: "start" | "end") => (
+      <span aria-hidden draggable={false} onDragStart={(e) => { e.preventDefault(); e.stopPropagation(); }} onPointerDown={(e) => startResize(e, x, edge)}
+        className={`absolute inset-x-1 z-10 flex h-2.5 cursor-ns-resize touch-none items-center justify-center ${edge === "start" ? "top-0" : "bottom-0"}`}>
+        <span className="h-1 w-6 rounded-full bg-current opacity-0 transition group-hover/tb:opacity-40" />
+      </span>
+    );
     return (
-      <button type="button" {...dragProps(x)} onClick={(e) => { e.stopPropagation(); openItem(p.id); }} style={style} title={x.name}
-        className={`block cursor-grab overflow-hidden rounded-lg border p-1.5 text-start text-[11px] leading-tight shadow-sm hover:z-10 hover:shadow-md ${p.done ? "border-emerald-200 bg-emerald-50 text-emerald-800 line-through" : KIND_CHIP[p.kind]}`}>
-        <div className="truncate font-semibold"><span aria-hidden>{p.done ? "✓" : MODULE_ICON[x.kind] ?? "🧾"}</span> {x.name}</div>
-        <div className="opacity-80"><bdi dir="ltr">{timeOf(x.due)}–{timeOf(p.end!)}</bdi></div>
-      </button>
+      <div style={style} className={`group/tb ${live ? "z-30" : ""}`}>
+        <button type="button" {...dragProps(x)} onClick={(e) => { e.stopPropagation(); if (Date.now() - resizedAt.current > 300) openItem(p.id); }} title={x.name}
+          className={`relative block h-full w-full cursor-grab overflow-hidden rounded-lg border p-1.5 text-start text-[11px] leading-tight shadow-sm hover:z-10 hover:shadow-md ${live ? "ring-2 ring-brand-400" : ""} ${p.done ? "border-emerald-200 bg-emerald-50 text-emerald-800 line-through" : KIND_CHIP[p.kind]}`}>
+          {handle("start")}
+          <div className="truncate font-semibold"><span aria-hidden>{p.done ? "✓" : MODULE_ICON[x.kind] ?? "🧾"}</span> {x.name}</div>
+          <div className="opacity-80"><bdi dir="ltr">{timeOf(due)}–{timeOf(end)}</bdi></div>
+          {handle("end")}
+        </button>
+        {live && <span className="pointer-events-none absolute -top-7 start-0 z-40 whitespace-nowrap rounded-md bg-slate-900 px-2 py-1 text-[11px] font-medium text-white shadow-lg">
+          <bdi dir="ltr">{timeOf(due)} – {timeOf(end)}</bdi> ({t("cal.hours", { n: hours })})</span>}
+      </div>
     );
   };
 
@@ -250,8 +291,9 @@ export function CalendarPage() {
                   return <StudyChip key={b.id} b={b} lang={lang} style={{ position: "absolute", top, height, insetInlineEnd: 2, width: "45%", zIndex: 5 }} />;
                 })}
                 {timedByDay(d).map((x) => {
-                  const top = Math.max(0, ((minOf(x.due * 1000) - range.from * 60) / 60) * HOUR_PX);
-                  const height = Math.max(22, ((x.personal!.end! - x.due) / 3600) * HOUR_PX - 2);
+                  const due = rz?.id === x.id ? rz.due : x.due, end = rz?.id === x.id ? rz.end : x.personal!.end!;
+                  const top = Math.max(0, ((minOf(due * 1000) - range.from * 60) / 60) * HOUR_PX);
+                  const height = Math.max(22, ((end - due) / 3600) * HOUR_PX - 2);
                   return <TimedBlock key={x.id} x={x} style={{ position: "absolute", top, height, insetInlineStart: 2, width: "55%", zIndex: 6 }} />;
                 })}
                 {today && nowMin >= range.from * 60 && nowMin <= range.to * 60 && (

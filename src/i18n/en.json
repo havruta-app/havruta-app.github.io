@@ -1025,7 +1025,9 @@
     "endAfterStart": "The end time must be after the start",
     "location": "Location",
     "locationPh": "e.g. Taub 2",
-    "delete": "Delete"
+    "delete": "Delete",
+    "resized": "Time updated: {{when}}",
+    "hours": "{{n}} h"
   },
   "chat": {
     "title": "AI assistant",

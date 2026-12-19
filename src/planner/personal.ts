@@ -99,3 +99,18 @@ export async function moveItem(id: string, day: Date, time?: string): Promise<((
   await db.plannerItems.update(id, { ...movedTo(p, day, time), updatedAt: Date.now() });
   return async () => { await db.plannerItems.update(id, { ...before, updatedAt: Date.now() }); };
 }
+
+/**
+ * Resizing an event in the week view: move its start (top edge) or end (bottom edge) by a number
+ * of minutes, snapped to `step`, kept inside the visible day and at least `minDur` long.
+ * Times are minutes from midnight.
+ */
+export function resizeTimes(start: number, end: number, edge: "start" | "end", delta: number, step = 15, dayFrom = 0, dayTo = 24 * 60, minDur = 15) {
+  const snap = (m: number) => Math.round(m / step) * step;
+  if (edge === "start") {
+    const s = Math.min(Math.max(dayFrom, snap(start + delta)), end - minDur);
+    return { start: s, end };
+  }
+  const e = Math.max(Math.min(dayTo, snap(end + delta)), start + minDur);
+  return { start, end: e };
+}

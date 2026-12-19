@@ -1051,7 +1051,9 @@
     "endAfterStart": "שעת הסיום צריכה להיות אחרי ההתחלה",
     "location": "מיקום",
     "locationPh": "למשל: טאוב 2",
-    "delete": "מחיקה"
+    "delete": "מחיקה",
+    "resized": "השעה עודכנה: {{when}}",
+    "hours": "{{n}} שעות"
   },
   "chat": {
     "title": "עוזר AI",
