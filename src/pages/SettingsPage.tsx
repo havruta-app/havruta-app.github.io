@@ -1,6 +1,7 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { CoursePrefsCard, HiddenCourses } from "../components/CourseNameEdit";
 import { StuckHelp } from "../components/StuckHelp";
+import { startTour } from "../tour/steps";
 import { LocalBackupCard } from "../components/LocalBackup";
 import { OutboxCard } from "../components/OutboxCard";
 import { StorageCard } from "../components/StorageCard";
@@ -98,6 +99,7 @@ export function SettingsPage() {
         <h2 className="font-semibold">{t("settings.about")}</h2>
         <p className="text-sm text-slate-600">{t("settings.aboutBody")}</p>
         <p className="mt-2 text-xs text-slate-400" dir="ltr">{t("settings.version")}: {__APP_VERSION__}</p>
+        <button type="button" onClick={() => { location.hash = "#/"; setTimeout(startTour, 300); }} className="mt-2 text-sm font-medium text-brand-700 underline-offset-2 hover:underline">🧭 {t("tour.replay")}</button>
         <StuckHelp className="mt-2" />
       </Card>
     </div>

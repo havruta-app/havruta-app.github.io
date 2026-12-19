@@ -27,14 +27,26 @@ export function enterDemo(): void {
   location.reload();
 }
 
+function dropDemoDb(): Promise<void> {
+  return new Promise<void>((res) => {
+    const r = indexedDB.deleteDatabase(DEMO_DB);
+    r.onsuccess = r.onerror = r.onblocked = () => res();
+  });
+}
+
+/** Start the demo over: fresh sample data, same tab. Nothing real is touched. */
+export async function resetDemo(): Promise<void> {
+  sessionStorage.removeItem(PIN);
+  await dropDemoDb();
+  location.hash = "#/";
+  location.reload();
+}
+
 /** Leave the demo: the demo database is deleted; the real one is never touched. */
 export async function exitDemo(next = "#/"): Promise<void> {
   sessionStorage.removeItem(FLAG);
   sessionStorage.removeItem(PIN);
-  await new Promise<void>((res) => {
-    const r = indexedDB.deleteDatabase(DEMO_DB);
-    r.onsuccess = r.onerror = r.onblocked = () => res();
-  });
+  await dropDemoDb();
   location.hash = next;
   location.reload();
 }

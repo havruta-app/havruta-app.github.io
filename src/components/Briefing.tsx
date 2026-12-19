@@ -37,9 +37,9 @@ export function urgency(dueSec: number, now = new Date()): { key: "today" | "tom
   return { key: days <= 0 ? "today" : days === 1 ? "tomorrow" : "days", days, tone };
 }
 
-function Widget({ icon, title, action, children, className = "" }: { icon: string; title: string; action?: ReactNode; children: ReactNode; className?: string }) {
+function Widget({ icon, title, action, children, className = "", tour }: { icon: string; title: string; action?: ReactNode; children: ReactNode; className?: string; tour?: string }) {
   return (
-    <section className={`flex min-w-0 flex-col rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm ${className}`}>
+    <section data-tour={tour} className={`flex min-w-0 flex-col rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm ${className}`}>
       <div className="mb-3 flex items-center gap-2">
         <span aria-hidden className="flex h-8 w-8 items-center justify-center rounded-xl bg-brand-50 text-base">{icon}</span>
         <h2 className="min-w-0 flex-1 truncate font-semibold text-slate-800">{title}</h2>
@@ -96,7 +96,7 @@ function DeadlinesWidget() {
   const nowSec = Date.now() / 1000;
 
   return (
-    <Widget icon="📝" title={t("brief.deadlines")}
+    <Widget tour="deadlines" icon="📝" title={t("brief.deadlines")}
       action={<a href="#/calendar" className={linkCls}>{t("brief.toCalendar")}</a>}>
       {accounts.length > 1 && (
         <div className="-mt-1 mb-3 flex flex-wrap gap-1.5" role="group" aria-label={t("remind.filterLabel")}>
@@ -216,7 +216,7 @@ function AgendaWidget({ onAdd }: { onAdd: (d: PersonalDraft) => void }) {
   };
 
   return (
-    <Widget icon="🗓️" title={t("brief.agenda")}
+    <Widget tour="agenda" icon="🗓️" title={t("brief.agenda")}
       action={<button type="button" onClick={() => onAdd(newDraft(new Date(), undefined, "task"))} className={linkCls}>＋ {t("brief.add")}</button>}>
       <div className="space-y-4">
         {section(t("brief.today"), today)}
@@ -244,7 +244,7 @@ function MessagesWidget() {
   const courses = useLiveQuery(() => db.courses.toArray(), []) ?? [];
   const names = new Map(courses.map((c) => [c.id, courseName(c, prefs)]));
   return (
-    <Widget icon="📣" title={t("brief.messages")} action={<a href="#/messages" className={linkCls}>{t("brief.allMessages")}</a>}>
+    <Widget tour="messages" icon="📣" title={t("brief.messages")} action={<a href="#/messages" className={linkCls}>{t("brief.allMessages")}</a>}>
       {!recent?.length ? <Empty icon="📭" text={t("brief.noMessages")} /> : (
         <ul className="-mx-2 space-y-0.5">
           {recent.map((d) => (

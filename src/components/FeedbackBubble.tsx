@@ -18,7 +18,7 @@ export default function FeedbackBubble() {
     <div className="group fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] end-4 z-30 flex items-center gap-1 md:bottom-5 md:end-5 print:hidden">
       <button type="button" onClick={() => { localStorage.setItem(HIDE_KEY, "1"); setHidden(true); }} aria-label={t("feedback.hide")} title={t("feedback.hide")}
         className="flex h-7 w-7 items-center justify-center rounded-full bg-white text-xs text-slate-500 opacity-0 shadow ring-1 ring-slate-200 transition focus:opacity-100 group-hover:opacity-100">✕</button>
-      <button type="button" onClick={() => setOpen(true)} aria-label={t("feedback.open")} title={t("feedback.open")}
+      <button type="button" data-tour="assistant" onClick={() => setOpen(true)} aria-label={t("feedback.open")} title={t("feedback.open")}
         className="flex h-12 w-12 items-center justify-center rounded-full bg-brand-700 text-xl text-white shadow-lg ring-4 ring-white/60 transition hover:scale-105 hover:bg-brand-800">💬</button>
       {open && <StuckDialog onClose={() => setOpen(false)} title={`💬 ${t("feedback.title")}`} body={t("feedback.body")}
         info={debugInfo({ lang: i18n.language, standalone: matchMedia?.("(display-mode: standalone)").matches })} />}

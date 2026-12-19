@@ -46,6 +46,8 @@ const ADMIN_PK = () => ADMIN_PUBKEY as string;
 import { startAnalytics } from "./analytics";
 import { Shortcuts } from "./components/Shortcuts";
 const CommandPalette = lazy(() => import("./components/CommandPalette"));
+const Tour = lazy(() => import("./tour/Tour"));
+import { tourDone } from "./tour/steps";
 const PairReceive = lazy(() => import("./components/Pairing").then((m) => ({ default: m.PairReceive })));
 import { Alert } from "./components/ui";
 import { capturePairLink, pendingPair } from "./moodle/pairing";
@@ -85,6 +87,20 @@ export default function App() {
     return () => clearTimeout(id);
   }, []);
   useEffect(() => { startAnalytics(); }, []);
+
+  // The guided tour: started from the demo banner, Settings or the help bubble, and once by itself
+  // the first time someone opens the demo.
+  const [tour, setTour] = useState(false);
+  useEffect(() => {
+    const h = () => setTour(true);
+    window.addEventListener("havruta:tour", h);
+    return () => window.removeEventListener("havruta:tour", h);
+  }, []);
+  useEffect(() => {
+    if (!unlocked || !isDemo() || tourDone()) return;
+    const id = setTimeout(() => setTour(true), 1200);
+    return () => clearTimeout(id);
+  }, [unlocked]);
 
   // Ctrl/Cmd+K opens quick search anywhere once the vault is open.
   const [palette, setPalette] = useState(false);
@@ -245,6 +261,7 @@ export default function App() {
       </div>
       {shell && <BottomNav {...navProps} />}
       {shell && <Suspense fallback={null}><FeedbackBubble /></Suspense>}
+      {tour && unlocked && <Suspense fallback={null}><Tour onClose={() => setTour(false)} /></Suspense>}
     </div>
   );
 }

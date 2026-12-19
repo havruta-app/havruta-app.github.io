@@ -30,7 +30,7 @@ export function StudyToolsPage({ kind }: { kind: "cards" | "notes" }) {
   const fmt = new Intl.DateTimeFormat(i18n.language === "he" ? "he-IL" : "en-GB", { day: "numeric", month: "short" });
 
   return (
-    <div className="mx-auto max-w-4xl space-y-5">
+    <div data-tour="tools" className="mx-auto max-w-4xl space-y-5">
       <header>
         <h1 className="text-2xl font-bold text-slate-900">{kind === "cards" ? `🃏 ${t("tools.cardsTitle")}` : `📓 ${t("tools.notesTitle")}`}</h1>
         <p className="mt-1 text-sm text-slate-600">{kind === "cards" ? (dueAll ? t("tools.dueToday", { count: dueAll }) : t("tools.cardsSub")) : t("tools.notesSub")}</p>

@@ -1,0 +1,25 @@
+import { describe, expect, it } from "vitest";
+import he from "../src/i18n/he.json";
+import en from "../src/i18n/en.json";
+import { TOUR_STEPS, placeCard } from "../src/tour/steps";
+
+describe("guided tour", () => {
+  it("every stop has a title and body in both languages", () => {
+    for (const d of [he, en] as Record<string, any>[]) for (const s of TOUR_STEPS) {
+      expect(d.tour[s.id]?.title, s.id).toBeTruthy();
+      expect(d.tour[s.id]?.body, s.id).toBeTruthy();
+    }
+  });
+  it("places the card below a small target, above one near the bottom, beside a tall one", () => {
+    expect(placeCard({ top: 100, bottom: 150, left: 500, width: 200 }, 1280, 860, 350, 220).side).toBe("below");
+    expect(placeCard({ top: 600, bottom: 700, left: 500, width: 200 }, 1280, 860, 350, 220).side).toBe("above");
+    const tall = placeCard({ top: 150, bottom: 710, left: 520, width: 496 }, 1280, 860, 350, 220);
+    expect(tall.side).toBe("left");
+    expect(tall.left + 350).toBeLessThanOrEqual(520);
+  });
+  it("keeps the card on screen", () => {
+    const p = placeCard({ top: 10, bottom: 40, left: 1250, width: 30 }, 1280, 860, 350, 220);
+    expect(p.left).toBeGreaterThanOrEqual(12);
+    expect(p.left + 350).toBeLessThanOrEqual(1268);
+  });
+});

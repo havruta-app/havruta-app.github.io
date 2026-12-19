@@ -43,7 +43,7 @@ export function GroupsPage({ groupId }: { groupId?: string }) {
   const newBtn = <Button onClick={() => setCreating(true)} disabled={!!myLock}>＋ {t("groups.new")}</Button>;
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-end gap-3">
+      <div data-tour="groups" className="flex flex-wrap items-end gap-3">
         <div className="min-w-0 flex-1">
           <h1 className="text-2xl font-bold text-slate-900">👥 {t("groups.title")}</h1>
           <p className="mt-1 max-w-2xl text-sm text-slate-600">{t("groups.intro")}</p>

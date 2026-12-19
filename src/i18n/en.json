@@ -1695,7 +1695,10 @@
     "banner": "Demo mode",
     "bannerHint": "Sample data only. Nothing is sent or saved to your account.",
     "connect": "Connect my Moodle",
-    "exit": "Leave the demo"
+    "exit": "Leave the demo",
+    "tour": "Take the tour",
+    "reset": "Start over",
+    "resetConfirm": "Start the demo over? Anything you changed in the demo is deleted (nothing real is touched)."
   },
   "share": {
     "whatsappCourse": "Share on WhatsApp",
@@ -2523,5 +2526,61 @@
     "nothingDue": "Nothing open.",
     "recordings_one": "1 recording",
     "recordings_other": "{{count}} recordings"
+  },
+  "tour": {
+    "counter": "Step {{n}} of {{total}}",
+    "next": "Next",
+    "back": "Back",
+    "skip": "Skip",
+    "finish": "Done",
+    "replay": "Take the app tour",
+    "welcome": {
+      "title": "Welcome to Havruta",
+      "body": "A one-minute tour of the places you'll use most. Skip any time, and replay it from Settings or the demo strip."
+    },
+    "deadlines": {
+      "title": "What's due",
+      "body": "Only what you haven't submitted yet, in order. Anything submitted gets a green ✓ and leaves the list."
+    },
+    "agenda": {
+      "title": "Your day",
+      "body": "Today's and tomorrow's classes, tasks and meetings. When the week is empty, the next things on your schedule show up. Tick ✓ to mark a task done."
+    },
+    "messages": {
+      "title": "Course messages",
+      "body": "The latest announcements and forum posts from your courses. Tap one to read it in full inside the course."
+    },
+    "courses": {
+      "title": "Your courses",
+      "body": "All your Moodle courses. Give a course your own name, or hide one you don't need with the eye button."
+    },
+    "course": {
+      "title": "Inside a course",
+      "body": "Materials, recordings, assignments, messages and grades, each in its own tab. The side shows your course grade and the next submission."
+    },
+    "exams": {
+      "title": "Past exams",
+      "body": "Havruta looks through the course files for exams and solutions and sorts them by year and exam date. You can also share exams with the course."
+    },
+    "calendar": {
+      "title": "Calendar and planner",
+      "body": "Your timetable, deadlines and tasks in one place. Drag an item to move it, click a day to add something."
+    },
+    "groups": {
+      "title": "Study groups",
+      "body": "An encrypted group for friends from a course, or an open one for everyone in it. Inside there's a live room with voice, camera and a shared board."
+    },
+    "tools": {
+      "title": "Notebook and flashcards",
+      "body": "Summaries, cheat sheets and review cards for every course. Share them by link, even with people who don't use Havruta."
+    },
+    "assistant": {
+      "title": "Need help?",
+      "body": "This bubble opens help and feedback: ask how to do something, message us, or report a problem."
+    },
+    "done": {
+      "title": "You're all set",
+      "body": "Everything here is sample data. Connect Moodle whenever you like and your own data shows up the same way."
+    }
   }
 }

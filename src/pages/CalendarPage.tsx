@@ -163,7 +163,7 @@ export function CalendarPage() {
         <span className="ms-2 text-sm font-medium text-slate-600">{weekLabel}</span>
       </div>
 
-      <div role="tablist" aria-label={t("planner.views")} className="flex w-fit flex-wrap gap-1 rounded-xl bg-slate-100 p-1">
+      <div role="tablist" data-tour="cal-views" aria-label={t("planner.views")} className="flex w-fit flex-wrap gap-1 rounded-xl bg-slate-100 p-1">
         {VIEWS.map((v) => (
           <button key={v} type="button" role="tab" aria-selected={view === v} onClick={() => setView(v)}
             className={`min-h-9 rounded-lg px-3 text-sm ${view === v ? "bg-white font-semibold text-brand-700 shadow-sm" : "text-slate-600"}`}>{t(`planner.view.${v}`)}</button>

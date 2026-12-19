@@ -112,7 +112,7 @@ export function Dashboard({ mode = "home" }: { mode?: "home" | "courses" }) {
   const lastSync = !newest ? "" : mins < 60 ? rtf.format(-mins, "minute") : mins < 48 * 60 ? rtf.format(-Math.round(mins / 60), "hour") : rtf.format(-Math.round(mins / 1440), "day");
 
   const grid = (items: Course[]) => (
-    <div className={`grid gap-3 sm:grid-cols-2 ${coursesMode ? "xl:grid-cols-3" : ""}`}>
+    <div data-tour="course-list" className={`grid gap-3 sm:grid-cols-2 ${coursesMode ? "xl:grid-cols-3" : ""}`}>
       {items.map((c, i) => {
         const look = courseLook(c);
         const next = nextFor(c.id);
