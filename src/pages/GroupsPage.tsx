@@ -173,8 +173,8 @@ function GroupView({ g, courseName }: { g: Group; courseName: string }) {
   const [view, setView] = useState<"feed" | "board">(() => (new URLSearchParams(location.hash.split("?")[1] ?? "").get("tab") === "board" ? "board" : "feed"));
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[1fr_300px]">
-      <div className="space-y-3">
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
+      <div className="min-w-0 space-y-3">
         <a href="#/groups" className="inline-flex items-center gap-1 text-sm text-brand-700 hover:underline"><span className="ltr:hidden" aria-hidden>→</span><span className="rtl:hidden" aria-hidden>←</span>{t("common.back")}</a>
         <div className="flex flex-wrap items-center gap-3 rounded-2xl border p-4" style={{ background: `linear-gradient(to bottom, ${look.color.bg}, transparent)`, borderColor: look.color.ring }}>
           <span aria-hidden className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white text-2xl shadow-sm" style={{ boxShadow: `inset 0 0 0 1px ${look.color.ring}` }}>{look.icon}</span>

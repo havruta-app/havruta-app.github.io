@@ -1,103 +1,941 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
-import { BOARD_H, BOARD_W, COLORS, thin, type Stroke } from "../social/board";
+import {
+  authors, bottomZ, bounds, constrain, ERASE, fitCam, hhmm, INK, INK_DARK0, intersects, MAX_IMAGE, moved, normBox, PAPER, resized,
+  sorted, STICKY, strokeFrom, textDir, thinPts, toScreen, topAt, topZ, toSVG, toWorld, union, viewBox, wrapText, zoomAt,
+  type Box, type Cam, type El, type Kind,
+} from "../social/canvas";
 import type { StudyRoom } from "../social/rtc";
-import { Button } from "./ui";
+import { toast } from "./fx";
 
-const WIDTHS = [3, 6, 14];
+type Tool = "select" | "hand" | "pen" | "hl" | "eraser" | "rect" | "ellipse" | "diamond" | "line" | "arrow" | "frame" | "text" | "sticky";
+type Bg = "dots" | "grid" | "lines" | "blank";
+type Change = { b: El | null; a: El | null };
 
-function paint(ctx: CanvasRenderingContext2D, s: Stroke) {
-  const eraser = s.c === COLORS.length - 1;
-  ctx.globalCompositeOperation = eraser ? "destination-out" : "source-over";
-  ctx.globalAlpha = s.marker && !eraser ? 0.35 : 1;
-  ctx.strokeStyle = COLORS[s.c];
-  ctx.lineWidth = eraser ? s.w * 3 : s.marker ? s.w * 3 : s.w;
-  ctx.lineCap = ctx.lineJoin = "round";
-  ctx.beginPath();
-  ctx.moveTo(s.pts[0], s.pts[1]);
-  if (s.pts.length === 2) ctx.lineTo(s.pts[0] + 0.1, s.pts[1]);
-  for (let i = 2; i < s.pts.length; i += 2) ctx.lineTo(s.pts[i], s.pts[i + 1]);
-  ctx.stroke();
+const TOOLS: { id: Tool; icon: string; code: string; key: string }[] = [
+  { id: "select", icon: "↖", code: "KeyV", key: "V" },
+  { id: "hand", icon: "✋", code: "KeyH", key: "H" },
+  { id: "pen", icon: "✏️", code: "KeyP", key: "P" },
+  { id: "hl", icon: "🖍️", code: "KeyM", key: "M" },
+  { id: "eraser", icon: "🧽", code: "KeyE", key: "E" },
+  { id: "rect", icon: "▭", code: "KeyR", key: "R" },
+  { id: "ellipse", icon: "◯", code: "KeyO", key: "O" },
+  { id: "diamond", icon: "◇", code: "KeyD", key: "D" },
+  { id: "line", icon: "╱", code: "KeyL", key: "L" },
+  { id: "arrow", icon: "➚", code: "KeyA", key: "A" },
+  { id: "frame", icon: "⬚", code: "KeyF", key: "F" },
+  { id: "text", icon: "T", code: "KeyT", key: "T" },
+  { id: "sticky", icon: "🗒️", code: "KeyS", key: "S" },
+];
+const SHAPES: Tool[] = ["rect", "ellipse", "diamond", "line", "arrow", "frame"];
+const WIDTHS = [2, 4, 8, 16];
+const BGS: Bg[] = ["dots", "grid", "lines", "blank"];
+const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
+const LH = 1.25;
+const HANDLE = 10;
+const BG_KEY = "havruta.board.bg";
+
+const images = new Map<string, HTMLImageElement>();
+function imageFor(e: El, onLoad: () => void) {
+  let img = images.get(e.id);
+  if (!img || img.src !== e.src) {
+    img = new Image();
+    img.onload = onLoad;
+    img.src = e.src ?? "";
+    images.set(e.id, img);
+  }
+  return img.complete && img.naturalWidth ? img : null;
 }
 
-/** Shared whiteboard: each finished stroke goes to everyone in the room over the data channels. */
+let measureCtx: CanvasRenderingContext2D | null = null;
+function measurer(fs: number) {
+  measureCtx ??= document.createElement("canvas").getContext("2d");
+  const ctx = measureCtx!;
+  ctx.font = `${fs}px ${FONT}`;
+  return (s: string) => ctx.measureText(s).width;
+}
+/** Text box height for its width. */
+function textHeight(e: El) {
+  const fs = e.fs ?? 20, pad = e.kind === "sticky" ? 12 : 0;
+  const lines = wrapText(e.text ?? "", Math.max(20, e.w - pad * 2), measurer(fs));
+  return Math.max(lines.length, 1) * fs * LH + pad * 2;
+}
+
+const inkOf = (c: number, dark: boolean) => (c === ERASE ? (dark ? PAPER.dark : PAPER.light) : c === 0 && dark ? INK_DARK0 : INK[c] ?? INK[0]);
+
+function drawText(ctx: CanvasRenderingContext2D, e: El, x: number, y: number, maxW: number, color: string) {
+  const fs = e.fs ?? 20, dir = textDir(e.text ?? "");
+  ctx.font = `${fs}px ${FONT}`;
+  ctx.fillStyle = color;
+  ctx.textBaseline = "top";
+  ctx.direction = dir;
+  ctx.textAlign = dir === "rtl" ? "right" : "left";
+  const lines = wrapText(e.text ?? "", maxW, (s) => ctx.measureText(s).width);
+  lines.forEach((l, i) => ctx.fillText(l, dir === "rtl" ? x + maxW : x, y + i * fs * LH + (fs * (LH - 1)) / 2));
+  ctx.direction = "inherit";
+}
+
+function drawEl(ctx: CanvasRenderingContext2D, e: El, dark: boolean, redraw: () => void) {
+  const c = inkOf(e.c, dark);
+  ctx.globalAlpha = 1;
+  ctx.lineCap = ctx.lineJoin = "round";
+  ctx.setLineDash([]);
+  ctx.strokeStyle = c;
+  ctx.lineWidth = e.sw;
+  const fillShape = () => { if (e.fill) { ctx.save(); ctx.globalAlpha = 0.15; ctx.fillStyle = c; ctx.fill(); ctx.restore(); } };
+  switch (e.kind) {
+    case "stroke": {
+      const p = e.pts ?? [];
+      if (e.hl) { ctx.globalAlpha = 0.35; ctx.lineWidth = e.sw * 3; }
+      ctx.beginPath();
+      ctx.moveTo(e.x + p[0], e.y + p[1]);
+      if (p.length === 2) ctx.lineTo(e.x + p[0] + 0.1, e.y + p[1]);
+      for (let i = 2; i < p.length; i += 2) ctx.lineTo(e.x + p[i], e.y + p[i + 1]);
+      ctx.stroke();
+      break;
+    }
+    case "rect": ctx.beginPath(); ctx.roundRect(e.x, e.y, e.w, e.h, 4); fillShape(); ctx.stroke(); break;
+    case "ellipse": ctx.beginPath(); ctx.ellipse(e.x + e.w / 2, e.y + e.h / 2, e.w / 2, e.h / 2, 0, 0, Math.PI * 2); fillShape(); ctx.stroke(); break;
+    case "diamond":
+      ctx.beginPath(); ctx.moveTo(e.x + e.w / 2, e.y); ctx.lineTo(e.x + e.w, e.y + e.h / 2); ctx.lineTo(e.x + e.w / 2, e.y + e.h); ctx.lineTo(e.x, e.y + e.h / 2); ctx.closePath();
+      fillShape(); ctx.stroke(); break;
+    case "line": case "arrow": {
+      const ex = e.x + e.w, ey = e.y + e.h;
+      ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(ex, ey); ctx.stroke();
+      if (e.kind === "arrow" && (e.w || e.h)) {
+        const a = Math.atan2(e.h, e.w), L = Math.max(10, e.sw * 4);
+        ctx.beginPath(); ctx.moveTo(ex - L * Math.cos(a - 0.45), ey - L * Math.sin(a - 0.45)); ctx.lineTo(ex, ey); ctx.lineTo(ex - L * Math.cos(a + 0.45), ey - L * Math.sin(a + 0.45)); ctx.stroke();
+      }
+      break;
+    }
+    case "frame": {
+      ctx.save(); ctx.globalAlpha = 0.05; ctx.fillStyle = c; ctx.beginPath(); ctx.roundRect(e.x, e.y, e.w, e.h, 8); ctx.fill(); ctx.restore();
+      ctx.setLineDash([8, 6]); ctx.lineWidth = Math.max(1, e.sw / 2); ctx.beginPath(); ctx.roundRect(e.x, e.y, e.w, e.h, 8); ctx.stroke(); ctx.setLineDash([]);
+      if (e.text) {
+        const fs = e.fs ?? 16;
+        ctx.font = `600 ${fs}px ${FONT}`; ctx.fillStyle = c; ctx.textBaseline = "bottom";
+        const dir = textDir(e.text); ctx.direction = dir; ctx.textAlign = dir === "rtl" ? "right" : "left";
+        ctx.fillText(e.text, dir === "rtl" ? e.x + e.w : e.x, e.y - 6);
+        ctx.direction = "inherit";
+      }
+      break;
+    }
+    case "text": drawText(ctx, e, e.x, e.y, Math.max(20, e.w), c); break;
+    case "sticky":
+      ctx.save(); ctx.shadowColor = "rgba(15,23,42,0.18)"; ctx.shadowBlur = 8; ctx.shadowOffsetY = 2;
+      ctx.fillStyle = STICKY[e.c] ?? STICKY[0]; ctx.beginPath(); ctx.roundRect(e.x, e.y, e.w, e.h, 6); ctx.fill(); ctx.restore();
+      drawText(ctx, e, e.x + 12, e.y + 12, Math.max(20, e.w - 24), "#1f2937");
+      break;
+    case "image": {
+      const img = imageFor(e, redraw);
+      if (img) ctx.drawImage(img, e.x, e.y, e.w, e.h);
+      else { ctx.save(); ctx.fillStyle = dark ? "#2b3140" : "#f1f5f9"; ctx.fillRect(e.x, e.y, e.w, e.h); ctx.restore(); }
+      break;
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+
+/** Corner handles (top-left, top-right, bottom-right, bottom-left) or line ends, in screen coordinates. */
+function handlesOf(e: El, cam: Cam): [number, number][] {
+  if (e.kind === "line" || e.kind === "arrow") return [toScreen(cam, e.x, e.y), toScreen(cam, e.x + e.w, e.y + e.h)];
+  const b = bounds(e);
+  return [toScreen(cam, b.x0, b.y0), toScreen(cam, b.x1, b.y0), toScreen(cam, b.x1, b.y1), toScreen(cam, b.x0, b.y1)];
+}
+
+async function shrinkImage(file: Blob): Promise<{ src: string; w: number; h: number } | null> {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = bad; i.src = url; });
+    for (const [max, q] of [[1280, 0.82], [960, 0.75], [720, 0.7], [520, 0.65]] as const) {
+      const s = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+      const cv = document.createElement("canvas");
+      cv.width = Math.max(1, Math.round(img.naturalWidth * s)); cv.height = Math.max(1, Math.round(img.naturalHeight * s));
+      const ctx = cv.getContext("2d")!;
+      ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, cv.width, cv.height);
+      ctx.drawImage(img, 0, 0, cv.width, cv.height);
+      const src = cv.toDataURL("image/jpeg", q);
+      if (src.length <= MAX_IMAGE) return { src, w: cv.width, h: cv.height };
+    }
+    return null;
+  } catch { return null; } finally { URL.revokeObjectURL(url); }
+}
+
+const download = (href: string, name: string) => { const a = document.createElement("a"); a.href = href; a.download = name; a.click(); };
+
+type Gesture = {
+  mode: null | "draw" | "shape" | "move" | "resize" | "marquee" | "pan" | "erase" | "pinch";
+  pts: number[]; start: [number, number]; orig: El[]; handle: number; live: El | null; marquee: Box | null;
+  preview: Map<string, El>; erased: Set<string>; pan: { sx: number; sy: number; cam: Cam } | null;
+  pinch: { d: number; mx: number; my: number; cam: Cam } | null; moved: boolean;
+};
+const idle = (): Gesture => ({ mode: null, pts: [], start: [0, 0], orig: [], handle: -1, live: null, marquee: null, preview: new Map(), erased: new Set(), pan: null, pinch: null, moved: false });
+
+/**
+ * Shared infinite whiteboard for a study room. Every change goes to everyone in the room over the data
+ * channels; late joiners get the board from someone already in the room.
+ */
 export default function Whiteboard({ room }: { room: StudyRoom }) {
-  const { t } = useTranslation();
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const live = useRef<number[] | null>(null);
-  const mine = useRef<string[]>([]);
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language;
+  const [tool, setToolState] = useState<Tool>("pen");
   const [color, setColor] = useState(0);
-  const [width, setWidth] = useState(0);
-  const [marker, setMarker] = useState(false);
+  const [width, setWidth] = useState(1);
+  const [fill, setFill] = useState(false);
+  const [bg, setBg] = useState<Bg>(() => { const v = localStorage.getItem(BG_KEY) as Bg; return BGS.includes(v) ? v : "dots"; });
+  const [showAuthors, setShowAuthors] = useState(false);
+  const [filter, setFilter] = useState<string | null>(null);
+  const [sel, setSel] = useState<string[]>([]);
+  const [full, setFull] = useState(false);
+  const [menu, setMenu] = useState<null | "export" | "bg">(null);
+  const [minimap, setMinimap] = useState(() => typeof matchMedia === "function" && matchMedia("(min-width: 768px)").matches);
+  const [edit, setEdit] = useState<{ el: El; isNew: boolean; text: string } | null>(null);
+  const [hover, setHover] = useState<{ id: string; sx: number; sy: number } | null>(null);
+  const [cam, setCamState] = useState<Cam>({ x: 0, y: 0, z: 1 });
   const [, force] = useState(0);
-  useEffect(() => room.subscribe(() => force((n) => n + 1)), [room]);
+  const [host, setHost] = useState<HTMLDivElement | null>(null);
+  const canvas = useRef<HTMLCanvasElement | null>(null);
+  const mini = useRef<HTMLCanvasElement | null>(null);
+  const miniMap = useRef({ s: 1, ox: 0, oy: 0 });
+  const textRef = useRef<HTMLTextAreaElement | null>(null);
+  const fileRef = useRef<HTMLInputElement | null>(null);
+  const camRef = useRef(cam);
+  const size = useRef({ w: 0, h: 0 });
+  const fitted = useRef(false);
+  const g = useRef<Gesture>(idle());
+  const pointers = useRef(new Map<number, { x: number; y: number }>());
+  const space = useRef(false);
+  const hist = useRef<{ undo: Change[][]; redo: Change[][] }>({ undo: [], redo: [] });
+  const clip = useRef<El[]>([]);
+  const pasteN = useRef(0);
+  const lastCursor = useRef(0);
+  const raf = useRef(0);
+  const opts = useRef({ tool, color, width, fill, bg, showAuthors, filter, sel, edit });
+  opts.current = { tool, color, width, fill, bg, showAuthors, filter, sel, edit };
 
-  const redraw = () => {
-    const ctx = canvas.current?.getContext("2d");
-    if (!ctx) return;
-    ctx.clearRect(0, 0, BOARD_W, BOARD_H);
-    for (const s of room.board.strokes) paint(ctx, s);
-    if (live.current) paint(ctx, { id: "live", ts: 0, c: color, w: WIDTHS[width], marker, pts: live.current });
-    ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
-  };
-  useEffect(redraw);
+  const setCam = useCallback((c: Cam) => { camRef.current = c; setCamState(c); }, []);
+  const setTool = (x: Tool) => { setToolState(x); if (x !== "select") setSel([]); setMenu(null); };
+  const isDark = () => document.documentElement.classList.contains("dark");
+  const list = () => sorted(room.board);
 
-  const at = (e: React.PointerEvent) => {
-    const r = canvas.current!.getBoundingClientRect();
-    return [Math.round(((e.clientX - r.left) / r.width) * BOARD_W), Math.round(((e.clientY - r.top) / r.height) * BOARD_H)];
-  };
-  const down = (e: React.PointerEvent) => { canvas.current!.setPointerCapture(e.pointerId); live.current = at(e); redraw(); };
-  const move = (e: React.PointerEvent) => { if (!live.current) return; live.current.push(...at(e)); redraw(); };
-  const up = () => {
-    const pts = live.current;
-    live.current = null;
-    if (!pts) return;
-    // Never earlier than the last clear, even if this device's clock is behind.
-    const s: Stroke = { id: crypto.randomUUID(), ts: Math.max(Date.now(), room.board.clearedAt + 1), c: color, w: WIDTHS[width], marker, pts: thin(pts) };
-    mine.current.push(s.id);
-    room.draw(s);
-  };
-  const undo = () => {
-    while (mine.current.length) {
-      const id = mine.current.pop()!;
-      if (room.board.strokes.some((s) => s.id === id)) { room.undoStroke(id); return; }
+  // ---------- drawing ----------
+  const drawRef = useRef<() => void>(() => {});
+  const schedule = useCallback(() => {
+    if (!raf.current) raf.current = requestAnimationFrame(() => { raf.current = 0; drawRef.current(); });
+  }, []);
+  drawRef.current = () => {
+    const cv = canvas.current, ctx = cv?.getContext("2d");
+    if (!cv || !ctx) return;
+    const { w, h } = size.current, dpr = window.devicePixelRatio || 1, c = camRef.current, dark = isDark();
+    const o = opts.current, st = g.current;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = dark ? PAPER.dark : PAPER.light;
+    ctx.fillRect(0, 0, w, h);
+    // Background pattern, in screen space.
+    if (o.bg !== "blank") {
+      let step = (o.bg === "lines" ? 32 : 24) * c.z;
+      while (step < 12) step *= 4;
+      const ws = step / c.z;
+      ctx.fillStyle = ctx.strokeStyle = dark ? "#363d4d" : "#dcd8d0";
+      ctx.lineWidth = 1;
+      const x0 = Math.floor(c.x / ws) * ws, y0 = Math.floor(c.y / ws) * ws;
+      if (o.bg === "dots") {
+        for (let wx = x0; wx < c.x + w / c.z; wx += ws) for (let wy = y0; wy < c.y + h / c.z; wy += ws) {
+          const [sx, sy] = toScreen(c, wx, wy); ctx.fillRect(sx - 0.75, sy - 0.75, 1.5, 1.5);
+        }
+      } else {
+        ctx.beginPath();
+        for (let wy = y0; wy < c.y + h / c.z; wy += ws) { const sy = Math.round(toScreen(c, 0, wy)[1]) + 0.5; ctx.moveTo(0, sy); ctx.lineTo(w, sy); }
+        if (o.bg === "grid") for (let wx = x0; wx < c.x + w / c.z; wx += ws) { const sx = Math.round(toScreen(c, wx, 0)[0]) + 0.5; ctx.moveTo(sx, 0); ctx.lineTo(sx, h); }
+        ctx.stroke();
+      }
+    }
+    // Elements, in world space.
+    const view = viewBox(c, w, h);
+    ctx.setTransform(dpr * c.z, 0, 0, dpr * c.z, -c.x * c.z * dpr, -c.y * c.z * dpr);
+    const els = list().map((e) => st.preview.get(e.id) ?? e).filter((e) => !st.erased.has(e.id) && e.id !== o.edit?.el.id);
+    const visible = els.filter((e) => intersects(bounds(e), view));
+    for (const e of visible) {
+      ctx.save();
+      if (o.filter && (e.by.id || "?") !== o.filter) ctx.globalAlpha = 0.15;
+      drawEl(ctx, e, dark, schedule);
+      ctx.restore();
+    }
+    if (st.live) drawEl(ctx, st.live, dark, schedule);
+    // Screen-space overlays.
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (o.showAuthors) {
+      ctx.lineWidth = 1.5; ctx.setLineDash([4, 3]);
+      for (const e of visible) {
+        if (o.filter && (e.by.id || "?") !== o.filter) continue;
+        const b = bounds(e), [sx0, sy0] = toScreen(c, b.x0, b.y0), [sx1, sy1] = toScreen(c, b.x1, b.y1);
+        ctx.strokeStyle = e.by.color; ctx.strokeRect(sx0 - 3, sy0 - 3, sx1 - sx0 + 6, sy1 - sy0 + 6);
+        ctx.fillStyle = e.by.color; ctx.beginPath(); ctx.arc(sx0 - 3, sy0 - 3, 4, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.setLineDash([]);
+    }
+    const brand = dark ? "#7f9ad6" : "#3e63ad";
+    const chosen = els.filter((e) => o.sel.includes(e.id));
+    ctx.strokeStyle = brand; ctx.lineWidth = 1.5;
+    for (const e of chosen) {
+      const b = bounds(e), [sx0, sy0] = toScreen(c, b.x0, b.y0), [sx1, sy1] = toScreen(c, b.x1, b.y1);
+      ctx.strokeRect(sx0 - 4, sy0 - 4, sx1 - sx0 + 8, sy1 - sy0 + 8);
+    }
+    if (chosen.length === 1 && !st.mode) {
+      ctx.fillStyle = "#ffffff";
+      for (const [hx, hy] of handlesOf(chosen[0], c)) { ctx.fillRect(hx - HANDLE / 2, hy - HANDLE / 2, HANDLE, HANDLE); ctx.strokeRect(hx - HANDLE / 2, hy - HANDLE / 2, HANDLE, HANDLE); }
+    }
+    if (st.marquee) {
+      const [sx0, sy0] = toScreen(c, st.marquee.x0, st.marquee.y0), [sx1, sy1] = toScreen(c, st.marquee.x1, st.marquee.y1);
+      ctx.fillStyle = `${brand}1a`; ctx.fillRect(sx0, sy0, sx1 - sx0, sy1 - sy0); ctx.strokeRect(sx0, sy0, sx1 - sx0, sy1 - sy0);
+    }
+    // Minimap.
+    const mcv = mini.current, m = mcv?.getContext("2d");
+    if (mcv && m && mcv.clientWidth) {
+      const MW = mcv.clientWidth, MH = mcv.clientHeight;
+      if (mcv.width !== Math.round(MW * dpr)) { mcv.width = Math.round(MW * dpr); mcv.height = Math.round(MH * dpr); }
+      m.setTransform(dpr, 0, 0, dpr, 0, 0);
+      m.fillStyle = dark ? "#262b37" : "#ffffff"; m.fillRect(0, 0, MW, MH);
+      const all = union([...els.map(bounds), view])!;
+      const s = Math.min(MW / (all.x1 - all.x0 || 1), MH / (all.y1 - all.y0 || 1)) * 0.9;
+      const ox = (MW - (all.x1 - all.x0) * s) / 2 - all.x0 * s, oy = (MH - (all.y1 - all.y0) * s) / 2 - all.y0 * s;
+      miniMap.current = { s, ox, oy };
+      for (const e of els) {
+        const b = bounds(e);
+        m.fillStyle = e.kind === "sticky" ? STICKY[e.c] ?? STICKY[0] : `${inkOf(e.c, dark)}99`;
+        m.fillRect(b.x0 * s + ox, b.y0 * s + oy, Math.max(1.5, (b.x1 - b.x0) * s), Math.max(1.5, (b.y1 - b.y0) * s));
+      }
+      m.strokeStyle = brand; m.lineWidth = 1.5;
+      m.strokeRect(view.x0 * s + ox, view.y0 * s + oy, (view.x1 - view.x0) * s, (view.y1 - view.y0) * s);
     }
   };
-  const exportPng = () => {
-    const out = document.createElement("canvas");
-    out.width = BOARD_W; out.height = BOARD_H;
-    const ctx = out.getContext("2d")!;
-    ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, BOARD_W, BOARD_H);
-    ctx.drawImage(canvas.current!, 0, 0);
-    const a = document.createElement("a");
-    a.href = out.toDataURL("image/png"); a.download = "havruta-board.png"; a.click();
+  useEffect(() => { schedule(); });
+  useEffect(() => () => cancelAnimationFrame(raf.current), []);
+  useEffect(() => room.subscribeBoard(() => {
+    // Someone else deleted what I had selected.
+    if (opts.current.sel.some((id) => !room.board.els[id])) setSel((s) => s.filter((id) => room.board.els[id]));
+    force((n) => n + 1);
+  }), [room]);
+  useEffect(() => { localStorage.setItem(BG_KEY, bg); }, [bg]);
+  useEffect(() => {
+    const mo = new MutationObserver(schedule);
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+    // Pointers of people who left fade out.
+    const tick = setInterval(() => { if (room.cursors.size) force((n) => n + 1); }, 3000);
+    return () => { mo.disconnect(); clearInterval(tick); };
+  }, [schedule, room]);
+
+  // Size, wheel and first camera, whenever the board's box is (re)created.
+  useEffect(() => {
+    if (!host) return;
+    const cv = canvas.current!;
+    const ro = new ResizeObserver(() => {
+      const r = host.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+      size.current = { w: r.width, h: r.height };
+      cv.width = Math.max(1, Math.round(r.width * dpr)); cv.height = Math.max(1, Math.round(r.height * dpr));
+      if (!fitted.current && r.width > 0) {
+        fitted.current = true;
+        const b = union(Object.values(room.board.els).map(bounds));
+        setCam(b ? fitCam(b, r.width, r.height) : { x: 0, y: 0, z: 1 });
+      }
+      drawRef.current();
+    });
+    ro.observe(host);
+    const wheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const r = cv.getBoundingClientRect(), c = camRef.current;
+      if (e.ctrlKey || e.metaKey) {
+        // Trackpad pinch sends small steps with ctrlKey; a mouse wheel sends big ones.
+        const step = e.deltaMode ? e.deltaY * 0.05 : e.deltaY * (Math.abs(e.deltaY) < 40 ? 0.01 : 0.0025);
+        setCam(zoomAt(c, Math.exp(-step), e.clientX - r.left, e.clientY - r.top));
+      } else {
+        const k = e.deltaMode ? 16 : 1;
+        const dx = e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX, dy = e.shiftKey && !e.deltaX ? 0 : e.deltaY;
+        setCam({ ...c, x: c.x + (dx * k) / c.z, y: c.y + (dy * k) / c.z });
+      }
+    };
+    cv.addEventListener("wheel", wheel, { passive: false });
+    return () => { ro.disconnect(); cv.removeEventListener("wheel", wheel); };
+  }, [host, room, setCam]);
+
+  // ---------- history ----------
+  const apply = (changes: Change[], forward: boolean) => {
+    const ups: El[] = [], dels: string[] = [];
+    for (const ch of changes) {
+      const target = forward ? ch.a : ch.b, other = forward ? ch.b : ch.a;
+      if (target) ups.push(target); else if (other) dels.push(other.id);
+    }
+    if (dels.length) room.boardDelete(dels);
+    if (ups.length) room.boardUpsert(ups);
+  };
+  const commit = (changes: Change[]) => {
+    if (!changes.length) return;
+    apply(changes, true);
+    hist.current.undo.push(changes);
+    if (hist.current.undo.length > 200) hist.current.undo.shift();
+    hist.current.redo = [];
+    force((n) => n + 1);
+  };
+  const undo = () => { const ch = hist.current.undo.pop(); if (!ch) return; apply(ch, false); hist.current.redo.push(ch); setSel([]); force((n) => n + 1); };
+  const redo = () => { const ch = hist.current.redo.pop(); if (!ch) return; apply(ch, true); hist.current.undo.push(ch); force((n) => n + 1); };
+
+  const base = (kind: Kind): Omit<El, "x" | "y" | "w" | "h"> => {
+    const now = Date.now();
+    const o = opts.current;
+    return { id: crypto.randomUUID(), kind, c: o.color, sw: WIDTHS[o.width], z: topZ(room.board) + 1, by: room.author, at: now, up: now, ...(o.fill && SHAPES.includes(kind as Tool) ? { fill: true } : {}) };
+  };
+  const newText = (wx: number, wy: number): El => ({ ...base("text"), x: wx, y: wy - 12, w: 320, h: 30, text: "", fs: 20 });
+
+  // ---------- pointer ----------
+  const local = (e: { clientX: number; clientY: number }) => { const r = canvas.current!.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top] as [number, number]; };
+  const tol = () => 6 / camRef.current.z;
+
+  const handleAt = (sx: number, sy: number) => {
+    const s = opts.current.sel;
+    if (s.length !== 1) return -1;
+    const e = room.board.els[s[0]];
+    if (!e) return -1;
+    const i = handlesOf(e, camRef.current).findIndex(([hx, hy]) => Math.abs(hx - sx) <= HANDLE && Math.abs(hy - sy) <= HANDLE);
+    return i < 0 ? -1 : e.kind === "line" || e.kind === "arrow" ? 4 + i : i;
   };
 
-  return (
-    <div className="space-y-2">
-      <div className="flex flex-wrap items-center gap-1.5" role="toolbar" aria-label={t("board.tools")}>
-        {COLORS.slice(0, -1).map((c, i) => (
-          <button key={c} type="button" aria-label={t("board.color", { n: i + 1 })} aria-pressed={color === i} onClick={() => setColor(i)}
-            className={`h-7 w-7 rounded-full ring-offset-2 ${color === i ? "ring-2 ring-brand-600" : "ring-1 ring-slate-300"}`} style={{ background: c }} />
+  const startEdit = (el: El, isNew: boolean) => { setEdit({ el, isNew, text: el.text ?? "" }); setSel([]); setHover(null); };
+
+  const eraseAt = (wx: number, wy: number) => {
+    const st = g.current;
+    const target = topAt(list().filter((x) => !st.erased.has(x.id)), wx, wy, tol() * 1.5);
+    if (target) { st.erased.add(target.id); schedule(); }
+  };
+
+  const down = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (opts.current.edit) { finishEdit(); return; }
+    host?.focus({ preventScroll: true });
+    setMenu(null);
+    const [sx, sy] = local(e);
+    pointers.current.set(e.pointerId, { x: sx, y: sy });
+    canvas.current!.setPointerCapture(e.pointerId);
+    const st = g.current, c = camRef.current;
+    if (pointers.current.size === 2) {
+      // Second finger: pan and pinch-zoom, and drop whatever the first finger started.
+      const [a, b] = [...pointers.current.values()];
+      g.current = { ...idle(), mode: "pinch", pinch: { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, cam: c } };
+      schedule();
+      return;
+    }
+    if (pointers.current.size > 2) return;
+    const [wx, wy] = toWorld(c, sx, sy);
+    st.start = [wx, wy]; st.moved = false;
+    const o = opts.current;
+    if (e.button === 1 || space.current || o.tool === "hand") { st.mode = "pan"; st.pan = { sx, sy, cam: c }; return; }
+    if (e.button === 2) return;
+    if (o.tool === "pen" || o.tool === "hl") { st.mode = "draw"; st.pts = [wx, wy]; st.live = strokeFrom(st.pts, { ...base("stroke"), ...(o.tool === "hl" ? { hl: true } : {}) }); schedule(); return; }
+    if (o.tool === "eraser") { st.mode = "erase"; st.erased = new Set(); eraseAt(wx, wy); return; }
+    if (SHAPES.includes(o.tool)) {
+      st.mode = "shape";
+      st.live = { ...base(o.tool as Kind), x: wx, y: wy, w: 0, h: 0, ...(o.tool === "frame" ? { text: "", fs: 16 } : {}) };
+      return;
+    }
+    if (o.tool === "text") {
+      const target = topAt(list(), wx, wy, tol());
+      if (target && (target.kind === "text" || target.kind === "sticky")) startEdit(target, false);
+      else startEdit(newText(wx, wy), true);
+      return;
+    }
+    if (o.tool === "sticky") { startEdit({ ...base("sticky"), x: wx - 100, y: wy - 100, w: 200, h: 200, text: "", fs: 20 }, true); return; }
+    // Select tool.
+    const hIdx = handleAt(sx, sy);
+    if (hIdx >= 0) { st.mode = "resize"; st.handle = hIdx; st.orig = [room.board.els[o.sel[0]]]; return; }
+    const target = topAt(list(), wx, wy, tol());
+    if (target) {
+      let next = o.sel;
+      if (e.shiftKey) next = o.sel.includes(target.id) ? o.sel.filter((x) => x !== target.id) : [...o.sel, target.id];
+      else if (!o.sel.includes(target.id)) next = [target.id];
+      setSel(next);
+      opts.current.sel = next;
+      st.mode = "move";
+      st.orig = next.map((id) => room.board.els[id]).filter(Boolean);
+      return;
+    }
+    if (!e.shiftKey) { setSel([]); opts.current.sel = []; }
+    st.mode = "marquee"; st.marquee = normBox(wx, wy, wx, wy);
+  };
+
+  const move = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const [sx, sy] = local(e), c = camRef.current, st = g.current;
+    const [wx, wy] = toWorld(c, sx, sy);
+    const now = performance.now();
+    if (now - lastCursor.current > 60 && room.peers.size) { lastCursor.current = now; room.sendCursor(wx, wy); }
+    if (pointers.current.has(e.pointerId)) pointers.current.set(e.pointerId, { x: sx, y: sy });
+    if (!st.mode) {
+      const o = opts.current;
+      if (e.pointerType === "mouse" && (o.tool === "select" || o.showAuthors)) {
+        const h = topAt(list(), wx, wy, tol());
+        if (h?.id !== hover?.id || (h && (Math.abs(sx - (hover?.sx ?? 0)) > 30 || Math.abs(sy - (hover?.sy ?? 0)) > 30))) setHover(h ? { id: h.id, sx, sy } : null);
+      }
+      if (canvas.current) {
+        canvas.current.style.cursor = space.current || o.tool === "hand" ? "grab"
+          : o.tool === "select" ? (handleAt(sx, sy) >= 0 ? "nwse-resize" : topAt(list(), wx, wy, tol()) ? "move" : "default")
+          : o.tool === "text" ? "text" : "crosshair";
+      }
+      return;
+    }
+    if (hover) setHover(null);
+    const [x0, y0] = st.start;
+    switch (st.mode) {
+      case "pinch": {
+        if (pointers.current.size < 2 || !st.pinch) return;
+        const [a, b] = [...pointers.current.values()];
+        const d = Math.hypot(a.x - b.x, a.y - b.y) || 1, mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+        const p = st.pinch, z = Math.min(5, Math.max(0.1, p.cam.z * (d / p.d)));
+        const [wx0, wy0] = toWorld(p.cam, p.mx, p.my);
+        setCam({ z, x: wx0 - mx / z, y: wy0 - my / z });
+        return;
+      }
+      case "pan": { const p = st.pan!; setCam({ ...p.cam, x: p.cam.x - (sx - p.sx) / p.cam.z, y: p.cam.y - (sy - p.sy) / p.cam.z }); return; }
+      case "draw": {
+        const evs = e.nativeEvent.getCoalescedEvents?.() ?? [];
+        for (const ce of evs.length ? evs : [e.nativeEvent]) { const [px, py] = toWorld(c, ...local(ce)); st.pts.push(px, py); }
+        st.live = strokeFrom(st.pts, st.live!);
+        break;
+      }
+      case "erase": eraseAt(wx, wy); break;
+      case "shape": {
+        let dx = wx - x0, dy = wy - y0;
+        const k = st.live!.kind;
+        if (e.shiftKey) [dx, dy] = constrain(k, dx, dy);
+        st.live = k === "line" || k === "arrow" ? { ...st.live!, x: x0, y: y0, w: dx, h: dy } : { ...st.live!, x: Math.min(x0, x0 + dx), y: Math.min(y0, y0 + dy), w: Math.abs(dx), h: Math.abs(dy) };
+        break;
+      }
+      case "move": {
+        const dx = wx - x0, dy = wy - y0;
+        if (!st.moved && Math.hypot(dx, dy) * c.z < 3) return;
+        st.moved = true;
+        st.preview = new Map(st.orig.map((el) => [el.id, moved(el, dx, dy)]));
+        break;
+      }
+      case "resize": {
+        const el = st.orig[0];
+        st.moved = true;
+        if (st.handle >= 4) {
+          const ex = el.x + el.w, ey = el.y + el.h;
+          let next: El;
+          if (st.handle === 4) { let [dx, dy] = [ex - wx, ey - wy]; if (e.shiftKey) [dx, dy] = constrain(el.kind, dx, dy); next = { ...el, x: ex - dx, y: ey - dy, w: dx, h: dy }; }
+          else { let [dx, dy] = [wx - el.x, wy - el.y]; if (e.shiftKey) [dx, dy] = constrain(el.kind, dx, dy); next = { ...el, w: dx, h: dy }; }
+          st.preview = new Map([[el.id, next]]);
+          break;
+        }
+        const b = bounds(el);
+        const fx = st.handle === 0 || st.handle === 3 ? b.x1 : b.x0, fy = st.handle === 0 || st.handle === 1 ? b.y1 : b.y0;
+        let dx = wx - fx, dy = wy - fy;
+        if (e.shiftKey || el.kind === "image") {
+          const r = (b.x1 - b.x0) / Math.max(1, b.y1 - b.y0);
+          if (Math.abs(dx) / r > Math.abs(dy)) dy = (Math.sign(dy || 1) * Math.abs(dx)) / r; else dx = Math.sign(dx || 1) * Math.abs(dy) * r;
+        }
+        let next = resized(el, normBox(fx, fy, fx + dx, fy + dy));
+        if (next.kind === "text") next = { ...next, h: textHeight(next) };
+        st.preview = new Map([[el.id, next]]);
+        break;
+      }
+      case "marquee": st.marquee = normBox(x0, y0, wx, wy); break;
+    }
+    schedule();
+  };
+
+  const up = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    pointers.current.delete(e.pointerId);
+    const st = g.current;
+    if (st.mode === "pinch") {
+      if (pointers.current.size === 0) st.mode = null;
+      else { const p = [...pointers.current.values()][0]; st.mode = "pan"; st.pan = { sx: p.x, sy: p.y, cam: camRef.current }; }
+      return;
+    }
+    const mode = st.mode;
+    if (mode === "draw" && st.live && st.pts.length) {
+      commit([{ b: null, a: strokeFrom(thinPts(st.pts, 1.5 / camRef.current.z), st.live) }]);
+    } else if (mode === "shape" && st.live) {
+      let el = st.live;
+      const line = el.kind === "line" || el.kind === "arrow";
+      if (Math.abs(el.w) * camRef.current.z < 4 && Math.abs(el.h) * camRef.current.z < 4) {
+        // A click with a shape tool drops a shape of a usual size.
+        const [x, y] = st.start, [w, h] = el.kind === "frame" ? [480, 320] : line ? [160, 0] : [140, 100];
+        el = line ? { ...el, x, y, w, h } : { ...el, x: x - w / 2, y: y - h / 2, w, h };
+      }
+      if (el.kind === "frame") el = { ...el, text: t("board.frameName") };
+      commit([{ b: null, a: el }]);
+      if (el.kind === "frame") { setToolState("select"); setSel([el.id]); }
+    } else if ((mode === "move" || mode === "resize") && st.moved && st.preview.size) {
+      commit(st.orig.map((b) => ({ b, a: st.preview.get(b.id) ?? b })));
+    } else if (mode === "marquee" && st.marquee) {
+      const m = st.marquee;
+      const inside = list().filter((x) => { const b = bounds(x); return b.x0 >= m.x0 && b.x1 <= m.x1 && b.y0 >= m.y0 && b.y1 <= m.y1; }).map((x) => x.id);
+      if (inside.length) setSel((s) => (e.shiftKey ? [...new Set([...s, ...inside])] : inside));
+    } else if (mode === "erase" && st.erased.size) {
+      commit([...st.erased].map((id) => room.board.els[id]).filter(Boolean).map((b) => ({ b, a: null })));
+    }
+    g.current = idle();
+    schedule();
+  };
+
+  const dbl = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    const [wx, wy] = toWorld(camRef.current, ...local(e));
+    const target = topAt(list(), wx, wy, tol());
+    if (target && (target.kind === "text" || target.kind === "sticky" || target.kind === "frame")) startEdit(target, false);
+    else if (!target && opts.current.tool === "select") startEdit(newText(wx, wy), true);
+  };
+
+  // ---------- text editing ----------
+  const finishEdit = () => {
+    const ed = opts.current.edit;
+    if (!ed) return;
+    opts.current.edit = null;
+    setEdit(null);
+    const text = (textRef.current?.value ?? ed.text).replace(/\s+$/, "").slice(0, 4000);
+    if (!text && ed.el.kind !== "frame") {
+      if (!ed.isNew) commit([{ b: ed.el, a: null }]);
+      return;
+    }
+    if (!ed.isNew && text === (ed.el.text ?? "")) return;
+    const el: El = { ...ed.el, text };
+    if (el.kind === "text") {
+      // Short text gets a box that fits it; long text wraps at the box width.
+      if (ed.isNew) { const m = measurer(el.fs ?? 20); el.w = Math.min(480, Math.max(40, ...text.split("\n").map((l) => m(l) + 4))); }
+      el.h = textHeight(el);
+    } else if (el.kind === "sticky") el.h = Math.max(el.h, textHeight(el));
+    commit([{ b: ed.isNew ? null : ed.el, a: el }]);
+    if (opts.current.tool === "text" || opts.current.tool === "sticky") setToolState("select");
+  };
+  useEffect(() => { if (edit) setTimeout(() => textRef.current?.focus(), 0); }, [edit?.el.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ---------- selection actions ----------
+  const selected = () => opts.current.sel.map((id) => room.board.els[id]).filter(Boolean);
+  const del = () => { const s = selected(); if (!s.length) return; commit(s.map((b) => ({ b, a: null }))); setSel([]); };
+  const duplicate = (from = selected(), dx = 24) => {
+    if (!from.length) return;
+    let z = topZ(room.board);
+    const now = Date.now();
+    const copies = from.map(({ ed: _ed, ...x }) => ({ ...moved(x, dx, dx), id: crypto.randomUUID(), z: ++z, by: room.author, at: now, up: now }));
+    commit(copies.map((a) => ({ b: null, a })));
+    setToolState("select");
+    setSel(copies.map((x) => x.id));
+  };
+  const reorder = (front: boolean) => {
+    const s = selected().sort((a, b) => a.z - b.z);
+    if (!s.length) return;
+    let z = front ? topZ(room.board) : bottomZ(room.board) - s.length - 1;
+    commit(s.map((b) => ({ b, a: { ...b, z: ++z } })));
+  };
+  const recolor = (i: number) => {
+    setColor(i);
+    const s = selected().filter((x) => x.kind !== "image");
+    if (s.length) commit(s.map((b) => ({ b, a: { ...b, c: i } })));
+  };
+  const rewidth = (i: number) => {
+    setWidth(i);
+    const s = selected().filter((x) => !["text", "sticky", "image"].includes(x.kind));
+    if (s.length) commit(s.map((b) => ({ b, a: { ...b, sw: WIDTHS[i] } })));
+  };
+
+  // ---------- images and paste ----------
+  const addImage = async (file: Blob, at?: [number, number]) => {
+    const img = await shrinkImage(file);
+    if (!img) { toast(t("board.imageTooBig")); return; }
+    const { w: vw, h: vh } = size.current, c = camRef.current;
+    const [cx, cy] = at ?? toWorld(c, vw / 2, vh / 2);
+    const s = Math.min(1, 480 / Math.max(img.w, img.h)) / c.z;
+    const w = img.w * s, h = img.h * s;
+    const el: El = { ...base("image"), x: cx - w / 2, y: cy - h / 2, w, h, src: img.src };
+    commit([{ b: null, a: el }]);
+    setToolState("select"); setSel([el.id]);
+  };
+  const pasteRef = useRef<(e: ClipboardEvent) => void>(() => {});
+  pasteRef.current = (e: ClipboardEvent) => {
+    if (!host || !host.contains(document.activeElement) || opts.current.edit) return;
+    const file = [...(e.clipboardData?.files ?? [])].find((f) => f.type.startsWith("image/"));
+    if (file) { e.preventDefault(); void addImage(file); return; }
+    if (clip.current.length) { e.preventDefault(); pasteN.current++; duplicate(clip.current, 24 * pasteN.current); return; }
+    const text = e.clipboardData?.getData("text/plain")?.trim();
+    if (text) {
+      e.preventDefault();
+      const { w: vw, h: vh } = size.current, [cx, cy] = toWorld(camRef.current, vw / 2, vh / 2);
+      const el: El = { ...newText(cx - 160, cy), text: text.slice(0, 4000) };
+      commit([{ b: null, a: { ...el, h: textHeight(el) } }]);
+    }
+  };
+  useEffect(() => {
+    const paste = (e: ClipboardEvent) => pasteRef.current(e);
+    document.addEventListener("paste", paste);
+    return () => document.removeEventListener("paste", paste);
+  }, []);
+
+  // ---------- camera ----------
+  const zoomBy = (f: number) => { const { w, h } = size.current; setCam(zoomAt(camRef.current, f, w / 2, h / 2)); };
+  const reset100 = () => { const { w, h } = size.current, c = camRef.current; setCam(zoomAt(c, 1 / c.z, w / 2, h / 2)); };
+  const fit = () => { const { w, h } = size.current; setCam(fitCam(union(Object.values(room.board.els).map(bounds)), w, h)); };
+  const miniDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const el = mini.current!;
+    const go = (ev: { clientX: number; clientY: number }) => {
+      const r = el.getBoundingClientRect(), m = miniMap.current, c = camRef.current, { w, h } = size.current;
+      const wx = (ev.clientX - r.left - m.ox) / m.s, wy = (ev.clientY - r.top - m.oy) / m.s;
+      setCam({ ...c, x: wx - w / 2 / c.z, y: wy - h / 2 / c.z });
+    };
+    e.stopPropagation();
+    el.setPointerCapture(e.pointerId);
+    go(e);
+    const mv = (ev: PointerEvent) => go(ev);
+    const end = () => { el.removeEventListener("pointermove", mv); el.removeEventListener("pointerup", end); el.removeEventListener("pointercancel", end); };
+    el.addEventListener("pointermove", mv);
+    el.addEventListener("pointerup", end);
+    el.addEventListener("pointercancel", end);
+  };
+
+  // ---------- keyboard ----------
+  const key = (e: React.KeyboardEvent) => {
+    if ((e.target as HTMLElement).closest("textarea, input, select, button, [role=menu]")) { if (e.key === "Escape") setMenu(null); return; }
+    const mod = e.ctrlKey || e.metaKey;
+    if (e.code === "Space") { e.preventDefault(); space.current = true; if (canvas.current) canvas.current.style.cursor = "grab"; return; }
+    if (mod && e.code === "KeyZ") { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
+    if (mod && e.code === "KeyY") { e.preventDefault(); redo(); return; }
+    if (mod && e.code === "KeyD") { e.preventDefault(); duplicate(); return; }
+    if (mod && e.code === "KeyC") { const s = selected(); if (s.length) { clip.current = s; pasteN.current = 0; } return; }
+    if (mod && e.code === "KeyX") { const s = selected(); if (s.length) { clip.current = s; pasteN.current = 0; del(); } return; }
+    if (mod && e.code === "KeyA") { e.preventDefault(); setToolState("select"); setSel(Object.keys(room.board.els)); return; }
+    if (mod && (e.key === "=" || e.key === "+")) { e.preventDefault(); zoomBy(1.2); return; }
+    if (mod && e.key === "-") { e.preventDefault(); zoomBy(1 / 1.2); return; }
+    if (mod && e.key === "0") { e.preventDefault(); reset100(); return; }
+    if (mod || e.altKey) return;
+    if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); del(); return; }
+    if (e.key === "Escape") { if (opts.current.sel.length) setSel([]); else if (full) setFull(false); return; }
+    if (e.key === "]") { reorder(true); return; }
+    if (e.key === "[") { reorder(false); return; }
+    if (e.shiftKey && e.code === "Digit1") { fit(); return; }
+    if (e.key === "+" || e.key === "=") { zoomBy(1.2); return; }
+    if (e.key === "-") { zoomBy(1 / 1.2); return; }
+    if (e.key === "Enter" && opts.current.sel.length === 1) {
+      const el = room.board.els[opts.current.sel[0]];
+      if (el && (el.kind === "text" || el.kind === "sticky" || el.kind === "frame")) { e.preventDefault(); startEdit(el, false); }
+      return;
+    }
+    const arrow = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as Record<string, number[]>)[e.key];
+    if (arrow && opts.current.sel.length) {
+      e.preventDefault();
+      const step = (e.shiftKey ? 20 : 2) / camRef.current.z;
+      commit(selected().map((b) => ({ b, a: moved(b, arrow[0] * step, arrow[1] * step) })));
+      return;
+    }
+    const tl = TOOLS.find((x) => x.code === e.code);
+    if (tl) { e.preventDefault(); setTool(tl.id); }
+  };
+  const keyUp = (e: React.KeyboardEvent) => { if (e.code === "Space") { space.current = false; if (canvas.current) canvas.current.style.cursor = ""; } };
+
+  // ---------- export ----------
+  const exportBox = () => union(Object.values(room.board.els).map(bounds)) ?? viewBox(camRef.current, size.current.w, size.current.h);
+  const renderPng = async () => {
+    const els = list(), b = exportBox(), pad = 32;
+    await Promise.all(els.filter((x) => x.kind === "image").map((x) => new Promise<void>((ok) => { if (imageFor(x, () => ok())) ok(); else setTimeout(ok, 1500); })));
+    const W = b.x1 - b.x0 + pad * 2, H = b.y1 - b.y0 + pad * 2;
+    const s = Math.min(2, 8000 / W, 8000 / H);
+    const out = document.createElement("canvas");
+    out.width = Math.max(1, Math.round(W * s)); out.height = Math.max(1, Math.round(H * s));
+    const ctx = out.getContext("2d")!;
+    ctx.fillStyle = PAPER.light; ctx.fillRect(0, 0, out.width, out.height);
+    ctx.setTransform(s, 0, 0, s, (pad - b.x0) * s, (pad - b.y0) * s);
+    for (const e of els) drawEl(ctx, e, false, () => {});
+    return out.toDataURL("image/png");
+  };
+  const exportPng = async () => { setMenu(null); download(await renderPng(), "havruta-board.png"); };
+  const exportSvg = () => {
+    setMenu(null);
+    const url = URL.createObjectURL(new Blob([toSVG(list(), exportBox())], { type: "image/svg+xml" }));
+    download(url, "havruta-board.svg");
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  };
+  const exportPdf = async () => {
+    setMenu(null);
+    // Open the window first, while the click still counts, then fill it.
+    const w = window.open("", "_blank");
+    if (!w) { toast(t("board.popupBlocked")); return; }
+    const src = await renderPng();
+    w.document.title = t("board.title");
+    const style = w.document.createElement("style");
+    style.textContent = "@page{margin:10mm}html,body{margin:0;background:#fff}img{display:block;max-width:100%;max-height:96vh;margin:auto}";
+    w.document.head.appendChild(style);
+    const img = w.document.createElement("img");
+    img.alt = t("board.title");
+    img.onload = () => setTimeout(() => w.print(), 150);
+    img.src = src;
+    w.document.body.appendChild(img);
+  };
+
+  // ---------- render ----------
+  const count = Object.keys(room.board.els).length;
+  const stats = useMemo(() => authors(room.board), [room.board]);
+  const nameOf = (id: string, name: string) => (id && id === room.me.id ? t("board.me") : name || t("board.someone"));
+  const hovered = hover ? room.board.els[hover.id] : undefined;
+  const one = sel.length === 1 ? room.board.els[sel[0]] : undefined;
+  const cursors = [...room.cursors.entries()].filter(([, c]) => Date.now() - c.at < 8000);
+  const dark = isDark();
+  const btn = "flex h-8 min-w-8 shrink-0 items-center justify-center rounded-lg px-1.5 text-sm transition-colors duration-150 disabled:opacity-40";
+  const on = "bg-brand-600 text-white shadow-sm";
+  const off = "text-slate-700 hover:bg-slate-100";
+  const tagFor = (el: El) => {
+    const who = t("board.writtenBy", { name: nameOf(el.by.id, el.by.name), time: hhmm(el.at, lang) });
+    return el.ed && el.ed !== el.by.name ? `${who} · ${t("board.editedBy", { name: el.ed })}` : who;
+  };
+  const edStyle = (() => {
+    if (!edit) return null;
+    const el = edit.el, fs = (el.fs ?? 20) * cam.z;
+    if (el.kind === "frame") {
+      const [sx, sy] = toScreen(cam, el.x, el.y - (el.fs ?? 16) * 1.7);
+      return { left: sx, top: sy, width: Math.max(160, el.w * cam.z), fontSize: fs, fontWeight: 600, height: fs * 1.6, color: inkOf(el.c, dark) } as React.CSSProperties;
+    }
+    const [sx, sy] = toScreen(cam, el.x, el.y);
+    const sticky = el.kind === "sticky";
+    return {
+      left: sx, top: sy, width: el.w * cam.z, minHeight: sticky ? el.h * cam.z : fs * LH + 4, fontSize: fs, padding: sticky ? 12 * cam.z : 0, lineHeight: LH,
+      background: sticky ? STICKY[el.c] ?? STICKY[0] : "transparent", color: sticky ? "#1f2937" : inkOf(el.c, dark), borderRadius: 6,
+    } as React.CSSProperties;
+  })();
+  const menuItem = "block w-full rounded-lg px-2 py-1.5 text-start text-sm hover:bg-slate-50";
+
+  const board = (
+    <div className={full ? "fixed inset-0 z-[70] flex flex-col gap-2 bg-slate-50 p-2 sm:p-3" : "space-y-2"} role={full ? "dialog" : undefined} aria-modal={full || undefined} aria-label={full ? t("board.title") : undefined}>
+      {/* Tools */}
+      <div className="flex items-center gap-1 overflow-x-auto rounded-xl border border-slate-200 bg-white p-1 [scrollbar-width:thin]" role="toolbar" aria-label={t("board.tools")} data-tour="board-tools">
+        {TOOLS.map((x) => (
+          <button key={x.id} type="button" className={`${btn} ${tool === x.id ? on : off} ${x.id === "text" ? "font-serif font-bold" : ""}`} aria-pressed={tool === x.id}
+            title={`${t(`board.tool.${x.id}`)} (${x.key})`} aria-label={t(`board.tool.${x.id}`)} onClick={() => setTool(x.id)}>{x.icon}</button>
         ))}
-        <Button variant={color === COLORS.length - 1 ? "primary" : "subtle"} className="!px-2 !py-1 text-xs" aria-pressed={color === COLORS.length - 1} onClick={() => setColor(COLORS.length - 1)}>🧽 {t("board.eraser")}</Button>
-        <Button variant={marker ? "primary" : "subtle"} className="!px-2 !py-1 text-xs" aria-pressed={marker} onClick={() => setMarker(!marker)}>🖍️ {t("board.marker")}</Button>
-        {WIDTHS.map((w, i) => (
-          <button key={w} type="button" aria-label={t("board.width", { n: i + 1 })} aria-pressed={width === i} onClick={() => setWidth(i)}
-            className={`flex h-7 w-7 items-center justify-center rounded-lg ${width === i ? "bg-brand-100" : "bg-slate-100"}`}>
-            <span className="rounded-full bg-slate-800" style={{ width: 3 + i * 4, height: 3 + i * 4 }} />
-          </button>
-        ))}
-        <span className="ms-auto flex gap-1.5">
-          <Button variant="subtle" className="!px-2 !py-1 text-xs" onClick={undo}>↶ {t("board.undo")}</Button>
-          <Button variant="subtle" className="!px-2 !py-1 text-xs" onClick={() => { if (confirm(t("board.clearConfirm"))) room.clearDrawing(); }}>🗑️ {t("board.clear")}</Button>
-          <Button variant="subtle" className="!px-2 !py-1 text-xs" onClick={exportPng}>⬇️ PNG</Button>
+        <button type="button" className={`${btn} ${off}`} title={t("board.tool.image")} aria-label={t("board.tool.image")} onClick={() => fileRef.current?.click()}>🖼️</button>
+        <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void addImage(f); e.target.value = ""; }} />
+        <span className="mx-1 h-6 w-px shrink-0 bg-slate-200" aria-hidden />
+        <button type="button" className={`${btn} ${off}`} onClick={undo} disabled={!hist.current.undo.length} title={`${t("board.undo")} (Ctrl+Z)`} aria-label={t("board.undo")}>↶</button>
+        <button type="button" className={`${btn} ${off}`} onClick={redo} disabled={!hist.current.redo.length} title={`${t("board.redo")} (Ctrl+Shift+Z)`} aria-label={t("board.redo")}>↷</button>
+        <span className="ms-auto flex shrink-0 items-center gap-1">
+          <button type="button" className={`${btn} ${showAuthors ? on : off} whitespace-nowrap text-xs`} aria-pressed={showAuthors} onClick={() => { setShowAuthors(!showAuthors); setFilter(null); }}>👥 {t("board.authors")}</button>
+          <span className="relative">
+            <button type="button" className={`${btn} ${off}`} aria-expanded={menu === "bg"} aria-haspopup="menu" title={t("board.bg")} aria-label={t("board.bg")} onClick={() => setMenu(menu === "bg" ? null : "bg")}>▦</button>
+            {menu === "bg" && (
+              <div className="fixed z-[80] mt-1 w-40 rounded-xl border border-slate-200 bg-white p-1 shadow-lg" role="menu" style={{ insetInlineEnd: 12 }}>
+                {BGS.map((b) => <button key={b} type="button" role="menuitemradio" aria-checked={bg === b} className={`${menuItem} ${bg === b ? "bg-brand-50 font-medium" : ""}`} onClick={() => { setBg(b); setMenu(null); }}>{t(`board.bg_${b}`)}</button>)}
+                <button type="button" role="menuitemcheckbox" aria-checked={minimap} className={`${menuItem} mt-1 border-t border-slate-100`} onClick={() => { setMinimap(!minimap); setMenu(null); }}>{minimap ? "✓ " : ""}{t("board.minimap")}</button>
+              </div>
+            )}
+          </span>
+          <span className="relative">
+            <button type="button" className={`${btn} ${off} whitespace-nowrap text-xs`} aria-expanded={menu === "export"} aria-haspopup="menu" onClick={() => setMenu(menu === "export" ? null : "export")}>⬇️ {t("board.export")}</button>
+            {menu === "export" && (
+              <div className="fixed z-[80] mt-1 w-40 rounded-xl border border-slate-200 bg-white p-1 shadow-lg" role="menu" style={{ insetInlineEnd: 12 }}>
+                <button type="button" role="menuitem" className={menuItem} onClick={() => void exportPng()}>🖼️ PNG</button>
+                <button type="button" role="menuitem" className={menuItem} onClick={exportSvg}>✒️ SVG</button>
+                <button type="button" role="menuitem" className={menuItem} onClick={() => void exportPdf()}>📄 {t("board.pdf")}</button>
+              </div>
+            )}
+          </span>
+          <button type="button" className={`${btn} ${off}`} onClick={() => { if (confirm(t("board.clearConfirm"))) { room.clearDrawing(); hist.current = { undo: [], redo: [] }; setSel([]); } }} title={t("board.clear")} aria-label={t("board.clear")}>🗑️</button>
+          <button type="button" className={`${btn} ${off}`} onClick={() => setFull(!full)} title={full ? t("board.exitFull") : t("board.full")} aria-label={full ? t("board.exitFull") : t("board.full")}>{full ? "🗗" : "⛶"}</button>
         </span>
       </div>
-      <canvas ref={canvas} width={BOARD_W} height={BOARD_H} aria-label={t("board.title")}
-        className="block aspect-[16/10] w-full touch-none rounded-xl bg-white ring-1 ring-slate-300"
-        onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} />
-      <p className="text-xs text-slate-500">{t("board.note")}</p>
+      {/* Style */}
+      <div className="flex items-center gap-1 overflow-x-auto py-0.5 [scrollbar-width:thin]" role="toolbar" aria-label={t("board.style")}>
+        {INK.map((c, i) => (
+          <button key={c} type="button" aria-label={t("board.color", { n: i + 1 })} aria-pressed={color === i} onClick={() => recolor(i)}
+            className={`h-7 w-7 shrink-0 rounded-full ring-offset-2 transition-shadow duration-150 ${color === i ? "ring-2 ring-brand-600" : "ring-1 ring-slate-300"}`}
+            style={{ background: tool === "sticky" || one?.kind === "sticky" ? STICKY[i] : inkOf(i, dark) }} />
+        ))}
+        <span className="mx-1 h-6 w-px shrink-0 bg-slate-200" aria-hidden />
+        {WIDTHS.map((w, i) => (
+          <button key={w} type="button" aria-label={t("board.width", { n: i + 1 })} aria-pressed={width === i} onClick={() => rewidth(i)}
+            className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${width === i ? "bg-brand-100" : "bg-slate-100"}`}>
+            <span className="rounded-full bg-slate-700" style={{ width: 2 + i * 3, height: 2 + i * 3 }} />
+          </button>
+        ))}
+        <button type="button" className={`${btn} ${fill ? on : off} whitespace-nowrap text-xs`} aria-pressed={fill} onClick={() => setFill(!fill)}>◧ {t("board.fill")}</button>
+        {sel.length > 0 && (
+          <span className="ms-auto flex shrink-0 items-center gap-0.5 rounded-lg bg-brand-50 px-1 text-xs">
+            <span className="whitespace-nowrap px-1 text-slate-600">{t("board.selected", { n: sel.length })}</span>
+            {one && (one.kind === "text" || one.kind === "sticky" || one.kind === "frame") && <button type="button" className={`${btn} ${off}`} onClick={() => startEdit(one, false)} title={t("board.editText")} aria-label={t("board.editText")}>✎</button>}
+            <button type="button" className={`${btn} ${off}`} onClick={() => duplicate()} title={`${t("board.duplicate")} (Ctrl+D)`} aria-label={t("board.duplicate")}>⧉</button>
+            <button type="button" className={`${btn} ${off}`} onClick={() => reorder(true)} title={`${t("board.front")} (])`} aria-label={t("board.front")}>⤒</button>
+            <button type="button" className={`${btn} ${off}`} onClick={() => reorder(false)} title={`${t("board.back")} ([)`} aria-label={t("board.back")}>⤓</button>
+            <button type="button" className={`${btn} text-red-700 hover:bg-red-50`} onClick={del} title={`${t("board.delete")} (Delete)`} aria-label={t("board.delete")}>🗑</button>
+          </span>
+        )}
+      </div>
+      {/* Board */}
+      <div ref={setHost} tabIndex={0} onKeyDown={key} onKeyUp={keyUp} data-tour="board"
+        onDragOver={(e) => { if ([...e.dataTransfer.items].some((x) => x.type.startsWith("image/"))) e.preventDefault(); }}
+        onDrop={(e) => { const f = [...e.dataTransfer.files].find((x) => x.type.startsWith("image/")); if (!f) return; e.preventDefault(); void addImage(f, toWorld(camRef.current, ...local(e))); }}
+        className={`relative overflow-hidden rounded-xl ring-1 ring-slate-300 outline-none focus-visible:ring-2 focus-visible:ring-brand-600 ${full ? "min-h-0 flex-1" : "h-[min(68vh,620px)] min-h-[340px]"}`}>
+        <canvas ref={canvas} role="img" aria-label={t("board.aria", { n: count })} className="absolute inset-0 block h-full w-full touch-none select-none"
+          onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onDoubleClick={dbl} onContextMenu={(e) => e.preventDefault()}
+          onPointerLeave={() => { setHover(null); if (room.peers.size) room.sendCursor(null); }} />
+        {count === 0 && !edit && <p className="pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 px-6 text-center text-sm text-slate-400">{t("board.emptyHint")}</p>}
+        {/* Other people's pointers */}
+        {cursors.map(([id, c]) => {
+          const [sx, sy] = toScreen(cam, c.x, c.y);
+          if (sx < -20 || sy < -20 || sx > size.current.w + 20 || sy > size.current.h + 20) return null;
+          return (
+            <div key={id} className="pointer-events-none absolute top-0 z-10 transition-transform duration-75 ease-linear" style={{ left: 0, transform: `translate(${sx}px, ${sy}px)` }} aria-hidden>
+              <svg width="16" height="18" viewBox="0 0 16 18"><path d="M1 1l5.5 15 2.2-6.3L15 7.5z" fill={c.color} stroke="#fff" strokeWidth="1.2" strokeLinejoin="round" /></svg>
+              <span className="absolute top-4 whitespace-nowrap rounded-md px-1.5 py-0.5 text-[11px] font-medium text-white shadow-sm" style={{ left: 12, background: c.color }}>{c.name || t("board.someone")}</span>
+            </div>
+          );
+        })}
+        {/* Who wrote it */}
+        {hovered && hover && !edit && (
+          <div className="pointer-events-none absolute z-10 whitespace-nowrap rounded-lg bg-slate-900/90 px-2 py-1 text-xs text-white shadow" style={{ left: Math.max(4, Math.min(hover.sx + 14, size.current.w - 240)), top: Math.max(4, hover.sy - 30) }}>
+            <span className="me-1 inline-block h-2 w-2 rounded-full align-middle" style={{ background: hovered.by.color }} />{tagFor(hovered)}
+          </div>
+        )}
+        {one && !hover && !g.current.mode && !edit && (() => {
+          const b = bounds(one), [sx, sy] = toScreen(cam, b.x0, b.y0);
+          if (sy < 34 || sy > size.current.h) return null;
+          return (
+            <div className="pointer-events-none absolute z-10 max-w-[80%] truncate rounded-md bg-white/95 px-1.5 py-0.5 text-[11px] text-slate-600 shadow-sm ring-1 ring-slate-200" style={{ left: Math.max(4, Math.min(sx, size.current.w - 220)), top: sy - 32 }}>
+              <span className="me-1 inline-block h-2 w-2 rounded-full align-middle" style={{ background: one.by.color }} />{tagFor(one)}
+            </div>
+          );
+        })()}
+        {/* Text editor */}
+        {edit && edStyle && (
+          <textarea ref={textRef} dir="auto" defaultValue={edit.text} rows={1}
+            placeholder={edit.el.kind === "frame" ? t("board.frameName") : t("board.textPlaceholder")} aria-label={t("board.textPlaceholder")}
+            className="absolute z-20 resize-none overflow-hidden border-0 bg-transparent p-0 shadow-[0_0_0_2px_rgba(62,99,173,0.6)] outline-none placeholder:text-slate-400"
+            style={{ ...edStyle, fontFamily: FONT }}
+            onInput={(e) => { const ta = e.currentTarget; ta.style.height = "auto"; ta.style.height = `${ta.scrollHeight}px`; }}
+            onKeyDown={(e) => {
+              e.stopPropagation();
+              if (e.key === "Escape" || (e.key === "Enter" && (e.ctrlKey || e.metaKey || edit.el.kind === "frame"))) { e.preventDefault(); finishEdit(); host?.focus(); }
+            }}
+            onBlur={finishEdit} />
+        )}
+        {/* Zoom */}
+        <div className="absolute bottom-2 start-2 z-10 flex items-center gap-0.5 rounded-xl border border-slate-200 bg-white/95 p-0.5 text-xs shadow-sm" data-tour="board-zoom">
+          <button type="button" className={`${btn} ${off} !h-7`} onClick={() => zoomBy(1 / 1.2)} aria-label={t("board.zoomOut")} title={t("board.zoomOut")}>−</button>
+          <button type="button" className={`${btn} ${off} !h-7 min-w-12 tabular-nums`} onClick={reset100} title={t("board.reset100")} aria-label={t("board.reset100")}>{Math.round(cam.z * 100)}%</button>
+          <button type="button" className={`${btn} ${off} !h-7`} onClick={() => zoomBy(1.2)} aria-label={t("board.zoomIn")} title={t("board.zoomIn")}>+</button>
+          <button type="button" className={`${btn} ${off} !h-7`} onClick={fit} aria-label={t("board.fit")} title={`${t("board.fit")} (Shift+1)`}>⤢</button>
+        </div>
+        {minimap && <canvas ref={mini} className="absolute bottom-2 end-2 z-10 h-[96px] w-[150px] cursor-pointer touch-none rounded-lg border border-slate-200 shadow-sm" aria-label={t("board.minimap")} onPointerDown={miniDown} />}
+        {/* Authors legend */}
+        {showAuthors && stats.length > 0 && (
+          <div className="absolute end-2 top-2 z-10 max-h-[45%] w-48 overflow-y-auto rounded-xl border border-slate-200 bg-white/95 p-2 text-xs shadow-sm">
+            <p className="mb-1 font-medium text-slate-700">{t("board.legend")}</p>
+            <button type="button" className={`mb-0.5 flex w-full items-center gap-2 rounded-md px-1.5 py-1 text-start ${!filter ? "bg-brand-50 font-medium" : "hover:bg-slate-50"}`} onClick={() => setFilter(null)}>{t("board.allAuthors")}</button>
+            {stats.map((a) => (
+              <button key={a.id} type="button" aria-pressed={filter === a.id} className={`flex w-full items-center gap-2 rounded-md px-1.5 py-1 text-start ${filter === a.id ? "bg-brand-50 font-medium" : "hover:bg-slate-50"}`} onClick={() => setFilter(filter === a.id ? null : a.id)}>
+                <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: a.color }} />
+                <span className="min-w-0 flex-1 truncate">{nameOf(a.id === "?" ? "" : a.id, a.name)}</span>
+                <span className="tabular-nums text-slate-500">{a.count}</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+      {!full && <p className="text-xs text-slate-500">{t("board.note")}</p>}
     </div>
   );
+
+  return full ? createPortal(board, document.body) : board;
 }

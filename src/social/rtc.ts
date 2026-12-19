@@ -7,7 +7,8 @@
 import { finalizeEvent, generateSecretKey, verifyEvent, type Event } from "nostr-tools";
 import type { Group } from "../db/db";
 import { edit, emptyDoc, merge, sanitizeDoc, toText, type BlockDoc } from "./blockdoc";
-import { addStroke, cleanStroke, clearBoard, emptyBoard, mergeBoard, removeStroke, type Board, type Stroke } from "./board";
+import { cleanStroke, type Stroke } from "./board";
+import { authorColor, cleanEl, clearCanvas, emptyCanvas, fromStroke, mergeCanvas, remove, snapshotParts, upsert, type Canvas, type El } from "./canvas";
 import { vault } from "../crypto/vault";
 import { sha256Hex } from "../crypto/hash";
 import { decryptForGroup, encryptForGroup, getPool, relays } from "./nostr";
@@ -96,7 +97,14 @@ type DataMsg =
   /** I started (on) or stopped presenting my screen. Only one presenter at a time: the newest wins. */
   | { t: "present"; on: boolean; ts: number }
   | { t: "wb"; add?: Stroke; undo?: string; clear?: number }
-  | { t: "wbsnap"; strokes: Stroke[]; clearedAt: number; removed: string[] };
+  | { t: "wbsnap"; strokes: Stroke[]; clearedAt: number; removed: string[] }
+  /** Infinite board: new or changed elements, deletes as [id, time], or a clear. */
+  | { t: "wb2"; up?: El[]; del?: [string, number][]; clear?: number }
+  | { t: "wb2snap"; els?: El[]; clearedAt?: number; dead?: [string, number][] }
+  /** Where my pointer is on the board (world coordinates), or that it left. */
+  | { t: "cur"; x?: number; y?: number; off?: boolean };
+
+export interface BoardCursor { x: number; y: number; name: string; color: string; at: number }
 
 /** Timers cross the wire as "ms left" so clock differences between devices do not matter. */
 interface WireTimer { phase: "focus" | "break"; running: boolean; leftMs: number; ts: number }
@@ -262,7 +270,10 @@ export class StudyRoom {
   presenter: { id: string; name: string; ts: number } | null = null;
   /** Set when someone else started presenting and my screen share stopped because of it. */
   screenTakenBy: string | null = null;
-  board: Board = emptyBoard();
+  board: Canvas = emptyCanvas();
+  /** Other people's pointers on the board. Changes here notify board listeners only, not the whole room. */
+  cursors = new Map<string, BoardCursor>();
+  private boardListeners = new Set<() => void>();
   private listeners = new Set<() => void>();
   private stop?: () => void;
   private tick?: ReturnType<typeof setInterval>;
@@ -286,10 +297,9 @@ export class StudyRoom {
   greet(p: PeerConn) {
     this.sendTo(p, { t: "state", notes: this.notes, timer: toWire(this.timer), doc: this.doc });
     if (this.presenter?.id === this.me.id) this.sendTo(p, { t: "present", on: true, ts: this.presenter.ts });
-    if (this.board.strokes.length || this.board.clearedAt) {
+    if (Object.keys(this.board.els).length || this.board.clearedAt || Object.keys(this.board.dead).length) {
       // In parts, so no single message gets too big for a data channel.
-      const { strokes, clearedAt, removed } = this.board;
-      for (let i = 0; i < Math.max(1, strokes.length); i += 60) this.sendTo(p, { t: "wbsnap", strokes: strokes.slice(i, i + 60), clearedAt, removed: i ? [] : removed });
+      for (const part of snapshotParts(this.board)) this.sendTo(p, { t: "wb2snap", ...(part as { els: El[] }) });
     }
   }
 
@@ -393,19 +403,80 @@ export class StudyRoom {
         this.presenter = { id: p.id, name: p.name, ts: m.ts };
       } else if (!m.on && this.presenter?.id === p.id) this.presenter = null;
     } else if (m.t === "wb") {
-      if (m.add) { const st = cleanStroke(m.add); if (st) this.board = addStroke(this.board, st); }
-      if (typeof m.undo === "string") this.board = removeStroke(this.board, m.undo);
-      if (typeof m.clear === "number") this.board = clearBoard(this.board, m.clear);
+      // A peer on an older version: strokes on the fixed board.
+      if (m.add) { const st = cleanStroke(m.add); if (st) this.board = upsert(this.board, { ...fromStroke(st), by: this.authorOf(p) }); }
+      if (typeof m.undo === "string") this.board = remove(this.board, m.undo.slice(0, 64), Number.MAX_SAFE_INTEGER);
+      if (typeof m.clear === "number") this.board = clearCanvas(this.board, m.clear);
+      this.emitBoard();
     } else if (m.t === "wbsnap") {
-      this.board = mergeBoard(this.board, m);
+      let b = typeof m.clearedAt === "number" ? clearCanvas(this.board, m.clearedAt) : this.board;
+      for (const id of (Array.isArray(m.removed) ? m.removed : []).slice(-500)) if (typeof id === "string") b = remove(b, id.slice(0, 64), Number.MAX_SAFE_INTEGER);
+      for (const raw of (Array.isArray(m.strokes) ? m.strokes : []).slice(0, 3000)) { const st = cleanStroke(raw); if (st) b = upsert(b, fromStroke(st)); }
+      this.board = b;
+      this.emitBoard();
+    } else if (m.t === "wb2") {
+      let b = this.board;
+      if (typeof m.clear === "number") b = clearCanvas(b, m.clear);
+      for (const d of (Array.isArray(m.del) ? m.del : []).slice(0, 4000)) if (Array.isArray(d) && typeof d[0] === "string" && typeof d[1] === "number") b = remove(b, d[0].slice(0, 64), d[1]);
+      for (const raw of (Array.isArray(m.up) ? m.up : []).slice(0, 4000)) {
+        const e = cleanEl(raw);
+        if (!e) continue;
+        // The sender is the one who changed it; a new element sent by someone else is credited to its author only if it is theirs.
+        e.ed = p.name.slice(0, 40);
+        if (!b.els[e.id] && e.by.id !== p.id && !b.dead[e.id]) e.by = this.authorOf(p);
+        b = upsert(b, e);
+      }
+      this.board = b;
+      this.emitBoard();
+    } else if (m.t === "wb2snap") {
+      this.board = mergeCanvas(this.board, m);
+      this.emitBoard();
+    } else if (m.t === "cur") {
+      if (m.off || typeof m.x !== "number" || typeof m.y !== "number" || !Number.isFinite(m.x) || !Number.isFinite(m.y)) this.cursors.delete(p.id);
+      else this.cursors.set(p.id, { x: m.x, y: m.y, name: p.name, color: authorColor(p.id), at: Date.now() });
+      this.emitBoard();
+      return; // pointers move often: do not re-render the whole room
     }
     this.emit();
   }
 
   // ---------- whiteboard ----------
-  draw(s: Stroke) { this.board = addStroke(this.board, s); this.broadcast({ t: "wb", add: s }); this.emit(); }
-  undoStroke(id: string) { this.board = removeStroke(this.board, id); this.broadcast({ t: "wb", undo: id }); this.emit(); }
-  clearDrawing() { const ts = Date.now(); this.board = clearBoard(this.board, ts); this.broadcast({ t: "wb", clear: ts }); this.emit(); }
+  get author() { return { id: this.me.id, name: this.me.name.slice(0, 40), color: authorColor(this.me.id) }; }
+  private authorOf(p: PeerConn) { return { id: p.id, name: p.name.slice(0, 40), color: authorColor(p.id) }; }
+  subscribeBoard(fn: () => void) { this.boardListeners.add(fn); return () => { this.boardListeners.delete(fn); }; }
+  private emitBoard() { for (const fn of this.boardListeners) fn(); }
+
+  /** Add or change elements. Times are pushed past what is there, so my change wins even if my clock is behind. */
+  boardUpsert(els: El[]) {
+    const now = Date.now(), sent: El[] = [];
+    let b = this.board;
+    for (const e of els) {
+      const cur = b.els[e.id];
+      const at = cur ? cur.at : Math.max(e.at, now, b.clearedAt + 1);
+      const up = Math.max(now, at, (cur?.up ?? 0) + 1, (b.dead[e.id] ?? 0) + 1);
+      const next: El = { ...e, at, up, by: cur?.by ?? e.by, ...(cur || e.by.id !== this.me.id ? { ed: this.me.name.slice(0, 40) } : {}) };
+      b = upsert(b, next);
+      if (b.els[e.id]?.up === up) sent.push(b.els[e.id]);
+    }
+    this.board = b;
+    for (let i = 0; i < sent.length; i += 200) this.broadcastBoard({ t: "wb2", up: sent.slice(i, i + 200) });
+    this.emitBoard(); this.emit();
+  }
+  boardDelete(ids: string[]) {
+    const now = Date.now(), del: [string, number][] = [];
+    let b = this.board;
+    for (const id of ids) { const ts = Math.max(now, (b.els[id]?.up ?? 0) + 1); b = remove(b, id, ts); del.push([id, ts]); }
+    this.board = b;
+    if (del.length) this.broadcast({ t: "wb2", del });
+    this.emitBoard(); this.emit();
+  }
+  clearDrawing() { const ts = Date.now(); this.board = clearCanvas(this.board, ts); this.broadcast({ t: "wb2", clear: ts }); this.emitBoard(); this.emit(); }
+  sendCursor(x: number | null, y = 0) { this.broadcast(x === null ? { t: "cur", off: true } : { t: "cur", x: Math.round(x), y: Math.round(y) }); }
+  /** Big elements (images) go one per message. */
+  private broadcastBoard(msg: { t: "wb2"; up: El[] }) {
+    if (JSON.stringify(msg).length < 200_000) { this.broadcast(msg); return; }
+    for (const e of msg.up) this.broadcast({ t: "wb2", up: [e] });
+  }
 
   sendChat(text: string) {
     const line = { id: crypto.randomUUID(), text: text.slice(0, 2000), ts: Date.now() };

@@ -116,7 +116,7 @@ function RoomView({ room, groupName, onLeave }: { room: StudyRoom; groupName: st
       <Participants room={room} peers={peers} />
       <VideoGrid room={room} peers={peers} />
       <details className="rounded-xl border border-slate-200 p-3" onToggle={(e) => setBoard((e.target as HTMLDetailsElement).open)}>
-        <summary className="cursor-pointer font-medium">🖍️ {t("board.title")} {room.board.strokes.length > 0 && <span className="text-xs font-normal text-slate-500">· {t("board.count", { n: room.board.strokes.length })}</span>}</summary>
+        <summary className="cursor-pointer font-medium">🖍️ {t("board.title")} {Object.keys(room.board.els).length > 0 && <span className="text-xs font-normal text-slate-500">· {t("board.count", { n: Object.keys(room.board.els).length })}</span>}</summary>
         {board && <Suspense fallback={<p className="mt-2 text-sm text-slate-500">…</p>}><div className="mt-3"><Whiteboard room={room} /></div></Suspense>}
       </details>
 
