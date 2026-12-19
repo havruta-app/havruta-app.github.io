@@ -53,3 +53,32 @@ describe("group looks", () => {
     expect(lookOf("abc", { abc: { color: 3, icon: 2 } })).toMatchObject({ color: GROUP_COLORS[3], icon: "🧠" });
   });
 });
+
+import { countdown, lookahead, splitDismissed } from "../src/components/Briefing";
+
+describe("agenda lookahead and message dismissal", () => {
+  const day = 86400;
+  const base = Math.floor(new Date(2026, 11, 1, 0, 0, 0).getTime() / 1000);
+  const item = (id: string, due: number, done?: boolean) => ({ id, courseId: "c", courseName: "C", name: id, due, kind: "assign", url: "#/", ...(done !== undefined ? { personal: { id, kind: "task" as const, done } } : {}) });
+  it("shows the next undone items after the quiet days, in order, at most n", () => {
+    const list = [item("late", base + 30 * day), item("soon", base + 3 * day), item("done", base + 4 * day, true), item("past", base - day), ...Array.from({ length: 8 }, (_, i) => item(`x${i}`, base + (10 + i) * day))];
+    const r = lookahead(list, base + 2 * day, 6).map((d) => d.id);
+    expect(r[0]).toBe("soon");
+    expect(r).not.toContain("done");
+    expect(r).not.toContain("past");
+    expect(r).toHaveLength(6);
+  });
+  it("counts down in days, then weeks, then months", () => {
+    const now = new Date(2026, 11, 1, 9).getTime();
+    expect(countdown(base + 10 * day + 3600, now, "en")).toBe("in 10 days");
+    expect(countdown(base + 14 * day, now, "en")).toBe("in 2 weeks");
+    expect(countdown(base + 90 * day, now, "en")).toBe("in 3 months");
+    expect(countdown(base + 10 * day, now, "he")).toContain("10");
+  });
+  it("dismissed messages leave the dashboard list but are kept to show again", () => {
+    const list = ["a", "b", "c", "d", "e", "f", "g"].map((id) => ({ id }));
+    const { shown, put } = splitDismissed(list, ["b", "zz"], 5);
+    expect(shown.map((x) => x.id)).toEqual(["a", "c", "d", "e", "f"]);
+    expect(put.map((x) => x.id)).toEqual(["b"]);
+  });
+});

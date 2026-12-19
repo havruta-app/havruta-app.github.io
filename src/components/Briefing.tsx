@@ -18,6 +18,7 @@ import { useRecentDiscussions } from "./Announcements";
 import { htmlText } from "./SafeHtml";
 import { KIND_ICON, newDraft, setDone, type PersonalDraft } from "../planner/personal";
 import { pct } from "../grades/calc";
+import { toast } from "./fx";
 
 const PersonalItemDialog = lazy(() => import("./PersonalItemDialog"));
 
@@ -171,6 +172,21 @@ export function agendaRows(day: Date, classes: ClassSlot[], due: DueItem[], name
   return rows.sort((a, b) => a.sort - b.sort);
 }
 
+/** When the next days are nearly empty, the agenda shows what's coming later instead (not done, not submitted). */
+export function lookahead(due: DueItem[], fromSec: number, n = 6): DueItem[] {
+  return due.filter((d) => d.due >= fromSec && !d.personal?.done)
+    .sort((x, y) => x.due - y.due).slice(0, n);
+}
+
+/** "in 10 days", "in 2 weeks", "next month": how far off a later item is. */
+export function countdown(dueSec: number, nowMs: number, lang: string): string {
+  const days = Math.round((startOfDay(new Date(dueSec * 1000)).getTime() - startOfDay(new Date(nowMs)).getTime()) / 86_400_000);
+  const rtf = new Intl.RelativeTimeFormat(lang === "he" ? "he" : "en", { numeric: "auto" });
+  if (days < 14) return rtf.format(days, "day");
+  if (days < 56) return rtf.format(Math.round(days / 7), "week");
+  return rtf.format(Math.round(days / 30), "month");
+}
+
 function AgendaWidget({ onAdd }: { onAdd: (d: PersonalDraft) => void }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
@@ -179,9 +195,11 @@ function AgendaWidget({ onAdd }: { onAdd: (d: PersonalDraft) => void }) {
   const classes = useLiveQuery(() => db.classes.toArray(), []) ?? [];
   const courses = useLiveQuery(() => db.courses.toArray(), []) ?? [];
   const [due, setDue] = useState<DueItem[]>([]);
+  const [later, setLater] = useState<DueItem[]>([]);
   useEffect(() => {
     const from = Math.floor(startOfDay().getTime() / 1000);
     void dueBetween(from, from + 2 * DAY - 1, true).then(setDue);
+    void dueBetween(from + 2 * DAY, from + 120 * DAY).then((l) => setLater(lookahead(l, from + 2 * DAY)));
   }, [stamp]);
   const names = useMemo(() => new Map(courses.map((c: Course) => [c.id, courseName(c, prefs)])), [courses, prefs]);
   const today = startOfDay();
@@ -189,8 +207,14 @@ function AgendaWidget({ onAdd }: { onAdd: (d: PersonalDraft) => void }) {
   const dayName = (d: Date) => new Intl.DateTimeFormat(lang === "he" ? "he-IL" : "en-GB", { weekday: "long", day: "numeric", month: "numeric" }).format(d);
   const hidden = (id: string) => isHidden(id, prefs);
 
+  const todayRows = agendaRows(today, classes, due, names, hidden, lang, t);
+  const tomorrowRows = agendaRows(tomorrow, classes, due, names, hidden, lang, t);
+  const quiet = todayRows.length + tomorrowRows.length < 3;
+  const laterShown = quiet ? later.filter((d) => !hidden(d.courseId)) : [];
+  const fmtDay = (sec: number) => new Intl.DateTimeFormat(lang === "he" ? "he-IL" : "en-GB", { weekday: "short", day: "numeric", month: "numeric" }).format(sec * 1000);
+
   const section = (label: string, d: Date) => {
-    const rows = agendaRows(d, classes, due, names, hidden, lang, t);
+    const rows = d === today ? todayRows : tomorrowRows;
     return (
       <div>
         <h3 className="mb-1 flex items-baseline gap-2 text-xs font-semibold uppercase tracking-wide text-slate-500">{label}<span className="font-normal normal-case text-slate-400">{dayName(d)}</span></h3>
@@ -221,6 +245,25 @@ function AgendaWidget({ onAdd }: { onAdd: (d: PersonalDraft) => void }) {
       <div className="space-y-4">
         {section(t("brief.today"), today)}
         {section(t("brief.tomorrow"), tomorrow)}
+        {laterShown.length > 0 && (
+          <div>
+            <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">{t("brief.next")}</h3>
+            <ul className="space-y-0.5">
+              {laterShown.map((d) => (
+                <li key={d.id} className="flex items-center gap-2 rounded-xl px-1 py-1.5 hover:bg-slate-50">
+                  <span className="w-24 shrink-0 text-xs tabular-nums text-slate-500"><bdi>{fmtDay(d.due)}</bdi></span>
+                  <a href={d.url} className="min-w-0 flex-1 truncate text-sm text-slate-800">
+                    {d.name}{(names.get(d.courseId) ?? d.courseName) && <span className="ms-1.5 text-xs text-slate-400">· {names.get(d.courseId) ?? d.courseName}</span>}
+                  </a>
+                  <span className="pill-quiet shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium">{countdown(d.due, Date.now(), lang)}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {quiet && !todayRows.length && !tomorrowRows.length && !laterShown.length && (
+          <button type="button" onClick={() => onAdd(newDraft(new Date(), undefined, "task"))} className="w-full rounded-xl border border-dashed border-slate-300 py-3 text-sm font-medium text-brand-700 hover:bg-brand-50">＋ {t("brief.addFirst")}</button>
+        )}
       </div>
       <a href="#/calendar" className="mt-3 self-start text-xs font-medium text-brand-700 hover:underline">{t("brief.fullCalendar")}</a>
     </Widget>
@@ -236,20 +279,39 @@ const ago = (sec: number, lang: string) => {
   return new Intl.DateTimeFormat(lang === "he" ? "he-IL" : "en-GB", { day: "numeric", month: "short" }).format(sec * 1000);
 };
 
+const DISMISSED = "dash.dismissedMessages";
+
+/** Messages put away from the dashboard (only there: the course and Moodle still show them). */
+export function splitDismissed<T extends { id: string }>(list: T[], dismissed: string[], limit: number) {
+  const set = new Set(dismissed);
+  return { shown: list.filter((d) => !set.has(d.id)).slice(0, limit), put: list.filter((d) => set.has(d.id)) };
+}
+
 function MessagesWidget() {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const prefs = useCoursePrefs();
-  const recent = useRecentDiscussions(5);
+  const all = useRecentDiscussions(40);
+  const dismissed = useLiveQuery(() => getKV<string[]>(DISMISSED, []), []) ?? [];
+  const [showRead, setShowRead] = useState(false);
+  const { shown, put } = splitDismissed(all ?? [], dismissed, 5);
+  const recent = showRead ? [...shown, ...put.slice(0, 10)] : shown;
+  // Keep the list short: drop ids that are no longer among the recent messages.
+  const save = (ids: string[]) => void setKV(DISMISSED, [...new Set(ids)].filter((id) => (all ?? []).some((d) => d.id === id)).slice(-200));
+  const dismiss = (id: string) => { save([...dismissed, id]); toast(t("brief.dismissed"), 3500, { label: t("dnd.undo"), run: () => save(dismissed.filter((x) => x !== id)) }); };
   const courses = useLiveQuery(() => db.courses.toArray(), []) ?? [];
   const names = new Map(courses.map((c) => [c.id, courseName(c, prefs)]));
   return (
     <Widget tour="messages" icon="📣" title={t("brief.messages")} action={<a href="#/messages" className={linkCls}>{t("brief.allMessages")}</a>}>
-      {!recent?.length ? <Empty icon="📭" text={t("brief.noMessages")} /> : (
+      {!recent.length ? <Empty icon={all?.length ? "✅" : "📭"} text={all?.length ? t("brief.allRead") : t("brief.noMessages")} /> : (
         <ul className="-mx-2 space-y-0.5">
           {recent.map((d) => (
-            <li key={d.id}>
-              <a href={`#/course/${encodeURIComponent(d.courseId)}?tab=forums&d=${encodeURIComponent(d.id)}`} className="flex gap-2.5 rounded-xl px-2 py-2 transition hover:bg-slate-50">
+            <li key={d.id} className={`group/msg relative ${dismissed.includes(d.id) ? "opacity-60" : ""}`}>
+              {!dismissed.includes(d.id) && (
+                <button type="button" onClick={() => dismiss(d.id)} title={t("brief.markRead")} aria-label={`${t("brief.markRead")}: ${decodeEntities(d.subject)}`}
+                  className="absolute end-1 top-1.5 z-10 flex h-8 w-8 items-center justify-center rounded-lg text-sm text-slate-400 transition hover:bg-emerald-50 hover:text-emerald-700 focus:opacity-100 sm:opacity-0 sm:group-hover/msg:opacity-100">✓</button>
+              )}
+              <a href={`#/course/${encodeURIComponent(d.courseId)}?tab=forums&d=${encodeURIComponent(d.id)}`} className="flex gap-2.5 rounded-xl px-2 py-2 pe-10 transition hover:bg-slate-50">
                 <span aria-hidden className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${d.read ? "bg-transparent" : "bg-brand-500"}`} />
                 <span className="min-w-0 flex-1">
                   <span className="flex items-baseline gap-2">
@@ -263,6 +325,12 @@ function MessagesWidget() {
             </li>
           ))}
         </ul>
+      )}
+      {(shown.length > 0 || put.length > 0) && (
+        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs">
+          {shown.length > 1 && <button type="button" onClick={() => { const ids = shown.map((d) => d.id); save([...dismissed, ...ids]); toast(t("brief.dismissedAll"), 3500, { label: t("dnd.undo"), run: () => save(dismissed) }); }} className="font-medium text-slate-500 hover:text-brand-700">✓ {t("brief.markAllRead")}</button>}
+          {put.length > 0 && <button type="button" onClick={() => setShowRead(!showRead)} aria-pressed={showRead} className="font-medium text-slate-500 hover:text-brand-700">{showRead ? t("brief.hideRead") : t("brief.showRead", { count: put.length })}</button>}
+        </div>
       )}
     </Widget>
   );

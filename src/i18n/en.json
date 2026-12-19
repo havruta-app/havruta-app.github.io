@@ -2364,7 +2364,8 @@
     "hiddenCount_other": "Hidden courses ({{count}})",
     "hiddenTag": "hidden",
     "settingsTitle": "Course names and hiding",
-    "settingsHint": "Give each course a short name of your own, or hide courses you don't need. Only you see this; Moodle doesn't change."
+    "settingsHint": "Give each course a short name of your own, or hide courses you don't need. Only you see this; Moodle doesn't change.",
+    "hiddenShort": "\"{{name}}\" hidden"
   },
   "courses": {
     "sub_one": "1 course",
@@ -2513,7 +2514,16 @@
     "allCourses": "All courses",
     "addTask": "Task",
     "sync": "Sync with Moodle",
-    "synced": "Updated {{when}}"
+    "synced": "Updated {{when}}",
+    "next": "Next on your schedule",
+    "addFirst": "Add a task to your calendar",
+    "markRead": "Mark as read",
+    "markAllRead": "Mark all as read",
+    "dismissed": "Removed from the dashboard (still in the course)",
+    "dismissedAll": "Messages removed from the dashboard",
+    "showRead": "Show read ({{count}})",
+    "hideRead": "Hide read",
+    "allRead": "You're all caught up. New messages will show here."
   },
   "side": {
     "grades": "Course grades",

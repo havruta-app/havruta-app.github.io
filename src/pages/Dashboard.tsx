@@ -1,4 +1,4 @@
-import { courseName, isHidden, useCoursePrefs } from "../courses/prefs";
+import { courseName, isHidden, setHidden, useCoursePrefs } from "../courses/prefs";
 import { HiddenCourses } from "../components/CourseNameEdit";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { isDemo } from "../demo/mode";
@@ -111,16 +111,22 @@ export function Dashboard({ mode = "home" }: { mode?: "home" | "courses" }) {
   const rtf = new Intl.RelativeTimeFormat(lang, { numeric: "auto" });
   const lastSync = !newest ? "" : mins < 60 ? rtf.format(-mins, "minute") : mins < 48 * 60 ? rtf.format(-Math.round(mins / 60), "hour") : rtf.format(-Math.round(mins / 1440), "day");
 
+  const hideCourse = (c: Course) => {
+    void setHidden(c.id, true);
+    toast(t("cprefs.hiddenShort", { name: courseName(c) }), 4500, { label: t("dnd.undo"), run: () => void setHidden(c.id, false) });
+  };
+
   const grid = (items: Course[]) => (
     <div data-tour="course-list" className={`grid gap-3 sm:grid-cols-2 ${coursesMode ? "xl:grid-cols-3" : ""}`}>
       {items.map((c, i) => {
         const look = courseLook(c);
         const next = nextFor(c.id);
         return (
-          <a key={c.id} href={`#/course/${encodeURIComponent(c.id)}`} style={{ animationDelay: `${Math.min(i, 8) * 60}ms`, borderColor: look.ring }}
-            className="lift group block animate-fade-up overflow-hidden rounded-2xl border bg-white shadow-sm">
+          <div key={c.id} className="group/card relative animate-fade-up" style={{ animationDelay: `${Math.min(i, 8) * 60}ms` }}>
+          <a href={`#/course/${encodeURIComponent(c.id)}`} style={{ borderColor: look.ring }}
+            className="lift group block h-full overflow-hidden rounded-2xl border bg-white shadow-sm">
             <div className="h-1.5" style={{ background: look.gradient }} aria-hidden />
-            <div className="flex items-start gap-3 p-4">
+            <div className="flex items-start gap-3 p-4 pe-12">
               <CourseAvatar course={c} />
               <div className="min-w-0 flex-1">
                 <div className="flex items-start justify-between gap-2">
@@ -139,6 +145,9 @@ export function Dashboard({ mode = "home" }: { mode?: "home" | "courses" }) {
               </div>
             </div>
           </a>
+          <button type="button" onClick={() => hideCourse(c)} title={t("cprefs.hide")} aria-label={`${t("cprefs.hide")}: ${courseName(c)}`}
+            className="absolute bottom-2.5 end-2.5 flex h-8 w-8 items-center justify-center rounded-lg bg-white/90 text-sm text-slate-400 shadow-sm ring-1 ring-slate-200 transition hover:text-slate-700 focus:opacity-100 sm:opacity-0 sm:group-hover/card:opacity-100">🙈</button>
+          </div>
         );
       })}
     </div>
