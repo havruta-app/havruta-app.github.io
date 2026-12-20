@@ -45,7 +45,7 @@ const AnnouncementBanner = lazy(() => import("./components/ModerationUI").then((
 const LockNotice = lazy(() => import("./components/ModerationUI").then((m) => ({ default: m.LockNotice })));
 import { ADMIN_PUBKEY, ownerEnabled } from "./config/owner";
 const ADMIN_PK = () => ADMIN_PUBKEY as string;
-import { startAnalytics } from "./analytics";
+import { setCountedHere, startAnalytics } from "./analytics";
 const Shortcuts = lazy(() => import("./components/Shortcuts").then((m) => ({ default: m.Shortcuts })));
 const CommandPalette = lazy(() => import("./components/CommandPalette"));
 const Tour = lazy(() => import("./tour/Tour"));
@@ -147,7 +147,9 @@ export default function App() {
       if (!hex) return live && setOwnerDevice(false);
       const { getPublicKey } = await import("nostr-tools");
       const bytes = Uint8Array.from(hex.match(/../g) ?? [], (h) => parseInt(h, 16));
-      if (live) setOwnerDevice(bytes.length === 32 && getPublicKey(bytes) === ADMIN_PUBKEY);
+      const owner = bytes.length === 32 && getPublicKey(bytes) === ADMIN_PUBKEY;
+      if (owner) setCountedHere(false); // don't count the owner's own visits
+      if (live) setOwnerDevice(owner);
     }).catch(() => live && setOwnerDevice(false));
     return () => { live = false; };
   }, [unlocked, route[0]]);

@@ -1418,7 +1418,8 @@
       "users": "Users",
       "moderation": "Blocks & notices",
       "publish": "Publish & export",
-      "ads": "Ads"
+      "ads": "Ads",
+      "traffic": "Traffic"
     },
     "noReports": "No reports.",
     "status": {
@@ -1484,6 +1485,15 @@
       "doneTitle": "Wait for the update and sign in",
       "doneHint": "After saving, the site must be redeployed (any push, or run the workflow by hand). A few minutes later, open this address again and paste the private key.",
       "nothingSaved": "If you close the page before saving, the key is gone. Just make a new one."
+    },
+    "traffic": {
+      "title": "Site traffic",
+      "on": "Visit counting is on.",
+      "off": "Visit counting isn't connected yet. Set up a free Cloudflare Web Analytics account once and save its code in GitHub.",
+      "how": "The numbers (visits, visitors, countries, devices) are shown in your Cloudflare account. The site holds no key that can read them, so no one else sees them.",
+      "open": "Open the numbers in Cloudflare",
+      "excludeMe": "Don't count visits from this device (a device that keeps the admin key is never counted)",
+      "privacy": "One count per visit that starts on the home screen, with no cookies and no user ID. Visits from invite, phone-pairing, course or admin links are not counted, and neither is demo mode."
     }
   },
   "study": {

@@ -11,7 +11,8 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { generateSecretKey, getPublicKey, nip19, type Event } from "nostr-tools";
 import { db, getKV, setKV } from "../db/db";
 import { vault } from "../crypto/vault";
-import { ADMIN_PUBKEY } from "../config/owner";
+import { ADMIN_PUBKEY, CF_ANALYTICS_TOKEN } from "../config/owner";
+import { notCountedHere, setCountedHere } from "../analytics";
 import {
   REASON_CODES, buildModerationEvent, emptyList, isActive, moderationList, privacyLint,
   type Announcement, type BlockedPubkey, type GlobalModerationListV1, type ReasonCode,
@@ -48,7 +49,7 @@ async function audit(action: string, target: string, seq?: number) {
   await setKV("admin.audit", [{ at: Date.now(), action, target, seq }, ...log].slice(0, 500));
 }
 
-type Tab = "reports" | "users" | "moderation" | "publish" | "ads";
+type Tab = "reports" | "users" | "moderation" | "publish" | "ads" | "traffic";
 
 /**
  * Shown at #/admin while the site has no VITE_ADMIN_PUBKEY: makes the owner's key pair here, in this
@@ -133,7 +134,7 @@ export function AdminPage() {
     );
   }
 
-  const tabs: Tab[] = ["reports", "users", "moderation", "publish", "ads"];
+  const tabs: Tab[] = ["traffic", "reports", "users", "moderation", "publish", "ads"];
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
@@ -153,6 +154,7 @@ export function AdminPage() {
           {tab === "moderation" && <Moderation draft={draft} save={save} />}
           {tab === "publish" && <Publish sk={sk} draft={draft} save={save} />}
           {tab === "ads" && <Ads />}
+          {tab === "traffic" && <Traffic />}
         </>
       )}</DraftProvider>
     </div>
@@ -417,6 +419,31 @@ function Ads() {
         </div>
       ) : null}
       <Button variant="subtle" disabled={!v.ok} onClick={() => parsed && downloadJSON("manifest.json", parsed)}>⬇️ {t("admin.downloadJson")}</Button>
+    </Card>
+  );
+}
+
+/**
+ * Visits: counted by Cloudflare Web Analytics (no cookies, no IDs, one count per visit that starts on the
+ * home screen). The numbers live in the owner's Cloudflare account: the site holds no key that could read them.
+ */
+function Traffic() {
+  const { t } = useTranslation();
+  const [excluded, setExcluded] = useState(notCountedHere());
+  return (
+    <Card className="space-y-3">
+      <h2 className="font-semibold">📈 {t("admin.traffic.title")}</h2>
+      {CF_ANALYTICS_TOKEN
+        ? <Alert tone="success">✓ {t("admin.traffic.on")}</Alert>
+        : <Alert tone="warn">{t("admin.traffic.off")}</Alert>}
+      <p className="text-sm text-slate-600">{t("admin.traffic.how")}</p>
+      <a className="inline-flex min-h-10 items-center gap-1 rounded-lg bg-brand-700 px-3.5 py-2 text-sm font-medium text-white hover:bg-brand-800"
+        href="https://dash.cloudflare.com/?to=/:account/web-analytics" target="_blank" rel="noopener noreferrer">📊 {t("admin.traffic.open")}</a>
+      <label className="flex items-start gap-2 text-sm">
+        <input type="checkbox" className="mt-1" checked={excluded} onChange={(e) => { setCountedHere(!e.target.checked); setExcluded(e.target.checked); }} />
+        <span>{t("admin.traffic.excludeMe")}</span>
+      </label>
+      <p className="text-xs text-slate-500">{t("admin.traffic.privacy")}</p>
     </Card>
   );
 }

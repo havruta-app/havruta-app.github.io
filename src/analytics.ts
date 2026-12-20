@@ -15,10 +15,16 @@ export function safeToCount(hash: string): boolean {
   return hash === "" || hash === "#" || hash === "#/";
 }
 
+/** The owner's devices are left out of the counts (set when the admin key is on the device, or by hand). */
+const NO_COUNT = "havruta.noCount";
+export const notCountedHere = () => { try { return localStorage.getItem(NO_COUNT) === "1"; } catch { return false; } };
+export const setCountedHere = (counted: boolean) => { try { if (counted) localStorage.removeItem(NO_COUNT); else localStorage.setItem(NO_COUNT, "1"); } catch { /* private mode */ } };
+
 let started = false;
 export function startAnalytics(token = CF_ANALYTICS_TOKEN, loc: Pick<Location, "hash"> = location, doc: Document = document): boolean {
   if (started || !token || !/^[0-9a-f]{32}$/i.test(token)) return false;
   if (isDemo()) return false;
+  if (notCountedHere()) return false; // the owner's own devices
   if (!safeToCount(loc.hash)) return false;
   started = true;
   const s = doc.createElement("script");

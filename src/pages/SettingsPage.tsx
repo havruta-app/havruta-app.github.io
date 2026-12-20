@@ -8,7 +8,6 @@ import { LocalBackupCard } from "../components/LocalBackup";
 import { OutboxCard } from "../components/OutboxCard";
 import { StorageCard } from "../components/StorageCard";
 import { ModerationStatus } from "../components/ModerationUI";
-import { ownerEnabled } from "../config/owner";
 import { Suspense, lazy, useEffect, useState, type ReactNode } from "react";
 const NotesAppsCard = lazy(() => import("../components/NotesApps").then((m) => ({ default: m.NotesAppsCard })));
 import { useTranslation } from "react-i18next";
@@ -145,7 +144,6 @@ export function SettingsPage() {
             <TurnInput />
             <KVInput k="settings.adManifestUrl" label={t("settings.ads")} ltr hint="./ads/manifest.json" />
             <ModerationStatus />
-            {ownerEnabled() && <a href="#/admin" className="block text-end text-[11px] text-slate-300 hover:text-slate-500">admin</a>}
           </Card>
         </div>
       </SettingsGroup>
