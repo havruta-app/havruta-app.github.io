@@ -390,6 +390,18 @@ export async function exportSnapshot() {
 export type Snapshot = Awaited<ReturnType<typeof exportSnapshot>>;
 
 /** Field-level last-writer-wins merge on import (by updatedAt for kv, by id otherwise). */
+/** Moodle courses whose institution is no longer connected here (left over from an old backup): remove them. */
+export async function dropOrphanCourses(): Promise<number> {
+  const accounts = new Set((await db.accounts.toArray()).map((a) => a.id));
+  const orphans = (await db.courses.toArray()).filter((c) => c.accountId !== "local" && !accounts.has(c.accountId)).map((c) => c.id);
+  if (!orphans.length) return 0;
+  await db.transaction("rw", [db.courses, db.sections, db.assignments, db.deadlines, db.grades, db.discussions], async () => {
+    for (const t of [db.sections, db.assignments, db.deadlines, db.grades, db.discussions]) await t.where("courseId").anyOf(orphans).delete();
+    await db.courses.bulkDelete(orphans);
+  });
+  return orphans.length;
+}
+
 export async function importSnapshot(raw: Snapshot) {
   const s = await validateSnapshot(raw);
   // Clock-skew guard: a row stamped more than a day ahead would win every merge forever.
@@ -435,9 +447,14 @@ export async function importSnapshot(raw: Snapshot) {
     // A deletion wins over rows created before it; connecting again (newer createdAt) wins over the deletion.
     await db.accounts.bulkPut(s.accounts.filter((a) => !(deleted.accounts[a.id] >= a.createdAt)));
     // Deleted personal courses stay deleted (a newer copy, synced after the deletion, wins).
-    await db.courses.bulkPut(s.courses.filter((c) => !(deleted.courses[c.id] >= c.lastSync)));
-    await db.sections.bulkPut(s.sections);
-    await db.assignments.bulkPut(s.assignments);
+    // ...and so do the courses of a disconnected institution, unless synced again after it.
+    const goneAccount = (accountId: string, at: number) => deleted.accounts[accountId] >= at;
+    const courses = s.courses.filter((c) => !(deleted.courses[c.id] >= c.lastSync) && !goneAccount(c.accountId, c.lastSync));
+    await db.courses.bulkPut(courses);
+    const kept = new Set(courses.map((c) => c.id));
+    const isGone = (courseId: string) => !kept.has(courseId) && !!deleted.accounts[courseId.slice(0, courseId.lastIndexOf(":"))];
+    await db.sections.bulkPut(s.sections.filter((x) => !isGone(x.courseId)));
+    await db.assignments.bulkPut(s.assignments.filter((x) => !isGone(x.courseId)));
     for (const p of s.posts) {
       const cur = await db.posts.get(p.id);
       await db.posts.put(cur ? { ...p, upvotes: Math.max(cur.upvotes, p.upvotes), hidden: cur.hidden ?? p.hidden } : p);

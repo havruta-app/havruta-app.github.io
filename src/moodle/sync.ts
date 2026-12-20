@@ -20,7 +20,11 @@ export async function proxyUrl(): Promise<string | undefined> {
 export async function clientFor(account: Account): Promise<MoodleClient> {
   if (isDemo()) throw new Error("DEMO_MODE");
   const token = await vault.get(account.tokenRef);
-  if (!token) throw new Error("NO_TOKEN");
+  if (!token) {
+    // The account came back from a backup but its key is not on this device: needs connecting again, nothing failed.
+    await db.accounts.update(account.id, { status: "expired" });
+    throw new AuthExpiredError(account.id);
+  }
   return new MoodleClient({ siteUrl: account.siteUrl, token, proxyUrl: await proxyUrl() });
 }
 

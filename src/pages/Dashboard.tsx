@@ -4,7 +4,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { isDemo } from "../demo/mode";
 import { useTranslation } from "react-i18next";
 import { useLiveQuery } from "dexie-react-hooks";
-import { db, getKV, setKV } from "../db/db";
+import { db, dropOrphanCourses, getKV, setKV } from "../db/db";
 import { accountLabel } from "../moodle/institutions";
 import { removeAccount, syncAccount } from "../moodle/sync";
 import { Alert, Button, Card, formatDate } from "../components/ui";
@@ -40,6 +40,8 @@ export function Dashboard({ mode = "home" }: { mode?: "home" | "courses" }) {
   const overrides = useOverrides();
   const stamp = `${courses?.map((c) => c.lastSync).join()}:${JSON.stringify(overrides)}`;
   useEffect(() => { void upcoming(30).then(setDue); }, [stamp]);
+
+  useEffect(() => { void dropOrphanCourses(); }, [accounts?.length]);
 
   async function syncAll(quiet = false) {
     setBusy(true); setErr("");
@@ -203,7 +205,12 @@ export function Dashboard({ mode = "home" }: { mode?: "home" | "courses" }) {
             <div className="font-semibold text-amber-900">{t("sync.expiredTitle", { site: accountLabel(a, lang) })}</div>
             <div className="text-sm text-amber-900/80">{t("sync.expiredBody")}</div>
           </div>
-          <Button onClick={() => { startReconnect(a.institutionId, a.siteUrl); go("connect"); }}>{t("sync.reconnect")}</Button>
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={() => { startReconnect(a.institutionId, a.siteUrl); go("connect"); }}>{t("sync.reconnect")}</Button>
+            <Button variant="subtle" onClick={async () => {
+              if (confirm(t("dash.disconnectConfirm", { site: accountLabel(a, lang) }))) { await removeAccount(a.id); toast(t("dash.disconnected")); }
+            }}>{t("dash.disconnect")}</Button>
+          </div>
         </div>
       ))}
       {err && <Alert tone="error">{err}</Alert>}
