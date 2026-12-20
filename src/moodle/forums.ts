@@ -75,6 +75,28 @@ export const markAllRead = (courseId?: string) =>
 
 export async function loadPosts(client: MoodleClient, d: Discussion) {
   const { posts } = await client.discussionPosts(d.discussionId);
-  return (posts ?? []).map((p) => ({ id: p.id, subject: decodeEntities(p.subject ?? ""), message: p.message ?? "", author: p.author?.fullname ?? "", time: p.timecreated, attachments: p.attachments ?? [] }));
+  return threadOrder((posts ?? []).map((p) => ({ id: p.id, parentid: p.parentid || 0, subject: decodeEntities(p.subject ?? ""), message: p.message ?? "", author: p.author?.fullname ?? "", time: p.timecreated, attachments: p.attachments ?? [], canReply: p.capabilities?.reply !== false, depth: 0 })));
 }
+
+/** Posts in thread order: each reply right under its parent, depth = nesting level (capped for display by the caller). */
+export function threadOrder<T extends { id: number; parentid: number; time: number; depth: number }>(posts: T[]): T[] {
+  const ids = new Set(posts.map((p) => p.id));
+  const kids = new Map<number, T[]>();
+  for (const p of posts) { const k = ids.has(p.parentid) ? p.parentid : 0; kids.set(k, [...(kids.get(k) ?? []), p]); }
+  const out: T[] = [];
+  const walk = (parent: number, depth: number) => {
+    for (const p of (kids.get(parent) ?? []).sort((a, b) => a.time - b.time || a.id - b.id)) { out.push({ ...p, depth }); if (p.id !== parent) walk(p.id, depth + 1); }
+  };
+  walk(0, 0);
+  return out;
+}
+
+/** A plain-text reply as safe Moodle HTML: escaped, paragraphs from blank lines, line breaks kept. */
+export function replyHtml(text: string): string {
+  const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  return text.trim().split(/\n{2,}/).map((para) => `<p>${esc(para).replace(/\n/g, "<br>")}</p>`).join("");
+}
+
+/** "Re: subject", without stacking "Re: Re:". */
+export const replySubject = (s: string) => (/^re:/i.test(s.trim()) ? s.trim() : `Re: ${s.trim()}`).slice(0, 255);
 export type ForumPost = Awaited<ReturnType<typeof loadPosts>>[number];

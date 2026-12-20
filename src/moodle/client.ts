@@ -191,7 +191,7 @@ export class MoodleClient {
 
   /** All posts of one discussion, oldest first. */
   discussionPosts(discussionid: number) {
-    return this.call<{ posts: { id: number; parentid?: number; subject: string; message: string; timecreated: number; author?: { fullname?: string }; attachments?: { filename: string; fileurl: string; mimetype?: string }[] }[] }>(
+    return this.call<{ posts: { id: number; parentid?: number; subject: string; message: string; timecreated: number; author?: { fullname?: string }; capabilities?: { reply?: boolean }; attachments?: { filename: string; fileurl: string; mimetype?: string }[] }[] }>(
       "mod_forum_get_discussion_posts", { discussionid, sortby: "created", sortdirection: "ASC" });
   }
 
@@ -270,6 +270,11 @@ export class MoodleClient {
       assignmentid, userid, grade, attemptnumber: -1, addattempt: 0, workflowstate: "", applytoall: applytoall ? 1 : 0,
       plugindata: { assignfeedbackcomments_editor: { text: comment, format: 2 } },
     });
+  }
+
+  /** A reply to one post of a discussion (mod_forum_add_discussion_post). The message is HTML. */
+  replyPost(postid: number, subject: string, message: string) {
+    return this.call<{ postid: number }>("mod_forum_add_discussion_post", { postid, subject, message, options: [{ name: "discussionsubscribe", value: 1 }] });
   }
 
   /** A new discussion in a forum (the course announcements forum for announcements). */

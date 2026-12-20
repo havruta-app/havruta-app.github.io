@@ -8,7 +8,9 @@ import { useTranslation } from "react-i18next";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, type Discussion } from "../db/db";
 import { courseName, isHidden, useCoursePrefs } from "../courses/prefs";
-import { discussionUrl, loadPosts, markAllRead, markRead, type ForumPost } from "../moodle/forums";
+import { discussionUrl, loadPosts, markAllRead, markRead, replyHtml, replySubject, threadOrder, type ForumPost } from "../moodle/forums";
+import { isDemo } from "../demo/mode";
+import { toast } from "./fx";
 import { clientFor } from "../moodle/sync";
 import { safeHref } from "../lib/safe";
 import { SafeHtml, htmlText } from "./SafeHtml";
@@ -111,11 +113,32 @@ function Reader({ d, onClose }: { d: Discussion; onClose: () => void }) {
   const [state, setState] = useState<"idle" | "loading" | "error">("idle");
   const site = account?.siteUrl;
   const moodle = site ? safeHref(discussionUrl(site, d.discussionId)) : undefined;
+  const [replyTo, setReplyTo] = useState<number | null>(null);
+  const [text, setText] = useState("");
+  const [sending, setSending] = useState(false);
   const more = async () => {
     if (!account) return;
     setState("loading");
-    try { setPosts(await loadPosts(await clientFor(account), d)); setState("idle"); } catch { setState("error"); }
+    try { const list = isDemo() ? [{ id: d.discussionId, parentid: 0, subject: d.subject, message: d.message, author: d.author ?? "", time: d.created, attachments: [], canReply: true, depth: 0 }] : await loadPosts(await clientFor(account), d); setPosts(list); setState("idle"); return list; } catch { setState("error"); }
   };
+  async function send(parent: ForumPost) {
+    if (!account || !text.trim()) return;
+    setSending(true);
+    try {
+      const html = replyHtml(text);
+      if (isDemo()) {
+        setPosts(threadOrder([...(posts ?? []), { id: Date.now(), parentid: parent.id, subject: replySubject(parent.subject || d.subject), message: html, author: t("forums.you"), time: Math.floor(Date.now() / 1000), attachments: [], canReply: true, depth: 0 }]));
+      } else {
+        const c = await clientFor(account);
+        await c.replyPost(parent.id, replySubject(parent.subject || d.subject), html);
+        setPosts(await loadPosts(c, d));
+        await db.discussions.update(d.id, { replies: d.replies + 1 });
+      }
+      setReplyTo(null); setText(""); toast(t("forums.sent"));
+    } catch (e) {
+      toast(/nopermission|capability|cannotreply|accessexception/i.test(String((e as { code?: string })?.code ?? e)) ? t("forums.noPermission") : t("forums.sendFail"), 5000);
+    } finally { setSending(false); }
+  }
   return (
     <div className="border-t border-slate-100 bg-slate-50/60 px-4 py-4">
       <div className="mx-auto max-w-3xl space-y-3">
@@ -127,13 +150,28 @@ function Reader({ d, onClose }: { d: Discussion; onClose: () => void }) {
         <p className="text-xs text-slate-500">{d.forumName}{d.author && <> · {d.author}</>} · {new Date(d.created * 1000).toLocaleString(i18n.language === "he" ? "he-IL" : "en-GB")}</p>
         {posts ? (
           <ol className="space-y-3">
-            {posts.map((p, i) => (
-              <li key={p.id} className={`rounded-xl bg-white p-3 ring-1 ring-slate-200 ${i ? "ms-4" : ""}`}>
+            {posts.map((p) => (
+              <li key={p.id} className="rounded-xl bg-white p-3 ring-1 ring-slate-200" style={{ marginInlineStart: `${Math.min(p.depth, 4) * 1}rem` }}>
                 <div className="text-xs text-slate-500"><span className="font-medium text-slate-700">{p.author}</span> · {new Date(p.time * 1000).toLocaleString(i18n.language === "he" ? "he-IL" : "en-GB")}</div>
                 <SafeHtml html={p.message} />
                 {p.attachments.length > 0 && <ul className="mt-2 flex flex-wrap gap-2">{p.attachments.map((a) => (
                   <li key={a.fileurl}><AttachmentLink name={a.filename} url={a.fileurl} accountId={account?.id} /></li>
                 ))}</ul>}
+                {p.canReply && replyTo !== p.id && (
+                  <button type="button" onClick={() => { setReplyTo(p.id); setText(""); }} className="mt-2 text-xs font-medium text-brand-700 hover:underline">↩ {t("forums.reply")}</button>
+                )}
+                {replyTo === p.id && (
+                  <form className="mt-2 space-y-2" onSubmit={(e) => { e.preventDefault(); void send(p); }}>
+                    <textarea value={text} onChange={(e) => setText(e.target.value.slice(0, 8000))} rows={3} dir="auto" autoFocus
+                      aria-label={t("forums.replyTo", { name: p.author })} placeholder={t("forums.replyPh")}
+                      className="block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20" />
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button type="submit" disabled={!text.trim() || sending}>{sending ? t("common.loading") : t("forums.send")}</Button>
+                      <Button type="button" variant="ghost" onClick={() => setReplyTo(null)}>{t("extend.cancel")}</Button>
+                      <span className="text-xs text-slate-500">{t("forums.publicNote")}</span>
+                    </div>
+                  </form>
+                )}
               </li>
             ))}
           </ol>
@@ -145,6 +183,7 @@ function Reader({ d, onClose }: { d: Discussion; onClose: () => void }) {
                 <Button variant="subtle" onClick={() => void more()} disabled={state === "loading" || !navigator.onLine}>
                   {state === "loading" ? t("common.loading") : d.replies > 0 ? t("forums.loadReplies", { count: d.replies }) : t("forums.loadFull")}
                 </Button>
+                {account && <Button variant="ghost" onClick={async () => { const list = await more(); if (list?.[0]) setReplyTo(list[0].id); }} disabled={state === "loading" || !navigator.onLine}>↩ {t("forums.reply")}</Button>}
                 {state === "error" && <span className="text-xs text-red-700">{t("forums.loadError")}</span>}
               </div>
             )}

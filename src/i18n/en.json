@@ -2466,7 +2466,16 @@
     "loadReplies_one": "Show the reply",
     "loadReplies_other": "Show {{count}} replies",
     "loadFull": "Load the full discussion",
-    "loadError": "Couldn't load it. You can open it in Moodle."
+    "loadError": "Couldn't load it. You can open it in Moodle.",
+    "reply": "Reply",
+    "replyTo": "Reply to {{name}}",
+    "replyPh": "Write a reply…",
+    "send": "Send",
+    "publicNote": "Your reply is posted in Moodle and everyone in the forum will see it.",
+    "sent": "Reply posted",
+    "sendFail": "Couldn't post the reply. Try again.",
+    "noPermission": "You can't reply in this forum (for example, the lecturer's announcements).",
+    "you": "You"
   },
   "staffc": {
     "title": "Course staff",
