@@ -11,7 +11,7 @@ export async function msalClientId(): Promise<string> {
   return (await getKV<string>("settings.msalClientId", "")) || import.meta.env.VITE_MSAL_CLIENT_ID || "";
 }
 
-async function app(): Promise<PublicClientApplication> {
+export async function msalApp(): Promise<PublicClientApplication> {
   if (pca) return pca;
   const clientId = await msalClientId();
   if (!clientId) throw new CloudNotConfigured("onedrive");
@@ -26,7 +26,7 @@ async function app(): Promise<PublicClientApplication> {
 }
 
 async function token(interactive: boolean): Promise<string> {
-  const a = await app();
+  const a = await msalApp();
   const account = a.getAllAccounts()[0];
   if (!account) throw new Error("NOT_SIGNED_IN");
   try {
@@ -47,14 +47,14 @@ export const onedrive: CloudProvider = {
   name: "OneDrive",
   available: async () => !!(await msalClientId()),
   async connected() {
-    try { const acc = (await app()).getAllAccounts()[0]; return acc ? acc.username || acc.name || "OneDrive" : null; } catch { return null; }
+    try { const acc = (await msalApp()).getAllAccounts()[0]; return acc ? acc.username || acc.name || "OneDrive" : null; } catch { return null; }
   },
   async connect() {
-    const res = await (await app()).loginPopup({ scopes: SCOPES, prompt: "select_account" });
+    const res = await (await msalApp()).loginPopup({ scopes: SCOPES, prompt: "select_account" });
     return res.account.username || res.account.name || "OneDrive";
   },
   async disconnect() {
-    const a = await app();
+    const a = await msalApp();
     const account = a.getAllAccounts()[0];
     // Forget the account in this app only; signing out of Microsoft everywhere is not ours to do.
     if (account) await a.clearCache({ account });

@@ -23,6 +23,7 @@ const RecordingsPage = lazy(() => import("./pages/RecordingsPage").then((m) => (
 const Announcements = lazy(() => import("./components/Announcements"));
 const StudyToolsPage = lazy(() => import("./pages/StudyToolsPage").then((m) => ({ default: m.StudyToolsPage })));
 const FeedbackBubble = lazy(() => import("./components/FeedbackBubble"));
+const MailPage = lazy(() => import("./pages/MailPage").then((m) => ({ default: m.MailPage })));
 const FocusPage = lazy(() => import("./pages/FocusPage").then((m) => ({ default: m.FocusPage })));
 const SettingsPage = lazy(() => import("./pages/SettingsPage").then((m) => ({ default: m.SettingsPage })));
 const JoinGroup = lazy(() => import("./pages/JoinGroup").then((m) => ({ default: m.JoinGroup })));
@@ -36,7 +37,7 @@ import { AdSlot } from "./ads/AdSlot";
 import { AnimatedLogo } from "./components/fx";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { UpdateBanner } from "./components/UpdateBanner";
-import { InstallBanner } from "./components/InstallBanner";
+const InstallBanner = lazy(() => import("./components/InstallBanner").then((m) => ({ default: m.InstallBanner })));
 import { DemoBanner } from "./components/DemoBanner";
 import { isDemo } from "./demo/mode";
 const AnnouncementBanner = lazy(() => import("./components/ModerationUI").then((m) => ({ default: m.AnnouncementBanner })));
@@ -44,7 +45,7 @@ const LockNotice = lazy(() => import("./components/ModerationUI").then((m) => ({
 import { ADMIN_PUBKEY, ownerEnabled } from "./config/owner";
 const ADMIN_PK = () => ADMIN_PUBKEY as string;
 import { startAnalytics } from "./analytics";
-import { Shortcuts } from "./components/Shortcuts";
+const Shortcuts = lazy(() => import("./components/Shortcuts").then((m) => ({ default: m.Shortcuts })));
 const CommandPalette = lazy(() => import("./components/CommandPalette"));
 const Tour = lazy(() => import("./tour/Tour"));
 const RoomDock = lazy(() => import("./components/RoomDock"));
@@ -152,6 +153,7 @@ export default function App() {
     { id: "grades", label: t("nav.grades"), icon: "📊", group: "main" },
     { id: "recordings", label: t("nav.recordings"), icon: "🎥", group: "main" },
     { id: "groups", label: t("nav.groups"), icon: "👥", group: "main" },
+    { id: "mail", label: t("nav.mail"), icon: "📧", group: "main" },
     { id: "cards", label: t("nav.cards"), icon: "🃏", group: "tools" },
     { id: "notes", label: t("nav.notes"), icon: "📓", group: "tools" },
     { id: "focus", label: t("nav.focus"), icon: "⏱️", group: "tools" },
@@ -183,6 +185,7 @@ export default function App() {
   else if (route[0] === "grades") page = <GradesPage />;
   else if (route[0] === "calendar") page = <CalendarPage />;
   else if (route[0] === "focus") page = <FocusPage />;
+  else if (route[0] === "mail") page = <MailPage />;
   else if (route[0] === "courses") page = <Dashboard mode="courses" />;
   else if (route[0] === "messages") page = <div className="mx-auto max-w-4xl space-y-4"><h1 className="text-2xl font-bold text-slate-900">📣 {t("forums.allTitle")}</h1><Announcements initialOpen={new URLSearchParams(location.hash.split("?")[1] ?? "").get("d") ?? undefined} /></div>;
   else if (route[0] === "recordings") page = <RecordingsPage />;
@@ -240,8 +243,8 @@ export default function App() {
         <DemoBanner />
         {palette && <Suspense fallback={null}><CommandPalette onClose={closePalette} /></Suspense>}
         {importing && unlocked && <Suspense fallback={null}><ImportDialog onDone={() => setImporting(false)} /></Suspense>}
-        {unlocked && <Shortcuts />}
-        {unlocked && <div className="pt-4"><InstallBanner /></div>}
+        {unlocked && <Suspense fallback={null}><Shortcuts /></Suspense>}
+        {unlocked && <Suspense fallback={null}><div className="pt-4"><InstallBanner /></div></Suspense>}
         <UpdateBanner />
         {unlocked && <Suspense fallback={null}><AnnouncementBanner /><LockNotice /></Suspense>}
         <main id="main" tabIndex={-1} className="mx-auto max-w-6xl px-4 pt-6 pb-24 outline-none md:px-8">
