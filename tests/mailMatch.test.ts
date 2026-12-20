@@ -25,3 +25,22 @@ describe("course of an email", () => {
     expect(courseOf(m("תזכורת: הרשמה למועד ב"), courses)).toBe(null);
   });
 });
+
+import { forwardedOrigin } from "../src/mail/outlook";
+describe("forwarded mail", () => {
+  const preview = "________________________________ מאת: Technion Personal Portal <Personal.Portal@technion.ac.il> נשלח: יום ראשון 20 דצמבר 2026 13:29 אל: Dor Gilad <dor.gilad@campus.technion.ac.il> עותק: Personal Portal <Personal.Portal@technion.ac.il> נושא: Upgrade : ציון במקצוע אותות אקראיים-בחן אמצע 1 שלום";
+  it("finds the original sender and subject (Hebrew headers)", () => {
+    const o = forwardedOrigin(preview)!;
+    expect(o.from?.address).toBe("Personal.Portal@technion.ac.il");
+    expect(o.from?.name).toBe("Technion Personal Portal");
+  });
+  it("finds English headers on separate lines", () => {
+    const o = forwardedOrigin("-----\nFrom: Maya Cohen <maya@uni.ac.il>\nSent: Monday\nSubject: Office hours moved\n\nHi")!;
+    expect(o.from?.address).toBe("maya@uni.ac.il");
+    expect(o.subject).toBe("Office hours moved");
+  });
+  it("tags a forwarded mail by the original sender", () => {
+    const m = { subject: "Fw: hello", preview: "", from: { address: "me@outlook.com" }, orig: { from: { address: "maya@uni.ac.il" } } };
+    expect(courseOf(m, [{ id: "c1", name: "Signals", staff: ["maya@uni.ac.il"] }])).toBe("c1");
+  });
+});

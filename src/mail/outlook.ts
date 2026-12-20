@@ -12,7 +12,19 @@ const GRAPH = "https://graph.microsoft.com/v1.0";
 
 export interface Folder { id: string; name: string; unread: number; total: number; well?: string }
 export interface Addr { name: string; address: string }
-export interface MsgHead { id: string; subject: string; from: Addr; date: number; read: boolean; preview: string; attachments: boolean; flagged: boolean; to?: Addr[] }
+export interface MsgHead { id: string; subject: string; from: Addr; date: number; read: boolean; preview: string; attachments: boolean; flagged: boolean; to?: Addr[]; orig?: { from?: Addr; subject?: string } }
+
+/**
+ * A forwarded email (Fw:, or the university forwarding setting) starts with the original header block:
+ * "From: Name <a@b>" / "מאת:" and "Subject:" / "נושא:". Returns the original sender and subject, if present.
+ */
+export function forwardedOrigin(text: string): { from?: Addr; subject?: string } | undefined {
+  const t = text.slice(0, 1500);
+  const f = t.match(/(?:^|\s)(?:From|מאת)\s*:\s*([^<\n]*?)\s*<\s*([^>\s]+@[^>\s]+)\s*>/i) ?? t.match(/(?:^|\s)(?:From|מאת)\s*:\s*()([^\s<>]+@[^\s<>]+)/i);
+  const sj = t.match(/(?:^|\s)(?:Subject|נושא)\s*:\s*(.+?)(?:\r?\n|\s{2,}|$)/i);
+  if (!f && !sj) return undefined;
+  return { from: f ? { name: f[1].trim(), address: f[2] } : undefined, subject: sj?.[1].trim() };
+}
 export interface Msg extends MsgHead { to: Addr[]; cc: Addr[]; body: string; webLink?: string }
 
 export class MailNotConfigured extends Error { constructor() { super("MAIL_NOT_CONFIGURED"); } }
@@ -31,26 +43,58 @@ function pick(a: App): Acc | null {
 }
 const label = (x: { username?: string; name?: string }) => x.username || x.name || "Outlook";
 
-async function token(interactive: boolean): Promise<string> {
+async function token(interactive: boolean, forceRefresh = false): Promise<string> {
   const a = await msalApp().catch(() => { throw new MailNotConfigured(); });
   const account = pick(a);
   if (!account) throw new Error("NOT_SIGNED_IN");
-  try { return (await a.acquireTokenSilent({ scopes: MAIL_SCOPES, account })).accessToken; }
+  try { return (await a.acquireTokenSilent({ scopes: MAIL_SCOPES, account, forceRefresh })).accessToken; }
   catch (e) {
     if (!interactive) throw e;
     return (await a.acquireTokenPopup({ scopes: MAIL_SCOPES, account })).accessToken;
   }
 }
 
+/**
+ * Outlook allows only a few requests at a time per mailbox and answers 429 beyond that, so requests queue
+ * here (3 at a time) and a throttled or briefly failing request waits and tries again.
+ */
+const MAX_INFLIGHT = 3;
+let inflight = 0;
+const waiting: (() => void)[] = [];
+async function slot<T>(fn: () => Promise<T>): Promise<T> {
+  if (inflight >= MAX_INFLIGHT) await new Promise<void>((r) => waiting.push(r));
+  inflight++;
+  try { return await fn(); } finally { inflight--; waiting.shift()?.(); }
+}
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
 async function g(path: string, init: RequestInit = {}): Promise<Response> {
-  const res = await fetch(path.startsWith("http") ? path : `${GRAPH}${path}`, { ...init, headers: { ...(init.headers ?? {}), authorization: `Bearer ${await token(true)}` } });
-  if (!res.ok && res.status !== 404) throw new Error(`Graph ${res.status}`);
-  return res;
+  const url = path.startsWith("http") ? path : `${GRAPH}${path}`;
+  let lastStatus = 0;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    let res: Response;
+    try {
+      res = await slot(async () => fetch(url, { ...init, headers: { ...(init.headers ?? {}), authorization: `Bearer ${await token(true, attempt > 0 && lastStatus === 401)}` } }));
+    } catch (e) {
+      if ((e as Error).message === "NOT_SIGNED_IN" || e instanceof MailNotConfigured || (e as { errorCode?: string }).errorCode) throw e;
+      lastStatus = -1; await sleep(600 * (attempt + 1)); continue; // network hiccup
+    }
+    if (res.ok || res.status === 404) return res;
+    lastStatus = res.status;
+    if (res.status === 401 && attempt === 0) continue; // stale token: refresh once
+    if (res.status === 429 || res.status === 503 || res.status === 504 || res.status === 502) {
+      const after = Number(res.headers.get("retry-after"));
+      await sleep(Math.min(8000, (after > 0 ? after * 1000 : 700 * 2 ** attempt)));
+      continue;
+    }
+    break;
+  }
+  throw new Error(`Graph ${lastStatus}`);
 }
 
 const addr = (x?: { emailAddress?: { name?: string; address?: string } }): Addr => ({ name: x?.emailAddress?.name ?? "", address: x?.emailAddress?.address ?? "" });
 type GMsg = { id: string; subject?: string; from?: Parameters<typeof addr>[0]; receivedDateTime: string; isRead: boolean; bodyPreview?: string; hasAttachments?: boolean; flag?: { flagStatus?: string }; toRecipients?: Parameters<typeof addr>[0][]; ccRecipients?: Parameters<typeof addr>[0][]; body?: { content?: string }; webLink?: string };
-const head = (m: GMsg): MsgHead => ({ id: m.id, subject: m.subject ?? "", from: addr(m.from), date: Date.parse(m.receivedDateTime), read: m.isRead, preview: m.bodyPreview ?? "", attachments: !!m.hasAttachments, flagged: m.flag?.flagStatus === "flagged", to: (m.toRecipients ?? []).map(addr) });
+const head = (m: GMsg): MsgHead => ({ id: m.id, subject: m.subject ?? "", from: addr(m.from), date: Date.parse(m.receivedDateTime), read: m.isRead, preview: m.bodyPreview ?? "", attachments: !!m.hasAttachments, flagged: m.flag?.flagStatus === "flagged", to: (m.toRecipients ?? []).map(addr), orig: /^\s*(fw|fwd|הועבר)\s*:/i.test(m.subject ?? "") ? forwardedOrigin(m.bodyPreview ?? "") : undefined });
 
 /** Signed-in mailbox address, or null. */
 export async function mailAccount(): Promise<string | null> {
@@ -103,8 +147,15 @@ export async function folders(): Promise<Folder[]> {
   const res = await g(`/me/mailFolders?$top=50&$select=id,displayName,unreadItemCount,totalItemCount`);
   const list = ((await res.json()).value ?? []) as { id: string; displayName: string; unreadItemCount: number; totalItemCount: number }[];
   // Graph does not say which folder is which in the list; ask for the well-known ones by name.
-  const known = await Promise.all(WELL.map(async (w) => { const r = await g(`/me/mailFolders/${w}?$select=id`); return r.ok ? [(await r.json()).id as string, w] as const : null; }));
-  const wellOf = new Map(known.filter(Boolean) as [string, string][]);
+  // Cached per mailbox: these ids never change, and asking for six folders on every refresh hits Outlook's limit.
+  const ck = `havruta.mail.well.${localStorage.getItem(ACC_KEY) ?? ""}`;
+  let known = JSON.parse(sessionStorage.getItem(ck) ?? "null") as [string, string][] | null;
+  if (!known) {
+    known = [];
+    for (const w of WELL) { const r = await g(`/me/mailFolders/${w}?$select=id`); if (r.ok) known.push([(await r.json()).id as string, w]); }
+    sessionStorage.setItem(ck, JSON.stringify(known));
+  }
+  const wellOf = new Map(known);
   return list.map((f) => ({ id: f.id, name: f.displayName, unread: f.unreadItemCount, total: f.totalItemCount, well: wellOf.get(f.id) }))
     .sort((a, b) => (a.well ? WELL.indexOf(a.well) : 99) - (b.well ? WELL.indexOf(b.well) : 99));
 }
@@ -123,7 +174,7 @@ export async function message(id: string): Promise<Msg> {
   if (isDemo()) return demoMail.get(id);
   const res = await g(`/me/messages/${id}?$select=id,subject,from,toRecipients,ccRecipients,receivedDateTime,isRead,bodyPreview,hasAttachments,flag,body,webLink`, { headers: { prefer: 'outlook.body-content-type="text"' } });
   const m = (await res.json()) as GMsg;
-  if (!m.isRead) void setRead(id, true);
+  if (!m.isRead) void setRead(id, true).catch(() => {}); // a missed "read" mark is not worth an error
   return { ...head(m), read: true, to: (m.toRecipients ?? []).map(addr), cc: (m.ccRecipients ?? []).map(addr), body: m.body?.content ?? "", webLink: m.webLink };
 }
 

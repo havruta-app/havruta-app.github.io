@@ -3,7 +3,7 @@
  * subject or text (Technion-style codes match in 8- and 6-digit forms), or the course name in the subject.
  */
 export interface CourseSig { id: string; name: string; alias?: string; code?: string; shortname?: string; staff: string[] }
-export interface MailLike { subject: string; preview: string; from: { address: string; name?: string } }
+export interface MailLike { subject: string; preview: string; from: { address: string; name?: string }; orig?: { from?: { address: string; name?: string }; subject?: string } }
 
 const norm = (s: string) => s.toLowerCase().replace(/[\u0591-\u05C7]/g, "").replace(/["'״׳`()[\]{}.,:;!?\-–—_/\\|]+/g, " ").replace(/\s+/g, " ").trim();
 
@@ -39,8 +39,10 @@ function score(m: MailLike, c: CourseSig): number {
 /** The best-matching course, or null when nothing is a clear match. */
 export function courseOf(m: MailLike, courses: CourseSig[]): string | null {
   let best: string | null = null, top = 0, tie = false;
+  // A forwarded email is judged by its original sender and subject too.
+  const fwd = m.orig ? { ...m, from: m.orig.from ?? m.from, subject: m.orig.subject ?? m.subject } : null;
   for (const c of courses) {
-    const s = score(m, c);
+    const s = Math.max(score(m, c), fwd ? score(fwd, c) : 0);
     if (s > top) { top = s; best = c.id; tie = false; } else if (s && s === top) tie = true;
   }
   return top >= 2 && !tie ? best : null;

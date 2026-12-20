@@ -3323,6 +3323,9 @@
       "s4": "Save, then sign in here with the personal account.",
       "after": "From now on every university email also reaches your personal account. The original sender is kept, so Havruta sorts it by course and finds dates for the calendar.",
       "blocked": "If forwarding is missing or blocked, your university blocks forwarding outside. Staff announcements in Moodle still reach Havruta through the Moodle connection."
-    }
+    },
+    "busy": "Outlook asked us to slow down for a moment (too many requests at once). Wait a few seconds and try again.",
+    "retry": "Try again",
+    "originally": "originally from"
   }
 }

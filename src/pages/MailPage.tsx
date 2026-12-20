@@ -1,6 +1,6 @@
 /** Outlook mail inside Havruta: folders, list, reading, compose, reply, forward, flag, archive and delete. */
 import type { MailAcc } from "../mail/outlook";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, Button, Input, Textarea } from "../components/ui";
 import { toast } from "../components/fx";
@@ -24,6 +24,7 @@ export function MailPage() {
   const [account, setAccount] = useState("");
   const [accs, setAccs] = useState<MailAcc[]>([]);
   const [orgBlocked, setOrgBlocked] = useState(false);
+  const fsRef = useRef<Folder[]>([]);
   const [gen, setGen] = useState(0);
   useEffect(() => { if (state === "ready") void mailAccounts().then(setAccs); }, [state, account]);
   /** After switching or signing out: drop what was loaded for the previous mailbox. */
@@ -58,7 +59,8 @@ export function MailPage() {
     if (e instanceof MailNotConfigured) { setState("off"); return; }
     const m = (e as Error).message ?? "";
     if (/AADSTS(65001|90094|90095|500011)|admin|consent|approval/i.test(m)) { setOrgBlocked(true); setErr(t("mail.orgBlocked")); return; }
-    setErr(m.startsWith("BAD_ADDRESS:") ? t("mail.badAddress", { a: m.slice(12) }) : m.includes("401") || m.includes("403") ? t("mail.denied") : t("mail.failed"));
+    const code = m.match(/Graph (-?\d+)/)?.[1];
+    setErr(m.startsWith("BAD_ADDRESS:") ? t("mail.badAddress", { a: m.slice(12) }) : m.includes("401") || m.includes("403") ? t("mail.denied") : code === "429" ? t("mail.busy") : t("mail.failed") + (code && code !== "-1" ? ` (${code})` : ""));
   }, [t]);
 
   useEffect(() => { void (async () => {
@@ -69,9 +71,11 @@ export function MailPage() {
   })(); }, []);
 
   const refreshFolders = useCallback(async () => {
-    try { const f = await loadFolders(); setFs(f); setFolder((cur) => cur || f.find((x) => x.well === "inbox")?.id || f[0]?.id || ""); } catch (e) { fail(e); }
+    try { const f = await loadFolders(); setFs(f); setFolder((cur) => cur || f.find((x) => x.well === "inbox")?.id || f[0]?.id || ""); }
+    catch (e) { if (!fsRef.current.length) fail(e); } // a missed count refresh is not worth an error
   }, [fail]);
   useEffect(() => { if (state === "ready") void refreshFolders(); }, [state, refreshFolders, gen]);
+  useEffect(() => { fsRef.current = fs; }, [fs]);
 
   const loadList = useCallback(async (more = false) => {
     if (!folder) return;
@@ -162,7 +166,13 @@ export function MailPage() {
         {courseMailCount > 0 && <a href="#/calendar?suggest=1" className="text-sm font-medium text-brand-700 hover:underline">💡 {t("mail.toCalendar")}</a>}
         <Button onClick={() => setCompose({ mode: "new", to: "", cc: "", subject: "", body: "" })}>✏️ {t("mail.compose")}</Button>
       </div>
-      {err && <Alert tone="error">{err}</Alert>}
+      {err && (
+        <Alert tone="error">
+          <span className="flex flex-wrap items-center gap-2">{err}
+            <button type="button" className="font-semibold underline" onClick={() => { setErr(""); if (!fs.length) void refreshFolders(); else void loadList(); }}>↻ {t("mail.retry")}</button>
+          </span>
+        </Alert>
+      )}
       <div className="grid gap-3 lg:grid-cols-[12rem_20rem_1fr]">
         <nav aria-label={t("mail.folders")} className="lg:space-y-1">
           <select className="w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm lg:hidden" value={folder} onChange={(e) => setFolder(e.target.value)} aria-label={t("mail.folders")}>
@@ -187,7 +197,7 @@ export function MailPage() {
                 className={`w-full rounded-xl px-3 py-2 text-start ring-1 ${open?.id === m.id ? "bg-brand-50 ring-brand-600" : "bg-white ring-slate-200 hover:bg-slate-50"}`}>
                 <div className="flex items-center gap-2 text-sm">
                   {!m.read && <span className="h-2 w-2 shrink-0 rounded-full bg-brand-600" aria-label={t("mail.unread")} />}
-                  <span className={`truncate ${m.read ? "" : "font-semibold"}`}>{outgoing && m.to?.length ? `${t("mail.to")}: ${m.to.map((x) => x.name || x.address).join(", ")}` : m.from.name || m.from.address}</span>
+                  <span className={`truncate ${m.read ? "" : "font-semibold"}`}>{outgoing && m.to?.length ? `${t("mail.to")}: ${m.to.map((x) => x.name || x.address).join(", ")}` : m.from.name || m.from.address}{m.orig?.from && m.orig.from.address !== m.from.address ? ` ↪ ${m.orig.from.name || m.orig.from.address}` : ""}</span>
                   <span className="ms-auto shrink-0 text-xs text-slate-500">{m.flagged ? "🚩 " : ""}{m.attachments ? "📎 " : ""}{when(m.date, i18n.language)}</span>
                 </div>
                 <div className={`truncate text-sm ${m.read ? "text-slate-700" : "font-semibold text-slate-900"}`} dir="auto">{m.subject || t("mail.noSubject")}</div>
@@ -205,7 +215,7 @@ export function MailPage() {
               <h2 className="text-lg font-semibold" dir="auto">{open.subject || t("mail.noSubject")}</h2>
               {courseOf(open, sigs) && <a href={`#/course/${encodeURIComponent(courseOf(open, sigs)!)}`} className="inline-block rounded-full bg-brand-50 px-2 py-0.5 text-xs font-medium text-brand-700 hover:underline">🎓 {nameOf(courseOf(open, sigs)!)}</a>}
               <div className="text-sm text-slate-600">
-                <div><b>{open.from.name}</b> &lt;{open.from.address}&gt; · {new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short" }).format(open.date)}</div>
+                <div><b>{open.from.name}</b> &lt;{open.from.address}&gt;{open.orig?.from && open.orig.from.address !== open.from.address && <> ↪ {t("mail.originally")} <b>{open.orig.from.name || open.orig.from.address}</b></>} · {new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short" }).format(open.date)}</div>
                 <div className="text-xs">{t("mail.to")}: {open.to.map((a) => a.name || a.address).join(", ")}{open.cc.length ? ` · ${t("mail.cc")}: ${open.cc.map((a) => a.name || a.address).join(", ")}` : ""}</div>
               </div>
               <div className="flex flex-wrap gap-2">
