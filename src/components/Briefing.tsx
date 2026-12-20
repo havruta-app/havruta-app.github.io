@@ -19,6 +19,7 @@ import { htmlText } from "./SafeHtml";
 import { KIND_ICON, newDraft, setDone, type PersonalDraft } from "../planner/personal";
 import { pct } from "../grades/calc";
 import { toast } from "./fx";
+import { ExtendDeadline } from "./Reminders";
 
 const PersonalItemDialog = lazy(() => import("./PersonalItemDialog"));
 
@@ -78,6 +79,7 @@ function DeadlinesWidget() {
   const prefs = useCoursePrefs();
   const [items, setItems] = useState<DueItem[]>([]);
   const [showDone, setShowDone] = useState(false);
+  const [extending, setExtending] = useState<string | null>(null);
   useEffect(() => {
     const from = Math.floor(Date.now() / 1000);
     void dueBetween(from, from + 21 * DAY).then((all) => setItems(all.filter((i) => i.personal?.kind !== "meeting" && i.personal?.kind !== "task")));
@@ -112,8 +114,8 @@ function DeadlinesWidget() {
           {shown.slice(0, 8).map((i) => {
             const u = urgency(i.due);
             return (
-              <li key={i.id}>
-                <a href={i.url} className="flex items-start gap-3 rounded-xl px-2 py-2 transition hover:bg-slate-50">
+              <li key={i.id} className="flex flex-wrap items-start">
+                <a href={i.url} className="flex min-w-0 flex-1 items-start gap-3 rounded-xl px-2 py-2 transition hover:bg-slate-50">
                   <span aria-hidden className="mt-0.5 text-lg">{i.personal ? KIND_ICON[i.personal.kind] : MODULE_ICON[i.kind] ?? "📌"}</span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-medium leading-snug text-slate-800">{i.name}</span>
@@ -124,6 +126,12 @@ function DeadlinesWidget() {
                     {u.key === "days" ? t("brief.inDays", { count: u.days }) : t(`brief.${u.key}`)}
                   </span>
                 </a>
+                {!i.personal && (
+                  <button type="button" onClick={() => setExtending(extending === i.id ? null : i.id)} aria-expanded={extending === i.id}
+                    title={t("extend.button")} aria-label={t("extend.button")}
+                    className={`mt-1.5 shrink-0 rounded-lg p-1.5 text-xs transition hover:bg-violet-50 ${i.overrideReason || extending === i.id ? "text-violet-700" : "text-slate-400"}`}>⏳</button>
+                )}
+                {extending === i.id && <div className="basis-full px-2 pb-2"><ExtendDeadline item={i} onClose={() => setExtending(null)} /></div>}
               </li>
             );
           })}
