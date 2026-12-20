@@ -3,6 +3,7 @@
  * No server: the token stays in this browser. Message bodies are fetched as plain text, so no HTML is rendered.
  * In demo mode everything runs on local sample mail.
  */
+import { CloudNotConfigured } from "../cloud/types";
 import { msalApp, msalClientId } from "../cloud/onedrive";
 import { isDemo } from "../demo/mode";
 import { demoMail } from "./demo";
@@ -44,7 +45,7 @@ function pick(a: App): Acc | null {
 const label = (x: { username?: string; name?: string }) => x.username || x.name || "Outlook";
 
 async function token(interactive: boolean, forceRefresh = false): Promise<string> {
-  const a = await msalApp().catch(() => { throw new MailNotConfigured(); });
+  const a = await msalApp().catch((e) => { throw e instanceof CloudNotConfigured ? new MailNotConfigured() : e; });
   const account = pick(a);
   if (!account) throw new Error("NOT_SIGNED_IN");
   try { return (await a.acquireTokenSilent({ scopes: MAIL_SCOPES, account, forceRefresh })).accessToken; }
@@ -110,7 +111,7 @@ export async function mailAccount(): Promise<string | null> {
 
 export async function mailSignIn(): Promise<string> {
   if (isDemo()) return demoMail.signIn();
-  const a = await msalApp().catch(() => { throw new MailNotConfigured(); });
+  const a = await msalApp().catch((e) => { throw e instanceof CloudNotConfigured ? new MailNotConfigured() : e; });
   const res = await a.loginPopup({ scopes: MAIL_SCOPES, prompt: "select_account" });
   localStorage.setItem(ACC_KEY, res.account.homeAccountId);
   return label(res.account);

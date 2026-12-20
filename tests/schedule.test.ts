@@ -93,3 +93,26 @@ describe("BGU share links", () => {
     expect(decodePlan(encodePlan(p))).toEqual(p);
   });
 });
+
+import { normalizeTau, tauPrereq } from "../src/schedule/tau";
+describe("TAU adapter", () => {
+  it("combines a lecture with each tutorial and keeps exams", () => {
+    const c = normalizeTau("03652303", {
+      name: "מבני נתונים", faculty: "מדעים מדויקים", exams: [{ moed: "א", date: "07/02/2027", hour: "09:00" }],
+      groups: [
+        { group: "01", lecturer: "ד\"ר א", lessons: [{ day: "ה", time: "13:00-16:00", type: "שיעור", building: "שרייבר", room: "006" }] },
+        { group: "02", lessons: [{ day: "ג", time: "15:00-16:00", type: "תרגיל" }] },
+        { group: "03", lessons: [{ day: "ג", time: "16:00-17:00", type: "תרגיל" }] },
+      ],
+      prerequisites: { kind: "all", courses: ["03661111", { kind: "any", courses: ["03661112", "03661113"] }] },
+    });
+    expect(c.groups.map((g) => g.id)).toEqual(["01+02", "01+03"]);
+    expect(c.groups[0].lessons).toHaveLength(2);
+    expect(c.groups[0].lessons[0]).toMatchObject({ day: 4, start: 780, end: 960, where: "שרייבר 006" });
+    expect(c.examA).toBe("07/02/2027 09:00");
+    expect(c.prereq).toBe("03661111 ו- (03661112 או 03661113)");
+  });
+  it("reads parallel prerequisites", () => {
+    expect(tauPrereq({ parallel: { kind: "any", courses: ["01", "02"] } })).toBe("01 או 02");
+  });
+});

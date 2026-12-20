@@ -10,9 +10,10 @@ import {
   type Lesson, type Option, type PlanCourse, type Prefs,
 } from "../schedule/model";
 import { coursesOf, semesterKey, semesters, SOURCE_URL, type Semester } from "../schedule/technion";
+import { isTauSem, tauCourses, tauSemesters, TAU_SOURCE_URL, type TauSemester } from "../schedule/tau";
 import { bguCourse, bguIndex, bguSemesters, BGU_SOURCE_URL, type BguSemester } from "../schedule/bgu";
 
-type Source = "technion" | "bgu" | "manual";
+type Source = "technion" | "tau" | "bgu" | "manual";
 const isBguSem = (s: string) => /^\d{4}-\d$/.test(s);
 interface Plan { source: Source; sem: string; codes: string[]; manual: PlanCourse[]; prefs: Prefs; locked: Record<string, string>; done?: string[] }
 const KEY = "schedule.plan";
@@ -30,6 +31,7 @@ export function SchedulePage() {
   const [plan, setPlan] = useState<Plan | null>(null);
   const [sems, setSems] = useState<Semester[]>([]);
   const [bguSems, setBguSems] = useState<BguSemester[]>([]);
+  const [tauSems, setTauSems] = useState<TauSemester[]>([]);
   const [adding, setAdding] = useState("");
   const [catalog, setCatalog] = useState<PlanCourse[] | null>(null);
   const [loadErr, setLoadErr] = useState("");
@@ -41,7 +43,7 @@ export function SchedulePage() {
   const [sharedOpen, setSharedOpen] = useState(!!shared);
   /** Courses already taken, from every Moodle account's course list (8-digit codes). */
   const taken = useLiveQuery(async () => new Set((await db.courses.toArray()).flatMap((c) => codeForms(courseCodeOf(c as { courseCode?: string; shortname?: string })).filter((f) => f.length === 8))), []);
-  const home = useLiveQuery(async () => { const ids = (await db.accounts.toArray()).map((a) => a.institutionId); return ids.includes("il-technion") ? "technion" : ids.includes("il-bgu") ? "bgu" : "manual"; }, []);
+  const home = useLiveQuery(async () => { const ids = (await db.accounts.toArray()).map((a) => a.institutionId); return ids.includes("il-technion") ? "technion" : ids.includes("il-tau") ? "tau" : ids.includes("il-bgu") ? "bgu" : "manual"; }, []);
 
   // Load the saved plan; first visit picks the Technion catalog when a Technion account is connected.
   useEffect(() => { void getKV<Plan | null>(KEY, null).then((p) => { if (p) setPlan({ ...EMPTY, ...p, prefs: { ...DEFAULT_PREFS, ...p.prefs } }); }); }, []);
@@ -54,6 +56,17 @@ export function SchedulePage() {
     setLoadErr("");
     void semesters().then((s) => { setSems(s); if (!plan.sem && s[0]) update({ sem: semesterKey(s[0]) }); }).catch(() => setLoadErr(t("schedule.loadFailed")));
   }, [plan?.source]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Tel Aviv catalog
+  useEffect(() => {
+    if (plan?.source !== "tau") return;
+    setLoadErr(""); setCatalog(null);
+    void tauSemesters().then((s) => { setTauSems(s); if (!isTauSem(plan.sem) && s[0]) update({ sem: s[0].id, codes: [], locked: {} }); }).catch(() => setLoadErr(t("schedule.loadFailed")));
+  }, [plan?.source]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (plan?.source !== "tau" || !isTauSem(plan.sem)) return;
+    setCatalog(null);
+    void tauCourses(plan.sem).then(setCatalog).catch(() => setLoadErr(t("schedule.loadFailed")));
+  }, [plan?.source, plan?.sem]); // eslint-disable-line react-hooks/exhaustive-deps
   // Ben-Gurion catalog (search list; a course's groups load when it is added)
   useEffect(() => {
     if (plan?.source !== "bgu") return;
@@ -74,7 +87,7 @@ export function SchedulePage() {
 
   const basket: PlanCourse[] = useMemo(() => {
     if (!plan) return [];
-    const fromCat = plan.source === "technion" && catalog ? plan.codes.map((c) => catalog.find((x) => x.code === c)).filter(Boolean) as PlanCourse[] : [];
+    const fromCat = (plan.source === "technion" || plan.source === "tau") && catalog ? plan.codes.map((c) => catalog.find((x) => x.code === c)).filter(Boolean) as PlanCourse[] : [];
     return [...fromCat, ...plan.manual];
   }, [plan, catalog]);
 
@@ -119,7 +132,7 @@ export function SchedulePage() {
         const got = await Promise.all(Object.keys(shared.picks).map((id) => bguCourse(shared.sem, id)));
         update({ source: "bgu", sem: shared.sem, codes: [], manual: [...plan.manual.filter((c) => c.manual), ...got], locked: shared.picks });
       } catch { toast(t("schedule.loadFailed")); return; }
-    } else update({ source: "technion", sem: shared.sem, codes: Object.keys(shared.picks), locked: shared.picks });
+    } else update({ source: isTauSem(shared.sem) ? "tau" : "technion", sem: shared.sem, codes: Object.keys(shared.picks), locked: shared.picks });
     setSharedOpen(false); history.replaceState(null, "", "#/schedule");
   };
   /** Ben-Gurion: fetch the course's groups, then keep it with the plan (works offline afterwards). */
@@ -138,8 +151,9 @@ export function SchedulePage() {
 
   const exportIcs = () => {
     if (!opt) return;
-    const start = sem?.start ?? new Date().toISOString().slice(0, 10);
-    const end = sem?.end ?? new Date(Date.now() + 100 * 86400000).toISOString().slice(0, 10);
+    const tsem = plan.source === "tau" ? tauSems.find((s) => s.id === plan.sem) : undefined;
+    const start = tsem?.start ?? sem?.start ?? new Date().toISOString().slice(0, 10);
+    const end = tsem?.end ?? sem?.end ?? new Date(Date.now() + 100 * 86400000).toISOString().slice(0, 10);
     const blob = new Blob([timetableIcs(basket, opt.picks, start, end)], { type: "text/calendar" });
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "havruta-timetable.ics"; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
@@ -158,12 +172,18 @@ export function SchedulePage() {
         <h1 className="text-2xl font-bold text-slate-900">🗓️ {t("schedule.title")}</h1>
         <Select value={plan.source} onChange={(e) => update({ source: e.target.value as Source })} aria-label={t("schedule.source")} className="ms-auto !w-auto">
           <option value="technion">{t("schedule.srcTechnion")}</option>
+          <option value="tau">{t("schedule.srcTau")}</option>
           <option value="bgu">{t("schedule.srcBgu")}</option>
           <option value="manual">{t("schedule.srcManual")}</option>
         </Select>
         {plan.source === "technion" && sems.length > 0 && (
           <Select value={plan.sem} onChange={(e) => update({ sem: e.target.value, codes: [], locked: {} })} aria-label={t("schedule.semester")} className="!w-auto">
             {sems.map((s) => <option key={semesterKey(s)} value={semesterKey(s)}>{semLabel(s)}</option>)}
+          </Select>
+        )}
+        {plan.source === "tau" && tauSems.length > 0 && (
+          <Select value={plan.sem} onChange={(e) => update({ sem: e.target.value, codes: [], locked: {} })} aria-label={t("schedule.semester")} className="!w-auto">
+            {tauSems.map((s) => { const y = +s.id.slice(0, 4); return <option key={s.id} value={s.id}>{t(`schedule.tauSem.${s.id[4]}`)} {y - 1}/{String(y).slice(2)}</option>; })}
           </Select>
         )}
         {plan.source === "bgu" && bguSems.length > 0 && (
@@ -375,6 +395,11 @@ export function SchedulePage() {
                 })}
               </div>
             </Card>
+          )}
+          {plan.source === "tau" && (
+            <p className="text-xs text-slate-500">
+              {t("schedule.creditTau")} <a href={TAU_SOURCE_URL} target="_blank" rel="noopener noreferrer" className="text-brand-700 hover:underline">tau-tools</a>. {t("schedule.verify")}
+            </p>
           )}
           {plan.source === "bgu" && (
             <p className="text-xs text-slate-500">

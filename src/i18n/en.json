@@ -3415,6 +3415,12 @@
     "sharedIntro": "Someone shared a timetable with {{n}} courses with you.",
     "sharedLoad": "Load into my timetable",
     "srcBgu": "Ben-Gurion: courses and times automatically",
-    "creditBgu": "Ben-Gurion course and time data, via the open project"
+    "creditBgu": "Ben-Gurion course and time data, via the open project",
+    "srcTau": "Tel Aviv: courses and times automatically",
+    "creditTau": "Tel Aviv University course, time and exam data, via the Arazim Project's open",
+    "tauSem": {
+      "a": "Semester A",
+      "b": "Semester B"
+    }
   }
 }

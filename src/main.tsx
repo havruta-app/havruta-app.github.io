@@ -14,6 +14,16 @@ import { captureConsole } from "./diag/debugLog";
 import { watchLook } from "./theme";
 import { isDemo } from "./demo/mode";
 
+// After an update, a tab opened earlier may ask for a file the new version no longer has.
+// Reload once to pick up the new version instead of showing a misleading error.
+window.addEventListener("vite:preloadError", (e) => {
+  const last = +(sessionStorage.getItem("havruta.reloadedForUpdate") ?? 0);
+  if (Date.now() - last < 60_000) return; // reloaded a moment ago: let the error show instead of looping
+  sessionStorage.setItem("havruta.reloadedForUpdate", String(Date.now()));
+  e.preventDefault();
+  location.reload();
+});
+
 captureConsole();
 watchLook();
 

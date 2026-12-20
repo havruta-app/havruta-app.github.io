@@ -5,7 +5,7 @@ import { CloudConflict, CloudNotConfigured, safeFileName, type CloudFile, type C
 
 const SCOPES = ["Files.ReadWrite.AppFolder", "User.Read"];
 const GRAPH = "https://graph.microsoft.com/v1.0";
-let pca: PublicClientApplication | null = null;
+let pca: Promise<PublicClientApplication> | null = null;
 
 /** Havruta's public Microsoft app ID (OneDrive and Outlook sign-in). Not a secret: it is sent to Microsoft on every sign-in. */
 const HAVRUTA_MSAL_CLIENT_ID = "91f03c5f-a5e4-427f-b49e-b2f6cb6fb71c";
@@ -14,17 +14,20 @@ export async function msalClientId(): Promise<string> {
   return (await getKV<string>("settings.msalClientId", "")) || import.meta.env.VITE_MSAL_CLIENT_ID || HAVRUTA_MSAL_CLIENT_ID;
 }
 
-export async function msalApp(): Promise<PublicClientApplication> {
-  if (pca) return pca;
-  const clientId = await msalClientId();
-  if (!clientId) throw new CloudNotConfigured("onedrive");
-  const msal = await import("@azure/msal-browser"); // loaded only when OneDrive is used
-  pca = new msal.PublicClientApplication({
-    auth: { clientId, authority: "https://login.microsoftonline.com/common", redirectUri: `${location.origin}${location.pathname}` },
-    cache: { cacheLocation: "localStorage" },
-  });
-  await pca.initialize();
-  await pca.handleRedirectPromise().catch(() => null);
+export function msalApp(): Promise<PublicClientApplication> {
+  // Kept only once it is ready: a failed start (offline, or a file from before an update) is retried next time.
+  pca ??= (async () => {
+    const clientId = await msalClientId();
+    if (!clientId) throw new CloudNotConfigured("onedrive");
+    const msal = await import("@azure/msal-browser"); // loaded only when Microsoft sign-in is used
+    const app = new msal.PublicClientApplication({
+      auth: { clientId, authority: "https://login.microsoftonline.com/common", redirectUri: `${location.origin}${location.pathname}` },
+      cache: { cacheLocation: "localStorage" },
+    });
+    await app.initialize();
+    await app.handleRedirectPromise().catch(() => null);
+    return app;
+  })().catch((e) => { pca = null; throw e; });
   return pca;
 }
 
