@@ -7,9 +7,9 @@ import { db, type Account, type Course } from "../db/db";
 import { isDemo } from "../demo/mode";
 import {
   PIN_CATS, asOverride, applyToGroup, emptyGrade, feedbackText, filterSubs, gradesCsv, mine, myQuestions, nextToGrade,
-  parseAiPins, progressByTa, rubricMax, stats, totalFor, type Filter, type Grade, type Pin, type PinCat, type Sub,
+  parseAiPins, progressByTa, rubricMax, shownTotal, sortSubs, stats, totalFor, type Filter, type Grade, type Pin, type PinCat, type SortBy, type Sub,
 } from "../staff/grading";
-import { DEFAULT_RUBRIC, loadSubs, updateWs, useWorkspace } from "../staff/workspace";
+import { DEFAULT_RUBRIC, loadOneSubmission, loadSubs, updateWs, useWorkspace } from "../staff/workspace";
 import { scrubPII } from "../staff/pii";
 import { downloadText } from "../lib/csv";
 import { Alert, Button, Input, Select, Textarea } from "./ui";
@@ -32,6 +32,7 @@ export function StaffGrading({ course, account }: { course: Course; account?: Ac
   const [err, setErr] = useState("");
   const [filter, setFilter] = useState<Filter>("todo");
   const [onlyMine, setOnlyMine] = useState(true);
+  const [sortBy, setSortBy] = useState<SortBy | null>(null);
   const [sel, setSel] = useState<number | null>(null);
   const [editRubric, setEditRubric] = useState(false);
 
@@ -51,11 +52,14 @@ export function StaffGrading({ course, account }: { course: Course; account?: Ac
   const me = ws.me ?? ws.team[0]?.id ?? "me";
   const all = subs ?? [];
   const scope = onlyMine && split.mode === "equal" ? all.filter((s) => mine(split, s.userid, me, all)) : all;
-  const list = filterSubs(scope, grades, rubric, filter);
+  // Group assignments: members of a group next to each other by default.
+  const order: SortBy = sortBy ?? (team ? "group" : "name");
+  const list = sortSubs(filterSubs(scope, grades, rubric, filter), order);
   const current = all.find((s) => s.userid === sel) ?? null;
   const counts = Object.fromEntries((["todo", "graded", "late", "group", "recheck", "all"] as Filter[]).map((f) => [f, filterSubs(scope, grades, rubric, f).length])) as Record<Filter, number>;
   const prog = progressByTa(split, all, grades, rubric, ws.team.length ? ws.team.map((x) => x.id) : [me])[me] ?? { assigned: counts.todo + counts.graded, done: counts.graded };
-  const totals = all.map((s) => totalFor(grades[s.userid], rubric)).filter((x): x is number => x !== null);
+  const totals = all.map((s) => shownTotal(s, grades[s.userid], rubric)).filter((x): x is number => x !== null);
+  const fromMoodle = all.filter((s) => typeof s.moodleGrade === "number").length;
   const st = stats(totals);
 
   const open = (userid: number) => {
@@ -92,6 +96,7 @@ export function StaffGrading({ course, account }: { course: Course; account?: Ac
               <h3 className="font-semibold">🎯 {t("grading.hub")}</h3>
               <span className="text-sm text-slate-600">{t("grading.progress", { done: prog.done, total: prog.assigned })}</span>
               {st && <span className="text-xs text-slate-500">{t("grading.statsLine", { mean: st.mean, median: st.median, n: st.n })}</span>}
+              {fromMoodle > 0 && <span className="text-xs text-slate-500" title={t("grading.moodleGradesHint")}>🎓 {t("grading.moodleGrades", { count: fromMoodle })}</span>}
               <Button className="ms-auto" onClick={cont}>▶ {t("grading.continue")}</Button>
             </div>
             <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-valuemin={0} aria-valuemax={prog.assigned} aria-valuenow={prog.done}>
@@ -101,24 +106,32 @@ export function StaffGrading({ course, account }: { course: Course; account?: Ac
               {(["todo", "graded", "late", "group", "recheck", "all"] as Filter[]).map((f) => (
                 <button key={f} type="button" aria-pressed={filter === f} onClick={() => setFilter(f)} className={`rounded-full px-2.5 py-0.5 text-xs ${filter === f ? "bg-brand-700 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"}`}>{t(`grading.f.${f}`)} · {counts[f]}</button>
               ))}
-              {split.mode === "equal" && <label className="ms-auto flex items-center gap-1 text-xs"><input type="checkbox" checked={onlyMine} onChange={(e) => setOnlyMine(e.target.checked)} />{t("grading.onlyMine")}</label>}
+              <label className="ms-auto flex items-center gap-1 text-xs text-slate-600">{t("grading.sortBy")}
+                <Select value={order} onChange={(e) => setSortBy(e.target.value as SortBy)} className="!w-auto !py-0.5 text-xs">
+                  {(["group", "name", "submitted"] as SortBy[]).map((x) => <option key={x} value={x}>{t(`grading.sort.${x}`)}</option>)}
+                </Select>
+              </label>
+              {split.mode === "equal" && <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={onlyMine} onChange={(e) => setOnlyMine(e.target.checked)} />{t("grading.onlyMine")}</label>}
               {split.mode === "questions" && <span className="ms-auto text-xs text-slate-500">{t("grading.myQuestions", { list: myQuestions(split, rubric, me).map((q) => q.label).join(", ") || "—" })}</span>}
             </div>
           </section>
 
           <div className="grid gap-3 lg:grid-cols-[minmax(0,260px)_minmax(0,1fr)]">
             <ul className="max-h-[70vh] min-w-0 space-y-1 overflow-y-auto" aria-label={t("grading.list")}>
-              {list.map((s) => {
-                const tot = totalFor(grades[s.userid], rubric);
+              {list.map((s, i) => {
+                const local = totalFor(grades[s.userid], rubric);
+                const tot = shownTotal(s, grades[s.userid], rubric);
+                const groupStart = order === "group" && s.groupId && s.groupId !== list[i - 1]?.groupId;
                 return (
                   <li key={s.userid}>
+                    {groupStart && <p className="mt-2 px-1 text-xs font-semibold text-slate-500">👥 {s.groupName ?? s.groupId}</p>}
                     <button type="button" onClick={() => open(s.userid)} aria-current={s.userid === sel ? "true" : undefined}
                       className={`flex w-full items-center gap-2 rounded-xl px-3 py-2 text-start text-sm ${s.userid === sel ? "bg-brand-700 text-white" : "bg-white ring-1 ring-slate-200 hover:bg-slate-50"}`}>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-medium">{s.name}</span>
                         <span className={`block truncate text-[11px] ${s.userid === sel ? "text-white/80" : "text-slate-500"}`}>{s.groupName ? `👥 ${s.groupName} · ` : ""}{t(`grading.st.${s.status}`)}{s.late ? ` · ⏰ ${t("grading.late")}` : ""}{grades[s.userid]?.recheck ? " · 🔁" : ""}</span>
                       </span>
-                      {tot !== null && <span className={`rounded-full px-2 text-xs font-semibold ${s.userid === sel ? "bg-white/20" : "pill-ok"}`}><bdi dir="ltr">{tot}</bdi></span>}
+                      {tot !== null && <span title={local === null ? t("grading.moodleGradesHint") : undefined} className={`rounded-full px-2 text-xs font-semibold ${s.userid === sel ? "bg-white/20" : local === null ? "pill-info" : "pill-ok"}`}>{local === null ? "🎓 " : ""}<bdi dir="ltr">{tot}</bdi></span>}
                     </button>
                   </li>
                 );
@@ -126,7 +139,7 @@ export function StaffGrading({ course, account }: { course: Course; account?: Ac
               {!list.length && <li className="rounded-xl bg-slate-50 p-4 text-center text-xs text-slate-500">{filter === "todo" ? `🎉 ${t("grading.nothingLeft")}` : t("grading.emptyFilter")}</li>}
             </ul>
             {current ? (
-              <GradePane key={`${a.id}-${current.userid}`} courseId={course.id} account={account} assignId={a.assignId} aKey={a.id} sub={current} all={all} team={team}
+              <GradePane key={`${a.id}-${current.userid}`} courseId={course.id} account={account} assignId={a.assignId} cmid={a.cmid} aKey={a.id} sub={current} all={all} team={team}
                 grade={grades[current.userid]} rubric={rubric} editable={myQuestions(split, rubric, me).map((q) => q.id)} me={ws.team.find((x) => x.id === me)?.name}
                 onNext={() => { const n = nextToGrade(scope, grades, rubric, current.userid); if (n) open(n.userid); else toast(t("grading.allDone")); }} labels={labels} />
             ) : <p className="hidden rounded-2xl bg-slate-50 p-8 text-center text-sm text-slate-500 lg:block">{t("grading.pick")}</p>}
@@ -137,8 +150,8 @@ export function StaffGrading({ course, account }: { course: Course; account?: Ac
   );
 }
 
-function GradePane({ courseId, account, assignId, aKey, sub, all, team, grade, rubric, editable, me, onNext, labels }: {
-  courseId: string; account?: Account; assignId: number; aKey: string; sub: Sub; all: Sub[]; team: boolean; grade?: Grade; rubric: typeof DEFAULT_RUBRIC;
+function GradePane({ courseId, account, assignId, cmid, aKey, sub, all, team, grade, rubric, editable, me, onNext, labels }: {
+  courseId: string; account?: Account; assignId: number; cmid?: number; aKey: string; sub: Sub; all: Sub[]; team: boolean; grade?: Grade; rubric: typeof DEFAULT_RUBRIC;
   editable: string[]; me?: string; onNext: () => void; labels: Record<PinCat, string>;
 }) {
   const { t } = useTranslation();
@@ -150,6 +163,19 @@ function GradePane({ courseId, account, assignId, aKey, sub, all, team, grade, r
   const [confirm, setConfirm] = useState(false);
   const [ai, setAi] = useState<"idle" | "ask" | "busy">("idle");
   const box = useRef<HTMLDivElement>(null);
+  // Some Moodle versions leave files out of the full list: then ask for this one submission.
+  const [extra, setExtra] = useState<{ text?: string; files: { name: string; url: string }[] } | null>(null);
+  const [fetching, setFetching] = useState(false);
+  const [preview, setPreview] = useState<string | null>(null);
+  useEffect(() => {
+    if (isDemo() || !account || sub.status === "new" || sub.text || sub.files?.length) return;
+    setFetching(true);
+    loadOneSubmission(account, assignId, sub).then(setExtra).catch(() => setExtra({ files: [] })).finally(() => setFetching(false));
+  }, [account, assignId, sub]);
+  const text = sub.text ?? extra?.text;
+  const files = sub.files?.length ? sub.files : extra?.files ?? [];
+  const kindOf = (n: string) => (/\.pdf$/i.test(n) ? "pdf" : /\.(png|jpe?g|gif|webp)$/i.test(n) ? "image" : /\.(c|h|cpp|py|java|js|ts|txt|md|m|sql|hs|rs|go)$/i.test(n) ? "text" : "other");
+  const graderUrl = account && cmid ? `${account.siteUrl.replace(/\/$/, "")}/mod/assign/view.php?id=${cmid}&action=grader&userid=${sub.userid}` : "";
   const members = useMemo(() => (sub.groupId ? all.filter((s) => s.groupId === sub.groupId).map((s) => s.userid) : [sub.userid]), [all, sub]);
   const total = totalFor(g, rubric);
 
@@ -181,7 +207,7 @@ function GradePane({ courseId, account, assignId, aKey, sub, all, team, grade, r
     }
     for (const c of PIN_CATS) { if (byCat[c]) reg.set(`pin-${c}`, new H(...byCat[c])); else reg.delete(`pin-${c}`); }
     return () => { for (const c of PIN_CATS) reg.delete(`pin-${c}`); };
-  }, [g.pins, sub.text]);
+  }, [g.pins, text]);
 
   function onSelect() {
     const s = getSelection();
@@ -194,7 +220,7 @@ function GradePane({ courseId, account, assignId, aKey, sub, all, team, grade, r
 
   async function runAi() {
     setAi("busy");
-    const plain = htmlText(sub.text ?? "");
+    const plain = htmlText(text ?? "");
     try {
       let reply = "";
       if (isDemo()) {
@@ -247,6 +273,7 @@ function GradePane({ courseId, account, assignId, aKey, sub, all, team, grade, r
         {sub.late && <span className="pill pill-warn">⏰ {t("grading.late")}</span>}
         {g.fromGroup && !g.override && <span className="pill pill-quiet">{t("grading.fromGroup")}</span>}
         {g.override && <span className="pill pill-warn">{t("grading.overridden")}</span>}
+        {typeof sub.moodleGrade === "number" && <span className="pill pill-info" title={t("grading.moodleGradesHint")}>🎓 {t("grading.inMoodle")}: <bdi dir="ltr">{sub.moodleGrade}</bdi></span>}
         <Button variant="subtle" onClick={onNext}>{t("grading.next")} ◀</Button>
       </div>
 
@@ -254,12 +281,35 @@ function GradePane({ courseId, account, assignId, aKey, sub, all, team, grade, r
         <div className="flex flex-wrap items-center gap-1 border-b border-slate-100 px-3 py-1.5 text-xs" role="toolbar" aria-label={t("grading.pinBar")}>
           <span className="text-slate-500">{sel ? t("grading.pinSelected") : t("grading.pinHint")}</span>
           {PIN_CATS.map((c) => <button key={c} type="button" onClick={() => addPin(c)} className={`pill ${CAT_CLS[c]} hover:opacity-80`}>{CAT_ICON[c]} {labels[c]}</button>)}
-          <button type="button" onClick={() => setAi("ask")} disabled={ai === "busy" || !sub.text} className="ms-auto rounded-lg px-2 py-0.5 text-slate-600 hover:bg-slate-100 disabled:opacity-40">{ai === "busy" ? t("grading.aiBusy") : `✨ ${t("grading.aiSuggest")}`}</button>
+          <button type="button" onClick={() => setAi("ask")} disabled={ai === "busy" || !text} className="ms-auto rounded-lg px-2 py-0.5 text-slate-600 hover:bg-slate-100 disabled:opacity-40">{ai === "busy" ? t("grading.aiBusy") : `✨ ${t("grading.aiSuggest")}`}</button>
         </div>
+        {files.length > 0 && (
+          <div className="border-b border-slate-100 px-3 py-2">
+            <p className="mb-1.5 text-xs font-semibold text-slate-600">📎 {t("grading.files", { count: files.length })}</p>
+            <ul className="space-y-1">
+              {files.map((f) => {
+                const k = kindOf(f.name);
+                return (
+                  <li key={f.url} className="flex flex-wrap items-center gap-2 text-sm">
+                    <span className="min-w-0 flex-1 truncate" dir="auto">{k === "pdf" ? "📕" : k === "image" ? "🖼️" : k === "text" ? "📄" : "📎"} {f.name}</span>
+                    {(k === "pdf" || k === "image") && <button type="button" onClick={() => setPreview(preview === f.url ? null : f.url)} className="rounded-lg px-2 py-0.5 text-xs text-brand-700 hover:bg-brand-50" aria-expanded={preview === f.url}>{preview === f.url ? t("grading.hidePreview") : t("grading.preview")}</button>}
+                    <a href={f.url} target="_blank" rel="noopener" className="rounded-lg bg-brand-700 px-2.5 py-0.5 text-xs font-medium text-white hover:bg-brand-800">{t("grading.openFile")}</a>
+                  </li>
+                );
+              })}
+            </ul>
+            {preview && (kindOf(files.find((f) => f.url === preview)?.name ?? "") === "image"
+              ? <img src={preview} alt="" className="mt-2 max-h-[70vh] w-full rounded-lg object-contain" />
+              : <iframe src={preview} title={t("grading.preview")} className="mt-2 h-[70vh] w-full rounded-lg border border-slate-200" />)}
+            {preview && <p className="mt-1 text-xs text-slate-500">{t("grading.previewHint")}</p>}
+          </div>
+        )}
         <div ref={box} onMouseUp={onSelect} onTouchEnd={onSelect} onKeyUp={onSelect} className="staff-sub max-h-[50vh] overflow-auto p-4" dir="auto">
-          {sub.text ? <SafeHtml html={sub.text} /> : <p className="text-sm text-slate-500">{t("grading.noText")}</p>}
+          {text ? <SafeHtml html={text} />
+            : fetching ? <p className="text-sm text-slate-500">{t("grading.fetching")}</p>
+            : <p className="text-sm text-slate-500">{files.length ? t("grading.noTextFiles") : sub.status === "new" ? t("grading.notSubmitted") : t("grading.nothingFound")}
+                {!files.length && graderUrl && <> <a href={graderUrl} target="_blank" rel="noopener" className="text-brand-700 underline">{t("grading.openInMoodle")}</a></>}</p>}
         </div>
-        {!!sub.files?.length && <div className="flex flex-wrap gap-2 border-t border-slate-100 px-3 py-2 text-xs">{sub.files.map((f) => <a key={f.name} href={f.url} target="_blank" rel="noopener" className="rounded-full bg-slate-100 px-2.5 py-0.5 hover:bg-slate-200" dir="auto">📎 {f.name}</a>)}</div>}
       </div>
 
       {!!drafts.length && (

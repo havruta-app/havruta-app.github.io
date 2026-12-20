@@ -33,7 +33,11 @@ export interface Grade {
   savedToMoodle?: number;
 }
 
-export interface Sub { userid: number; name: string; status: "submitted" | "draft" | "new"; late?: boolean; groupId?: number; groupName?: string; text?: string; files?: { name: string; url: string }[]; submittedAt?: number }
+export interface Sub {
+  userid: number; name: string; status: "submitted" | "draft" | "new"; late?: boolean; groupId?: number; groupName?: string; text?: string; files?: { name: string; url: string }[]; submittedAt?: number;
+  /** The grade already saved in Moodle, by this staff member or another one. */
+  moodleGrade?: number;
+}
 
 export const emptyGrade = (): Grade => ({ q: {}, deductions: [], pins: [], comment: "", at: 0 });
 
@@ -54,6 +58,30 @@ export function totalFor(g: Grade | undefined, r: Rubric): number | null {
 }
 
 export const isGraded = (g: Grade | undefined, r: Rubric) => totalFor(g, r) !== null;
+/** Graded here, or already graded in Moodle (perhaps by another TA). */
+export const isDone = (s: Sub, g: Grade | undefined, r: Rubric) => isGraded(g, r) || typeof s.moodleGrade === "number";
+/** The grade to show: what was graded here, else what Moodle has. */
+export const shownTotal = (s: Sub, g: Grade | undefined, r: Rubric): number | null => totalFor(g, r) ?? (typeof s.moodleGrade === "number" ? s.moodleGrade : null);
+
+/** Moodle's grade string: "-1.00000" or empty when there is none. */
+export function parseMoodleGrade(x: string | number | undefined | null): number | undefined {
+  const n = typeof x === "number" ? x : parseFloat(String(x ?? ""));
+  return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : undefined;
+}
+
+export type SortBy = "name" | "group" | "submitted";
+const coll = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+/** "group": members of a group next to each other, groups in natural order (2 before 10), no group last. */
+export function sortSubs(subs: Sub[], by: SortBy): Sub[] {
+  const out = [...subs];
+  if (by === "name") return out.sort((a, b) => coll.compare(a.name, b.name));
+  if (by === "submitted") return out.sort((a, b) => (a.submittedAt ?? Infinity) - (b.submittedAt ?? Infinity) || coll.compare(a.name, b.name));
+  return out.sort((a, b) => {
+    const ga = a.groupName ?? (a.groupId ? String(a.groupId) : ""), gb = b.groupName ?? (b.groupId ? String(b.groupId) : "");
+    if (!ga !== !gb) return ga ? -1 : 1;
+    return coll.compare(ga, gb) || coll.compare(a.name, b.name);
+  });
+}
 
 /** The feedback a student sees: the comment, then each deduction and the student-facing pins. */
 export function feedbackText(g: Grade, r: Rubric, labels: Record<PinCat, string>): string {
@@ -131,7 +159,7 @@ export function progressByTa(split: Split, subs: Sub[], grades: Record<number, G
     const ta = split.mode === "equal" ? owner[s.userid] : tas[0];
     if (!ta || !out[ta]) continue;
     out[ta].assigned++;
-    if (isGraded(grades[s.userid], r)) out[ta].done++;
+    if (isDone(s, grades[s.userid], r)) out[ta].done++;
   }
   return out;
 }
@@ -144,8 +172,8 @@ export function filterSubs(subs: Sub[], grades: Record<number, Grade>, r: Rubric
   return subs.filter((s) => {
     const g = grades[s.userid];
     switch (f) {
-      case "todo": return s.status === "submitted" && !isGraded(g, r);
-      case "graded": return isGraded(g, r);
+      case "todo": return s.status === "submitted" && !isDone(s, g, r);
+      case "graded": return isDone(s, g, r);
       case "late": return !!s.late;
       case "group": return !!s.groupId;
       case "recheck": return !!g?.recheck;
@@ -156,7 +184,7 @@ export function filterSubs(subs: Sub[], grades: Record<number, Grade>, r: Rubric
 
 /** Next submission to grade: after the last one opened, the first ungraded; wraps around. */
 export function nextToGrade(list: Sub[], grades: Record<number, Grade>, r: Rubric, last?: number): Sub | null {
-  const todo = (s: Sub) => s.status === "submitted" && !isGraded(grades[s.userid], r);
+  const todo = (s: Sub) => s.status === "submitted" && !isDone(s, grades[s.userid], r);
   const i = last === undefined ? -1 : list.findIndex((s) => s.userid === last);
   for (let k = 1; k <= list.length; k++) { const s = list[(i + k + list.length) % list.length]; if (todo(s)) return s; }
   return null;
@@ -175,7 +203,7 @@ export function gradesCsv(subs: Sub[], grades: Record<number, Grade>, r: Rubric,
   const rows: unknown[][] = [[head.name, head.group, head.status, ...r.questions.map((q) => `${q.label} (${q.max})`), head.total, head.comment]];
   for (const s of subs) {
     const g = grades[s.userid];
-    rows.push([s.name, s.groupName ?? "", s.status, ...r.questions.map((q) => g?.q[q.id] ?? ""), totalFor(g, r) ?? "", g ? feedbackText(g, r, labels) : ""]);
+    rows.push([s.name, s.groupName ?? "", s.status, ...r.questions.map((q) => g?.q[q.id] ?? ""), shownTotal(s, g, r) ?? "", g ? feedbackText(g, r, labels) : ""]);
   }
   const csv = toCsv(rows);
   return csv.startsWith(BOM) ? csv : BOM + csv;

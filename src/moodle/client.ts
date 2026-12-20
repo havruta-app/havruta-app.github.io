@@ -249,6 +249,16 @@ export class MoodleClient {
     return this.call<{ assignments: { assignmentid: number; submissions: RawSubmission[] }[] }>("mod_assign_get_submissions", { assignmentids });
   }
 
+  /** Grades already in Moodle for these assignments (by any grader). A grade of -1 means none. */
+  assignGrades(assignmentids: number[]) {
+    return this.call<{ assignments: { assignmentid: number; grades: { userid: number; grade: string; grader?: number; timemodified?: number }[] }[] }>("mod_assign_get_grades", { assignmentids });
+  }
+
+  /** One student's submission as the grader sees it (with the group's submission in team assignments). */
+  submissionFor(assignid: number, userid: number, groupid?: number) {
+    return this.call<{ lastattempt?: { submission?: RawSubmission; teamsubmission?: RawSubmission } }>("mod_assign_get_submission_status", groupid ? { assignid, userid, groupid } : { assignid, userid });
+  }
+
   /** Saves a grade and feedback comment. Only called after the staff member confirms; applytoall = the whole group. */
   saveGrade(assignmentid: number, userid: number, grade: number, comment: string, applytoall: boolean) {
     return this.call("mod_assign_save_grade", {

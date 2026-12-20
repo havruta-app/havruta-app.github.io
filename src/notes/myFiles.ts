@@ -4,7 +4,7 @@
  * into cloud backups; a linked folder (notes/folderLink.ts) can bring them back on another computer.
  * Pure helpers here are unit-tested; nothing is uploaded anywhere.
  */
-export type MyFileKind = "pdf" | "image" | "text" | "markdown" | "html" | "sdocx" | "other";
+export type MyFileKind = "pdf" | "image" | "text" | "markdown" | "html" | "sdocx" | "office" | "other";
 
 export interface MyFile {
   id: string;
@@ -21,13 +21,16 @@ export interface MyFile {
   /** "folder" = mirrors a file in the linked folder (path inside it). */
   source: "import" | "folder";
   path?: string;
+  /** Folder files: the course's folder inside the linked folder, and the subfolder inside it ("" = top). */
+  base?: string;
+  dir?: string;
   lastModified?: number;
   addedAt: number;
 }
 
 export const MAX_MY_FILE = 40 * 1024 * 1024;
 export const MAX_TEXT_CHARS = 120_000;
-export const ACCEPT = ".pdf,.md,.markdown,.txt,.html,.htm,.png,.jpg,.jpeg,.webp,.gif,.heic,.sdocx,application/pdf,text/*,image/*";
+export const ACCEPT = ".pdf,.md,.markdown,.txt,.html,.htm,.png,.jpg,.jpeg,.webp,.gif,.heic,.sdocx,.docx,.pptx,.xlsx,.note,.goodnotes,.zip,.py,.c,.h,.cpp,.java,.js,.ts,.m,.sql,.tex,.ipynb,application/pdf,text/*,image/*";
 
 const ext = (name: string) => (name.toLowerCase().match(/\.([a-z0-9]+)$/)?.[1] ?? "");
 
@@ -37,14 +40,19 @@ export function kindOfFile(name: string, mime = ""): MyFileKind {
   if (e === "pdf" || mime === "application/pdf") return "pdf";
   if (e === "md" || e === "markdown") return "markdown";
   if (e === "html" || e === "htm" || mime === "text/html") return "html";
-  if (e === "txt" || mime.startsWith("text/")) return "text";
+  if (e === "docx" || e === "pptx") return "office";
+  if (e === "txt" || CODE.test(e) || mime.startsWith("text/")) return "text";
   if (["png", "jpg", "jpeg", "webp", "gif", "heic", "heif"].includes(e) || mime.startsWith("image/")) return "image";
   return "other";
 }
 
-export const supported = (name: string, mime = "") => kindOfFile(name, mime) !== "other";
+const CODE = /^(py|c|h|cpp|hpp|cc|java|js|jsx|ts|tsx|json|csv|tex|m|r|sql|sh|css|xml|ya?ml|ipynb|go|rs|kt|swift|scala|hs|asm|v|vhd|s)$/;
+/** System and temporary files a folder holds that are not notes. */
+const JUNK = /^(\.ds_store|thumbs\.db|desktop\.ini|icon\r?)$|^~\$|\.(tmp|crdownload|part|lnk|exe|msi|dll|dmg|bat|cmd|app|apk)$/i;
+/** Every real file is kept: shown when the browser can, otherwise offered for download. */
+export const supported = (name: string) => !!name && !name.startsWith(".") && !JUNK.test(name);
 
-export const KIND_ICON: Record<MyFileKind, string> = { pdf: "📕", image: "🖼️", text: "📄", markdown: "📝", html: "🌐", sdocx: "🗒️", other: "📎" };
+export const KIND_ICON: Record<MyFileKind, string> = { pdf: "📕", image: "🖼️", text: "📄", markdown: "📝", html: "🌐", sdocx: "🗒️", office: "📘", other: "📎" };
 
 /** Plain text from an HTML export (Apple Notes / Notability "export as HTML"): blocks become lines. */
 export function htmlToText(html: string): string {

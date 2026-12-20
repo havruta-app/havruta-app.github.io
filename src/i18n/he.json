@@ -1862,7 +1862,11 @@
     "steps": "{{done}}/{{total}} שלבים",
     "openSubmit": "פתיחת דף ההגשה",
     "deleteConfirm": "למחוק את המטלה?",
-    "openWeek": "לתצוגת השבוע"
+    "openWeek": "לתצוגת השבוע",
+    "moreClasses_one": "+ שיעור נוסף",
+    "moreClasses_two": "+ עוד 2 שיעורים",
+    "moreClasses_many": "+ עוד {{count}} שיעורים",
+    "moreClasses_other": "+ עוד {{count}} שיעורים"
   },
   "focus": {
     "title": "טיימר פוקוס",
@@ -2731,7 +2735,9 @@
     "filter": {
       "all": "הכל",
       "paired": "עם פתרון",
-      "missing": "בלי פתרון"
+      "missing": "בלי פתרון",
+      "todo": "עוד לא פתרתי",
+      "done": "פתרתי"
     },
     "search": "חיפוש לפי שם קובץ…",
     "pinned": "מוצמדים",
@@ -2760,7 +2766,10 @@
       "a": "חורף",
       "b": "אביב",
       "summer": "קיץ"
-    }
+    },
+    "markDone": "סימון שפתרתי",
+    "didIt": "פתרתי",
+    "progress": "פתרתם {{done}} מתוך {{total}} מבחנים"
   },
   "sendNotes": {
     "button": "שליחה ל-Notes",
@@ -2809,7 +2818,10 @@
     "sdocxTip": "פתקים נעולים או מוצפנים ב-Samsung Notes נשמרים בפורמט סגור. ב-Samsung Notes: פותחים את הפתק ← שיתוף ← קובץ PDF, ומייבאים את ה-PDF לכאן.",
     "sdocxPartial": "קובץ Samsung Notes נקרא באופן חלקי: תמונות וטקסט שזיהינו. לתצוגה מלאה ייצאו מ-Samsung Notes כ-PDF.",
     "sdocxImage": "תמונה {{n}} מהפתק",
-    "privacy": "הסיכומים נשמרים רק במכשיר הזה ולא עולים לשום שרת. הם לא נכללים בגיבוי לענן, כי הם קבצים גדולים. בעזרת תיקייה מקושרת אפשר לקבל אותם גם במחשב אחר."
+    "privacy": "הסיכומים נשמרים רק במכשיר הזה ולא עולים לשום שרת. הם לא נכללים בגיבוי לענן, כי הם קבצים גדולים. בעזרת תיקייה מקושרת אפשר לקבל אותם גם במחשב אחר.",
+    "topFolder": "בתיקייה הראשית",
+    "officeText": "הטקסט מתוך הקובץ (לעיצוב המלא: הורדה)",
+    "cannotShow": "אי אפשר להציג את הקובץ הזה בדפדפן. אפשר להוריד אותו ולפתוח באפליקציה המתאימה."
   },
   "notesApps": {
     "title": "חיבור אפליקציות סיכומים",
@@ -2966,7 +2978,32 @@
       "status": "מצב",
       "total": "ציון",
       "comment": "משוב"
-    }
+    },
+    "moodleGrades_one": "ציון אחד כבר ב-Moodle",
+    "moodleGrades_two": "2 ציונים כבר ב-Moodle",
+    "moodleGrades_many": "{{count}} ציונים כבר ב-Moodle",
+    "moodleGrades_other": "{{count}} ציונים כבר ב-Moodle",
+    "moodleGradesHint": "ציון שכבר שמור ב-Moodle, אולי ממתרגל אחר. נספר כבדוק. ציון שתתנו כאן יחליף אותו רק אחרי \"שמירה ב-Moodle\".",
+    "inMoodle": "ב-Moodle",
+    "sortBy": "סדר:",
+    "sort": {
+      "group": "לפי קבוצה",
+      "name": "לפי שם",
+      "submitted": "לפי זמן הגשה"
+    },
+    "files_one": "קובץ מצורף",
+    "files_two": "2 קבצים מצורפים",
+    "files_many": "{{count}} קבצים מצורפים",
+    "files_other": "{{count}} קבצים מצורפים",
+    "openFile": "פתיחה",
+    "preview": "תצוגה כאן",
+    "hidePreview": "הסתרה",
+    "previewHint": "אם התצוגה ריקה, Moodle לא מאפשר להציג את הקובץ כאן. לחצו \"פתיחה\".",
+    "fetching": "טוען את ההגשה מ-Moodle…",
+    "noTextFiles": "אין טקסט מקוון בהגשה. הקבצים המצורפים למעלה.",
+    "notSubmitted": "עדיין לא הוגש.",
+    "nothingFound": "לא נמצאו טקסט או קבצים בהגשה.",
+    "openInMoodle": "פתיחה במסך הבדיקה של Moodle"
   },
   "staffTeam": {
     "tab": "צוות",
@@ -3066,5 +3103,36 @@
     "edit": "כלי צוות",
     "previewing": "אתם רואים את הקורס כמו שסטודנט/ית רואה אותו. כלי הצוות מוסתרים.",
     "back": "חזרה למצב צוות"
+  },
+  "notesStatus": {
+    "title": "תיקיית הסיכומים",
+    "notLinked": "לא מחובר לתיקיית סיכומים",
+    "unsupported": "חיבור תיקייה זמין במחשב, ב-Chrome או ב-Edge",
+    "link": "חיבור תיקייה",
+    "manage": "הגדרות התיקייה",
+    "noCourseFolder": "התיקייה {{name}} מחוברת, אבל לא נמצאה בה תיקייה לקורס הזה",
+    "linked_one": "מחובר: {{path}} · קובץ אחד",
+    "linked_two": "מחובר: {{path}} · 2 קבצים",
+    "linked_many": "מחובר: {{path}} · {{count}} קבצים",
+    "linked_other": "מחובר: {{path}} · {{count}} קבצים",
+    "folderLinked": "מחובר ל-{{name}}",
+    "lastScan": "נקרא ב-{{when}}",
+    "scan": "קריאה מחדש",
+    "scanning": "קורא…",
+    "scanned": "התיקייה נקראה: {{added}} חדשים, {{updated}} עודכנו, {{removed}} הוסרו",
+    "permission": "צריך לאשר שוב גישה לתיקייה. לחצו \"קריאה מחדש\" ואשרו בחלון של הדפדפן.",
+    "scanFailed": "קריאת התיקייה נכשלה",
+    "notes_one": "פתק אחד",
+    "notes_two": "2 פתקים",
+    "notes_many": "{{count}} פתקים",
+    "notes_other": "{{count}} פתקים",
+    "imported_one": "קובץ אחד שייבאתם",
+    "imported_two": "2 קבצים שייבאתם",
+    "imported_many": "{{count}} קבצים שייבאתם",
+    "imported_other": "{{count}} קבצים שייבאתם",
+    "unmatched_one": "תיקייה אחת בלי קורס: {{list}}",
+    "unmatched_two": "2 תיקיות בלי קורס: {{list}}",
+    "unmatched_many": "{{count}} תיקיות בלי קורס: {{list}}",
+    "unmatched_other": "{{count}} תיקיות בלי קורס: {{list}}"
   }
 }

@@ -86,7 +86,7 @@ async function walk(dir: FsDir, prefix: string, top: string, out: Found[], depth
   for await (const e of dir.values()) {
     if (e.name.startsWith(".")) continue;
     const path = prefix ? `${prefix}/${e.name}` : e.name;
-    if (e.kind === "directory") { if (depth < 4 && out.length < 2000) await walk(e as FsDir, path, top || e.name, out, depth + 1); }
+    if (e.kind === "directory") { if (depth < 6 && out.length < 3000) await walk(e as FsDir, path, top || e.name, out, depth + 1); }
     else if (supported(e.name)) out.push({ path, folder: top, file: await (e as FsFile).getFile() });
   }
 }
@@ -108,6 +108,22 @@ async function permitted(interactive: boolean, given?: unknown): Promise<FsDir> 
   return h;
 }
 
+/**
+ * Which course a file belongs to: the first folder on its path that is a course (the mapping table first,
+ * then by name), so "2026/Semester A/Data structures/Lectures/1.pdf" works as well as "Data structures/1.pdf".
+ * Folders below the course folder are kept as the file's subfolder.
+ */
+export function placeOf(path: string, manual: Record<string, string>, courses: CourseLike[]): { courseId: string; base: string; dir: string } | null {
+  const dirs = path.split("/").slice(0, -1);
+  for (let i = 0; i < dirs.length; i++) {
+    const m = manual[dirs[i]];
+    if (m === "-") return null;
+    const id = m || matchCourse(dirs[i], courses);
+    if (id) return { courseId: id, base: dirs.slice(0, i + 1).join("/"), dir: dirs.slice(i + 1).join("/") };
+  }
+  return null;
+}
+
 export interface ScanResult { added: number; updated: number; removed: number; unmatched: string[] }
 
 /**
@@ -125,13 +141,14 @@ export async function scanFolder(courses: CourseLike[], interactive = false, roo
   const r: ScanResult = { added: 0, updated: 0, removed: 0, unmatched: [] };
   const seen = new Set<string>();
   for (const f of found) {
-    const courseId = manual[f.folder] === "-" ? null : manual[f.folder] || (f.folder ? matchCourse(f.folder, courses) : null);
-    if (!courseId) { if (f.folder && !r.unmatched.includes(f.folder)) r.unmatched.push(f.folder); continue; }
+    const place = placeOf(f.path, manual, courses);
+    if (!place) { if (f.folder && !r.unmatched.includes(f.folder)) r.unmatched.push(f.folder); continue; }
+    const { courseId, base, dir } = place;
     seen.add(f.path);
     const old = byPath.get(f.path);
-    if (old && old.courseId === courseId && old.size === f.file.size && old.lastModified === f.file.lastModified) continue;
+    if (old && old.courseId === courseId && old.size === f.file.size && old.lastModified === f.file.lastModified && old.dir === dir && old.base === base) continue;
     try {
-      const rec: MyFile = await toMyFile(f.file, courseId, { id: old?.id, source: "folder", path: f.path, addedAt: old?.addedAt ?? Date.now() });
+      const rec: MyFile = await toMyFile(f.file, courseId, { id: old?.id, source: "folder", path: f.path, base, dir, addedAt: old?.addedAt ?? Date.now() });
       await db.myFiles.put(rec);
       if (old) r.updated++; else r.added++;
     } catch { /* too big or unreadable: skipped, the rest go on */ }

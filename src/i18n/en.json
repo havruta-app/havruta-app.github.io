@@ -1822,7 +1822,9 @@
     "steps": "{{done}}/{{total}} steps",
     "openSubmit": "Open the submission page",
     "deleteConfirm": "Delete this assignment?",
-    "openWeek": "Open this week"
+    "openWeek": "Open this week",
+    "moreClasses_one": "+1 more class",
+    "moreClasses_other": "+{{count}} more classes"
   },
   "focus": {
     "title": "Focus timer",
@@ -2661,7 +2663,9 @@
     "filter": {
       "all": "All",
       "paired": "With solution",
-      "missing": "No solution"
+      "missing": "No solution",
+      "todo": "Not done yet",
+      "done": "Done"
     },
     "search": "Search by file name…",
     "pinned": "Pinned",
@@ -2690,7 +2694,10 @@
       "a": "Winter",
       "b": "Spring",
       "summer": "Summer"
-    }
+    },
+    "markDone": "Mark as done",
+    "didIt": "Done",
+    "progress": "You've done {{done}} of {{total}} exams"
   },
   "sendNotes": {
     "button": "Send to Notes",
@@ -2739,7 +2746,10 @@
     "sdocxTip": "Locked or encrypted Samsung Notes use a closed format. In Samsung Notes: open the note → Share → PDF file, then import the PDF here.",
     "sdocxPartial": "Samsung Notes file read in part: the pictures and text we found. For the full view, export it from Samsung Notes as PDF.",
     "sdocxImage": "Picture {{n}} from the note",
-    "privacy": "Notes stay on this device only and are never uploaded. They're not in cloud backups because they're large files; a linked folder brings them to another computer."
+    "privacy": "Notes stay on this device only and are never uploaded. They're not in cloud backups because they're large files; a linked folder brings them to another computer.",
+    "topFolder": "In the main folder",
+    "officeText": "Text from the file (download it for the full layout)",
+    "cannotShow": "This file can't be shown in the browser. Download it and open it in its app."
   },
   "notesApps": {
     "title": "Connect notes apps",
@@ -2896,7 +2906,28 @@
       "status": "Status",
       "total": "Grade",
       "comment": "Feedback"
-    }
+    },
+    "moodleGrades_one": "1 grade already in Moodle",
+    "moodleGrades_other": "{{count}} grades already in Moodle",
+    "moodleGradesHint": "A grade already saved in Moodle, maybe by another TA. It counts as graded. A grade you give here replaces it only after \"Save in Moodle\".",
+    "inMoodle": "In Moodle",
+    "sortBy": "Order:",
+    "sort": {
+      "group": "By group",
+      "name": "By name",
+      "submitted": "By submission time"
+    },
+    "files_one": "1 attached file",
+    "files_other": "{{count}} attached files",
+    "openFile": "Open",
+    "preview": "Preview here",
+    "hidePreview": "Hide",
+    "previewHint": "If the preview stays empty, Moodle does not allow showing the file here. Press \"Open\".",
+    "fetching": "Loading the submission from Moodle…",
+    "noTextFiles": "No online text in this submission. The attached files are above.",
+    "notSubmitted": "Not submitted yet.",
+    "nothingFound": "No text or files found in this submission.",
+    "openInMoodle": "Open Moodle's grading screen"
   },
   "staffTeam": {
     "tab": "Team",
@@ -2996,5 +3027,28 @@
     "edit": "Staff tools",
     "previewing": "You're seeing the course as a student does. Staff tools are hidden.",
     "back": "Back to staff view"
+  },
+  "notesStatus": {
+    "title": "Notes folder",
+    "notLinked": "No notes folder linked",
+    "unsupported": "Folder linking works on a computer, in Chrome or Edge",
+    "link": "Link a folder",
+    "manage": "Folder settings",
+    "noCourseFolder": "{{name}} is linked, but no folder for this course was found in it",
+    "linked_one": "Linked: {{path}} · 1 file",
+    "linked_other": "Linked: {{path}} · {{count}} files",
+    "folderLinked": "Linked to {{name}}",
+    "lastScan": "read {{when}}",
+    "scan": "Read again",
+    "scanning": "Reading…",
+    "scanned": "Folder read: {{added}} new, {{updated}} updated, {{removed}} removed",
+    "permission": "The browser needs your OK again. Press \"Read again\" and allow access.",
+    "scanFailed": "Could not read the folder",
+    "notes_one": "1 note",
+    "notes_other": "{{count}} notes",
+    "imported_one": "1 imported file",
+    "imported_other": "{{count}} imported files",
+    "unmatched_one": "1 folder with no course: {{list}}",
+    "unmatched_other": "{{count}} folders with no course: {{list}}"
   }
 }

@@ -1,3 +1,4 @@
+import { CourseNotesStatus } from "../components/NotesFolderStatus";
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -49,9 +50,9 @@ export function NotesTab({ courseId, courseName, open: openId }: { courseId: str
   if (sheet) return <CheatSheet notes={notes} courseName={courseName} onClose={() => setSheet(false)} />;
 
   const switcher = (
-    <div role="tablist" aria-label={t("notes.sections")} className="mb-3 inline-flex rounded-xl bg-slate-100 p-1 text-sm">
+    <><CourseNotesStatus courseId={courseId} /><div role="tablist" aria-label={t("notes.sections")} className="mb-3 inline-flex rounded-xl bg-slate-100 p-1 text-sm">
       {(["notes", "mine", "syllabus"] as const).map((v) => <button key={v} role="tab" aria-selected={view === v} onClick={() => setView(v)} data-tour={v === "mine" ? "mynotes" : undefined} className={`rounded-lg px-3 py-1 ${view === v ? "bg-white font-semibold shadow-sm" : "text-slate-600"}`}>{v === "notes" ? `📓 ${t("course.notes")}` : v === "mine" ? `📥 ${t("myNotes.title")}` : `✅ ${t("syllabus.title")}`}</button>)}
-    </div>
+    </div></>
   );
   if (view === "syllabus") return <div>{switcher}<Syllabus courseId={courseId} /></div>;
   if (view === "mine") return (

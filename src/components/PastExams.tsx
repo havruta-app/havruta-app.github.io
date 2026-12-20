@@ -10,8 +10,9 @@ import { toast } from "./fx";
 import { Input } from "./ui";
 import { errMsg } from "./ui";
 
-type Filter = "all" | "paired" | "missing";
-interface Marks { hide: string[]; pin: string[] }
+type Filter = "all" | "paired" | "missing" | "todo" | "done";
+/** done: exams the student marked as solved (by exam key: year, sitting, semester). */
+interface Marks { hide: string[]; pin: string[]; done?: string[] }
 
 export default function PastExams({ courseId }: { courseId: string }) {
   const { t } = useTranslation();
@@ -28,11 +29,22 @@ export default function PastExams({ courseId }: { courseId: string }) {
   const hidden = found.filter((f) => marks.hide.includes(f.id));
   const exams = visible.filter((f) => f.type !== "solution").length, sols = visible.filter((f) => f.type !== "exam").length;
   const save = (m: Marks) => void setKV(key, m);
+  // Shown at once on click; the stored list catches up a moment later.
+  const [doneNow, setDoneNow] = useState<string[] | null>(null);
+  const done = doneNow ?? marks.done ?? [];
+  const toggleDone = (k: string) => { const next = done.includes(k) ? done.filter((x) => x !== k) : [...done, k]; setDoneNow(next); save({ ...marks, done: next }); };
   const toggle = (list: "hide" | "pin", id: string) => save({ ...marks, [list]: marks[list].includes(id) ? marks[list].filter((x) => x !== id) : [...marks[list], id] });
 
   const ql = q.trim().toLowerCase();
   const groups = pairExams(visible.filter((f) => !ql || `${f.fileName} ${f.moduleName} ${f.sourceSection}`.toLowerCase().includes(ql)))
-    .filter((g) => (year === null || g.year === year) && (filter === "all" || (filter === "paired" ? !!(g.exam && g.solution) || g.exam?.type === "both" : !g.solution && g.exam?.type !== "both")));
+    .filter((g) => (year === null || g.year === year) && (
+      filter === "all" ? true
+        : filter === "todo" ? !done.includes(g.key)
+        : filter === "done" ? done.includes(g.key)
+        : filter === "paired" ? !!(g.exam && g.solution) || g.exam?.type === "both"
+        : !g.solution && g.exam?.type !== "both"));
+  const allGroups = pairExams(visible);
+  const doneCount = allGroups.filter((g) => done.includes(g.key)).length;
   const pinned = groups.filter((g) => [g.exam, g.solution, ...g.extras].some((f) => f && marks.pin.includes(f.id)));
   const rest = groups.filter((g) => !pinned.includes(g));
   const years = [...new Set(visible.map((f) => f.year).filter((y): y is number => !!y))].sort((a, b) => b - a);
@@ -59,15 +71,22 @@ export default function PastExams({ courseId }: { courseId: string }) {
     </span>
   );
   const moedLabel = (g: (typeof groups)[number]) => [t(`pexams.moed.${g.moed}`), g.semester && t(`pexams.sem.${g.semester}`)].filter(Boolean).join(" · ");
-  const Row = ({ g }: { g: (typeof groups)[number] }) => (
-    <li className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl px-2 py-2 hover:bg-slate-50">
-      <span className="w-full text-sm font-semibold text-slate-700 sm:w-32 sm:shrink-0">{moedLabel(g)}</span>
+  const Row = ({ g }: { g: (typeof groups)[number] }) => {
+    const isDone = done.includes(g.key);
+    return (
+    <li className={`flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl px-2 py-2 ${isDone ? "bg-emerald-50" : "hover:bg-slate-50"}`}>
+      <label className="flex w-full cursor-pointer items-center gap-2 text-sm font-semibold text-slate-700 sm:w-32 sm:shrink-0">
+        <input type="checkbox" checked={isDone} onChange={() => toggleDone(g.key)} className="h-4 w-4 accent-emerald-600" aria-label={`${t("pexams.markDone")}: ${g.year ?? ""} ${moedLabel(g)}`} />
+        <span className={isDone ? "text-emerald-800" : ""}>{moedLabel(g)}</span>
+        {isDone && <span className="text-xs font-medium text-emerald-700">✓ {t("pexams.didIt")}</span>}
+      </label>
       {g.exam && <FileBtn f={g.exam} label={g.exam.type === "both" ? `📄 ${t("pexams.examWithSol")}` : `📄 ${t("pexams.exam")}`} tone="bg-brand-50 text-brand-800 hover:bg-brand-100" />}
       {g.solution ? <FileBtn f={g.solution} label={`✅ ${t("pexams.solution")}`} tone="pill-ok hover:opacity-90" />
         : g.exam?.type !== "both" && <span className="text-xs text-slate-400">{t("pexams.noSolution")}</span>}
       {g.extras.map((f) => <FileBtn key={f.id} f={f} label={`📎 ${f.type === "solution" ? t("pexams.solution") : t("pexams.exam")}`} tone="bg-slate-100 text-slate-700 hover:bg-slate-200" />)}
     </li>
-  );
+    );
+  };
 
   if (!sections) return null;
   return (
@@ -76,6 +95,12 @@ export default function PastExams({ courseId }: { courseId: string }) {
         <div className="min-w-0 flex-1">
           <h2 className="font-semibold text-slate-900">📜 {t("pexams.title")}</h2>
           <p className="text-xs text-slate-500">{found.length ? t("pexams.found", { exams, sols }) : t("pexams.none")}</p>
+          {allGroups.length > 0 && (
+            <div className="mt-1.5 flex items-center gap-2 text-xs text-slate-600">
+              <span>{t("pexams.progress", { done: doneCount, total: allGroups.length })}</span>
+              <span className="h-1.5 w-24 overflow-hidden rounded-full bg-slate-100" aria-hidden><span className="block h-full rounded-full bg-emerald-500" style={{ width: `${(doneCount / allGroups.length) * 100}%` }} /></span>
+            </div>
+          )}
         </div>
         <button type="button" onClick={() => void rescan()} disabled={busy} className="min-h-9 rounded-lg border border-slate-200 px-3 text-xs font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-60">
           <span aria-hidden className={busy ? "inline-block animate-spin" : ""}>🔄</span> {t("pexams.rescan")}
@@ -83,7 +108,7 @@ export default function PastExams({ courseId }: { courseId: string }) {
       </div>
       {found.length > 0 && <>
         <div className="flex flex-wrap items-center gap-1.5">
-          {(["all", "paired", "missing"] as Filter[]).map((f) => (
+          {(["all", "todo", "done", "paired", "missing"] as Filter[]).map((f) => (
             <button key={f} type="button" aria-pressed={filter === f} onClick={() => setFilter(f)}
               className={`min-h-8 rounded-full px-3 text-xs font-medium ${filter === f ? "bg-brand-700 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}>{t(`pexams.filter.${f}`)}</button>
           ))}

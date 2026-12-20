@@ -7,7 +7,8 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { db, getKV, setKV } from "../db/db";
 import { isDemo } from "../demo/mode";
 import type { Account, Assignment } from "../db/db";
-import type { Grade, Question, Rubric, Split, StaffTask, Sub, Ta } from "./grading";
+import { parseMoodleGrade, type Grade, type Question, type Rubric, type Split, type StaffTask, type Sub, type Ta } from "./grading";
+import type { RawSubmission } from "../moodle/client";
 
 export type ItemType = "lecture" | "homework" | "exam" | "link" | "text";
 export interface StaffItem { id: string; type: ItemType; title: string; body?: string; url?: string; due?: number; group?: boolean; questions?: Question[] }
@@ -83,20 +84,53 @@ export async function loadSubs(account: Account | undefined, a: Assignment): Pro
   if (!account) throw new Error("NO_ACCOUNT");
   const { clientFor } = await import("../moodle/sync");
   const c = await clientFor(account);
-  const [people, raw] = await Promise.all([c.assignParticipants(a.assignId), c.assignSubmissions([a.assignId])]);
-  const byUser = new Map((raw.assignments[0]?.submissions ?? []).map((s) => [s.userid, s]));
-  const byGroup = new Map((raw.assignments[0]?.submissions ?? []).filter((s) => s.userid === 0 && s.groupid).map((s) => [s.groupid!, s]));
+  const [people, raw, graded] = await Promise.all([
+    c.assignParticipants(a.assignId),
+    c.assignSubmissions([a.assignId]),
+    // Grades already in Moodle (another TA's too). Not fatal: some sites restrict it.
+    c.assignGrades([a.assignId]).catch(() => null),
+  ]);
+  const rows = raw.assignments[0]?.submissions ?? [];
+  const byUser = new Map(rows.filter((s) => s.userid).map((s) => [s.userid, s]));
+  const byGroup = new Map(rows.filter((s) => !s.userid && s.groupid).map((s) => [s.groupid!, s]));
   const team = byGroup.size > 0;
+  const gradeOf = new Map((graded?.assignments[0]?.grades ?? []).map((g) => [g.userid, parseMoodleGrade(g.grade)]));
   const subs: Sub[] = people.map((p) => {
-    const s = byUser.get(p.id) ?? (p.groupid ? byGroup.get(p.groupid) : undefined);
-    const text = s?.plugins?.find((x) => x.type === "onlinetext")?.editorfields?.[0]?.text;
-    const files = (s?.plugins?.find((x) => x.type === "file")?.fileareas ?? []).flatMap((fa) => fa.files ?? []).map((f) => ({ name: f.filename, url: c.fileUrl(f.fileurl) }));
+    // In a group assignment the work sits on the group's submission; a member's own row is usually empty.
+    const own = byUser.get(p.id);
+    const grp = p.groupid ? byGroup.get(p.groupid) : undefined;
+    const s = grp && (!own || !hasContent(own) || own.status !== "submitted") ? grp : own ?? grp;
+    const { text, files } = readSubmission(s, (u) => c.fileUrl(u));
     const status: Sub["status"] = s?.status === "submitted" || p.submitted ? "submitted" : s?.status === "draft" ? "draft" : "new";
     const at = s?.timemodified;
-    return { userid: p.id, name: p.fullname, status, groupId: p.groupid || undefined, groupName: p.groupname || undefined, text: text || undefined, files, submittedAt: at ? at * 1000 : undefined, late: !!(a.duedate && at && at > a.duedate) };
+    return { userid: p.id, name: p.fullname, status, groupId: p.groupid || undefined, groupName: p.groupname || undefined, text, files, submittedAt: at ? at * 1000 : undefined, late: !!(a.duedate && at && at > a.duedate), moodleGrade: gradeOf.get(p.id) };
   });
   return { subs, team };
 }
+
+const hasContent = (s: RawSubmission) => !!s.plugins?.some((p) => p.editorfields?.some((e) => e.text?.trim()) || p.fileareas?.some((fa) => fa.files?.length));
+
+/** Online text and attached files of a submission, from every plugin that has them. */
+export function readSubmission(s: RawSubmission | undefined, fileUrl: (u: string) => string): { text?: string; files: { name: string; url: string }[] } {
+  const text = s?.plugins?.find((x) => x.type === "onlinetext")?.editorfields?.find((e) => e.text?.trim())?.text;
+  const seen = new Set<string>();
+  const files = (s?.plugins ?? []).flatMap((p) => (p.fileareas ?? []).flatMap((fa) => fa.files ?? []))
+    .filter((f) => f.fileurl && f.filename !== "." && !seen.has(f.fileurl) && seen.add(f.fileurl))
+    .map((f) => ({ name: f.filename, url: fileUrl(f.fileurl) }));
+  return { text: text || undefined, files };
+}
+
+/** When the list came without a student's files (some Moodle versions), ask for that one submission. */
+export async function loadOneSubmission(account: Account, assignId: number, sub: Sub): Promise<{ text?: string; files: { name: string; url: string }[] }> {
+  const { clientFor } = await import("../moodle/sync");
+  const c = await clientFor(account);
+  const r = await c.submissionFor(assignId, sub.userid, sub.groupId);
+  const a = readSubmission(r.lastattempt?.teamsubmission, (u) => c.fileUrl(u));
+  const b = readSubmission(r.lastattempt?.submission, (u) => c.fileUrl(u));
+  return { text: a.text ?? b.text, files: [...a.files, ...b.files.filter((f) => !a.files.some((x) => x.url === f.url))] };
+}
+
+const htmlToCode = (h: string) => h.replace(/<\/p>|<br>/g, "\n").replace(/<[^>]+>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
 
 /* Sample submissions for the demo: made-up names, typical first-year answers. */
 function demoSubs(a: Assignment): { subs: Sub[]; team: boolean } {
@@ -112,7 +146,9 @@ function demoSubs(a: Assignment): { subs: Sub[]; team: boolean } {
   const subs: Sub[] = names.map((name, i) => {
     const group = i < 6 ? Math.floor(i / 2) + 1 : undefined;
     const status: Sub["status"] = i === 11 ? "new" : i === 10 ? "draft" : "submitted";
-    return { userid: 100 + i, name, status, groupId: group, groupName: group ? (he ? `צוות ${group}` : `Team ${group}`) : undefined, text: status === "new" ? undefined : answers[i % 3], files: status === "submitted" ? [{ name: `hw_${100 + i}.c`, url: "#" }] : [], submittedAt: status === "submitted" ? due - (i === 4 || i === 8 ? -3_600_000 : 86_400_000) : undefined, late: i === 4 || i === 8 };
+    return { userid: 100 + i, name, status, groupId: group, groupName: group ? (he ? `צוות ${group}` : `Team ${group}`) : undefined, text: status === "new" ? undefined : answers[i % 3], files: status === "submitted" ? [{ name: `hw_${100 + i}.c`, url: URL.createObjectURL(new Blob([htmlToCode(answers[i % 3])], { type: "text/plain;charset=utf-8" })) }] : [], submittedAt: status === "submitted" ? due - (i === 4 || i === 8 ? -3_600_000 : 86_400_000) : undefined, late: i === 4 || i === 8,
+      // Two students already graded in Moodle by another TA.
+      moodleGrade: i === 6 ? 88 : i === 7 ? 72 : undefined };
   });
   return { subs, team: true };
 }

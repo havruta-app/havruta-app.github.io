@@ -8,6 +8,10 @@ import { db } from "../db/db";
 import { courseName, isHidden, useCoursePrefs } from "../courses/prefs";
 import { CourseAvatar } from "../components/look";
 import { Card } from "../components/ui";
+import { Suspense, lazy } from "react";
+// The notes-folder status (and the folder code) loads only on the notebooks page.
+const CourseNotesStatus = lazy(() => import("../components/NotesFolderStatus").then((m) => ({ default: m.CourseNotesStatus })));
+const FolderSummary = lazy(() => import("../components/NotesFolderStatus").then((m) => ({ default: m.FolderSummary })));
 
 export function StudyToolsPage({ kind }: { kind: "cards" | "notes" }) {
   const { t, i18n } = useTranslation();
@@ -35,6 +39,7 @@ export function StudyToolsPage({ kind }: { kind: "cards" | "notes" }) {
         <h1 className="text-2xl font-bold text-slate-900">{kind === "cards" ? `🃏 ${t("tools.cardsTitle")}` : `📓 ${t("tools.notesTitle")}`}</h1>
         <p className="mt-1 text-sm text-slate-600">{kind === "cards" ? (dueAll ? t("tools.dueToday", { count: dueAll }) : t("tools.cardsSub")) : t("tools.notesSub")}</p>
       </header>
+      {kind === "notes" && <Suspense fallback={null}><FolderSummary /></Suspense>}
       {kind === "notes" && recent.length > 0 && (
         <Card className="space-y-2">
           <h2 className="text-sm font-semibold text-slate-700">{t("tools.recentNotes")}</h2>
@@ -59,7 +64,7 @@ export function StudyToolsPage({ kind }: { kind: "cards" | "notes" }) {
               <CourseAvatar course={c} size={40} />
               <span className="min-w-0 flex-1">
                 <span className="block break-words font-semibold text-slate-800">{courseName(c, prefs)}</span>
-                <span className="block text-xs text-slate-500">{kind === "cards" ? t("tools.cardCount", { count: total }) : t("tools.noteCount", { count: total })}</span>
+                {kind === "cards" ? <span className="block text-xs text-slate-500">{t("tools.cardCount", { count: total })}</span> : <Suspense fallback={<span className="block text-xs text-slate-500">{t("tools.noteCount", { count: total })}</span>}><CourseNotesStatus courseId={c.id} compact /></Suspense>}
               </span>
               {kind === "cards" && due > 0 && <span className="shrink-0 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 ring-1 ring-amber-200">{t("tools.due", { count: due })}</span>}
               <span aria-hidden className="text-slate-300 rtl:rotate-180">›</span>

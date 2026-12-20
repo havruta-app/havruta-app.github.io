@@ -15,7 +15,7 @@ export async function toMyFile(file: File, courseId: string, extra: Partial<MyFi
   try {
     if (kind === "text" || kind === "markdown") rec.text = (await file.text()).slice(0, MAX_TEXT_CHARS);
     else if (kind === "html") rec.text = htmlToText(await file.text()).slice(0, MAX_TEXT_CHARS);
-    else if (kind === "pdf") {
+    else if (kind === "pdf" || kind === "office") {
       const { extract } = await import("../study/extract");
       const ex = await extract(file, file.name);
       rec.text = ex.pages.map((p) => p.text).join("\n").slice(0, MAX_TEXT_CHARS);

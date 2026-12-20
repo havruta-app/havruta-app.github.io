@@ -1,3 +1,4 @@
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from "react";
 
 type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "ghost" | "danger" | "subtle" };
@@ -35,18 +36,72 @@ export function Alert({ tone = "info", children }: { tone?: "info" | "error" | "
   return <div role={tone === "error" ? "alert" : "status"} className={`rounded-lg border px-3 py-2 text-sm ${c}`}>{children}</div>;
 }
 
+/**
+ * A tab row. When the tabs are wider than the page (course tabs on a narrow window) the row scrolls:
+ * arrows appear at the ends, a mouse can drag it or use the wheel, and the selected tab is kept in view.
+ */
 export function Tabs<T extends string>({ value, onChange, items }: { value: T; onChange: (v: T) => void; items: { id: T; label: string; icon?: string; badge?: number }[] }) {
+  const row = useRef<HTMLDivElement>(null);
+  const [edge, setEdge] = useState({ start: false, end: false });
+  const drag = useRef<{ x: number; left: number; moved: boolean } | null>(null);
+  const measure = useCallback(() => {
+    const el = row.current;
+    if (!el) return;
+    const max = el.scrollWidth - el.clientWidth;
+    const pos = Math.abs(el.scrollLeft); // negative in RTL
+    setEdge((e) => { const n = { start: pos > 2, end: max - pos > 2 }; return n.start === e.start && n.end === e.end ? e : n; });
+  }, []);
+  useEffect(() => {
+    const el = row.current;
+    if (!el) return;
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [measure, items.length]);
+  // Keep the selected tab in view by scrolling the row only (never the page).
+  useEffect(() => {
+    const el = row.current;
+    const tab = el?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (!el || !tab) return;
+    const r = el.getBoundingClientRect(), b = tab.getBoundingClientRect();
+    if (b.left < r.left + 36) el.scrollLeft -= r.left + 36 - b.left;
+    else if (b.right > r.right - 36) el.scrollLeft += b.right - (r.right - 36);
+  }, [value]);
+  const rtl = () => document.documentElement.dir === "rtl";
+  const step = (towardEnd: boolean) => {
+    const el = row.current;
+    if (!el) return;
+    const d = el.clientWidth * 0.7 * (towardEnd ? 1 : -1) * (rtl() ? -1 : 1);
+    el.scrollBy({ left: d, behavior: "smooth" });
+  };
+  const arrow = (towardEnd: boolean) => (
+    <button type="button" tabIndex={-1} aria-hidden onClick={() => step(towardEnd)}
+      className={`absolute inset-y-0 z-10 hidden w-9 items-center justify-center bg-white/90 text-slate-500 hover:text-brand-700 sm:flex ${towardEnd ? "end-0" : "start-0"}`}>
+      {towardEnd !== rtl() ? "›" : "‹"}
+    </button>
+  );
   return (
-    <div role="tablist" data-tour="tabs" className="-mx-4 flex gap-1 overflow-x-auto border-b border-slate-200 px-4 [scrollbar-width:none] sm:mx-0 sm:px-0">
-      {items.map((it) => (
-        <button key={it.id} role="tab" aria-selected={value === it.id} onClick={() => onChange(it.id)} aria-label={it.badge ? `${it.label} (${it.badge})` : it.label}
-          className={`relative flex items-center gap-1.5 whitespace-nowrap px-3 py-2.5 text-sm font-medium transition ${value === it.id ? "text-brand-700" : "text-slate-500 hover:text-slate-800"}`}>
-          {it.icon && <span aria-hidden className={`transition ${value === it.id ? "scale-110" : "grayscale-[50%]"}`}>{it.icon}</span>}
-          {it.label}
-          {!!it.badge && <span className={`rounded-full px-1.5 text-[11px] font-semibold ${value === it.id ? "bg-brand-700 text-white" : "bg-slate-200 text-slate-600"}`}>{it.badge}</span>}
-          <span aria-hidden className={`absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-brand-700 transition-transform duration-300 ${value === it.id ? "scale-x-100" : "scale-x-0"}`} />
-        </button>
-      ))}
+    <div className="relative">
+      {edge.start && arrow(false)}
+      <div ref={row} role="tablist" data-tour="tabs" onScroll={measure}
+        onWheel={(e) => { const el = row.current; if (el && el.scrollWidth > el.clientWidth && Math.abs(e.deltaY) > Math.abs(e.deltaX)) el.scrollLeft += (rtl() ? -1 : 1) * e.deltaY; }}
+        onPointerDown={(e) => { if (e.pointerType === "mouse" && row.current) drag.current = { x: e.clientX, left: row.current.scrollLeft, moved: false }; }}
+        onPointerMove={(e) => { const d = drag.current; if (!d || !row.current) return; const dx = e.clientX - d.x; if (Math.abs(dx) > 5) d.moved = true; if (d.moved) row.current.scrollLeft = d.left - dx; }}
+        onPointerUp={() => { setTimeout(() => (drag.current = null)); }}
+        onClickCapture={(e) => { if (drag.current?.moved) { e.stopPropagation(); e.preventDefault(); } drag.current = null; }}
+        className="-mx-4 flex gap-1 overflow-x-auto border-b border-slate-200 px-4 [scrollbar-width:none] sm:mx-0 sm:px-0">
+        {items.map((it) => (
+          <button key={it.id} role="tab" aria-selected={value === it.id} onClick={() => onChange(it.id)} aria-label={it.badge ? `${it.label} (${it.badge})` : it.label}
+            className={`relative flex items-center gap-1.5 whitespace-nowrap px-3 py-2.5 text-sm font-medium transition ${value === it.id ? "text-brand-700" : "text-slate-500 hover:text-slate-800"}`}>
+            {it.icon && <span aria-hidden className={`transition ${value === it.id ? "scale-110" : "grayscale-[50%]"}`}>{it.icon}</span>}
+            {it.label}
+            {!!it.badge && <span className={`rounded-full px-1.5 text-[11px] font-semibold ${value === it.id ? "bg-brand-700 text-white" : "bg-slate-200 text-slate-600"}`}>{it.badge}</span>}
+            <span aria-hidden className={`absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-brand-700 transition-transform duration-300 ${value === it.id ? "scale-x-100" : "scale-x-0"}`} />
+          </button>
+        ))}
+      </div>
+      {edge.end && arrow(true)}
     </div>
   );
 }

@@ -57,6 +57,10 @@ export function MonthView({ anchor, onPickDay, onOpenWeek, onMoodleDrop }: { anc
   const cells = Array.from({ length: 42 }, (_, i) => addDays(gridStart, i));
   const due = useDue(gridStart.getTime(), addDays(gridStart, 42).getTime());
   const blocks = useLiveQuery(() => db.studyBlocks.where("start").between(gridStart.getTime(), addDays(gridStart, 42).getTime()).toArray(), [gridStart.getTime()]) ?? [];
+  // Weekly classes repeat on their weekday; shown small, in time order, so the month still reads at a glance.
+  const classes = (useLiveQuery(() => db.classes.toArray(), []) ?? []).filter((c) => !c.deleted).sort((a, b) => a.start.localeCompare(b.start));
+  const courseList = useLiveQuery(() => db.courses.toArray(), []) ?? [];
+  const classLabel = (c: ClassSlot) => { const co = c.courseId ? courseList.find((x) => x.id === c.courseId) : undefined; return co ? courseName(co) : c.title; };
   const today = dayKey(Date.now());
   const crunchDays = new Set(crunches(due.map((d) => ({ id: d.id, due: d.due * 1000 }))).flatMap((c) => {
     const out: string[] = []; for (let x = startOfDay(c.start); x <= c.end; x = shiftDays(x, 1)) out.push(dayKey(x)); return out;
@@ -74,6 +78,7 @@ export function MonthView({ anchor, onPickDay, onOpenWeek, onMoodleDrop }: { anc
             const dd = due.filter((x) => dayKey(x.due * 1000) === k);
             const bb = blocks.filter((b) => !b.deleted && dayKey(b.start) === k);
             const other = d.getMonth() !== anchor.getMonth();
+            const cc = classes.filter((c) => c.day === d.getDay());
             return (
               <DropZone key={k} day={d} onMoodle={onMoodleDrop} className={`group/cell relative min-h-24 rounded-lg border p-1 text-start text-[11px] ${crunchDays.has(k) ? "border-red-200 bg-red-50" : "border-slate-100 bg-white"} ${other ? "opacity-50" : ""}`}>
                 <div className="flex items-center gap-1">
@@ -90,6 +95,12 @@ export function MonthView({ anchor, onPickDay, onOpenWeek, onMoodleDrop }: { anc
                   ))}
                   {dd.length > 3 && <button type="button" onClick={() => onOpenWeek(d)} className="text-slate-500 hover:underline">+{dd.length - 3}</button>}
                   {bb.length > 0 && <div className="truncate text-violet-800">📖 {t("planner.blocks", { count: bb.length })}</div>}
+                  {cc.slice(0, 2).map((c) => (
+                    <div key={c.id} title={`${c.start}–${c.end} ${classLabel(c)}${c.location ? ` · ${c.location}` : ""}`} className="truncate rounded bg-sky-50 px-0.5 text-sky-900">
+                      <bdi dir="ltr" className="tabular-nums">{c.start}</bdi> {classLabel(c)}
+                    </div>
+                  ))}
+                  {cc.length > 2 && <button type="button" onClick={() => onOpenWeek(d)} className="text-sky-800 hover:underline">{t("planner.moreClasses", { count: cc.length - 2 })}</button>}
                   <div className="min-h-4" aria-hidden />
                 </div>
               </DropZone>

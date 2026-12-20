@@ -24,11 +24,20 @@ export function MyNotes({ courseId, onToNote }: { courseId: string; onToNote: (t
   const input = useRef<HTMLInputElement>(null);
 
   const shown = useMemo(() => (files ?? []).filter((f) => matches(f, q)).sort((a, b) => b.addedAt - a.addedAt), [files, q]);
+  // Folder files keep their subfolders (Lectures, Homework…), in natural name order; imported files come first.
+  const groups = useMemo(() => {
+    const coll = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+    const m = new Map<string, MyFile[]>();
+    for (const f of shown) { const k = f.source === "folder" ? (f.dir ?? "") : "\u0000"; (m.get(k) ?? m.set(k, []).get(k)!).push(f); }
+    for (const [k, v] of m) if (k !== "\u0000") v.sort((a, b) => coll.compare(a.name, b.name));
+    return [...m].sort(([a], [b]) => (a === "\u0000" ? -1 : b === "\u0000" ? 1 : a === "" ? -1 : b === "" ? 1 : coll.compare(a, b)));
+  }, [shown]);
+  const base = (files ?? []).find((f) => f.source === "folder" && f.base)?.base;
   const current = shown.find((f) => f.id === sel) ?? (files ?? []).find((f) => f.id === sel) ?? null;
 
   async function add(list: FileList | File[]) {
     const arr = [...list];
-    const ok = arr.filter((f) => supported(f.name, f.type));
+    const ok = arr.filter((f) => supported(f.name));
     if (ok.length < arr.length) toast(t("myNotes.skipped", { n: arr.length - ok.length, count: arr.length - ok.length }));
     if (!ok.length) return;
     setBusy(ok.length);
@@ -76,16 +85,22 @@ export function MyNotes({ courseId, onToNote }: { courseId: string; onToNote: (t
       ) : (
         <div className={`grid gap-3 lg:grid-cols-[minmax(0,280px)_minmax(0,1fr)] ${drag ? "rounded-2xl ring-2 ring-brand-300" : ""}`}>
           <ul className="max-h-[65vh] min-w-0 space-y-1 overflow-y-auto" aria-label={t("myNotes.title")}>
-            {shown.map((f) => (
-              <li key={f.id}>
-                <button type="button" onClick={() => setSel(f.id)} aria-current={f.id === current?.id ? "true" : undefined}
-                  className={`flex w-full items-center gap-2 rounded-xl px-3 py-2 text-start text-sm ${f.id === current?.id ? "bg-brand-700 text-white" : "bg-white ring-1 ring-slate-200 hover:bg-slate-50"}`}>
-                  <span aria-hidden>{KIND_ICON[f.kind]}</span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-medium" dir="auto">{titleFromName(f.name)}</span>
-                    <span className={`block truncate text-[11px] ${f.id === current?.id ? "text-white/80" : "text-slate-500"}`}><bdi dir="ltr">{fmtSize(f.size)}</bdi>{f.source === "folder" ? ` · 📁 ${t("myNotes.fromFolder")}` : ""}</span>
-                  </span>
-                </button>
+            {base && <li className="truncate px-1 text-xs text-slate-500" dir="auto">📁 {base}</li>}
+            {groups.map(([dir, list]) => (
+              <li key={dir}>
+                {dir !== "\u0000" && dir !== "" ? (
+                  <details open>
+                    <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-100">
+                      📂 <span className="min-w-0 flex-1 truncate" dir="auto">{dir.split("/").join(" / ")}</span> <span className="text-slate-400">{list.length}</span>
+                    </summary>
+                    <ul className="mt-1 space-y-1 ps-3">{list.map(row)}</ul>
+                  </details>
+                ) : (
+                  <ul className="space-y-1">
+                    {dir === "" && groups.length > 1 && <li className="px-2 pt-1 text-xs font-semibold text-slate-600">📂 {t("myNotes.topFolder")}</li>}
+                    {list.map(row)}
+                  </ul>
+                )}
               </li>
             ))}
             {!shown.length && <li className="p-3 text-center text-xs text-slate-500">{t("myNotes.noMatch")}</li>}
@@ -97,6 +112,21 @@ export function MyNotes({ courseId, onToNote }: { courseId: string; onToNote: (t
       <span className="sr-only" aria-live="polite">{busy ? t("myNotes.importing", { n: busy }) : ""}</span>
     </div>
   );
+
+  function row(f: MyFile) {
+    return (
+              <li key={f.id}>
+                <button type="button" onClick={() => setSel(f.id)} aria-current={f.id === current?.id ? "true" : undefined}
+                  className={`flex w-full items-center gap-2 rounded-xl px-3 py-2 text-start text-sm ${f.id === current?.id ? "bg-brand-700 text-white" : "bg-white ring-1 ring-slate-200 hover:bg-slate-50"}`}>
+                  <span aria-hidden>{KIND_ICON[f.kind]}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-medium" dir="auto">{titleFromName(f.name)}</span>
+                    <span className={`block truncate text-[11px] ${f.id === current?.id ? "text-white/80" : "text-slate-500"}`}><bdi dir="ltr">{fmtSize(f.size)}</bdi>{f.source === "folder" ? ` · 📁 ${t("myNotes.fromFolder")}` : ""}</span>
+                  </span>
+                </button>
+              </li>
+    );
+  }
 }
 
 function useUrl(blob: Blob | undefined) {
@@ -114,8 +144,11 @@ function Viewer({ f, onDelete, onToNote }: { f: MyFile; onDelete: () => void; on
   const { t } = useTranslation();
   const url = useUrl(f.blob);
   const [raw, setRaw] = useState<string | null>(null);
+  const [imgFailed, setImgFailed] = useState(false);
   useEffect(() => { if (f.kind === "markdown" || f.kind === "text" || f.kind === "html") void f.blob.text().then(setRaw); }, [f]);
-  const textual = f.kind === "markdown" || f.kind === "text" || f.kind === "html" || (f.kind === "sdocx" && !!f.text);
+  const textual = f.kind === "markdown" || f.kind === "text" || f.kind === "html" || ((f.kind === "sdocx" || f.kind === "office") && !!f.text);
+  const code = f.kind === "text" && !/\.(txt|csv)$/i.test(f.name);
+  const cannotShow = f.kind === "other" || (f.kind === "image" && imgFailed) || (f.kind === "office" && !f.text);
   const noteBody = f.kind === "markdown" || f.kind === "text" ? (raw ?? "") : (f.text ?? "");
 
   return (
@@ -129,9 +162,18 @@ function Viewer({ f, onDelete, onToNote }: { f: MyFile; onDelete: () => void; on
       </div>
       <div className="overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
         {f.kind === "pdf" && url && <iframe src={url} title={f.name} className="h-[70vh] w-full" />}
-        {f.kind === "image" && url && <img src={url} alt={f.name} className="mx-auto max-h-[75vh] w-auto max-w-full object-contain" />}
+        {f.kind === "image" && url && !imgFailed && <img src={url} alt={f.name} onError={() => setImgFailed(true)} className="mx-auto max-h-[75vh] w-auto max-w-full object-contain" />}
+        {f.kind === "office" && f.text && <pre className="max-h-[70vh] overflow-auto whitespace-pre-wrap p-4 font-sans text-sm" dir="auto"><span className="mb-2 block text-xs text-slate-500">{t("myNotes.officeText")}</span>{f.text}</pre>}
+        {cannotShow && url && (
+          <div className="flex flex-col items-center gap-2 p-8 text-center text-sm">
+            <span aria-hidden className="text-3xl">{KIND_ICON[f.kind]}</span>
+            <p className="font-medium" dir="auto">{f.name}</p>
+            <p className="max-w-sm text-slate-600">{t("myNotes.cannotShow")}</p>
+            <a href={url} download={f.name} className="rounded-lg bg-brand-700 px-3 py-1.5 font-medium text-white hover:bg-brand-800">⬇️ {t("myNotes.download")}</a>
+          </div>
+        )}
         {f.kind === "markdown" && raw !== null && <div className="p-4" dir="auto"><Markdown text={raw} /></div>}
-        {f.kind === "text" && raw !== null && <pre className="max-h-[70vh] overflow-auto whitespace-pre-wrap p-4 font-sans text-sm" dir="auto">{raw}</pre>}
+        {f.kind === "text" && raw !== null && <pre className={`max-h-[70vh] overflow-auto whitespace-pre-wrap p-4 text-sm ${code ? "font-mono" : "font-sans"}`} dir={code ? "ltr" : "auto"}>{raw}</pre>}
         {f.kind === "html" && raw !== null && <div className="max-h-[70vh] overflow-auto p-4" dir="auto"><SafeHtml html={raw} /></div>}
         {f.kind === "sdocx" && <Sdocx f={f} />}
       </div>
