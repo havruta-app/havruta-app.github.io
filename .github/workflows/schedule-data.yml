@@ -1,6 +1,7 @@
 # Weekly: Havruta's own copy of the timetable data, on the "data" branch (read from raw.githubusercontent.com).
 #  - Haifa: our collector (tools/fetch-haifa.mjs).
 #  - Hebrew University: our collector (tools/fetch-huji.mjs), from the Shnaton's public API.
+#  - Tel Aviv-Yafo Academic College, Braude, Emek Yezreel: tools/fetch-firefly.mjs (their public course guides).
 #  - Technion: tools/technion (GPL-3.0 copy of technion-sap-info-fetcher), run here.
 #  - Tel Aviv: tools/tau (MIT copy of tau-tools), run here.
 #  - Ben-Gurion: our collector (tools/fetch-bgu.mjs).
@@ -17,7 +18,7 @@ concurrency: { group: schedule-data, cancel-in-progress: false }
 jobs:
   data:
     runs-on: ubuntu-latest
-    timeout-minutes: 200
+    timeout-minutes: 350
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -40,6 +41,16 @@ jobs:
         continue-on-error: true
         timeout-minutes: 30
         run: node tools/fetch-huji.mjs "$RUNNER_TEMP/huji" && rm -rf "$D/huji" && cp -r "$RUNNER_TEMP/huji" "$D/huji"
+      - name: Colleges on the Firefly course guide (our collector)
+        continue-on-error: true
+        timeout-minutes: 60
+        run: |
+          ok=0
+          for x in "mta https://mtamn.mta.ac.il" "braude https://info.braude.ac.il" "yvc https://yedion.yvc.ac.il BSHITA"; do
+            set -- $x
+            if node tools/fetch-firefly.mjs "$RUNNER_TEMP/$1" $2 $3; then rm -rf "$D/$1" && cp -r "$RUNNER_TEMP/$1" "$D/$1"; ok=1; else echo "$1: kept last week's copy"; fi
+          done
+          [ $ok = 1 ]
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - run: pip install --quiet requests tqdm beautifulsoup4 rich
@@ -58,12 +69,12 @@ jobs:
       - name: Tel Aviv (our run)
         id: tau
         continue-on-error: true
-        timeout-minutes: 90
+        timeout-minutes: 150
         run: |
           W="$RUNNER_TEMP/tau"; rm -rf "$W"; mkdir -p "$W"
           Y=$(date -u +%Y); M=$(date -u +%-m); [ "$M" -ge 8 ] && Y=$((Y+1))
           ok=0
-          for y in $Y $((Y+1)); do
+          for y in $Y; do  # one year: the full run is slow (14 faculty lists)
             (cd "$W" && PYTHONPATH="$GITHUB_WORKSPACE/tools/tau" python -m tau_tools.courses $y) && ok=1 || echo "year $y not available"
           done
           [ $ok = 1 ]
@@ -97,7 +108,7 @@ jobs:
       - name: Publish
         run: |
           cd "$D"
-          printf '# Havruta timetable data\n\nWeekly copy made by .github/workflows/schedule-data.yml on main.\n\n- haifa/: University of Haifa public course catalog (studapps.haifa.ac.il/catalog), collected by Havruta.\n- huji/: Hebrew University Shnaton (shnaton.huji.ac.il), collected by Havruta.\n- technion/: Technion SAP public catalog, collected with tools/technion (GPL-3.0, from technion-sap-info-fetcher by Michael Maltsev).\n- tau/: Tel Aviv University public course search, collected with tools/tau (MIT, from tau-tools by Arazim Project).\n- bgu/: Ben-Gurion University public course search (bgu4u.bgu.ac.il), collected by Havruta (tools/fetch-bgu.mjs).\n' > README.md
+          printf '# Havruta timetable data\n\nWeekly copy made by .github/workflows/schedule-data.yml on main.\n\n- haifa/: University of Haifa public course catalog (studapps.haifa.ac.il/catalog), collected by Havruta.\n- huji/: Hebrew University Shnaton (shnaton.huji.ac.il), collected by Havruta.\n- mta/, braude/, yvc/: the colleges' public course guides (yedion), collected by Havruta.\n- technion/: Technion SAP public catalog, collected with tools/technion (GPL-3.0, from technion-sap-info-fetcher by Michael Maltsev).\n- tau/: Tel Aviv University public course search, collected with tools/tau (MIT, from tau-tools by Arazim Project).\n- bgu/: Ben-Gurion University public course search (bgu4u.bgu.ac.il), collected by Havruta (tools/fetch-bgu.mjs).\n' > README.md
           git config user.name "havruta-data"
           git config user.email "havruta-data@users.noreply.github.com"
           git add -A

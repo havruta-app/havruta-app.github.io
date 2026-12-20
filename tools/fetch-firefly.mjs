@@ -1,0 +1,103 @@
+/**
+ * Havruta's collector for colleges whose public "ידיעון" runs on the Firefly engine (yedion/fireflyweb.aspx):
+ * Tel Aviv-Yafo Academic College, Braude, Emek Yezreel… One collector for all: the course list by first
+ * letter (S_LOOK_FOR_NOSE_AB), then each course's timetable page (S_LOOK_FOR_NOSE). No login.
+ *
+ * Usage: node tools/fetch-firefly.mjs <out-dir> <site e.g. https://mtamn.mta.ac.il> [appname]
+ */
+import { clean, combine, fetchRetry, pool, sleep, writeSource } from "./lib/timetable.mjs";
+
+const ENT = { nbsp: " ", quot: '"', amp: "&", lt: "<", gt: ">", apos: "'", "#39": "'" };
+const text = (h) => clean(String(h ?? "").replace(/<[^>]+>/g, " ").replace(/&(#?\w+);/g, (m, e) => ENT[e] ?? m));
+const DAY = { "ראשון": 0, "שני": 1, "שלישי": 2, "רביעי": 3, "חמישי": 4, "שישי": 5 };
+const SEM = { "א": 1, "ב": 2, "ג": 3, "קיץ": 3 };
+const LABEL = { 1: "סמסטר א׳", 2: "סמסטר ב׳", 3: "סמסטר קיץ" };
+const mins = (s) => { const m = /(\d{1,2}):(\d{2})/.exec(s); return m ? +m[1] * 60 + +m[2] : null; };
+
+/** The letters the search offers, and the year in the page title ("תשפ"ז"). */
+export function parseSearchPage(html) {
+  const sel = /<select name="R1C2"[\s\S]*?<\/select>/.exec(html)?.[0] ?? "";
+  const letters = [...sel.matchAll(/<option[^>]*value="([^"]+)"/g)].map((m) => m[1]);
+  const year = /חיפוש קורסים במערכת\s+(תש[\u05d0-\u05ea"״']+)/.exec(text(html))?.[1] ?? "";
+  return { letters, year };
+}
+/** Course list of one letter → [{code, name}] (courses marked "לא נלמד" are left out) */
+export function parseList(html) {
+  const out = [];
+  for (const m of html.matchAll(/<div class="col">\s*(\d{3,9})\s*<\/div>\s*<div class="col">([\s\S]*?)<\/div>\s*<div class="col">([\s\S]*?)<\/div>/g)) {
+    if (/לא נלמד/.test(text(m[3]))) continue;
+    out.push({ code: m[1], name: text(m[2]) });
+  }
+  return out;
+}
+/** A course's timetable page → {sem: parts[]} */
+export function parseCourse(html) {
+  const bySem = new Map();
+  const seen = new Map(); // some colleges repeat one group number for a lecture and its tutorials
+  const blocks = html.split(/קורס מסוג/).slice(1);
+  for (const b of blocks) {
+    const type = clean(text(b.slice(0, 200)).split(/[/\n]|קבוצה/)[0]) || "שיעור";
+    const num = /קבוצה\s*:\s*(\d+)/.exec(text(b.slice(0, 600)))?.[1];
+    if (!num) continue;
+    const n = (seen.get(num) ?? 0) + 1; seen.set(num, n);
+    const id = n === 1 ? num : `${num}-${n}`;
+    const lessonsBy = new Map();
+    // the timetable: header "סמסטר | יום בשבוע | שעת התחלה | שעת סיום | מרצה | חדר לימוד", then 6 cells a meeting
+    const cells = [...b.matchAll(/<div class="col">([\s\S]*?)<\/div>/g)].map((c) => text(c[1]));
+    const h = cells.indexOf("סמסטר");
+    const width = h >= 0 && cells[h + 5]?.startsWith("חדר") ? 6 : 5;
+    for (let i = h < 0 ? cells.length : h + width; i + 4 <= cells.length; i += width) {
+      const cols = cells.slice(i, i + width);
+      const day = DAY[cols[1].replace(/^יום\s+/, "")], start = mins(cols[2]), end = mins(cols[3]);
+      const sem = SEM[cols[0]];
+      if (day == null || start == null || end == null || end <= start || !sem) continue;
+      const l = { type, day, start, end };
+      if (cols[5]) l.where = cols[5];
+      if (cols[4]) l.who = cols[4];
+      lessonsBy.set(sem, [...(lessonsBy.get(sem) ?? []), l]);
+    }
+    for (const [sem, lessons] of lessonsBy) bySem.set(sem, [...(bySem.get(sem) ?? []), { type, id, lessons }]);
+  }
+  return bySem;
+}
+
+async function main() {
+  const [out, site, app] = process.argv.slice(2);
+  if (!out || !site) throw new Error("usage: fetch-firefly.mjs <out> <site> [appname]");
+  const base = `${site.replace(/\/$/, "")}/yedion/fireflyweb.aspx`;
+  const q = (prg, args) => `${base}?${new URLSearchParams({ ...(app ? { appname: app } : {}), prgname: prg, ...(args ? { arguments: args } : {}) })}`;
+  // a session cookie keeps the year; take it from the first page
+  let cookie = "";
+  const get = async (url, init = {}) => {
+    const res = await fetchRetry(url, { ...init, headers: { ...(init.headers ?? {}), ...(cookie ? { cookie } : {}) } });
+    const set = res.headers.get("set-cookie"); if (set) cookie = set.split(/,(?=[^ ;]+=)/).map((c) => c.split(";")[0]).join("; ");
+    return res.text();
+  };
+  const { letters, year } = parseSearchPage(await get(q("Enter_Search")));
+  if (letters.length < 10) throw new Error(`search page changed (${letters.length} letters)`);
+  const list = new Map();
+  for (const L of letters) {
+    const html = await get(base, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ ...(app ? { APPNAME: app } : {}), PRGNAME: "S_LOOK_FOR_NOSE_AB", ARGUMENTS: "R1C2", R1C2: L }).toString() });
+    for (const c of parseList(html)) list.set(c.code, c);
+    await sleep(150);
+  }
+  if (list.size < 50) throw new Error(`only ${list.size} courses`);
+  console.log(`${site}: ${list.size} courses (${year})`);
+  const sems = { 1: [], 2: [], 3: [] };
+  let failed = 0;
+  await pool([...list.values()], 3, async (c) => {
+    try {
+      for (const [sem, parts] of parseCourse(await get(q("S_LOOK_FOR_NOSE", `-N${c.code}`)))) {
+        sems[sem].push({ code: c.code, name: c.name, groups: combine(parts) });
+      }
+    } catch (e) { failed++; console.warn(`  ! ${c.code}: ${e.message}`); }
+  });
+  if (failed > list.size * 0.1) throw new Error(`${failed} of ${list.size} failed`);
+  const y = new Date().getUTCMonth() + 1 >= 8 ? new Date().getUTCFullYear() + 1 : new Date().getUTCFullYear();
+  // a semester with only a handful of courses is not published yet
+  const semesters = [1, 2, 3].filter((s) => sems[s].length >= Math.max(10, list.size * 0.03)).map((s) => ({ id: `${y}.${s}`, label: `${LABEL[s]} ${year}`.trim(), courses: sems[s] }));
+  writeSource(out, site, semesters);
+  console.log(`wrote ${semesters.map((s) => `${s.id}: ${s.courses.length}`).join(", ")}; ${failed} failed`);
+}
+if (import.meta.url === `file://${process.argv[1]}`) await main();

@@ -3432,11 +3432,17 @@
       "tau": "Tel Aviv: courses and times automatically",
       "bgu": "Ben-Gurion: courses and times automatically",
       "haifa": "Haifa: courses and times automatically",
-      "huji": "Hebrew University: courses and times automatically"
+      "huji": "Hebrew University: courses and times automatically",
+      "mta": "Tel Aviv-Yafo Academic College: courses and times automatically",
+      "braude": "Braude College: courses and times automatically",
+      "yvc": "Emek Yezreel College: courses and times automatically"
     },
     "catalogOf": {
       "haifa": "University of Haifa course catalog",
-      "huji": "Hebrew University Shnaton"
+      "huji": "Hebrew University Shnaton",
+      "mta": "Tel Aviv-Yafo Academic College course guide",
+      "braude": "Braude College course guide",
+      "yvc": "Emek Yezreel College course guide"
     },
     "creditStatic": "Course and time data: a weekly copy of the"
   }
