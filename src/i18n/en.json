@@ -3307,6 +3307,10 @@
     "courseMail": "Course mail only",
     "toCalendar": "Dates from mail to the calendar",
     "filterNote": "{{n}} of the {{total}} loaded messages. \"More messages\" loads more.",
-    "courseLink": "Course mail"
+    "courseLink": "Course mail",
+    "accountMenu": "Mail account",
+    "addAccount": "Sign in to another account",
+    "signOut": "Sign out of this account",
+    "signOutConfirm": "Sign out of {{a}} in this browser? Your mail itself isn't deleted."
   }
 }

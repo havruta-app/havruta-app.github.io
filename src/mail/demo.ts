@@ -27,7 +27,21 @@ function seed(): Box[] {
 const all = () => (box ??= seed());
 const WELL: [string, string][] = [["inbox", "דואר נכנס"], ["sentitems", "פריטים שנשלחו"], ["drafts", "טיוטות"], ["archive", "ארכיון"], ["deleteditems", "פריטים שנמחקו"]];
 
+// Demo accounts: one signed in at start, a second appears with "add account".
+const DEMO_ACCS = [{ id: "demo-a", label: "student@demo.ac.il" }, { id: "demo-b", label: "student.private@demo.invalid" }];
+let signedIn = ["demo-a"];
+let cur: string | null = "demo-a";
+
 export const demoMail = {
+  accounts() { return DEMO_ACCS.filter((x) => signedIn.includes(x.id)); },
+  current(): string | null { return DEMO_ACCS.find((x) => x.id === cur)?.label ?? null; },
+  use(id: string) { if (signedIn.includes(id)) cur = id; },
+  signIn(): string {
+    const next = DEMO_ACCS.find((x) => !signedIn.includes(x.id)) ?? DEMO_ACCS[0];
+    if (!signedIn.includes(next.id)) signedIn = [...signedIn, next.id];
+    cur = next.id; return next.label;
+  },
+  signOut() { signedIn = signedIn.filter((x) => x !== cur); cur = signedIn[0] ?? null; },
   folders(): Folder[] {
     return WELL.map(([id, name]) => { const f = all().filter((x) => x.folder === id); return { id, name, well: id, unread: f.filter((x) => !x.read).length, total: f.length }; });
   },

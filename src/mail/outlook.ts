@@ -19,9 +19,21 @@ export class MailNotConfigured extends Error { constructor() { super("MAIL_NOT_C
 
 export const mailAvailable = async () => isDemo() || !!(await msalClientId());
 
+/** Which signed-in Microsoft account the mail page uses. "-" means the user signed out of mail. */
+const ACC_KEY = "havruta.mail.account";
+type App = Awaited<ReturnType<typeof msalApp>>;
+type Acc = ReturnType<App["getAllAccounts"]>[number];
+function pick(a: App): Acc | null {
+  const want = localStorage.getItem(ACC_KEY);
+  if (want === "-") return null;
+  const all = a.getAllAccounts();
+  return (want && all.find((x) => x.homeAccountId === want)) || (want ? null : all[0] ?? null);
+}
+const label = (x: { username?: string; name?: string }) => x.username || x.name || "Outlook";
+
 async function token(interactive: boolean): Promise<string> {
   const a = await msalApp().catch(() => { throw new MailNotConfigured(); });
-  const account = a.getAllAccounts()[0];
+  const account = pick(a);
   if (!account) throw new Error("NOT_SIGNED_IN");
   try { return (await a.acquireTokenSilent({ scopes: MAIL_SCOPES, account })).accessToken; }
   catch (e) {
@@ -42,21 +54,46 @@ const head = (m: GMsg): MsgHead => ({ id: m.id, subject: m.subject ?? "", from: 
 
 /** Signed-in mailbox address, or null. */
 export async function mailAccount(): Promise<string | null> {
-  if (isDemo()) return "student@demo.ac.il";
+  if (isDemo()) return demoMail.current();
   try {
     const a = await msalApp();
-    const acc = a.getAllAccounts()[0];
+    const acc = pick(a);
     if (!acc) return null;
     await token(false);
-    return acc.username || acc.name || "Outlook";
+    return label(acc);
   } catch { return null; }
 }
 
 export async function mailSignIn(): Promise<string> {
-  if (isDemo()) return "student@demo.ac.il";
+  if (isDemo()) return demoMail.signIn();
   const a = await msalApp().catch(() => { throw new MailNotConfigured(); });
   const res = await a.loginPopup({ scopes: MAIL_SCOPES, prompt: "select_account" });
-  return res.account.username || res.account.name || "Outlook";
+  localStorage.setItem(ACC_KEY, res.account.homeAccountId);
+  return label(res.account);
+}
+
+export interface MailAcc { id: string; label: string }
+
+/** Every Microsoft account signed in on this browser, for the account switcher. */
+export async function mailAccounts(): Promise<MailAcc[]> {
+  if (isDemo()) return demoMail.accounts();
+  try { return (await msalApp()).getAllAccounts().map((x) => ({ id: x.homeAccountId, label: label(x) })); } catch { return []; }
+}
+
+export async function mailUse(id: string): Promise<string | null> {
+  if (isDemo()) { demoMail.use(id); return demoMail.current(); }
+  localStorage.setItem(ACC_KEY, id);
+  return mailAccount();
+}
+
+/** Signs this browser out of the current mailbox only (the token is removed here; the Microsoft session elsewhere is untouched). */
+export async function mailSignOut(): Promise<void> {
+  if (isDemo()) { demoMail.signOut(); return; }
+  const a = await msalApp();
+  const acc = pick(a);
+  if (acc) await a.clearCache({ account: acc });
+  const rest = a.getAllAccounts().filter((x) => x.homeAccountId !== acc?.homeAccountId);
+  localStorage.setItem(ACC_KEY, rest[0]?.homeAccountId ?? "-");
 }
 
 const WELL = ["inbox", "sentitems", "drafts", "archive", "junkemail", "deleteditems"];

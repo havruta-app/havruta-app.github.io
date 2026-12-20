@@ -1,10 +1,11 @@
 /** Outlook mail inside Havruta: folders, list, reading, compose, reply, forward, flag, archive and delete. */
+import type { MailAcc } from "../mail/outlook";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, Button, Input, Textarea } from "../components/ui";
 import { toast } from "../components/fx";
 import {
-  folders as loadFolders, forward, mailAccount, mailAvailable, mailSignIn, message, messages, move, parseRecipients, reply, send, setFlag, setRead,
+  folders as loadFolders, forward, mailAccount, mailAccounts, mailAvailable, mailSignIn, mailSignOut, mailUse, message, messages, move, parseRecipients, reply, send, setFlag, setRead,
   MailNotConfigured, type Folder, type Msg, type MsgHead,
 } from "../mail/outlook";
 import { courseOf } from "../mail/match";
@@ -21,6 +22,14 @@ export function MailPage() {
   const { t, i18n } = useTranslation();
   const [state, setState] = useState<"loading" | "off" | "signedOut" | "ready">("loading");
   const [account, setAccount] = useState("");
+  const [accs, setAccs] = useState<MailAcc[]>([]);
+  const [gen, setGen] = useState(0);
+  useEffect(() => { if (state === "ready") void mailAccounts().then(setAccs); }, [state, account]);
+  /** After switching or signing out: drop what was loaded for the previous mailbox. */
+  const switched = (a: string | null) => {
+    setFs([]); setFolder(""); setList([]); setNext(undefined); setOpen(null); setErr("");
+    if (a) { setAccount(a); setGen((g) => g + 1); } else { setAccount(""); setState("signedOut"); }
+  };
   const [fs, setFs] = useState<Folder[]>([]);
   const [folder, setFolder] = useState("");
   const [list, setList] = useState<MsgHead[]>([]);
@@ -60,7 +69,7 @@ export function MailPage() {
   const refreshFolders = useCallback(async () => {
     try { const f = await loadFolders(); setFs(f); setFolder((cur) => cur || f.find((x) => x.well === "inbox")?.id || f[0]?.id || ""); } catch (e) { fail(e); }
   }, [fail]);
-  useEffect(() => { if (state === "ready") void refreshFolders(); }, [state, refreshFolders]);
+  useEffect(() => { if (state === "ready") void refreshFolders(); }, [state, refreshFolders, gen]);
 
   const loadList = useCallback(async (more = false) => {
     if (!folder) return;
@@ -126,7 +135,22 @@ export function MailPage() {
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="text-2xl font-bold text-slate-900">📧 {t("mail.title")}</h1>
-        <span className="text-sm text-slate-500">{account}</span>
+        <details className="relative">
+          <summary className="cursor-pointer list-none rounded-lg px-2 py-1 text-sm text-slate-600 hover:bg-slate-100" aria-label={t("mail.accountMenu")}>👤 {account} ▾</summary>
+          <div className="absolute start-0 z-20 mt-1 w-72 space-y-1 rounded-xl border border-slate-200 bg-white p-2 shadow-lg">
+            {accs.map((x) => (
+              <button key={x.id} type="button" className={`block w-full truncate rounded-lg px-2 py-1.5 text-start text-sm hover:bg-slate-100 ${x.label === account ? "font-semibold text-brand-700" : "text-slate-700"}`}
+                onClick={async (e) => { (e.currentTarget.closest("details") as HTMLDetailsElement).open = false; if (x.label !== account) switched(await mailUse(x.id)); }}>
+                {x.label === account ? "✓ " : ""}{x.label}
+              </button>
+            ))}
+            <hr className="border-slate-200" />
+            <button type="button" className="block w-full rounded-lg px-2 py-1.5 text-start text-sm text-slate-700 hover:bg-slate-100"
+              onClick={async (e) => { (e.currentTarget.closest("details") as HTMLDetailsElement).open = false; try { switched(await mailSignIn()); } catch (er) { fail(er); } }}>➕ {t("mail.addAccount")}</button>
+            <button type="button" className="block w-full rounded-lg px-2 py-1.5 text-start text-sm text-rose-700 hover:bg-rose-50"
+              onClick={async (e) => { (e.currentTarget.closest("details") as HTMLDetailsElement).open = false; if (!confirm(t("mail.signOutConfirm", { a: account }))) return; await mailSignOut(); switched(await mailAccount()); }}>🚪 {t("mail.signOut")}</button>
+          </div>
+        </details>
         <select value={course} onChange={(e) => setCourse(e.target.value)} aria-label={t("mail.byCourse")} className="ms-auto max-w-[14rem] rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm">
           <option value="">{t("mail.allMail")}</option>
           <option value="*">🎓 {t("mail.courseMail")}</option>
