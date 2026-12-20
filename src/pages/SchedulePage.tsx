@@ -10,8 +10,10 @@ import {
   type Lesson, type Option, type PlanCourse, type Prefs,
 } from "../schedule/model";
 import { coursesOf, semesterKey, semesters, SOURCE_URL, type Semester } from "../schedule/technion";
+import { bguCourse, bguIndex, bguSemesters, BGU_SOURCE_URL, type BguSemester } from "../schedule/bgu";
 
-type Source = "technion" | "manual";
+type Source = "technion" | "bgu" | "manual";
+const isBguSem = (s: string) => /^\d{4}-\d$/.test(s);
 interface Plan { source: Source; sem: string; codes: string[]; manual: PlanCourse[]; prefs: Prefs; locked: Record<string, string>; done?: string[] }
 const KEY = "schedule.plan";
 const EMPTY: Plan = { source: "manual", sem: "", codes: [], manual: [], prefs: DEFAULT_PREFS, locked: {}, done: [] };
@@ -27,6 +29,8 @@ export function SchedulePage() {
   const he = i18n.language.startsWith("he");
   const [plan, setPlan] = useState<Plan | null>(null);
   const [sems, setSems] = useState<Semester[]>([]);
+  const [bguSems, setBguSems] = useState<BguSemester[]>([]);
+  const [adding, setAdding] = useState("");
   const [catalog, setCatalog] = useState<PlanCourse[] | null>(null);
   const [loadErr, setLoadErr] = useState("");
   const [q, setQ] = useState("");
@@ -37,11 +41,11 @@ export function SchedulePage() {
   const [sharedOpen, setSharedOpen] = useState(!!shared);
   /** Courses already taken, from every Moodle account's course list (8-digit codes). */
   const taken = useLiveQuery(async () => new Set((await db.courses.toArray()).flatMap((c) => codeForms(courseCodeOf(c as { courseCode?: string; shortname?: string })).filter((f) => f.length === 8))), []);
-  const isTechnion = useLiveQuery(async () => (await db.accounts.toArray()).some((a) => a.institutionId === "il-technion"), []);
+  const home = useLiveQuery(async () => { const ids = (await db.accounts.toArray()).map((a) => a.institutionId); return ids.includes("il-technion") ? "technion" : ids.includes("il-bgu") ? "bgu" : "manual"; }, []);
 
   // Load the saved plan; first visit picks the Technion catalog when a Technion account is connected.
   useEffect(() => { void getKV<Plan | null>(KEY, null).then((p) => { if (p) setPlan({ ...EMPTY, ...p, prefs: { ...DEFAULT_PREFS, ...p.prefs } }); }); }, []);
-  useEffect(() => { if (plan === null && isTechnion !== undefined) void getKV<Plan | null>(KEY, null).then((p) => { if (!p) setPlan({ ...EMPTY, source: isTechnion ? "technion" : "manual" }); }); }, [isTechnion, plan]);
+  useEffect(() => { if (plan === null && home !== undefined) void getKV<Plan | null>(KEY, null).then((p) => { if (!p) setPlan({ ...EMPTY, source: home as Source }); }); }, [home, plan]);
   const update = (p: Partial<Plan>) => setPlan((cur) => { const n = { ...(cur ?? EMPTY), ...p }; void setKV(KEY, n); return n; });
 
   // Technion catalog
@@ -50,6 +54,17 @@ export function SchedulePage() {
     setLoadErr("");
     void semesters().then((s) => { setSems(s); if (!plan.sem && s[0]) update({ sem: semesterKey(s[0]) }); }).catch(() => setLoadErr(t("schedule.loadFailed")));
   }, [plan?.source]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Ben-Gurion catalog (search list; a course's groups load when it is added)
+  useEffect(() => {
+    if (plan?.source !== "bgu") return;
+    setLoadErr(""); setCatalog(null);
+    void bguSemesters().then((s) => { setBguSems(s); const first = s.find((x) => !x.id.endsWith("-3")) ?? s[0]; if (!isBguSem(plan.sem) && first) update({ sem: first.id, codes: [], locked: {} }); }).catch(() => setLoadErr(t("schedule.loadFailed")));
+  }, [plan?.source]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (plan?.source !== "bgu" || !isBguSem(plan.sem)) return;
+    setCatalog(null);
+    void bguIndex(plan.sem).then(setCatalog).catch(() => setLoadErr(t("schedule.loadFailed")));
+  }, [plan?.source, plan?.sem]); // eslint-disable-line react-hooks/exhaustive-deps
   const sem = sems.find((s) => semesterKey(s) === plan?.sem);
   useEffect(() => {
     if (plan?.source !== "technion" || !sem) return;
@@ -71,8 +86,9 @@ export function SchedulePage() {
     if (!catalog || q.trim().length < 2) return [];
     const n = norm(q), digits = q.replace(/\D/g, "");
     const forms = digits.length >= 5 ? codeForms(digits) : [];
-    return catalog.filter((c) => !plan?.codes.includes(c.code) && (forms.some((f) => c.code.includes(f)) || (digits.length >= 3 && c.code.includes(digits)) || norm(c.name).includes(n))).slice(0, 12);
-  }, [catalog, q, plan?.codes]);
+    const inBasket = new Set([...(plan?.codes ?? []), ...(plan?.manual ?? []).map((c) => c.code)]);
+    return catalog.filter((c) => !inBasket.has(c.code) && (forms.some((f) => c.code.includes(f)) || (digits.length >= 3 && c.code.includes(digits)) || norm(c.name).includes(n))).slice(0, 12);
+  }, [catalog, q, plan?.codes, plan?.manual]);
 
   if (!plan) return <div className="h-40 animate-pulse rounded-2xl bg-slate-100" />;
 
@@ -96,10 +112,22 @@ export function SchedulePage() {
     await navigator.clipboard.writeText(url).catch(() => {});
     toast(t("schedule.linkCopied"));
   };
-  const loadShared = () => {
+  const loadShared = async () => {
     if (!shared) return;
-    update({ source: "technion", sem: shared.sem, codes: Object.keys(shared.picks), locked: shared.picks });
+    if (isBguSem(shared.sem)) {
+      try {
+        const got = await Promise.all(Object.keys(shared.picks).map((id) => bguCourse(shared.sem, id)));
+        update({ source: "bgu", sem: shared.sem, codes: [], manual: [...plan.manual.filter((c) => c.manual), ...got], locked: shared.picks });
+      } catch { toast(t("schedule.loadFailed")); return; }
+    } else update({ source: "technion", sem: shared.sem, codes: Object.keys(shared.picks), locked: shared.picks });
     setSharedOpen(false); history.replaceState(null, "", "#/schedule");
+  };
+  /** Ben-Gurion: fetch the course's groups, then keep it with the plan (works offline afterwards). */
+  const addBgu = async (c: PlanCourse) => {
+    setAdding(c.code); setQ("");
+    try { const full = await bguCourse(plan.sem, c.code); setPlan((cur) => { const n = { ...(cur ?? EMPTY), manual: [...(cur?.manual ?? []), full] }; void setKV(KEY, n); return n; }); }
+    catch { toast(t("schedule.loadFailed")); }
+    finally { setAdding(""); }
   };
   const remove = (code: string) => {
     const locked = { ...plan.locked }; delete locked[code];
@@ -130,6 +158,7 @@ export function SchedulePage() {
         <h1 className="text-2xl font-bold text-slate-900">🗓️ {t("schedule.title")}</h1>
         <Select value={plan.source} onChange={(e) => update({ source: e.target.value as Source })} aria-label={t("schedule.source")} className="ms-auto !w-auto">
           <option value="technion">{t("schedule.srcTechnion")}</option>
+          <option value="bgu">{t("schedule.srcBgu")}</option>
           <option value="manual">{t("schedule.srcManual")}</option>
         </Select>
         {plan.source === "technion" && sems.length > 0 && (
@@ -137,13 +166,18 @@ export function SchedulePage() {
             {sems.map((s) => <option key={semesterKey(s)} value={semesterKey(s)}>{semLabel(s)}</option>)}
           </Select>
         )}
+        {plan.source === "bgu" && bguSems.length > 0 && (
+          <Select value={plan.sem} onChange={(e) => update({ sem: e.target.value, locked: {}, manual: plan.manual.filter((c) => c.manual) })} aria-label={t("schedule.semester")} className="!w-auto">
+            {bguSems.map((s) => <option key={s.id} value={s.id}>{s.label.replace("קייץ", "קיץ")}</option>)}
+          </Select>
+        )}
       </div>
-      <p className="text-sm text-slate-600">{t(plan.source === "technion" ? "schedule.introTechnion" : "schedule.introManual")}</p>
+      <p className="text-sm text-slate-600">{t(plan.source === "manual" ? "schedule.introManual" : "schedule.introTechnion")}</p>
       {loadErr && <Alert tone="error">{loadErr}</Alert>}
       {sharedOpen && shared && (
         <Alert tone="info">
           <span className="flex flex-wrap items-center gap-2">🔗 {t("schedule.sharedIntro", { n: Object.keys(shared.picks).length })}
-            <Button onClick={loadShared}>{t("schedule.sharedLoad")}</Button>
+            <Button onClick={() => void loadShared()}>{t("schedule.sharedLoad")}</Button>
             <Button variant="subtle" onClick={() => { setSharedOpen(false); history.replaceState(null, "", "#/schedule"); }}>{t("common.cancel")}</Button>
           </span>
         </Alert>
@@ -154,14 +188,14 @@ export function SchedulePage() {
         <div className="space-y-4">
           <Card>
             <h2 className="mb-2 font-semibold">📚 {t("schedule.courses")} {points > 0 && <span className="text-sm font-normal text-slate-500">· {t("schedule.points", { n: points })}</span>}</h2>
-            {plan.source === "technion" && (
+            {plan.source !== "manual" && (
               <div className="mb-3">
                 <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={catalog ? t("schedule.searchPh") : t("schedule.loading")} disabled={!catalog} aria-label={t("schedule.search")} />
                 {hits.length > 0 && (
                   <ul className="mt-1 max-h-64 overflow-y-auto rounded-lg border border-slate-200">
                     {hits.map((c) => (
                       <li key={c.code}>
-                        <button type="button" className="flex w-full items-center gap-2 px-3 py-2 text-start text-sm hover:bg-slate-50" onClick={() => { update({ codes: [...plan.codes, c.code] }); setQ(""); }}>
+                        <button type="button" className="flex w-full items-center gap-2 px-3 py-2 text-start text-sm hover:bg-slate-50" disabled={!!adding} onClick={() => { if (plan.source === "bgu") void addBgu(c); else { update({ codes: [...plan.codes, c.code] }); setQ(""); } }}>
                           <span className="font-mono text-xs text-slate-500" dir="ltr">{c.code}</span>
                           <span className="flex-1 truncate">{c.name}</span>
                           <span className="text-xs text-slate-500">{c.points ?? ""}</span>
@@ -173,6 +207,7 @@ export function SchedulePage() {
                 )}
               </div>
             )}
+            {adding && <p className="mb-2 animate-pulse text-xs text-slate-500">{t("schedule.loading")}</p>}
             {basket.length === 0 ? <p className="text-sm text-slate-500">{t("schedule.emptyBasket")}</p> : (
               <ul className="space-y-2">
                 {basket.map((c) => (
@@ -218,7 +253,7 @@ export function SchedulePage() {
               </ul>
             )}
             <Button variant="subtle" className="mt-3 w-full" onClick={() => setEditing({ code: `m${Date.now().toString(36)}`, name: "", manual: true, groups: [{ id: "1", lessons: [{ type: t("schedule.types.lecture"), day: 0, start: 600, end: 720 }] }] })}>
-              ＋ {t(plan.source === "technion" ? "schedule.addOther" : "schedule.addCourse")}
+              ＋ {t(plan.source === "manual" ? "schedule.addCourse" : "schedule.addOther")}
             </Button>
           </Card>
 
@@ -281,7 +316,7 @@ export function SchedulePage() {
                       ? <Button variant="subtle" onClick={() => update({ locked: {} })}>🔓 {t("schedule.unlockAll")}</Button>
                       : <Button variant="subtle" onClick={() => update({ locked: { ...opt.picks } })}>🔒 {t("schedule.lockAll")}</Button>}
                     <Button variant="subtle" onClick={() => void copyGroups()}>📋 {t("schedule.copyGroups")}</Button>
-                    {plan.source === "technion" && plan.sem && <Button variant="subtle" onClick={() => void share()}>🔗 {t("schedule.share")}</Button>}
+                    {plan.source !== "manual" && plan.sem && <Button variant="subtle" onClick={() => void share()}>🔗 {t("schedule.share")}</Button>}
                     <Button variant="subtle" onClick={exportIcs}>📅 {t("schedule.exportIcs")}</Button>
                   </div>
                 </div>
@@ -340,6 +375,11 @@ export function SchedulePage() {
                 })}
               </div>
             </Card>
+          )}
+          {plan.source === "bgu" && (
+            <p className="text-xs text-slate-500">
+              {t("schedule.creditBgu")} <a href={BGU_SOURCE_URL} target="_blank" rel="noopener noreferrer" className="text-brand-700 hover:underline">bgu-schedule</a>. {t("schedule.verify")}
+            </p>
           )}
           {plan.source === "technion" && (
             <p className="text-xs text-slate-500">

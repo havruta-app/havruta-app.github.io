@@ -71,3 +71,25 @@ describe("timetable extras", () => {
     expect(decodePlan("garbage!!")).toBeNull();
   });
 });
+
+import { normalizeBgu } from "../src/schedule/bgu";
+describe("BGU courses", () => {
+  it("one group of each type, and a tutorial of the chosen lecture", () => {
+    const c = normalizeBgu({ id: "371-1-1663", name: "x", credits: 4, groups: [
+      { n: 1, type: "שעור", meetings: [{ day: 2, start: "13:00", end: "16:00" }], subs: [
+        { n: 11, type: "תרגיל", meetings: [{ day: 3, start: "10:00", end: "12:00" }] },
+        { n: 12, type: "תרגיל", meetings: [{ day: 4, start: "10:00", end: "12:00" }] }] },
+      { n: 2, type: "שעור", meetings: [{ day: 5, start: "08:00", end: "11:00" }], subs: [{ n: 21, type: "תרגיל", meetings: [{ day: 1, start: "16:00", end: "18:00" }] }] },
+      { n: 31, type: "מעבדה", meetings: [{ day: 1, start: "08:00", end: "10:00" }] },
+    ] });
+    expect(c.groups.map((g) => g.id)).toEqual(["1+31+11", "1+31+12", "2+31+21"]);
+    expect(c.groups[0].lessons.find((l) => l.type === "שעור")?.day).toBe(1); // BGU day 2 = Monday
+  });
+});
+
+describe("BGU share links", () => {
+  it("round-trips a Ben-Gurion plan", () => {
+    const p = { sem: "2027-2", picks: { "371-1-1663": "1+31", "201-1-9711": "2" } };
+    expect(decodePlan(encodePlan(p))).toEqual(p);
+  });
+});
