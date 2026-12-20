@@ -1,6 +1,8 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { CoursePrefsCard, HiddenCourses } from "../components/CourseNameEdit";
 import { StuckHelp } from "../components/StuckHelp";
+import { toast } from "../components/fx";
+import { HIDE_KEY, SHOW_EVENT, showFeedbackBubble } from "../components/FeedbackBubble";
 import { startTour } from "../tour/steps";
 import { LocalBackupCard } from "../components/LocalBackup";
 import { OutboxCard } from "../components/OutboxCard";
@@ -103,6 +105,7 @@ export function SettingsPage() {
         <p className="mt-2 text-xs text-slate-400" dir="ltr">{t("settings.version")}: {__APP_VERSION__}</p>
         <button type="button" onClick={() => { location.hash = "#/"; setTimeout(startTour, 300); }} className="mt-2 text-sm font-medium text-brand-700 underline-offset-2 hover:underline">🧭 {t("tour.replay")}</button>
         <StuckHelp className="mt-2" />
+        <ShowHelpButton />
       </Card>
     </div>
   );
@@ -265,4 +268,12 @@ function DataSettings() {
       {msg && <Alert tone="info">{msg}</Alert>}
     </Card>
   );
+}
+
+function ShowHelpButton() {
+  const { t } = useTranslation();
+  const [hidden, setHidden] = useState(() => localStorage.getItem(HIDE_KEY) === "1");
+  useEffect(() => { const on = () => setHidden(false); addEventListener(SHOW_EVENT, on); return () => removeEventListener(SHOW_EVENT, on); }, []);
+  if (!hidden) return null;
+  return <button type="button" onClick={() => { showFeedbackBubble(); toast(t("feedback.shown")); }} className="mt-2 block w-full text-sm font-medium text-brand-700 underline-offset-2 hover:underline">💬 {t("feedback.show")}</button>;
 }

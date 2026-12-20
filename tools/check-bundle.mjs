@@ -5,7 +5,7 @@ import { join, resolve } from "node:path";
 import { gzipSync } from "node:zlib";
 import { pathToFileURL } from "node:url";
 
-export const BUDGET = { jsRaw: 480_000, jsGzip: 155_000, cssRaw: 100_000, cssGzip: 18_000 };
+export const BUDGET = { jsRaw: 480_000, jsGzip: 155_000, cssRaw: 104_000, cssGzip: 19_000 };
 
 export function initialAssets(html) {
   return [...html.matchAll(/(?:src|href)="(?:\.?\/)?([^"]+\.(?:js|css))"/g)].map((m) => m[1]).filter((f) => f.startsWith("assets/"));

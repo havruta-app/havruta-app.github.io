@@ -2441,7 +2441,11 @@
     "open": "Feedback, an idea or a problem",
     "hide": "Hide this button (the links stay in Settings)",
     "title": "Got feedback, an idea, or hit a snag?",
-    "body": "Quickest: a message on Instagram. If something broke, include the technical details: they contain no passwords, codes or grades."
+    "body": "Quickest: a message on Instagram. If something broke, include the technical details: they contain no passwords, codes or grades.",
+    "hidden": "Help button hidden. You can bring it back in Settings.",
+    "undo": "Undo",
+    "show": "Bring back the help button",
+    "shown": "The help button is back"
   },
   "forums": {
     "tab": "Announcements & forums",
