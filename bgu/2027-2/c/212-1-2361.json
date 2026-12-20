@@ -1,0 +1,215 @@
+{
+ "id": "212-1-2361",
+ "name": "חדו\"א 1 למדעי המחשב והנדסת תוכנה",
+ "credits": 5,
+ "hours": 6,
+ "groups": [
+  {
+   "n": 1,
+   "type": "שעור",
+   "lecturer": "ד\"ר ס. גבריאליאן",
+   "meetings": [
+    {
+     "day": 2,
+     "start": "14:00",
+     "end": "16:00",
+     "place": "",
+     "mode": "היברידי החל משבוע 1 כל שבוע",
+     "hybrid": true
+    },
+    {
+     "day": 4,
+     "start": "10:00",
+     "end": "12:00",
+     "place": "",
+     "mode": "היברידי החל משבוע 1 כל שבוע",
+     "hybrid": true
+    }
+   ],
+   "subs": [
+    {
+     "n": 11,
+     "type": "תרגיל",
+     "lecturer": null,
+     "meetings": []
+    },
+    {
+     "n": 12,
+     "type": "תרגיל",
+     "lecturer": null,
+     "meetings": []
+    },
+    {
+     "n": 13,
+     "type": "תרגיל",
+     "lecturer": null,
+     "meetings": []
+    }
+   ],
+   "pop": [
+    {
+     "dept": "מדעי המחשב",
+     "degree": "תואר ראשון",
+     "year": 1
+    },
+    {
+     "dept": "מדעי המחשב",
+     "degree": "תואר ראשון"
+    },
+    {
+     "dept": "הנדסת תכנה",
+     "degree": "תואר ראשון",
+     "year": 1
+    },
+    {
+     "dept": "הנדסת תכנה",
+     "degree": "תואר ראשון"
+    }
+   ]
+  },
+  {
+   "n": 2,
+   "type": "שעור",
+   "lecturer": "ד\"ר צ. שם-טוב",
+   "meetings": [
+    {
+     "day": 2,
+     "start": "12:00",
+     "end": "14:00",
+     "place": "",
+     "mode": "היברידי החל משבוע 1 כל שבוע",
+     "hybrid": true
+    },
+    {
+     "day": 4,
+     "start": "12:00",
+     "end": "14:00",
+     "place": "",
+     "mode": "היברידי החל משבוע 1 כל שבוע",
+     "hybrid": true
+    }
+   ],
+   "subs": [
+    {
+     "n": 21,
+     "type": "תרגיל",
+     "lecturer": null,
+     "meetings": []
+    },
+    {
+     "n": 22,
+     "type": "תרגיל",
+     "lecturer": null,
+     "meetings": []
+    },
+    {
+     "n": 23,
+     "type": "תרגיל",
+     "lecturer": null,
+     "meetings": []
+    }
+   ],
+   "pop": [
+    {
+     "dept": "מדעי המחשב",
+     "degree": "תואר ראשון",
+     "year": 1
+    },
+    {
+     "dept": "מדעי המחשב",
+     "degree": "תואר ראשון"
+    },
+    {
+     "dept": "מדעי המחשב",
+     "degree": "תואר ראשון",
+     "year": 1
+    },
+    {
+     "dept": "מדעי המחשב",
+     "degree": "תואר ראשון"
+    },
+    {
+     "dept": "הנדסת תכנה",
+     "degree": "תואר ראשון",
+     "year": 1
+    },
+    {
+     "dept": "הנדסת תכנה",
+     "degree": "תואר ראשון"
+    },
+    {
+     "dept": "הנדסת תכנה",
+     "degree": "תואר ראשון",
+     "year": 1
+    },
+    {
+     "dept": "הנדסת תכנה",
+     "degree": "תואר ראשון"
+    }
+   ]
+  },
+  {
+   "n": 3,
+   "type": "שעור",
+   "lecturer": null,
+   "meetings": [
+    {
+     "day": 2,
+     "start": "12:00",
+     "end": "14:00",
+     "place": "",
+     "mode": "היברידי החל משבוע 1 כל שבוע",
+     "hybrid": true
+    },
+    {
+     "day": 4,
+     "start": "10:00",
+     "end": "12:00",
+     "place": "",
+     "mode": "היברידי החל משבוע 1 כל שבוע",
+     "hybrid": true
+    }
+   ],
+   "subs": [
+    {
+     "n": 31,
+     "type": "תרגיל",
+     "lecturer": null,
+     "meetings": []
+    },
+    {
+     "n": 32,
+     "type": "תרגיל",
+     "lecturer": null,
+     "meetings": []
+    },
+    {
+     "n": 33,
+     "type": "תרגיל",
+     "lecturer": null,
+     "meetings": []
+    }
+   ],
+   "pop": [
+    {
+     "dept": "מדעי המחשב",
+     "degree": "תואר ראשון",
+     "year": 1
+    },
+    {
+     "dept": "מדעי המחשב",
+     "degree": "תואר ראשון"
+    },
+    {
+     "dept": "הנדסת תכנה",
+     "degree": "תואר ראשון",
+     "year": 1
+    },
+    {
+     "dept": "הנדסת תכנה",
+     "degree": "תואר ראשון"
+    }
+   ]
+  }
+ ]
+}
