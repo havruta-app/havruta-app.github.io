@@ -123,6 +123,16 @@ Moodle deliberately gives tokens only to its official app: `launch.php` redirect
 
 ---
 
+## License
+
+Havruta is free software under the [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-only).
+Anyone may use, study and change it. Whoever runs a changed copy for others, including as a website, must publish their full source code under the same license.
+The name "Havruta / חברותא" and its logo are not covered by the license: a copy must use a different name.
+
+Included third-party code keeps its own license:
+- `tools/technion/`: GPL-3.0, from technion-sap-info-fetcher.
+- `tools/tau/`: MIT, from tau-tools (Arazim Project).
+
 ## עברית
 
 **חברותא** היא פלטפורמת למידה חברתית שבנויה סביב הקורסים ורצה כולה בדפדפן. היא מתחברת ל-Moodle, לענן שהמשתמש בוחר (Google Drive, OneDrive, Dropbox או תיקייה במחשב) ולמפתח AI אישי, ואין לה שרת.
@@ -155,3 +165,8 @@ Moodle deliberately gives tokens only to its official app: `launch.php` redirect
 - `VITE_CF_ANALYTICS_TOKEN` (לא חובה): ספירת ביקורים עם Cloudflare Web Analytics, בלי עוגיות.
 
 כל הפעולות הידניות שנשארו מרוכזות ב-[`docs/MANUAL_LAUNCH_CHECKLIST.md`](docs/MANUAL_LAUNCH_CHECKLIST.md), מודל האבטחה ב-[`docs/security-model.md`](docs/security-model.md), והארכיטקטורה ב-[`docs/architecture.md`](docs/architecture.md). תנאי השימוש ומדיניות הפרטיות נמצאים באתר עצמו (`terms.html`, `privacy.html`).
+
+### רישיון
+
+חברותא היא תוכנה חופשית תחת רישיון [GNU AGPL v3.0](LICENSE). מותר להשתמש בה, ללמוד ממנה ולשנות אותה. מי שמפעיל גרסה משונה עבור אחרים, גם כאתר, חייב לפרסם את כל קוד המקור שלו תחת אותו רישיון.
+השם "חברותא" והלוגו אינם חלק מהרישיון: גרסה אחרת חייבת להשתמש בשם אחר.
