@@ -9,7 +9,7 @@ import { OutboxCard } from "../components/OutboxCard";
 import { StorageCard } from "../components/StorageCard";
 import { ModerationStatus } from "../components/ModerationUI";
 import { ownerEnabled } from "../config/owner";
-import { Suspense, lazy, useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useState, type ReactNode } from "react";
 const NotesAppsCard = lazy(() => import("../components/NotesApps").then((m) => ({ default: m.NotesAppsCard })));
 import { useTranslation } from "react-i18next";
 import { LANGUAGES, setLanguage } from "../i18n";
@@ -29,10 +29,41 @@ import { LookSettings } from "../components/LookSettings";
 import { DEFAULT_RELAYS, relays } from "../social/nostr";
 import { Alert, Button, Card, Field, Input, Select, Textarea, errMsg } from "../components/ui";
 
-const SECTIONS = [
-  { id: "profile", icon: "👤" }, { id: "reminders", icon: "🔔" }, { id: "cloud", icon: "☁️" }, { id: "notesapps", icon: "📥" }, { id: "ai", icon: "✨" },
-  { id: "checks", icon: "🩺" }, { id: "advanced", icon: "🛠️" }, { id: "outbox", icon: "📤" }, { id: "storage", icon: "🗄️" }, { id: "data", icon: "💾" },
+/** Settings groups: each opens and closes on its own; `ids` are the anchors other screens jump to. */
+const GROUPS = [
+  { id: "profile", icon: "👤", tint: "bg-brand-50", ids: ["set-profile"] },
+  { id: "courses", icon: "📚", tint: "bg-amber-50", ids: ["set-courses"] },
+  { id: "devices", icon: "📱", tint: "bg-emerald-50", ids: ["set-pair", "set-cloud", "set-localbackup", "set-recovery", "set-storage"] },
+  { id: "reminders", icon: "🔔", tint: "bg-amber-50", ids: ["set-reminders"] },
+  { id: "ai", icon: "✨", tint: "bg-brand-50", ids: ["set-ai"] },
+  { id: "notesapps", icon: "📥", tint: "bg-emerald-50", ids: ["set-notesapps"] },
+  { id: "checks", icon: "🩺", tint: "bg-slate-100", ids: ["set-checks", "set-outbox"] },
+  { id: "advanced", icon: "🛠️", tint: "bg-slate-100", ids: ["set-advanced"] },
+  { id: "data", icon: "💾", tint: "bg-slate-100", ids: ["set-data"] },
 ] as const;
+type GroupId = (typeof GROUPS)[number]["id"];
+const OPEN_KEY = "havruta.settings.open";
+
+function SettingsGroup({ id, open, onToggle, children }: { id: GroupId; open: boolean; onToggle: () => void; children: ReactNode }) {
+  const { t } = useTranslation();
+  const g = GROUPS.find((x) => x.id === id)!;
+  return (
+    <section id={`grp-${id}`} className="scroll-mt-28" aria-labelledby={`grp-${id}-h`}>
+      <h2 id={`grp-${id}-h`} className="m-0">
+        <button type="button" onClick={onToggle} aria-expanded={open} aria-controls={`grp-${id}-body`}
+          className={`flex w-full items-center gap-3 rounded-2xl bg-white p-3.5 text-start shadow-sm ring-1 transition hover:ring-brand-600 ${open ? "ring-brand-600" : "ring-slate-200"}`}>
+          <span aria-hidden className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-xl ${g.tint}`}>{g.icon}</span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-semibold text-slate-900">{t(`settings.groups.${id}.title`)}</span>
+            <span className="block truncate text-xs font-normal text-slate-500">{t(`settings.groups.${id}.desc`)}</span>
+          </span>
+          <span aria-hidden className={`text-slate-400 transition-transform ${open ? "rotate-180" : ""}`}>⌄</span>
+        </button>
+      </h2>
+      {open && <div id={`grp-${id}-body`} className="space-y-4 pt-3">{children}</div>}
+    </section>
+  );
+}
 
 function CourseSettings() {
   const courses = useLiveQuery(() => db.courses.toArray(), []) ?? [];
@@ -41,63 +72,86 @@ function CourseSettings() {
 
 export function SettingsPage() {
   const { t, i18n } = useTranslation();
+  const [openIds, setOpenIds] = useState<GroupId[]>(() => { try { return JSON.parse(localStorage.getItem(OPEN_KEY) ?? "[]"); } catch { return []; } });
+  const store = (ids: GroupId[]) => { setOpenIds(ids); localStorage.setItem(OPEN_KEY, JSON.stringify(ids)); };
+  const isOpen = (id: GroupId) => openIds.includes(id);
+  const toggle = (id: GroupId) => store(isOpen(id) ? openIds.filter((x) => x !== id) : [...openIds, id]);
+  const setAll = (open: boolean) => store(open ? GROUPS.map((g) => g.id) : []);
+  // Other screens ask for a card ("set-cloud"): open its group and scroll to it.
   useEffect(() => {
-    const id = sessionStorage.getItem("havruta.scrollTo");
-    if (!id) return;
-    sessionStorage.removeItem("havruta.scrollTo");
-    setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" }), 250);
+    const jump = () => {
+      const id = sessionStorage.getItem("havruta.scrollTo");
+      if (!id) return;
+      sessionStorage.removeItem("havruta.scrollTo");
+      const g = GROUPS.find((x) => (x.ids as readonly string[]).includes(id));
+      if (g) setOpenIds((cur) => { const next = cur.includes(g.id) ? cur : [...cur, g.id]; localStorage.setItem(OPEN_KEY, JSON.stringify(next)); return next; });
+      setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" }), 250);
+    };
+    jump();
+    addEventListener("havruta:settings-jump", jump);
+    return () => removeEventListener("havruta:settings-jump", jump);
   }, []);
   return (
     <div className="mx-auto max-w-2xl space-y-4">
       <h1 className="text-2xl font-extrabold text-brand-800">⚙️ {t("settings.title")}</h1>
-      <nav aria-label={t("settings.jump")} className="sticky top-14 z-10 -mx-4 flex gap-1.5 overflow-x-auto bg-slate-50/90 px-4 py-2 backdrop-blur [scrollbar-width:none] sm:mx-0 sm:rounded-full sm:px-2">
-        {SECTIONS.map((x) => (
-          <a key={x.id} href={`#/settings`} onClick={(e) => { e.preventDefault(); document.getElementById(`set-${x.id}`)?.scrollIntoView({ behavior: "smooth", block: "start" }); }}
-            className="inline-flex min-h-9 items-center whitespace-nowrap rounded-full bg-white px-3 py-1 text-xs font-medium text-slate-700 shadow-sm ring-1 ring-slate-200 transition hover:text-brand-700 hover:ring-brand-600">
-            <span aria-hidden>{x.icon}</span> {t(`settings.sections.${x.id}`)}
-          </a>
-        ))}
-      </nav>
-      <div id="set-profile" className="scroll-mt-28">
-        <Card className="space-y-3">
-          <h2 className="font-semibold">👤 {t("settings.sections.profile")}</h2>
-          <KVInput k="settings.displayName" label={t("settings.displayName")} />
-          <Field label={t("settings.language")}>
-            <Select value={i18n.language} onChange={(e) => void setLanguage(e.target.value)}>
-              {LANGUAGES.map((l) => <option key={l.code} value={l.code}>{l.label}</option>)}
-            </Select>
-          </Field>
-          <LookSettings />
-        </Card>
+      <div className="flex items-center gap-3 text-sm">
+        <span className="text-slate-500">{t("settings.groupsHint")}</span>
+        <button type="button" className="ms-auto font-medium text-brand-700 hover:underline" onClick={() => setAll(openIds.length < GROUPS.length)}>
+          {openIds.length < GROUPS.length ? t("settings.openAll") : t("settings.closeAll")}
+        </button>
       </div>
-      <div id="set-courses" className="scroll-mt-28"><CourseSettings /></div>
-      <div id="set-pair" className="scroll-mt-28"><PairPhoneCard /></div>
-      <div id="set-recovery" className="scroll-mt-28"><RecoveryKeyCard /></div>
-      <div id="set-reminders" className="scroll-mt-28 space-y-4"><LiveCalendar /><ReminderSettings /></div>
-      <div id="set-cloud" className="scroll-mt-28"><CloudSettings /></div>
-      <div id="set-localbackup" className="scroll-mt-28"><LocalBackupCard /></div>
-      <div id="set-notesapps" className="scroll-mt-28"><Suspense fallback={null}><NotesAppsCard /></Suspense></div>
-      <div id="set-ai" className="scroll-mt-28"><AiSettings /></div>
-      <div id="set-checks" className="scroll-mt-28 space-y-4"><MoodleCheck /><NetworkCheck /><DebugLogCard /></div>
-      <div id="set-advanced" className="scroll-mt-28">
-        <details className="group rounded-2xl border border-slate-200/80 bg-white shadow-sm">
-          <summary className="flex cursor-pointer list-none items-center gap-2 p-5 font-semibold [&::-webkit-details-marker]:hidden">
-            🛠️ {t("settings.network")} <span className="text-xs font-normal text-slate-500">({t("settings.advancedHint")})</span>
-            <span aria-hidden className="ms-auto text-slate-400 transition group-open:rotate-180">⌄</span>
-          </summary>
-          <div className="space-y-3 border-t border-slate-100 p-5">
+      <SettingsGroup id="profile" open={isOpen("profile")} onToggle={() => toggle("profile")}>
+        <Card className="space-y-3" >
+          <div id="set-profile" className="scroll-mt-28 space-y-3">
+            <KVInput k="settings.displayName" label={t("settings.displayName")} />
+            <Field label={t("settings.language")}>
+              <Select value={i18n.language} onChange={(e) => void setLanguage(e.target.value)}>
+                {LANGUAGES.map((l) => <option key={l.code} value={l.code}>{l.label}</option>)}
+              </Select>
+            </Field>
+            <LookSettings />
+          </div>
+        </Card>
+      </SettingsGroup>
+      <SettingsGroup id="courses" open={isOpen("courses")} onToggle={() => toggle("courses")}>
+        <div id="set-courses" className="scroll-mt-28"><CourseSettings /></div>
+      </SettingsGroup>
+      <SettingsGroup id="devices" open={isOpen("devices")} onToggle={() => toggle("devices")}>
+        <div id="set-pair" className="scroll-mt-28"><PairPhoneCard /></div>
+        <div id="set-cloud" className="scroll-mt-28"><CloudSettings /></div>
+        <div id="set-localbackup" className="scroll-mt-28"><LocalBackupCard /></div>
+        <div id="set-recovery" className="scroll-mt-28"><RecoveryKeyCard /></div>
+        <div id="set-storage" className="scroll-mt-28"><StorageCard /></div>
+      </SettingsGroup>
+      <SettingsGroup id="reminders" open={isOpen("reminders")} onToggle={() => toggle("reminders")}>
+        <div id="set-reminders" className="scroll-mt-28 space-y-4"><LiveCalendar /><ReminderSettings /></div>
+      </SettingsGroup>
+      <SettingsGroup id="ai" open={isOpen("ai")} onToggle={() => toggle("ai")}>
+        <div id="set-ai" className="scroll-mt-28"><AiSettings /></div>
+      </SettingsGroup>
+      <SettingsGroup id="notesapps" open={isOpen("notesapps")} onToggle={() => toggle("notesapps")}>
+        <div id="set-notesapps" className="scroll-mt-28"><Suspense fallback={null}><NotesAppsCard /></Suspense></div>
+      </SettingsGroup>
+      <SettingsGroup id="checks" open={isOpen("checks")} onToggle={() => toggle("checks")}>
+        <div id="set-checks" className="scroll-mt-28 space-y-4"><MoodleCheck /><NetworkCheck /><DebugLogCard /></div>
+        <div id="set-outbox" className="scroll-mt-28"><OutboxCard /></div>
+      </SettingsGroup>
+      <SettingsGroup id="advanced" open={isOpen("advanced")} onToggle={() => toggle("advanced")}>
+        <div id="set-advanced" className="scroll-mt-28">
+          <Card className="space-y-3">
+            <p className="text-xs text-slate-500">{t("settings.advancedHint")}</p>
             <RelaysInput />
             <ProxyInput />
             <TurnInput />
             <KVInput k="settings.adManifestUrl" label={t("settings.ads")} ltr hint="./ads/manifest.json" />
             <ModerationStatus />
             {ownerEnabled() && <a href="#/admin" className="block text-end text-[11px] text-slate-300 hover:text-slate-500">admin</a>}
-          </div>
-        </details>
-      </div>
-      <div id="set-outbox" className="scroll-mt-28"><OutboxCard /></div>
-      <div id="set-storage" className="scroll-mt-28"><StorageCard /></div>
-      <div id="set-data" className="scroll-mt-28"><DataSettings /></div>
+          </Card>
+        </div>
+      </SettingsGroup>
+      <SettingsGroup id="data" open={isOpen("data")} onToggle={() => toggle("data")}>
+        <div id="set-data" className="scroll-mt-28"><DataSettings /></div>
+      </SettingsGroup>
       <Card className="text-center">
         <AnimatedLogo size={40} className="mx-auto mb-2" />
         <h2 className="font-semibold">{t("settings.about")}</h2>

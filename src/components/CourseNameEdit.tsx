@@ -89,7 +89,7 @@ export function CoursePrefsCard({ courses }: { courses: Course[] }) {
   const { t } = useTranslation();
   const prefs = useCoursePrefs();
   const [editing, setEditing] = useState<Course | null>(null);
-  const [open, setOpen] = useState(() => localStorage.getItem("havruta.cprefs.open") === "1");
+  const [open, setOpen] = useState(() => localStorage.getItem("havruta.cprefs.open") !== "0");
   if (!courses.length) return null;
   return (
     <Card className="space-y-3">

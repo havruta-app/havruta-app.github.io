@@ -395,7 +395,48 @@
     },
     "proxyHttps": "The address must start with https://. Any other address is ignored.",
     "proxyWarn": "A proxy sees every request that passes through it, including your Moodle token. Use only a personal proxy of your own, never someone else’s.",
-    "proxyTemplate": "Ready Cloudflare Worker template"
+    "proxyTemplate": "Ready Cloudflare Worker template",
+    "groups": {
+      "profile": {
+        "title": "Profile and look",
+        "desc": "Display name, language, theme and layout"
+      },
+      "courses": {
+        "title": "Courses",
+        "desc": "Short names and hidden courses"
+      },
+      "devices": {
+        "title": "Devices, cloud and backup",
+        "desc": "Phone pairing, Google Drive, OneDrive, Dropbox, recovery key and storage"
+      },
+      "reminders": {
+        "title": "Reminders and calendar",
+        "desc": "Deadline alerts and a live calendar on your phone"
+      },
+      "ai": {
+        "title": "AI",
+        "desc": "Your own key, provider and monthly budget"
+      },
+      "notesapps": {
+        "title": "Notes apps",
+        "desc": "Notion, OneNote, Goodnotes and a notes folder"
+      },
+      "checks": {
+        "title": "Checks and problems",
+        "desc": "Moodle and network checks, debug log and pending sends"
+      },
+      "advanced": {
+        "title": "Advanced",
+        "desc": "Feed relays, proxy, TURN for study rooms"
+      },
+      "data": {
+        "title": "Data",
+        "desc": "Export, import and delete"
+      }
+    },
+    "groupsHint": "Click a topic to open it.",
+    "openAll": "Open all",
+    "closeAll": "Close all"
   },
   "ads": {
     "sponsored": "Sponsored",

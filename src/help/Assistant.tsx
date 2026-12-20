@@ -17,7 +17,7 @@ const POPULAR = ["connect", "phone", "exams", "hide-course", "ics", "backup", "p
 
 /** Open a screen and briefly light up the control the article talks about. */
 export function goTo(a: KbArticle) {
-  if (a.target?.startsWith("set-")) sessionStorage.setItem("havruta.scrollTo", a.target);
+  if (a.target?.startsWith("set-")) { sessionStorage.setItem("havruta.scrollTo", a.target); setTimeout(() => dispatchEvent(new Event("havruta:settings-jump")), 50); }
   if (a.route && location.hash !== a.route) location.hash = a.route;
   if (!a.target || a.target.startsWith("set-")) return;
   let n = 0;
