@@ -13,7 +13,14 @@ export class ErrorBoundary extends Component<{ children: ReactNode; resetKey?: s
 
   static getDerivedStateFromError(error: Error): Partial<State> { return { error }; }
 
-  componentDidCatch(error: Error, info: ErrorInfo) { console.error("page crashed", error, info.componentStack?.slice(0, 500)); }
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    console.error("page crashed", error, info.componentStack?.slice(0, 500));
+    // A page file from before an update is gone: load the new version once instead of showing this screen.
+    if (/dynamically imported module|Importing a module script failed|error loading dynamically imported/i.test(String(error?.message))) {
+      const last = +(sessionStorage.getItem("havruta.reloadedForChunk") ?? 0);
+      if (Date.now() - last > 60_000) { sessionStorage.setItem("havruta.reloadedForChunk", String(Date.now())); location.reload(); }
+    }
+  }
 
   componentDidUpdate(prev: { resetKey?: string }) {
     if (this.state.error && prev.resetKey !== this.props.resetKey) this.setState({ error: null, note: "" });
