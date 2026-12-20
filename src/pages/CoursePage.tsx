@@ -153,6 +153,7 @@ export function CoursePage({ courseId }: { courseId: string }) {
         { id: "study", label: t("course.study"), icon: "📚" },
         { id: "ai", label: t("course.ai"), icon: "✨" },
       ]} /> : <Tabs value={tab} onChange={setTab} items={[
+        ...(isStaff ? [{ id: "staff" as const, label: t("staffTools.tab"), icon: "🎓" }] : []),
         { id: "materials", label: t("course.materials"), icon: "📂" },
         ...(recCount ? [{ id: "recordings" as const, label: t("rec.tab"), icon: "🎥", badge: recCount }] : []),
         { id: "assignments", label: t("course.assignments"), icon: "📝", badge: openAssignments },
@@ -163,7 +164,6 @@ export function CoursePage({ courseId }: { courseId: string }) {
         { id: "study", label: t("course.study"), icon: "📚" },
         { id: "notes", label: t("course.notes"), icon: "📓" },
         { id: "ai", label: t("course.ai"), icon: "✨" },
-        ...(isStaff ? [{ id: "staff" as const, label: t("staffTools.tab"), icon: "🎓" }] : []),
       ]} />}
       {tab === "forums" && <Suspense fallback={<MaterialsSkeleton />}><Announcements key={openMsg ?? ""} courseId={courseId} initialOpen={openMsg ?? params.get("d") ?? undefined} /></Suspense>}
       {tab === "recordings" && sections && <Recordings full courseId={courseId} moodleId={course.moodleId} sections={sections} account={account} />}

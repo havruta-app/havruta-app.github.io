@@ -2555,7 +2555,9 @@
     "dismissedAll": "Messages removed from the dashboard",
     "showRead": "Show read ({{count}})",
     "hideRead": "Hide read",
-    "allRead": "You're all caught up. New messages will show here."
+    "allRead": "You're all caught up. New messages will show here.",
+    "hideCourse": "Hide course",
+    "courseHidden": "Course hidden. You can bring it back on the Courses page."
   },
   "side": {
     "grades": "Course grades",

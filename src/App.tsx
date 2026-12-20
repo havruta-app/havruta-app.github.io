@@ -151,10 +151,10 @@ export default function App() {
     { id: "calendar", label: t("nav.calendar"), icon: "📅", group: "main" },
     { id: "grades", label: t("nav.grades"), icon: "📊", group: "main" },
     { id: "recordings", label: t("nav.recordings"), icon: "🎥", group: "main" },
-    { id: "focus", label: t("nav.focus"), icon: "⏱️", group: "main" },
     { id: "groups", label: t("nav.groups"), icon: "👥", group: "main" },
     { id: "cards", label: t("nav.cards"), icon: "🃏", group: "tools" },
     { id: "notes", label: t("nav.notes"), icon: "📓", group: "tools" },
+    { id: "focus", label: t("nav.focus"), icon: "⏱️", group: "tools" },
     ...(ownerDevice ? [{ id: "admin", label: t("nav.admin"), icon: "🛡️", group: "end" as const }] : []),
     { id: "settings", label: t("nav.settings"), icon: "⚙️", group: "end" },
   ];

@@ -8,7 +8,7 @@ import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "re
 import { useTranslation } from "react-i18next";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, getKV, setKV, type Account, type ClassSlot, type Course, type Grade } from "../db/db";
-import { courseName, isHidden, useCoursePrefs } from "../courses/prefs";
+import { courseName, isHidden, setHidden, useCoursePrefs } from "../courses/prefs";
 import { dueBetween, OVERRIDES_KEY, timeLeftText, type DueItem } from "../reminders";
 import { isDone } from "../moodle/submission";
 import { accountLabel } from "../moodle/institutions";
@@ -319,7 +319,7 @@ function MessagesWidget() {
                 <button type="button" onClick={() => dismiss(d.id)} title={t("brief.markRead")} aria-label={`${t("brief.markRead")}: ${decodeEntities(d.subject)}`}
                   className="absolute end-1 top-1.5 z-10 flex h-8 w-8 items-center justify-center rounded-lg text-sm text-slate-400 transition hover:bg-emerald-50 hover:text-emerald-700 focus:opacity-100 sm:opacity-0 sm:group-hover/msg:opacity-100">✓</button>
               )}
-              <a href={`#/course/${encodeURIComponent(d.courseId)}?tab=forums&d=${encodeURIComponent(d.id)}`} className="flex gap-2.5 rounded-xl px-2 py-2 pe-10 transition hover:bg-slate-50">
+              <a href={`#/course/${encodeURIComponent(d.courseId)}?tab=forums&d=${encodeURIComponent(d.id)}`} onClick={() => { if (!dismissed.includes(d.id)) save([...dismissed, d.id]); }} className="flex gap-2.5 rounded-xl px-2 py-2 pe-10 transition hover:bg-slate-50">
                 <span aria-hidden className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${d.read ? "bg-transparent" : "bg-brand-500"}`} />
                 <span className="min-w-0 flex-1">
                   <span className="flex items-baseline gap-2">
@@ -411,6 +411,8 @@ function CoursesStrip({ courses }: { courses: Course[] }) {
               <a href={`${base}?tab=materials`} className={quick} title={t("course.materials")} aria-label={t("course.materials")}>📂</a>
               {!!recCounts[c.id] && <a href={`${base}?tab=recordings`} className={quick} title={t("rec.tab")} aria-label={t("rec.tab")}>🎥</a>}
               {!c.id.startsWith("local:") && <a href={`${base}?tab=forums`} className={quick} title={t("forums.tab")} aria-label={t("forums.tab")}>📣</a>}
+              <button type="button" className={quick} title={t("brief.hideCourse")} aria-label={`${t("brief.hideCourse")}: ${courseName(c, prefs)}`}
+                onClick={async () => { await setHidden(c.id, true); toast(t("brief.courseHidden"), 4000, { label: t("dnd.undo"), run: () => void setHidden(c.id, false) }); }}>🙈</button>
             </li>
           );
         })}
