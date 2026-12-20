@@ -9,6 +9,7 @@ import { decodeEntities } from "../util/text";
 import { classifyRoles, normaliseName, roleFromAdminOptions, type CourseRole, type RoleMap } from "./roles";
 import { institutionById, siteKey } from "./institutions";
 import { panoptoFromBlocks } from "./recordings";
+import { PREFS_KEY, setRemoved, type CoursePrefs } from "../courses/prefs";
 
 export async function proxyUrl(): Promise<string | undefined> {
   const url = (await getKV<string>("settings.proxyUrl", "")).trim();
@@ -84,6 +85,20 @@ export async function removeAccount(accountId: string) {
   await addTombstone("accounts", accountId);
 }
 
+/**
+ * Delete one course from Havruta: what was copied from Moodle goes, and sync leaves the course out from now on.
+ * Moodle itself is not touched, and the student's own notes, cards and files stay.
+ */
+export async function removeCourse(courseId: string) {
+  const c = await db.courses.get(courseId);
+  await setRemoved(courseId, c?.fullname ?? courseId);
+  await db.transaction("rw", [db.courses, db.sections, db.assignments, db.deadlines, db.grades, db.discussions, db.classes], async () => {
+    for (const t of [db.sections, db.assignments, db.deadlines, db.grades, db.discussions, db.classes]) await t.where("courseId").equals(courseId).delete();
+    await db.courses.delete(courseId);
+  });
+  await addTombstone("courses", courseId);
+}
+
 export async function syncAccount(account: Account, onProgress?: (msg: string) => void) {
   if (isDemo()) return 0; // sample data only: never call a Moodle site from the demo
   const client = await clientFor(account);
@@ -96,6 +111,8 @@ export async function syncAccount(account: Account, onProgress?: (msg: string) =
     if (isAuthError(e)) { await db.accounts.update(account.id, { status: "expired" }); throw new AuthExpiredError(account.id); }
     throw e;
   }
+  const removed = await getKV<CoursePrefs>(PREFS_KEY, {});
+  courses = courses.filter((c) => !removed[`${account.id}:${c.id}`]?.removed); // deleted by the student
   const partial: string[] = [];
   onProgress?.("roles");
   const roles = await detectRoles(client, account.userId, courses.map((c) => c.id), institutionById(account.institutionId)?.customRoleMap);

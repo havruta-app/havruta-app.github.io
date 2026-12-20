@@ -2451,7 +2451,14 @@
     "settingsHint": "Give each course a short name of your own, or hide courses you don't need. Only you see this; Moodle doesn't change.",
     "hiddenShort": "\"{{name}}\" hidden",
     "count_one": "1 course · {{hidden}} hidden",
-    "count_other": "{{count}} courses · {{hidden}} hidden"
+    "count_other": "{{count}} courses · {{hidden}} hidden",
+    "remove": "Delete course",
+    "removeConfirm": "Delete \"{{name}}\" from Havruta? It won't show or sync from Moodle anymore. Your notes, cards and files stay. Nothing changes in Moodle itself. You can bring it back in Settings.",
+    "removed": "Course deleted. You can bring it back in Settings → Courses.",
+    "removedCount_one": "1 deleted course",
+    "removedCount_other": "{{count}} deleted courses",
+    "restore": "Restore",
+    "restored": "The course will come back at the next sync."
   },
   "courses": {
     "sub_one": "1 course",

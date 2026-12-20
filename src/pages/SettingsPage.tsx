@@ -1,5 +1,5 @@
 import { useLiveQuery } from "dexie-react-hooks";
-import { CoursePrefsCard, HiddenCourses } from "../components/CourseNameEdit";
+import { CoursePrefsCard, HiddenCourses, RemovedCourses } from "../components/CourseNameEdit";
 import { StuckHelp } from "../components/StuckHelp";
 import { toast } from "../components/fx";
 import { HIDE_KEY, SHOW_EVENT, showFeedbackBubble } from "../components/FeedbackBubble";
@@ -67,7 +67,7 @@ function SettingsGroup({ id, open, onToggle, children }: { id: GroupId; open: bo
 
 function CourseSettings() {
   const courses = useLiveQuery(() => db.courses.toArray(), []) ?? [];
-  return <div className="space-y-3"><CoursePrefsCard courses={courses} /><HiddenCourses courses={courses} /></div>;
+  return <div className="space-y-3"><CoursePrefsCard courses={courses} /><HiddenCourses courses={courses} /><RemovedCourses /></div>;
 }
 
 export function SettingsPage() {

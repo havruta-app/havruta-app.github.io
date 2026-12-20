@@ -6,7 +6,10 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import type { Course } from "../db/db";
-import { courseName, isHidden, setAlias, setHidden, useCoursePrefs } from "../courses/prefs";
+import { courseName, isHidden, removedCourses, setAlias, setHidden, setRemoved, useCoursePrefs } from "../courses/prefs";
+import { db } from "../db/db";
+import { go } from "./hooks";
+import { isLocalCourse } from "../courses/local";
 import { useFocusTrap } from "./useFocusTrap";
 import { toast } from "./fx";
 import { Button, Card } from "./ui";
@@ -51,6 +54,15 @@ export function CourseNameDialog({ course, onClose }: { course: Course; onClose:
               onClick={async () => { await setHidden(course.id, !hidden); toast(hidden ? t("cprefs.unhidden") : t("cprefs.hiddenToast")); onClose(); }}>
               {hidden ? `👁️ ${t("cprefs.unhide")}` : `🙈 ${t("cprefs.hide")}`}
             </button>
+            {!isLocalCourse(course) && <button type="button" className="rounded-lg px-2 py-1.5 text-sm text-red-600 hover:bg-red-50"
+              onClick={async () => {
+                if (!confirm(t("cprefs.removeConfirm", { name: courseName(course, prefs) }))) return;
+                const { removeCourse } = await import("../moodle/sync");
+                await removeCourse(course.id);
+                toast(t("cprefs.removed"));
+                onClose();
+                if (location.hash.startsWith("#/course/")) go("courses");
+              }}>🗑️ {t("cprefs.remove")}</button>}
             <div className="flex gap-2">
               <Button type="button" variant="subtle" onClick={onClose}>{t("common.cancel")}</Button>
               <Button type="submit">{t("common.save")}</Button>
@@ -113,5 +125,33 @@ export function CoursePrefsCard({ courses }: { courses: Course[] }) {
       </ul></>}
       {editing && <CourseNameDialog course={editing} onClose={() => setEditing(null)} />}
     </Card>
+  );
+}
+
+/** Courses the student deleted: one click brings a course back at the next sync. */
+export function RemovedCourses() {
+  const { t } = useTranslation();
+  const prefs = useCoursePrefs();
+  const list = removedCourses(prefs);
+  if (!list.length) return null;
+  return (
+    <details className="group rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
+      <summary className="cursor-pointer list-none text-sm font-medium text-slate-600">
+        <span aria-hidden className="me-1 inline-block transition group-open:rotate-90 rtl:group-open:-rotate-90">›</span>🗑️ {t("cprefs.removedCount", { count: list.length })}
+      </summary>
+      <ul className="mt-2 divide-y divide-slate-100">
+        {list.map((c) => (
+          <li key={c.id} className="flex items-center gap-2 py-2">
+            <span className="min-w-0 flex-1 break-words text-sm text-slate-500"><bdi>{c.name}</bdi></span>
+            <button className="shrink-0 rounded-lg px-2 py-1 text-xs font-medium text-brand-700 hover:bg-brand-50" onClick={async () => {
+              await setRemoved(c.id, undefined);
+              toast(t("cprefs.restored"));
+              const acc = await db.accounts.get(c.id.slice(0, c.id.lastIndexOf(":")));
+              if (acc) { const { syncAccount } = await import("../moodle/sync"); void syncAccount(acc).catch(() => {}); }
+            }}>↩️ {t("cprefs.restore")}</button>
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
