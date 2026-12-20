@@ -3,6 +3,7 @@
  * (taken daily from the university's public course file). The browser fetches them from GitHub; nothing is sent.
  * BGU registration: one group of each type (lecture, lab…), and for a group with tutorials, one of its tutorials.
  */
+import { fetchJson, OURS } from "./source";
 import { getKV, setKV } from "../db/db";
 import { parseRange, type Group, type Lesson, type PlanCourse } from "./model";
 
@@ -47,25 +48,21 @@ export function normalizeBgu(c: RawCourse, cap = 400): PlanCourse {
   return { code: c.id, name: c.name, points: c.credits || undefined, groups };
 }
 
-async function cached<T>(key: string, url: string, map: (j: unknown) => T): Promise<T> {
+async function cached<T>(key: string, url: string | string[], map: (j: unknown) => T): Promise<T> {
   const hit = await getKV<{ at: number; v: T } | null>(key, null);
   if (hit && Date.now() - hit.at < DAY_MS) return hit.v;
   try {
-    const res = await fetch(url, { cache: "no-cache" });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const v = map(await res.json());
+    const v = map(await fetchJson(url));
     await setKV(key, { at: Date.now(), v });
     return v;
   } catch (e) { if (hit) return hit.v; throw e; }
 }
 
-export const bguSemesters = () => cached<BguSemester[]>("sched.bgu.semesters", `${BASE}/semesters.json`, (j) => j as BguSemester[]);
+export const bguSemesters = () => cached<BguSemester[]>("sched.bgu.semesters", [`${OURS}/bgu/semesters.json`, `${BASE}/semesters.json`], (j) => j as BguSemester[]);
 /** The list for search: names and credits only; a course's groups load when it is added. */
-export const bguIndex = (sem: string) => cached<PlanCourse[]>(`sched.bgu.idx.${sem}`, `${BASE}/${sem}/index.json`,
+export const bguIndex = (sem: string) => cached<PlanCourse[]>(`sched.bgu.idx.${sem}`, [`${OURS}/bgu/${sem}/index.json`, `${BASE}/${sem}/index.json`],
   (j) => ((j as { courses: { id: string; name: string; credits?: number }[] }).courses ?? []).map((c) => ({ code: c.id, name: c.name, points: c.credits || undefined, groups: [] })));
 export async function bguCourse(sem: string, id: string): Promise<PlanCourse> {
   if (!/^[\d-]{5,15}$/.test(id) || !/^\d{4}-\d$/.test(sem)) throw new Error("bad id");
-  const res = await fetch(`${BASE}/${sem}/c/${id}.json`, { cache: "no-cache" });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return normalizeBgu((await res.json()) as RawCourse);
+  return normalizeBgu((await fetchJson([`${OURS}/bgu/${sem}/c/${id}.json`, `${BASE}/${sem}/c/${id}.json`])) as RawCourse);
 }

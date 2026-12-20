@@ -3,6 +3,7 @@
  * (the same registration data other Technion planners use). Fetched by the browser from GitHub and kept
  * in this browser for a day; nothing is sent anywhere.
  */
+import { fetchJson, OURS } from "./source";
 import { getKV, setKV } from "../db/db";
 import { parseRange, type Lesson, type PlanCourse } from "./model";
 
@@ -47,13 +48,11 @@ export function normalize(raw: Raw[]): PlanCourse[] {
   });
 }
 
-async function cached<T>(key: string, url: string, map: (j: unknown) => T): Promise<T> {
+async function cached<T>(key: string, url: string | string[], map: (j: unknown) => T): Promise<T> {
   const hit = await getKV<{ at: number; v: T } | null>(key, null);
   if (hit && Date.now() - hit.at < DAY_MS) return hit.v;
   try {
-    const res = await fetch(url, { cache: "no-cache" });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const v = map(await res.json());
+    const v = map(await fetchJson(url));
     await setKV(key, { at: Date.now(), v });
     return v;
   } catch (e) {
@@ -62,7 +61,7 @@ async function cached<T>(key: string, url: string, map: (j: unknown) => T): Prom
   }
 }
 
-export const semesters = () => cached<Semester[]>("sched.technion.semesters", `${BASE}/last_semesters.json`, (j) => j as Semester[]);
-export const coursesOf = (s: Semester) => cached<PlanCourse[]>(`sched.technion.v2.${semesterKey(s)}`, `${BASE}/courses_${semesterKey(s)}.json`, (j) => normalize(j as Raw[]));
+export const semesters = () => cached<Semester[]>("sched.technion.semesters", [`${OURS}/technion/last_semesters.json`, `${BASE}/last_semesters.json`], (j) => j as Semester[]);
+export const coursesOf = (s: Semester) => cached<PlanCourse[]>(`sched.technion.v2.${semesterKey(s)}`, [`${OURS}/technion/courses_${semesterKey(s)}.json`, `${BASE}/courses_${semesterKey(s)}.json`], (j) => normalize(j as Raw[]));
 
 export const SOURCE_URL = "https://github.com/michael-maltsev/technion-sap-info-fetcher";

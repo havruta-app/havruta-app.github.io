@@ -3,6 +3,7 @@
  * taken weekly from TAU's public course search. The browser fetches it; nothing is sent.
  * TAU lists lectures and tutorials as separate groups: registration takes one group of each kind.
  */
+import { fetchJson, OURS } from "./source";
 import { getKV, setKV } from "../db/db";
 import { parseRange, type Group, type Lesson, type PlanCourse } from "./model";
 
@@ -73,13 +74,11 @@ export function normalizeTau(code: string, c: RawCourse, cap = 400): PlanCourse 
   return out;
 }
 
-async function cached<T>(key: string, url: string, map: (j: unknown) => T): Promise<T> {
+async function cached<T>(key: string, url: string | string[], map: (j: unknown) => T): Promise<T> {
   const hit = await getKV<{ at: number; v: T } | null>(key, null);
   if (hit && Date.now() - hit.at < DAY_MS) return hit.v;
   try {
-    const res = await fetch(url, { cache: "no-cache" });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const v = map(await res.json());
+    const v = map(await fetchJson(url));
     await setKV(key, { at: Date.now(), v });
     return v;
   } catch (e) { if (hit) return hit.v; throw e; }
@@ -87,13 +86,13 @@ async function cached<T>(key: string, url: string, map: (j: unknown) => T): Prom
 
 const iso = (s?: string) => { const d = s ? new Date(s) : null; return d && !isNaN(+d) ? new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10) : undefined; };
 /** The four newest semesters, newest first. */
-export const tauSemesters = () => cached<TauSemester[]>("sched.tau.semesters", `${BASE}/info.json`, (j) => {
+export const tauSemesters = () => cached<TauSemester[]>("sched.tau.semesters", [`${OURS}/tau/info.json`, `${BASE}/info.json`], (j) => {
   const s = (j as { semesters?: Record<string, { startDate?: string; endDate?: string }> }).semesters ?? {};
   return Object.entries(s).filter(([id]) => isTauSem(id)).sort(([a], [b]) => b.localeCompare(a)).slice(0, 4)
     .map(([id, v]) => ({ id, start: iso(v.startDate), end: iso(v.endDate) }));
 });
 export const tauCourses = (sem: string) => {
   if (!isTauSem(sem)) return Promise.reject(new Error("bad semester"));
-  return cached<PlanCourse[]>(`sched.tau.v1.${sem}`, `${BASE}/courses-${sem}.json`,
+  return cached<PlanCourse[]>(`sched.tau.v1.${sem}`, [`${OURS}/tau/courses-${sem}.json`, `${BASE}/courses-${sem}.json`],
     (j) => Object.entries(j as Record<string, RawCourse>).map(([code, c]) => normalizeTau(code, c)));
 };

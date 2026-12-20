@@ -1,0 +1,54 @@
+# Weekly: Havruta's own copy of the timetable data, on the "data" branch (read from raw.githubusercontent.com).
+#  - Haifa: collected by us from the university's public catalog (tools/fetch-haifa.mjs).
+#  - Technion, Tel Aviv, Ben-Gurion: a copy of the files the open student projects publish, so the
+#    timetable keeps working if a project moves, goes private or is deleted.
+# Any source that fails keeps last week's copy.
+name: Timetable data
+on:
+  schedule:
+    - cron: "17 2 * * 0" # Sundays 02:17 UTC
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: { group: schedule-data, cancel-in-progress: false }
+jobs:
+  data:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Open the data branch
+        run: |
+          D="$RUNNER_TEMP/data"
+          if git ls-remote --exit-code --heads origin data >/dev/null; then
+            git fetch --depth 1 origin data && git worktree add "$D" FETCH_HEAD && git -C "$D" checkout -B data
+          else
+            git worktree add --detach "$D" && git -C "$D" checkout --orphan data && git -C "$D" rm -rf --quiet .
+          fi
+          echo "D=$D" >> "$GITHUB_ENV"
+      - name: Haifa (our collector)
+        continue-on-error: true
+        run: |
+          node tools/fetch-haifa.mjs "$RUNNER_TEMP/haifa"
+          rm -rf "$D/haifa" && mkdir -p "$D/haifa" && cp "$RUNNER_TEMP"/haifa/*.json "$D/haifa/"
+      - name: Technion and Tel Aviv (copy)
+        continue-on-error: true
+        run: node tools/mirror-schedule-data.mjs "$D"
+      - name: Ben-Gurion (copy)
+        continue-on-error: true
+        run: |
+          git clone --depth 1 --quiet https://github.com/Plan-Schedule/bgu-schedule.git "$RUNNER_TEMP/bgu"
+          node -e 'const s=require(process.argv[1]); if(!Array.isArray(s)||!s.length) process.exit(1)' "$RUNNER_TEMP/bgu/data/semesters.json"
+          rm -rf "$D/bgu" && cp -r "$RUNNER_TEMP/bgu/data" "$D/bgu"
+      - name: Publish
+        run: |
+          cd "$D"
+          printf '# Havruta timetable data\n\nWeekly copy made by .github/workflows/schedule-data.yml on main.\n\n- haifa/: University of Haifa public course catalog (studapps.haifa.ac.il/catalog), collected by Havruta.\n- technion/: from github.com/michael-maltsev/technion-sap-info-fetcher (Technion SAP public data).\n- tau/: from github.com/arazimproject/tau-tools (MIT), Tel Aviv University public data.\n- bgu/: from github.com/Plan-Schedule/bgu-schedule, Ben-Gurion University public course file.\n' > README.md
+          git config user.name "havruta-data"
+          git config user.email "havruta-data@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "No changes"; exit 0; fi
+          git commit -q -m "Timetable data $(date -u +%F)"
+          git push origin data
