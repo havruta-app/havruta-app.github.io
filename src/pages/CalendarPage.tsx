@@ -13,6 +13,7 @@ import { toast } from "../components/fx";
 import { KIND_CHIP, draftFromItem, newDraft as newPersonal, resizeTimes, setDone, type PersonalDraft } from "../planner/personal";
 import { DropZone, MoodleDropDialog, dragProps, type DragPayload } from "../planner/dnd";
 const PersonalItemDialog = lazy(() => import("../components/PersonalItemDialog"));
+const MessageSuggestions = lazy(() => import("../components/MessageSuggestions"));
 type MoodleDrop = { item: Extract<DragPayload, { moodle: unknown }>["moodle"]; day: Date };
 
 
@@ -39,6 +40,7 @@ export function CalendarPage() {
   const [anchor, setAnchor] = useState(() => weekStart(new Date()));
   const [day, setDay] = useState(() => new Date().getDay());
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [suggest, setSuggest] = useState(() => location.hash.includes("suggest=1"));
   const [view, setViewState] = useState<View>(() => {
     const v = new URLSearchParams(location.hash.split("?")[1]).get("view") as View;
     return VIEWS.includes(v) ? v : "week";
@@ -198,11 +200,14 @@ export function CalendarPage() {
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="me-auto text-2xl font-bold">📅 {t("cal.title")}</h1>
         <a href="#/focus" className="inline-flex min-h-10 items-center gap-1 rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-medium text-slate-700 hover:bg-slate-50">⏱️ {t("focus.title")}</a>
+        <Button variant="subtle" onClick={() => setSuggest((v) => !v)} aria-expanded={suggest}>💡 {t("suggest.button")}</Button>
         <Button variant="subtle" onClick={() => fileRef.current?.click()}>📥 {t("cal.import")}</Button>
         <Button variant="subtle" onClick={() => setDraft(newDraft())}>🎓 {t("cal.add")}</Button>
         <Button onClick={() => setPdraft(newPersonal(isThisWeek ? now : addDays(anchor, day)))}>＋ {t("pitem.add")}</Button>
         <input ref={fileRef} type="file" accept=".ics,text/calendar" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void importFile(f); }} />
       </div>
+
+      {suggest && <Suspense fallback={null}><MessageSuggestions onClose={() => setSuggest(false)} /></Suspense>}
 
       {/* Week navigation moves the week and month views only. */}
       {(view === "week" || view === "month") && <div className="flex items-center gap-2">

@@ -3112,5 +3112,32 @@
     "notMoodle": "Grades are kept with the staff in Havruta only. They reach Moodle only when you save them there.",
     "done_one": "Imported 1 grade",
     "done_other": "Imported {{count}} grades"
+  },
+  "suggest": {
+    "button": "Suggestions from messages",
+    "title": "Calendar suggestions from course messages",
+    "hint": "Dates found in announcements and forums from the last 45 days. Edit, add to your calendar or dismiss. Nothing is added without your approval.",
+    "none": "No new suggestions right now.",
+    "approve": "Add to calendar",
+    "dismiss": "Not relevant",
+    "dismissAll": "Dismiss all",
+    "added": "Added to calendar",
+    "from": "From the message",
+    "ai": "Scan with AI",
+    "aiFound_one": "AI found 1 suggestion",
+    "aiFound_other": "AI found {{count}} suggestions",
+    "aiNone": "AI found no more dates",
+    "aiFail": "The AI scan failed. Try again.",
+    "noKey": "To scan with AI, add a key in Settings.",
+    "privacy": "The regular scan runs on your device. Scanning with AI sends recent messages to your AI provider with your own key."
+  },
+  "digest": {
+    "title": "What's important in messages",
+    "count_one": "1 point",
+    "count_other": "{{count}} points",
+    "none": "No dates or changes found in recent messages.",
+    "ai": "Summarize with AI",
+    "fail": "The summary failed. Try again.",
+    "privacy": "Points are found on your device. The AI summary sends messages to your provider."
   }
 }

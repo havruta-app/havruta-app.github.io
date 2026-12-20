@@ -108,9 +108,9 @@ export function StaffTeam({ course, account }: { course: Course; account?: Accou
                   <Select value={r.ta} aria-label={t("staffTeam.assignee")} onChange={(e) => setSplit({ mode: "ranges", ranges: split.ranges.map((x, j) => (j === i ? { ...x, ta: e.target.value } : x)) })} className="!w-auto !py-0.5 text-xs">
                     {ws.team.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select>
                   <span>{t("staffTeam.from")}</span>
-                  <Input type="number" min={1} max={units.length} value={r.from} aria-label={t("staffTeam.from")} onChange={(e) => setSplit({ mode: "ranges", ranges: split.ranges.map((x, j) => (j === i ? { ...x, from: Math.max(1, Number(e.target.value) || 1) } : x)) })} className="!w-16 !py-0.5 text-xs" />
+                  <Input type="number" min={1} max={units.length} value={r.from} aria-label={t("staffTeam.from")} onChange={(e) => setSplit({ mode: "ranges", ranges: split.ranges.map((x, j) => (j === i ? { ...x, from: Math.max(1, Number(e.target.value) || 1) } : x)) })} className="!w-20 !py-0.5 text-xs" />
                   <span>{t("staffTeam.to")}</span>
-                  <Input type="number" min={1} max={units.length} value={r.to} aria-label={t("staffTeam.to")} onChange={(e) => setSplit({ mode: "ranges", ranges: split.ranges.map((x, j) => (j === i ? { ...x, to: Math.max(0, Number(e.target.value) || 0) } : x)) })} className="!w-16 !py-0.5 text-xs" />
+                  <Input type="number" min={1} max={units.length} value={r.to} aria-label={t("staffTeam.to")} onChange={(e) => setSplit({ mode: "ranges", ranges: split.ranges.map((x, j) => (j === i ? { ...x, to: Math.max(0, Number(e.target.value) || 0) } : x)) })} className="!w-20 !py-0.5 text-xs" />
                   <span className="min-w-0 truncate text-slate-500">{units[r.from - 1]?.name ?? "—"} … {units[r.to - 1]?.name ?? "—"}</span>
                   <button type="button" aria-label={t("grading.remove")} onClick={() => setSplit({ mode: "ranges", ranges: split.ranges.filter((_, j) => j !== i) })} className="text-slate-400 hover:text-red-700">✕</button>
                 </div>

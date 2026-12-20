@@ -1,0 +1,133 @@
+/**
+ * "Suggestions from messages": dates found in recent course announcements and forum posts, shown with the
+ * sentence they came from. The user edits, approves or dismisses each one; nothing reaches the calendar without
+ * an approval. The scan runs on the device; "Scan with AI" sends the recent messages to the user's own AI key.
+ */
+import { useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { useLiveQuery } from "dexie-react-hooks";
+import { db, getKV, setKV } from "../db/db";
+import { courseName, isHidden, useCoursePrefs } from "../courses/prefs";
+import { extractCandidates, knownKey, type Candidate, type SourceMsg } from "../calendar/extract";
+import { KIND_ICON, PERSONAL_KINDS, saveDraft, type PersonalKind } from "../planner/personal";
+import { isDemo } from "../demo/mode";
+import { htmlText } from "./SafeHtml";
+import { Button, Input, Select } from "./ui";
+import { toast } from "./fx";
+
+const DISMISSED = "cal.dismissedSuggestions";
+const DAY = 86400;
+
+export function useSourceMessages(days = 45): SourceMsg[] {
+  const prefs = useCoursePrefs();
+  return useLiveQuery(async () => {
+    const from = Date.now() / 1000 - days * DAY;
+    const list = await db.discussions.where("modified").above(from).toArray();
+    return list.filter((d) => !isHidden(d.courseId, prefs)).map((d) => ({ id: d.id, courseId: d.courseId, subject: d.subject, text: htmlText(d.message), created: d.created }));
+  }, [prefs, days]) ?? [];
+}
+
+export function useSuggestions(): { list: Candidate[]; dismiss: (keys: string[]) => Promise<void> } {
+  const msgs = useSourceMessages();
+  const dismissed = useLiveQuery(() => getKV<string[]>(DISMISSED, []), []) ?? [];
+  const known = useLiveQuery(async () => new Set((await db.plannerItems.toArray()).filter((p) => !p.deleted).map((p) => knownKey(p.courseId, p.due, p.allDay, p.kind))), []) ?? new Set<string>();
+  const list = useMemo(() => extractCandidates(msgs, { known, dismissed: new Set(dismissed) }), [msgs, known, dismissed]);
+  return { list, dismiss: async (keys) => setKV(DISMISSED, [...new Set([...dismissed, ...keys])].slice(-500)) };
+}
+
+export default function MessageSuggestions({ onClose }: { onClose: () => void }) {
+  const { t } = useTranslation();
+  const prefs = useCoursePrefs();
+  const { list, dismiss } = useSuggestions();
+  const msgs = useSourceMessages();
+  const courses = useLiveQuery(() => db.courses.toArray(), []) ?? [];
+  const names = new Map(courses.map((c) => [c.id, courseName(c, prefs)]));
+  const [edits, setEdits] = useState<Record<string, Partial<Candidate>>>({});
+  const [aiItems, setAiItems] = useState<Candidate[]>([]);
+  const [ai, setAi] = useState<"idle" | "busy">("idle");
+  const rows = [...list, ...aiItems.filter((a) => !list.some((x) => x.key === a.key))].map((c) => ({ ...c, ...edits[c.key] }));
+  const edit = (key: string, p: Partial<Candidate>) => setEdits((e) => ({ ...e, [key]: { ...e[key], ...p } }));
+
+  async function approve(c: Candidate) {
+    await saveDraft({ title: c.title.trim() || c.source.subject, kind: c.kind, date: c.date, allDay: c.allDay, start: c.start, end: c.end, courseId: c.courseId, notes: `${t("suggest.from")}: ${c.source.subject}\n${c.source.snippet}`, remindMin: 0 });
+    setAiItems((x) => x.filter((y) => y.key !== c.key));
+    toast(t("suggest.added"));
+  }
+
+  async function scanAi() {
+    setAi("busy");
+    try {
+      let reply = "";
+      const recent = [...msgs].sort((a, b) => b.created - a.created).slice(0, 20);
+      if (isDemo()) { await new Promise((r) => setTimeout(r, 600)); reply = "[]"; }
+      else {
+        const { streamCompletion } = await import("../llm/client");
+        const today = new Date().toISOString().slice(0, 10);
+        await streamCompletion({
+          system: `Today is ${today}. From university course messages, list upcoming dated events and deadlines a student should put in a calendar. Reply ONLY with a JSON array (max 15) of {"msg": message number, "title": short title in the message's language, "kind": "exam"|"homework"|"meeting"|"task", "date": "YYYY-MM-DD", "start": "HH:MM" or "", "end": "HH:MM" or "", "quote": the exact sentence it came from}. Skip past dates. Do not invent dates.`,
+          prompt: recent.map((m, i) => `#${i}\nWritten: ${new Date(m.created * 1000).toISOString().slice(0, 10)}\nSubject: ${m.subject}\n${m.text.slice(0, 2500)}`).join("\n\n"),
+          onText: (d) => { reply += d; },
+        });
+        const json = reply.slice(reply.indexOf("["), reply.lastIndexOf("]") + 1);
+        const arr = JSON.parse(json || "[]") as { msg: number; title: string; kind: string; date: string; start?: string; end?: string; quote?: string }[];
+        reply = JSON.stringify(arr.flatMap((x) => {
+          const m = recent[x.msg]; if (!m || !/^\d{4}-\d{2}-\d{2}$/.test(x.date) || x.date < today) return [];
+          const kind = (PERSONAL_KINDS as string[]).includes(x.kind) ? x.kind as PersonalKind : "task";
+          const timed = /^\d{2}:\d{2}$/.test(x.start ?? "");
+          const key = `${m.courseId}|${x.date}|${timed ? x.start : ""}|${kind}`;
+          return [{ key, title: String(x.title ?? "").slice(0, 90), kind, date: x.date, allDay: !timed, start: timed ? x.start : "09:00", end: /^\d{2}:\d{2}$/.test(x.end ?? "") ? x.end : timed ? x.start : "10:00", courseId: m.courseId, source: { id: m.id, subject: m.subject, snippet: String(x.quote ?? "").slice(0, 220) } }];
+        }));
+      }
+      const found = JSON.parse(reply) as Candidate[];
+      setAiItems(found);
+      toast(found.length ? t("suggest.aiFound", { count: found.length }) : t("suggest.aiNone"));
+    } catch (e) {
+      toast((e as { code?: string }).code === "NO_KEY" ? t("suggest.noKey") : t("suggest.aiFail"), 4500);
+    } finally { setAi("idle"); }
+  }
+
+  return (
+    <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm" aria-label={t("suggest.title")}>
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="me-auto text-lg font-semibold">📥 {t("suggest.title")}</h2>
+        <Button variant="subtle" onClick={() => void scanAi()} disabled={ai === "busy" || !msgs.length}>{ai === "busy" ? t("common.loading") : `✨ ${t("suggest.ai")}`}</Button>
+        <button type="button" onClick={onClose} aria-label={t("common.close")} className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100">✕</button>
+      </div>
+      <p className="text-xs text-slate-500">{t("suggest.hint")}</p>
+      {!rows.length ? <p className="py-6 text-center text-sm text-slate-500">🌿 {t("suggest.none")}</p> : (
+        <ul className="space-y-2">
+          {rows.map((c) => (
+            <li key={c.key} className="space-y-2 rounded-xl bg-slate-50 p-3 ring-1 ring-slate-200">
+              <div className="flex flex-wrap items-center gap-2">
+                <Select value={c.kind} aria-label={t("pitem.kind")} onChange={(e) => edit(c.key, { kind: e.target.value as PersonalKind })} className="!w-auto !py-1 text-sm">
+                  {PERSONAL_KINDS.map((k) => <option key={k} value={k}>{KIND_ICON[k]} {t(`pitem.k.${k}`)}</option>)}
+                </Select>
+                <Input value={c.title} aria-label={t("pitem.title")} onChange={(e) => edit(c.key, { title: e.target.value.slice(0, 120) })} className="!w-auto min-w-0 flex-1 !py-1" />
+              </div>
+              <div className="flex flex-wrap items-center gap-2 text-sm">
+                <Input type="date" value={c.date} aria-label={t("pitem.date")} onChange={(e) => edit(c.key, { date: e.target.value })} className="!w-auto !py-1" />
+                <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={c.allDay} onChange={(e) => edit(c.key, { allDay: e.target.checked })} />{t("pitem.allDay")}</label>
+                {!c.allDay && <>
+                  <Input type="time" value={c.start} aria-label={t("pitem.start")} onChange={(e) => edit(c.key, { start: e.target.value })} className="!w-auto !py-1" />
+                  <span aria-hidden>–</span>
+                  <Input type="time" value={c.end} aria-label={t("pitem.end")} onChange={(e) => edit(c.key, { end: e.target.value })} className="!w-auto !py-1" />
+                </>}
+                <span className="text-xs text-brand-700">{names.get(c.courseId) ?? ""}</span>
+              </div>
+              <blockquote className="border-s-2 border-slate-100 ps-2 text-xs text-slate-600" dir="auto">
+                <a href={`#/course/${encodeURIComponent(c.courseId)}?tab=forums&d=${encodeURIComponent(c.source.id)}`} className="font-medium text-slate-700 hover:underline">{c.source.subject}</a>
+                {c.source.snippet && <>: “{c.source.snippet}”</>}
+              </blockquote>
+              <div className="flex flex-wrap gap-2">
+                <Button className="!py-1" onClick={() => void approve(c)}>✓ {t("suggest.approve")}</Button>
+                <Button variant="ghost" className="!py-1" onClick={() => { void dismiss([c.key]); setAiItems((x) => x.filter((y) => y.key !== c.key)); }}>{t("suggest.dismiss")}</Button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {rows.length > 1 && <button type="button" onClick={() => { void dismiss(rows.map((r) => r.key)); setAiItems([]); }} className="text-xs text-slate-500 hover:text-slate-800">{t("suggest.dismissAll")}</button>}
+      <p className="text-[11px] text-slate-400">🔒 {t("suggest.privacy")}</p>
+    </section>
+  );
+}

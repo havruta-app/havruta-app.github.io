@@ -11,6 +11,7 @@ import { courseName, isHidden, useCoursePrefs } from "../courses/prefs";
 import { discussionUrl, loadPosts, markAllRead, markRead, replyHtml, replySubject, threadOrder, type ForumPost } from "../moodle/forums";
 import { isDemo } from "../demo/mode";
 import { toast } from "./fx";
+import MessageDigest from "./MessageDigest";
 import { clientFor } from "../moodle/sync";
 import { safeHref } from "../lib/safe";
 import { SafeHtml, htmlText } from "./SafeHtml";
@@ -62,8 +63,11 @@ export function Announcements({ courseId, initialOpen }: { courseId?: string; in
     );
   }
 
+  const digestMsgs = visible.filter((d) => d.modified > Date.now() / 1000 - 30 * 86400).map((d) => ({ id: d.id, courseId: d.courseId, subject: d.subject, text: htmlText(d.message), created: d.created }));
+
   return (
     <div className="space-y-3">
+      <MessageDigest msgs={digestMsgs} />
       <div className="flex flex-wrap items-center gap-2">
         <div role="radiogroup" aria-label={t("forums.filter")} className="inline-flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1">
           {(["all", "announcement", "forum", "unread"] as const).map((f) => (
@@ -164,7 +168,7 @@ function Reader({ d, onClose }: { d: Discussion; onClose: () => void }) {
                   <form className="mt-2 space-y-2" onSubmit={(e) => { e.preventDefault(); void send(p); }}>
                     <textarea value={text} onChange={(e) => setText(e.target.value.slice(0, 8000))} rows={3} dir="auto" autoFocus
                       aria-label={t("forums.replyTo", { name: p.author })} placeholder={t("forums.replyPh")}
-                      className="block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20" />
+                      className="block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-brand-600" />
                     <div className="flex flex-wrap items-center gap-2">
                       <Button type="submit" disabled={!text.trim() || sending}>{sending ? t("common.loading") : t("forums.send")}</Button>
                       <Button type="button" variant="ghost" onClick={() => setReplyTo(null)}>{t("extend.cancel")}</Button>
