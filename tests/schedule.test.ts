@@ -136,7 +136,7 @@ describe("Haifa catalog copy", () => {
   });
 });
 
-import { buildCourse, lanes } from "../src/schedule/model";
+import { buildCourse, groupOf, lanes, lessonsOf } from "../src/schedule/model";
 describe("build it yourself", () => {
   const L = (type: string, day: number, start: number) => ({ type, day, start, end: start + 120 });
   // Lecture A or B, each free with tutorial 1 or 2 (TAU/Haifa style).
@@ -144,24 +144,32 @@ describe("build it yourself", () => {
     { id: "A+1", lessons: [L("שיעור", 0, 600), L("תרגיל", 1, 600)] }, { id: "A+2", lessons: [L("שיעור", 0, 600), L("תרגיל", 2, 600)] },
     { id: "B+1", lessons: [L("שיעור", 3, 600), L("תרגיל", 1, 600)] }, { id: "B+2", lessons: [L("שיעור", 3, 600), L("תרגיל", 2, 600)] },
   ] };
-  it("shows every part, then narrows to what fits", () => {
+  it("chooses each type on its own", () => {
     const all = buildCourse(free);
     expect(all.slots).toHaveLength(4);
     const lecB = all.slots.find((s) => s.type === "שיעור" && s.lessons[0].day === 3)!;
     const afterLec = buildCourse(free, { "שיעור": lecB.key });
-    expect(afterLec.slots.filter((s) => s.type === "שיעור")).toHaveLength(1);
     expect(afterLec.slots.filter((s) => s.type === "תרגיל")).toHaveLength(2);
     expect(afterLec.done).toBe(false);
     const tut2 = afterLec.slots.find((s) => s.type === "תרגיל" && s.lessons[0].day === 2)!;
     const both = buildCourse(free, { "שיעור": lecB.key, "תרגיל": tut2.key });
     expect(both).toMatchObject({ done: true, group: "B+2" });
   });
-  it("keeps tutorials tied to their lecture when the university ties them", () => {
+  it("lets the student take a tutorial from another registration group (Technion style)", () => {
+    // Technion: group 11 = lecture 10 + tutorial 11; group 21 = lecture 20 + tutorial 21
     const tied = { code: "2", name: "y", groups: [
-      { id: "1+11", lessons: [L("שיעור", 0, 600), L("תרגיל", 1, 600)] }, { id: "2+21", lessons: [L("שיעור", 3, 600), L("תרגיל", 4, 600)] },
+      { id: "11", lessons: [L("הרצאה", 1, 600), L("תרגול", 3, 600)] }, { id: "21", lessons: [L("הרצאה", 2, 600), L("תרגול", 4, 600)] },
     ] };
-    const lec = buildCourse(tied).slots.find((s) => s.lessons[0].day === 0)!;
-    expect(buildCourse(tied, { "שיעור": lec.key }).slots.filter((s) => s.type === "תרגיל").map((s) => s.lessons[0].day)).toEqual([1]);
+    const lecMon = buildCourse(tied).slots.find((s) => s.type === "הרצאה" && s.lessons[0].day === 1)!;
+    const after = buildCourse(tied, { "הרצאה": lecMon.key });
+    expect(after.slots.filter((s) => s.type === "תרגול").map((s) => s.lessons[0].day).sort()).toEqual([3, 4]);
+    const tutThu = after.slots.find((s) => s.type === "תרגול" && s.lessons[0].day === 4)!;
+    const done = buildCourse(tied, { "הרצאה": lecMon.key, "תרגול": tutThu.key });
+    expect(done.group).toBe("~11+21");
+    const g = groupOf(tied, done.group);
+    expect(g?.lessons.map((l) => [l.type, l.day])).toEqual([["הרצאה", 1], ["תרגול", 4]]);
+    expect(lessonsOf([tied], { "2": done.group! }).map((l) => l.day)).toEqual([1, 4]);
+    expect(decodePlan(encodePlan({ sem: "2026_200", picks: { "236756": done.group! } }))?.picks).toEqual({ "236756": "~11+21" });
   });
   it("lays overlapping blocks side by side", () => {
     const r = lanes([{ start: 600, end: 720 }, { start: 660, end: 780 }, { start: 800, end: 900 }]);

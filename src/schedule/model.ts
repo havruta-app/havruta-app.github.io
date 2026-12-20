@@ -102,7 +102,7 @@ export function solve(courses: PlanCourse[], prefs: Prefs, locked: Record<string
 
 /** Lessons of a timetable, with the course they belong to. */
 export function lessonsOf(courses: PlanCourse[], picks: Record<string, string>): (Lesson & { code: string; name: string; group: string })[] {
-  return courses.flatMap((c) => (c.groups.find((g) => g.id === picks[c.code])?.lessons ?? []).map((l) => ({ ...l, code: c.code, name: c.name, group: picks[c.code] })));
+  return courses.flatMap((c) => (groupOf(c, picks[c.code])?.lessons ?? []).map((l) => ({ ...l, code: c.code, name: c.name, group: picks[c.code] })));
 }
 
 /** "05-02-2027" or "2027-02-05" → time in ms (local midnight). */
@@ -187,7 +187,7 @@ export function decodePlan(x: string): { sem: string; picks: Record<string, stri
     const [sem, list] = s.split("|");
     if (!/^(\d{4}_\d{3}|\d{4}-\d|\d{4}[ab]|\d{4}\.\d)$/.test(sem) || list === undefined) return null;
     const picks: Record<string, string> = {};
-    for (const it of list.split(",").filter(Boolean)) { const [c, g] = it.split(":"); if (/^\d[\d.-]{4,14}$/.test(c) && g && /^[\w+\u05d0-\u05ea]{1,24}$/.test(g)) picks[c] = g; }
+    for (const it of list.split(",").filter(Boolean)) { const [c, g] = it.split(":"); if (/^\d[\d.-]{4,14}$/.test(c) && g && /^~?[\w+\u05d0-\u05ea]{1,40}$/.test(g)) picks[c] = g; }
     return Object.keys(picks).length ? { sem, picks } : null;
   } catch { return null; }
 }
@@ -200,23 +200,45 @@ export function partsOf(g: Group): Map<string, string> {
   for (const l of g.lessons) m.set(l.type, [...(m.get(l.type) ?? []), l]);
   return new Map([...m].map(([t, ls]) => [t, sig(ls)]));
 }
-export interface Slot { type: string; key: string; lessons: Lesson[]; chosen: boolean }
+export interface Slot { type: string; key: string; lessons: Lesson[]; chosen: boolean; from: string }
+const typesOf = (c: PlanCourse) => [...new Set(c.groups.flatMap((g) => g.lessons.map((l) => l.type)))].sort();
 /**
- * What is still open for a course after some picks: only parts that some real registration combines with
- * the picks so far (a tutorial tied to its lecture stays tied; free combinations stay free).
+ * A group of the student's own choosing: "~11+23" = the parts of groups 11 and 23, one per lesson type
+ * (types in sorted order). Lectures, tutorials, labs… are chosen separately, whatever the registration groups say.
  */
+export function groupOf(c: PlanCourse, id: string | undefined): Group | undefined {
+  if (!id) return undefined;
+  const real = c.groups.find((g) => g.id === id);
+  if (real || !id.startsWith("~")) return real;
+  const ids = id.slice(1).split("+"), types = typesOf(c);
+  if (ids.length !== types.length) return undefined;
+  const lessons: Lesson[] = [];
+  for (let i = 0; i < ids.length; i++) {
+    const g = c.groups.find((x) => x.id === ids[i]);
+    if (!g) return undefined;
+    lessons.push(...g.lessons.filter((l) => l.type === types[i]));
+  }
+  return { id, lessons };
+}
+/** Build it yourself: every lecture, tutorial, lab… of the course, each type chosen on its own. */
 export function buildCourse(c: PlanCourse, chosen: Record<string, string> = {}) {
   const timed = c.groups.filter((g) => g.lessons.length);
-  const fits = (pick: Record<string, string>) => timed.filter((g) => { const p = partsOf(g); return Object.entries(pick).every(([t, k]) => p.get(t) === k); });
-  let pick = chosen, cands = fits(pick);
-  if (!cands.length) { pick = {}; cands = timed; } // picks from an older copy of the data: start over
   const slots = new Map<string, Slot>();
-  for (const g of cands) for (const [t, k] of partsOf(g)) {
-    if (!slots.has(`${t}\u0000${k}`)) slots.set(`${t}\u0000${k}`, { type: t, key: k, lessons: g.lessons.filter((l) => l.type === t), chosen: pick[t] === k });
+  for (const g of timed) for (const [t, k] of partsOf(g)) {
+    if (!slots.has(`${t}\u0000${k}`)) slots.set(`${t}\u0000${k}`, { type: t, key: k, lessons: g.lessons.filter((l) => l.type === t), chosen: false, from: g.id });
   }
-  const types = [...new Set([...slots.values()].map((s) => s.type))];
-  const done = cands.length > 0 && types.every((t) => pick[t] !== undefined);
-  return { slots: [...slots.values()], types, missing: types.filter((t) => pick[t] === undefined), done, group: done ? cands[0].id : undefined, pick };
+  // picks from an older copy of the data that no longer exist are dropped
+  const pick: Record<string, string> = {};
+  for (const [t, k] of Object.entries(chosen)) if (slots.has(`${t}\u0000${k}`)) pick[t] = k;
+  for (const sl of slots.values()) sl.chosen = pick[sl.type] === sl.key;
+  const types = [...new Set([...slots.values()].map((sl) => sl.type))].sort();
+  const done = types.length > 0 && types.every((t) => pick[t] !== undefined);
+  let group: string | undefined;
+  if (done) {
+    const exact = timed.find((g) => { const p = partsOf(g); return p.size === types.length && types.every((t) => p.get(t) === pick[t]); });
+    group = exact?.id ?? "~" + types.map((t) => slots.get(`${t}\u0000${pick[t]}`)!.from).join("+");
+  }
+  return { slots: [...slots.values()], types, missing: types.filter((t) => pick[t] === undefined), done, group, pick };
 }
 
 /** Side-by-side lanes for blocks that overlap in one day column. */

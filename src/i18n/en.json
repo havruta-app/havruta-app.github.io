@@ -3432,6 +3432,6 @@
     "selfClash": "Some lessons you picked overlap",
     "selfReset": "Start over",
     "selfMissing": "missing: {{what}}",
-    "selfHint": "Every lecture and tutorial of every course is shown together. Click to pick; what no longer fits that course goes away. Click again to undo."
+    "selfHint": "All lectures, tutorials, labs and workshops of all courses are shown together. Each type is chosen on its own: picking a lecture hides only the course's other lectures, and every tutorial stays open. Click again to undo."
   }
 }

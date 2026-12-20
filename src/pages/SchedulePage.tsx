@@ -548,7 +548,8 @@ function SelfBuilder({ built, prefs, dayName, onPick, onClear, actions }: {
   onPick: (code: string, type: string, key: string | null) => void; onClear: () => void; actions?: React.ReactNode;
 }) {
   const { t } = useTranslation();
-  const items = built.flatMap(({ c, s }) => s.slots.flatMap((sl) => sl.lessons.map((l) => ({ ...l, code: c.code, name: c.name, key: sl.key, chosen: sl.chosen }))));
+  // once a lecture (or tutorial, lab…) is chosen, the other options of that type leave the grid; other types stay
+  const items = built.flatMap(({ c, s }) => s.slots.filter((sl) => sl.chosen || s.pick[sl.type] === undefined).flatMap((sl) => sl.lessons.map((l) => ({ ...l, code: c.code, name: c.name, key: sl.key, chosen: sl.chosen }))));
   const chosen = items.filter((x) => x.chosen);
   const clashes = new Set(chosen.filter((a) => chosen.some((b) => b !== a && b.day === a.day && b.start < a.end && a.start < b.end)).map((x) => `${x.code}|${x.type}|${x.day}|${x.start}`));
   const showFri = items.some((l) => l.day === 5);
