@@ -3139,5 +3139,36 @@
     "ai": "Summarize with AI",
     "fail": "The summary failed. Try again.",
     "privacy": "Points are found on your device. The AI summary sends messages to your provider."
+  },
+  "noteCards": {
+    "open": "Cards from note",
+    "title": "Flashcards from this note",
+    "hint": "Cards you wrote in the note are found automatically, no AI needed. You can also ask the AI to write cards from the note.",
+    "syntax": "term :: definition\nQ: question\nA: answer\nCloze: {{c1::answer}}",
+    "none": "No cards found in this note. Write them in the format above, or ask the AI.",
+    "ai": "Write with AI",
+    "noKey": "Add an AI key in Settings to use AI.",
+    "aiFail": "The AI didn't manage it. Try again.",
+    "add_one": "Add 1 card",
+    "add_other": "Add {{count}} cards",
+    "added_one": "1 card added to the course flashcards",
+    "added_other": "{{count}} cards added to the course flashcards",
+    "demoFront": "What is the Nyquist rate?",
+    "demoBack": "Twice the highest frequency in the signal"
+  },
+  "conceptMap": {
+    "tab": "Map",
+    "title": "Concept map",
+    "empty": "No notes in this course yet. Write notes with [[links]], a unit and tags, and the map builds itself.",
+    "hint": "Your notes, study units and shared tags, with the links between them. Arrows show the unit order in the syllabus.",
+    "kind": {
+      "note": "Note",
+      "unit": "Unit",
+      "tag": "Tag"
+    },
+    "next": "Unit order",
+    "lonely_one": "1 note isn't linked to anything",
+    "lonely_other": "{{count}} notes aren't linked to anything",
+    "tip": "Click to highlight what's connected. Click a note again to open it."
   }
 }

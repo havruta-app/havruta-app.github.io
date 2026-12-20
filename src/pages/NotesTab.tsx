@@ -12,6 +12,8 @@ import { Syllabus } from "../components/Syllabus";
 import { SheetPaper, usePrintSheet } from "../components/SheetPaper";
 import { ShareButton } from "../share/ShareButton";
 import { SendToNotes } from "../components/SendToNotes";
+const NoteCards = lazy(() => import("../components/NoteCards").then((m) => ({ default: m.NoteCards })));
+const ConceptMap = lazy(() => import("../components/ConceptMap").then((m) => ({ default: m.ConceptMap })));
 const MyNotes = lazy(() => import("../components/MyNotes").then((m) => ({ default: m.MyNotes })));
 
 const uid = () => crypto.randomUUID();
@@ -46,15 +48,20 @@ export function NotesTab({ courseId, courseName, open: openId }: { courseId: str
     return [...notes].filter((n) => !nq || normalize(`${n.title} ${n.tags.join(" ")} ${n.unit ?? ""} ${n.body}`).includes(nq)).sort((a, b) => b.updatedAt - a.updatedAt);
   }, [notes, q]);
 
-  const [view, setView] = useState<"notes" | "mine" | "syllabus">(() => { const v = new URLSearchParams(location.hash.split("?")[1]).get("view"); return v === "syllabus" || v === "mine" ? v : "notes"; });
+  const [view, setView] = useState<"notes" | "mine" | "syllabus" | "map">(() => { const v = new URLSearchParams(location.hash.split("?")[1]).get("view"); return v === "syllabus" || v === "mine" || v === "map" ? v : "notes"; });
   if (sheet) return <CheatSheet notes={notes} courseName={courseName} onClose={() => setSheet(false)} />;
 
   const switcher = (
     <><CourseNotesStatus courseId={courseId} /><div role="tablist" aria-label={t("notes.sections")} className="mb-3 inline-flex rounded-xl bg-slate-100 p-1 text-sm">
-      {(["notes", "mine", "syllabus"] as const).map((v) => <button key={v} role="tab" aria-selected={view === v} onClick={() => setView(v)} data-tour={v === "mine" ? "mynotes" : undefined} className={`rounded-lg px-3 py-1 ${view === v ? "bg-white font-semibold shadow-sm" : "text-slate-600"}`}>{v === "notes" ? `📓 ${t("course.notes")}` : v === "mine" ? `📥 ${t("myNotes.title")}` : `✅ ${t("syllabus.title")}`}</button>)}
+      {(["notes", "map", "mine", "syllabus"] as const).map((v) => <button key={v} role="tab" aria-selected={view === v} onClick={() => setView(v)} data-tour={v === "mine" ? "mynotes" : undefined} className={`rounded-lg px-3 py-1 ${view === v ? "bg-white font-semibold shadow-sm" : "text-slate-600"}`}>{v === "notes" ? `📓 ${t("course.notes")}` : v === "map" ? `🗺️ ${t("conceptMap.tab")}` : v === "mine" ? `📥 ${t("myNotes.title")}` : `✅ ${t("syllabus.title")}`}</button>)}
     </div></>
   );
   if (view === "syllabus") return <div>{switcher}<Syllabus courseId={courseId} /></div>;
+  if (view === "map") return (
+    <div>{switcher}<Suspense fallback={<div className="h-40 animate-pulse rounded-2xl bg-slate-100" />}>
+      <ConceptMap courseId={courseId} notes={notes} onOpen={(id) => { setSel(id); setView("notes"); }} />
+    </Suspense></div>
+  );
   if (view === "mine") return (
     <div>{switcher}<Suspense fallback={<div className="h-40 animate-pulse rounded-2xl bg-slate-100" />}>
       <MyNotes courseId={courseId} onToNote={async (title, body) => { await create(title, body); setView("notes"); toast(t("myNotes.noteMade")); }} />
@@ -98,6 +105,7 @@ function Editor({ note, all, onOpen }: { note: Note; all: Note[]; onOpen: (id: s
   const [mode, setMode] = useState<"split" | "edit" | "preview">(() => (matchMedia("(min-width: 1024px)").matches ? "split" : "edit"));
   const [cursor, setCursor] = useState(0);
   const [history, setHistory] = useState(false);
+  const [cards, setCards] = useState(false);
   const ta = useRef<HTMLTextAreaElement>(null);
   const saved = useRef(note.body);
 
@@ -184,11 +192,13 @@ function Editor({ note, all, onOpen }: { note: Note; all: Note[]; onOpen: (id: s
 
       <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
         <span>{t("notes.savedAt", { at: ago(note.updatedAt, i18n.language) })}</span>
+        <button type="button" onClick={() => setCards(true)} className="text-brand-700 hover:underline">🃏 {t("noteCards.open")}</button>
         <button type="button" onClick={() => setHistory((h) => !h)} className="text-brand-700 hover:underline" aria-expanded={history}>🕓 {t("notes.history", { count: note.versions.length })}</button>
         <SendToNotes title={title} markdown={body} className="ms-auto text-xs" />
         <button type="button" onClick={remove} className="text-red-700 hover:underline">🗑 {t("notes.delete")}</button>
       </div>
       {history && <History note={note} current={body} onRestore={(b) => setBody(b)} />}
+      {cards && <Suspense fallback={null}><NoteCards courseId={note.courseId} title={title} body={body} onClose={() => setCards(false)} /></Suspense>}
 
       <div className="rounded-xl bg-slate-50 p-3 text-sm">
         <h3 className="text-xs font-semibold text-slate-600">↩ {t("notes.backlinks")}</h3>
