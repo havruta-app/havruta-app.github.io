@@ -89,11 +89,17 @@ export function CoursePrefsCard({ courses }: { courses: Course[] }) {
   const { t } = useTranslation();
   const prefs = useCoursePrefs();
   const [editing, setEditing] = useState<Course | null>(null);
+  const [open, setOpen] = useState(() => localStorage.getItem("havruta.cprefs.open") === "1");
   if (!courses.length) return null;
   return (
     <Card className="space-y-3">
-      <h2 className="font-semibold">📝 {t("cprefs.settingsTitle")}</h2>
-      <p className="text-sm text-slate-600">{t("cprefs.settingsHint")}</p>
+      <button type="button" onClick={() => setOpen((o) => { localStorage.setItem("havruta.cprefs.open", o ? "0" : "1"); return !o; })} aria-expanded={open}
+        className="flex w-full items-center gap-2 text-start">
+        <h2 className="font-semibold">📝 {t("cprefs.settingsTitle")}</h2>
+        <span className="text-xs text-slate-500">{t("cprefs.count", { count: courses.length, hidden: courses.filter((c) => isHidden(c.id, prefs)).length })}</span>
+        <span aria-hidden className={`ms-auto text-slate-500 transition-transform ${open ? "rotate-180" : ""}`}>▾</span>
+      </button>
+      {open && <><p className="text-sm text-slate-600">{t("cprefs.settingsHint")}</p>
       <ul className="divide-y divide-slate-100">
         {courses.map((c) => (
           <li key={c.id} className="flex items-center gap-2 py-2">
@@ -104,7 +110,7 @@ export function CoursePrefsCard({ courses }: { courses: Course[] }) {
             <button className="shrink-0 rounded-lg px-2 py-1 text-xs font-medium text-brand-700 hover:bg-brand-50" onClick={() => setEditing(c)}>✏️ {t("cprefs.edit")}</button>
           </li>
         ))}
-      </ul>
+      </ul></>}
       {editing && <CourseNameDialog course={editing} onClose={() => setEditing(null)} />}
     </Card>
   );

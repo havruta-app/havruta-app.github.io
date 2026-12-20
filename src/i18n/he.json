@@ -2468,7 +2468,9 @@
     "hiddenTag": "מוסתר",
     "settingsTitle": "שמות הקורסים והסתרה",
     "settingsHint": "תנו לכל קורס שם קצר משלכם, או הסתירו קורסים שלא רלוונטיים. השינוי הוא רק אצלכם, ו-Moodle לא משתנה.",
-    "hiddenShort": "\"{{name}}\" הוסתר"
+    "hiddenShort": "\"{{name}}\" הוסתר",
+    "count_one": "קורס אחד · {{hidden}} מוסתרים",
+    "count_other": "{{count}} קורסים · {{hidden}} מוסתרים"
   },
   "courses": {
     "sub_one": "קורס אחד",

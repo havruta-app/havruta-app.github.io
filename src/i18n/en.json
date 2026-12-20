@@ -2404,7 +2404,9 @@
     "hiddenTag": "hidden",
     "settingsTitle": "Course names and hiding",
     "settingsHint": "Give each course a short name of your own, or hide courses you don't need. Only you see this; Moodle doesn't change.",
-    "hiddenShort": "\"{{name}}\" hidden"
+    "hiddenShort": "\"{{name}}\" hidden",
+    "count_one": "1 course · {{hidden}} hidden",
+    "count_other": "{{count}} courses · {{hidden}} hidden"
   },
   "courses": {
     "sub_one": "1 course",
