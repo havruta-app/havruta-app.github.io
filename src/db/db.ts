@@ -209,7 +209,10 @@ export interface PlannerItem {
   due: number;           // unix seconds, like Moodle dates
   hours?: number;        // the student's estimate of the work left
   checklist: { id: string; text: string; done: boolean }[];
-  status: "todo" | "doing" | "done";
+  /** "review": handed in / waiting for a check (the task board's third column). */
+  status: "todo" | "doing" | "review" | "done";
+  /** Free tags for grouping cards on the task board (lower case, no "#"). */
+  tags?: string[];
   updatedAt: number;
   deleted?: boolean;     // kept as a marker so a cloud backup does not bring it back
   /** What it is. Items made before v9 have none and count as homework. */

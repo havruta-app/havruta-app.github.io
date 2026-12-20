@@ -311,7 +311,7 @@ function ExternalRow({ p, courses }: { p: PlannerItem; courses: Course[] }) {
           <p className="text-xs text-slate-500">{new Date(p.due * 1000).toLocaleString(i18n.language, { weekday: "short", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" })}{course ? ` · ${course}` : ""}{p.hours ? ` · ${t("planner.hoursShort", { count: p.hours })}` : ""}</p>
         </div>
         <Select aria-label={t("planner.status")} className="!w-auto !py-1 text-xs" value={p.status} onChange={(e) => void save({ status: e.target.value as PlannerItem["status"] })}>
-          {(["todo", "doing", "done"] as const).map((s) => <option key={s} value={s}>{t(`planner.st.${s}`)}</option>)}
+          {(["todo", "doing", "review", "done"] as const).map((s) => <option key={s} value={s}>{t(`planner.st.${s}`)}</option>)}
         </Select>
       </div>
       {p.checklist.length > 0 && (

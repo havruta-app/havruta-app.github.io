@@ -180,7 +180,9 @@ async function seed(lang: "he" | "en") {
   await db.plannerItems.bulkPut([
     { id: "demo-meet-1", kind: "meeting", title: he ? "שעת קבלה עם המתרגל" : "Office hours with the TA", courseId: cid(1), due: at(0, 13), endAt: at(0, 14), checklist: [], status: "todo", updatedAt: Date.now() },
     { id: "demo-task-1", kind: "task", title: he ? "לסכם הרצאה 3" : "Summarise lecture 3", courseId: cid(3), due: at(0, 20), checklist: [], status: "done", updatedAt: Date.now() },
-    { id: "demo-task-2", kind: "task", title: he ? "להדפיס דף נוסחאות" : "Print the formula sheet", due: at(1, 9), allDay: true, checklist: [], status: "todo", updatedAt: Date.now() },
+    { id: "demo-task-2", kind: "task", title: he ? "להדפיס דף נוסחאות" : "Print the formula sheet", due: at(1, 9), allDay: true, checklist: [], status: "todo", tags: [he ? "מבחן" : "exam"], updatedAt: Date.now() },
+    { id: "demo-task-3", kind: "task", title: he ? "לבקש מהמתרגל בדיקה של טיוטת הדוח" : "Ask the TA to check the report draft", courseId: cid(2), due: at(2, 12), allDay: true, checklist: [], status: "review", tags: [he ? "מעבדה" : "lab"], updatedAt: Date.now() },
+    { id: "demo-task-4", kind: "task", title: he ? "לפתור 5 שאלות ממבחני עבר" : "Solve 5 past-exam questions", courseId: cid(3), due: at(3, 12), allDay: true, checklist: [], status: "todo", tags: [he ? "מבחן" : "exam"], updatedAt: Date.now() },
     { id: "demo-exam-1", kind: "exam", title: he ? "בוחן בית בחדו״א" : "Calculus take-home quiz", courseId: cid(3), due: at(1, 18), checklist: [], status: "todo", updatedAt: Date.now() },
   ]);
 

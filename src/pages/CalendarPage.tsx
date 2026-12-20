@@ -21,8 +21,9 @@ const HOUR_PX = 52;
 const MonthView = lazy(() => import("./PlannerViews").then((m) => ({ default: m.MonthView })));
 const AgendaView = lazy(() => import("./PlannerViews").then((m) => ({ default: m.AgendaView })));
 const PlannerPanel = lazy(() => import("./PlannerViews").then((m) => ({ default: m.PlannerPanel })));
-type View = "week" | "month" | "agenda" | "planner";
-const VIEWS: View[] = ["week", "month", "agenda", "planner"];
+const BoardView = lazy(() => import("./BoardView"));
+type View = "week" | "month" | "agenda" | "planner" | "board";
+const VIEWS: View[] = ["week", "month", "agenda", "board", "planner"];
 const KIND_ICON: Record<ClassSlot["kind"], string> = { lecture: "🎤", tutorial: "✏️", lab: "🧪", other: "📌" };
 
 type Draft = Omit<ClassSlot, "id" | "updatedAt" | "source"> & { id?: string; days: number[] };
@@ -43,6 +44,12 @@ export function CalendarPage() {
     return VIEWS.includes(v) ? v : "week";
   });
   const setView = (v: View) => { setViewState(v); history.replaceState(null, "", `#/calendar${v === "week" ? "" : `?view=${v}`}`); };
+  // A link to #/calendar?view=… (help articles, the dashboard) while the calendar is already open.
+  useEffect(() => {
+    const on = () => { if (!location.hash.startsWith("#/calendar")) return; const v = new URLSearchParams(location.hash.split("?")[1]).get("view") as View; setViewState(VIEWS.includes(v) ? v : "week"); };
+    addEventListener("hashchange", on);
+    return () => removeEventListener("hashchange", on);
+  }, []);
   const [now, setNow] = useState(() => new Date());
   const fileRef = useRef<HTMLInputElement>(null);
   useEffect(() => { const i = setInterval(() => setNow(new Date()), 60_000); return () => clearInterval(i); }, []);
@@ -216,6 +223,7 @@ export function CalendarPage() {
           {view === "month" && <MonthView anchor={anchor} onPickDay={(d) => setPdraft(newPersonal(d))} onOpenWeek={(d) => { setAnchor(weekStart(d)); setDay(d.getDay()); setView("week"); }} onMoodleDrop={onMoodle} />}
           {view === "agenda" && <AgendaView courses={courses} />}
           {view === "planner" && <PlannerPanel courses={courses} />}
+          {view === "board" && <BoardView courses={courses} onOpen={(p) => setPdraft(draftFromItem(p))} onAdd={() => setPdraft(newPersonal(now))} />}
         </Suspense>
       )}
       {view === "week" && <>
