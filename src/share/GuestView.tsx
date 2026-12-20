@@ -153,7 +153,7 @@ function QuizGuest({ item, link }: { item: SharedQuiz; link: string }) {
       <Card className="space-y-3 text-center">
         <p className="text-4xl" aria-hidden>{s.correct === s.total ? "🏆" : s.correct >= s.total * 0.7 ? "💪" : "📚"}</p>
         <p className="text-xl font-bold" aria-live="polite">{t("study.quiz.score", { score: s.correct, total: s.total })}</p>
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <a className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#25D366] px-4 font-semibold text-white" href={whatsappUrl(`${msg} ${link}`)} target="_blank" rel="noopener noreferrer">💬 {t("shared.challenge")}</a>
           <Button variant="subtle" onClick={() => { setI(0); setPicks(qs.map(() => null)); setShown(false); }}>🔁 {t("shared.again")}</Button>
         </div>

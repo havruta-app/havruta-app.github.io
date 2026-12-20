@@ -56,7 +56,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode; resetKey?: s
         <div className="text-4xl" aria-hidden>🧯</div>
         <h1 className="text-xl font-bold">{this.t("title")}</h1>
         <p className="text-sm text-slate-600 dark:text-slate-300">{this.t("body")}</p>
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <button className={`${btn} bg-brand-700 text-white hover:bg-brand-800`} onClick={() => location.reload()}>↻ {this.t("reload")}</button>
           <button className={`${btn} bg-slate-100 hover:bg-slate-200 dark:bg-slate-800`} onClick={() => void this.backup()}>💾 {this.t("backup")}</button>
           <button className={`${btn} bg-slate-100 hover:bg-slate-200 dark:bg-slate-800`} onClick={() => void this.copy()}>📋 {this.t("copy")}</button>

@@ -274,7 +274,7 @@ function PageSkeleton() {
   return (
     <div className="animate-pulse space-y-4" aria-hidden>
       <div className="h-7 w-48 rounded-lg bg-slate-200" />
-      <div className="grid gap-3 sm:grid-cols-2">{[0, 1, 2, 3].map((i) => <div key={i} className="h-24 rounded-2xl bg-slate-200/70" />)}</div>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">{[0, 1, 2, 3].map((i) => <div key={i} className="h-24 rounded-2xl bg-slate-200/70" />)}</div>
     </div>
   );
 }

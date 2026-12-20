@@ -10,7 +10,7 @@ export function RubricEditor({ rubric, onChange }: { rubric: Rubric; onChange: (
   const setQ = (i: number, p: Partial<Rubric["questions"][number]>) => onChange({ ...rubric, questions: rubric.questions.map((q, j) => (j === i ? { ...q, ...p } : q)) });
   const setD = (i: number, p: Partial<Rubric["deductions"][number]>) => onChange({ ...rubric, deductions: rubric.deductions.map((d, j) => (j === i ? { ...d, ...p } : d)) });
   return (
-    <div className="grid gap-3 md:grid-cols-2">
+    <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
       <div className="min-w-0 space-y-1.5">
         <h4 className="text-xs font-semibold text-slate-600">{t("grading.questions")} · {t("grading.maxTotal", { n: rubricMax(rubric) })}</h4>
         {rubric.questions.map((q, i) => (

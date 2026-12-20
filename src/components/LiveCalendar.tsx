@@ -50,7 +50,7 @@ function AccountFeed({ account, multi }: { account: Account; multi: boolean }) {
         <Button onClick={create} disabled={busy}>{busy ? t("common.loading") : `📅 ${t("livecal.create")}`}</Button>
       ) : (
         <div className="animate-fade-up space-y-3">
-          <div className="grid gap-2 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
             <a className={btn} href={googleSubscribeUrl(feed)} target="_blank" rel="noopener noreferrer"><span aria-hidden>🟦</span>Google Calendar</a>
             <a className={btn} href={webcalUrl(feed)}><span aria-hidden>🍎</span>{t("livecal.apple")}</a>
             <a className={btn} href={outlookSubscribeUrl(feed, calName)} target="_blank" rel="noopener noreferrer"><span aria-hidden>📨</span>Outlook</a>

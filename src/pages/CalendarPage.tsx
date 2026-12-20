@@ -204,12 +204,13 @@ export function CalendarPage() {
         <input ref={fileRef} type="file" accept=".ics,text/calendar" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void importFile(f); }} />
       </div>
 
-      <div className="flex items-center gap-2">
+      {/* Week navigation moves the week and month views only. */}
+      {(view === "week" || view === "month") && <div className="flex items-center gap-2">
         <Button variant="subtle" className="!px-2.5" aria-label={t("cal.prev")} onClick={() => setAnchor(addDays(anchor, -7))}>{lang === "he" ? "→" : "←"}</Button>
         <Button variant="subtle" disabled={isThisWeek} onClick={() => { setAnchor(weekStart(new Date())); setDay(new Date().getDay()); }}>{t("cal.today")}</Button>
         <Button variant="subtle" className="!px-2.5" aria-label={t("cal.next")} onClick={() => setAnchor(addDays(anchor, 7))}>{lang === "he" ? "←" : "→"}</Button>
         <span className="ms-2 text-sm font-medium text-slate-600">{weekLabel}</span>
-      </div>
+      </div>}
 
       <div role="tablist" data-tour="cal-views" aria-label={t("planner.views")} className="flex w-fit flex-wrap gap-1 rounded-xl bg-slate-100 p-1">
         {VIEWS.map((v) => (

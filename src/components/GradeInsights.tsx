@@ -40,7 +40,7 @@ export function GradeInsights({ rows, blur, onCategory }: { rows: InsightRow[]; 
         <Button variant="subtle" onClick={() => window.print()}>🖨️ {t("analytics.print")}</Button>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="rounded-2xl border border-slate-200 bg-white p-3">
           <h3 className="text-sm font-semibold">{t("analytics.trend")}</h3>
           {trend.length < 2 ? <p className="py-6 text-center text-xs text-slate-500">{t("analytics.trendEmpty")}</p> : <TrendChart points={trend} blur={blur} />}

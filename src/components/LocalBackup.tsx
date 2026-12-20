@@ -48,7 +48,7 @@ export function LocalBackupCard() {
         <h2 className="font-semibold">💾 {t("localBackup.title")}</h2>
         <p className="text-sm text-slate-600">{t("localBackup.sub")}</p>
       </div>
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <Field label={t("localBackup.password")}><Input type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} /></Field>
         <Field label={t("localBackup.password2")}><Input type="password" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} /></Field>
       </div>

@@ -244,7 +244,7 @@ function AddManualCourse({ defaultSemester }: { defaultSemester: string }) {
     <Card className="space-y-3">
       <h2 className="font-semibold">✍️ {t("grades.addManual")}</h2>
       <p className="text-xs text-slate-500">{t("grades.addManualHint")}</p>
-      <form className="grid gap-2 sm:grid-cols-[1fr_100px_100px_auto]" onSubmit={async (e) => {
+      <form className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_100px_100px_auto]" onSubmit={async (e) => {
         e.preventDefault();
         if (!name.trim()) return;
         const list = await getKV<ManualCourse[]>("grades.manual", []);

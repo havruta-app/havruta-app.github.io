@@ -71,7 +71,7 @@ export function GroupBoard({ g }: { g: Group }) {
         <Input value={adding} onChange={(e) => setAdding(e.target.value)} maxLength={200} placeholder={t("kanban.addPh")} aria-label={t("kanban.add")} />
         <Button type="submit" disabled={!adding.trim()}>{t("kanban.add")}</Button>
       </form>
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {COLUMNS.map((col) => (
           <div key={col} className="rounded-2xl bg-slate-100/70 p-2 dark:bg-slate-800/40">
             <h3 className="mb-2 flex items-center justify-between px-1 text-sm font-semibold">

@@ -103,7 +103,7 @@ export default function BoardView({ courses, onOpen, onAdd }: { courses: Course[
         {column(phoneCol, true)}
       </div>
       <div className="hidden sm:block">
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{COLUMNS.map((c) => column(c))}</div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">{COLUMNS.map((c) => column(c))}</div>
       </div>
     </div>
   );

@@ -59,7 +59,7 @@ export function CourseGrades({ courseId }: { courseId: string }) {
         </div>
       ) : (
         <>
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <Stat label={t("grades.moodleTotal")} value={fmt(st.moodleTotal, 1)} blur={blur}
               note={st.graded < st.items && st.moodleTotal !== null ? t("grades.moodleTotalNote") : undefined} />
             <Stat label={t("grades.soFar")} value={st.graded ? fmt(st.soFar, 1) : "—"} blur={blur} hint={t("grades.soFarHint")}
@@ -169,7 +169,7 @@ function ExamCalculator({ courseId, items }: { courseId: string; items: Grade[] 
         <h3 className="text-lg font-bold">🎯 {t("grades.calcTitle")}</h3>
         <p className="text-sm text-slate-600">{t("grades.calcIntro")}</p>
       </div>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <label className="space-y-1 text-sm">
           <span className="font-medium text-slate-700">{t("grades.whichExam")}</span>
           <Select value={exam} onChange={(e) => setExam(e.target.value)}>

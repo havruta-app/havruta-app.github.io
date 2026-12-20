@@ -117,7 +117,7 @@ export function Dashboard({ mode = "home" }: { mode?: "home" | "courses" }) {
   };
 
   const grid = (items: Course[]) => (
-    <div data-tour="course-list" className={`grid gap-3 sm:grid-cols-2 ${coursesMode ? "xl:grid-cols-3" : ""}`}>
+    <div data-tour="course-list" className={`grid grid-cols-1 gap-3 sm:grid-cols-2 ${coursesMode ? "xl:grid-cols-3" : ""}`}>
       {items.map((c, i) => {
         const look = courseLook(c);
         const next = nextFor(c.id);

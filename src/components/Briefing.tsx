@@ -391,7 +391,7 @@ function CoursesStrip({ courses }: { courses: Course[] }) {
         <h2 className="flex-1 text-sm font-semibold text-slate-600">📚 {t("brief.myCourses")}</h2>
         <a href="#/courses" className={linkCls}>{t("brief.allCourses")}</a>
       </div>
-      <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+      <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
         {courses.map((c) => {
           const base = `#/course/${encodeURIComponent(c.id)}`;
           return (

@@ -56,7 +56,7 @@ export function Welcome({ onStart, started }: { onStart: () => void; started?: b
 
       <section aria-labelledby="features">
         <h2 id="features" className="sr-only">{t("welcome.featuresTitle")}</h2>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {FEATURES.map((f, i) => (
             <article key={f} className={`reveal lift rounded-2xl bg-gradient-to-b ${TINTS[f]} to-white to-60% p-5 shadow-sm ring-1 ring-slate-200`} style={delay((i % 3) * 110)}>
               <div className="wiggle-on-hover mb-3 inline-flex h-12 w-12 items-center justify-center rounded-xl bg-white text-2xl shadow-sm" aria-hidden>{ICONS[f]}</div>

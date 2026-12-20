@@ -161,7 +161,7 @@ export function AiChat({ scope, about, who = "student", context, contextLabel, p
         {showPresets && (
           <div className="space-y-2">
             <p className="text-sm text-slate-600">{t("chat.start")}</p>
-            <div className="grid gap-2 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {presets.map((p) => (
                 <button key={p.id} type="button" disabled={!hasKey}
                   onClick={() => (p.draft ? (setDraft(p.prompt), setTimeout(() => inputRef.current?.focus(), 0)) : void send(p.prompt))}

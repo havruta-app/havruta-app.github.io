@@ -145,7 +145,7 @@ function TurnInput() {
     <details className="rounded-lg border border-slate-200 p-3">
       <summary className="cursor-pointer text-sm font-medium">{t("room.turnTitle")}</summary>
       <p className="my-2 text-xs text-slate-500">{t("room.turnHint")}</p>
-      <form className="grid gap-2 sm:grid-cols-3" onSubmit={async (e) => {
+      <form className="grid grid-cols-1 gap-2 sm:grid-cols-3" onSubmit={async (e) => {
         e.preventDefault();
         if (v.urls.trim()) await vault.set("turn", JSON.stringify({ ...v, urls: v.urls.trim() }));
         else await vault.remove("turn");
@@ -205,7 +205,7 @@ function AiSettings() {
   return (
     <Card className="space-y-3">
       <h2 className="font-semibold">✨ {t("settings.ai")}</h2>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Field label={t("settings.provider")}>
           <Select value={s.provider} onChange={(e) => update({ provider: e.target.value as Provider })}>
             <option value="anthropic">Anthropic (Claude)</option>

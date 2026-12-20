@@ -53,7 +53,7 @@ export function StudyToolsPage({ kind }: { kind: "cards" | "notes" }) {
       {courses.length === 0 ? (
         <Card className="py-10 text-center"><div className="text-4xl" aria-hidden>{kind === "cards" ? "🃏" : "📓"}</div><p className="mt-2 text-sm text-slate-600">{t("tools.noCourses")}</p></Card>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {rows.map(({ c, total, due }) => (
             <a key={c.id} href={href(c.id, kind === "cards" ? "study" : "notes")} className="lift flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
               <CourseAvatar course={c} size={40} />

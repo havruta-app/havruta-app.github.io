@@ -58,7 +58,7 @@ export function GroupsPage({ groupId }: { groupId?: string }) {
           {newBtn}
         </div>
       ) : (
-        <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {groups.map((g, i) => {
             const c = courses?.find((x) => x.courseHash === g.courseHash);
             const l = lookOf(g.id, looks);

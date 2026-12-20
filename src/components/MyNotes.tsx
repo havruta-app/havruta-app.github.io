@@ -152,7 +152,7 @@ function Sdocx({ f }: { f: MyFile }) {
   return (
     <div className="space-y-3 p-3">
       <p className="rounded-xl bg-amber-50 p-2 text-xs text-amber-900">{t("myNotes.sdocxPartial")}</p>
-      {!!urls.length && <div className="grid gap-2 sm:grid-cols-2">{urls.map((u, i) => <img key={u} src={u} alt={t("myNotes.sdocxImage", { n: i + 1 })} className="w-full rounded-lg ring-1 ring-slate-200" loading="lazy" />)}</div>}
+      {!!urls.length && <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">{urls.map((u, i) => <img key={u} src={u} alt={t("myNotes.sdocxImage", { n: i + 1 })} className="w-full rounded-lg ring-1 ring-slate-200" loading="lazy" />)}</div>}
       {f.text && <pre className="max-h-[50vh] overflow-auto whitespace-pre-wrap rounded-xl bg-slate-50 p-3 font-sans text-sm" dir="auto">{f.text}</pre>}
     </div>
   );

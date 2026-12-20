@@ -312,7 +312,7 @@ function Moderation({ draft, save }: { draft: GlobalModerationListV1; save: Save
               <button type="button" className="text-red-600" onClick={() => save({ ...draft, blockedEventIds: draft.blockedEventIds.filter((x) => x.eventId !== b.eventId) }, "unhide_event", b.eventId)}>✕</button></li>
           ))}
         </ul>
-        <form className="grid gap-2 sm:grid-cols-2" onSubmit={async (e) => {
+        <form className="grid grid-cols-1 gap-2 sm:grid-cols-2" onSubmit={async (e) => {
           e.preventDefault();
           if (!okPk) return;
           await save(block(draft, pk.trim().toLowerCase(), action, reason, DURATIONS.find(([l]) => l === dur)![1], note), `block_${action}`, pk);
@@ -332,14 +332,14 @@ function Moderation({ draft, save }: { draft: GlobalModerationListV1; save: Save
       </Card>
       <Card className="space-y-2">
         <h2 className="font-semibold">{t("admin.announcement")}</h2>
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <Input placeholder="כותרת" value={ann.titleHe} onChange={(e) => setAnn({ ...ann, titleHe: e.target.value })} dir="rtl" />
           <Input placeholder="Title" value={ann.titleEn} onChange={(e) => setAnn({ ...ann, titleEn: e.target.value })} dir="ltr" />
           <Textarea rows={2} placeholder="תוכן" value={ann.bodyHe} onChange={(e) => setAnn({ ...ann, bodyHe: e.target.value })} dir="rtl" />
           <Textarea rows={2} placeholder="Body" value={ann.bodyEn} onChange={(e) => setAnn({ ...ann, bodyEn: e.target.value })} dir="ltr" />
           <Select value={ann.level} onChange={(e) => setAnn({ ...ann, level: e.target.value as Announcement["level"] })}><option value="info">info</option><option value="warning">warning</option></Select>
         </div>
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <Alert tone={ann.level === "warning" ? "warn" : "info"}><b>{ann.titleHe}</b> {ann.bodyHe}</Alert>
           <div dir="ltr"><Alert tone={ann.level === "warning" ? "warn" : "info"}><b>{ann.titleEn}</b> {ann.bodyEn}</Alert></div>
         </div>
@@ -407,7 +407,7 @@ function Ads() {
       <Textarea rows={14} dir="ltr" className="font-mono text-xs" value={text} onChange={(e) => setText(e.target.value)} />
       {v.ok ? <Alert tone="success">✓ {t("admin.adsOk")}</Alert> : <Alert tone="error"><ul className="text-xs" dir="ltr">{Object.entries(v.errors).map(([k, e]) => <li key={k}>{k}: {e.join(", ")}</li>)}</ul></Alert>}
       {parsed?.campaigns?.length ? (
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {parsed.campaigns.slice(0, 4).map((c) => (
             <div key={c.id} className="rounded-xl border border-slate-200 p-3 text-sm">
               <span className="text-[10px] uppercase text-slate-400">{c.kind === "sponsored" ? t("ads.sponsored") : t("ads.tip")}</span>
