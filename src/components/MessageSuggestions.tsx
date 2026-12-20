@@ -12,6 +12,7 @@ import { extractCandidates, knownKey, type Candidate, type SourceMsg } from "../
 import { KIND_ICON, PERSONAL_KINDS, saveDraft, type PersonalKind } from "../planner/personal";
 import { isDemo } from "../demo/mode";
 import { htmlText } from "./SafeHtml";
+import { MAIL_CACHE } from "../mail/courseMail";
 import { Button, Input, Select } from "./ui";
 import { toast } from "./fx";
 
@@ -23,7 +24,8 @@ export function useSourceMessages(days = 45): SourceMsg[] {
   return useLiveQuery(async () => {
     const from = Date.now() / 1000 - days * DAY;
     const list = await db.discussions.where("modified").above(from).toArray();
-    return list.filter((d) => !isHidden(d.courseId, prefs)).map((d) => ({ id: d.id, courseId: d.courseId, subject: d.subject, text: htmlText(d.message), created: d.created }));
+    const mail = (await getKV<SourceMsg[]>(MAIL_CACHE, [])).filter((m) => m.created > from && !isHidden(m.courseId, prefs));
+    return [...list.filter((d) => !isHidden(d.courseId, prefs)).map((d) => ({ id: d.id, courseId: d.courseId, subject: d.subject, text: htmlText(d.message), created: d.created })), ...mail];
   }, [prefs, days]) ?? [];
 }
 
@@ -115,7 +117,7 @@ export default function MessageSuggestions({ onClose }: { onClose: () => void })
                 <span className="text-xs text-brand-700">{names.get(c.courseId) ?? ""}</span>
               </div>
               <blockquote className="border-s-2 border-slate-100 ps-2 text-xs text-slate-600" dir="auto">
-                <a href={`#/course/${encodeURIComponent(c.courseId)}?tab=forums&d=${encodeURIComponent(c.source.id)}`} className="font-medium text-slate-700 hover:underline">{c.source.subject}</a>
+                <a href={c.source.id.startsWith("mail:") ? `#/mail?m=${encodeURIComponent(c.source.id.slice(5))}` : `#/course/${encodeURIComponent(c.courseId)}?tab=forums&d=${encodeURIComponent(c.source.id)}`} className="font-medium text-slate-700 hover:underline">{c.source.subject}</a>
                 {c.source.snippet && <>: “{c.source.snippet}”</>}
               </blockquote>
               <div className="flex flex-wrap gap-2">

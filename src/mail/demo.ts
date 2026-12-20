@@ -12,12 +12,13 @@ function seed(): Box[] {
   const m = (folder: string, from: Addr, subject: string, body: string, hoursAgo: number, extra: Partial<Box> = {}): Box => ({
     id: `demo-mail-${++n}`, folder, from, to: [me], cc: [], subject, body, preview: body.slice(0, 120), date: now - hoursAgo * H, read: false, attachments: false, flagged: false, ...extra,
   });
-  const maya: Addr = { name: "ד\"ר מאיה כהן", address: "maya.cohen@demo.ac.il" };
-  const ta: Addr = { name: "יואב לוי (מתרגל)", address: "yoav.levi@demo.ac.il" };
+  const maya: Addr = { name: "ד\"ר מאיה כהן", address: "maya.cohen@demo.invalid" };
+  const ta: Addr = { name: "יואב בר (מתרגל)", address: "yoav.bar@demo.invalid" };
   const office: Addr = { name: "מזכירות הפקולטה", address: "office@demo.ac.il" };
   return [
     m("inbox", maya, "שעת קבלה השבוע זזה ליום חמישי", "שלום לכולם,\nשעת הקבלה של השבוע תתקיים ביום חמישי בין 14:00 ל-15:00 בחדר 302, במקום ביום שלישי.\n\nבהצלחה,\nמאיה", 3),
     m("inbox", ta, "הערות על תרגיל בית 1", "היי,\nבדקתי את תרגיל 1. סעיף 3 היה חסר ניתוח זמן ריצה, ולכן הורדתי 8 נקודות. אפשר לבוא לשאול בשעת התרגול.\n\nיואב", 26, { attachments: true }),
+    m("inbox", { name: "צוות הקורס", address: "signals.staff@demo.invalid" }, "044131 – הבוחן נדחה", "שלום,\nהבוחן באותות ומערכות נדחה ליום ראשון הבא בשעה 10:30, באולם 1. החומר לא השתנה.", 8),
     m("inbox", office, "תזכורת: הרשמה למועד ב׳", "ההרשמה למועד ב׳ נפתחת ביום ראשון ונסגרת כעבור שבוע. ההרשמה דרך מערכת הרישום של המוסד.", 50, { read: true }),
     m("inbox", { name: "רוני (קבוצת למידה)", address: "roni@demo.ac.il" }, "נפגשים לפני המבחן?", "מה דעתכם להיפגש ביום רביעי בערב בחדר של חברותא? אני מביא את הסיכום של פרק 4.", 72, { read: true, flagged: true }),
     m("sentitems", me, "שאלה על סעיף 2", "שלום, בסעיף 2 לא ברור אם מותר להניח שהגרף קשיר. תודה!", 30, { read: true, from: me, to: [ta] }),

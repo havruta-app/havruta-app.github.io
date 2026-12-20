@@ -1,5 +1,5 @@
 /** Outlook mail inside Havruta: folders, list, reading, compose, reply, forward, flag, archive and delete. */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, Button, Input, Textarea } from "../components/ui";
 import { toast } from "../components/fx";
@@ -7,6 +7,8 @@ import {
   folders as loadFolders, forward, mailAccount, mailAvailable, mailSignIn, message, messages, move, parseRecipients, reply, send, setFlag, setRead,
   MailNotConfigured, type Folder, type Msg, type MsgHead,
 } from "../mail/outlook";
+import { courseOf } from "../mail/match";
+import { rememberCourseMail, useCourseSigs } from "../mail/courseMail";
 
 type Compose = { mode: "new" | "reply" | "replyAll" | "forward"; to: string; cc: string; subject: string; body: string; ref?: Msg };
 
@@ -28,6 +30,19 @@ export function MailPage() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [compose, setCompose] = useState<Compose | null>(null);
+  const params = new URLSearchParams(location.hash.split("?")[1] ?? "");
+  const [course, setCourse] = useState(params.get("course") ?? "");
+  const sigs = useCourseSigs();
+  const tagOf = useMemo(() => new Map(list.map((m) => [m.id, courseOf(m, sigs)])), [list, sigs]);
+  const nameOf = (id: string) => { const c = sigs.find((x) => x.id === id); return c ? c.alias || c.name : ""; };
+  const shown = course === "" ? list : list.filter((m) => (course === "*" ? !!tagOf.get(m.id) : tagOf.get(m.id) === course));
+  const courseMailCount = list.filter((m) => tagOf.get(m.id)).length;
+
+  // Course emails feed the calendar suggestions (dates, rooms, office hours).
+  useEffect(() => {
+    const items = list.flatMap((m) => { const c = tagOf.get(m.id); return c ? [{ id: `mail:${m.id}`, courseId: c, subject: m.subject, text: m.preview, created: Math.floor(m.date / 1000) }] : []; });
+    void rememberCourseMail(items);
+  }, [list, tagOf]);
 
   const fail = useCallback((e: unknown) => {
     if (e instanceof MailNotConfigured) { setState("off"); return; }
@@ -39,7 +54,7 @@ export function MailPage() {
     if (!(await mailAvailable())) { setState("off"); return; }
     const a = await mailAccount();
     if (!a) { setState("signedOut"); return; }
-    setAccount(a); setState("ready");
+    setAccount(a); setState("ready"); localStorage.setItem("havruta.mail.used", "1");
   })(); }, []);
 
   const refreshFolders = useCallback(async () => {
@@ -56,9 +71,14 @@ export function MailPage() {
     } catch (e) { fail(e); } finally { setBusy(false); }
   }, [folder, q, next, fail]);
   useEffect(() => { void loadList(); setOpen(null); }, [folder]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { const id = params.get("m"); if (state === "ready" && id) void message(id).then(setOpen).catch(() => {}); }, [state]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function read(h: MsgHead) {
-    try { setOpen(await message(h.id)); setList((l) => l.map((x) => (x.id === h.id ? { ...x, read: true } : x))); void refreshFolders(); } catch (e) { fail(e); }
+    try {
+      const full = await message(h.id);
+      setOpen(full);
+      const c = courseOf(full, sigs);
+      if (c) void rememberCourseMail([{ id: `mail:${full.id}`, courseId: c, subject: full.subject, text: full.body.slice(0, 4000), created: Math.floor(full.date / 1000) }]); setList((l) => l.map((x) => (x.id === h.id ? { ...x, read: true } : x))); void refreshFolders(); } catch (e) { fail(e); }
   }
   async function act(fn: () => Promise<unknown>, done: string, close = false) {
     try { await fn(); toast(done); if (close) setOpen(null); await loadList(); void refreshFolders(); } catch (e) { fail(e); }
@@ -107,7 +127,13 @@ export function MailPage() {
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="text-2xl font-bold text-slate-900">📧 {t("mail.title")}</h1>
         <span className="text-sm text-slate-500">{account}</span>
-        <Button className="ms-auto" onClick={() => setCompose({ mode: "new", to: "", cc: "", subject: "", body: "" })}>✏️ {t("mail.compose")}</Button>
+        <select value={course} onChange={(e) => setCourse(e.target.value)} aria-label={t("mail.byCourse")} className="ms-auto max-w-[14rem] rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm">
+          <option value="">{t("mail.allMail")}</option>
+          <option value="*">🎓 {t("mail.courseMail")}</option>
+          {sigs.map((c) => <option key={c.id} value={c.id}>{c.alias || c.name}</option>)}
+        </select>
+        {courseMailCount > 0 && <a href="#/calendar?suggest=1" className="text-sm font-medium text-brand-700 hover:underline">💡 {t("mail.toCalendar")}</a>}
+        <Button onClick={() => setCompose({ mode: "new", to: "", cc: "", subject: "", body: "" })}>✏️ {t("mail.compose")}</Button>
       </div>
       {err && <Alert tone="error">{err}</Alert>}
       <div className="grid gap-3 lg:grid-cols-[12rem_20rem_1fr]">
@@ -126,9 +152,10 @@ export function MailPage() {
         </nav>
         <section className={`space-y-2 ${open ? "hidden lg:block" : ""}`} aria-label={cur ? name(cur) : t("mail.list")}>
           <form onSubmit={(e) => { e.preventDefault(); void loadList(); }}><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={`🔎 ${t("mail.search")}`} aria-label={t("mail.search")} /></form>
-          {!list.length && !busy && <p className="rounded-xl border border-dashed border-slate-300 p-4 text-center text-sm text-slate-500">{t("mail.empty")}</p>}
+          {course && <p className="text-xs text-slate-500">{t("mail.filterNote", { n: shown.length, total: list.length })}</p>}
+          {!shown.length && !busy && <p className="rounded-xl border border-dashed border-slate-300 p-4 text-center text-sm text-slate-500">{t("mail.empty")}</p>}
           <ul className="space-y-1">
-            {list.map((m) => (
+            {shown.map((m) => (
               <li key={m.id}><button onClick={() => void read(m)} aria-current={open?.id === m.id ? "true" : undefined}
                 className={`w-full rounded-xl px-3 py-2 text-start ring-1 ${open?.id === m.id ? "bg-brand-50 ring-brand-600" : "bg-white ring-slate-200 hover:bg-slate-50"}`}>
                 <div className="flex items-center gap-2 text-sm">
@@ -138,6 +165,7 @@ export function MailPage() {
                 </div>
                 <div className={`truncate text-sm ${m.read ? "text-slate-700" : "font-semibold text-slate-900"}`} dir="auto">{m.subject || t("mail.noSubject")}</div>
                 <div className="truncate text-xs text-slate-500" dir="auto">{m.preview}</div>
+                {tagOf.get(m.id) && <span className="mt-1 inline-block max-w-full truncate rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-medium text-brand-700">🎓 {nameOf(tagOf.get(m.id)!)}</span>}
               </button></li>
             ))}
           </ul>
@@ -148,6 +176,7 @@ export function MailPage() {
             <div className="space-y-3">
               <button className="text-sm text-brand-700 lg:hidden" onClick={() => setOpen(null)}>← {t("mail.back")}</button>
               <h2 className="text-lg font-semibold" dir="auto">{open.subject || t("mail.noSubject")}</h2>
+              {courseOf(open, sigs) && <a href={`#/course/${encodeURIComponent(courseOf(open, sigs)!)}`} className="inline-block rounded-full bg-brand-50 px-2 py-0.5 text-xs font-medium text-brand-700 hover:underline">🎓 {nameOf(courseOf(open, sigs)!)}</a>}
               <div className="text-sm text-slate-600">
                 <div><b>{open.from.name}</b> &lt;{open.from.address}&gt; · {new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short" }).format(open.date)}</div>
                 <div className="text-xs">{t("mail.to")}: {open.to.map((a) => a.name || a.address).join(", ")}{open.cc.length ? ` · ${t("mail.cc")}: ${open.cc.map((a) => a.name || a.address).join(", ")}` : ""}</div>

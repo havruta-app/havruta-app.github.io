@@ -3260,6 +3260,12 @@
       "archive": "Archive",
       "junkemail": "Junk Email",
       "deleteditems": "Deleted Items"
-    }
+    },
+    "byCourse": "Filter by course",
+    "allMail": "All mail",
+    "courseMail": "Course mail only",
+    "toCalendar": "Dates from mail to the calendar",
+    "filterNote": "{{n}} of the {{total}} loaded messages. \"More messages\" loads more.",
+    "courseLink": "Course mail"
   }
 }
