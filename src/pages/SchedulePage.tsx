@@ -1,0 +1,360 @@
+import { useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { useLiveQuery } from "dexie-react-hooks";
+import { Alert, Button, Card, Input, Select } from "../components/ui";
+import { toast } from "../components/fx";
+import { db, getKV, setKV } from "../db/db";
+import { codeForms } from "../mail/match";
+import {
+  DEFAULT_PREFS, examTable, hhmm, lessonsOf, solve, timetableIcs,
+  type Lesson, type Option, type PlanCourse, type Prefs,
+} from "../schedule/model";
+import { coursesOf, semesterKey, semesters, SOURCE_URL, type Semester } from "../schedule/technion";
+
+type Source = "technion" | "manual";
+interface Plan { source: Source; sem: string; codes: string[]; manual: PlanCourse[]; prefs: Prefs; locked: Record<string, string> }
+const KEY = "schedule.plan";
+const EMPTY: Plan = { source: "manual", sem: "", codes: [], manual: [], prefs: DEFAULT_PREFS, locked: {} };
+const DAYS = [0, 1, 2, 3, 4, 5];
+const HOURS = Array.from({ length: 17 }, (_, i) => 6 + i); // 06:00 … 22:00
+
+/** Soft, readable color per course (inline, so it adds no CSS). */
+function hue(code: string) { let h = 0; for (const ch of code) h = (h * 31 + ch.charCodeAt(0)) % 360; return h; }
+const norm = (s: string) => s.toLowerCase().replace(/[\u0591-\u05C7"'״׳]/g, "").replace(/\s+/g, " ").trim();
+
+export function SchedulePage() {
+  const { t, i18n } = useTranslation();
+  const he = i18n.language.startsWith("he");
+  const [plan, setPlan] = useState<Plan | null>(null);
+  const [sems, setSems] = useState<Semester[]>([]);
+  const [catalog, setCatalog] = useState<PlanCourse[] | null>(null);
+  const [loadErr, setLoadErr] = useState("");
+  const [q, setQ] = useState("");
+  const [idx, setIdx] = useState(0);
+  const [editing, setEditing] = useState<PlanCourse | null>(null);
+  const isTechnion = useLiveQuery(async () => (await db.accounts.toArray()).some((a) => a.institutionId === "il-technion"), []);
+
+  // Load the saved plan; first visit picks the Technion catalog when a Technion account is connected.
+  useEffect(() => { void getKV<Plan | null>(KEY, null).then((p) => { if (p) setPlan({ ...EMPTY, ...p, prefs: { ...DEFAULT_PREFS, ...p.prefs } }); }); }, []);
+  useEffect(() => { if (plan === null && isTechnion !== undefined) void getKV<Plan | null>(KEY, null).then((p) => { if (!p) setPlan({ ...EMPTY, source: isTechnion ? "technion" : "manual" }); }); }, [isTechnion, plan]);
+  const update = (p: Partial<Plan>) => setPlan((cur) => { const n = { ...(cur ?? EMPTY), ...p }; void setKV(KEY, n); return n; });
+
+  // Technion catalog
+  useEffect(() => {
+    if (plan?.source !== "technion") return;
+    setLoadErr("");
+    void semesters().then((s) => { setSems(s); if (!plan.sem && s[0]) update({ sem: semesterKey(s[0]) }); }).catch(() => setLoadErr(t("schedule.loadFailed")));
+  }, [plan?.source]); // eslint-disable-line react-hooks/exhaustive-deps
+  const sem = sems.find((s) => semesterKey(s) === plan?.sem);
+  useEffect(() => {
+    if (plan?.source !== "technion" || !sem) return;
+    setCatalog(null);
+    void coursesOf(sem).then(setCatalog).catch(() => setLoadErr(t("schedule.loadFailed")));
+  }, [plan?.source, sem]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const basket: PlanCourse[] = useMemo(() => {
+    if (!plan) return [];
+    const fromCat = plan.source === "technion" && catalog ? plan.codes.map((c) => catalog.find((x) => x.code === c)).filter(Boolean) as PlanCourse[] : [];
+    return [...fromCat, ...plan.manual];
+  }, [plan, catalog]);
+
+  const result = useMemo(() => (basket.length ? solve(basket, plan!.prefs, plan!.locked, { cap: 150000 }) : null), [basket, plan]);
+  useEffect(() => setIdx(0), [result]);
+  const opt: Option | undefined = result?.options[Math.min(idx, (result?.options.length ?? 1) - 1)];
+
+  const hits = useMemo(() => {
+    if (!catalog || q.trim().length < 2) return [];
+    const n = norm(q), digits = q.replace(/\D/g, "");
+    const forms = digits.length >= 5 ? codeForms(digits) : [];
+    return catalog.filter((c) => !plan?.codes.includes(c.code) && (forms.some((f) => c.code.includes(f)) || (digits.length >= 3 && c.code.includes(digits)) || norm(c.name).includes(n))).slice(0, 12);
+  }, [catalog, q, plan?.codes]);
+
+  if (!plan) return <div className="h-40 animate-pulse rounded-2xl bg-slate-100" />;
+
+  const points = basket.reduce((s, c) => s + (c.points ?? 0), 0);
+  const lessons = opt ? lessonsOf(basket, opt.picks) : [];
+  const showFri = lessons.some((l) => l.day === 5);
+  const days = DAYS.filter((d) => d < 5 || showFri);
+  const first = Math.max(6, Math.min(8, ...lessons.map((l) => Math.floor(l.start / 60))));
+  const last = Math.min(22, Math.max(18, ...lessons.map((l) => Math.ceil(l.end / 60))));
+  const hours = HOURS.filter((h) => h >= first && h < last);
+  const dayName = (d: number) => new Intl.DateTimeFormat(i18n.language, { weekday: "short" }).format(new Date(2024, 0, 7 + d));
+  const nameOf = (code: string) => basket.find((c) => c.code === code)?.name ?? code;
+  const remove = (code: string) => {
+    const locked = { ...plan.locked }; delete locked[code];
+    update({ codes: plan.codes.filter((c) => c !== code), manual: plan.manual.filter((c) => c.code !== code), locked });
+  };
+  const lock = (code: string, group: string) => update({ locked: { ...plan.locked, [code]: group } });
+  const unlock = (code: string) => { const locked = { ...plan.locked }; delete locked[code]; update({ locked }); };
+
+  const exportIcs = () => {
+    if (!opt) return;
+    const start = sem?.start ?? new Date().toISOString().slice(0, 10);
+    const end = sem?.end ?? new Date(Date.now() + 100 * 86400000).toISOString().slice(0, 10);
+    const blob = new Blob([timetableIcs(basket, opt.picks, start, end)], { type: "text/calendar" });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "havruta-timetable.ics"; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  };
+  const copyGroups = async () => {
+    if (!opt) return;
+    const text = basket.map((c) => `${c.code} ${c.name}: ${t("schedule.group")} ${opt.picks[c.code] ?? "-"}`).join("\n");
+    await navigator.clipboard.writeText(text).catch(() => {});
+    toast(t("schedule.copied"));
+  };
+  const semLabel = (s: Semester) => `${t(`schedule.sem.${s.semester % 10}`, { defaultValue: String(s.semester) })} ${s.year}/${String(s.year + 1).slice(2)}`;
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <h1 className="text-2xl font-bold text-slate-900">🗓️ {t("schedule.title")}</h1>
+        <Select value={plan.source} onChange={(e) => update({ source: e.target.value as Source })} aria-label={t("schedule.source")} className="ms-auto !w-auto">
+          <option value="technion">{t("schedule.srcTechnion")}</option>
+          <option value="manual">{t("schedule.srcManual")}</option>
+        </Select>
+        {plan.source === "technion" && sems.length > 0 && (
+          <Select value={plan.sem} onChange={(e) => update({ sem: e.target.value, codes: [], locked: {} })} aria-label={t("schedule.semester")} className="!w-auto">
+            {sems.map((s) => <option key={semesterKey(s)} value={semesterKey(s)}>{semLabel(s)}</option>)}
+          </Select>
+        )}
+      </div>
+      <p className="text-sm text-slate-600">{t(plan.source === "technion" ? "schedule.introTechnion" : "schedule.introManual")}</p>
+      {loadErr && <Alert tone="error">{loadErr}</Alert>}
+
+      <div className="grid gap-4 lg:grid-cols-[22rem_1fr]">
+        {/* Basket, search, preferences */}
+        <div className="space-y-4">
+          <Card>
+            <h2 className="mb-2 font-semibold">📚 {t("schedule.courses")} {points > 0 && <span className="text-sm font-normal text-slate-500">· {t("schedule.points", { n: points })}</span>}</h2>
+            {plan.source === "technion" && (
+              <div className="mb-3">
+                <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={catalog ? t("schedule.searchPh") : t("schedule.loading")} disabled={!catalog} aria-label={t("schedule.search")} />
+                {hits.length > 0 && (
+                  <ul className="mt-1 max-h-64 overflow-y-auto rounded-lg border border-slate-200">
+                    {hits.map((c) => (
+                      <li key={c.code}>
+                        <button type="button" className="flex w-full items-center gap-2 px-3 py-2 text-start text-sm hover:bg-slate-50" onClick={() => { update({ codes: [...plan.codes, c.code] }); setQ(""); }}>
+                          <span className="font-mono text-xs text-slate-500" dir="ltr">{c.code}</span>
+                          <span className="flex-1 truncate">{c.name}</span>
+                          <span className="text-xs text-slate-500">{c.points ?? ""}</span>
+                          <span className="text-brand-700">＋</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+            {basket.length === 0 ? <p className="text-sm text-slate-500">{t("schedule.emptyBasket")}</p> : (
+              <ul className="space-y-2">
+                {basket.map((c) => (
+                  <li key={c.code} className="rounded-lg border border-slate-200 p-2 text-sm" style={{ borderInlineStartWidth: 4, borderInlineStartColor: `hsl(${hue(c.code)} 55% 55%)` }}>
+                    <div className="flex items-center gap-2">
+                      <span className="flex-1 truncate font-medium">{c.name}</span>
+                      {c.manual && <button type="button" className="text-xs text-brand-700 hover:underline" onClick={() => setEditing(c)}>{t("schedule.edit")}</button>}
+                      <button type="button" aria-label={t("schedule.remove")} className="text-slate-400 hover:text-rose-600" onClick={() => remove(c.code)}>✕</button>
+                    </div>
+                    <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                      {!c.manual && <span dir="ltr">{c.code}</span>}
+                      {c.points ? <span>{t("schedule.points", { n: c.points })}</span> : null}
+                      {c.groups.some((g) => g.lessons.length) ? (
+                        <select value={plan.locked[c.code] ?? ""} onChange={(e) => (e.target.value ? lock(c.code, e.target.value) : unlock(c.code))} aria-label={t("schedule.lockGroup")} className="rounded border border-slate-200 bg-white px-1 py-0.5">
+                          <option value="">{t("schedule.anyGroup", { n: c.groups.length })}</option>
+                          {c.groups.map((g) => <option key={g.id} value={g.id}>🔒 {t("schedule.group")} {g.id}</option>)}
+                        </select>
+                      ) : <span>{t("schedule.noTimes")}</span>}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <Button variant="subtle" className="mt-3 w-full" onClick={() => setEditing({ code: `m${Date.now().toString(36)}`, name: "", manual: true, groups: [{ id: "1", lessons: [{ type: t("schedule.types.lecture"), day: 0, start: 600, end: 720 }] }] })}>
+              ＋ {t(plan.source === "technion" ? "schedule.addOther" : "schedule.addCourse")}
+            </Button>
+          </Card>
+
+          <Card>
+            <h2 className="mb-2 font-semibold">⚙️ {t("schedule.prefs")}</h2>
+            <p className="mb-1 text-xs text-slate-500">{t("schedule.freeDays")}</p>
+            <div className="mb-3 flex flex-wrap gap-1">
+              {DAYS.map((d) => {
+                const on = plan.prefs.freeDays.includes(d);
+                return (
+                  <button key={d} type="button" aria-pressed={on} onClick={() => update({ prefs: { ...plan.prefs, freeDays: on ? plan.prefs.freeDays.filter((x) => x !== d) : [...plan.prefs.freeDays, d] } })}
+                    className={`rounded-lg border px-2.5 py-1 text-sm ${on ? "border-brand-600 bg-brand-50 font-semibold text-brand-700" : "border-slate-200 text-slate-600 hover:bg-slate-50"}`}>{dayName(d)}</button>
+                );
+              })}
+            </div>
+            <div className="mb-3 grid grid-cols-2 gap-2 text-sm">
+              <label className="space-y-1"><span className="text-xs text-slate-500">{t("schedule.earliest")}</span>
+                <Select value={plan.prefs.earliest} onChange={(e) => update({ prefs: { ...plan.prefs, earliest: +e.target.value } })}>
+                  <option value={0}>{t("schedule.noLimit")}</option>
+                  {[8, 9, 10, 11, 12].map((h) => <option key={h} value={h * 60}>{hhmm(h * 60)}</option>)}
+                </Select>
+              </label>
+              <label className="space-y-1"><span className="text-xs text-slate-500">{t("schedule.latest")}</span>
+                <Select value={plan.prefs.latest} onChange={(e) => update({ prefs: { ...plan.prefs, latest: +e.target.value } })}>
+                  <option value={24 * 60}>{t("schedule.noLimit")}</option>
+                  {[14, 15, 16, 17, 18, 19, 20].map((h) => <option key={h} value={h * 60}>{hhmm(h * 60)}</option>)}
+                </Select>
+              </label>
+            </div>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={plan.prefs.compact} onChange={(e) => update({ prefs: { ...plan.prefs, compact: e.target.checked } })} />
+              {t("schedule.compact")}
+            </label>
+          </Card>
+        </div>
+
+        {/* Result */}
+        <div className="order-first min-w-0 space-y-4 lg:order-none">
+          {!result ? <Card><p className="text-sm text-slate-500">{t("schedule.start")}</p></Card>
+            : result.stuck ? <Alert tone="warn">{t("schedule.stuck", { name: nameOf(result.stuck) })}</Alert>
+            : !opt ? <Alert tone="warn">{t("schedule.none")}</Alert>
+            : (
+              <Card>
+                <div className="mb-3 flex flex-wrap items-center gap-2">
+                  <Button variant="subtle" disabled={idx === 0} onClick={() => setIdx(idx - 1)} aria-label={t("schedule.prev")}>{he ? "→" : "←"}</Button>
+                  <span className="text-sm font-semibold">{t("schedule.option", { i: idx + 1, n: result.options.length })}{!result.complete && "+"}</span>
+                  <Button variant="subtle" disabled={idx >= result.options.length - 1} onClick={() => setIdx(idx + 1)} aria-label={t("schedule.next")}>{he ? "←" : "→"}</Button>
+                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">{t("schedule.daysOn", { n: opt.days })}</span>
+                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">{t("schedule.gaps", { h: (opt.gaps / 60).toFixed(1).replace(/\.0$/, "") })}</span>
+                  <div className="ms-auto flex flex-wrap gap-2">
+                    <Button variant="subtle" onClick={() => void copyGroups()}>📋 {t("schedule.copyGroups")}</Button>
+                    <Button variant="subtle" onClick={exportIcs}>📅 {t("schedule.exportIcs")}</Button>
+                  </div>
+                </div>
+                <div className="overflow-x-auto">
+                  <div className="grid" style={{ minWidth: days.length * 54 + 36, gridTemplateColumns: `2.25rem repeat(${days.length}, minmax(0, 1fr))` }}>
+                    <div />
+                    {days.map((d) => <div key={d} className="pb-1 text-center text-xs font-semibold text-slate-600">{dayName(d)}</div>)}
+                    <div className="relative" style={{ height: hours.length * 48 }}>
+                      {hours.map((h, i) => <div key={h} className="absolute text-[11px] text-slate-400" style={{ top: i * 48 - 6, insetInlineEnd: 6 }}>{hhmm(h * 60)}</div>)}
+                    </div>
+                    {days.map((d) => (
+                      <div key={d} className="relative border-s border-slate-100" style={{ height: hours.length * 48, backgroundImage: "repeating-linear-gradient(to bottom, transparent 0 47px, rgb(241 245 249) 47px 48px)" }}>
+                        {lessons.filter((l) => l.day === d).map((l, i) => {
+                          const top = ((l.start - first * 60) / 60) * 48, h = Math.max(22, ((l.end - l.start) / 60) * 48 - 2);
+                          const hu = hue(l.code), locked = plan.locked[l.code] === l.group;
+                          return (
+                            <button key={i} type="button" title={`${l.name} · ${l.type} · ${hhmm(l.start)}–${hhmm(l.end)}${l.where ? ` · ${l.where}` : ""}${l.who ? ` · ${l.who}` : ""}`}
+                              onClick={() => (locked ? unlock(l.code) : lock(l.code, l.group))}
+                              data-lesson={l.code} className="absolute inset-x-0.5 overflow-hidden rounded-md px-1.5 py-1 text-start text-[11px] leading-tight shadow-sm"
+                              style={{ top, height: h, background: `hsl(${hu} 70% 93%)`, borderInlineStart: `3px solid hsl(${hu} 55% 50%)`, color: `hsl(${hu} 45% 25%)` }}>
+                              <div className="truncate font-semibold">{locked ? "🔒 " : ""}{l.name}</div>
+                              <div className="truncate">{l.type} · <span dir="ltr">{hhmm(l.start)}–{hhmm(l.end)}</span></div>
+                              {l.where && h > 50 && <div className="truncate opacity-80">{l.where}</div>}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+                <p className="mt-2 text-xs text-slate-500">{t("schedule.clickToLock")}</p>
+              </Card>
+            )}
+
+          {basket.some((c) => c.examA || c.examB) && (
+            <Card>
+              <h2 className="mb-2 font-semibold">📝 {t("schedule.exams")}</h2>
+              <div className="grid gap-4 sm:grid-cols-2">
+                {(["A", "B"] as const).map((w) => {
+                  const rows = examTable(basket, w);
+                  if (!rows.length) return null;
+                  return (
+                    <div key={w}>
+                      <h3 className="mb-1 text-sm font-semibold text-slate-700">{t(`schedule.moed${w}`)}</h3>
+                      <ul className="space-y-1 text-sm">
+                        {rows.map((r) => (
+                          <li key={r.code} className={`flex items-center gap-2 rounded-lg px-2 py-1 ${r.clash ? "bg-rose-50 text-rose-800" : r.gapDays !== null && r.gapDays <= 2 ? "bg-amber-50 text-amber-800" : ""}`}>
+                            <span className="w-20 shrink-0 tabular-nums">{new Intl.DateTimeFormat(i18n.language, { day: "numeric", month: "numeric", weekday: "short" }).format(r.when)}</span>
+                            <span className="flex-1 truncate">{r.name}</span>
+                            <span className="shrink-0 text-xs">{r.clash ? t("schedule.sameDay") : r.gapDays !== null ? t("schedule.gapDays", { count: r.gapDays }) : ""}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  );
+                })}
+              </div>
+            </Card>
+          )}
+          {plan.source === "technion" && (
+            <p className="text-xs text-slate-500">
+              {t("schedule.credit")} <a href={SOURCE_URL} target="_blank" rel="noopener noreferrer" className="text-brand-700 hover:underline">technion-sap-info-fetcher</a>. {t("schedule.verify")}
+            </p>
+          )}
+        </div>
+      </div>
+
+      {editing && <ManualEditor course={editing} onClose={() => setEditing(null)} onSave={(c) => {
+        const exists = plan.manual.some((x) => x.code === c.code);
+        update({ manual: exists ? plan.manual.map((x) => (x.code === c.code ? c : x)) : [...plan.manual, c] });
+        setEditing(null);
+      }} />}
+    </div>
+  );
+}
+
+/** Any institution: type the course and its groups (e.g. lecture + one of several tutorials). */
+function ManualEditor({ course, onClose, onSave }: { course: PlanCourse; onClose: () => void; onSave: (c: PlanCourse) => void }) {
+  const { t, i18n } = useTranslation();
+  const [c, setC] = useState<PlanCourse>(course);
+  const [err, setErr] = useState("");
+  const types = ["lecture", "tutorial", "lab"].map((k) => t(`schedule.types.${k}`));
+  const dayName = (d: number) => new Intl.DateTimeFormat(i18n.language, { weekday: "long" }).format(new Date(2024, 0, 7 + d));
+  const toMin = (s: string) => { const [h, m] = s.split(":").map(Number); return h * 60 + (m || 0); };
+  const setLesson = (gi: number, li: number, p: Partial<Lesson>) => setC({ ...c, groups: c.groups.map((g, i) => (i !== gi ? g : { ...g, lessons: g.lessons.map((l, j) => (j === li ? { ...l, ...p } : l)) })) });
+  const save = () => {
+    if (!c.name.trim()) { setErr(t("schedule.needName")); return; }
+    if (c.groups.some((g) => g.lessons.some((l) => l.end <= l.start))) { setErr(t("schedule.badTime")); return; }
+    onSave({ ...c, name: c.name.trim() });
+  };
+  return (
+    <div role="dialog" aria-modal="true" aria-label={t("schedule.addCourse")} className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center sm:p-4" onClick={onClose}>
+      <div className="max-h-[88vh] w-full max-w-2xl space-y-3 overflow-y-auto rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl" onClick={(e) => e.stopPropagation()}>
+        <h2 className="text-lg font-semibold">{course.name ? t("schedule.edit") : t("schedule.addCourse")}</h2>
+        <div className="grid gap-2 sm:grid-cols-[1fr_7rem]">
+          <Input value={c.name} onChange={(e) => setC({ ...c, name: e.target.value })} placeholder={t("schedule.namePh")} aria-label={t("schedule.namePh")} />
+          <Input type="number" min={0} step={0.5} value={c.points ?? ""} onChange={(e) => setC({ ...c, points: e.target.value ? +e.target.value : undefined })} placeholder={t("schedule.pointsPh")} aria-label={t("schedule.pointsPh")} />
+        </div>
+        <p className="text-xs text-slate-500">{t("schedule.groupsHelp")}</p>
+        {c.groups.map((g, gi) => (
+          <div key={gi} className="space-y-2 rounded-xl border border-slate-200 p-3">
+            <div className="flex items-center gap-2">
+              <span className="text-sm font-semibold">{t("schedule.group")}</span>
+              <Input value={g.id} onChange={(e) => setC({ ...c, groups: c.groups.map((x, i) => (i === gi ? { ...x, id: e.target.value || String(gi + 1) } : x)) })} className="!w-20" aria-label={t("schedule.group")} />
+              {c.groups.length > 1 && <button type="button" className="ms-auto text-xs text-rose-600 hover:underline" onClick={() => setC({ ...c, groups: c.groups.filter((_, i) => i !== gi) })}>{t("schedule.removeGroup")}</button>}
+            </div>
+            {g.lessons.map((l, li) => (
+              <div key={li} className="flex flex-wrap items-center gap-2 text-sm">
+                <select value={l.type} onChange={(e) => setLesson(gi, li, { type: e.target.value })} className="rounded-lg border border-slate-300 bg-white px-2 py-1.5" aria-label={t("schedule.type")}>
+                  {[...new Set([...types, l.type])].map((x) => <option key={x}>{x}</option>)}
+                </select>
+                <select value={l.day} onChange={(e) => setLesson(gi, li, { day: +e.target.value })} className="rounded-lg border border-slate-300 bg-white px-2 py-1.5" aria-label={t("schedule.day")}>
+                  {DAYS.map((d) => <option key={d} value={d}>{dayName(d)}</option>)}
+                </select>
+                <input type="time" step={900} value={hhmm(l.start)} onChange={(e) => setLesson(gi, li, { start: toMin(e.target.value) })} className="rounded-lg border border-slate-300 px-2 py-1" aria-label={t("schedule.from")} />
+                <span>–</span>
+                <input type="time" step={900} value={hhmm(l.end)} onChange={(e) => setLesson(gi, li, { end: toMin(e.target.value) })} className="rounded-lg border border-slate-300 px-2 py-1" aria-label={t("schedule.to")} />
+                <input value={l.where ?? ""} onChange={(e) => setLesson(gi, li, { where: e.target.value || undefined })} placeholder={t("schedule.wherePh")} className="w-28 rounded-lg border border-slate-300 px-2 py-1" aria-label={t("schedule.wherePh")} />
+                {g.lessons.length > 1 && <button type="button" aria-label={t("schedule.remove")} className="text-slate-400 hover:text-rose-600" onClick={() => setC({ ...c, groups: c.groups.map((x, i) => (i === gi ? { ...x, lessons: x.lessons.filter((_, j) => j !== li) } : x)) })}>✕</button>}
+              </div>
+            ))}
+            <button type="button" className="text-xs font-medium text-brand-700 hover:underline" onClick={() => setC({ ...c, groups: c.groups.map((x, i) => (i === gi ? { ...x, lessons: [...x.lessons, { type: types[1], day: 1, start: 600, end: 720 }] } : x)) })}>＋ {t("schedule.addLesson")}</button>
+          </div>
+        ))}
+        <button type="button" className="text-sm font-medium text-brand-700 hover:underline" onClick={() => setC({ ...c, groups: [...c.groups, { id: String(c.groups.length + 1), lessons: c.groups[c.groups.length - 1].lessons.map((l) => ({ ...l })) }] })}>＋ {t("schedule.addGroup")}</button>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <label className="space-y-1 text-sm"><span className="text-xs text-slate-500">{t("schedule.moedA")}</span><Input type="date" value={c.examA ?? ""} onChange={(e) => setC({ ...c, examA: e.target.value || undefined })} /></label>
+          <label className="space-y-1 text-sm"><span className="text-xs text-slate-500">{t("schedule.moedB")}</span><Input type="date" value={c.examB ?? ""} onChange={(e) => setC({ ...c, examB: e.target.value || undefined })} /></label>
+        </div>
+        {err && <Alert tone="error">{err}</Alert>}
+        <div className="flex gap-2">
+          <Button onClick={save}>{t("common.save")}</Button>
+          <Button variant="subtle" onClick={onClose}>{t("common.cancel")}</Button>
+        </div>
+      </div>
+    </div>
+  );
+}

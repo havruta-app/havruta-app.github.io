@@ -1,0 +1,144 @@
+/**
+ * Timetable builder: courses with registration groups, each group a set of weekly lessons.
+ * Pick one group per course so no lessons overlap, then rank the timetables by the student's preferences.
+ * Pure logic, no network.
+ */
+export interface Lesson { type: string; day: number; start: number; end: number; where?: string; who?: string }
+export interface Group { id: string; lessons: Lesson[] }
+export interface PlanCourse { code: string; name: string; points?: number; examA?: string; examB?: string; groups: Group[]; manual?: boolean }
+export interface Prefs { freeDays: number[]; earliest: number; latest: number; compact: boolean }
+export const DEFAULT_PREFS: Prefs = { freeDays: [], earliest: 0, latest: 24 * 60, compact: true };
+
+export interface Option { picks: Record<string, string>; days: number; gaps: number; early: number; score: number }
+
+export const DAY_NAMES_HE = ["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"];
+
+/** "11:30 - 13:30" → [690, 810] */
+export function parseRange(s: string): [number, number] | null {
+  const m = s.match(/(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})/);
+  if (!m) return null;
+  const a = +m[1] * 60 + +m[2], b = +m[3] * 60 + +m[4];
+  return b > a ? [a, b] : null;
+}
+export const hhmm = (min: number) => `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
+
+const overlap = (a: Lesson, b: Lesson) => a.day === b.day && a.start < b.end && b.start < a.end;
+
+/** Groups with exactly the same times are interchangeable for the timetable: keep one, remember the rest. */
+function distinct(groups: Group[]): { rep: Group; ids: string[] }[] {
+  const by = new Map<string, { rep: Group; ids: string[] }>();
+  for (const g of groups) {
+    const k = g.lessons.map((l) => `${l.day}:${l.start}-${l.end}`).sort().join("|");
+    const e = by.get(k);
+    if (e) e.ids.push(g.id); else by.set(k, { rep: g, ids: [g.id] });
+  }
+  return [...by.values()];
+}
+
+/** Days on campus, minutes of gaps between lessons, and minutes before/after the preferred hours. */
+export function measure(lessons: Lesson[], prefs: Prefs) {
+  const byDay = new Map<number, Lesson[]>();
+  for (const l of lessons) byDay.set(l.day, [...(byDay.get(l.day) ?? []), l]);
+  let gaps = 0, early = 0;
+  for (const ls of byDay.values()) {
+    ls.sort((a, b) => a.start - b.start);
+    let end = ls[0].end;
+    for (const l of ls.slice(1)) { if (l.start > end) gaps += l.start - end; end = Math.max(end, l.end); }
+    for (const l of ls) early += Math.max(0, prefs.earliest - l.start) + Math.max(0, l.end - prefs.latest);
+  }
+  return { days: byDay.size, gaps, early };
+}
+
+export function scoreOf(m: { days: number; gaps: number; early: number }, prefs: Prefs) {
+  return (prefs.compact ? m.days * 240 + m.gaps : m.gaps * 0.5) + m.early * 3;
+}
+
+/**
+ * Every timetable with no overlaps that keeps the free days and respects locked groups,
+ * best first. Stops looking after `cap` timetables so a big basket stays fast.
+ */
+export function solve(courses: PlanCourse[], prefs: Prefs, locked: Record<string, string> = {}, opts: { cap?: number; keep?: number } = {}): { options: Option[]; complete: boolean; stuck?: string } {
+  const cap = opts.cap ?? 60000, keep = opts.keep ?? 50;
+  const free = new Set(prefs.freeDays);
+  const withLessons = courses.filter((c) => c.groups.some((g) => g.lessons.length));
+  const choices = withLessons.map((c) => {
+    let gs = c.groups.filter((g) => g.lessons.every((l) => !free.has(l.day)));
+    if (locked[c.code]) gs = gs.filter((g) => g.id === locked[c.code]);
+    return { code: c.code, opts: distinct(gs) };
+  }).sort((a, b) => a.opts.length - b.opts.length); // fewest choices first: dead ends show up early
+  const stuck = choices.find((c) => !c.opts.length)?.code;
+  if (stuck) return { options: [], complete: true, stuck };
+
+  const best: Option[] = [];
+  let seen = 0;
+  const chosen: Lesson[] = [];
+  const picks: Record<string, string> = {};
+  const push = () => {
+    const m = measure(chosen, prefs);
+    const o = { picks: { ...picks }, ...m, score: scoreOf(m, prefs) };
+    best.push(o); best.sort((a, b) => a.score - b.score); if (best.length > keep) best.pop();
+  };
+  const go = (i: number): boolean => {
+    if (seen >= cap) return false;
+    if (i === choices.length) { seen++; push(); return true; }
+    for (const o of choices[i].opts) {
+      if (o.rep.lessons.some((l) => chosen.some((c) => overlap(l, c)))) continue;
+      picks[choices[i].code] = o.ids[0];
+      chosen.push(...o.rep.lessons);
+      const ok = go(i + 1);
+      chosen.length -= o.rep.lessons.length;
+      if (!ok && seen >= cap) return false;
+    }
+    return true;
+  };
+  go(0);
+  for (const c of courses) if (!withLessons.includes(c)) for (const o of best) o.picks[c.code] = c.groups[0]?.id ?? "";
+  return { options: best, complete: seen < cap };
+}
+
+/** Lessons of a timetable, with the course they belong to. */
+export function lessonsOf(courses: PlanCourse[], picks: Record<string, string>): (Lesson & { code: string; name: string; group: string })[] {
+  return courses.flatMap((c) => (c.groups.find((g) => g.id === picks[c.code])?.lessons ?? []).map((l) => ({ ...l, code: c.code, name: c.name, group: picks[c.code] })));
+}
+
+/** "05-02-2027" or "2027-02-05" → time in ms (local midnight). */
+export function examDate(s?: string): number | null {
+  if (!s) return null;
+  let m = s.match(/^(\d{1,2})[-./](\d{1,2})[-./](\d{4})/);
+  if (m) return new Date(+m[3], +m[2] - 1, +m[1]).getTime();
+  m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return m ? new Date(+m[1], +m[2] - 1, +m[3]).getTime() : null;
+}
+
+export interface ExamRow { code: string; name: string; when: number; gapDays: number | null; clash: boolean }
+/** Exams of the chosen courses in date order, with the days since the previous one. */
+export function examTable(courses: PlanCourse[], which: "A" | "B"): ExamRow[] {
+  const rows = courses.flatMap((c) => { const w = examDate(which === "A" ? c.examA : c.examB); return w == null ? [] : [{ code: c.code, name: c.name, when: w }]; })
+    .sort((a, b) => a.when - b.when);
+  return rows.map((r, i) => {
+    const gap = i ? Math.round((r.when - rows[i - 1].when) / 86400000) : null;
+    return { ...r, gapDays: gap, clash: gap === 0 || (i + 1 < rows.length && rows[i + 1].when === r.when) };
+  });
+}
+
+const icsEsc = (s: string) => s.replace(/[\\,;]/g, (m) => `\\${m}`).replace(/\n/g, "\\n");
+/** Weekly lessons as an .ics calendar, repeating from the semester start to its end (local times). */
+export function timetableIcs(courses: PlanCourse[], picks: Record<string, string>, startIso: string, endIso: string): string {
+  const [sy, sm, sd] = startIso.split("-").map(Number);
+  const until = endIso.replace(/-/g, "") + "T235959";
+  const p2 = (n: number) => String(n).padStart(2, "0");
+  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Havruta//Timetable//HE", "CALSCALE:GREGORIAN"];
+  let n = 0;
+  for (const l of lessonsOf(courses, picks)) {
+    const first = new Date(sy, sm - 1, sd);
+    first.setDate(first.getDate() + ((l.day - first.getDay() + 7) % 7));
+    const d = `${first.getFullYear()}${p2(first.getMonth() + 1)}${p2(first.getDate())}`;
+    const t = (m: number) => `${p2(Math.floor(m / 60))}${p2(m % 60)}00`;
+    lines.push("BEGIN:VEVENT", `UID:havruta-tt-${l.code}-${l.group}-${n++}@havruta-app.github.io`, `DTSTAMP:${d}T000000`,
+      `DTSTART:${d}T${t(l.start)}`, `DTEND:${d}T${t(l.end)}`, `RRULE:FREQ=WEEKLY;UNTIL=${until}`,
+      `SUMMARY:${icsEsc(`${l.name} · ${l.type}`)}`, ...(l.where ? [`LOCATION:${icsEsc(l.where)}`] : []),
+      ...(l.who ? [`DESCRIPTION:${icsEsc(l.who)}`] : []), "END:VEVENT");
+  }
+  lines.push("END:VCALENDAR");
+  return lines.join("\r\n");
+}
