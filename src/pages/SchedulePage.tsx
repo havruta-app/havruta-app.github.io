@@ -4,6 +4,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { Alert, Button, Card, Input, Select } from "../components/ui";
 import { toast } from "../components/fx";
 import { db, getKV, setKV } from "../db/db";
+import { isDemo } from "../demo/mode";
 import { codeForms, courseCodeOf } from "../mail/match";
 import {
   DEFAULT_PREFS, buildCourse, lanes, measure, decodePlan, encodePlan, examTable, hhmm, lessonsOf, noCreditPairs, prereqCheck, solve, timetableIcs,
@@ -15,6 +16,7 @@ import { isTauSem, tauCourses, tauSemesters, TAU_SOURCE_URL, type TauSemester } 
 import { bguCourse, bguIndex, bguSemesters, BGU_SOURCE_URL, type BguSemester } from "../schedule/bgu";
 
 type Source = "technion" | "tau" | "bgu" | "haifa" | "manual";
+const INSTITUTION_SOURCE: Record<string, Source> = { "il-technion": "technion", "il-tau": "tau", "il-bgu": "bgu", "il-haifa": "haifa" };
 const isBguSem = (s: string) => /^\d{4}-\d$/.test(s);
 interface Plan { source: Source; sem: string; codes: string[]; manual: PlanCourse[]; prefs: Prefs; locked: Record<string, string>; done?: string[]; mode?: "auto" | "self"; build?: Record<string, Record<string, string>> }
 const KEY = "schedule.plan";
@@ -45,7 +47,12 @@ export function SchedulePage() {
   const [sharedOpen, setSharedOpen] = useState(!!shared);
   /** Courses already taken, from every Moodle account's course list (8-digit codes). */
   const taken = useLiveQuery(async () => new Set((await db.courses.toArray()).flatMap((c) => codeForms(courseCodeOf(c as { courseCode?: string; shortname?: string })).filter((f) => f.length === 8))), []);
-  const home = useLiveQuery(async () => { const ids = (await db.accounts.toArray()).map((a) => a.institutionId); return ids.includes("il-technion") ? "technion" : ids.includes("il-tau") ? "tau" : ids.includes("il-bgu") ? "bgu" : ids.includes("il-haifa") ? "haifa" : "manual"; }, []);
+  /** The universities this student is connected to, among those with automatic data (none: show them all). */
+  const mine = useLiveQuery(async () => {
+    const ids = new Set((await db.accounts.toArray()).map((a) => a.institutionId));
+    return (Object.entries(INSTITUTION_SOURCE) as [string, Source][]).filter(([inst]) => ids.has(inst)).map(([, src]) => src);
+  }, []);
+  const home = mine === undefined ? undefined : (mine[0] ?? "manual");
 
   // Load the saved plan; first visit picks the Technion catalog when a Technion account is connected.
   useEffect(() => { void getKV<Plan | null>(KEY, null).then((p) => { if (p) setPlan({ ...EMPTY, ...p, prefs: { ...DEFAULT_PREFS, ...p.prefs } }); }); }, []);
@@ -119,7 +126,7 @@ export function SchedulePage() {
     const n = norm(q), digits = q.replace(/\D/g, "");
     const forms = digits.length >= 5 ? codeForms(digits) : [];
     const inBasket = new Set([...(plan?.codes ?? []), ...(plan?.manual ?? []).map((c) => c.code)]);
-    return catalog.filter((c) => !inBasket.has(c.code) && (forms.some((f) => c.code.includes(f)) || (digits.length >= 3 && c.code.includes(digits)) || norm(c.name).includes(n))).slice(0, 12);
+    return catalog.filter((c) => !inBasket.has(c.code) && (forms.some((f) => c.code.includes(f)) || (digits.length >= 3 && c.code.replace(/\D/g, "").includes(digits)) || norm(c.name).includes(n))).slice(0, 12);
   }, [catalog, q, plan?.codes, plan?.manual]);
 
   if (!plan) return <div className="h-40 animate-pulse rounded-2xl bg-slate-100" />;
@@ -190,10 +197,9 @@ export function SchedulePage() {
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="text-2xl font-bold text-slate-900">🗓️ {t("schedule.title")}</h1>
         <Select value={plan.source} onChange={(e) => update({ source: e.target.value as Source })} aria-label={t("schedule.source")} className="ms-auto !w-auto">
-          <option value="technion">{t("schedule.srcTechnion")}</option>
-          <option value="tau">{t("schedule.srcTau")}</option>
-          <option value="bgu">{t("schedule.srcBgu")}</option>
-          <option value="haifa">{t("schedule.srcHaifa")}</option>
+          {(["technion", "tau", "bgu", "haifa"] as const)
+            .filter((src) => !mine?.length || isDemo() || mine.includes(src) || plan.source === src)
+            .map((src) => <option key={src} value={src}>{t(`schedule.src${src === "technion" ? "Technion" : src === "tau" ? "Tau" : src === "bgu" ? "Bgu" : "Haifa"}`)}</option>)}
           <option value="manual">{t("schedule.srcManual")}</option>
         </Select>
         {plan.source === "technion" && sems.length > 0 && (
