@@ -3311,6 +3311,18 @@
     "accountMenu": "Mail account",
     "addAccount": "Sign in to another account",
     "signOut": "Sign out of this account",
-    "signOutConfirm": "Sign out of {{a}} in this browser? Your mail itself isn't deleted."
+    "signOutConfirm": "Sign out of {{a}} in this browser? Your mail itself isn't deleted.",
+    "orgBlocked": "Your university account blocks this connection: it needs approval from the university's admin. You can forward your university mail to a personal account, see below.",
+    "fwd": {
+      "title": "University mail blocked? Forward it to a personal account",
+      "why": "Most universities don't let outside apps read mail without the admin's approval. The fix: forward every university email automatically to a personal Outlook or Hotmail account, and connect that one here. It takes a minute and needs nobody's approval.",
+      "s1": "Open your university Outlook in the browser, signed in with your university account:",
+      "link": "Outlook forwarding settings",
+      "s2": "Turn on “Enable forwarding” and enter your personal address.",
+      "s3": "Check “Keep a copy of forwarded messages” so the mail also stays in your university mailbox.",
+      "s4": "Save, then sign in here with the personal account.",
+      "after": "From now on every university email also reaches your personal account. The original sender is kept, so Havruta sorts it by course and finds dates for the calendar.",
+      "blocked": "If forwarding is missing or blocked, your university blocks forwarding outside. Staff announcements in Moodle still reach Havruta through the Moodle connection."
+    }
   }
 }

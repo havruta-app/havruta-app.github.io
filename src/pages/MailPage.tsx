@@ -23,6 +23,7 @@ export function MailPage() {
   const [state, setState] = useState<"loading" | "off" | "signedOut" | "ready">("loading");
   const [account, setAccount] = useState("");
   const [accs, setAccs] = useState<MailAcc[]>([]);
+  const [orgBlocked, setOrgBlocked] = useState(false);
   const [gen, setGen] = useState(0);
   useEffect(() => { if (state === "ready") void mailAccounts().then(setAccs); }, [state, account]);
   /** After switching or signing out: drop what was loaded for the previous mailbox. */
@@ -56,6 +57,7 @@ export function MailPage() {
   const fail = useCallback((e: unknown) => {
     if (e instanceof MailNotConfigured) { setState("off"); return; }
     const m = (e as Error).message ?? "";
+    if (/AADSTS(65001|90094|90095|500011)|admin|consent|approval/i.test(m)) { setOrgBlocked(true); setErr(t("mail.orgBlocked")); return; }
     setErr(m.startsWith("BAD_ADDRESS:") ? t("mail.badAddress", { a: m.slice(12) }) : m.includes("401") || m.includes("403") ? t("mail.denied") : t("mail.failed"));
   }, [t]);
 
@@ -125,6 +127,7 @@ export function MailPage() {
       {err && <Alert tone="error">{err}</Alert>}
       <Button onClick={async () => { try { setAccount(await mailSignIn()); setState("ready"); } catch (e) { fail(e); } }}>{t("mail.signIn")}</Button>
       <p className="text-xs text-slate-500">{t("mail.orgNote")}</p>
+      <UniForward open={orgBlocked} />
     </div>
   );
 
@@ -243,6 +246,28 @@ export function MailPage() {
           </form>
         </div>
       )}
+      <UniForward />
     </div>
+  );
+}
+
+/** University mailboxes usually block outside apps; forwarding to a personal account works without anyone's approval. */
+function UniForward({ open = false }: { open?: boolean }) {
+  const { t } = useTranslation();
+  return (
+    <details open={open} className="rounded-xl border border-slate-200 bg-white p-3 text-sm">
+      <summary className="cursor-pointer font-medium text-slate-800">📨 {t("mail.fwd.title")}</summary>
+      <div className="mt-2 space-y-2 text-slate-700">
+        <p>{t("mail.fwd.why")}</p>
+        <ol className="list-decimal space-y-1 ps-5">
+          <li>{t("mail.fwd.s1")} <a href="https://outlook.office.com/mail/options/mail/forwarding" target="_blank" rel="noopener noreferrer" className="font-medium text-brand-700 hover:underline">{t("mail.fwd.link")}</a></li>
+          <li>{t("mail.fwd.s2")}</li>
+          <li>{t("mail.fwd.s3")}</li>
+          <li>{t("mail.fwd.s4")}</li>
+        </ol>
+        <p className="text-xs text-slate-500">{t("mail.fwd.after")}</p>
+        <p className="text-xs text-slate-500">{t("mail.fwd.blocked")}</p>
+      </div>
+    </details>
   );
 }
