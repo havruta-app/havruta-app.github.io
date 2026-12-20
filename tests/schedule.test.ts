@@ -135,3 +135,36 @@ describe("Haifa catalog copy", () => {
     expect(decodePlan(encodePlan(p))).toEqual(p);
   });
 });
+
+import { buildCourse, lanes } from "../src/schedule/model";
+describe("build it yourself", () => {
+  const L = (type: string, day: number, start: number) => ({ type, day, start, end: start + 120 });
+  // Lecture A or B, each free with tutorial 1 or 2 (TAU/Haifa style).
+  const free = { code: "1", name: "x", groups: [
+    { id: "A+1", lessons: [L("שיעור", 0, 600), L("תרגיל", 1, 600)] }, { id: "A+2", lessons: [L("שיעור", 0, 600), L("תרגיל", 2, 600)] },
+    { id: "B+1", lessons: [L("שיעור", 3, 600), L("תרגיל", 1, 600)] }, { id: "B+2", lessons: [L("שיעור", 3, 600), L("תרגיל", 2, 600)] },
+  ] };
+  it("shows every part, then narrows to what fits", () => {
+    const all = buildCourse(free);
+    expect(all.slots).toHaveLength(4);
+    const lecB = all.slots.find((s) => s.type === "שיעור" && s.lessons[0].day === 3)!;
+    const afterLec = buildCourse(free, { "שיעור": lecB.key });
+    expect(afterLec.slots.filter((s) => s.type === "שיעור")).toHaveLength(1);
+    expect(afterLec.slots.filter((s) => s.type === "תרגיל")).toHaveLength(2);
+    expect(afterLec.done).toBe(false);
+    const tut2 = afterLec.slots.find((s) => s.type === "תרגיל" && s.lessons[0].day === 2)!;
+    const both = buildCourse(free, { "שיעור": lecB.key, "תרגיל": tut2.key });
+    expect(both).toMatchObject({ done: true, group: "B+2" });
+  });
+  it("keeps tutorials tied to their lecture when the university ties them", () => {
+    const tied = { code: "2", name: "y", groups: [
+      { id: "1+11", lessons: [L("שיעור", 0, 600), L("תרגיל", 1, 600)] }, { id: "2+21", lessons: [L("שיעור", 3, 600), L("תרגיל", 4, 600)] },
+    ] };
+    const lec = buildCourse(tied).slots.find((s) => s.lessons[0].day === 0)!;
+    expect(buildCourse(tied, { "שיעור": lec.key }).slots.filter((s) => s.type === "תרגיל").map((s) => s.lessons[0].day)).toEqual([1]);
+  });
+  it("lays overlapping blocks side by side", () => {
+    const r = lanes([{ start: 600, end: 720 }, { start: 660, end: 780 }, { start: 800, end: 900 }]);
+    expect(r.map((x) => [x.lane, x.of])).toEqual([[0, 2], [1, 2], [0, 1]]);
+  });
+});

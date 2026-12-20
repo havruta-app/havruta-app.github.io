@@ -6,7 +6,7 @@ import { toast } from "../components/fx";
 import { db, getKV, setKV } from "../db/db";
 import { codeForms, courseCodeOf } from "../mail/match";
 import {
-  DEFAULT_PREFS, decodePlan, encodePlan, examTable, hhmm, lessonsOf, noCreditPairs, prereqCheck, solve, timetableIcs,
+  DEFAULT_PREFS, buildCourse, lanes, measure, decodePlan, encodePlan, examTable, hhmm, lessonsOf, noCreditPairs, prereqCheck, solve, timetableIcs,
   type Lesson, type Option, type PlanCourse, type Prefs,
 } from "../schedule/model";
 import { coursesOf, semesterKey, semesters, SOURCE_URL, type Semester } from "../schedule/technion";
@@ -16,7 +16,7 @@ import { bguCourse, bguIndex, bguSemesters, BGU_SOURCE_URL, type BguSemester } f
 
 type Source = "technion" | "tau" | "bgu" | "haifa" | "manual";
 const isBguSem = (s: string) => /^\d{4}-\d$/.test(s);
-interface Plan { source: Source; sem: string; codes: string[]; manual: PlanCourse[]; prefs: Prefs; locked: Record<string, string>; done?: string[] }
+interface Plan { source: Source; sem: string; codes: string[]; manual: PlanCourse[]; prefs: Prefs; locked: Record<string, string>; done?: string[]; mode?: "auto" | "self"; build?: Record<string, Record<string, string>> }
 const KEY = "schedule.plan";
 const EMPTY: Plan = { source: "manual", sem: "", codes: [], manual: [], prefs: DEFAULT_PREFS, locked: {}, done: [] };
 const DAYS = [0, 1, 2, 3, 4, 5];
@@ -107,6 +107,12 @@ export function SchedulePage() {
   const result = useMemo(() => (basket.length ? solve(basket, plan!.prefs, plan!.locked, { cap: 150000 }) : null), [basket, plan]);
   useEffect(() => setIdx(0), [result]);
   const opt: Option | undefined = result?.options[Math.min(idx, (result?.options.length ?? 1) - 1)];
+  const self = plan?.mode === "self";
+  const built = useMemo(() => basket.map((c) => ({ c, s: buildCourse(c, plan?.build?.[c.code]) })), [basket, plan?.build]);
+  /** The groups to copy, share and export: the suggested timetable, or what was built by hand so far. */
+  const picks: Record<string, string> | undefined = self
+    ? (built.some((x) => x.s.done) ? Object.fromEntries(built.filter((x) => x.s.done).map((x) => [x.c.code, x.s.group!])) : undefined)
+    : opt?.picks;
 
   const hits = useMemo(() => {
     if (!catalog || q.trim().length < 2) return [];
@@ -132,8 +138,8 @@ export function SchedulePage() {
   const missingPre = basket.filter((c) => !prereqCheck(c.prereq, has).ok);
   const clashCredit = noCreditPairs(basket);
   const share = async () => {
-    if (!opt || !plan.sem) return;
-    const url = `${location.origin}${location.pathname}#/schedule?plan=${encodePlan({ sem: plan.sem, picks: Object.fromEntries(Object.entries(opt.picks).filter(([c]) => /^\d/.test(c))) })}`;
+    if (!picks || !plan.sem) return;
+    const url = `${location.origin}${location.pathname}#/schedule?plan=${encodePlan({ sem: plan.sem, picks: Object.fromEntries(Object.entries(picks).filter(([c]) => /^\d/.test(c))) })}`;
     if (navigator.share) { try { await navigator.share({ title: t("schedule.title"), url }); return; } catch { /* cancelled: fall back to copy */ } }
     await navigator.clipboard.writeText(url).catch(() => {});
     toast(t("schedule.linkCopied"));
@@ -163,17 +169,17 @@ export function SchedulePage() {
   const unlock = (code: string) => { const locked = { ...plan.locked }; delete locked[code]; update({ locked }); };
 
   const exportIcs = () => {
-    if (!opt) return;
+    if (!picks) return;
     const tsem = plan.source === "tau" ? tauSems.find((s) => s.id === plan.sem) : undefined;
     const start = tsem?.start ?? sem?.start ?? new Date().toISOString().slice(0, 10);
     const end = tsem?.end ?? sem?.end ?? new Date(Date.now() + 100 * 86400000).toISOString().slice(0, 10);
-    const blob = new Blob([timetableIcs(basket, opt.picks, start, end)], { type: "text/calendar" });
+    const blob = new Blob([timetableIcs(basket, picks, start, end)], { type: "text/calendar" });
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "havruta-timetable.ics"; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   };
   const copyGroups = async () => {
-    if (!opt) return;
-    const text = basket.map((c) => `${c.code} ${c.name}: ${t("schedule.group")} ${opt.picks[c.code] ?? "-"}`).join("\n");
+    if (!picks) return;
+    const text = basket.map((c) => `${c.code} ${c.name}: ${t("schedule.group")} ${picks[c.code] ?? "-"}`).join("\n");
     await navigator.clipboard.writeText(text).catch(() => {});
     toast(t("schedule.copied"));
   };
@@ -339,7 +345,26 @@ export function SchedulePage() {
               </ul>
             </Alert>
           )}
-          {!result ? <Card><p className="text-sm text-slate-500">{t("schedule.start")}</p></Card>
+          {basket.length > 0 && (
+            <div role="radiogroup" aria-label={t("schedule.modeLabel")} className="inline-flex rounded-xl bg-slate-100 p-1 text-sm">
+              {(["auto", "self"] as const).map((m) => (
+                <button key={m} type="button" role="radio" aria-checked={(plan.mode ?? "auto") === m} onClick={() => update({ mode: m })}
+                  className={`rounded-lg px-3 py-1.5 ${(plan.mode ?? "auto") === m ? "bg-white font-semibold text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"}`}>
+                  {m === "auto" ? `✨ ${t("schedule.modeAuto")}` : `✋ ${t("schedule.modeSelf")}`}
+                </button>
+              ))}
+            </div>
+          )}
+          {self && basket.length > 0 ? (
+            <SelfBuilder built={built} prefs={plan.prefs} dayName={dayName}
+              onPick={(code, type, key) => { const cur = { ...(plan.build?.[code] ?? {}) }; if (key === null) delete cur[type]; else cur[type] = key; update({ build: { ...(plan.build ?? {}), [code]: cur } }); }}
+              onClear={() => update({ build: {} })}
+              actions={picks && (<>
+                <Button variant="subtle" onClick={() => void copyGroups()}>📋 {t("schedule.copyGroups")}</Button>
+                {plan.source !== "manual" && plan.sem && <Button variant="subtle" onClick={() => void share()}>🔗 {t("schedule.share")}</Button>}
+                <Button variant="subtle" onClick={exportIcs}>📅 {t("schedule.exportIcs")}</Button>
+              </>)} />
+          ) : !result ? <Card><p className="text-sm text-slate-500">{t("schedule.start")}</p></Card>
             : result.stuck ? <Alert tone="warn">{t("schedule.stuck", { name: nameOf(result.stuck) })}</Alert>
             : !opt ? <Alert tone="warn">{t("schedule.none")}</Alert>
             : (
@@ -507,5 +532,77 @@ function ManualEditor({ course, onClose, onSave }: { course: PlanCourse; onClose
         </div>
       </div>
     </div>
+  );
+}
+
+type Built = { c: PlanCourse; s: ReturnType<typeof buildCourse> }[];
+/** Build it yourself: every part of every course on the grid; pick one of each kind, and what no longer fits goes away. */
+function SelfBuilder({ built, prefs, dayName, onPick, onClear, actions }: {
+  built: Built; prefs: Prefs; dayName: (d: number) => string;
+  onPick: (code: string, type: string, key: string | null) => void; onClear: () => void; actions?: React.ReactNode;
+}) {
+  const { t } = useTranslation();
+  const items = built.flatMap(({ c, s }) => s.slots.flatMap((sl) => sl.lessons.map((l) => ({ ...l, code: c.code, name: c.name, key: sl.key, chosen: sl.chosen }))));
+  const chosen = items.filter((x) => x.chosen);
+  const clashes = new Set(chosen.filter((a) => chosen.some((b) => b !== a && b.day === a.day && b.start < a.end && a.start < b.end)).map((x) => `${x.code}|${x.type}|${x.day}|${x.start}`));
+  const showFri = items.some((l) => l.day === 5);
+  const days = DAYS.filter((d) => d < 5 || showFri);
+  const first = Math.max(6, Math.min(8, ...items.map((l) => Math.floor(l.start / 60))));
+  const last = Math.min(22, Math.max(18, ...items.map((l) => Math.ceil(l.end / 60))));
+  const hours = HOURS.filter((h) => h >= first && h < last);
+  const doneN = built.filter((x) => x.s.done).length;
+  const m = chosen.length ? measure(chosen, prefs) : null;
+  return (
+    <Card>
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <span className="text-sm font-semibold">{t("schedule.selfProgress", { done: doneN, n: built.length })}</span>
+        {m && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">{t("schedule.daysOn", { n: m.days })}</span>}
+        {m && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">{t("schedule.gaps", { h: (m.gaps / 60).toFixed(1).replace(/\.0$/, "") })}</span>}
+        {clashes.size > 0 && <span className="rounded-full bg-rose-50 px-2 py-0.5 text-xs font-medium text-rose-700">⚠️ {t("schedule.selfClash")}</span>}
+        <div className="ms-auto flex flex-wrap gap-2">
+          {actions}
+          {chosen.length > 0 && <Button variant="subtle" onClick={onClear}>🧹 {t("schedule.selfReset")}</Button>}
+        </div>
+      </div>
+      <div className="mb-3 flex flex-wrap gap-1.5 text-xs">
+        {built.map(({ c, s }) => (
+          <span key={c.code} className={`rounded-full border px-2 py-0.5 ${s.done ? "border-emerald-300 bg-emerald-50 text-emerald-800" : "border-slate-200 text-slate-600"}`}
+            style={{ borderInlineStartWidth: 4, borderInlineStartColor: `hsl(${hue(c.code)} 55% 55%)` }}>
+            {s.done ? "✓ " : ""}{c.name}{!s.done && s.missing.length ? ` · ${t("schedule.selfMissing", { what: s.missing.join(", ") })}` : ""}
+          </span>
+        ))}
+      </div>
+      <div className="overflow-x-auto">
+        <div className="grid" style={{ minWidth: days.length * 72 + 36, gridTemplateColumns: `2.25rem repeat(${days.length}, minmax(0, 1fr))` }}>
+          <div />
+          {days.map((d) => <div key={d} className="pb-1 text-center text-xs font-semibold text-slate-600">{dayName(d)}</div>)}
+          <div className="relative" style={{ height: hours.length * 48 }}>
+            {hours.map((h, i) => <div key={h} className="absolute text-[11px] text-slate-400" style={{ top: i * 48 - 6, insetInlineEnd: 6 }}>{hhmm(h * 60)}</div>)}
+          </div>
+          {days.map((d) => (
+            <div key={d} className="relative border-s border-slate-100" style={{ height: hours.length * 48, backgroundImage: "repeating-linear-gradient(to bottom, transparent 0 47px, rgb(241 245 249) 47px 48px)" }}>
+              {lanes(items.filter((l) => l.day === d)).map((l, i) => {
+                const top = ((l.start - first * 60) / 60) * 48, h = Math.max(22, ((l.end - l.start) / 60) * 48 - 2);
+                const hu = hue(l.code), clash = l.chosen && clashes.has(`${l.code}|${l.type}|${l.day}|${l.start}`);
+                return (
+                  <button key={i} type="button" aria-pressed={l.chosen} data-self={l.chosen ? "on" : "off"}
+                    title={`${l.name} · ${l.type} · ${hhmm(l.start)}–${hhmm(l.end)}${l.where ? ` · ${l.where}` : ""}${l.who ? ` · ${l.who}` : ""}`}
+                    onClick={() => onPick(l.code, l.type, l.chosen ? null : l.key)}
+                    className={`absolute overflow-hidden rounded-md px-1 py-0.5 text-start text-[10px] leading-tight transition ${l.chosen ? "shadow-sm" : "opacity-75 hover:opacity-100"} ${clash ? "ring-2 ring-rose-500" : ""}`}
+                    style={{ top, height: h, insetInlineStart: `calc(${(l.lane / l.of) * 100}% + 1px)`, width: `calc(${100 / l.of}% - 2px)`,
+                      background: l.chosen ? `hsl(${hu} 70% 90%)` : "white", border: l.chosen ? "none" : `1px dashed hsl(${hu} 50% 60%)`,
+                      borderInlineStart: `3px solid hsl(${hu} 55% 50%)`, color: `hsl(${hu} 45% 25%)` }}>
+                    <div className="truncate font-semibold">{l.chosen ? "✓ " : ""}{l.name}</div>
+                    <div className="truncate">{l.type} · <span dir="ltr">{hhmm(l.start)}–{hhmm(l.end)}</span></div>
+                    {l.who && h > 50 && <div className="truncate opacity-80">{l.who}</div>}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
+        </div>
+      </div>
+      <p className="mt-2 text-xs text-slate-500">{t("schedule.selfHint")}</p>
+    </Card>
   );
 }

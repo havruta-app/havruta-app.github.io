@@ -191,3 +191,48 @@ export function decodePlan(x: string): { sem: string; picks: Record<string, stri
     return Object.keys(picks).length ? { sem, picks } : null;
   } catch { return null; }
 }
+
+/* ---------- Build-it-yourself mode ---------- */
+const sig = (ls: Lesson[]) => ls.map((l) => `${l.day}.${l.start}.${l.end}.${l.where ?? ""}`).sort().join("|");
+/** A group's parts: one per lesson type (lecture, tutorial…), keyed by when and where they meet. */
+export function partsOf(g: Group): Map<string, string> {
+  const m = new Map<string, Lesson[]>();
+  for (const l of g.lessons) m.set(l.type, [...(m.get(l.type) ?? []), l]);
+  return new Map([...m].map(([t, ls]) => [t, sig(ls)]));
+}
+export interface Slot { type: string; key: string; lessons: Lesson[]; chosen: boolean }
+/**
+ * What is still open for a course after some picks: only parts that some real registration combines with
+ * the picks so far (a tutorial tied to its lecture stays tied; free combinations stay free).
+ */
+export function buildCourse(c: PlanCourse, chosen: Record<string, string> = {}) {
+  const timed = c.groups.filter((g) => g.lessons.length);
+  const fits = (pick: Record<string, string>) => timed.filter((g) => { const p = partsOf(g); return Object.entries(pick).every(([t, k]) => p.get(t) === k); });
+  let pick = chosen, cands = fits(pick);
+  if (!cands.length) { pick = {}; cands = timed; } // picks from an older copy of the data: start over
+  const slots = new Map<string, Slot>();
+  for (const g of cands) for (const [t, k] of partsOf(g)) {
+    if (!slots.has(`${t}\u0000${k}`)) slots.set(`${t}\u0000${k}`, { type: t, key: k, lessons: g.lessons.filter((l) => l.type === t), chosen: pick[t] === k });
+  }
+  const types = [...new Set([...slots.values()].map((s) => s.type))];
+  const done = cands.length > 0 && types.every((t) => pick[t] !== undefined);
+  return { slots: [...slots.values()], types, missing: types.filter((t) => pick[t] === undefined), done, group: done ? cands[0].id : undefined, pick };
+}
+
+/** Side-by-side lanes for blocks that overlap in one day column. */
+export function lanes<T extends { start: number; end: number }>(items: T[]): (T & { lane: number; of: number })[] {
+  const sorted = [...items].sort((a, b) => a.start - b.start || b.end - a.end);
+  const out: (T & { lane: number; of: number })[] = [];
+  let cluster: (T & { lane: number; of: number })[] = [], clusterEnd = -1;
+  const close = () => { const n = Math.max(1, ...cluster.map((x) => x.lane + 1)); for (const x of cluster) x.of = n; out.push(...cluster); cluster = []; };
+  for (const it of sorted) {
+    if (it.start >= clusterEnd && cluster.length) close();
+    const ends: number[] = [];
+    for (const x of cluster) ends[x.lane] = Math.max(ends[x.lane] ?? -1, x.end);
+    let lane = 0; while (ends[lane] !== undefined && ends[lane] > it.start) lane++;
+    cluster.push({ ...it, lane, of: 1 });
+    clusterEnd = Math.max(clusterEnd, it.end);
+  }
+  if (cluster.length) close();
+  return out;
+}

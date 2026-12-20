@@ -3424,6 +3424,14 @@
     },
     "srcHaifa": "Haifa: courses and times automatically",
     "creditHaifa": "Course and time data: a weekly copy of the",
-    "haifaCatalog": "University of Haifa course catalog"
+    "haifaCatalog": "University of Haifa course catalog",
+    "modeLabel": "How to build the timetable",
+    "modeAuto": "Suggested timetables",
+    "modeSelf": "Build it yourself",
+    "selfProgress": "{{done}} of {{n}} courses built",
+    "selfClash": "Some lessons you picked overlap",
+    "selfReset": "Start over",
+    "selfMissing": "missing: {{what}}",
+    "selfHint": "Every lecture and tutorial of every course is shown together. Click to pick; what no longer fits that course goes away. Click again to undo."
   }
 }
