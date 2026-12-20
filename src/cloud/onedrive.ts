@@ -7,8 +7,11 @@ const SCOPES = ["Files.ReadWrite.AppFolder", "User.Read"];
 const GRAPH = "https://graph.microsoft.com/v1.0";
 let pca: PublicClientApplication | null = null;
 
+/** Havruta's public Microsoft app ID (OneDrive and Outlook sign-in). Not a secret: it is sent to Microsoft on every sign-in. */
+const HAVRUTA_MSAL_CLIENT_ID = "91f03c5f-a5e4-427f-b49e-b2f6cb6fb71c";
+
 export async function msalClientId(): Promise<string> {
-  return (await getKV<string>("settings.msalClientId", "")) || import.meta.env.VITE_MSAL_CLIENT_ID || "";
+  return (await getKV<string>("settings.msalClientId", "")) || import.meta.env.VITE_MSAL_CLIENT_ID || HAVRUTA_MSAL_CLIENT_ID;
 }
 
 export async function msalApp(): Promise<PublicClientApplication> {
