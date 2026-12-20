@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useTranslation } from "react-i18next";
 import { db, getKV, type Account, type Course } from "../db/db";
-import { equalSplit, nextStatus, progressByTa, type Split, type StaffTask, type Sub } from "../staff/grading";
+import { defaultRanges, gradingUnits, nextStatus, ownerMap, progressByTa, type Split, type StaffTask, type Sub } from "../staff/grading";
 import { DEFAULT_RUBRIC, loadSubs, makePack, mergePack, updateWs, useWorkspace } from "../staff/workspace";
 import { createGroup } from "../social/groups";
 import { go } from "./hooks";
@@ -34,7 +34,8 @@ export function StaffTeam({ course, account }: { course: Course; account?: Accou
   const rubric = (a && ws.rubrics[a.id]) || DEFAULT_RUBRIC;
   const tas = ws.team.map((x) => x.id);
   const prog = a ? progressByTa(split, subs, ws.grades[a.id] ?? {}, rubric, tas) : {};
-  const owner = split.mode === "equal" ? equalSplit(subs, split.tas) : {};
+  const owner = ownerMap(split, subs);
+  const units = gradingUnits(subs);
 
   const addTa = (n: string) => { const v = n.trim(); if (!v) return; void updateWs(course.id, (w) => { w.team.push({ id: rid(), name: v.slice(0, 60) }); if (!w.me) w.me = w.team[0].id; }); setName(""); };
   const setSplit = (s: Split) => a && void updateWs(course.id, (w) => { w.splits[a.id] = s; });
@@ -83,9 +84,9 @@ export function StaffTeam({ course, account }: { course: Course; account?: Accou
             <Select value={a.id} onChange={(e) => setAid(e.target.value)} className="!w-auto min-w-0 flex-1 !py-1 sm:max-w-xs" aria-label={t("grading.assignment")}>{assignments.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select>
           </div>
           <div className="mt-2 flex flex-wrap gap-1.5" role="radiogroup" aria-label={t("staffTeam.split")}>
-            {(["none", "equal", "questions"] as const).map((m) => (
+            {(["none", "equal", "ranges", "questions"] as const).map((m) => (
               <button key={m} type="button" role="radio" aria-checked={split.mode === m}
-                onClick={() => setSplit(m === "none" ? { mode: "none" } : m === "equal" ? { mode: "equal", tas } : { mode: "questions", byQuestion: Object.fromEntries(rubric.questions.map((q, i) => [q.id, tas[i % tas.length]])) })}
+                onClick={() => setSplit(m === "none" ? { mode: "none" } : m === "equal" ? { mode: "equal", tas } : m === "ranges" ? { mode: "ranges", ranges: defaultRanges(units.length, tas) } : { mode: "questions", byQuestion: Object.fromEntries(rubric.questions.map((q, i) => [q.id, tas[i % tas.length]])) })}
                 className={`rounded-full px-3 py-1 text-xs ${split.mode === m ? "bg-brand-700 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"}`}>{t(`staffTeam.mode.${m}`)}</button>
             ))}
           </div>
@@ -99,6 +100,34 @@ export function StaffTeam({ course, account }: { course: Course; account?: Accou
               ))}
             </div>
           )}
+          {split.mode === "ranges" && (
+            <div className="mt-2 space-y-1.5">
+              <p className="text-xs text-slate-500">{t("staffTeam.rangeCount", { count: units.length })}</p>
+              {split.ranges.map((r, i) => (
+                <div key={i} className="flex flex-wrap items-center gap-1.5 text-xs">
+                  <Select value={r.ta} aria-label={t("staffTeam.assignee")} onChange={(e) => setSplit({ mode: "ranges", ranges: split.ranges.map((x, j) => (j === i ? { ...x, ta: e.target.value } : x)) })} className="!w-auto !py-0.5 text-xs">
+                    {ws.team.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select>
+                  <span>{t("staffTeam.from")}</span>
+                  <Input type="number" min={1} max={units.length} value={r.from} aria-label={t("staffTeam.from")} onChange={(e) => setSplit({ mode: "ranges", ranges: split.ranges.map((x, j) => (j === i ? { ...x, from: Math.max(1, Number(e.target.value) || 1) } : x)) })} className="!w-16 !py-0.5 text-xs" />
+                  <span>{t("staffTeam.to")}</span>
+                  <Input type="number" min={1} max={units.length} value={r.to} aria-label={t("staffTeam.to")} onChange={(e) => setSplit({ mode: "ranges", ranges: split.ranges.map((x, j) => (j === i ? { ...x, to: Math.max(0, Number(e.target.value) || 0) } : x)) })} className="!w-16 !py-0.5 text-xs" />
+                  <span className="min-w-0 truncate text-slate-500">{units[r.from - 1]?.name ?? "—"} … {units[r.to - 1]?.name ?? "—"}</span>
+                  <button type="button" aria-label={t("grading.remove")} onClick={() => setSplit({ mode: "ranges", ranges: split.ranges.filter((_, j) => j !== i) })} className="text-slate-400 hover:text-red-700">✕</button>
+                </div>
+              ))}
+              <div className="flex flex-wrap gap-2">
+                <Button variant="ghost" className="!px-2 !py-0.5 text-xs" onClick={() => setSplit({ mode: "ranges", ranges: [...split.ranges, { ta: tas[0], from: 1, to: units.length }] })}>＋ {t("staffTeam.addRange")}</Button>
+                <Button variant="ghost" className="!px-2 !py-0.5 text-xs" onClick={() => setSplit({ mode: "ranges", ranges: defaultRanges(units.length, tas) })}>↺ {t("staffTeam.evenRanges")}</Button>
+              </div>
+              {units.length > 0 && units.some((_, i) => !split.ranges.some((r) => i + 1 >= r.from && i + 1 <= r.to)) && <p className="text-xs text-amber-700">⚠️ {t("staffTeam.uncovered")}</p>}
+            </div>
+          )}
+          {split.mode !== "none" && assignments.length > 1 && (
+            <Button variant="subtle" className="mt-2 !py-1 text-xs" onClick={() => {
+              void updateWs(course.id, (w) => { for (const x of assignments) w.splits[x.id] = split.mode === "questions" ? { mode: "equal", tas } : JSON.parse(JSON.stringify(split)); });
+              toast(t("staffTeam.appliedAll", { count: assignments.length }));
+            }}>📚 {t("staffTeam.applyAll")}</Button>
+          )}
           {split.mode !== "none" && (
             <ul className="mt-3 space-y-1.5">
               {ws.team.map((x) => { const p = prog[x.id] ?? { assigned: 0, done: 0 }; return (
@@ -109,7 +138,7 @@ export function StaffTeam({ course, account }: { course: Course; account?: Accou
                 </li>); })}
             </ul>
           )}
-          {split.mode === "equal" && !!subs.length && <details className="mt-2 text-xs"><summary className="cursor-pointer text-brand-700">{t("staffTeam.showWho")}</summary>
+          {(split.mode === "equal" || split.mode === "ranges") && !!subs.length && <details className="mt-2 text-xs"><summary className="cursor-pointer text-brand-700">{t("staffTeam.showWho")}</summary>
             <ul className="mt-1 columns-2 gap-4">{subs.filter((s) => owner[s.userid]).map((s) => <li key={s.userid} className="truncate">{s.name} → {ws.team.find((x) => x.id === owner[s.userid])?.name}</li>)}</ul></details>}
         </section>
       )}

@@ -31,6 +31,8 @@ export interface Grade {
   by?: string;
   at: number;
   savedToMoodle?: number;
+  /** A total imported from a spreadsheet; used only while no question score or deduction is entered. */
+  imported?: number;
 }
 
 export interface Sub {
@@ -51,7 +53,7 @@ export function totalFor(g: Grade | undefined, r: Rubric): number | null {
   if (!g) return null;
   const max = rubricMax(r);
   const entered = r.questions.filter((q) => typeof g.q[q.id] === "number");
-  if (!entered.length && !g.deductions.length) return null;
+  if (!entered.length && !g.deductions.length) return typeof g.imported === "number" ? Math.max(0, Math.min(max, g.imported)) : null;
   const base = entered.length ? entered.reduce((s, q) => s + Math.min(q.max, Math.max(0, g.q[q.id] as number)), 0) : max;
   const ded = g.deductions.reduce((s, id) => s + Math.abs(r.deductions.find((d) => d.id === id)?.points ?? 0), 0);
   return Math.max(0, Math.min(max, Math.round((base - ded) * 100) / 100));
@@ -111,7 +113,9 @@ export interface Ta { id: string; name: string }
 export type Split =
   | { mode: "none" }
   | { mode: "equal"; tas: string[] }
-  | { mode: "questions"; byQuestion: Record<string, string> };
+  | { mode: "questions"; byQuestion: Record<string, string> }
+  /** Contiguous blocks of the submission list sorted by name (groups count once), 1-based and inclusive. */
+  | { mode: "ranges"; ranges: { ta: string; from: number; to: number }[] };
 
 /**
  * Equal split by submission (group submissions count once): units sorted by id, dealt in turn,
@@ -130,10 +134,39 @@ export function equalSplit(subs: Sub[], tas: string[]): Record<number, string> {
   return out;
 }
 
+/** Units to grade (a group submission is one unit), sorted by name, so "students 1–40" means the same to every TA. */
+export function gradingUnits(subs: Sub[]): { key: string; name: string; userids: number[] }[] {
+  const units = new Map<string, { key: string; name: string; userids: number[] }>();
+  for (const s of subs.filter((x) => x.status === "submitted")) {
+    const key = s.groupId ? `g${s.groupId}` : `u${s.userid}`;
+    const u = units.get(key) ?? { key, name: s.groupId ? (s.groupName || s.name) : s.name, userids: [] };
+    u.userids.push(s.userid); units.set(key, u);
+  }
+  return [...units.values()].sort((a, b) => a.name.localeCompare(b.name, "he") || (a.key < b.key ? -1 : 1));
+}
+
+/** Equal contiguous blocks: with 10 units and 3 TAs, 1–4, 5–7, 8–10. */
+export function defaultRanges(n: number, tas: string[]): { ta: string; from: number; to: number }[] {
+  if (!tas.length || n <= 0) return tas.map((ta) => ({ ta, from: 0, to: -1 }));
+  const base = Math.floor(n / tas.length), extra = n % tas.length;
+  let at = 1;
+  return tas.map((ta, i) => { const size = base + (i < extra ? 1 : 0); const r = { ta, from: at, to: at + size - 1 }; at += size; return r; });
+}
+
+/** Who grades each student under a range split. Later ranges win where ranges overlap. */
+export function rangeSplit(subs: Sub[], ranges: { ta: string; from: number; to: number }[]): Record<number, string> {
+  const out: Record<number, string> = {};
+  gradingUnits(subs).forEach((u, i) => { for (const r of ranges) if (i + 1 >= r.from && i + 1 <= r.to) for (const id of u.userids) out[id] = r.ta; });
+  return out;
+}
+
+/** Owner of each submission under an equal or range split. */
+export const ownerMap = (split: Split, subs: Sub[]): Record<number, string> => (split.mode === "equal" ? equalSplit(subs, split.tas) : split.mode === "ranges" ? rangeSplit(subs, split.ranges) : {});
+
 /** Is this submission (or question) mine to grade under the split? */
 export function mine(split: Split, userid: number, ta: string, subs: Sub[]): boolean {
   if (split.mode === "none") return true;
-  if (split.mode === "equal") return equalSplit(subs, split.tas)[userid] === ta;
+  if (split.mode === "equal" || split.mode === "ranges") return ownerMap(split, subs)[userid] === ta;
   return Object.values(split.byQuestion).includes(ta);
 }
 
@@ -154,9 +187,9 @@ export function progressByTa(split: Split, subs: Sub[], grades: Record<number, G
     }
     return out;
   }
-  const owner = split.mode === "equal" ? equalSplit(subs, split.tas) : {};
+  const owner = ownerMap(split, subs);
   for (const s of submitted) {
-    const ta = split.mode === "equal" ? owner[s.userid] : tas[0];
+    const ta = split.mode === "equal" || split.mode === "ranges" ? owner[s.userid] : tas[0];
     if (!ta || !out[ta]) continue;
     out[ta].assigned++;
     if (isDone(s, grades[s.userid], r)) out[ta].done++;

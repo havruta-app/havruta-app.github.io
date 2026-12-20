@@ -8,6 +8,8 @@ import { useTranslation } from "react-i18next";
 import { useOverrides } from "../components/Reminders";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, type Account, type Assignment, type CourseSection } from "../db/db";
+import { isDemo } from "../demo/mode";
+import { toast } from "../components/fx";
 import { StaffKeyCard } from "../components/StaffKeyCard";
 import { clientFor, refreshStaffRoster, setCourseCode, syncCourseContents, verifyMembership } from "../moodle/sync";
 import { RoleBadge } from "../components/RoleBadge";
@@ -173,7 +175,15 @@ export function CoursePage({ courseId }: { courseId: string }) {
           <div className="space-y-3">
             <Recordings courseId={courseId} moodleId={course.moodleId} sections={sections} account={account} onOpenTab={() => setTab("recordings")} />
             <div className="flex justify-end"><ViewToggle view={matView} onChange={setMatView} /></div>
-            <Materials courseId={courseId} sections={sections} view={matView} accent={look} doneCmids={doneCmids} />
+            <Materials courseId={courseId} view={matView} accent={look} doneCmids={doneCmids}
+              sections={asStudent ? sections.map((x) => ({ ...x, modules: x.modules.filter((m) => !m.hidden) })) : sections}
+              onVisibility={isStaff && account ? async (id, hide) => {
+                try {
+                  if (!isDemo()) await (await clientFor(account)).editModule(hide ? "hide" : "show", id);
+                  await db.sections.where("courseId").equals(courseId).modify((x) => { for (const m of x.modules) if (m.id === id) { if (hide) m.hidden = true; else delete m.hidden; } });
+                  toast(t(hide ? "materials.hidden" : "materials.shown"));
+                } catch { toast(t("materials.visFail"), 5000); }
+              } : undefined} />
           </div>
         )
       )}

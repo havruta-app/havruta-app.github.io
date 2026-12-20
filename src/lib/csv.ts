@@ -24,3 +24,31 @@ export function downloadText(name: string, text: string, type = "text/csv;charse
   a.href = url; a.download = name; a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+
+/**
+ * Parses CSV/TSV text from Excel, Google Sheets or Moodle. Detects the delimiter (comma, semicolon or tab)
+ * from the first line, handles quoted fields with embedded delimiters, quotes and newlines, strips a BOM
+ * and the apostrophe our own export adds before formula-like text. Empty trailing rows are dropped.
+ */
+export function parseCsv(text: string): string[][] {
+  const src = text.replace(/^\uFEFF/, "");
+  const first = src.split(/\r?\n/, 1)[0] ?? "";
+  const count = (c: string) => first.split(c).length - 1;
+  const delim = [",", ";", "\t"].sort((a, b) => count(b) - count(a))[0];
+  const rows: string[][] = [];
+  let row: string[] = [], cell = "", q = false;
+  for (let i = 0; i < src.length; i++) {
+    const ch = src[i];
+    if (q) {
+      if (ch === '"') { if (src[i + 1] === '"') { cell += '"'; i++; } else q = false; }
+      else cell += ch;
+    } else if (ch === '"' && cell === "") q = true;
+    else if (ch === delim) { row.push(cell); cell = ""; }
+    else if (ch === "\n" || ch === "\r") {
+      if (ch === "\r" && src[i + 1] === "\n") i++;
+      row.push(cell); rows.push(row); row = []; cell = "";
+    } else cell += ch;
+  }
+  if (cell !== "" || row.length) { row.push(cell); rows.push(row); }
+  return rows.map((r) => r.map((c) => c.trim().replace(/^'(?=[=+\-@])/, ""))).filter((r) => r.some((c) => c !== ""));
+}

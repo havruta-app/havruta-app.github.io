@@ -1,5 +1,6 @@
 import "../staff/styles";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+const GradeImport = lazy(() => import("./GradeImport"));
 import { createPortal } from "react-dom";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useTranslation } from "react-i18next";
@@ -26,6 +27,7 @@ export function StaffGrading({ course, account }: { course: Course; account?: Ac
   const ws = useWorkspace(course.id);
   const assignments = useLiveQuery(() => db.assignments.where("courseId").equals(course.id).toArray(), [course.id]) ?? [];
   const [aid, setAid] = useState<string>("");
+  const [importing, setImporting] = useState(false);
   const a = assignments.find((x) => x.id === aid) ?? assignments[0];
   const [subs, setSubs] = useState<Sub[] | null>(null);
   const [team, setTeam] = useState(false);
@@ -51,7 +53,7 @@ export function StaffGrading({ course, account }: { course: Course; account?: Ac
   const split = ws.splits[a.id] ?? { mode: "none" as const };
   const me = ws.me ?? ws.team[0]?.id ?? "me";
   const all = subs ?? [];
-  const scope = onlyMine && split.mode === "equal" ? all.filter((s) => mine(split, s.userid, me, all)) : all;
+  const scope = onlyMine && (split.mode === "equal" || split.mode === "ranges") ? all.filter((s) => mine(split, s.userid, me, all)) : all;
   // Group assignments: members of a group next to each other by default.
   const order: SortBy = sortBy ?? (team ? "group" : "name");
   const list = sortSubs(filterSubs(scope, grades, rubric, filter), order);
@@ -84,7 +86,11 @@ export function StaffGrading({ course, account }: { course: Course; account?: Ac
         </label>
         <Button variant="subtle" onClick={() => setEditRubric((v) => !v)} aria-expanded={editRubric}>📋 {t("grading.rubric")} ({rubricMax(rubric)})</Button>
         <Button variant="subtle" onClick={exportCsv} disabled={!all.length}>⬇️ CSV</Button>
+        <Button variant="subtle" onClick={() => setImporting((v) => !v)} aria-expanded={importing} disabled={!all.length}>⬆️ {t("gimport.button")}</Button>
       </div>
+      {importing && <Suspense fallback={null}><GradeImport subs={all} rubric={rubric} max={rubricMax(rubric)} grades={grades} by={me}
+        onClose={() => setImporting(false)}
+        onApply={(next, count) => { void updateWs(course.id, (w) => { w.grades[a.id] = next; }); setImporting(false); toast(t("gimport.done", { count })); }} /></Suspense>}
       {editRubric && <div className="rounded-2xl bg-slate-50 p-3"><RubricEditor rubric={rubric} onChange={(r) => void updateWs(course.id, (w) => { w.rubrics[a.id] = r; })} /></div>}
       {err && <Alert tone="error">{err}</Alert>}
       {isDemo() && <p className="text-xs text-slate-500">🧪 {t("grading.demoNote")}</p>}
@@ -111,7 +117,7 @@ export function StaffGrading({ course, account }: { course: Course; account?: Ac
                   {(["group", "name", "submitted"] as SortBy[]).map((x) => <option key={x} value={x}>{t(`grading.sort.${x}`)}</option>)}
                 </Select>
               </label>
-              {split.mode === "equal" && <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={onlyMine} onChange={(e) => setOnlyMine(e.target.checked)} />{t("grading.onlyMine")}</label>}
+              {(split.mode === "equal" || split.mode === "ranges") && <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={onlyMine} onChange={(e) => setOnlyMine(e.target.checked)} />{t("grading.onlyMine")}</label>}
               {split.mode === "questions" && <span className="ms-auto text-xs text-slate-500">{t("grading.myQuestions", { list: myQuestions(split, rubric, me).map((q) => q.label).join(", ") || "—" })}</span>}
             </div>
           </section>

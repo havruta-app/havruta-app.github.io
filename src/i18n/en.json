@@ -2379,7 +2379,13 @@
     "compact": "Compact view",
     "files": "{{n}} files",
     "openFolder": "Open folder",
-    "closeFolder": "Close folder"
+    "closeFolder": "Close folder",
+    "hiddenTag": "Hidden from students",
+    "hide": "Hide from students in Moodle",
+    "show": "Show to students in Moodle",
+    "hidden": "Hidden from students in Moodle",
+    "shown": "Now visible to students in Moodle",
+    "visFail": "Moodle refused the change. You may not have permission to edit this course."
   },
   "cprefs": {
     "title": "My name for this course",
@@ -2943,12 +2949,14 @@
     "mode": {
       "none": "No split",
       "equal": "Evenly",
-      "questions": "By question"
+      "questions": "By question",
+      "ranges": "By ranges"
     },
     "modeHint": {
       "none": "Everyone grades every submission.",
       "equal": "Submissions are shared evenly; a group submission stays with one grader. Everyone computes the same split.",
-      "questions": "Each staff member grades certain questions for every student. The grade is the sum of the questions."
+      "questions": "Each staff member grades certain questions for every student. The grade is the sum of the questions.",
+      "ranges": "Submissions sorted by name (a group counts once); each grader gets a range, e.g. 1–40."
     },
     "showWho": "Who grades whom",
     "tasks": "Staff tasks",
@@ -2977,7 +2985,15 @@
     "withGrades": "Include grades",
     "gradesWarn": "The file will contain student grades. Send it only to staff, over a secure channel, and delete it after importing.",
     "imported": "Pack imported and merged",
-    "badPack": "This isn't a Havruta team pack"
+    "badPack": "This isn't a Havruta team pack",
+    "rangeCount": "{{count}} submissions to grade",
+    "from": "from",
+    "to": "to",
+    "addRange": "Add range",
+    "evenRanges": "Split evenly",
+    "uncovered": "Some submissions are not in any range.",
+    "applyAll": "Same split for every assignment in the course",
+    "appliedAll": "Split applied to {{count}} assignments"
   },
   "staffEdit": {
     "tab": "Edit content",
@@ -3052,5 +3068,40 @@
     "imported_other": "{{count}} imported files",
     "unmatched_one": "1 folder with no course: {{list}}",
     "unmatched_other": "{{count}} folders with no course: {{list}}"
+  },
+  "gimport": {
+    "button": "Import grades",
+    "title": "Import grades from a file",
+    "hint": "A CSV from Excel, Google Sheets or Moodle's grading worksheet. Matched by full name or participant number. Grades from 0 to {{max}}.",
+    "pick": "Choose file",
+    "tooBig": "The file is too large (2 MB max).",
+    "empty": "No rows found in the file.",
+    "none": "None",
+    "col": {
+      "student": "Student column",
+      "grade": "Grade column",
+      "comment": "Comment column"
+    },
+    "ok_one": "1 valid row",
+    "ok_other": "{{count}} valid rows",
+    "changes_one": "1 change",
+    "changes_other": "{{count}} changes",
+    "problems_one": "1 problem",
+    "problems_other": "{{count}} problems",
+    "line": "Row",
+    "result": "Result",
+    "willSet": "Will update",
+    "same": "No change",
+    "issue": {
+      "noStudent": "Student not found",
+      "badGrade": "Invalid grade",
+      "outOfRange": "Out of range",
+      "duplicate": "Appears twice"
+    },
+    "apply_one": "Import 1 row",
+    "apply_other": "Import {{count}} rows",
+    "notMoodle": "Grades are kept with the staff in Havruta only. They reach Moodle only when you save them there.",
+    "done_one": "Imported 1 grade",
+    "done_other": "Imported {{count}} grades"
   }
 }

@@ -63,7 +63,7 @@ export interface CourseSection {
   courseId: string;
   name: string;
   summary: string;
-  modules: { id: number; name: string; modname: string; url?: string; description?: string; files?: { filename: string; fileurl: string; mimetype?: string }[] }[];
+  modules: { id: number; name: string; modname: string; url?: string; description?: string; hidden?: boolean; restriction?: string; files?: { filename: string; fileurl: string; mimetype?: string }[] }[];
 }
 
 export interface Assignment {

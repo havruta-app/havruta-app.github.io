@@ -40,8 +40,10 @@ export function ViewToggle({ view, onChange }: { view: MaterialsView; onChange: 
   );
 }
 
-export function Materials({ courseId, sections, view, accent, doneCmids }: {
+export function Materials({ courseId, sections, view, accent, doneCmids, onVisibility }: {
   courseId: string; sections: CourseSection[]; view: MaterialsView; accent: { soft: string; strong: string }; doneCmids: Set<number>;
+  /** Staff in staff view: hide/show an activity in Moodle. */
+  onVisibility?: (moduleId: number, hide: boolean) => Promise<void>;
 }) {
   const { t } = useTranslation();
   const compact = view === "compact";
@@ -59,7 +61,7 @@ export function Materials({ courseId, sections, view, accent, doneCmids }: {
             <span aria-hidden className="shrink-0 text-slate-400 transition group-open:rotate-180">⌄</span>
           </summary>
           <ul className={`border-t border-slate-100 ${compact ? "p-1.5" : "space-y-1 p-3"}`}>
-            {s.modules.map((m) => <ModuleRow key={m.id} m={m} courseId={courseId} compact={compact} done={m.modname === "assign" && doneCmids.has(m.id)} />)}
+            {s.modules.map((m) => <ModuleRow key={m.id} m={m} courseId={courseId} compact={compact} done={m.modname === "assign" && doneCmids.has(m.id)} onVisibility={onVisibility} />)}
           </ul>
         </details>
       ))}
@@ -68,8 +70,9 @@ export function Materials({ courseId, sections, view, accent, doneCmids }: {
   );
 }
 
-function ModuleRow({ m, courseId, compact, done }: { m: Mod; courseId: string; compact: boolean; done: boolean }) {
+function ModuleRow({ m, courseId, compact, done, onVisibility }: { m: Mod; courseId: string; compact: boolean; done: boolean; onVisibility?: (id: number, hide: boolean) => Promise<void> }) {
   const { t } = useTranslation();
+  const [busy, setBusy] = useState(false);
   const files = m.files ?? [];
   const isFolder = m.modname === "folder" || files.length > 1;
   const href = safeHref(m.url, { allowHttp: true });
@@ -82,7 +85,7 @@ function ModuleRow({ m, courseId, compact, done }: { m: Mod; courseId: string; c
     <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className={`min-w-0 text-start hover:text-brand-700 ${compact ? "flex-1" : ""}`}>{name}</button>
   ) : href ? <a href={href} target="_blank" rel="noopener noreferrer" className={`min-w-0 hover:text-brand-700 hover:underline ${compact ? "flex-1" : ""}`}>{name}</a> : <span className={`min-w-0 ${compact ? "flex-1" : ""}`}>{name}</span>;
   return (
-    <li className={compact ? "rounded-lg hover:bg-slate-50" : "rounded-xl hover:bg-slate-50/70"}>
+    <li className={`${compact ? "rounded-lg hover:bg-slate-50" : "rounded-xl hover:bg-slate-50/70"} ${m.hidden ? "opacity-60" : ""}`}>
       <div className={`flex items-start gap-2.5 ${compact ? "px-2 py-1 text-sm" : "px-2 py-2 text-sm"}`}>
         <span aria-hidden className={`shrink-0 ${compact ? "text-base" : "text-lg leading-6"}`}>{isFolder ? (open ? "📂" : "📁") : MODULE_ICON[m.modname] ?? "📌"}</span>
         <div className={`min-w-0 flex-1 ${compact ? "flex items-center gap-2" : ""}`}>
@@ -94,11 +97,19 @@ function ModuleRow({ m, courseId, compact, done }: { m: Mod; courseId: string; c
               <span>{t(`mod.${m.modname}`, { defaultValue: m.modname })}</span>
               {isFolder && <span>· {t("materials.files", { n: files.length })}</span>}
               {done && <span className="rounded-full bg-emerald-50 px-2 font-medium text-emerald-800 ring-1 ring-emerald-200">✓ {t("assign.statusName.submitted")}</span>}
+              {m.hidden && <span className="rounded-full bg-slate-100 px-2 text-slate-600">🙈 {t("materials.hiddenTag")}</span>}
             </div>
           )}
+          {!compact && m.restriction && <p className="mt-1 break-words text-xs text-amber-800">🔒 {stripHtml(m.restriction)}</p>}
           {!compact && m.description && <p className="mt-1 line-clamp-3 break-words text-xs leading-relaxed text-slate-500">{stripHtml(m.description)}</p>}
         </div>
         {compact && done && <span className="shrink-0 text-xs font-medium text-emerald-700" title={t("assign.statusName.submitted")}>✓</span>}
+        {onVisibility && (
+          <button type="button" disabled={busy} aria-pressed={!!m.hidden}
+            title={m.hidden ? t("materials.show") : t("materials.hide")} aria-label={`${m.hidden ? t("materials.show") : t("materials.hide")}: ${m.name}`}
+            onClick={async () => { setBusy(true); try { await onVisibility(m.id, !m.hidden); } finally { setBusy(false); } }}
+            className="shrink-0 rounded-md px-1.5 py-0.5 text-sm text-slate-500 hover:bg-slate-100 disabled:opacity-50">{busy ? "…" : m.hidden ? "🙈" : "👁"}</button>
+        )}
         {isFolder && (
           <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-label={open ? t("materials.closeFolder") : t("materials.openFolder")}
             className="shrink-0 rounded-md px-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"><span aria-hidden className={`inline-block transition ${open ? "rotate-180" : ""}`}>⌄</span></button>

@@ -238,7 +238,7 @@ export async function syncCourseContents(courseId: string) {
   // page jump and started another sync).
   const rows = sections.map((s) => ({
     id: `${courseId}:${s.id}`, courseId, name: decodeEntities(s.name), summary: s.summary,
-    modules: s.modules.map((m) => ({ id: m.id, name: decodeEntities(m.name), modname: m.modname, url: m.url, description: m.description, files: m.contents?.map((f) => ({ filename: f.filename, fileurl: f.fileurl, mimetype: f.mimetype })) })),
+    modules: s.modules.map((m) => ({ id: m.id, name: decodeEntities(m.name), modname: m.modname, url: m.url, description: m.description, ...(m.visible === 0 ? { hidden: true } : {}), ...(m.availabilityinfo ? { restriction: m.availabilityinfo } : {}), files: m.contents?.map((f) => ({ filename: f.filename, fileurl: f.fileurl, mimetype: f.mimetype })) })),
   }));
   await db.transaction("rw", db.sections, async () => {
     await db.sections.where("courseId").equals(courseId).delete();

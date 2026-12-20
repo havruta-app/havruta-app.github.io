@@ -99,8 +99,13 @@ export class MoodleClient {
     return this.call<{ id: number; shortname: string; fullname: string; startdate?: number; category?: number }[]>("core_enrol_get_users_courses", { userid });
   }
 
+  /** Staff only: hide or show an activity for students (core_course_edit_module). */
+  editModule(action: "hide" | "show", id: number) {
+    return this.call<string>("core_course_edit_module", { action, id });
+  }
+
   contents(courseid: number) {
-    return this.call<{ id: number; name: string; summary: string; modules: { id: number; name: string; modname: string; url?: string; description?: string; contents?: { filename: string; fileurl: string; mimetype?: string }[] }[] }[]>("core_course_get_contents", { courseid });
+    return this.call<{ id: number; name: string; summary: string; modules: { id: number; name: string; modname: string; url?: string; description?: string; visible?: number; availabilityinfo?: string; contents?: { filename: string; fileurl: string; mimetype?: string }[] }[] }[]>("core_course_get_contents", { courseid });
   }
 
   /** Blocks on the course page, with their content (used to find the Panopto block). In the mobile service since Moodle 3.6. */
