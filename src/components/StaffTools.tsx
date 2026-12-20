@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { loadAllLanguages } from "../i18n";
 import { useTranslation } from "react-i18next";
 import { db, type Account, type Course } from "../db/db";
@@ -13,20 +13,31 @@ import { downloadText } from "../lib/csv";
 import { Markdown } from "./Markdown";
 import { Alert, Button, Card, Input, Tabs, Textarea } from "./ui";
 
-type Tool = "health" | "faq" | "hours";
+type Tool = "grading" | "team" | "edit" | "health" | "faq" | "hours";
+const StaffGrading = lazy(() => import("./StaffGrading").then((m) => ({ default: m.StaffGrading })));
+const StaffTeam = lazy(() => import("./StaffTeam").then((m) => ({ default: m.StaffTeam })));
+const StaffEdit = lazy(() => import("./StaffEdit").then((m) => ({ default: m.StaffEdit })));
 
 /** Tools for teaching staff in one course. Shown only when Moodle says you teach it. */
 export function StaffTools({ course, account }: { course: Course; account?: Account }) {
   const { t } = useTranslation();
-  const [tool, setTool] = useState<Tool>("health");
+  const [tool, setTool] = useState<Tool>(() => (new URLSearchParams(location.hash.split("?")[1]).get("tool") as Tool) || "grading");
   return (
     <div className="space-y-4">
       <Alert tone="info">🎓 {t("staffTools.intro")}</Alert>
       <Tabs value={tool} onChange={setTool} items={[
+        { id: "grading", icon: "✍️", label: t("grading.tab") },
+        { id: "team", icon: "👥", label: t("staffTeam.tab") },
+        { id: "edit", icon: "✏️", label: t("staffEdit.tab") },
         { id: "health", icon: "📈", label: t("staffTools.health.title") },
         { id: "faq", icon: "❓", label: t("staffTools.faq.title") },
         { id: "hours", icon: "🕑", label: t("staffTools.hours.title") },
       ]} />
+      <Suspense fallback={<div className="h-40 animate-pulse rounded-2xl bg-slate-100" />}>
+        {tool === "grading" && <StaffGrading course={course} account={account} />}
+        {tool === "team" && <StaffTeam course={course} account={account} />}
+        {tool === "edit" && <StaffEdit course={course} account={account} />}
+      </Suspense>
       {tool === "health" && <CourseHealth course={course} account={account} />}
       {tool === "faq" && <FaqTool course={course} account={account} />}
       {tool === "hours" && <OfficeHours course={course} />}

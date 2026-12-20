@@ -1,0 +1,118 @@
+/**
+ * The staff workspace of one course, kept on this device under kv "staff.ws.<courseId>".
+ * It holds other people's grades, so it is device-local (never in cloud backups) and moves
+ * between TAs only as a "team pack" file they choose to send (grades left out unless asked).
+ */
+import { useLiveQuery } from "dexie-react-hooks";
+import { db, getKV, setKV } from "../db/db";
+import { isDemo } from "../demo/mode";
+import type { Account, Assignment } from "../db/db";
+import type { Grade, Question, Rubric, Split, StaffTask, Sub, Ta } from "./grading";
+
+export type ItemType = "lecture" | "homework" | "exam" | "link" | "text";
+export interface StaffItem { id: string; type: ItemType; title: string; body?: string; url?: string; due?: number; group?: boolean; questions?: Question[] }
+export interface StaffSection { id: string; title: string; items: StaffItem[] }
+export interface FeedMsg { id: string; by: string; text: string; at: number }
+
+export interface Workspace {
+  rubrics: Record<string, Rubric>;
+  grades: Record<string, Record<number, Grade>>;
+  splits: Record<string, Split>;
+  tasks: StaffTask[];
+  team: Ta[];
+  me?: string;
+  feed: FeedMsg[];
+  last: Record<string, number>;
+  sections: StaffSection[];
+  updatedAt: number;
+}
+
+export const emptyWorkspace = (): Workspace => ({ rubrics: {}, grades: {}, splits: {}, tasks: [], team: [], feed: [], last: {}, sections: [], updatedAt: 0 });
+export const wsKey = (courseId: string) => `staff.ws.${courseId}`;
+export const DEFAULT_RUBRIC: Rubric = { questions: [{ id: "q1", label: "1", max: 100 }], deductions: [] };
+
+export async function readWs(courseId: string): Promise<Workspace> {
+  return { ...emptyWorkspace(), ...(await getKV<Partial<Workspace>>(wsKey(courseId), {})) };
+}
+
+/** Read-modify-write in one transaction, so two quick edits don't lose each other. */
+export async function updateWs(courseId: string, fn: (w: Workspace) => Workspace | void) {
+  await db.transaction("rw", db.kv, async () => {
+    const cur = await readWs(courseId);
+    const next = fn(cur) ?? cur;
+    await setKV(wsKey(courseId), { ...next, updatedAt: Date.now() });
+  });
+}
+
+export function useWorkspace(courseId: string): Workspace | undefined {
+  return useLiveQuery(async () => readWs(courseId), [courseId]);
+}
+
+/* ---------- team pack ---------- */
+
+export interface TeamPack { v: 1; kind: "havruta-staff-pack"; courseKey?: string; rubrics: Workspace["rubrics"]; splits: Workspace["splits"]; tasks: StaffTask[]; team: Ta[]; sections: StaffSection[]; feed: FeedMsg[]; grades?: Workspace["grades"] }
+
+export function makePack(w: Workspace, courseKey: string | undefined, withGrades: boolean): TeamPack {
+  return { v: 1, kind: "havruta-staff-pack", courseKey, rubrics: w.rubrics, splits: w.splits, tasks: w.tasks, team: w.team, sections: w.sections, feed: w.feed.slice(-200), ...(withGrades ? { grades: w.grades } : {}) };
+}
+
+const byId = <T extends { id: string }>(a: T[], b: T[]) => { const m = new Map(a.map((x) => [x.id, x])); for (const x of b) m.set(x.id, x); return [...m.values()]; };
+
+/** Merges a pack: rubrics/splits/sections from the pack win, lists are unioned, grades merge by newest. */
+export function mergePack(w: Workspace, p: TeamPack): Workspace {
+  if (p?.kind !== "havruta-staff-pack" || p.v !== 1) throw new Error("NOT_A_PACK");
+  const grades = { ...w.grades };
+  for (const [a, byUser] of Object.entries(p.grades ?? {})) {
+    const cur = { ...(grades[a] ?? {}) };
+    for (const [u, g] of Object.entries(byUser)) if (!cur[+u] || (g.at ?? 0) > (cur[+u].at ?? 0)) cur[+u] = { ...g, staffNote: g.staffNote ?? cur[+u]?.staffNote };
+    grades[a] = cur;
+  }
+  return {
+    ...w,
+    rubrics: { ...w.rubrics, ...(p.rubrics ?? {}) }, splits: { ...w.splits, ...(p.splits ?? {}) },
+    tasks: byId(w.tasks, p.tasks ?? []), team: byId(w.team, p.team ?? []), sections: byId(w.sections, p.sections ?? []),
+    feed: byId(w.feed, p.feed ?? []).sort((a, b) => a.at - b.at).slice(-500), grades,
+  };
+}
+
+/* ---------- submissions ---------- */
+
+/** Submissions of one assignment: Moodle for a real course (staff capabilities needed), samples in the demo. */
+export async function loadSubs(account: Account | undefined, a: Assignment): Promise<{ subs: Sub[]; team: boolean }> {
+  if (isDemo()) return demoSubs(a);
+  if (!account) throw new Error("NO_ACCOUNT");
+  const { clientFor } = await import("../moodle/sync");
+  const c = await clientFor(account);
+  const [people, raw] = await Promise.all([c.assignParticipants(a.assignId), c.assignSubmissions([a.assignId])]);
+  const byUser = new Map((raw.assignments[0]?.submissions ?? []).map((s) => [s.userid, s]));
+  const byGroup = new Map((raw.assignments[0]?.submissions ?? []).filter((s) => s.userid === 0 && s.groupid).map((s) => [s.groupid!, s]));
+  const team = byGroup.size > 0;
+  const subs: Sub[] = people.map((p) => {
+    const s = byUser.get(p.id) ?? (p.groupid ? byGroup.get(p.groupid) : undefined);
+    const text = s?.plugins?.find((x) => x.type === "onlinetext")?.editorfields?.[0]?.text;
+    const files = (s?.plugins?.find((x) => x.type === "file")?.fileareas ?? []).flatMap((fa) => fa.files ?? []).map((f) => ({ name: f.filename, url: c.fileUrl(f.fileurl) }));
+    const status: Sub["status"] = s?.status === "submitted" || p.submitted ? "submitted" : s?.status === "draft" ? "draft" : "new";
+    const at = s?.timemodified;
+    return { userid: p.id, name: p.fullname, status, groupId: p.groupid || undefined, groupName: p.groupname || undefined, text: text || undefined, files, submittedAt: at ? at * 1000 : undefined, late: !!(a.duedate && at && at > a.duedate) };
+  });
+  return { subs, team };
+}
+
+/* Sample submissions for the demo: made-up names, typical first-year answers. */
+function demoSubs(a: Assignment): { subs: Sub[]; team: boolean } {
+  const he = typeof document === "undefined" || document.documentElement.lang !== "en";
+  const names = !he ? ["Noa Levi", "Itai Cohen", "Maya Peretz", "Jonathan Azoulay", "Shira Mizrahi", "Omer Biton", "Tamar Avraham", "Daniel Friedman", "Roni Shapira", "Adam Golan", "Lia Rosen", "Uri Haddad"] : ["נועה לוי", "איתי כהן", "מאיה פרץ", "יונתן אזולאי", "שירה מזרחי", "עומר ביטון", "תמר אברהם", "דניאל פרידמן", "רוני שפירא", "אדם גולן", "ליה רוזן", "אורי חדד"];
+  const answers = [
+    "<p>שאלה 1:</p><pre>int sum(int a[], int n) {\n  int s = 0;\n  for (int i = 0; i <= n; i++) s += a[i];\n  return s;\n}</pre><p>שאלה 2: הסיבוכיות היא O(n log n) כי יש לולאה אחת.</p>",
+    "<p>שאלה 1:</p><pre>int sum(int a[], int n) {\n  int s = 0;\n  for (int i = 0; i < n; i++) s += a[i];\n  return s;\n}</pre><p>שאלה 2: O(n), עוברים על המערך פעם אחת.</p>",
+    "<p>שאלה 1:</p><pre>int sum(int a[], int n) {\n  if (n == 0) return a[0];\n  return a[n-1] + sum(a, n-1);\n}</pre><p>שאלה 2: O(n) רקורסיה בעומק n.</p>",
+  ];
+  const now = Date.now();
+  const due = a.duedate ? a.duedate * 1000 : now;
+  const subs: Sub[] = names.map((name, i) => {
+    const group = i < 6 ? Math.floor(i / 2) + 1 : undefined;
+    const status: Sub["status"] = i === 11 ? "new" : i === 10 ? "draft" : "submitted";
+    return { userid: 100 + i, name, status, groupId: group, groupName: group ? (he ? `צוות ${group}` : `Team ${group}`) : undefined, text: status === "new" ? undefined : answers[i % 3], files: status === "submitted" ? [{ name: `hw_${100 + i}.c`, url: "#" }] : [], submittedAt: status === "submitted" ? due - (i === 4 || i === 8 ? -3_600_000 : 86_400_000) : undefined, late: i === 4 || i === 8 };
+  });
+  return { subs, team: true };
+}

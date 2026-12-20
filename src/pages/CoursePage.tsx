@@ -85,13 +85,17 @@ export function CoursePage({ courseId }: { courseId: string }) {
   }
 
   const overrides = useOverrides();
+  // Staff can preview the course as a student sees it (this tab only).
+  const [asStudent, setAsStudentState] = useState(() => sessionStorage.getItem(`havruta.asStudent.${courseId}`) === "1");
+  const setAsStudent = (v: boolean) => { sessionStorage.setItem(`havruta.asStudent.${courseId}`, v ? "1" : "0"); setAsStudentState(v); if (v && tab === "staff") setTab("materials"); };
   if (!course) return null;
   const look = courseLook(course);
   const nowSec = Date.now() / 1000;
   const effective = (assignments ?? []).map((a) => ({ ...a, duedate: overrides[a.id]?.customDue ?? a.duedate })).sort((x, y) => x.duedate - y.duedate);
   const nextDue = course.role !== "staff" ? effective.find((a) => a.duedate > nowSec && !isDone(a.submissionStatus)) : undefined;
   const openAssignments = course.role !== "staff" ? effective.filter((a) => a.duedate > nowSec && !isDone(a.submissionStatus)).length : 0;
-  const isStaff = course.role === "staff";
+  const realStaff = course.role === "staff";
+  const isStaff = realStaff && !asStudent;
   const newGrades = grades?.filter((g) => g.isNew && g.itemtype !== "course" && g.itemtype !== "category").length ?? 0;
   const staffName = isStaff ? account?.fullname : undefined;
   const aiFiles = courseFiles(sections ?? [], account);
@@ -130,6 +134,20 @@ export function CoursePage({ courseId }: { courseId: string }) {
       {err && <Alert tone="error">{err}</Alert>}
       <div className={local ? "" : "grid gap-5 lg:grid-cols-[minmax(0,1fr)_17rem] xl:grid-cols-[minmax(0,1fr)_19rem]"}>
       <div className="min-w-0 space-y-4">
+      {realStaff && (asStudent ? (
+        <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-200" role="status" data-tour="staff-preview">
+          <span>👁 {t("staffMode.previewing")}</span>
+          <button type="button" onClick={() => setAsStudent(false)} className="ms-auto rounded-lg bg-white px-2.5 py-1 text-xs font-medium ring-1 ring-amber-300 hover:bg-amber-100">🎓 {t("staffMode.back")}</button>
+        </div>
+      ) : (
+        <div className="flex items-center gap-2 text-xs" data-tour="staff-preview">
+          <div role="radiogroup" aria-label={t("staffMode.label")} className="inline-flex rounded-xl bg-slate-100 p-0.5">
+            <button type="button" role="radio" aria-checked className="rounded-lg bg-white px-2.5 py-1 font-semibold shadow-sm">🎓 {t("staffMode.staff")}</button>
+            <button type="button" role="radio" aria-checked={false} onClick={() => setAsStudent(true)} className="rounded-lg px-2.5 py-1 text-slate-600 hover:text-slate-900">👁 {t("staffMode.student")}</button>
+          </div>
+          <button type="button" onClick={() => setTab("staff")} className="text-brand-700 hover:underline">✏️ {t("staffMode.edit")}</button>
+        </div>
+      ))}
       {isLocalCourse(course) ? <Tabs value={tab} onChange={setTab} items={[
         { id: "notes", label: t("course.notes"), icon: "📓" },
         { id: "study", label: t("course.study"), icon: "📚" },

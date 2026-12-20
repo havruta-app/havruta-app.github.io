@@ -1,0 +1,208 @@
+/**
+ * Teaching-staff grading workspace: the pure, tested part.
+ * Rubric (questions with points + reusable deduction chips), per-student grades with pinned
+ * highlights, group grades that reach every member unless overridden, a deterministic split of the
+ * work between TAs, the "what's left for me" progress, and a safe CSV export.
+ * Nothing here talks to Moodle or the network.
+ */
+import { BOM, toCsv } from "../lib/csv";
+
+export interface Question { id: string; label: string; max: number }
+export interface Deduction { id: string; label: string; points: number; q?: string }
+export interface Rubric { questions: Question[]; deductions: Deduction[] }
+
+export type PinCat = "error" | "good" | "question" | "note";
+export const PIN_CATS: PinCat[] = ["error", "good", "question", "note"];
+export interface Pin { id: string; cat: PinCat; quote?: string; comment: string; draft?: boolean }
+
+export interface Grade {
+  /** Points per question id; null = not graded yet. */
+  q: Record<string, number | null>;
+  deductions: string[];
+  pins: Pin[];
+  comment: string;
+  /** Private to the staff, never sent to Moodle or to students. */
+  staffNote?: string;
+  recheck?: boolean;
+  /** Set when the grade came from the group and the member was not changed by hand. */
+  fromGroup?: string;
+  /** Changed by hand after a group grade: later group grades don't overwrite it. */
+  override?: boolean;
+  by?: string;
+  at: number;
+  savedToMoodle?: number;
+}
+
+export interface Sub { userid: number; name: string; status: "submitted" | "draft" | "new"; late?: boolean; groupId?: number; groupName?: string; text?: string; files?: { name: string; url: string }[]; submittedAt?: number }
+
+export const emptyGrade = (): Grade => ({ q: {}, deductions: [], pins: [], comment: "", at: 0 });
+
+export const rubricMax = (r: Rubric) => r.questions.reduce((s, q) => s + (Number.isFinite(q.max) ? Math.max(0, q.max) : 0), 0);
+
+/**
+ * Total: the sum of question scores when any were entered, otherwise the maximum; then deductions.
+ * Clamped to 0..max. null when nothing at all was graded.
+ */
+export function totalFor(g: Grade | undefined, r: Rubric): number | null {
+  if (!g) return null;
+  const max = rubricMax(r);
+  const entered = r.questions.filter((q) => typeof g.q[q.id] === "number");
+  if (!entered.length && !g.deductions.length) return null;
+  const base = entered.length ? entered.reduce((s, q) => s + Math.min(q.max, Math.max(0, g.q[q.id] as number)), 0) : max;
+  const ded = g.deductions.reduce((s, id) => s + Math.abs(r.deductions.find((d) => d.id === id)?.points ?? 0), 0);
+  return Math.max(0, Math.min(max, Math.round((base - ded) * 100) / 100));
+}
+
+export const isGraded = (g: Grade | undefined, r: Rubric) => totalFor(g, r) !== null;
+
+/** The feedback a student sees: the comment, then each deduction and the student-facing pins. */
+export function feedbackText(g: Grade, r: Rubric, labels: Record<PinCat, string>): string {
+  const lines: string[] = [];
+  if (g.comment.trim()) lines.push(g.comment.trim());
+  for (const id of g.deductions) { const d = r.deductions.find((x) => x.id === id); if (d) lines.push(`−${Math.abs(d.points)}: ${d.label}`); }
+  for (const p of g.pins) if (!p.draft && p.cat !== "note" && p.comment.trim()) lines.push(`${labels[p.cat]}: ${p.quote ? `"${p.quote.slice(0, 120)}" — ` : ""}${p.comment.trim()}`);
+  return lines.join("\n");
+}
+
+/** Gives a group's grade to every member, except members changed by hand (override). */
+export function applyToGroup(grades: Record<number, Grade>, members: number[], source: Grade, groupKey: string): Record<number, Grade> {
+  const out = { ...grades };
+  for (const u of members) {
+    if (out[u]?.override) continue;
+    out[u] = { ...source, pins: source.pins.map((p) => ({ ...p })), q: { ...source.q }, deductions: [...source.deductions], staffNote: out[u]?.staffNote, fromGroup: groupKey, override: false };
+  }
+  return out;
+}
+
+/** A hand edit of a group member's grade marks it as an override. */
+export const asOverride = (g: Grade): Grade => (g.fromGroup ? { ...g, override: true } : g);
+
+/* ---------- splitting work between TAs ---------- */
+
+export interface Ta { id: string; name: string }
+export type Split =
+  | { mode: "none" }
+  | { mode: "equal"; tas: string[] }
+  | { mode: "questions"; byQuestion: Record<string, string> };
+
+/**
+ * Equal split by submission (group submissions count once): units sorted by id, dealt in turn,
+ * so every TA computes the same split on their own device.
+ */
+export function equalSplit(subs: Sub[], tas: string[]): Record<number, string> {
+  if (!tas.length) return {};
+  const units = new Map<string, number[]>();
+  for (const s of subs.filter((x) => x.status === "submitted")) {
+    const k = s.groupId ? `g${s.groupId}` : `u${s.userid}`;
+    units.set(k, [...(units.get(k) ?? []), s.userid]);
+  }
+  const keys = [...units.keys()].sort((a, b) => (a[0] === b[0] ? Number(a.slice(1)) - Number(b.slice(1)) : a < b ? -1 : 1));
+  const out: Record<number, string> = {};
+  keys.forEach((k, i) => { for (const u of units.get(k)!) out[u] = tas[i % tas.length]; });
+  return out;
+}
+
+/** Is this submission (or question) mine to grade under the split? */
+export function mine(split: Split, userid: number, ta: string, subs: Sub[]): boolean {
+  if (split.mode === "none") return true;
+  if (split.mode === "equal") return equalSplit(subs, split.tas)[userid] === ta;
+  return Object.values(split.byQuestion).includes(ta);
+}
+
+/** Questions a TA grades (all of them unless split by question). */
+export const myQuestions = (split: Split, r: Rubric, ta: string) => (split.mode === "questions" ? r.questions.filter((q) => split.byQuestion[q.id] === ta) : r.questions);
+
+export interface Progress { assigned: number; done: number }
+
+/** Each TA's assigned vs graded count. In a question split a unit is one (student, question). */
+export function progressByTa(split: Split, subs: Sub[], grades: Record<number, Grade>, r: Rubric, tas: string[]): Record<string, Progress> {
+  const out: Record<string, Progress> = Object.fromEntries(tas.map((t) => [t, { assigned: 0, done: 0 }]));
+  const submitted = subs.filter((s) => s.status === "submitted");
+  if (split.mode === "questions") {
+    for (const q of r.questions) {
+      const ta = split.byQuestion[q.id];
+      if (!ta || !out[ta]) continue;
+      for (const s of submitted) { out[ta].assigned++; if (typeof grades[s.userid]?.q[q.id] === "number") out[ta].done++; }
+    }
+    return out;
+  }
+  const owner = split.mode === "equal" ? equalSplit(subs, split.tas) : {};
+  for (const s of submitted) {
+    const ta = split.mode === "equal" ? owner[s.userid] : tas[0];
+    if (!ta || !out[ta]) continue;
+    out[ta].assigned++;
+    if (isGraded(grades[s.userid], r)) out[ta].done++;
+  }
+  return out;
+}
+
+/* ---------- the hub: filters and "continue where I left off" ---------- */
+
+export type Filter = "todo" | "graded" | "late" | "group" | "recheck" | "all";
+
+export function filterSubs(subs: Sub[], grades: Record<number, Grade>, r: Rubric, f: Filter): Sub[] {
+  return subs.filter((s) => {
+    const g = grades[s.userid];
+    switch (f) {
+      case "todo": return s.status === "submitted" && !isGraded(g, r);
+      case "graded": return isGraded(g, r);
+      case "late": return !!s.late;
+      case "group": return !!s.groupId;
+      case "recheck": return !!g?.recheck;
+      default: return true;
+    }
+  });
+}
+
+/** Next submission to grade: after the last one opened, the first ungraded; wraps around. */
+export function nextToGrade(list: Sub[], grades: Record<number, Grade>, r: Rubric, last?: number): Sub | null {
+  const todo = (s: Sub) => s.status === "submitted" && !isGraded(grades[s.userid], r);
+  const i = last === undefined ? -1 : list.findIndex((s) => s.userid === last);
+  for (let k = 1; k <= list.length; k++) { const s = list[(i + k + list.length) % list.length]; if (todo(s)) return s; }
+  return null;
+}
+
+export function stats(values: number[]) {
+  if (!values.length) return null;
+  const v = [...values].sort((a, b) => a - b);
+  const mean = v.reduce((a, b) => a + b, 0) / v.length;
+  const median = v.length % 2 ? v[(v.length - 1) / 2] : (v[v.length / 2 - 1] + v[v.length / 2]) / 2;
+  return { n: v.length, mean: Math.round(mean * 10) / 10, median, min: v[0], max: v[v.length - 1] };
+}
+
+/** CSV (UTF-8 with BOM for Excel; cells that start like formulas are escaped by toCsv). */
+export function gradesCsv(subs: Sub[], grades: Record<number, Grade>, r: Rubric, head: { name: string; group: string; status: string; total: string; comment: string }, labels: Record<PinCat, string>): string {
+  const rows: unknown[][] = [[head.name, head.group, head.status, ...r.questions.map((q) => `${q.label} (${q.max})`), head.total, head.comment]];
+  for (const s of subs) {
+    const g = grades[s.userid];
+    rows.push([s.name, s.groupName ?? "", s.status, ...r.questions.map((q) => g?.q[q.id] ?? ""), totalFor(g, r) ?? "", g ? feedbackText(g, r, labels) : ""]);
+  }
+  const csv = toCsv(rows);
+  return csv.startsWith(BOM) ? csv : BOM + csv;
+}
+
+/* ---------- staff tasks ---------- */
+
+export type TaskStatus = "todo" | "doing" | "done";
+export interface StaffTask { id: string; title: string; assignee?: string; due?: number; status: TaskStatus; createdAt: number }
+export const nextStatus = (s: TaskStatus): TaskStatus => (s === "todo" ? "doing" : s === "doing" ? "done" : "todo");
+
+/** Suggested pins from an AI reply: a JSON array, cleaned and marked as drafts for a human to accept. */
+export function parseAiPins(reply: string, text: string): Pin[] {
+  const m = reply.match(/\[[\s\S]*\]/);
+  if (!m) return [];
+  let arr: unknown;
+  try { arr = JSON.parse(m[0]); } catch { return []; }
+  if (!Array.isArray(arr)) return [];
+  const out: Pin[] = [];
+  for (const x of arr.slice(0, 20)) {
+    if (!x || typeof x !== "object") continue;
+    const o = x as Record<string, unknown>;
+    const cat = PIN_CATS.includes(o.cat as PinCat) ? (o.cat as PinCat) : "note";
+    const comment = typeof o.comment === "string" ? o.comment.slice(0, 500) : "";
+    let quote = typeof o.quote === "string" ? o.quote.slice(0, 300) : undefined;
+    if (quote && !text.includes(quote)) quote = undefined; // only quotes that really are in the submission
+    if (comment) out.push({ id: `ai${out.length}-${Date.now()}`, cat, quote, comment, draft: true });
+  }
+  return out;
+}

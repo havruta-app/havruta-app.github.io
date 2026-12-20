@@ -327,7 +327,7 @@ export async function setKV(key: string, value: unknown) {
  * Keys that belong to this device only and never go into a backup:
  * the vault (travels separately, and only if the user allows it), cloud handles/tokens, usage counters.
  */
-export const isDeviceLocalKey = (k: string) => /^(vault\.|cloud\.|onedrive\.|votes\.parked\.|vote\.|remind\.sent\.|backup\.|pair\.|report\.|moderation\.(event|showHidden)|admin\.|staff\.contacts\.)/.test(k);
+export const isDeviceLocalKey = (k: string) => /^(vault\.|cloud\.|onedrive\.|votes\.parked\.|vote\.|remind\.sent\.|backup\.|pair\.|report\.|moderation\.(event|showHidden)|admin\.|staff\.contacts\.|staff\.ws\.)/.test(k);
 
 /** Current Dexie schema version; a backup from a newer app is refused instead of half-applied. */
 export const DB_VERSION = 10;

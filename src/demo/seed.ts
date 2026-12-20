@@ -86,6 +86,26 @@ async function seed(lang: "he" | "en") {
   await db.deadlines.bulkPut(assigns.filter((x) => x.submissionStatus !== "submitted").map((x) => ({
     id: `${ACC}:event:${x.assignId}`, courseId: x.courseId, name: x.name, due: x.duedate, modulename: "assign", instance: x.assignId,
   })));
+  // The TA course (5): assignments to grade, never listed as the user's own deadlines.
+  await db.assignments.bulkPut([
+    a(5, 51, he ? "תרגיל בית 3 – רקורסיה ולולאות" : "Homework 3 – recursion and loops", -2),
+    a(5, 52, he ? "תרגיל בית 4 – מיון" : "Homework 4 – sorting", 6),
+  ]);
+  await setKV(`staff.ws.${cid(5)}`, {
+    team: [{ id: "ta-me", name: he ? "אני" : "Me" }, { id: "ta-yoav", name: he ? "יואב בר" : "Yoav Bar" }, { id: "ta-shira", name: he ? "שירה טל" : "Shira Tal" }],
+    me: "ta-me",
+    rubrics: { [`${cid(5)}:51`]: { questions: [{ id: "q1", label: he ? "שאלה 1 – קוד" : "Q1 – code", max: 60 }, { id: "q2", label: he ? "שאלה 2 – סיבוכיות" : "Q2 – complexity", max: 40 }],
+      deductions: [{ id: "d1", label: he ? "גלישה מגבולות המערך" : "Array index out of bounds", points: -10, q: "q1" }, { id: "d2", label: he ? "שכח מקרה קצה n=0" : "Missed edge case n=0", points: -5, q: "q1" }, { id: "d3", label: he ? "סיבוכיות לא נכונה" : "Wrong complexity", points: -15, q: "q2" }] } },
+    splits: { [`${cid(5)}:51`]: { mode: "equal", tas: ["ta-me", "ta-yoav", "ta-shira"] } },
+    grades: {}, last: {}, sections: [],
+    tasks: [
+      { id: "t1", title: he ? "העלאת פתרון תרגול 7" : "Upload tutorial 7 solution", assignee: "ta-me", status: "todo", due: (t + 2 * DAY) * 1000, createdAt: t * 1000 },
+      { id: "t2", title: he ? "כתיבת תרגיל בית 5" : "Write homework 5", assignee: "ta-yoav", status: "doing", createdAt: t * 1000 },
+      { id: "t3", title: he ? "בדיקת שאלה 2 במועד א׳" : "Grade question 2 of exam A", assignee: "ta-shira", status: "done", createdAt: t * 1000 },
+    ],
+    feed: [{ id: "f1", by: he ? "יואב בר" : "Yoav Bar", text: he ? "חילקתי את תרגיל 3 שווה בשווה. מי שמסיים, תעדכנו פה 🙏" : "I split HW 3 evenly. Post here when you finish 🙏", at: t * 1000 - 3600_000 }],
+    updatedAt: t * 1000,
+  });
   // A reserve-duty extension on one assignment: shown with the original date struck through.
   const moved = assigns[3];
   await setKV(OVERRIDES_KEY, { [moved.id]: { customDue: moved.duedate + 7 * DAY, originalDue: moved.duedate, reason: "miluim", updatedAt: Date.now() } });

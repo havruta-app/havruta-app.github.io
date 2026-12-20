@@ -16,6 +16,7 @@ export function DemoBanner() {
         <span className="hidden text-violet-800 lg:inline">{t("demo.bannerHint")}</span>
         <span className="ms-auto flex flex-wrap gap-2">
           <button onClick={startTour} className={btn}>🧭 {t("demo.tour")}</button>
+          <button onClick={() => { location.hash = "#/course/demo-technion%3A1%3A5?tab=staff&tool=grading"; }} className={btn}>🎓 {t("demo.staffMode")}</button>
           <button onClick={() => { if (confirm(t("demo.resetConfirm"))) void resetDemo(); }} className={btn}>↺ {t("demo.reset")}</button>
           <button onClick={() => void exitDemo("#/")} className="min-h-9 rounded-lg bg-violet-700 px-3 text-xs font-semibold text-white hover:opacity-90">{t("demo.connect")}</button>
           <button onClick={() => void exitDemo("#/")} className={btn}>{t("demo.exit")}</button>

@@ -203,3 +203,4 @@ html.dark .pill-ok { background: rgba(52, 211, 153, 0.12); color: #7ce0b0; borde
 html.dark .pill-info { background: rgba(96, 165, 250, 0.12); color: #9cc6f2; border-color: rgba(96, 165, 250, 0.22); }
 html.dark .pill-warn { background: rgba(251, 191, 36, 0.12); color: #f2cf86; border-color: rgba(251, 191, 36, 0.22); }
 html.dark .pill-urgent { background: rgba(248, 113, 113, 0.12); color: #f3a3a3; border-color: rgba(248, 113, 113, 0.24); }
+

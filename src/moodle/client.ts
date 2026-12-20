@@ -237,4 +237,33 @@ export class MoodleClient {
   submitForGrading(assignmentid: number, acceptsubmissionstatement = true) {
     return this.call("mod_assign_submit_for_grading", { assignmentid, acceptsubmissionstatement });
   }
+  /* ---------- teaching staff (Moodle checks the capabilities; students get an access error) ---------- */
+
+  /** Everyone who should submit an assignment, with their group (Moodle 3.2+). */
+  assignParticipants(assignid: number) {
+    return this.call<{ id: number; fullname: string; submitted?: boolean; requiregrading?: boolean; groupid?: number; groupname?: string }[]>("mod_assign_list_participants", { assignid, groupid: 0, filter: "", onlyids: false });
+  }
+
+  /** Submissions with their online text and files. */
+  assignSubmissions(assignmentids: number[]) {
+    return this.call<{ assignments: { assignmentid: number; submissions: RawSubmission[] }[] }>("mod_assign_get_submissions", { assignmentids });
+  }
+
+  /** Saves a grade and feedback comment. Only called after the staff member confirms; applytoall = the whole group. */
+  saveGrade(assignmentid: number, userid: number, grade: number, comment: string, applytoall: boolean) {
+    return this.call("mod_assign_save_grade", {
+      assignmentid, userid, grade, attemptnumber: -1, addattempt: 0, workflowstate: "", applytoall: applytoall ? 1 : 0,
+      plugindata: { assignfeedbackcomments_editor: { text: comment, format: 2 } },
+    });
+  }
+
+  /** A new discussion in a forum (the course announcements forum for announcements). */
+  addDiscussion(forumid: number, subject: string, message: string) {
+    return this.call<{ discussionid: number }>("mod_forum_add_discussion", { forumid, subject, message, options: [{ name: "discussionsubscribe", value: 1 }] });
+  }
+}
+
+export interface RawSubmission {
+  userid: number; status: string; groupid?: number; timemodified?: number;
+  plugins?: { type: string; editorfields?: { text: string }[]; fileareas?: { files?: { filename: string; fileurl: string }[] }[] }[];
 }
