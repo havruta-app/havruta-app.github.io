@@ -185,9 +185,9 @@ export function decodePlan(x: string): { sem: string; picks: Record<string, stri
   try {
     const s = decodeURIComponent(escape(atob(x.replace(/-/g, "+").replace(/_/g, "/"))));
     const [sem, list] = s.split("|");
-    if (!/^(\d{4}_\d{3}|\d{4}-\d|\d{4}[ab])$/.test(sem) || list === undefined) return null;
+    if (!/^(\d{4}_\d{3}|\d{4}-\d|\d{4}[ab]|\d{4}\.\d)$/.test(sem) || list === undefined) return null;
     const picks: Record<string, string> = {};
-    for (const it of list.split(",").filter(Boolean)) { const [c, g] = it.split(":"); if (/^\d[\d-]{4,14}$/.test(c) && g && /^[\w+]{1,24}$/.test(g)) picks[c] = g; }
+    for (const it of list.split(",").filter(Boolean)) { const [c, g] = it.split(":"); if (/^\d[\d.-]{4,14}$/.test(c) && g && /^[\w+\u05d0-\u05ea]{1,24}$/.test(g)) picks[c] = g; }
     return Object.keys(picks).length ? { sem, picks } : null;
   } catch { return null; }
 }

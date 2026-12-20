@@ -3421,6 +3421,9 @@
     "tauSem": {
       "a": "Semester A",
       "b": "Semester B"
-    }
+    },
+    "srcHaifa": "Haifa: courses and times automatically",
+    "creditHaifa": "Course and time data: a weekly copy of the",
+    "haifaCatalog": "University of Haifa course catalog"
   }
 }

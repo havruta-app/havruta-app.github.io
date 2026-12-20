@@ -116,3 +116,22 @@ describe("TAU adapter", () => {
     expect(tauPrereq({ parallel: { kind: "any", courses: ["01", "02"] } })).toBe("01 או 02");
   });
 });
+
+// @ts-expect-error plain JS build tool
+import { parseWhen, toPlanCourse } from "../tools/fetch-haifa.mjs";
+describe("Haifa catalog copy", () => {
+  it("makes one registration per lecture and tutorial pair", () => {
+    const L = (lesson: string, name: string, when: string) => ({ lesson, lessonObject: lesson, lessonsName: name, when, where: "", lecturer: "" });
+    const c = toPlanCourse({ course: "203.1840", courseName: "חדו\"א 2", credits: "5", hugName: "מדעי המחשב", groups: [
+      { lessons: [L("203.1840א01", "חדו\"א 2 - שיעור", "12:00 16:00 יום ד'"), L("203.1840א02", "חדו\"א 2 - תרגיל", "16:00 18:00 יום ד'")] },
+      { lessons: [L("203.1840א01", "חדו\"א 2 - שיעור", "12:00 16:00 יום ד'"), L("203.1840א03", "חדו\"א 2 - תרגיל", "10:00 12:00 יום ב'")] },
+    ] });
+    expect(c.groups.map((g: { id: string }) => g.id)).toEqual(["א01+א02", "א01+א03"]);
+    expect(c.points).toBe(5);
+    expect(parseWhen("10:00 12:00 יום ב' 14:00 16:00 יום ד'")).toEqual([{ day: 1, start: 600, end: 720 }, { day: 3, start: 840, end: 960 }]);
+  });
+  it("shares Haifa plans", () => {
+    const p = { sem: "2026.1", picks: { "203.1840": "א01+א02" } };
+    expect(decodePlan(encodePlan(p))).toEqual(p);
+  });
+});

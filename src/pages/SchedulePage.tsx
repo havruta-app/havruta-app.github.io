@@ -10,10 +10,11 @@ import {
   type Lesson, type Option, type PlanCourse, type Prefs,
 } from "../schedule/model";
 import { coursesOf, semesterKey, semesters, SOURCE_URL, type Semester } from "../schedule/technion";
+import { haifaCourses, haifaSemesters, HAIFA_SOURCE_URL, isHaifaSem, type HaifaSemester } from "../schedule/haifa";
 import { isTauSem, tauCourses, tauSemesters, TAU_SOURCE_URL, type TauSemester } from "../schedule/tau";
 import { bguCourse, bguIndex, bguSemesters, BGU_SOURCE_URL, type BguSemester } from "../schedule/bgu";
 
-type Source = "technion" | "tau" | "bgu" | "manual";
+type Source = "technion" | "tau" | "bgu" | "haifa" | "manual";
 const isBguSem = (s: string) => /^\d{4}-\d$/.test(s);
 interface Plan { source: Source; sem: string; codes: string[]; manual: PlanCourse[]; prefs: Prefs; locked: Record<string, string>; done?: string[] }
 const KEY = "schedule.plan";
@@ -32,6 +33,7 @@ export function SchedulePage() {
   const [sems, setSems] = useState<Semester[]>([]);
   const [bguSems, setBguSems] = useState<BguSemester[]>([]);
   const [tauSems, setTauSems] = useState<TauSemester[]>([]);
+  const [haifaSems, setHaifaSems] = useState<HaifaSemester[]>([]);
   const [adding, setAdding] = useState("");
   const [catalog, setCatalog] = useState<PlanCourse[] | null>(null);
   const [loadErr, setLoadErr] = useState("");
@@ -43,7 +45,7 @@ export function SchedulePage() {
   const [sharedOpen, setSharedOpen] = useState(!!shared);
   /** Courses already taken, from every Moodle account's course list (8-digit codes). */
   const taken = useLiveQuery(async () => new Set((await db.courses.toArray()).flatMap((c) => codeForms(courseCodeOf(c as { courseCode?: string; shortname?: string })).filter((f) => f.length === 8))), []);
-  const home = useLiveQuery(async () => { const ids = (await db.accounts.toArray()).map((a) => a.institutionId); return ids.includes("il-technion") ? "technion" : ids.includes("il-tau") ? "tau" : ids.includes("il-bgu") ? "bgu" : "manual"; }, []);
+  const home = useLiveQuery(async () => { const ids = (await db.accounts.toArray()).map((a) => a.institutionId); return ids.includes("il-technion") ? "technion" : ids.includes("il-tau") ? "tau" : ids.includes("il-bgu") ? "bgu" : ids.includes("il-haifa") ? "haifa" : "manual"; }, []);
 
   // Load the saved plan; first visit picks the Technion catalog when a Technion account is connected.
   useEffect(() => { void getKV<Plan | null>(KEY, null).then((p) => { if (p) setPlan({ ...EMPTY, ...p, prefs: { ...DEFAULT_PREFS, ...p.prefs } }); }); }, []);
@@ -67,6 +69,17 @@ export function SchedulePage() {
     setCatalog(null);
     void tauCourses(plan.sem).then(setCatalog).catch(() => setLoadErr(t("schedule.loadFailed")));
   }, [plan?.source, plan?.sem]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Haifa catalog (weekly copy)
+  useEffect(() => {
+    if (plan?.source !== "haifa") return;
+    setLoadErr(""); setCatalog(null);
+    void haifaSemesters().then((s) => { setHaifaSems(s); const first = s.find((x) => !x.id.endsWith(".3")) ?? s[0]; if (!isHaifaSem(plan.sem) && first) update({ sem: first.id, codes: [], locked: {} }); }).catch(() => setLoadErr(t("schedule.loadFailed")));
+  }, [plan?.source]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (plan?.source !== "haifa" || !isHaifaSem(plan.sem)) return;
+    setCatalog(null);
+    void haifaCourses(plan.sem).then(setCatalog).catch(() => setLoadErr(t("schedule.loadFailed")));
+  }, [plan?.source, plan?.sem]); // eslint-disable-line react-hooks/exhaustive-deps
   // Ben-Gurion catalog (search list; a course's groups load when it is added)
   useEffect(() => {
     if (plan?.source !== "bgu") return;
@@ -87,7 +100,7 @@ export function SchedulePage() {
 
   const basket: PlanCourse[] = useMemo(() => {
     if (!plan) return [];
-    const fromCat = (plan.source === "technion" || plan.source === "tau") && catalog ? plan.codes.map((c) => catalog.find((x) => x.code === c)).filter(Boolean) as PlanCourse[] : [];
+    const fromCat = (plan.source === "technion" || plan.source === "tau" || plan.source === "haifa") && catalog ? plan.codes.map((c) => catalog.find((x) => x.code === c)).filter(Boolean) as PlanCourse[] : [];
     return [...fromCat, ...plan.manual];
   }, [plan, catalog]);
 
@@ -132,7 +145,7 @@ export function SchedulePage() {
         const got = await Promise.all(Object.keys(shared.picks).map((id) => bguCourse(shared.sem, id)));
         update({ source: "bgu", sem: shared.sem, codes: [], manual: [...plan.manual.filter((c) => c.manual), ...got], locked: shared.picks });
       } catch { toast(t("schedule.loadFailed")); return; }
-    } else update({ source: isTauSem(shared.sem) ? "tau" : "technion", sem: shared.sem, codes: Object.keys(shared.picks), locked: shared.picks });
+    } else update({ source: isTauSem(shared.sem) ? "tau" : isHaifaSem(shared.sem) ? "haifa" : "technion", sem: shared.sem, codes: Object.keys(shared.picks), locked: shared.picks });
     setSharedOpen(false); history.replaceState(null, "", "#/schedule");
   };
   /** Ben-Gurion: fetch the course's groups, then keep it with the plan (works offline afterwards). */
@@ -174,6 +187,7 @@ export function SchedulePage() {
           <option value="technion">{t("schedule.srcTechnion")}</option>
           <option value="tau">{t("schedule.srcTau")}</option>
           <option value="bgu">{t("schedule.srcBgu")}</option>
+          <option value="haifa">{t("schedule.srcHaifa")}</option>
           <option value="manual">{t("schedule.srcManual")}</option>
         </Select>
         {plan.source === "technion" && sems.length > 0 && (
@@ -184,6 +198,11 @@ export function SchedulePage() {
         {plan.source === "tau" && tauSems.length > 0 && (
           <Select value={plan.sem} onChange={(e) => update({ sem: e.target.value, codes: [], locked: {} })} aria-label={t("schedule.semester")} className="!w-auto">
             {tauSems.map((s) => { const y = +s.id.slice(0, 4); return <option key={s.id} value={s.id}>{t(`schedule.tauSem.${s.id[4]}`)} {y - 1}/{String(y).slice(2)}</option>; })}
+          </Select>
+        )}
+        {plan.source === "haifa" && haifaSems.length > 0 && (
+          <Select value={plan.sem} onChange={(e) => update({ sem: e.target.value, codes: [], locked: {} })} aria-label={t("schedule.semester")} className="!w-auto">
+            {haifaSems.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
           </Select>
         )}
         {plan.source === "bgu" && bguSems.length > 0 && (
@@ -399,6 +418,11 @@ export function SchedulePage() {
           {plan.source === "tau" && (
             <p className="text-xs text-slate-500">
               {t("schedule.creditTau")} <a href={TAU_SOURCE_URL} target="_blank" rel="noopener noreferrer" className="text-brand-700 hover:underline">tau-tools</a>. {t("schedule.verify")}
+            </p>
+          )}
+          {plan.source === "haifa" && (
+            <p className="text-xs text-slate-500">
+              {t("schedule.creditHaifa")} <a href={HAIFA_SOURCE_URL} target="_blank" rel="noopener noreferrer" className="text-brand-700 hover:underline">{t("schedule.haifaCatalog")}</a>. {t("schedule.verify")}
             </p>
           )}
           {plan.source === "bgu" && (
