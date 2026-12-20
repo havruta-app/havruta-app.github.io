@@ -11,12 +11,14 @@ import {
   type Lesson, type Option, type PlanCourse, type Prefs,
 } from "../schedule/model";
 import { coursesOf, semesterKey, semesters, SOURCE_URL, type Semester } from "../schedule/technion";
-import { haifaCourses, haifaSemesters, HAIFA_SOURCE_URL, isHaifaSem, type HaifaSemester } from "../schedule/haifa";
+import { isStaticSem, isStaticSource, parseShareSem, shareSem, STATIC_SOURCES, staticCourses, staticSemesters, type StaticSemester, type StaticSource } from "../schedule/static";
 import { isTauSem, tauCourses, tauSemesters, TAU_SOURCE_URL, type TauSemester } from "../schedule/tau";
 import { bguCourse, bguIndex, bguSemesters, BGU_SOURCE_URL, type BguSemester } from "../schedule/bgu";
 
-type Source = "technion" | "tau" | "bgu" | "haifa" | "manual";
-const INSTITUTION_SOURCE: Record<string, Source> = { "il-technion": "technion", "il-tau": "tau", "il-bgu": "bgu", "il-haifa": "haifa" };
+type Source = "technion" | "tau" | "bgu" | StaticSource | "manual";
+const INSTITUTION_SOURCE: Record<string, Source> = { "il-technion": "technion", "il-tau": "tau", "il-bgu": "bgu",
+  ...Object.fromEntries(Object.entries(STATIC_SOURCES).map(([src, v]) => [v.institution, src as Source])) };
+const SOURCES: Source[] = ["technion", "tau", "bgu", ...(Object.keys(STATIC_SOURCES) as StaticSource[])];
 const isBguSem = (s: string) => /^\d{4}-\d$/.test(s);
 interface Plan { source: Source; sem: string; codes: string[]; manual: PlanCourse[]; prefs: Prefs; locked: Record<string, string>; done?: string[]; mode?: "auto" | "self"; build?: Record<string, Record<string, string>> }
 const KEY = "schedule.plan";
@@ -35,7 +37,7 @@ export function SchedulePage() {
   const [sems, setSems] = useState<Semester[]>([]);
   const [bguSems, setBguSems] = useState<BguSemester[]>([]);
   const [tauSems, setTauSems] = useState<TauSemester[]>([]);
-  const [haifaSems, setHaifaSems] = useState<HaifaSemester[]>([]);
+  const [staticSems, setStaticSems] = useState<StaticSemester[]>([]);
   const [adding, setAdding] = useState("");
   const [catalog, setCatalog] = useState<PlanCourse[] | null>(null);
   const [loadErr, setLoadErr] = useState("");
@@ -76,17 +78,18 @@ export function SchedulePage() {
     setCatalog(null);
     void tauCourses(plan.sem).then(setCatalog).catch(() => setLoadErr(t("schedule.loadFailed")));
   }, [plan?.source, plan?.sem]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Haifa catalog (weekly copy)
+  // Haifa, Hebrew University… (our weekly copy, one file per semester)
   useEffect(() => {
-    if (plan?.source !== "haifa") return;
-    setLoadErr(""); setCatalog(null);
-    void haifaSemesters().then((s) => { setHaifaSems(s); const first = s.find((x) => !x.id.endsWith(".3")) ?? s[0]; if (!isHaifaSem(plan.sem) && first) update({ sem: first.id, codes: [], locked: {} }); }).catch(() => setLoadErr(t("schedule.loadFailed")));
+    if (!plan || !isStaticSource(plan.source)) return;
+    setLoadErr(""); setCatalog(null); setStaticSems([]);
+    const src = plan.source;
+    void staticSemesters(src).then((s) => { setStaticSems(s); const first = s.find((x) => !x.id.endsWith(".3")) ?? s[0]; if (!s.some((x) => x.id === plan.sem) && first) update({ sem: first.id, codes: [], locked: {} }); }).catch(() => setLoadErr(t("schedule.loadFailed")));
   }, [plan?.source]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (plan?.source !== "haifa" || !isHaifaSem(plan.sem)) return;
+    if (!plan || !isStaticSource(plan.source) || !isStaticSem(plan.sem) || !staticSems.some((x) => x.id === plan.sem)) return;
     setCatalog(null);
-    void haifaCourses(plan.sem).then(setCatalog).catch(() => setLoadErr(t("schedule.loadFailed")));
-  }, [plan?.source, plan?.sem]); // eslint-disable-line react-hooks/exhaustive-deps
+    void staticCourses(plan.source, plan.sem).then(setCatalog).catch(() => setLoadErr(t("schedule.loadFailed")));
+  }, [plan?.source, plan?.sem, staticSems]); // eslint-disable-line react-hooks/exhaustive-deps
   // Ben-Gurion catalog (search list; a course's groups load when it is added)
   useEffect(() => {
     if (plan?.source !== "bgu") return;
@@ -107,7 +110,7 @@ export function SchedulePage() {
 
   const basket: PlanCourse[] = useMemo(() => {
     if (!plan) return [];
-    const fromCat = (plan.source === "technion" || plan.source === "tau" || plan.source === "haifa") && catalog ? plan.codes.map((c) => catalog.find((x) => x.code === c)).filter(Boolean) as PlanCourse[] : [];
+    const fromCat = (plan.source === "technion" || plan.source === "tau" || isStaticSource(plan.source)) && catalog ? plan.codes.map((c) => catalog.find((x) => x.code === c)).filter(Boolean) as PlanCourse[] : [];
     return [...fromCat, ...plan.manual];
   }, [plan, catalog]);
 
@@ -146,7 +149,7 @@ export function SchedulePage() {
   const clashCredit = noCreditPairs(basket);
   const share = async () => {
     if (!picks || !plan.sem) return;
-    const url = `${location.origin}${location.pathname}#/schedule?plan=${encodePlan({ sem: plan.sem, picks: Object.fromEntries(Object.entries(picks).filter(([c]) => /^\d/.test(c))) })}`;
+    const url = `${location.origin}${location.pathname}#/schedule?plan=${encodePlan({ sem: isStaticSource(plan.source) ? shareSem(plan.source, plan.sem) : plan.sem, picks: Object.fromEntries(Object.entries(picks).filter(([c]) => /^\d/.test(c))) })}`;
     if (navigator.share) { try { await navigator.share({ title: t("schedule.title"), url }); return; } catch { /* cancelled: fall back to copy */ } }
     await navigator.clipboard.writeText(url).catch(() => {});
     toast(t("schedule.linkCopied"));
@@ -158,7 +161,11 @@ export function SchedulePage() {
         const got = await Promise.all(Object.keys(shared.picks).map((id) => bguCourse(shared.sem, id)));
         update({ source: "bgu", sem: shared.sem, codes: [], manual: [...plan.manual.filter((c) => c.manual), ...got], locked: shared.picks });
       } catch { toast(t("schedule.loadFailed")); return; }
-    } else update({ source: isTauSem(shared.sem) ? "tau" : isHaifaSem(shared.sem) ? "haifa" : "technion", sem: shared.sem, codes: Object.keys(shared.picks), locked: shared.picks });
+    } else {
+      const st = parseShareSem(shared.sem);
+      if (st) update({ source: st.src, sem: st.sem, codes: Object.keys(shared.picks), locked: shared.picks });
+      else update({ source: isTauSem(shared.sem) ? "tau" : "technion", sem: shared.sem, codes: Object.keys(shared.picks), locked: shared.picks });
+    }
     setSharedOpen(false); history.replaceState(null, "", "#/schedule");
   };
   /** Ben-Gurion: fetch the course's groups, then keep it with the plan (works offline afterwards). */
@@ -197,9 +204,9 @@ export function SchedulePage() {
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="text-2xl font-bold text-slate-900">🗓️ {t("schedule.title")}</h1>
         <Select value={plan.source} onChange={(e) => update({ source: e.target.value as Source })} aria-label={t("schedule.source")} className="ms-auto !w-auto">
-          {(["technion", "tau", "bgu", "haifa"] as const)
+          {SOURCES
             .filter((src) => !mine?.length || isDemo() || mine.includes(src) || plan.source === src)
-            .map((src) => <option key={src} value={src}>{t(`schedule.src${src === "technion" ? "Technion" : src === "tau" ? "Tau" : src === "bgu" ? "Bgu" : "Haifa"}`)}</option>)}
+            .map((src) => <option key={src} value={src}>{t(`schedule.src.${src}`)}</option>)}
           <option value="manual">{t("schedule.srcManual")}</option>
         </Select>
         {plan.source === "technion" && sems.length > 0 && (
@@ -212,9 +219,9 @@ export function SchedulePage() {
             {tauSems.map((s) => { const y = +s.id.slice(0, 4); return <option key={s.id} value={s.id}>{t(`schedule.tauSem.${s.id[4]}`)} {y - 1}/{String(y).slice(2)}</option>; })}
           </Select>
         )}
-        {plan.source === "haifa" && haifaSems.length > 0 && (
+        {isStaticSource(plan.source) && staticSems.length > 0 && (
           <Select value={plan.sem} onChange={(e) => update({ sem: e.target.value, codes: [], locked: {} })} aria-label={t("schedule.semester")} className="!w-auto">
-            {haifaSems.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+            {staticSems.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
           </Select>
         )}
         {plan.source === "bgu" && bguSems.length > 0 && (
@@ -451,9 +458,9 @@ export function SchedulePage() {
               {t("schedule.creditTau")} <a href={TAU_SOURCE_URL} target="_blank" rel="noopener noreferrer" className="text-brand-700 hover:underline">tau-tools</a>. {t("schedule.verify")}
             </p>
           )}
-          {plan.source === "haifa" && (
+          {isStaticSource(plan.source) && (
             <p className="text-xs text-slate-500">
-              {t("schedule.creditHaifa")} <a href={HAIFA_SOURCE_URL} target="_blank" rel="noopener noreferrer" className="text-brand-700 hover:underline">{t("schedule.haifaCatalog")}</a>. {t("schedule.verify")}
+              {t("schedule.creditStatic")} <a href={STATIC_SOURCES[plan.source].site} target="_blank" rel="noopener noreferrer" className="text-brand-700 hover:underline">{t(`schedule.catalogOf.${plan.source}`)}</a>. {t("schedule.verify")}
             </p>
           )}
           {plan.source === "bgu" && (

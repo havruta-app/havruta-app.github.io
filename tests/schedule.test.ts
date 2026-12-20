@@ -165,11 +165,11 @@ describe("build it yourself", () => {
     expect(after.slots.filter((s) => s.type === "תרגול").map((s) => s.lessons[0].day).sort()).toEqual([3, 4]);
     const tutThu = after.slots.find((s) => s.type === "תרגול" && s.lessons[0].day === 4)!;
     const done = buildCourse(tied, { "הרצאה": lecMon.key, "תרגול": tutThu.key });
-    expect(done.group).toBe("~11+21");
+    expect(done.group).toBe("~11~21");
     const g = groupOf(tied, done.group);
     expect(g?.lessons.map((l) => [l.type, l.day])).toEqual([["הרצאה", 1], ["תרגול", 4]]);
     expect(lessonsOf([tied], { "2": done.group! }).map((l) => l.day)).toEqual([1, 4]);
-    expect(decodePlan(encodePlan({ sem: "2026_200", picks: { "236756": done.group! } }))?.picks).toEqual({ "236756": "~11+21" });
+    expect(decodePlan(encodePlan({ sem: "2026_200", picks: { "236756": done.group! } }))?.picks).toEqual({ "236756": "~11~21" });
   });
   it("lays overlapping blocks side by side", () => {
     const r = lanes([{ start: 600, end: 720 }, { start: 660, end: 780 }, { start: 800, end: 900 }]);

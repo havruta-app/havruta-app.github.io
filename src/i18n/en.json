@@ -3332,7 +3332,6 @@
   "schedule": {
     "title": "Timetable",
     "source": "Course source",
-    "srcTechnion": "Technion: courses and times automatically",
     "srcManual": "Other institution: enter manually",
     "semester": "Semester",
     "sem": {
@@ -3414,17 +3413,12 @@
     "linkCopied": "Link copied. Whoever opens it sees your timetable.",
     "sharedIntro": "Someone shared a timetable with {{n}} courses with you.",
     "sharedLoad": "Load into my timetable",
-    "srcBgu": "Ben-Gurion: courses and times automatically",
     "creditBgu": "Ben-Gurion course and time data, via the open project",
-    "srcTau": "Tel Aviv: courses and times automatically",
     "creditTau": "Tel Aviv University course, time and exam data, via the Arazim Project's open",
     "tauSem": {
       "a": "Semester A",
       "b": "Semester B"
     },
-    "srcHaifa": "Haifa: courses and times automatically",
-    "creditHaifa": "Course and time data: a weekly copy of the",
-    "haifaCatalog": "University of Haifa course catalog",
     "modeLabel": "How to build the timetable",
     "modeAuto": "Suggested timetables",
     "modeSelf": "Build it yourself",
@@ -3432,6 +3426,18 @@
     "selfClash": "Some lessons you picked overlap",
     "selfReset": "Start over",
     "selfMissing": "missing: {{what}}",
-    "selfHint": "All lectures, tutorials, labs and workshops of all courses are shown together. Each type is chosen on its own: picking a lecture hides only the course's other lectures, and every tutorial stays open. Click again to undo."
+    "selfHint": "All lectures, tutorials, labs and workshops of all courses are shown together. Each type is chosen on its own: picking a lecture hides only the course's other lectures, and every tutorial stays open. Click again to undo.",
+    "src": {
+      "technion": "Technion: courses and times automatically",
+      "tau": "Tel Aviv: courses and times automatically",
+      "bgu": "Ben-Gurion: courses and times automatically",
+      "haifa": "Haifa: courses and times automatically",
+      "huji": "Hebrew University: courses and times automatically"
+    },
+    "catalogOf": {
+      "haifa": "University of Haifa course catalog",
+      "huji": "Hebrew University Shnaton"
+    },
+    "creditStatic": "Course and time data: a weekly copy of the"
   }
 }

@@ -1,8 +1,9 @@
 # Weekly: Havruta's own copy of the timetable data, on the "data" branch (read from raw.githubusercontent.com).
 #  - Haifa: our collector (tools/fetch-haifa.mjs).
+#  - Hebrew University: our collector (tools/fetch-huji.mjs), from the Shnaton's public API.
 #  - Technion: tools/technion (GPL-3.0 copy of technion-sap-info-fetcher), run here.
 #  - Tel Aviv: tools/tau (MIT copy of tau-tools), run here.
-#  - Ben-Gurion: copy of the bgu-schedule project's files.
+#  - Ben-Gurion: our collector (tools/fetch-bgu.mjs).
 # If our own run of a source fails, the copy from the open project is used; if that fails too,
 # last week's copy stays.
 name: Timetable data
@@ -35,6 +36,10 @@ jobs:
         run: |
           node tools/fetch-haifa.mjs "$RUNNER_TEMP/haifa"
           rm -rf "$D/haifa" && mkdir -p "$D/haifa" && cp "$RUNNER_TEMP"/haifa/*.json "$D/haifa/"
+      - name: Hebrew University (our collector)
+        continue-on-error: true
+        timeout-minutes: 30
+        run: node tools/fetch-huji.mjs "$RUNNER_TEMP/huji" && rm -rf "$D/huji" && cp -r "$RUNNER_TEMP/huji" "$D/huji"
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - run: pip install --quiet requests tqdm beautifulsoup4 rich
@@ -72,7 +77,18 @@ jobs:
         if: steps.tau.outcome != 'success'
         continue-on-error: true
         run: node tools/mirror-schedule-data.mjs "$D" tau
-      - name: Ben-Gurion (copy)
+      - name: Ben-Gurion (our collector)
+        id: bgu
+        continue-on-error: true
+        timeout-minutes: 120
+        run: |
+          W="$RUNNER_TEMP/bgu-own"; rm -rf "$W"; mkdir -p "$W"
+          [ -d "$D/bgu" ] && cp -r "$D"/bgu/. "$W/" || true
+          node tools/fetch-bgu.mjs "$W"
+          node -e 'const s=require(process.argv[1]+"/semesters.json"); if(!Array.isArray(s)||!s.length) process.exit(1)' "$W"
+          rm -rf "$D/bgu" && cp -r "$W" "$D/bgu"
+      - name: Ben-Gurion fallback (copy from the open project)
+        if: steps.bgu.outcome != 'success'
         continue-on-error: true
         run: |
           git clone --depth 1 --quiet https://github.com/Plan-Schedule/bgu-schedule.git "$RUNNER_TEMP/bgu"
@@ -81,7 +97,7 @@ jobs:
       - name: Publish
         run: |
           cd "$D"
-          printf '# Havruta timetable data\n\nWeekly copy made by .github/workflows/schedule-data.yml on main.\n\n- haifa/: University of Haifa public course catalog (studapps.haifa.ac.il/catalog), collected by Havruta.\n- technion/: Technion SAP public catalog, collected with tools/technion (GPL-3.0, from technion-sap-info-fetcher by Michael Maltsev).\n- tau/: Tel Aviv University public course search, collected with tools/tau (MIT, from tau-tools by Arazim Project).\n- bgu/: from github.com/Plan-Schedule/bgu-schedule, Ben-Gurion University public course file.\n' > README.md
+          printf '# Havruta timetable data\n\nWeekly copy made by .github/workflows/schedule-data.yml on main.\n\n- haifa/: University of Haifa public course catalog (studapps.haifa.ac.il/catalog), collected by Havruta.\n- huji/: Hebrew University Shnaton (shnaton.huji.ac.il), collected by Havruta.\n- technion/: Technion SAP public catalog, collected with tools/technion (GPL-3.0, from technion-sap-info-fetcher by Michael Maltsev).\n- tau/: Tel Aviv University public course search, collected with tools/tau (MIT, from tau-tools by Arazim Project).\n- bgu/: Ben-Gurion University public course search (bgu4u.bgu.ac.il), collected by Havruta (tools/fetch-bgu.mjs).\n' > README.md
           git config user.name "havruta-data"
           git config user.email "havruta-data@users.noreply.github.com"
           git add -A

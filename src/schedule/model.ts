@@ -185,9 +185,9 @@ export function decodePlan(x: string): { sem: string; picks: Record<string, stri
   try {
     const s = decodeURIComponent(escape(atob(x.replace(/-/g, "+").replace(/_/g, "/"))));
     const [sem, list] = s.split("|");
-    if (!/^(\d{4}_\d{3}|\d{4}-\d|\d{4}[ab]|\d{4}\.\d)$/.test(sem) || list === undefined) return null;
+    if (!/^(\d{4}_\d{3}|\d{4}-\d|\d{4}[ab]|(?:[a-z]{2,8}:)?\d{4}\.\d)$/.test(sem) || list === undefined) return null;
     const picks: Record<string, string> = {};
-    for (const it of list.split(",").filter(Boolean)) { const [c, g] = it.split(":"); if (/^\d[\d.-]{4,14}$/.test(c) && g && /^~?[\w+\u05d0-\u05ea]{1,40}$/.test(g)) picks[c] = g; }
+    for (const it of list.split(",").filter(Boolean)) { const [c, g] = it.split(":"); if (/^\d[\d.-]{4,14}$/.test(c) && g && /^[\w+~.\-\u05d0-\u05ea]{1,60}$/.test(g)) picks[c] = g; }
     return Object.keys(picks).length ? { sem, picks } : null;
   } catch { return null; }
 }
@@ -203,14 +203,14 @@ export function partsOf(g: Group): Map<string, string> {
 export interface Slot { type: string; key: string; lessons: Lesson[]; chosen: boolean; from: string }
 const typesOf = (c: PlanCourse) => [...new Set(c.groups.flatMap((g) => g.lessons.map((l) => l.type)))].sort();
 /**
- * A group of the student's own choosing: "~11+23" = the parts of groups 11 and 23, one per lesson type
- * (types in sorted order). Lectures, tutorials, labs… are chosen separately, whatever the registration groups say.
+ * A group of the student's own choosing: "~11~23" = the parts of groups 11 and 23, one per lesson type
+ * (types in sorted order; "~1+11~2+21" when the groups themselves have a "+"). Lectures, tutorials, labs… are chosen separately, whatever the registration groups say.
  */
 export function groupOf(c: PlanCourse, id: string | undefined): Group | undefined {
   if (!id) return undefined;
   const real = c.groups.find((g) => g.id === id);
   if (real || !id.startsWith("~")) return real;
-  const ids = id.slice(1).split("+"), types = typesOf(c);
+  const ids = id.slice(1).split("~"), types = typesOf(c);
   if (ids.length !== types.length) return undefined;
   const lessons: Lesson[] = [];
   for (let i = 0; i < ids.length; i++) {
@@ -236,7 +236,7 @@ export function buildCourse(c: PlanCourse, chosen: Record<string, string> = {}) 
   let group: string | undefined;
   if (done) {
     const exact = timed.find((g) => { const p = partsOf(g); return p.size === types.length && types.every((t) => p.get(t) === pick[t]); });
-    group = exact?.id ?? "~" + types.map((t) => slots.get(`${t}\u0000${pick[t]}`)!.from).join("+");
+    group = exact?.id ?? "~" + types.map((t) => slots.get(`${t}\u0000${pick[t]}`)!.from).join("~");
   }
   return { slots: [...slots.values()], types, missing: types.filter((t) => pick[t] === undefined), done, group, pick };
 }

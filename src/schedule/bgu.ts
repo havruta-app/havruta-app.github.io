@@ -1,6 +1,6 @@
 /**
- * Ben-Gurion University course offering, from the public data files of the bgu-schedule student project
- * (taken daily from the university's public course file). The browser fetches them from GitHub; nothing is sent.
+ * Ben-Gurion University course offering: Havruta's own weekly copy of the university's public course search
+ * (tools/fetch-bgu.mjs); the bgu-schedule student project's files are the fallback. The browser fetches them from GitHub; nothing is sent.
  * BGU registration: one group of each type (lecture, lab…), and for a group with tutorials, one of its tutorials.
  */
 import { fetchJson, OURS } from "./source";
@@ -14,7 +14,7 @@ const DAY_MS = 86400000;
 export interface BguSemester { id: string; label: string; updated?: string }
 interface RawMeeting { day: number; start: string; end: string; place?: string }
 interface RawGroup { n: number; type: string; lecturer?: string | null; meetings: RawMeeting[]; subs?: RawGroup[] }
-interface RawCourse { id: string; name: string; credits?: number; groups: RawGroup[] }
+interface RawCourse { id: string; name: string; credits?: number | null; groups: RawGroup[]; exams?: { A?: string; B?: string }; prereq?: string; dept?: string; summary?: string }
 
 const clean = (s: string) => String(s ?? "").replace(/\s+/g, " ").trim();
 const lessonsOf = (g: RawGroup): Lesson[] => g.meetings.flatMap((m) => {
@@ -45,7 +45,14 @@ export function normalizeBgu(c: RawCourse, cap = 400): PlanCourse {
       groups.push({ id: picks.map((g) => g.n).join("+"), lessons: picks.flatMap(lessonsOf) });
     }
   }
-  return { code: c.id, name: c.name, points: c.credits || undefined, groups };
+  const out: PlanCourse = { code: c.id, name: c.name, points: c.credits || undefined, groups };
+  // extra details from Havruta's own collector (tools/fetch-bgu.mjs)
+  if (c.exams?.A) out.examA = c.exams.A;
+  if (c.exams?.B) out.examB = c.exams.B;
+  if (c.prereq) out.prereq = c.prereq;
+  if (c.dept) out.faculty = c.dept;
+  if (c.summary) out.syllabus = c.summary.slice(0, 700);
+  return out;
 }
 
 async function cached<T>(key: string, url: string | string[], map: (j: unknown) => T): Promise<T> {

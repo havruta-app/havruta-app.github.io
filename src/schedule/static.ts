@@ -1,0 +1,47 @@
+/**
+ * Institutions whose public catalogs Havruta collects itself into static files, already in the timetable's
+ * format (a weekly GitHub Action, .github/workflows/schedule-data.yml, writes them to this repo's "data"
+ * branch). Their sites don't allow browser requests from other sites, so the browser reads only our copy;
+ * nothing is sent. Files: data/<src>/index.json {semesters:[{id "2027.1", label, count}]} and
+ * data/<src>/<id>.json {courses: PlanCourse[]}.
+ */
+import { fetchJson, OURS } from "./source";
+import { getKV, setKV } from "../db/db";
+import type { PlanCourse } from "./model";
+
+export const STATIC_SOURCES = {
+  haifa: { institution: "il-haifa", site: "https://studapps.haifa.ac.il/catalog/" },
+  huji: { institution: "il-huji", site: "https://shnaton.huji.ac.il/" },
+} as const;
+export type StaticSource = keyof typeof STATIC_SOURCES;
+export const isStaticSource = (s: string): s is StaticSource => Object.hasOwn(STATIC_SOURCES, s);
+export const isStaticSem = (s: string) => /^\d{4}\.\d$/.test(s);
+/** In share links: "2026.1" is Haifa (older links), "huji:2027.1" any other. */
+export const shareSem = (src: StaticSource, sem: string) => (src === "haifa" ? sem : `${src}:${sem}`);
+export function parseShareSem(s: string): { src: StaticSource; sem: string } | null {
+  const m = /^(?:([a-z]{2,8}):)?(\d{4}\.\d)$/.exec(s);
+  if (!m) return null;
+  const src = m[1] ?? "haifa";
+  return isStaticSource(src) ? { src, sem: m[2] } : null;
+}
+
+export interface StaticSemester { id: string; label: string; count?: number }
+const DAY_MS = 86400000;
+
+async function cached<T>(key: string, url: string | string[], map: (j: unknown) => T): Promise<T> {
+  const hit = await getKV<{ at: number; v: T } | null>(key, null);
+  if (hit && Date.now() - hit.at < DAY_MS) return hit.v;
+  try {
+    const v = map(await fetchJson(url));
+    await setKV(key, { at: Date.now(), v });
+    return v;
+  } catch (e) { if (hit) return hit.v; throw e; }
+}
+
+const valid = (c: unknown): c is PlanCourse => !!c && typeof (c as PlanCourse).code === "string" && typeof (c as PlanCourse).name === "string" && Array.isArray((c as PlanCourse).groups);
+export const staticSemesters = (src: StaticSource) => cached<StaticSemester[]>(`sched.${src}.semesters`, `${OURS}/${src}/index.json`,
+  (j) => ((j as { semesters?: StaticSemester[] }).semesters ?? []).filter((s) => isStaticSem(s.id)));
+export const staticCourses = (src: StaticSource, sem: string) => {
+  if (!isStaticSem(sem)) return Promise.reject(new Error("bad semester"));
+  return cached<PlanCourse[]>(`sched.${src}.v1.${sem}`, `${OURS}/${src}/${sem}.json`, (j) => ((j as { courses?: unknown[] }).courses ?? []).filter(valid));
+};
