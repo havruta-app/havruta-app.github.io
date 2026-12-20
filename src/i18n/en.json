@@ -3400,6 +3400,19 @@
       "lecture": "Lecture",
       "tutorial": "Tutorial",
       "lab": "Lab"
-    }
+    },
+    "details": "Details",
+    "prereq": "Prerequisites",
+    "prereqHint": "✓ = done (from your Moodle courses). Click to mark or unmark by hand.",
+    "markDone": "Mark as done",
+    "noCredit": "No extra credit with",
+    "missingPre": "“{{name}}” probably has missing prerequisites.",
+    "noCreditPair": "“{{a}}” and “{{b}}”: no extra credit for both.",
+    "lockAll": "Lock this timetable",
+    "unlockAll": "Unlock all",
+    "share": "Share",
+    "linkCopied": "Link copied. Whoever opens it sees your timetable.",
+    "sharedIntro": "Someone shared a timetable with {{n}} courses with you.",
+    "sharedLoad": "Load into my timetable"
   }
 }

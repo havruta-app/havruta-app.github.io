@@ -38,6 +38,11 @@ export function normalize(raw: Raw[]): PlanCourse[] {
       code: g["מספר מקצוע"], name: g["שם מקצוע"], points: Number(g["נקודות"]) || undefined,
       examA: g["מועד א"] || undefined, examB: g["מועד ב"] || undefined,
       groups: [...groups].map(([id, lessons]) => ({ id, lessons })),
+      prereq: g["מקצועות קדם"] || undefined,
+      noCredit: [g["מקצועות ללא זיכוי נוסף"], g["מקצועות ללא זיכוי נוסף (מוכלים)"], g["מקצועות ללא זיכוי נוסף (מכילים)"]].join(" ").match(/\d{5,8}/g) ?? undefined,
+      faculty: g["פקולטה"] || undefined,
+      syllabus: g["סילבוס"] ? g["סילבוס"].slice(0, 700) : undefined,
+      staff: g["אחראים"] || undefined,
     };
   });
 }
@@ -58,6 +63,6 @@ async function cached<T>(key: string, url: string, map: (j: unknown) => T): Prom
 }
 
 export const semesters = () => cached<Semester[]>("sched.technion.semesters", `${BASE}/last_semesters.json`, (j) => j as Semester[]);
-export const coursesOf = (s: Semester) => cached<PlanCourse[]>(`sched.technion.${semesterKey(s)}`, `${BASE}/courses_${semesterKey(s)}.json`, (j) => normalize(j as Raw[]));
+export const coursesOf = (s: Semester) => cached<PlanCourse[]>(`sched.technion.v2.${semesterKey(s)}`, `${BASE}/courses_${semesterKey(s)}.json`, (j) => normalize(j as Raw[]));
 
 export const SOURCE_URL = "https://github.com/michael-maltsev/technion-sap-info-fetcher";

@@ -23,7 +23,7 @@ export function demoPin(): string {
 
 export function enterDemo(): void {
   sessionStorage.setItem(FLAG, "1");
-  location.hash = "#/";
+  location.hash = localStorage.getItem("havruta.pendingPlan") ?? "#/"; // a shared timetable link waits through the reload
   location.reload();
 }
 

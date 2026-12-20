@@ -49,3 +49,25 @@ describe("timetable calendar", () => {
     expect(ics).toContain("RRULE:FREQ=WEEKLY;UNTIL=20270323T235959");
   });
 });
+
+import { decodePlan, encodePlan, noCreditPairs, prereqCheck } from "../src/schedule/model";
+describe("timetable extras", () => {
+  const have = (xs: string[]) => (c: string) => xs.includes(c);
+  it("evaluates prerequisites with or/and/parentheses", () => {
+    const e = "(01040019 ו-02340112 ו-00140003) או (00140003 ו-01040019 ו-02340128)";
+    expect(prereqCheck(e, have(["01040019", "02340128", "00140003"])).ok).toBe(true);
+    expect(prereqCheck(e, have(["01040019", "00140003"])).ok).toBe(false);
+    expect(prereqCheck("01040044 או 01040022", have(["01040022"])).ok).toBe(true);
+    expect(prereqCheck(undefined, have([])).ok).toBe(true);
+    expect(prereqCheck(e, have([])).codes).toHaveLength(4);
+  });
+  it("finds courses that give no extra credit together", () => {
+    const a = { code: "1", name: "a", groups: [], noCredit: ["2"] }, b = { code: "2", name: "b", groups: [] };
+    expect(noCreditPairs([a, b])).toHaveLength(1);
+  });
+  it("round-trips a shared plan and rejects junk", () => {
+    const p = { sem: "2026_200", picks: { "02340218": "11", "01040031": "12" } };
+    expect(decodePlan(encodePlan(p))).toEqual(p);
+    expect(decodePlan("garbage!!")).toBeNull();
+  });
+});

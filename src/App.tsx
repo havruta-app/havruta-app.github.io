@@ -71,6 +71,11 @@ export default function App() {
   // A shared item waiting to be saved ("Save to my Havruta"): offered once the app is unlocked.
   const [importing, setImporting] = useState(false);
   useEffect(() => { if (unlocked && route[0] !== "s" && pendingPayload()) setImporting(true); }, [unlocked, route[0]]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A shared timetable link opened before signing in: keep it and open it once the app is unlocked.
+  useEffect(() => {
+    if (!unlocked && route[0] === "schedule" && location.hash.includes("plan=")) localStorage.setItem("havruta.pendingPlan", location.hash);
+    if (unlocked) { const h = localStorage.getItem("havruta.pendingPlan"); if (h) { localStorage.removeItem("havruta.pendingPlan"); if (location.hash !== h) setTimeout(() => { location.hash = h; }, 400); } } // after the start screen's own navigation
+  }, [unlocked, route[0]]); // eslint-disable-line react-hooks/exhaustive-deps
   const [invite, setInvite] = useState<Group | null>(() => parseInvite(location.hash));
   const [pair, setPair] = useState(() => pendingPair());
 

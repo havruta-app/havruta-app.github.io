@@ -4,17 +4,17 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { Alert, Button, Card, Input, Select } from "../components/ui";
 import { toast } from "../components/fx";
 import { db, getKV, setKV } from "../db/db";
-import { codeForms } from "../mail/match";
+import { codeForms, courseCodeOf } from "../mail/match";
 import {
-  DEFAULT_PREFS, examTable, hhmm, lessonsOf, solve, timetableIcs,
+  DEFAULT_PREFS, decodePlan, encodePlan, examTable, hhmm, lessonsOf, noCreditPairs, prereqCheck, solve, timetableIcs,
   type Lesson, type Option, type PlanCourse, type Prefs,
 } from "../schedule/model";
 import { coursesOf, semesterKey, semesters, SOURCE_URL, type Semester } from "../schedule/technion";
 
 type Source = "technion" | "manual";
-interface Plan { source: Source; sem: string; codes: string[]; manual: PlanCourse[]; prefs: Prefs; locked: Record<string, string> }
+interface Plan { source: Source; sem: string; codes: string[]; manual: PlanCourse[]; prefs: Prefs; locked: Record<string, string>; done?: string[] }
 const KEY = "schedule.plan";
-const EMPTY: Plan = { source: "manual", sem: "", codes: [], manual: [], prefs: DEFAULT_PREFS, locked: {} };
+const EMPTY: Plan = { source: "manual", sem: "", codes: [], manual: [], prefs: DEFAULT_PREFS, locked: {}, done: [] };
 const DAYS = [0, 1, 2, 3, 4, 5];
 const HOURS = Array.from({ length: 17 }, (_, i) => 6 + i); // 06:00 … 22:00
 
@@ -32,6 +32,11 @@ export function SchedulePage() {
   const [q, setQ] = useState("");
   const [idx, setIdx] = useState(0);
   const [editing, setEditing] = useState<PlanCourse | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
+  const [shared] = useState(() => { const x = new URLSearchParams(location.hash.split("?")[1] ?? "").get("plan"); return x ? decodePlan(x) : null; });
+  const [sharedOpen, setSharedOpen] = useState(!!shared);
+  /** Courses already taken, from every Moodle account's course list (8-digit codes). */
+  const taken = useLiveQuery(async () => new Set((await db.courses.toArray()).flatMap((c) => codeForms(courseCodeOf(c as { courseCode?: string; shortname?: string })).filter((f) => f.length === 8))), []);
   const isTechnion = useLiveQuery(async () => (await db.accounts.toArray()).some((a) => a.institutionId === "il-technion"), []);
 
   // Load the saved plan; first visit picks the Technion catalog when a Technion account is connected.
@@ -79,7 +84,23 @@ export function SchedulePage() {
   const last = Math.min(22, Math.max(18, ...lessons.map((l) => Math.ceil(l.end / 60))));
   const hours = HOURS.filter((h) => h >= first && h < last);
   const dayName = (d: number) => new Intl.DateTimeFormat(i18n.language, { weekday: "short" }).format(new Date(2024, 0, 7 + d));
-  const nameOf = (code: string) => basket.find((c) => c.code === code)?.name ?? code;
+  const nameOf = (code: string) => basket.find((c) => c.code === code)?.name ?? catalog?.find((c) => c.code === code)?.name ?? code;
+  const has = (code: string) => !!taken?.has(code) || !!plan.done?.includes(code);
+  const toggleDone = (code: string) => update({ done: plan.done?.includes(code) ? plan.done.filter((x) => x !== code) : [...(plan.done ?? []), code] });
+  const missingPre = basket.filter((c) => !prereqCheck(c.prereq, has).ok);
+  const clashCredit = noCreditPairs(basket);
+  const share = async () => {
+    if (!opt || !plan.sem) return;
+    const url = `${location.origin}${location.pathname}#/schedule?plan=${encodePlan({ sem: plan.sem, picks: Object.fromEntries(Object.entries(opt.picks).filter(([c]) => /^\d/.test(c))) })}`;
+    if (navigator.share) { try { await navigator.share({ title: t("schedule.title"), url }); return; } catch { /* cancelled: fall back to copy */ } }
+    await navigator.clipboard.writeText(url).catch(() => {});
+    toast(t("schedule.linkCopied"));
+  };
+  const loadShared = () => {
+    if (!shared) return;
+    update({ source: "technion", sem: shared.sem, codes: Object.keys(shared.picks), locked: shared.picks });
+    setSharedOpen(false); history.replaceState(null, "", "#/schedule");
+  };
   const remove = (code: string) => {
     const locked = { ...plan.locked }; delete locked[code];
     update({ codes: plan.codes.filter((c) => c !== code), manual: plan.manual.filter((c) => c.code !== code), locked });
@@ -119,6 +140,14 @@ export function SchedulePage() {
       </div>
       <p className="text-sm text-slate-600">{t(plan.source === "technion" ? "schedule.introTechnion" : "schedule.introManual")}</p>
       {loadErr && <Alert tone="error">{loadErr}</Alert>}
+      {sharedOpen && shared && (
+        <Alert tone="info">
+          <span className="flex flex-wrap items-center gap-2">🔗 {t("schedule.sharedIntro", { n: Object.keys(shared.picks).length })}
+            <Button onClick={loadShared}>{t("schedule.sharedLoad")}</Button>
+            <Button variant="subtle" onClick={() => { setSharedOpen(false); history.replaceState(null, "", "#/schedule"); }}>{t("common.cancel")}</Button>
+          </span>
+        </Alert>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-[22rem_1fr]">
         {/* Basket, search, preferences */}
@@ -150,6 +179,7 @@ export function SchedulePage() {
                   <li key={c.code} className="rounded-lg border border-slate-200 p-2 text-sm" style={{ borderInlineStartWidth: 4, borderInlineStartColor: `hsl(${hue(c.code)} 55% 55%)` }}>
                     <div className="flex items-center gap-2">
                       <span className="flex-1 truncate font-medium">{c.name}</span>
+                      {!c.manual && <button type="button" aria-expanded={info === c.code} className="text-xs text-brand-700 hover:underline" onClick={() => setInfo(info === c.code ? null : c.code)}>ℹ️ {t("schedule.details")}</button>}
                       {c.manual && <button type="button" className="text-xs text-brand-700 hover:underline" onClick={() => setEditing(c)}>{t("schedule.edit")}</button>}
                       <button type="button" aria-label={t("schedule.remove")} className="text-slate-400 hover:text-rose-600" onClick={() => remove(c.code)}>✕</button>
                     </div>
@@ -163,6 +193,26 @@ export function SchedulePage() {
                         </select>
                       ) : <span>{t("schedule.noTimes")}</span>}
                     </div>
+                    {info === c.code && (
+                      <div className="mt-2 space-y-1.5 border-t border-slate-100 pt-2 text-xs text-slate-600">
+                        {c.faculty && <div>🏛️ {c.faculty}</div>}
+                        {c.staff && <div>👤 {c.staff}</div>}
+                        {c.prereq && (
+                          <div>
+                            <div className="mb-1 font-semibold text-slate-700">{t("schedule.prereq")} {prereqCheck(c.prereq, has).ok ? "✅" : "⚠️"}</div>
+                            <div className="flex flex-wrap gap-1">
+                              {prereqCheck(c.prereq, has).codes.map((x) => (
+                                <button key={x} type="button" onClick={() => toggleDone(x)} title={t("schedule.markDone")}
+                                  className={`rounded-full border px-2 py-0.5 ${has(x) ? "border-emerald-300 bg-emerald-50 text-emerald-800" : "border-slate-200"}`}>{has(x) ? "✓ " : ""}{nameOf(x)}</button>
+                              ))}
+                            </div>
+                            <div className="mt-1 text-[11px] text-slate-500">{t("schedule.prereqHint")}</div>
+                          </div>
+                        )}
+                        {c.noCredit?.length ? <div>🔁 {t("schedule.noCredit")}: {c.noCredit.map(nameOf).join(", ")}</div> : null}
+                        {c.syllabus && <p className="leading-relaxed">{c.syllabus}{c.syllabus.length >= 700 ? "…" : ""}</p>}
+                      </div>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -207,6 +257,14 @@ export function SchedulePage() {
 
         {/* Result */}
         <div className="order-first min-w-0 space-y-4 lg:order-none">
+          {(missingPre.length > 0 || clashCredit.length > 0) && (
+            <Alert tone="warn">
+              <ul className="space-y-1">
+                {missingPre.map((c) => <li key={c.code}>📌 {t("schedule.missingPre", { name: c.name })} <button type="button" className="font-semibold underline" onClick={() => setInfo(c.code)}>{t("schedule.details")}</button></li>)}
+                {clashCredit.map(([a, b]) => <li key={a.code + b.code}>🔁 {t("schedule.noCreditPair", { a: a.name, b: b.name })}</li>)}
+              </ul>
+            </Alert>
+          )}
           {!result ? <Card><p className="text-sm text-slate-500">{t("schedule.start")}</p></Card>
             : result.stuck ? <Alert tone="warn">{t("schedule.stuck", { name: nameOf(result.stuck) })}</Alert>
             : !opt ? <Alert tone="warn">{t("schedule.none")}</Alert>
@@ -219,7 +277,11 @@ export function SchedulePage() {
                   <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">{t("schedule.daysOn", { n: opt.days })}</span>
                   <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">{t("schedule.gaps", { h: (opt.gaps / 60).toFixed(1).replace(/\.0$/, "") })}</span>
                   <div className="ms-auto flex flex-wrap gap-2">
+                    {Object.keys(plan.locked).length > 0
+                      ? <Button variant="subtle" onClick={() => update({ locked: {} })}>🔓 {t("schedule.unlockAll")}</Button>
+                      : <Button variant="subtle" onClick={() => update({ locked: { ...opt.picks } })}>🔒 {t("schedule.lockAll")}</Button>}
                     <Button variant="subtle" onClick={() => void copyGroups()}>📋 {t("schedule.copyGroups")}</Button>
+                    {plan.source === "technion" && plan.sem && <Button variant="subtle" onClick={() => void share()}>🔗 {t("schedule.share")}</Button>}
                     <Button variant="subtle" onClick={exportIcs}>📅 {t("schedule.exportIcs")}</Button>
                   </div>
                 </div>

@@ -5,7 +5,11 @@
  */
 export interface Lesson { type: string; day: number; start: number; end: number; where?: string; who?: string }
 export interface Group { id: string; lessons: Lesson[] }
-export interface PlanCourse { code: string; name: string; points?: number; examA?: string; examB?: string; groups: Group[]; manual?: boolean }
+export interface PlanCourse {
+  code: string; name: string; points?: number; examA?: string; examB?: string; groups: Group[]; manual?: boolean;
+  /** Registration details (Technion): prerequisite expression, courses that give no extra credit, faculty, syllabus, people in charge. */
+  prereq?: string; noCredit?: string[]; faculty?: string; syllabus?: string; staff?: string;
+}
 export interface Prefs { freeDays: number[]; earliest: number; latest: number; compact: boolean }
 export const DEFAULT_PREFS: Prefs = { freeDays: [], earliest: 0, latest: 24 * 60, compact: true };
 
@@ -141,4 +145,49 @@ export function timetableIcs(courses: PlanCourse[], picks: Record<string, string
   }
   lines.push("END:VCALENDAR");
   return lines.join("\r\n");
+}
+
+
+/**
+ * Prerequisites like "(01040019 ו-02340112) או 01040036": "או" = or, "ו-" = and, with parentheses.
+ * Returns whether the courses the student has (by `has`) satisfy it, and the codes it mentions.
+ */
+export function prereqCheck(expr: string | undefined, has: (code: string) => boolean): { ok: boolean; codes: string[] } {
+  const toks = (expr ?? "").match(/\d{5,8}|או|ו-|\(|\)/g) ?? [];
+  const codes = [...new Set(toks.filter((x) => /^\d/.test(x)))];
+  if (!codes.length) return { ok: true, codes };
+  let i = 0;
+  const atom = (): boolean => {
+    const x = toks[i++];
+    if (x === "(") { const v = or(); if (toks[i] === ")") i++; return v; }
+    return x !== undefined && /^\d/.test(x) ? has(x) : false;
+  };
+  const and = (): boolean => { let v = atom(); while (toks[i] === "ו-") { i++; const w = atom(); v = v && w; } return v; };
+  const or = (): boolean => { let v = and(); while (toks[i] === "או") { i++; const w = and(); v = v || w; } return v; };
+  try { return { ok: or(), codes }; } catch { return { ok: false, codes }; }
+}
+
+/** Pairs in the basket where one course gives no extra credit with the other. */
+export function noCreditPairs(courses: PlanCourse[]): [PlanCourse, PlanCourse][] {
+  const out: [PlanCourse, PlanCourse][] = [];
+  for (const a of courses) for (const b of courses) {
+    if (a.code < b.code && (a.noCredit?.includes(b.code) || b.noCredit?.includes(a.code))) out.push([a, b]);
+  }
+  return out;
+}
+
+/** A timetable as a short link payload: semester, courses and the chosen group of each. */
+export function encodePlan(p: { sem: string; picks: Record<string, string> }): string {
+  const s = `${p.sem}|${Object.entries(p.picks).map(([c, g]) => `${c}:${g}`).join(",")}`;
+  return btoa(unescape(encodeURIComponent(s))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+export function decodePlan(x: string): { sem: string; picks: Record<string, string> } | null {
+  try {
+    const s = decodeURIComponent(escape(atob(x.replace(/-/g, "+").replace(/_/g, "/"))));
+    const [sem, list] = s.split("|");
+    if (!/^\d{4}_\d{3}$/.test(sem) || list === undefined) return null;
+    const picks: Record<string, string> = {};
+    for (const it of list.split(",").filter(Boolean)) { const [c, g] = it.split(":"); if (/^\d{5,8}$/.test(c) && g && g.length < 8) picks[c] = g; }
+    return Object.keys(picks).length ? { sem, picks } : null;
+  } catch { return null; }
 }
