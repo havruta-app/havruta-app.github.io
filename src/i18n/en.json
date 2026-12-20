@@ -348,7 +348,10 @@
     },
     "posts_one": "1 message",
     "posts_other": "{{count}} messages",
-    "quiet": "Quiet so far"
+    "quiet": "Quiet so far",
+    "demoOffline": "Demo mode: this group exists only on this device. In demo mode Havruta connects to no one, so friends who join will not see you and you will not see them. To try a group with a friend, leave demo mode and both use a regular account.",
+    "demoNoInvite": "You can't invite friends in demo mode, because nothing is sent. Leave demo mode to create a real group and share it.",
+    "demoJoin": "You are in demo mode. You can join, but you won't be connected to the group's members. To really join, leave demo mode and open the link again."
   },
   "settings": {
     "title": "Settings",

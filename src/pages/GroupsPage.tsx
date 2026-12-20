@@ -20,6 +20,7 @@ import { AiChat, type AiPreset } from "../components/AiChat";
 import { groupContext } from "../components/aiContext";
 import { Alert, Button, Card, Field, Input, Select, Tabs } from "../components/ui";
 import { go } from "../components/hooks";
+import { isDemo } from "../demo/mode";
 
 export function GroupsPage({ groupId }: { groupId?: string }) {
   const { t } = useTranslation();
@@ -191,6 +192,7 @@ function GroupView({ g, courseName }: { g: Group; courseName: string }) {
             else document.getElementById("invite")?.scrollIntoView({ behavior: "smooth" });
           }}>📨 {t("groups.inviteFriends")}</Button>
         </div>
+        {isDemo() && <Alert tone="warn">🧪 {t("groups.demoOffline")}</Alert>}
         <StudyRoomCard group={g} staffName={staffName} />
         <GroupAi g={g} courseName={courseName} />
         <Tabs value={view} onChange={setView} items={[{ id: "feed", icon: "💬", label: t("kanban.feedTab") }, { id: "board", icon: "🗂️", label: t("kanban.title") }]} />
@@ -198,6 +200,7 @@ function GroupView({ g, courseName }: { g: Group; courseName: string }) {
       </div>
       <div id="invite" className="scroll-mt-20"><Card className="h-fit space-y-3 lg:sticky lg:top-20">
         <h2 className="font-semibold">📨 {t("groups.invite")}</h2>
+        {isDemo() ? <Alert tone="warn">{t("groups.demoNoInvite")}</Alert> : <>
         <p className="text-xs text-slate-500">{t("groups.inviteHow")}</p>
         {qr && <div className="mx-auto w-fit animate-pop rounded-2xl bg-white p-3 ring-1" style={{ ["--tw-ring-color" as string]: look.color.ring }}><img src={qr} alt={t("groups.invite")} width={200} height={200} className="rounded-lg" /></div>}
         <div className="grid gap-2">
@@ -216,6 +219,7 @@ function GroupView({ g, courseName }: { g: Group; courseName: string }) {
         </div>
         <p className="text-xs text-slate-500">{t("groups.inviteNote")}</p>
         <OpenToggle g={g} />
+        </>}
         <button type="button" className="w-full rounded-lg py-1.5 text-xs text-red-600 transition hover:bg-red-50" onClick={async () => { if (confirm(t("groups.leaveConfirm"))) { await leaveGroup(g.id); go("groups"); } }}>
           🚪 {t("groups.leave")}
         </button>
