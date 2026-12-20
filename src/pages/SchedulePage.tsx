@@ -63,7 +63,7 @@ export function SchedulePage() {
   useEffect(() => {
     if (plan?.source !== "technion") return;
     setLoadErr("");
-    void semesters().then((s) => { setSems(s); if (!plan.sem && s[0]) update({ sem: semesterKey(s[0]) }); }).catch(() => setLoadErr(t("schedule.loadFailed")));
+    void semesters().then((s) => { setSems(s); if (!s.some((x) => semesterKey(x) === plan.sem) && s[0]) update({ sem: semesterKey(s[0]), codes: [], locked: {} }); }).catch(() => setLoadErr(t("schedule.loadFailed")));
   }, [plan?.source]); // eslint-disable-line react-hooks/exhaustive-deps
   // Tel Aviv catalog
   useEffect(() => {

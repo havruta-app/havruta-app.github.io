@@ -4,7 +4,8 @@
  * offering; this copies the published files only, not the projects' code.
  * A source that fails or looks broken leaves the previous copy in place.
  *
- * Usage: node tools/mirror-schedule-data.mjs <data-dir>
+ * Usage: node tools/mirror-schedule-data.mjs <data-dir> [technion|tau ...]  (default: both)
+ * Used as a fallback when our own collectors (tools/technion, tools/tau) fail.
  */
 import { mkdir, rename, rm, writeFile } from "node:fs/promises";
 
@@ -59,9 +60,11 @@ async function tau() {
   return `${ids.length} semesters`;
 }
 
+const only = process.argv.slice(3);
+const jobs = [["technion", technion], ["tau", tau]].filter(([n]) => !only.length || only.includes(n));
 let failed = 0;
-for (const [name, run] of [["technion", technion], ["tau", tau]]) {
+for (const [name, run] of jobs) {
   try { console.log(`${name}: ${await run()}`); }
   catch (e) { failed++; console.warn(`${name}: kept the previous copy (${e.message})`); }
 }
-if (failed === 2) process.exitCode = 1;
+if (failed === jobs.length) process.exitCode = 1;
