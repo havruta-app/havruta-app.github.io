@@ -7,7 +7,8 @@ import { OutboxCard } from "../components/OutboxCard";
 import { StorageCard } from "../components/StorageCard";
 import { ModerationStatus } from "../components/ModerationUI";
 import { ownerEnabled } from "../config/owner";
-import { useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
+const NotesAppsCard = lazy(() => import("../components/NotesApps").then((m) => ({ default: m.NotesAppsCard })));
 import { useTranslation } from "react-i18next";
 import { LANGUAGES, setLanguage } from "../i18n";
 import { db, exportSnapshot, getKV, importSnapshot, setKV } from "../db/db";
@@ -27,7 +28,7 @@ import { DEFAULT_RELAYS, relays } from "../social/nostr";
 import { Alert, Button, Card, Field, Input, Select, Textarea, errMsg } from "../components/ui";
 
 const SECTIONS = [
-  { id: "profile", icon: "👤" }, { id: "reminders", icon: "🔔" }, { id: "cloud", icon: "☁️" }, { id: "ai", icon: "✨" },
+  { id: "profile", icon: "👤" }, { id: "reminders", icon: "🔔" }, { id: "cloud", icon: "☁️" }, { id: "notesapps", icon: "📥" }, { id: "ai", icon: "✨" },
   { id: "checks", icon: "🩺" }, { id: "advanced", icon: "🛠️" }, { id: "outbox", icon: "📤" }, { id: "storage", icon: "🗄️" }, { id: "data", icon: "💾" },
 ] as const;
 
@@ -73,6 +74,7 @@ export function SettingsPage() {
       <div id="set-reminders" className="scroll-mt-28 space-y-4"><LiveCalendar /><ReminderSettings /></div>
       <div id="set-cloud" className="scroll-mt-28"><CloudSettings /></div>
       <div id="set-localbackup" className="scroll-mt-28"><LocalBackupCard /></div>
+      <div id="set-notesapps" className="scroll-mt-28"><Suspense fallback={null}><NotesAppsCard /></Suspense></div>
       <div id="set-ai" className="scroll-mt-28"><AiSettings /></div>
       <div id="set-checks" className="scroll-mt-28 space-y-4"><MoodleCheck /><NetworkCheck /><DebugLogCard /></div>
       <div id="set-advanced" className="scroll-mt-28">

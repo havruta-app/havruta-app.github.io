@@ -279,6 +279,7 @@ export class HavrutaDB extends Dexie {
   studySessions!: Table<StudySession, string>;
   notes!: Table<import("../notes/notes").Note, string>;
   discussions!: Table<Discussion, string>;
+  myFiles!: Table<import("../notes/myFiles").MyFile, string>;
 
   constructor(name = "havruta") {
     super(name);
@@ -305,6 +306,8 @@ export class HavrutaDB extends Dexie {
     this.version(8).stores({ notes: "id, courseId, updatedAt" });
     // v9: course announcements and forum discussions (a cache of Moodle, re-fetched on sync; not in backups).
     this.version(9).stores({ discussions: "id, courseId, modified" });
+    // v10: "My notes" files brought from notes apps (blobs, device only; not in backups).
+    this.version(10).stores({ myFiles: "id, courseId, addedAt, path" });
   }
 }
 
@@ -327,7 +330,7 @@ export async function setKV(key: string, value: unknown) {
 export const isDeviceLocalKey = (k: string) => /^(vault\.|cloud\.|onedrive\.|votes\.parked\.|vote\.|remind\.sent\.|backup\.|pair\.|report\.|moderation\.(event|showHidden)|admin\.|staff\.contacts\.)/.test(k);
 
 /** Current Dexie schema version; a backup from a newer app is refused instead of half-applied. */
-export const DB_VERSION = 9;
+export const DB_VERSION = 10;
 
 /* Deletions travel as tombstones (kv "deleted.<table>" = id → time), merged by union, so a
  * disconnected institution or a left group does not come back from another device's backup. */

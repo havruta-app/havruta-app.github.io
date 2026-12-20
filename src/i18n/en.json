@@ -389,7 +389,8 @@
       "advanced": "Advanced",
       "data": "Data",
       "outbox": "Waiting to send",
-      "storage": "Storage on this device"
+      "storage": "Storage on this device",
+      "notesapps": "Notes apps"
     },
     "proxyHttps": "The address must start with https://. Any other address is ignored.",
     "proxyWarn": "A proxy sees every request that passes through it, including your Moodle token. Use only a personal proxy of your own, never someone else’s.",
@@ -2723,6 +2724,102 @@
       "a": "Winter",
       "b": "Spring",
       "summer": "Summer"
+    }
+  },
+  "sendNotes": {
+    "button": "Send to Notes",
+    "apps": "Samsung Notes · Apple Notes · Notability · GoodNotes",
+    "share": "Share from phone",
+    "shareHint": "Pick your notes app in the share sheet",
+    "copy": "Copy formatted",
+    "copyHint": "Paste into a new note, with headings, lists and formulas",
+    "pdf": "Save as PDF",
+    "pdfHint": "Choose \"Save as PDF\" in the print dialog. Good for GoodNotes and Notability",
+    "html": "HTML file",
+    "htmlHint": "For apps that import files",
+    "md": "Markdown file",
+    "mdHint": "Plain text with markup, for Obsidian and similar",
+    "copiedRich": "Copied with formatting. Paste into a new note",
+    "copiedPlain": "Copied as text. Paste into a new note",
+    "failed": "Couldn't export. Try again"
+  },
+  "myNotes": {
+    "title": "My notes",
+    "import": "Import notes",
+    "importing": "Importing {{n}}…",
+    "how": "How to connect?",
+    "linkFolder": "Link a folder",
+    "search": "Search my notes",
+    "emptyTitle": "Your own notes, next to the course material",
+    "emptyText": "Drop files here or pick them from Samsung Notes, Apple Notes, GoodNotes or Notability: PDF, images, text, HTML or .sdocx",
+    "added_one": "Added 1 note",
+    "added_other": "Added {{n}} notes",
+    "skipped_one": "1 file isn't supported and was skipped",
+    "skipped_other": "{{n}} files aren't supported and were skipped",
+    "tooBig": "{{name}} is too big (40 MB max)",
+    "failed": "Couldn't read {{name}}",
+    "confirmDelete": "Remove \"{{name}}\" from Havruta? Your original file is not deleted.",
+    "deleted": "Removed",
+    "deletedFolder": "Removed. The next folder scan brings it back unless you delete it there too",
+    "fromFolder": "from folder",
+    "noMatch": "No note matches",
+    "pick": "Pick a note from the list",
+    "download": "Download",
+    "openTab": "Open in tab",
+    "toNote": "Copy to notebook",
+    "delete": "Remove",
+    "noteMade": "A notebook note was created. You can edit it now",
+    "sdocxLocked": "This note couldn't be read",
+    "sdocxTip": "Locked or encrypted Samsung Notes use a closed format. In Samsung Notes: open the note → Share → PDF file, then import the PDF here.",
+    "sdocxPartial": "Samsung Notes file read in part: the pictures and text we found. For the full view, export it from Samsung Notes as PDF.",
+    "sdocxImage": "Picture {{n}} from the note",
+    "privacy": "Notes stay on this device only and are never uploaded. They're not in cloud backups because they're large files; a linked folder brings them to another computer."
+  },
+  "notesApps": {
+    "title": "Connect notes apps",
+    "intro": "Bring notes in from Samsung Notes, Apple Notes, GoodNotes and Notability, and send Havruta notes out to them. All in the browser, no server.",
+    "folderTitle": "Linked notes folder",
+    "folderText": "Pick a folder on this computer, such as your notes app's export folder or a folder inside OneDrive, iCloud Drive, Dropbox or Google Drive. Make a subfolder per course named after the course or its number; its files appear in that course's \"My notes\".",
+    "link": "Choose folder",
+    "scan": "Scan now",
+    "scanning": "Scanning…",
+    "unlink": "Unlink folder",
+    "unlinkConfirm": "Also remove the notes that came from this folder? (OK = remove, Cancel = keep them)",
+    "lastScan": "Last scan {{at}} · {{n}} notes in all",
+    "subfolder": "Subfolder",
+    "course": "Course",
+    "courseFor": "Course for folder {{folder}}",
+    "auto": "Auto: {{name}}",
+    "noMatch": "No course found, pick one",
+    "skip": "Don't import",
+    "unmatched": "No course found for these folders, so they weren't imported: {{list}}. Pick a course for them in the table.",
+    "scanned": "Scan done: {{added}} new, {{updated}} updated, {{removed}} removed",
+    "scanFailed": "Scan failed. Try choosing the folder again",
+    "permission": "Havruta needs permission to read the folder. Press \"Scan now\" and allow it",
+    "unsupported": "Folder linking works in Chrome and Edge on a computer. On a phone, import files from a course's \"My notes\".",
+    "guides": "Guides per app",
+    "dir": {
+      "in": "From the app to Havruta",
+      "out": "From Havruta to the app"
+    },
+    "app": {
+      "samsung": "Samsung Notes",
+      "apple": "Apple Notes",
+      "notability": "Notability / GoodNotes"
+    },
+    "guide": {
+      "samsung": {
+        "in": "In Samsung Notes open the note | Share → PDF file (or \"Samsung Notes file\") | In Havruta: course → Notebook → My notes → Import notes | On a computer, save files to a linked folder and they come in by themselves",
+        "out": "In a Havruta note press \"Send to Notes\" | On a phone: \"Share from phone\" and pick Samsung Notes | Or \"Copy formatted\" and paste into a new note"
+      },
+      "apple": {
+        "in": "In Apple Notes open the note | Share → \"Save to Files\", or Print → Save as PDF | In Havruta: My notes → Import notes and pick the file | On a Mac: File → Export as PDF, into the linked folder",
+        "out": "In a Havruta note press \"Send to Notes\" | On iPhone: \"Share from phone\" → Notes | On a Mac: \"Copy formatted\" and paste into a new note; headings, lists and formulas stay"
+      },
+      "notability": {
+        "in": "In Notability or GoodNotes: Share / Export → PDF | Save to Files, or to the auto-backup folder (iCloud / Dropbox / Google Drive) | In Havruta: Import notes, or link that folder on a computer",
+        "out": "In a Havruta note: \"Send to Notes\" → \"Save as PDF\" | Open the PDF in Notability or GoodNotes and write on it with the pen | On iPad: \"Share from phone\" and pick the app"
+      }
     }
   }
 }

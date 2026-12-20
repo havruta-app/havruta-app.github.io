@@ -1,0 +1,159 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useLiveQuery } from "dexie-react-hooks";
+import { useTranslation } from "react-i18next";
+import { db } from "../db/db";
+import { ACCEPT, KIND_ICON, matches, supported, titleFromName, type MyFile } from "../notes/myFiles";
+import { go } from "./hooks";
+import { Button, Input } from "./ui";
+import { toast } from "./fx";
+import { Markdown } from "./Markdown";
+import { SafeHtml } from "./SafeHtml";
+import { NotesGuides } from "./NotesGuides";
+
+const fmtSize = (n: number) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
+
+/** A course's "My notes": summaries brought from notes apps, kept on this device. */
+export function MyNotes({ courseId, onToNote }: { courseId: string; onToNote: (title: string, body: string) => void }) {
+  const { t } = useTranslation();
+  const files = useLiveQuery(() => db.myFiles.where("courseId").equals(courseId).toArray(), [courseId]);
+  const [q, setQ] = useState("");
+  const [sel, setSel] = useState<string | null>(null);
+  const [busy, setBusy] = useState(0);
+  const [drag, setDrag] = useState(false);
+  const [guides, setGuides] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+
+  const shown = useMemo(() => (files ?? []).filter((f) => matches(f, q)).sort((a, b) => b.addedAt - a.addedAt), [files, q]);
+  const current = shown.find((f) => f.id === sel) ?? (files ?? []).find((f) => f.id === sel) ?? null;
+
+  async function add(list: FileList | File[]) {
+    const arr = [...list];
+    const ok = arr.filter((f) => supported(f.name, f.type));
+    if (ok.length < arr.length) toast(t("myNotes.skipped", { n: arr.length - ok.length, count: arr.length - ok.length }));
+    if (!ok.length) return;
+    setBusy(ok.length);
+    const { toMyFile, TooBig } = await import("../notes/importFiles");
+    let added = 0; let last: MyFile | null = null;
+    for (const f of ok) {
+      try { last = await toMyFile(f, courseId); await db.myFiles.put(last); added++; }
+      catch (e) { toast(e instanceof TooBig ? t("myNotes.tooBig", { name: f.name }) : t("myNotes.failed", { name: f.name }), 4000); }
+      setBusy((b) => b - 1);
+    }
+    setBusy(0);
+    if (added) { toast(t("myNotes.added", { n: added, count: added })); if (last) setSel(last.id); }
+  }
+
+  async function remove(f: MyFile) {
+    if (!confirm(t("myNotes.confirmDelete", { name: f.name }))) return;
+    await db.myFiles.delete(f.id);
+    setSel(null);
+    toast(f.source === "folder" ? t("myNotes.deletedFolder") : t("myNotes.deleted"));
+  }
+
+  if (files === undefined) return <div className="h-40 animate-pulse rounded-2xl bg-slate-100" />;
+
+  return (
+    <div className="space-y-3"
+      onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); setDrag(true); } }}
+      onDragLeave={(e) => { if (e.currentTarget === e.target) setDrag(false); }}
+      onDrop={(e) => { e.preventDefault(); setDrag(false); if (e.dataTransfer.files.length) void add(e.dataTransfer.files); }}>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button onClick={() => input.current?.click()} disabled={busy > 0} data-tour="mynotes-import">📥 {busy ? t("myNotes.importing", { n: busy }) : t("myNotes.import")}</Button>
+        <input ref={input} type="file" multiple accept={ACCEPT} className="hidden" onChange={(e) => { if (e.target.files) void add(e.target.files); e.target.value = ""; }} />
+        <button type="button" onClick={() => setGuides((g) => !g)} aria-expanded={guides} className="rounded-lg px-2 py-1 text-sm text-brand-700 hover:bg-brand-50">❓ {t("myNotes.how")}</button>
+        <button type="button" onClick={() => { sessionStorage.setItem("havruta.scrollTo", "set-notesapps"); go("settings"); }} className="rounded-lg px-2 py-1 text-sm text-brand-700 hover:bg-brand-50">📁 {t("myNotes.linkFolder")}</button>
+        {!!files.length && <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={`🔎 ${t("myNotes.search")}`} aria-label={t("myNotes.search")} className="!w-auto min-w-0 flex-1 sm:max-w-xs" />}
+      </div>
+      {guides && <NotesGuides />}
+
+      {!files.length ? (
+        <button type="button" onClick={() => input.current?.click()}
+          className={`flex w-full flex-col items-center gap-2 rounded-2xl border-2 border-dashed p-8 text-center transition-colors ${drag ? "border-brand-400 bg-brand-50" : "border-slate-300 hover:border-brand-300 hover:bg-slate-50"}`}>
+          <span aria-hidden className="text-3xl">📥</span>
+          <span className="font-medium">{t("myNotes.emptyTitle")}</span>
+          <span className="max-w-md text-xs text-slate-500">{t("myNotes.emptyText")}</span>
+        </button>
+      ) : (
+        <div className={`grid gap-3 lg:grid-cols-[minmax(0,280px)_minmax(0,1fr)] ${drag ? "rounded-2xl ring-2 ring-brand-300" : ""}`}>
+          <ul className="max-h-[65vh] min-w-0 space-y-1 overflow-y-auto" aria-label={t("myNotes.title")}>
+            {shown.map((f) => (
+              <li key={f.id}>
+                <button type="button" onClick={() => setSel(f.id)} aria-current={f.id === current?.id ? "true" : undefined}
+                  className={`flex w-full items-center gap-2 rounded-xl px-3 py-2 text-start text-sm ${f.id === current?.id ? "bg-brand-700 text-white" : "bg-white ring-1 ring-slate-200 hover:bg-slate-50"}`}>
+                  <span aria-hidden>{KIND_ICON[f.kind]}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-medium" dir="auto">{titleFromName(f.name)}</span>
+                    <span className={`block truncate text-[11px] ${f.id === current?.id ? "text-white/80" : "text-slate-500"}`}><bdi dir="ltr">{fmtSize(f.size)}</bdi>{f.source === "folder" ? ` · 📁 ${t("myNotes.fromFolder")}` : ""}</span>
+                  </span>
+                </button>
+              </li>
+            ))}
+            {!shown.length && <li className="p-3 text-center text-xs text-slate-500">{t("myNotes.noMatch")}</li>}
+          </ul>
+          {current ? <Viewer key={current.id} f={current} onDelete={() => void remove(current)} onToNote={onToNote} /> : <p className="hidden rounded-2xl bg-slate-50 p-6 text-center text-sm text-slate-500 lg:block">{t("myNotes.pick")}</p>}
+        </div>
+      )}
+      <p className="text-[11px] text-slate-500">🔒 {t("myNotes.privacy")}</p>
+      <span className="sr-only" aria-live="polite">{busy ? t("myNotes.importing", { n: busy }) : ""}</span>
+    </div>
+  );
+}
+
+function useUrl(blob: Blob | undefined) {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    if (!blob) return;
+    const u = URL.createObjectURL(blob);
+    setUrl(u);
+    return () => URL.revokeObjectURL(u);
+  }, [blob]);
+  return url;
+}
+
+function Viewer({ f, onDelete, onToNote }: { f: MyFile; onDelete: () => void; onToNote: (title: string, body: string) => void }) {
+  const { t } = useTranslation();
+  const url = useUrl(f.blob);
+  const [raw, setRaw] = useState<string | null>(null);
+  useEffect(() => { if (f.kind === "markdown" || f.kind === "text" || f.kind === "html") void f.blob.text().then(setRaw); }, [f]);
+  const textual = f.kind === "markdown" || f.kind === "text" || f.kind === "html" || (f.kind === "sdocx" && !!f.text);
+  const noteBody = f.kind === "markdown" || f.kind === "text" ? (raw ?? "") : (f.text ?? "");
+
+  return (
+    <section className="min-w-0 space-y-2" aria-label={f.name}>
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="min-w-0 flex-1 truncate text-lg font-bold" dir="auto">{titleFromName(f.name)}</h3>
+        {url && <a href={url} download={f.name} className="rounded-lg px-2 py-1 text-sm text-brand-700 hover:bg-brand-50">⬇️ {t("myNotes.download")}</a>}
+        {url && (f.kind === "pdf" || f.kind === "image") && <a href={url} target="_blank" rel="noopener" className="rounded-lg px-2 py-1 text-sm text-brand-700 hover:bg-brand-50">↗ {t("myNotes.openTab")}</a>}
+        {textual && <button type="button" onClick={() => onToNote(titleFromName(f.name), noteBody)} className="rounded-lg px-2 py-1 text-sm text-brand-700 hover:bg-brand-50">📓 {t("myNotes.toNote")}</button>}
+        <button type="button" onClick={onDelete} className="rounded-lg px-2 py-1 text-sm text-red-700 hover:bg-red-50">🗑 {t("myNotes.delete")}</button>
+      </div>
+      <div className="overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
+        {f.kind === "pdf" && url && <iframe src={url} title={f.name} className="h-[70vh] w-full" />}
+        {f.kind === "image" && url && <img src={url} alt={f.name} className="mx-auto max-h-[75vh] w-auto max-w-full object-contain" />}
+        {f.kind === "markdown" && raw !== null && <div className="p-4" dir="auto"><Markdown text={raw} /></div>}
+        {f.kind === "text" && raw !== null && <pre className="max-h-[70vh] overflow-auto whitespace-pre-wrap p-4 font-sans text-sm" dir="auto">{raw}</pre>}
+        {f.kind === "html" && raw !== null && <div className="max-h-[70vh] overflow-auto p-4" dir="auto"><SafeHtml html={raw} /></div>}
+        {f.kind === "sdocx" && <Sdocx f={f} />}
+      </div>
+    </section>
+  );
+}
+
+function Sdocx({ f }: { f: MyFile }) {
+  const { t } = useTranslation();
+  const urls = useMemo(() => (f.previews ?? []).map((b) => URL.createObjectURL(b)), [f.previews]);
+  useEffect(() => () => urls.forEach((u) => URL.revokeObjectURL(u)), [urls]);
+  if (!urls.length && !f.text) return (
+    <div className="space-y-2 p-4 text-sm">
+      <p className="font-medium">🔒 {t("myNotes.sdocxLocked")}</p>
+      <p className="text-slate-600">{t("myNotes.sdocxTip")}</p>
+    </div>
+  );
+  return (
+    <div className="space-y-3 p-3">
+      <p className="rounded-xl bg-amber-50 p-2 text-xs text-amber-900">{t("myNotes.sdocxPartial")}</p>
+      {!!urls.length && <div className="grid gap-2 sm:grid-cols-2">{urls.map((u, i) => <img key={u} src={u} alt={t("myNotes.sdocxImage", { n: i + 1 })} className="w-full rounded-lg ring-1 ring-slate-200" loading="lazy" />)}</div>}
+      {f.text && <pre className="max-h-[50vh] overflow-auto whitespace-pre-wrap rounded-xl bg-slate-50 p-3 font-sans text-sm" dir="auto">{f.text}</pre>}
+    </div>
+  );
+}

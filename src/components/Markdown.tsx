@@ -12,7 +12,7 @@ const ISOLATE = { unicodeBidi: "isolate" } as const;
 
 type Katex = typeof import("katex").default;
 let katexP: Promise<Katex> | null = null;
-const loadKatex = () => (katexP ??= Promise.all([import("katex"), import("katex/dist/katex.min.css")]).then(([m]) => m.default));
+export const loadKatex = () => (katexP ??= Promise.all([import("katex"), import("katex/dist/katex.min.css")]).then(([m]) => m.default));
 
 /** Renders TeX once KaTeX has loaded (it loads only when a text has math). Until then, and on error, shows the source. */
 export function MathTex({ tex, display }: { tex: string; display?: boolean }) {

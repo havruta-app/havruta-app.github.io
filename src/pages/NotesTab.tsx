@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "../db/db";
@@ -10,6 +10,8 @@ import { toast } from "../components/fx";
 import { Syllabus } from "../components/Syllabus";
 import { SheetPaper, usePrintSheet } from "../components/SheetPaper";
 import { ShareButton } from "../share/ShareButton";
+import { SendToNotes } from "../components/SendToNotes";
+const MyNotes = lazy(() => import("../components/MyNotes").then((m) => ({ default: m.MyNotes })));
 
 const uid = () => crypto.randomUUID();
 const ago = (t: number, lang: string) => new Intl.DateTimeFormat(lang, { dateStyle: "short", timeStyle: "short" }).format(t);
@@ -26,9 +28,9 @@ export function NotesTab({ courseId, courseName, open: openId }: { courseId: str
   useEffect(() => { if (openId) setSel(openId); }, [openId]);
   useEffect(() => { if (!sel && notes.length) setSel([...notes].sort((a, b) => b.updatedAt - a.updatedAt)[0].id); }, [sel, notes]);
 
-  async function create(title = t("notes.untitled")) {
+  async function create(title = t("notes.untitled"), body = "") {
     const now = Date.now();
-    const n: Note = { id: uid(), courseId, title, body: "", tags: [], versions: [], createdAt: now, updatedAt: now };
+    const n: Note = { id: uid(), courseId, title, body, tags: [], versions: [], createdAt: now, updatedAt: now };
     await db.notes.put(n);
     setSel(n.id);
     return n;
@@ -43,15 +45,20 @@ export function NotesTab({ courseId, courseName, open: openId }: { courseId: str
     return [...notes].filter((n) => !nq || normalize(`${n.title} ${n.tags.join(" ")} ${n.unit ?? ""} ${n.body}`).includes(nq)).sort((a, b) => b.updatedAt - a.updatedAt);
   }, [notes, q]);
 
-  const [view, setView] = useState<"notes" | "syllabus">(() => (new URLSearchParams(location.hash.split("?")[1]).get("view") === "syllabus" ? "syllabus" : "notes"));
+  const [view, setView] = useState<"notes" | "mine" | "syllabus">(() => { const v = new URLSearchParams(location.hash.split("?")[1]).get("view"); return v === "syllabus" || v === "mine" ? v : "notes"; });
   if (sheet) return <CheatSheet notes={notes} courseName={courseName} onClose={() => setSheet(false)} />;
 
   const switcher = (
     <div role="tablist" aria-label={t("notes.sections")} className="mb-3 inline-flex rounded-xl bg-slate-100 p-1 text-sm">
-      {(["notes", "syllabus"] as const).map((v) => <button key={v} role="tab" aria-selected={view === v} onClick={() => setView(v)} className={`rounded-lg px-3 py-1 ${view === v ? "bg-white font-semibold shadow-sm" : "text-slate-600"}`}>{v === "notes" ? `📓 ${t("course.notes")}` : `✅ ${t("syllabus.title")}`}</button>)}
+      {(["notes", "mine", "syllabus"] as const).map((v) => <button key={v} role="tab" aria-selected={view === v} onClick={() => setView(v)} data-tour={v === "mine" ? "mynotes" : undefined} className={`rounded-lg px-3 py-1 ${view === v ? "bg-white font-semibold shadow-sm" : "text-slate-600"}`}>{v === "notes" ? `📓 ${t("course.notes")}` : v === "mine" ? `📥 ${t("myNotes.title")}` : `✅ ${t("syllabus.title")}`}</button>)}
     </div>
   );
   if (view === "syllabus") return <div>{switcher}<Syllabus courseId={courseId} /></div>;
+  if (view === "mine") return (
+    <div>{switcher}<Suspense fallback={<div className="h-40 animate-pulse rounded-2xl bg-slate-100" />}>
+      <MyNotes courseId={courseId} onToNote={async (title, body) => { await create(title, body); setView("notes"); toast(t("myNotes.noteMade")); }} />
+    </Suspense></div>
+  );
 
   return (
     <WikiContext.Provider value={(title) => void openTitle(title)}>
@@ -177,7 +184,8 @@ function Editor({ note, all, onOpen }: { note: Note; all: Note[]; onOpen: (id: s
       <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
         <span>{t("notes.savedAt", { at: ago(note.updatedAt, i18n.language) })}</span>
         <button type="button" onClick={() => setHistory((h) => !h)} className="text-brand-700 hover:underline" aria-expanded={history}>🕓 {t("notes.history", { count: note.versions.length })}</button>
-        <button type="button" onClick={remove} className="ms-auto text-red-700 hover:underline">🗑 {t("notes.delete")}</button>
+        <SendToNotes title={title} markdown={body} className="ms-auto text-xs" />
+        <button type="button" onClick={remove} className="text-red-700 hover:underline">🗑 {t("notes.delete")}</button>
       </div>
       {history && <History note={note} current={body} onRestore={(b) => setBody(b)} />}
 
