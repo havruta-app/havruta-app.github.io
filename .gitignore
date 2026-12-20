@@ -4,3 +4,4 @@ dev-dist
 .env.local
 public/havruta-extension.zip
 public/havruta-extension-firefox.zip
+reels-output/
