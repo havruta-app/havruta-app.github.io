@@ -46,6 +46,7 @@ const LockNotice = lazy(() => import("./components/ModerationUI").then((m) => ({
 import { ADMIN_PUBKEY, ownerEnabled } from "./config/owner";
 const ADMIN_PK = () => ADMIN_PUBKEY as string;
 import { setCountedHere, startAnalytics } from "./analytics";
+import { screenOf, trackScreen } from "./usageLazy";
 const Shortcuts = lazy(() => import("./components/Shortcuts").then((m) => ({ default: m.Shortcuts })));
 const CommandPalette = lazy(() => import("./components/CommandPalette"));
 const Tour = lazy(() => import("./tour/Tour"));
@@ -97,6 +98,13 @@ export default function App() {
     return () => clearTimeout(id);
   }, []);
   useEffect(() => { startAnalytics(); }, []);
+  // Anonymous feature counts: which screen (never its id), and once a day what is set up (after the owner check).
+  useEffect(() => { trackScreen(screenOf(route)); }, [route[0]]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!unlocked) return;
+    const id = setTimeout(() => { void import("./usageSetup").then((m) => m.reportSetup()).catch(() => {}); }, 8000);
+    return () => clearTimeout(id);
+  }, [unlocked]);
 
   // The guided tour: started from the demo banner, Settings or the help bubble, and once by itself
   // the first time someone opens the demo.

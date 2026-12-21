@@ -1493,7 +1493,26 @@
       "how": "The numbers (visits, visitors, countries, devices) are shown in your Cloudflare account. The site holds no key that can read them, so no one else sees them.",
       "open": "Open the numbers in Cloudflare",
       "excludeMe": "Don't count visits from this device (a device that keeps the admin key is never counted)",
-      "privacy": "One count per visit that starts on the home screen, with no cookies and no user ID. Visits from invite, phone-pairing, course or admin links are not counted, and neither is demo mode."
+      "privacy": "One count per visit that starts on the home screen, with no cookies and no user ID. Visits from invite, phone-pairing, course or admin links are not counted, and neither is demo mode.",
+      "featuresTitle": "Feature use",
+      "featuresOn": "How often each screen is opened (courses, calendar, timetable, mail, focus...) and how often each action is used: connecting an institution (success / failure, by institution), AI questions, groups, rooms, sharing, cloud, mail. Once a day also what each device has set up: institutions, cloud and AI providers, language, installed app. No personal identifier.",
+      "featuresOff": "Feature counting isn't connected yet. Open a free GoatCounter account and give me the site name you chose.",
+      "featuresOpen": "Open the numbers in GoatCounter"
+    },
+    "community": {
+      "title": "Community activity",
+      "range": "Range",
+      "days_one": "Last day",
+      "days_other": "Last {{count}} days",
+      "authors": "People who wrote",
+      "posts": "Feed posts",
+      "groupMessages": "Group messages",
+      "reactions": "Likes",
+      "courses": "Active courses",
+      "openGroups": "Open groups",
+      "sharedLinks": "Shared links",
+      "chart": "Posts and messages per day",
+      "note": "Counted from the public Nostr relays the community uses, without reading content. Relays don't keep everything, so these are minimums. \"People who wrote\" counts distinct keys, so one person on several devices may count more than once."
     }
   },
   "study": {
@@ -3465,5 +3484,12 @@
       "yvc": "Emek Yezreel College course guide"
     },
     "creditStatic": "Course and time data: a weekly copy of the"
+  },
+  "usage": {
+    "title": "Anonymous statistics",
+    "intro": "To learn which parts of Havruta are useful, the site counts feature use without knowing who you are.",
+    "has": "Sent: the name of a screen or action (e.g. \"calendar\", \"connecting Technion succeeded\"), and once a day which things are set up",
+    "hasNot": "Not sent: names, courses, grades, content, links, tokens or a user ID",
+    "toggle": "Send anonymous statistics"
   }
 }

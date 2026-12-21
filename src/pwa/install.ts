@@ -1,3 +1,4 @@
+import { track } from "../usageLazy";
 /**
  * Keeping data on phones.
  * - navigator.storage.persist() asks the browser not to evict Havruta's storage under pressure.
@@ -10,7 +11,7 @@ let deferred: BeforeInstallPromptEvent | null = null;
 const listeners = new Set<() => void>();
 if (typeof window !== "undefined") {
   window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferred = e as BeforeInstallPromptEvent; listeners.forEach((l) => l()); });
-  window.addEventListener("appinstalled", () => { deferred = null; listeners.forEach((l) => l()); });
+  window.addEventListener("appinstalled", () => { track("install"); deferred = null; listeners.forEach((l) => l()); });
 }
 
 export const onInstallChange = (fn: () => void) => { listeners.add(fn); return () => { listeners.delete(fn); }; };

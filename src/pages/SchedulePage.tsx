@@ -14,6 +14,7 @@ import { coursesOf, semesterKey, semesters, SOURCE_URL, type Semester } from "..
 import { isStaticSem, isStaticSource, parseShareSem, shareSem, STATIC_SOURCES, staticCourses, staticSemesters, type StaticSemester, type StaticSource } from "../schedule/static";
 import { isTauSem, tauCourses, tauSemesters, TAU_SOURCE_URL, type TauSemester } from "../schedule/tau";
 import { bguCourse, bguIndex, bguSemesters, BGU_SOURCE_URL, type BguSemester } from "../schedule/bgu";
+import { track } from "../usageLazy";
 
 type Source = "technion" | "tau" | "bgu" | StaticSource | "manual";
 const INSTITUTION_SOURCE: Record<string, Source> = { "il-technion": "technion", "il-tau": "tau", "il-bgu": "bgu",
@@ -149,6 +150,7 @@ export function SchedulePage() {
   const clashCredit = noCreditPairs(basket);
   const share = async () => {
     if (!picks || !plan.sem) return;
+    track("timetable-share");
     const url = `${location.origin}${location.pathname}#/schedule?plan=${encodePlan({ sem: isStaticSource(plan.source) ? shareSem(plan.source, plan.sem) : plan.sem, picks: Object.fromEntries(Object.entries(picks).filter(([c]) => /^\d/.test(c))) })}`;
     if (navigator.share) { try { await navigator.share({ title: t("schedule.title"), url }); return; } catch { /* cancelled: fall back to copy */ } }
     await navigator.clipboard.writeText(url).catch(() => {});

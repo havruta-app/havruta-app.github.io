@@ -5,6 +5,7 @@ import { getKV, setKV } from "../db/db";
 import { PROVIDERS, activeProvider, restoreVault, setActiveProvider, syncNow, type CloudProvider, type ProviderId } from "../cloud";
 import { resetOneDrive } from "../cloud/onedrive";
 import { Alert, Button, Card, Field, Input, errMsg, formatDate } from "./ui";
+import { track } from "../usageLazy";
 
 const ICONS: Record<ProviderId, string> = { gdrive: "🟢", onedrive: "🔷", dropbox: "📦", folder: "📁" };
 const CONFIG_KEYS: Partial<Record<ProviderId, string>> = { onedrive: "settings.msalClientId", gdrive: "settings.googleClientId", dropbox: "settings.dropboxAppKey" };
@@ -106,6 +107,7 @@ export function CloudSettings() {
               <Button disabled={busy} onClick={() => run(async () => {
                 const label = await p.connect();
                 await setActiveProvider(p.id);
+                track("cloud-connect", p.id);
                 setMsg({ tone: "success", text: t("cloud.connectedAs", { account: label }) });
               })}>{p.id === "folder" ? t("cloud.chooseFolder") : t("cloud.connect", { name: p.name })}</Button>
             </>

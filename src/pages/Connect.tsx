@@ -15,6 +15,7 @@ import { Alert, Button, Card, Field, Input, Select, Tabs, errMsg } from "../comp
 import { go } from "../components/hooks";
 import { confetti, toast } from "../components/fx";
 import { takeReconnect } from "../components/syncErrors";
+import { track } from "../usageLazy";
 
 export function Connect() {
   const { t, i18n } = useTranslation();
@@ -128,6 +129,8 @@ export function Connect() {
 
   async function connect(cred: { token: string } | { username: string; password: string }, site = siteUrl) {
     setBusy(true); setMsg(null); setStage("checking");
+    const instId = inst?.id ?? "custom";
+    track("connect-start", instId);
     try {
       const url = site.trim().replace(/\/+$/, "");
       const id = inst?.id ?? `custom-${new URL(url).hostname}`;
@@ -136,10 +139,12 @@ export function Connect() {
       setMsg({ tone: "success", text: t("connect.success", { name: acc.fullname }) });
       setStage("courses");
       const n = await syncAccount(acc, (s) => { if ((STAGES as readonly string[]).includes(s)) setStage(s as Stage); });
+      track("connect-ok", instId);
       confetti({ y: 0.3 });
       toast(t("connect.found", { count: n }), 3200);
       go("");
     } catch (e) {
+      track("connect-fail", instId);
       setMsg({ tone: "error", text: e instanceof MoodleError && e.code === "cors" ? t("connect.cors") : errMsg(e) });
     } finally {
       setBusy(false); setStage(null);

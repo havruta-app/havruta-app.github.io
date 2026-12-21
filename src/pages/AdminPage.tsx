@@ -13,6 +13,8 @@ import { db, getKV, setKV } from "../db/db";
 import { vault } from "../crypto/vault";
 import { ADMIN_PUBKEY, CF_ANALYTICS_TOKEN } from "../config/owner";
 import { notCountedHere, setCountedHere } from "../analytics";
+import { USAGE_SITE } from "../usage";
+import { fetchCommunityStats, type CommunityStats } from "../social/communityStats";
 import {
   REASON_CODES, buildModerationEvent, emptyList, isActive, moderationList, privacyLint,
   type Announcement, type BlockedPubkey, type GlobalModerationListV1, type ReasonCode,
@@ -154,7 +156,7 @@ export function AdminPage() {
           {tab === "moderation" && <Moderation draft={draft} save={save} />}
           {tab === "publish" && <Publish sk={sk} draft={draft} save={save} />}
           {tab === "ads" && <Ads />}
-          {tab === "traffic" && <Traffic />}
+          {tab === "traffic" && <div className="space-y-4"><Traffic /><Community /></div>}
         </>
       )}</DraftProvider>
     </div>
@@ -444,6 +446,52 @@ function Traffic() {
         <span>{t("admin.traffic.excludeMe")}</span>
       </label>
       <p className="text-xs text-slate-500">{t("admin.traffic.privacy")}</p>
+      <div className="border-t border-slate-100 pt-3">
+        <h3 className="font-semibold">🧩 {t("admin.traffic.featuresTitle")}</h3>
+        <p className="mt-1 text-sm text-slate-600">{USAGE_SITE ? t("admin.traffic.featuresOn") : t("admin.traffic.featuresOff")}</p>
+        {USAGE_SITE && <a className="mt-2 inline-flex min-h-10 items-center gap-1 rounded-lg bg-white px-3.5 py-2 text-sm font-medium text-brand-700 ring-1 ring-slate-200 hover:bg-brand-50"
+          href={`https://${USAGE_SITE}.goatcounter.com`} target="_blank" rel="noopener noreferrer">🧩 {t("admin.traffic.featuresOpen")}</a>}
+      </div>
+    </Card>
+  );
+}
+
+/** Community activity from the public relays: people who wrote, posts, groups and links (counts only). */
+function Community() {
+  const { t } = useTranslation();
+  const [days, setDays] = useState(30);
+  const [s, setS] = useState<CommunityStats | null>(null);
+  const [busy, setBusy] = useState(false);
+  const load = async (d = days) => { setBusy(true); try { setS(await fetchCommunityStats(d)); } finally { setBusy(false); } };
+  useEffect(() => { void load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const max = Math.max(1, ...(s?.daily.map((x) => x.posts) ?? [1]));
+  const tile = (icon: string, label: string, v: number | undefined) => (
+    <div className="rounded-xl bg-slate-50 p-3"><div className="text-xs text-slate-500">{icon} {label}</div><div className="mt-1 text-2xl font-bold tabular-nums">{v ?? "…"}</div></div>
+  );
+  return (
+    <Card className="space-y-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="flex-1 font-semibold">🌐 {t("admin.community.title")}</h2>
+        <Select value={String(days)} onChange={(e) => { const d = +e.target.value; setDays(d); void load(d); }} aria-label={t("admin.community.range")}>
+          {[1, 7, 30].map((d) => <option key={d} value={d}>{t("admin.community.days", { count: d })}</option>)}
+        </Select>
+        <Button variant="subtle" disabled={busy} onClick={() => load()}>🔄</Button>
+      </div>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {tile("👤", t("admin.community.authors"), s?.authors)}
+        {tile("📝", t("admin.community.posts"), s?.posts)}
+        {tile("💬", t("admin.community.groupMessages"), s?.groupMessages)}
+        {tile("👍", t("admin.community.reactions"), s?.reactions)}
+        {tile("📚", t("admin.community.courses"), s?.courses)}
+        {tile("🌐", t("admin.community.openGroups"), s?.openGroups)}
+        {tile("🔗", t("admin.community.sharedLinks"), s?.sharedLinks)}
+      </div>
+      {!!s?.daily.length && (
+        <div className="flex h-24 items-end gap-0.5" aria-label={t("admin.community.chart")}>
+          {s.daily.map((d) => <div key={d.day} title={`${d.day}: ${d.posts} · ${d.authors}`} className="flex-1 rounded-t bg-brand-500/70" style={{ height: `${Math.max(4, (d.posts / max) * 100)}%` }} />)}
+        </div>
+      )}
+      <p className="text-xs text-slate-500">{t("admin.community.note")}</p>
     </Card>
   );
 }

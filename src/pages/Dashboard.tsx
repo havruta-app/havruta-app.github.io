@@ -19,6 +19,7 @@ import { timeLeftText, upcoming, type DueItem } from "../reminders";
 import type { Course } from "../db/db";
 import { isLocalCourse } from "../courses/local";
 import { AddLocalCourse, ImportFileButton } from "../components/PersonalCourses";
+import { track } from "../usageLazy";
 
 const Briefing = lazy(() => import("../components/Briefing"));
 
@@ -54,6 +55,7 @@ export function Dashboard({ mode = "home" }: { mode?: "home" | "courses" }) {
       }
       await setKV("app.syncedVersion", __APP_VERSION__);
       if (failed) throw failed;
+      if (!quiet) track("sync");
       if (!quiet && n) toast(t("dash.synced", { count: n }));
     } catch (e) { if (!quiet) setErr(syncErrorText(e, t)); }
     finally { setBusy(false); }

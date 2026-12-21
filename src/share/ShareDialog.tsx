@@ -11,6 +11,7 @@ import { toast } from "../components/fx";
 import { whatsappUrl } from "../social/share";
 import { encodeItem, fileName, relayShareUrl, shareUrl, toFile } from "./codec";
 import { LIMITS, type SharedItem } from "./payload";
+import { track } from "../usageLazy";
 
 const MAX_RELAY_CHARS = 48_000; // same limit as relay.ts, kept here so the dialog does not load it early
 
@@ -39,7 +40,7 @@ export default function ShareDialog({ item, onClose }: { item: SharedItem; onClo
   }, [item, t]);
 
   const full = link ? `${msg.trim()} ${link}` : "";
-  const doCopy = async (text: string) => { if (await copy(text)) toast(t("common.copied")); else setManual(text); };
+  const doCopy = async (text: string) => { track("share-link"); if (await copy(text)) toast(t("common.copied")); else setManual(text); };
   const download = () => {
     const url = URL.createObjectURL(toFile(item));
     const a = Object.assign(document.createElement("a"), { href: url, download: fileName(item) });

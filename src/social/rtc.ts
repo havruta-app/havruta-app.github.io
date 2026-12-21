@@ -12,6 +12,7 @@ import { authorColor, cleanEl, clearCanvas, emptyCanvas, fromStroke, mergeCanvas
 import { vault } from "../crypto/vault";
 import { sha256Hex } from "../crypto/hash";
 import { decryptForGroup, encryptForGroup, getPool, relays } from "./nostr";
+import { track } from "../usageLazy";
 
 const SIGNAL_KIND = 25050; // ephemeral range: relays forward it but do not store it
 const HELLO_EVERY = 8_000;
@@ -514,6 +515,7 @@ export class StudyRoom {
 
   async joinVoice() {
     if (this.localStream) return;
+    track("room-join");
     this.localStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
     for (const t of this.localStream.getTracks()) {
       this.outStream.addTrack(t);

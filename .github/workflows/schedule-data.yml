@@ -1,12 +1,10 @@
 # Weekly: Havruta's own copy of the timetable data, on the "data" branch (read from raw.githubusercontent.com).
-#  - Haifa: our collector (tools/fetch-haifa.mjs).
-#  - Hebrew University: our collector (tools/fetch-huji.mjs), from the Shnaton's public API.
-#  - Tel Aviv-Yafo Academic College, Braude, Emek Yezreel: tools/fetch-firefly.mjs (their public course guides).
+# One job per source, in parallel; each publishes its own folder as soon as it is done (tools/publish-data.sh).
+#  - Haifa, Hebrew University, Ben-Gurion and the Firefly colleges (Tel Aviv-Yafo, Braude, Emek Yezreel): our collectors.
 #  - Technion: tools/technion (GPL-3.0 copy of technion-sap-info-fetcher), run here.
 #  - Tel Aviv: tools/tau (MIT copy of tau-tools), run here.
-#  - Ben-Gurion: our collector (tools/fetch-bgu.mjs).
-# If our own run of a source fails, the copy from the open project is used; if that fails too,
-# last week's copy stays.
+# If our own run of a source fails, the copy from the open project is used where there is one;
+# otherwise last week's copy stays.
 name: Timetable data
 on:
   schedule:
@@ -16,102 +14,111 @@ permissions:
   contents: write
 concurrency: { group: schedule-data, cancel-in-progress: false }
 jobs:
-  data:
+  node-sources:
+    name: ${{ matrix.name }}
     runs-on: ubuntu-latest
-    timeout-minutes: 350
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: haifa, run: "node tools/fetch-haifa.mjs $OUT" }
+          - { name: huji, run: "node tools/fetch-huji.mjs $OUT" }
+          - { name: mta, run: "node tools/fetch-firefly.mjs $OUT https://mtamn.mta.ac.il" }
+          - { name: braude, run: "node tools/fetch-firefly.mjs $OUT https://info.braude.ac.il" }
+          - { name: yvc, run: "node tools/fetch-firefly.mjs $OUT https://yedion.yvc.ac.il BSHITA" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - name: Open the data branch
+      - name: Collect
         run: |
-          D="$RUNNER_TEMP/data"
-          if git ls-remote --exit-code --heads origin data >/dev/null; then
-            git fetch --depth 1 origin data && git worktree add "$D" FETCH_HEAD && git -C "$D" checkout -B data
-          else
-            git worktree add --detach "$D" && git -C "$D" checkout --orphan data && git -C "$D" rm -rf --quiet .
-          fi
-          echo "D=$D" >> "$GITHUB_ENV"
-      - name: Haifa (our collector)
-        continue-on-error: true
-        run: |
-          node tools/fetch-haifa.mjs "$RUNNER_TEMP/haifa"
-          rm -rf "$D/haifa" && mkdir -p "$D/haifa" && cp "$RUNNER_TEMP"/haifa/*.json "$D/haifa/"
-      - name: Hebrew University (our collector)
-        continue-on-error: true
-        timeout-minutes: 30
-        run: node tools/fetch-huji.mjs "$RUNNER_TEMP/huji" && rm -rf "$D/huji" && cp -r "$RUNNER_TEMP/huji" "$D/huji"
-      - name: Colleges on the Firefly course guide (our collector)
-        continue-on-error: true
-        timeout-minutes: 60
-        run: |
-          ok=0
-          for x in "mta https://mtamn.mta.ac.il" "braude https://info.braude.ac.il" "yvc https://yedion.yvc.ac.il BSHITA"; do
-            set -- $x
-            if node tools/fetch-firefly.mjs "$RUNNER_TEMP/$1" $2 $3; then rm -rf "$D/$1" && cp -r "$RUNNER_TEMP/$1" "$D/$1"; ok=1; else echo "$1: kept last week's copy"; fi
-          done
-          [ $ok = 1 ]
+          OUT="$RUNNER_TEMP/out"; mkdir -p "$OUT"
+          ${{ matrix.run }}
+          ls "$OUT"/*.json >/dev/null
+        env: { OUT: "${{ runner.temp }}/out" }
+      - name: Publish
+        run: tools/publish-data.sh ${{ matrix.name }} "$RUNNER_TEMP/out"
+
+  technion:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - run: pip install --quiet requests tqdm beautifulsoup4 rich
-      - name: Technion (our run)
-        id: technion
+      - name: Our run
+        id: own
         continue-on-error: true
-        timeout-minutes: 120
+        timeout-minutes: 200
         run: |
-          W="$RUNNER_TEMP/technion"; rm -rf "$W"; mkdir -p "$W"
+          W="$RUNNER_TEMP/technion"; mkdir -p "$W"
           # the previous copy lets the collector refuse a result that lost many schedules
-          [ -d "$D/technion" ] && cp "$D"/technion/*.json "$W/" || true
+          curl -sf https://raw.githubusercontent.com/${{ github.repository }}/data/technion/last_semesters.json -o "$W/last_semesters.json" || true
+          [ -s "$W/last_semesters.json" ] && for x in $(node -p 'require(process.argv[1]).map(s=>`courses_${s.year}_${s.semester}.json`).join(" ")' "$W/last_semesters.json"); do curl -sf "https://raw.githubusercontent.com/${{ github.repository }}/data/technion/$x" -o "$W/$x" || true; done
           (cd "$RUNNER_TEMP" && python -u "$GITHUB_WORKSPACE/tools/technion/courses_to_json.py" last-3 "$W/courses_{year}_{semester}.json" --last-semesters-output-file "$W/last_semesters.json" --run-postprocessing)
           rm -f "$W"/*.unfiltered.json
           node -e 'const f=process.argv[1];const s=require(f+"/last_semesters.json");if(!s.length)process.exit(1);for(const x of s){const c=require(`${f}/courses_${x.year}_${x.semester}.json`);if(c.length<100)process.exit(1)}' "$W"
-          rm -rf "$D/technion" && mkdir -p "$D/technion" && for x in $(node -p 'require(process.argv[1]).map(s=>`courses_${s.year}_${s.semester}.json`).join(" ")' "$W/last_semesters.json"); do cp "$W/$x" "$D/technion/"; done && cp "$W/last_semesters.json" "$D/technion/"
-      - name: Tel Aviv (our run)
-        id: tau
+          O="$RUNNER_TEMP/out"; mkdir -p "$O"
+          for x in $(node -p 'require(process.argv[1]).map(s=>`courses_${s.year}_${s.semester}.json`).join(" ")' "$W/last_semesters.json"); do cp "$W/$x" "$O/"; done && cp "$W/last_semesters.json" "$O/"
+      - name: Fallback (copy from the open project)
+        if: steps.own.outcome != 'success'
+        run: node tools/mirror-schedule-data.mjs "$RUNNER_TEMP/mirror" technion && mkdir -p "$RUNNER_TEMP/out" && cp -r "$RUNNER_TEMP/mirror/technion/." "$RUNNER_TEMP/out/"
+      - name: Publish
+        run: tools/publish-data.sh technion "$RUNNER_TEMP/out"
+
+  tau:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install --quiet requests tqdm beautifulsoup4 rich
+      - name: Our run
+        id: own
         continue-on-error: true
-        timeout-minutes: 150
+        timeout-minutes: 270
         run: |
-          W="$RUNNER_TEMP/tau"; rm -rf "$W"; mkdir -p "$W"
+          W="$RUNNER_TEMP/tau"; P="$RUNNER_TEMP/tau-prev"; mkdir -p "$W" "$P"
+          R=https://raw.githubusercontent.com/${{ github.repository }}/data/tau
+          curl -sf "$R/info.json" -o "$P/info.json" || true
+          # earlier semesters stay from last week's copy
+          [ -s "$P/info.json" ] && for id in $(node -p 'Object.keys(require(process.argv[1]).semesters??{}).join(" ")' "$P/info.json"); do curl -sf "$R/courses-$id.json" -o "$P/courses-$id.json" || true; done
           Y=$(date -u +%Y); M=$(date -u +%-m); [ "$M" -ge 8 ] && Y=$((Y+1))
-          ok=0
-          for y in $Y; do  # one year: the full run is slow (14 faculty lists)
-            (cd "$W" && PYTHONPATH="$GITHUB_WORKSPACE/tools/tau" python -m tau_tools.courses $y) && ok=1 || echo "year $y not available"
-          done
-          [ $ok = 1 ]
-          node tools/tau/finish.mjs "$W" "$D/tau" "$RUNNER_TEMP/tau-out"
-          rm -rf "$D/tau" && cp -r "$RUNNER_TEMP/tau-out" "$D/tau"
-      - name: Technion fallback (copy from the open project)
-        if: steps.technion.outcome != 'success'
+          (cd "$W" && PYTHONPATH="$GITHUB_WORKSPACE/tools/tau" python -m tau_tools.courses $Y)
+          node tools/tau/finish.mjs "$W" "$P" "$RUNNER_TEMP/out"
+      - name: Fallback (copy from the open project)
+        if: steps.own.outcome != 'success'
+        run: node tools/mirror-schedule-data.mjs "$RUNNER_TEMP/mirror" tau && rm -rf "$RUNNER_TEMP/out" && mkdir -p "$RUNNER_TEMP/out" && cp -r "$RUNNER_TEMP/mirror/tau/." "$RUNNER_TEMP/out/"
+      - name: Publish
+        run: tools/publish-data.sh tau "$RUNNER_TEMP/out"
+
+  bgu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Our collector
+        id: own
         continue-on-error: true
-        run: node tools/mirror-schedule-data.mjs "$D" technion
-      - name: Tel Aviv fallback (copy from the open project)
-        if: steps.tau.outcome != 'success'
-        continue-on-error: true
-        run: node tools/mirror-schedule-data.mjs "$D" tau
-      - name: Ben-Gurion (our collector)
-        id: bgu
-        continue-on-error: true
-        timeout-minutes: 120
+        timeout-minutes: 200
         run: |
-          W="$RUNNER_TEMP/bgu-own"; rm -rf "$W"; mkdir -p "$W"
-          [ -d "$D/bgu" ] && cp -r "$D"/bgu/. "$W/" || true
-          node tools/fetch-bgu.mjs "$W"
-          node -e 'const s=require(process.argv[1]+"/semesters.json"); if(!Array.isArray(s)||!s.length) process.exit(1)' "$W"
-          rm -rf "$D/bgu" && cp -r "$W" "$D/bgu"
-      - name: Ben-Gurion fallback (copy from the open project)
-        if: steps.bgu.outcome != 'success'
-        continue-on-error: true
+          O="$RUNNER_TEMP/out"; mkdir -p "$O"
+          node tools/fetch-bgu.mjs "$O"
+          node -e 'const s=require(process.argv[1]+"/semesters.json"); if(!Array.isArray(s)||!s.length) process.exit(1)' "$O"
+      - name: Fallback (copy from the open project)
+        if: steps.own.outcome != 'success'
         run: |
           git clone --depth 1 --quiet https://github.com/Plan-Schedule/bgu-schedule.git "$RUNNER_TEMP/bgu"
           node -e 'const s=require(process.argv[1]); if(!Array.isArray(s)||!s.length) process.exit(1)' "$RUNNER_TEMP/bgu/data/semesters.json"
-          rm -rf "$D/bgu" && cp -r "$RUNNER_TEMP/bgu/data" "$D/bgu"
+          rm -rf "$RUNNER_TEMP/out" && cp -r "$RUNNER_TEMP/bgu/data" "$RUNNER_TEMP/out"
       - name: Publish
-        run: |
-          cd "$D"
-          printf '# Havruta timetable data\n\nWeekly copy made by .github/workflows/schedule-data.yml on main.\n\n- haifa/: University of Haifa public course catalog (studapps.haifa.ac.il/catalog), collected by Havruta.\n- huji/: Hebrew University Shnaton (shnaton.huji.ac.il), collected by Havruta.\n- mta/, braude/, yvc/: the colleges' public course guides (yedion), collected by Havruta.\n- technion/: Technion SAP public catalog, collected with tools/technion (GPL-3.0, from technion-sap-info-fetcher by Michael Maltsev).\n- tau/: Tel Aviv University public course search, collected with tools/tau (MIT, from tau-tools by Arazim Project).\n- bgu/: Ben-Gurion University public course search (bgu4u.bgu.ac.il), collected by Havruta (tools/fetch-bgu.mjs).\n' > README.md
-          git config user.name "havruta-data"
-          git config user.email "havruta-data@users.noreply.github.com"
-          git add -A
-          if git diff --cached --quiet; then echo "No changes"; exit 0; fi
-          git commit -q -m "Timetable data $(date -u +%F)"
-          git push origin data
+        run: tools/publish-data.sh bgu "$RUNNER_TEMP/out"

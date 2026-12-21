@@ -6,6 +6,7 @@ import type AnthropicTypes from "@anthropic-ai/sdk";
 import { parseJson } from "../lib/safe";
 import { vault } from "../crypto/vault";
 import { getKV, setKV } from "../db/db";
+import { track } from "../usageLazy";
 
 export type Provider = "anthropic" | "openai" | "gemini";
 
@@ -93,6 +94,7 @@ export async function streamChat(o: ChatOptions): Promise<Usage> {
   const s = await getLlmSettings();
   const key = await vault.get(keyName(s.provider));
   if (!key) throw new LlmError("No API key", "NO_KEY");
+  track("ai-ask", s.provider);
   if (s.monthlyBudgetUsd > 0 && (await monthSpend()) >= s.monthlyBudgetUsd) throw new LlmError("Monthly budget reached", "BUDGET");
 
   let usage: Usage;

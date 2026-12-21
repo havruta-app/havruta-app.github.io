@@ -7,6 +7,7 @@ import { CloudNotConfigured } from "../cloud/types";
 import { msalApp, msalClientId } from "../cloud/onedrive";
 import { isDemo } from "../demo/mode";
 import { demoMail } from "./demo";
+import { track } from "../usageLazy";
 
 export const MAIL_SCOPES = ["Mail.ReadWrite", "Mail.Send", "User.Read"];
 const GRAPH = "https://graph.microsoft.com/v1.0";
@@ -114,6 +115,7 @@ export async function mailSignIn(): Promise<string> {
   const a = await msalApp().catch((e) => { throw e instanceof CloudNotConfigured ? new MailNotConfigured() : e; });
   const res = await a.loginPopup({ scopes: MAIL_SCOPES, prompt: "select_account" });
   localStorage.setItem(ACC_KEY, res.account.homeAccountId);
+  track("mail-connect");
   return label(res.account);
 }
 
@@ -206,10 +208,12 @@ const rec = (a: Addr[]) => a.map((x) => ({ emailAddress: { address: x.address, .
 
 export async function send(p: { to: Addr[]; cc: Addr[]; subject: string; body: string }) {
   if (isDemo()) return demoMail.sent(p);
+  track("mail-send");
   await g(`/me/sendMail`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ message: { subject: p.subject, body: { contentType: "Text", content: p.body }, toRecipients: rec(p.to), ccRecipients: rec(p.cc) }, saveToSentItems: true }) });
 }
 export async function reply(id: string, comment: string, all = false) {
   if (isDemo()) return demoMail.replied(id, comment);
+  track("mail-send");
   await g(`/me/messages/${id}/${all ? "replyAll" : "reply"}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ comment }) });
 }
 export async function forward(id: string, to: Addr[], comment: string) {

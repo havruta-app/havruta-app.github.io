@@ -64,6 +64,7 @@ export async function reminderSettings() {
  */
 export { decodeEntities } from "../util/text";
 import { decodeEntities } from "../util/text";
+import { track } from "../usageLazy";
 
 const cmidFromUrl = (url?: string) => /\/mod\/assign\/view\.php\?(?:.*&)?id=(\d+)/.exec(url ?? "")?.[1];
 
@@ -274,6 +275,7 @@ export function googleCalendarUrl(i: DueItem, siteUrl: string, prefix: string): 
 }
 
 export function downloadIcs(text: string, fileName = "havruta-deadlines.ics") {
+  track("export-ics");
   const url = URL.createObjectURL(new Blob([text], { type: "text/calendar;charset=utf-8" }));
   const a = Object.assign(document.createElement("a"), { href: url, download: fileName });
   document.body.append(a);

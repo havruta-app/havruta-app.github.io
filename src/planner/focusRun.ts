@@ -6,6 +6,7 @@
  */
 import { useSyncExternalStore } from "react";
 import { db } from "../db/db";
+import { track } from "../usageLazy";
 
 export type Phase = "work" | "rest";
 export interface FocusRun { phase: Phase; endsAt: number | null; left: number; workMin: number; restMin: number; startedAt: number; courseId?: string; blockId?: string }
@@ -94,6 +95,7 @@ export function tick(now = Date.now()) {
 }
 
 export function startFocus(o: { workMin: number; restMin: number; courseId?: string; blockId?: string }, now = Date.now()) {
+  track("focus-start");
   save({ phase: "work", endsAt: now + o.workMin * 60_000, left: 0, workMin: o.workMin, restMin: o.restMin, startedAt: now, courseId: o.courseId, blockId: o.blockId });
 }
 export function pauseFocus(now = Date.now()) { if (run?.endsAt) save({ ...run, endsAt: null, left: run.endsAt - now }); }

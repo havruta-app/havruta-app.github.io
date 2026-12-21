@@ -11,6 +11,7 @@ import { isIOS, isStandalone } from "../pwa/install";
 import { Alert, Button, Card, Input, errMsg } from "./ui";
 import { confetti, toast } from "./fx";
 import { go } from "./hooks";
+import { track } from "../usageLazy";
 
 const SHOW_SECONDS = 120;
 
@@ -137,6 +138,7 @@ export function PairReceive({ blob, onDone }: { blob: string; onDone: () => void
     }
     setBusy(false);
     if (bundle.accounts.length && !ok) { setMsg({ tone: "error", text: t("pair.failed") }); return; }
+    track("pair-ok");
     confetti({ y: 0.3 });
     toast(t("pair.done", { count: ok, courses }), 3500);
     onDone(); go("");

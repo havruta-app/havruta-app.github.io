@@ -13,6 +13,7 @@ import { b64, vault } from "../crypto/vault";
 import { enqueue, registerOutboxHandler } from "../sync/outbox";
 import { cleanCard, mergeBoard, type KBoard, type KCard } from "./kanban";
 import { applyVote, cleanChoices, cleanPoll, type PollMeta, type PollVote } from "./polls";
+import { track } from "../usageLazy";
 
 export const DEFAULT_RELAYS = ["wss://nos.lol", "wss://relay.primal.net", "wss://relay.damus.io", "wss://nostr.mom", "wss://relay.snort.social"];
 /** Lists that earlier versions saved as-is; a user holding one of these gets the current defaults. */
@@ -66,6 +67,7 @@ export async function decryptForGroup(rawB64: string, payload: string) {
 interface Draft { courseHash: string; kind: PostKind; title?: string; body: string; tags: string[]; authorName?: string; groupId?: string; staffName?: string; parentId?: string; attachments?: Attachment[]; exam?: ExamMeta; questionNo?: number; courseKey?: string; poll?: PollMeta }
 
 export async function createPost(d: Draft): Promise<Post> {
+  track("post");
   const { sk, pk } = await identity();
   // A file key only ever travels inside an encrypted group post.
   if (!d.groupId && d.attachments) d = { ...d, attachments: d.attachments.map(({ sealed: _s, ...a }) => a) };

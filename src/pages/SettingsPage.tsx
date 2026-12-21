@@ -21,6 +21,7 @@ import { LiveCalendar } from "../components/LiveCalendar";
 import { MoodleCheck } from "../components/MoodleCheck";
 import { NetworkCheck } from "../components/NetworkCheck";
 import { DebugLogCard } from "../components/DebugLogCard";
+import { UsageCard } from "../components/UsageCard";
 import { RecoveryKeyCard } from "../components/RecoveryKey";
 import { AnimatedLogo } from "../components/fx";
 import { PairPhoneCard } from "../components/Pairing";
@@ -132,7 +133,7 @@ export function SettingsPage() {
         <div id="set-notesapps" className="scroll-mt-28"><Suspense fallback={null}><NotesAppsCard /></Suspense></div>
       </SettingsGroup>
       <SettingsGroup id="checks" open={isOpen("checks")} onToggle={() => toggle("checks")}>
-        <div id="set-checks" className="scroll-mt-28 space-y-4"><MoodleCheck /><NetworkCheck /><DebugLogCard /></div>
+        <div id="set-checks" className="scroll-mt-28 space-y-4"><MoodleCheck /><NetworkCheck /><DebugLogCard /><UsageCard /></div>
         <div id="set-outbox" className="scroll-mt-28"><OutboxCard /></div>
       </SettingsGroup>
       <SettingsGroup id="advanced" open={isOpen("advanced")} onToggle={() => toggle("advanced")}>

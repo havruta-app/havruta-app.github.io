@@ -1,8 +1,10 @@
 import { addTombstone, db, type Group } from "../db/db";
 import { b64 } from "../crypto/vault";
+import { track } from "../usageLazy";
 
 /** Create a study group with a fresh 256-bit shared key. */
 export async function createGroup(name: string, courseHash: string, open = false): Promise<Group> {
+  track("group-create");
   const key = b64.encode(crypto.getRandomValues(new Uint8Array(32)));
   const pk = await import("./nostr").then((n) => n.identity()).then((i) => i.pk, () => undefined);
   const g: Group = { id: crypto.randomUUID(), name, courseHash, key, createdAt: Date.now(), owner: pk };
@@ -35,4 +37,4 @@ export function parseInvite(hash: string): Group | null {
   }
 }
 
-export async function joinGroup(g: Group) { await db.groups.put({ ...g, joinedAt: Date.now() }); }
+export async function joinGroup(g: Group) { track("group-join"); await db.groups.put({ ...g, joinedAt: Date.now() }); }

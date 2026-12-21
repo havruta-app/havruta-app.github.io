@@ -1,3 +1,4 @@
+import { track } from "../usageLazy";
 /**
  * Minimal Moodle Web Services REST client that runs in the browser.
  * webservice/rest/server.php sends `Access-Control-Allow-Origin: *`, so direct calls work.
@@ -232,6 +233,7 @@ export class MoodleClient {
 
   /** Save a draft submission (online text and/or files). Does NOT submit for grading. */
   saveSubmission(assignmentid: number, opts: { text?: string; draftItemId?: number }) {
+    track("submit-draft");
     const plugindata: Record<string, unknown> = {};
     if (opts.text !== undefined) plugindata.onlinetext_editor = { text: opts.text, format: 1, itemid: 0 };
     if (opts.draftItemId) plugindata.files_filemanager = opts.draftItemId;
