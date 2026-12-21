@@ -3486,7 +3486,8 @@
     "creditStatic": "Course and time data: a weekly copy of the",
     "examsToCalendar": "Add exams to calendar",
     "examsAdded_one": "1 exam added to the calendar",
-    "examsAdded_other": "{{count}} exams added to the calendar"
+    "examsAdded_other": "{{count}} exams added to the calendar",
+    "notReady": "This institution's data isn't ready yet. We're collecting it now; try again in about an hour."
   },
   "usage": {
     "title": "Anonymous statistics",

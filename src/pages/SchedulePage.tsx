@@ -85,7 +85,7 @@ export function SchedulePage() {
     if (!plan || !isStaticSource(plan.source)) return;
     setLoadErr(""); setCatalog(null); setStaticSems([]);
     const src = plan.source;
-    void staticSemesters(src).then((s) => { setStaticSems(s); const first = s.find((x) => !x.id.endsWith(".3")) ?? s[0]; if (!s.some((x) => x.id === plan.sem) && first) update({ sem: first.id, codes: [], locked: {} }); }).catch(() => setLoadErr(t("schedule.loadFailed")));
+    void staticSemesters(src).then((s) => { setStaticSems(s); const first = s.find((x) => !x.id.endsWith(".3")) ?? s[0]; if (!s.some((x) => x.id === plan.sem) && first) update({ sem: first.id, codes: [], locked: {} }); }).catch((e) => setLoadErr(t(String(e).includes("HTTP 404") ? "schedule.notReady" : "schedule.loadFailed")));
   }, [plan?.source]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!plan || !isStaticSource(plan.source) || !isStaticSem(plan.sem) || !staticSems.some((x) => x.id === plan.sem)) return;
