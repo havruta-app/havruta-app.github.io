@@ -12,7 +12,8 @@ import { isDemo } from "./demo/mode";
 import { notCountedHere } from "./analytics";
 
 /** The owner's GoatCounter site (https://<code>.goatcounter.com). null = nothing is sent. */
-export const USAGE_SITE: string | null = null;
+/** GoatCounter site code. Only the live site counts, never local copies or tests. */
+export const USAGE_SITE: string | null = typeof location !== "undefined" && location.hostname === "havruta-app.github.io" ? "havruta" : null;
 
 export const SCREENS = ["dashboard", "courses", "course", "calendar", "schedule", "grades", "recordings", "groups", "mail", "messages",
   "cards", "notes", "focus", "settings", "connect", "admin", "about", "share", "other"] as const;

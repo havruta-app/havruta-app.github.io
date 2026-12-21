@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
 # Publish one source's folder to the "data" branch: replace <name>/ with the files in <dir>.
 # Jobs run in parallel, so a push that loses the race fetches again and retries.
+URL="https://x-access-token:${GH_TOKEN:?GH_TOKEN is needed}@github.com/${GITHUB_REPOSITORY}.git"
 set -euo pipefail
 name="$1"; dir="$2"
 W="$RUNNER_TEMP/publish-$name"
 for attempt in 1 2 3 4 5 6; do
   rm -rf "$W"
-  if git ls-remote --exit-code --heads origin data >/dev/null; then
-    git clone --quiet --depth 1 --branch data "$(git remote get-url origin)" "$W"
+  if git ls-remote --exit-code --heads "$URL" data >/dev/null; then
+    git clone --quiet --depth 1 --branch data "$URL" "$W"
   else
-    mkdir -p "$W" && git -C "$W" init -q -b data && git -C "$W" remote add origin "$(git remote get-url origin)"
+    mkdir -p "$W" && git -C "$W" init -q -b data && git -C "$W" remote add origin "$URL"
   fi
   rm -rf "$W/$name" && mkdir -p "$W/$name" && cp -r "$dir"/. "$W/$name/"
   cp "$GITHUB_WORKSPACE/tools/data-readme.md" "$W/README.md"
