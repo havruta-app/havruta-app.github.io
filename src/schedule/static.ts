@@ -31,9 +31,9 @@ export function parseShareSem(s: string): { src: StaticSource; sem: string } | n
 export interface StaticSemester { id: string; label: string; count?: number }
 const DAY_MS = 86400000;
 
-async function cached<T>(key: string, url: string | string[], map: (j: unknown) => T): Promise<T> {
+async function cached<T>(key: string, url: string | string[], map: (j: unknown) => T, ttl = DAY_MS): Promise<T> {
   const hit = await getKV<{ at: number; v: T } | null>(key, null);
-  if (hit && Date.now() - hit.at < DAY_MS) return hit.v;
+  if (hit && Date.now() - hit.at < ttl) return hit.v;
   try {
     const v = map(await fetchJson(url));
     await setKV(key, { at: Date.now(), v });
@@ -43,8 +43,10 @@ async function cached<T>(key: string, url: string | string[], map: (j: unknown) 
 
 const valid = (c: unknown): c is PlanCourse => !!c && typeof (c as PlanCourse).code === "string" && typeof (c as PlanCourse).name === "string" && Array.isArray((c as PlanCourse).groups);
 export const staticSemesters = (src: StaticSource) => cached<StaticSemester[]>(`sched.${src}.semesters`, `${OURS}/${src}/index.json`,
-  (j) => ((j as { semesters?: StaticSemester[] }).semesters ?? []).filter((s) => isStaticSem(s.id)));
-export const staticCourses = (src: StaticSource, sem: string) => {
-  if (!isStaticSem(sem)) return Promise.reject(new Error("bad semester"));
-  return cached<PlanCourse[]>(`sched.${src}.v1.${sem}`, `${OURS}/${src}/${sem}.json`, (j) => ((j as { courses?: unknown[] }).courses ?? []).filter(valid));
+  (j) => ((j as { semesters?: StaticSemester[] }).semesters ?? []).filter((s) => isStaticSem(s.id)), DAY_MS / 24);
+/** The course file is kept per its course count in the index, so a fresh upload is picked up within the hour. */
+export const staticCourses = async (src: StaticSource, sem: string) => {
+  if (!isStaticSem(sem)) throw new Error("bad semester");
+  const count = (await staticSemesters(src).catch(() => [] as StaticSemester[])).find((s) => s.id === sem)?.count ?? 0;
+  return cached<PlanCourse[]>(`sched.${src}.v1.${sem}.${count}`, `${OURS}/${src}/${sem}.json`, (j) => ((j as { courses?: unknown[] }).courses ?? []).filter(valid));
 };
