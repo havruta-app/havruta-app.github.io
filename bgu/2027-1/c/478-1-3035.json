@@ -1,15 +1,1 @@
-{
- "id": "478-1-3035",
- "name": "פיענוח א.ק.ג. מתקדם",
- "credits": 0.5,
- "hours": 7,
- "groups": [
-  {
-   "n": 1,
-   "type": "שעור",
-   "lecturer": "ד\"ר ז. אוזר",
-   "meetings": [],
-   "subs": []
-  }
- ]
-}
+{"id":"478-1-3035","name":"פיענוח א.ק.ג. מתקדם","credits":0.5,"groups":[{"n":1,"type":"שעור","lecturer":"ד\"ר ז. אוזר","meetings":[]}],"exams":{"A":"20/11/2026 09:00","B":"04/12/2026 09:00"},"dept":"רפואת חרום","summary":"תיאור הקורס: הקורס מקנה ידע בסוגיות יחודיות בפענוח א.ק.ג\nמטרות הקורס: בתום הקורס ידע הסטודנט לפענח תרשימי א.ק.ג. עם מגוון הפרעות, ברמה הנדרשת מאיש מקצוע המגיש עזרה ראשונית באמצעות ניידות טיפול נמרץ.\nיעדי הקורס: הקורס מיועד לסטודנטים, בשלבים מתקדמים בתואר ויספק כלים לפענוח מהיר, ברמת דיוק גבוהה את הווריאציות השונות בתרשים הא.ק.ג. ויאפשר להם בשילוב עם אנמנזה ובדיקה פיזיקליות להגיע לאבחנות מדויקות על פתולוגיות קרדיאליות ואחרות.\nEnglish description of the course: The course provides extensive knowledge of ECG interpretation.\nCourse Objectives: At the end of the course the student will be able to interpret ECG charts with a variety of disorders.\nObjectives: The course is designed to enrich studen"}

@@ -1,15 +1,1 @@
-{
- "id": "361-1-4023",
- "name": "פרויקט הנדסי 2",
- "credits": 5,
- "hours": 10,
- "groups": [
-  {
-   "n": 1,
-   "type": "פרויקט",
-   "lecturer": null,
-   "meetings": [],
-   "subs": []
-  }
- ]
-}
+{"id":"361-1-4023","name":"פרויקט הנדסי 2","credits":5,"groups":[{"n":1,"type":"פרויקט","lecturer":null,"meetings":[]}],"exams":{},"prereq":"חובת מעבר","dept":"הנדסת חשמל ומחשבים"}

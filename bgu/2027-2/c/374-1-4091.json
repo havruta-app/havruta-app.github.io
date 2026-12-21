@@ -1,15 +1,1 @@
-{
- "id": "374-1-4091",
- "name": "תפקוד מבנים",
- "credits": 3,
- "hours": 3,
- "groups": [
-  {
-   "n": 1,
-   "type": "שעור (אנגלית)",
-   "lecturer": "ד\"ר ס. סרוגלו",
-   "meetings": [],
-   "subs": []
-  }
- ]
-}
+{"id":"374-1-4091","name":"תפקוד מבנים","credits":3,"groups":[{"n":1,"type":"שעור\n(אנגלית)","lecturer":"ד\"ר ס. סרוגלו","meetings":[]}],"exams":{},"dept":"הנדסת בניין","summary":"קדם - 37411061\nיישום התפיסה התפקודית בבניה, קביעת קריטריונים תפקודיים ותכן תפקודי של אלמנטים : בידוד תרמי, בידוד אקוסטי, איטום, עמידות בזמן שריפה, תכן של רכיבי בנין וקיום מחזור חיים על פי מפרט תפקודי.\nספרות:\n1. Richard D. Rush. AIA Ed. The Building Systems Integration Handbook, The American Institute of Architects, Butterworth, 1986.."}

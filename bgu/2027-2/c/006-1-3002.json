@@ -1,15 +1,1 @@
-{
- "id": "006-1-3002",
- "name": "The organism and its environment",
- "credits": 3,
- "hours": 4,
- "groups": [
-  {
-   "n": 1,
-   "type": "שעור ומעבדה (אנגלית)",
-   "lecturer": "ד\"ר ס. בושבטי",
-   "meetings": [],
-   "subs": []
-  }
- ]
-}
+{"id":"006-1-3002","name":"The organism and its environment","credits":3,"groups":[{"n":1,"type":"שעור ומעבדה\n(אנגלית)","lecturer":"ד\"ר ס. בושבטי","meetings":[]}],"exams":{},"dept":"משאבי טבע מתחדשים","summary":"In order to survive, plants and animals must adapt to their environments and be able to utilize them for resources. This course will focus on the exchange of energy and materials between organisms and their environment and on the physiological and behavioral adaptations that allow plants and animals to thrive and multiply in a large array of environmental conditions."}

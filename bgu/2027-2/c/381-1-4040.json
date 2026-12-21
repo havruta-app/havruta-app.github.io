@@ -1,15 +1,1 @@
-{
- "id": "381-1-4040",
- "name": "פרויקט הנדסי 2 להנדסת מחשבים",
- "credits": 4,
- "hours": 8,
- "groups": [
-  {
-   "n": 1,
-   "type": "פרויקט",
-   "lecturer": null,
-   "meetings": [],
-   "subs": []
-  }
- ]
-}
+{"id":"381-1-4040","name":"פרויקט הנדסי 2 להנדסת מחשבים","credits":4,"groups":[{"n":1,"type":"פרויקט","lecturer":null,"meetings":[]}],"exams":{},"prereq":"חובת מעבר","dept":"הנדסת מחשבים"}
