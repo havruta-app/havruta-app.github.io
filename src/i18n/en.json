@@ -3483,7 +3483,10 @@
       "braude": "Braude College course guide",
       "yvc": "Emek Yezreel College course guide"
     },
-    "creditStatic": "Course and time data: a weekly copy of the"
+    "creditStatic": "Course and time data: a weekly copy of the",
+    "examsToCalendar": "Add exams to calendar",
+    "examsAdded_one": "1 exam added to the calendar",
+    "examsAdded_other": "{{count}} exams added to the calendar"
   },
   "usage": {
     "title": "Anonymous statistics",

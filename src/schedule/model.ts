@@ -258,3 +258,14 @@ export function lanes<T extends { start: number; end: number }>(items: T[]): (T 
   if (cluster.length) close();
   return out;
 }
+
+export interface ExamItem { id: string; code: string; which: "A" | "B"; title: string; due: number }
+/** The chosen courses' exams as all-day calendar items. The id is fixed per course and moed, so adding twice updates instead of duplicating. */
+export function examItems(courses: PlanCourse[], label: (which: "A" | "B") => string): ExamItem[] {
+  return courses.flatMap((c) => (["A", "B"] as const).flatMap((w) => {
+    const ms = examDate(w === "A" ? c.examA : c.examB);
+    if (ms == null) return [];
+    const code = c.code.replace(/[^\w.-]/g, "");
+    return [{ id: `exam-${code}-${w}`, code: c.code, which: w, title: `${label(w)} · ${c.name}`, due: Math.floor(ms / 1000) }];
+  }));
+}

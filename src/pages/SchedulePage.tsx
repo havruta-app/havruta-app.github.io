@@ -15,6 +15,7 @@ import { isStaticSem, isStaticSource, parseShareSem, shareSem, STATIC_SOURCES, s
 import { isTauSem, tauCourses, tauSemesters, TAU_SOURCE_URL, type TauSemester } from "../schedule/tau";
 import { bguCourse, bguIndex, bguSemesters, BGU_SOURCE_URL, type BguSemester } from "../schedule/bgu";
 import { track } from "../usageLazy";
+import { examItems } from "../schedule/model";
 
 type Source = "technion" | "tau" | "bgu" | StaticSource | "manual";
 const INSTITUTION_SOURCE: Record<string, Source> = { "il-technion": "technion", "il-tau": "tau", "il-bgu": "bgu",
@@ -199,6 +200,20 @@ export function SchedulePage() {
     await navigator.clipboard.writeText(text).catch(() => {});
     toast(t("schedule.copied"));
   };
+  async function addExamsToCalendar() {
+    const items = examItems(basket, (w) => t(`schedule.moed${w}`));
+    if (!items.length) return;
+    const mine = await db.courses.toArray();
+    const byCode = new Map<string, string>();
+    for (const c of mine) for (const f of codeForms(courseCodeOf(c as { courseCode?: string; shortname?: string }))) byCode.set(f, c.id);
+    const now = Date.now();
+    await db.plannerItems.bulkPut(items.map((x) => ({
+      id: x.id, title: x.title, due: x.due, allDay: true, kind: "exam" as const, status: "todo" as const, checklist: [], updatedAt: now,
+      courseId: codeForms(x.code).map((f) => byCode.get(f)).find(Boolean),
+    })));
+    track("exams-to-calendar");
+    toast(t("schedule.examsAdded", { count: items.length }));
+  }
   const semLabel = (s: Semester) => `${t(`schedule.sem.${s.semester % 10}`, { defaultValue: String(s.semester) })} ${s.year}/${String(s.year + 1).slice(2)}`;
 
   return (
@@ -432,7 +447,10 @@ export function SchedulePage() {
 
           {basket.some((c) => c.examA || c.examB) && (
             <Card>
-              <h2 className="mb-2 font-semibold">📝 {t("schedule.exams")}</h2>
+              <div className="mb-2 flex flex-wrap items-center gap-2">
+                <h2 className="flex-1 font-semibold">📝 {t("schedule.exams")}</h2>
+                <Button variant="subtle" onClick={addExamsToCalendar}>📅 {t("schedule.examsToCalendar")}</Button>
+              </div>
               <div className="grid gap-4 sm:grid-cols-2">
                 {(["A", "B"] as const).map((w) => {
                   const rows = examTable(basket, w);
