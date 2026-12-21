@@ -66,38 +66,47 @@ async function main() {
   if (!out || !site) throw new Error("usage: fetch-firefly.mjs <out> <site> [appname]");
   const base = `${site.replace(/\/$/, "")}/yedion/fireflyweb.aspx`;
   const q = (prg, args) => `${base}?${new URLSearchParams({ ...(app ? { appname: app } : {}), prgname: prg, ...(args ? { arguments: args } : {}) })}`;
-  // a session cookie keeps the year; take it from the first page
-  let cookie = "";
+  // No session: once a session has opened course pages, this site answers its course lists with nothing,
+  // while every request on its own gets the full answer.
+  // The site also blocks for a while after a burst (it answers with a ~100 byte page), so on such an answer wait and try again.
+  const gap = Number(process.env.FF_GAP_MS ?? 300);
+  let blocks = 0;
   const get = async (url, init = {}) => {
-    const res = await fetchRetry(url, { ...init, headers: { ...(init.headers ?? {}), ...(cookie ? { cookie } : {}) } });
-    const set = res.headers.get("set-cookie"); if (set) cookie = set.split(/,(?=[^ ;]+=)/).map((c) => c.split(";")[0]).join("; ");
-    return res.text();
+    for (let wait = 20000; ; wait *= 2) {
+      await sleep(gap);
+      const html = await (await fetchRetry(url, init)).text();
+      if (html.length > 1000) return html;
+      if (wait > 320000) throw new Error("the site keeps blocking");
+      blocks++; await sleep(wait);
+    }
   };
   const { letters, year } = parseSearchPage(await get(q("Enter_Search")));
   if (letters.length < 10) throw new Error(`search page changed (${letters.length} letters)`);
   const list = new Map();
+  const sems = { 1: [], 2: [], 3: [] };
+  let failed = 0;
   for (const L of letters) {
     const html = await get(base, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({ ...(app ? { APPNAME: app } : {}), PRGNAME: "S_LOOK_FOR_NOSE_AB", ARGUMENTS: "R1C2", R1C2: L }).toString() });
-    for (const c of parseList(html)) list.set(c.code, c);
+    const fresh = parseList(html).filter((c) => !list.has(c.code));
+    for (const c of fresh) list.set(c.code, c);
+    if (process.env.FF_DEBUG) console.warn(`  ${L}: ${fresh.length}`);
+    for (const c of fresh) {
+      try {
+        for (const [sem, parts] of parseCourse(await get(q("S_LOOK_FOR_NOSE", `-N${c.code}`)))) {
+          sems[sem].push({ code: c.code, name: c.name, groups: combine(parts) });
+        }
+      } catch (e) { failed++; console.warn(`  ! ${c.code}: ${e.message}`); }
+    }
     await sleep(150);
   }
   if (list.size < 50) throw new Error(`only ${list.size} courses`);
   console.log(`${site}: ${list.size} courses (${year})`);
-  const sems = { 1: [], 2: [], 3: [] };
-  let failed = 0;
-  await pool([...list.values()], 3, async (c) => {
-    try {
-      for (const [sem, parts] of parseCourse(await get(q("S_LOOK_FOR_NOSE", `-N${c.code}`)))) {
-        sems[sem].push({ code: c.code, name: c.name, groups: combine(parts) });
-      }
-    } catch (e) { failed++; console.warn(`  ! ${c.code}: ${e.message}`); }
-  });
   if (failed > list.size * 0.1) throw new Error(`${failed} of ${list.size} failed`);
   const y = new Date().getUTCMonth() + 1 >= 8 ? new Date().getUTCFullYear() + 1 : new Date().getUTCFullYear();
   // a semester with only a handful of courses is not published yet
   const semesters = [1, 2, 3].filter((s) => sems[s].length >= Math.max(10, list.size * 0.03)).map((s) => ({ id: `${y}.${s}`, label: `${LABEL[s]} ${year}`.trim(), courses: sems[s] }));
   writeSource(out, site, semesters);
-  console.log(`wrote ${semesters.map((s) => `${s.id}: ${s.courses.length}`).join(", ")}; ${failed} failed`);
+  console.log(`wrote ${semesters.map((s) => `${s.id}: ${s.courses.length}`).join(", ")}; ${failed} failed; waited out ${blocks} blocks`);
 }
 if (import.meta.url === `file://${process.argv[1]}`) await main();
