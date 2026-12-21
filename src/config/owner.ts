@@ -54,4 +54,4 @@ export const ownerEnabled = () => ADMIN_PUBKEY !== null;
 /** The Cloudflare Web Analytics site token for havruta-app.github.io. Public by design (it is in every page); a build variable overrides it. */
 const SITE_ANALYTICS_TOKEN = "c473279f308a4c559d18421d3af47137";
 export const CF_ANALYTICS_TOKEN: string | null = ((import.meta.env.VITE_CF_ANALYTICS_TOKEN as string | undefined) ?? "").trim()
-  || (location.hostname === "havruta-app.github.io" ? SITE_ANALYTICS_TOKEN : null); // copies elsewhere are not counted
+  || (typeof location !== "undefined" && location.hostname === "havruta-app.github.io" ? SITE_ANALYTICS_TOKEN : null); // copies elsewhere are not counted
