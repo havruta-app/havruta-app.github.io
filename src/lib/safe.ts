@@ -18,3 +18,6 @@ export function parseJson<T>(text: string | null | undefined, fallback: T): T {
   if (text == null) return fallback;
   try { return JSON.parse(text) as T; } catch { return fallback; }
 }
+
+/** A meeting place may be plain text ("Taub 301") or a link. Only something that looks like a link has to be a safe one. */
+export const badLocation = (raw: string): boolean => /^(www\.|[a-z][a-z0-9+.-]*:\S)|:\/\//i.test(raw.trim()) && !safeHref(raw);

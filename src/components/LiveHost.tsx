@@ -9,7 +9,7 @@ import QRCode from "qrcode";
 import type { Course } from "../db/db";
 import { isDemo } from "../demo/mode";
 import { courseName } from "../courses/prefs";
-import { safeHref } from "../lib/safe";
+import { badLocation, safeHref } from "../lib/safe";
 import { avgMinutes, callNext, endQueue, finishNow, liveUrl, newNonce, newPulse, newQueue, newSession, openChannel, paceCounts, PACES, pulseMsg, pulseView, queueMsg, queueView, removeFrom, type Channel, type LiveSecret, type LiveType, type PulseState, type QueueState } from "../staff/live";
 import { useFocusTrap } from "./useFocusTrap";
 import { toast } from "./fx";
@@ -105,7 +105,7 @@ export function QueueHost({ course }: { course: Course }) {
   const [now, setNow] = useState(Date.now());
   useEffect(() => { const i = setInterval(() => setNow(Date.now()), 10_000); return () => clearInterval(i); }, []);
   const s = h.live?.state;
-  const badRoom = !!room.trim() && !safeHref(room.trim());
+  const badRoom = badLocation(room);
 
   if (!h.live || !s) return (
     <Card className="space-y-3">

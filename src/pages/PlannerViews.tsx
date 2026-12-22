@@ -193,7 +193,7 @@ export function PlannerPanel({ courses }: { courses: Course[] }) {
   const drop = (i: number) => preview && setPreview({ ...preview, blocks: preview.blocks.filter((_, j) => j !== i) });
 
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
       <Card className="space-y-3">
         <h2 className="font-semibold">🧾 {t("planner.external")}</h2>
         <p className="text-xs text-slate-500">{t("planner.externalHint")}</p>
@@ -254,7 +254,7 @@ export function PlannerPanel({ courses }: { courses: Course[] }) {
             <ul className="max-h-72 space-y-1 overflow-y-auto text-sm">
               {preview.blocks.map((b, i) => (
                 <li key={`${b.taskId}${b.start}`} className="flex items-center gap-2 rounded-lg bg-white px-2 py-1">
-                  <span className="min-w-0 flex-1 truncate">📖 {time(b.start)} · {b.title}</span>
+                  <span className="min-w-0 flex-1 break-words">📖 {time(b.start)} · {b.title}</span>
                   <button type="button" className="min-h-8 rounded px-1.5 text-xs hover:bg-slate-100" aria-label={t("planner.earlier")} onClick={() => move(i, -1)}>−1</button>
                   <button type="button" className="min-h-8 rounded px-1.5 text-xs hover:bg-slate-100" aria-label={t("planner.later")} onClick={() => move(i, 1)}>+1</button>
                   <button type="button" className="min-h-8 rounded px-1.5 text-xs text-red-700 hover:bg-red-50" aria-label={t("common.delete")} onClick={() => drop(i)}>✕</button>

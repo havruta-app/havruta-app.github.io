@@ -39,10 +39,20 @@ export function compare(he, en) {
   return { problems, keys: Object.keys(a).length };
 }
 
+/** Keys the code asks for with t("a.b") that no dictionary has: these show up on screen as raw text. */
+export function missingUsed(src, dict) {
+  const all = Object.keys(flatten(dict)), known = new Set([...all, ...all.map(base)]), out = [];
+  const has = (k) => known.has(k) || all.some((x) => x.startsWith(`${k}.`));
+  for (const m of src.matchAll(/\bt\(\s*(["'])([\w-]+(?:\.[\w-]+)+)\1/g)) if (!has(m[2])) out.push(m[2]);
+  // t(`a.b.${x}`): at least one key must start that way.
+  for (const m of src.matchAll(/\bt\(\s*`([\w-]+\.[\w.-]*)\$\{/g)) if (!all.some((x) => x.startsWith(m[1]))) out.push(`${m[1]}*`);
+  return [...new Set(out)];
+}
+
 function* files(dir) {
   for (const e of readdirSync(dir, { withFileTypes: true })) {
     const p = join(dir, e.name);
-    if (e.isDirectory()) yield* files(p); else if (/\.tsx$/.test(e.name)) yield p;
+    if (e.isDirectory()) yield* files(p); else if (/\.tsx?$/.test(e.name)) yield p;
   }
 }
 /** JSX text nodes with letters that don't go through t(): likely hard-coded UI strings. */
@@ -64,7 +74,10 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const { problems, keys } = compare(he, en);
   let warn = 0;
   for (const f of files(resolve("src"))) {
-    const hits = hardcoded(readFileSync(f, "utf8"));
+    const src = readFileSync(f, "utf8"), short = f.replace(resolve(".") + "/", "");
+    for (const k of missingUsed(src, he)) problems.push(`used in ${short} but not in the dictionaries: ${k}`);
+    if (!f.endsWith("x")) continue;
+    const hits = hardcoded(src);
     if (hits.length) { warn += hits.length; if (process.argv.includes("--verbose")) console.log(`  ${f.replace(resolve(".") + "/", "")}: ${hits.join(" | ")}`); }
   }
   for (const p of problems) console.error(p);
