@@ -134,8 +134,7 @@ export async function upcoming(days = 14, now = Date.now()): Promise<DueItem[]> 
   return dueBetween(from, from + days * 86400);
 }
 
-/** Every deadline between two times (unix seconds), past ones included: the calendar shows whole weeks. */
-/** Deadlines between two times. Finished personal items only when asked (the calendar shows them with ✓). */
+/** Deadlines between two times (unix seconds). Finished personal items only when asked (the calendar shows them with ✓). */
 export async function dueBetween(from: number, to: number, includeDone = false, opts: { past?: boolean; /** Only the ones left out because their course is from an earlier year. */ old?: boolean } = {}): Promise<DueItem[]> {
   // Read a window wide enough to catch items whose personal date moved them into [from, to].
   const overrides = await getOverrides();

@@ -94,7 +94,7 @@ export function CalendarPage() {
   const due = allDue.filter((x) => sees(x.courseId) && (x.personal || !hideMoodle));
   const overrides = useOverrides();
   const weekEnd = addDays(anchor, 7);
-  useEffect(() => { void dueBetween(anchor.getTime() / 1000, weekEnd.getTime() / 1000, true).then(setDue); }, [anchor.getTime(), stamp, JSON.stringify(overrides)]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { let live = true; void dueBetween(anchor.getTime() / 1000, weekEnd.getTime() / 1000, true).then((d) => { if (live) setDue(d); }); return () => { live = false; }; }, [anchor.getTime(), stamp, JSON.stringify(overrides)]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const isTimed = (x: DueItem) => !!x.personal && !x.personal.allDay && !!x.personal.end;
   const dueByDay = (d: number) => due.filter((x) => new Date(x.due * 1000).getDay() === d).sort((a, b) => a.due - b.due);

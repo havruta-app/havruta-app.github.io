@@ -72,7 +72,7 @@ export function ExtensionGuide({ onDetected }: { onDetected?: () => void }) {
       action: <a href={zip} download className="inline-flex min-h-9 items-center rounded-lg bg-brand-700 px-3 text-xs font-semibold text-white hover:bg-brand-800"><AppIcon n="download" /> {t("extGuide.download")}</a> },
     { n: 2, title: t("extGuide.s2"), body: ff ? t("extGuide.s2ff") : t("extGuide.s2b"),
       action: (
-        <button type="button" className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium hover:bg-slate-50"
+        <button type="button" className="inline-flex min-h-9 max-w-full items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium [overflow-wrap:anywhere] hover:bg-slate-50"
           onClick={async () => { await navigator.clipboard.writeText(PAGE[browser]).catch(() => {}); setCopied(true); setTimeout(() => setCopied(false), 2000); }}>
           {copied ? <><AppIcon n="check" /> {t("common.copied")}</> : <><AppIcon n="copy" /> <bdi dir="ltr">{PAGE[browser]}</bdi></>}
         </button>

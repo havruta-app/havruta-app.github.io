@@ -124,6 +124,17 @@ body { font-family: var(--font-sans); line-height: 1.55; -webkit-font-smoothing:
   input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]), select, textarea { font-size: 16px; }
 }
 
+/* Fingers: a small button keeps its look, and its touch area grows to at least 40px high and 36px wide.
+   Zero-specificity, so a button placed with a utility class (absolute, sticky) stays where it is. */
+@media (pointer: coarse) {
+  :where(button, summary, [role="button"], a[class*="rounded"]):not(.shine) { touch-action: manipulation; }
+  @layer base { :where(button, summary, [role="button"], a[class*="rounded"]) { position: relative; } }
+  :where(button, summary, [role="button"], a[class*="rounded"]):not(.shine):not(:has(button, a, input, select))::after { content: ""; position: absolute; inset-block: min(0px, (100% - 40px) / 2); inset-inline: min(0px, (100% - 36px) / 2); }
+  /* A sideways-scrolling strip would get a vertical scroll from it. */
+  :where(.overflow-x-auto) :where(button, a)::after { display: none; }
+  select { min-height: 40px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
   .reveal { opacity: 1; transform: none; }

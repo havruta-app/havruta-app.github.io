@@ -107,7 +107,9 @@ function DeadlinesWidget({ lens }: { lens: Lens }) {
   const [extending, setExtending] = useState<string | null>(null);
   useEffect(() => {
     const from = Math.floor(Date.now() / 1000);
-    void dueBetween(from, from + 21 * DAY).then((all) => setItems(all.filter((i) => i.personal?.kind !== "meeting" && i.personal?.kind !== "task")));
+    let live = true;
+    void dueBetween(from, from + 21 * DAY).then((all) => live && setItems(all.filter((i) => i.personal?.kind !== "meeting" && i.personal?.kind !== "task")));
+    return () => { live = false; };
   }, [stamp]);
   const courses = useCourseMap();
   // Only institutions with a course in the chosen degree.

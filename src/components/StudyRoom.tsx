@@ -268,6 +268,7 @@ function chime() {
     g.gain.setValueAtTime(0.15, ctx.currentTime);
     g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.8);
     o.connect(g).connect(ctx.destination);
+    o.onended = () => void ctx.close(); // browsers allow only a few open at once
     o.start();
     o.stop(ctx.currentTime + 0.8);
   } catch { /* audio not available */ }

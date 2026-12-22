@@ -37,7 +37,7 @@ export function expandClasses(classes: ClassSlot[], from: number, days: number) 
 function useDue(from: number, to: number, sees: Sees) {
   const stamp = useLiveQuery(async () => `${await db.deadlines.count()}:${await db.assignments.count()}:${(await db.plannerItems.toArray()).map((p) => p.updatedAt).join()}:${(await db.kv.get("private.dueOverrides"))?.updatedAt ?? 0}:${(await getKV<string[]>(KEEP_OLD, [])).join()}`, []);
   const [due, setDue] = useState<DueItem[]>([]);
-  useEffect(() => { void dueBetween(Math.floor(from / 1000), Math.floor(to / 1000), true).then(setDue); }, [from, to, stamp]);
+  useEffect(() => { let live = true; void dueBetween(Math.floor(from / 1000), Math.floor(to / 1000), true).then((d) => { if (live) setDue(d); }); return () => { live = false; }; }, [from, to, stamp]);
   const hideMoodle = useLiveQuery(() => getKV<boolean>(HIDE_MOODLE, false), []) ?? false;
   return useMemo(() => due.filter((x) => sees(x.courseId) && (x.personal || !hideMoodle)), [due, sees, hideMoodle]);
 }
@@ -414,11 +414,4 @@ function ExternalRow({ p, courses }: { p: PlannerItem; courses: Course[] }) {
       </div>
     </li>
   );
-}
-
-/** Study blocks that fall in a given week, by weekday, for the week grid. */
-export function useWeekBlocks(anchor: Date) {
-  const from = anchor.getTime(), to = addDays(anchor, 7).getTime();
-  const rows = useLiveQuery(() => db.studyBlocks.where("start").between(from, to).toArray(), [from]) ?? [];
-  return useMemo(() => rows.filter((b) => !b.deleted), [rows]);
 }

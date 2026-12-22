@@ -55,7 +55,7 @@ export function HeroBackdrop() {
   // Few, small and faint: they drift at the edges so they never sit on the text.
   const icons = ["book", "pencil", "bulb", "cap"] as const;
   return (
-    <div className="pointer-events-none absolute -inset-x-16 -inset-y-8 -z-10 overflow-hidden [mask-image:radial-gradient(closest-side,#000_55%,transparent)]" aria-hidden>
+    <div className="pointer-events-none absolute -inset-x-4 -inset-y-8 sm:-inset-x-16 -z-10 overflow-hidden [mask-image:radial-gradient(closest-side,#000_55%,transparent)]" aria-hidden>
       <div className="blob" style={{ width: 340, height: 340, background: "#7dd3fc", top: -60, insetInlineStart: "8%" }} />
       <div className="blob" style={{ width: 300, height: 300, background: "#fbbf24", top: 80, insetInlineEnd: "6%", animationDelay: "-6s", opacity: 0.3 }} />
       <div className="blob" style={{ width: 260, height: 260, background: "#a78bfa", top: 260, insetInlineStart: "40%", animationDelay: "-12s", opacity: 0.25 }} />

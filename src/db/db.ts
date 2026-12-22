@@ -480,7 +480,8 @@ export async function importSnapshot(raw: Snapshot) {
     const on = (await db.degrees.toArray()).filter((d) => d.isActive && !d.deleted).sort((a, b) => b.updatedAt - a.updatedAt);
     for (const d of on.slice(1)) await db.degrees.update(d.id, { isActive: false });
     // Sessions are only ever added: union by id.
-    for (const x of (s.studySessions ?? []).filter(sane)) if (!(await db.studySessions.get(x.id))) await db.studySessions.put(x);
+    const sessions = (s.studySessions ?? []).filter(sane), mine = await db.studySessions.bulkGet(sessions.map((x) => x.id));
+    await db.studySessions.bulkPut(sessions.filter((_, i) => !mine[i]));
     // A deletion wins over rows created before it; connecting again (newer createdAt) wins over the deletion.
     await db.accounts.bulkPut(s.accounts.filter((a) => !(deleted.accounts[a.id] >= a.createdAt)));
     // Deleted personal courses stay deleted (a newer copy, synced after the deletion, wins).
@@ -493,10 +494,11 @@ export async function importSnapshot(raw: Snapshot) {
     const isGone = (courseId: string) => !kept.has(courseId) && !!deleted.accounts[courseId.slice(0, courseId.lastIndexOf(":"))];
     await db.sections.bulkPut(s.sections.filter((x) => !isGone(x.courseId)));
     await db.assignments.bulkPut(s.assignments.filter((x) => !isGone(x.courseId)));
-    for (const p of s.posts) {
-      const cur = await db.posts.get(p.id);
-      await db.posts.put(cur ? { ...p, upvotes: Math.max(cur.upvotes, p.upvotes), hidden: cur.hidden ?? p.hidden } : p);
-    }
+    const local = await db.posts.bulkGet(s.posts.map((p) => p.id));
+    await db.posts.bulkPut(s.posts.map((p, i) => {
+      const cur = local[i];
+      return cur ? { ...p, upvotes: Math.max(cur.upvotes, p.upvotes), hidden: cur.hidden ?? p.hidden } : p;
+    }));
     await db.groups.bulkPut(s.groups.filter((g) => !(deleted.groups[g.id] >= (g.joinedAt ?? g.createdAt))));
     for (const row of s.kv.filter(sane)) {
       if (isDeviceLocalKey(row.key) || isGradeKey(row.key) || row.key.startsWith("deleted.")) continue;
@@ -509,7 +511,8 @@ export async function importSnapshot(raw: Snapshot) {
     const g = await vault.openJSON<{ grades: Grade[]; kv: KV[] }>(s.sealedGrades);
     if (!g) return; // made with another vault; this device keeps its own and re-reads Moodle
     await db.transaction("rw", [db.grades, db.kv], async () => {
-      for (const row of g.grades) if (!(await db.grades.get(row.id))) await db.grades.put({ ...row, isNew: false });
+      const have = await db.grades.bulkGet(g.grades.map((r) => r.id));
+      await db.grades.bulkPut(g.grades.filter((_, i) => !have[i]).map((r) => ({ ...r, isNew: false })));
       for (const row of g.kv) {
         const cur = await db.kv.get(row.key);
         if (!cur || cur.updatedAt < row.updatedAt) await db.kv.put(row);
