@@ -10,13 +10,6 @@ import { classifyRoles, roleFromAdminOptions } from "./roles";
 
 export interface CheckResult { id: string; fn: string; ok: boolean; listed?: boolean; detail: string; ms: number }
 
-/** Functions Havruta uses, and whether each is needed for a core feature. */
-export const USED_FUNCTIONS = [
-  "core_webservice_get_site_info", "core_enrol_get_users_courses", "core_course_get_contents", "mod_assign_get_assignments",
-  "core_calendar_get_action_events_by_timesort", "core_enrol_get_enrolled_users", "core_user_get_course_user_profiles",
-  "core_course_get_user_administration_options", "mod_assign_get_submission_status", "mod_assign_save_submission", "mod_assign_submit_for_grading",
-];
-
 async function timed<T>(fn: () => Promise<T>): Promise<{ value?: T; error?: string; ms: number }> {
   const t0 = performance.now();
   try { return { value: await fn(), ms: Math.round(performance.now() - t0) }; }

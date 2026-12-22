@@ -38,11 +38,9 @@
     "cancel": "Cancel",
     "back": "Back",
     "loading": "Loading…",
-    "error": "Error",
     "copy": "Copy",
     "copied": "Copied!",
     "delete": "Delete",
-    "sync": "Sync",
     "syncing": "Syncing…",
     "done": "Done",
     "unverified": "Address not verified — check it",
@@ -51,7 +49,8 @@
     "saved": "Saved",
     "showMore_one": "1 more",
     "showMore_other": "{{count}} more",
-    "more": "More"
+    "more": "More",
+    "slow": "This is taking longer than usual. Wait a moment or reload; your data is saved on this device."
   },
   "lock": {
     "createTitle": "Create your vault",
@@ -90,14 +89,11 @@
     "forgot": "Forgot your code?"
   },
   "dash": {
-    "title": "My courses",
     "noAccounts": "No institution connected yet.",
     "connect": "Connect an institution",
     "syncAll": "Sync all",
     "upcoming": "Upcoming deadlines",
     "noUpcoming": "Nothing due in the next 14 days.",
-    "due": "Due {{date}}",
-    "accounts": "Connected institutions",
     "lastSync": "Synced {{date}}",
     "noCourses": "No courses yet — press Sync.",
     "greeting": {
@@ -116,14 +112,6 @@
     "synced_other": "Synced. {{count}} courses up to date",
     "emptyTitle": "Let's connect your courses",
     "emptyHint": "Takes under a minute and needs no install: sign in to Moodle and copy one link. Connect your phone later from the computer with one QR scan.",
-    "stats": {
-      "courses": "Courses",
-      "week": "Due this week",
-      "groups": "Groups"
-    },
-    "weekSummary_one": "1 deadline this week. You've got this",
-    "weekSummary_other": "{{count}} deadlines this week. You've got this",
-    "weekClear": "Nothing due this week. A good time to get ahead",
     "connectShort": "Institution",
     "courseCount_one": "1 course",
     "courseCount_other": "{{count}} courses",
@@ -152,11 +140,9 @@
     "ssoBody": "Some sites let you copy a token from Moodle → Preferences → Security keys (\"Moodle mobile web service\"). At most universities that page is empty; then use \"Connect without an extension\" above.",
     "cors": "Your browser couldn't reach this Moodle (blocked by the site's CORS policy or network). Try pasting a token, or set a personal proxy in Settings.",
     "success": "Connected as {{name}}",
-    "auto": "Get token automatically",
     "autoHint": "Uses the Havruta browser extension: you log in to Moodle in a new tab (SSO works) and the token comes back here.",
     "autoWaiting": "Waiting for you to approve and log in to Moodle in the new tab…",
     "installExt": "Optional: the Havruta browser extension skips copying the link and connects in one click.",
-    "download": "Download extension",
     "extCancelled": "Cancelled.",
     "extUnverified": "Token received, but Moodle's signature didn't match this address exactly. Checking it with Moodle…",
     "extError": "The extension couldn't get a token ({{code}}).",
@@ -223,7 +209,6 @@
     "refresh": "Refresh from Moodle",
     "noMaterials": "No materials synced yet.",
     "noAssignments": "No assignments.",
-    "open": "Open",
     "verified": "Membership verified via Moodle",
     "members": "Course room",
     "nextDue": "Next deadline {{when}}",
@@ -234,9 +219,7 @@
     "more": "Tools"
   },
   "assign": {
-    "plan": "Help me plan (AI)",
     "submit": "Submit…",
-    "status": "Status: {{status}}",
     "noDue": "No due date",
     "guidedTitle": "Guided submission",
     "text": "Online text",
@@ -310,14 +293,11 @@
     "linkWarnOk": "Got it, upload"
   },
   "ai": {
-    "summarize": "Summarize course material",
     "stop": "Stop",
     "noKey": "Add an AI API key in Settings first.",
     "budget": "Monthly AI budget reached. Change it in Settings.",
     "refusal": "The model declined this request.",
-    "cost": "≈ ${{cost}} · {{input}} in / {{output}} out tokens",
-    "share": "Share to course feed",
-    "noMaterial": "Sync the course materials first."
+    "share": "Share to course feed"
   },
   "groups": {
     "title": "Study groups",
@@ -328,18 +308,13 @@
     "inviteNote": "Anyone with this link can read and write in the group. The key is in the part after #, which is never sent to any server.",
     "joinTitle": "Join study group",
     "join": "Join \"{{name}}\"",
-    "joined": "Joined!",
     "empty": "No groups yet.",
-    "open": "Open",
     "leave": "Leave group",
     "intro": "A private, encrypted group for a course: a shared feed, a live study room with voice, and an invite link for friends.",
-    "encrypted": "End-to-end encrypted",
     "inviteHow": "Friends scan the code or open the link and join right away.",
-    "share": "Send to friends",
     "copyLink": "Copy link",
     "shareText": "Join the study group \"{{name}}\" ({{course}}) on Havruta:",
     "leaveConfirm": "Leave this group on this device? You can come back with the invite link.",
-    "inviteFriends": "Invite friends",
     "locked": "Creating groups is suspended for this account.",
     "new": "New group",
     "encryptedPill": "End-to-end encrypted",
@@ -359,7 +334,6 @@
     "posts_one": "1 message",
     "posts_other": "{{count}} messages",
     "quiet": "Quiet so far",
-    "demoOffline": "Demo mode: this group exists only on this device. In demo mode Havruta connects to no one, so friends who join will not see you and you will not see them. To try a group with a friend, leave demo mode and both use a regular account.",
     "demoNoInvite": "You can't invite friends in demo mode, because nothing is sent. Leave demo mode to create a real group and share it.",
     "demoJoin": "You are in demo mode. You can join, but you won't be connected to the group's members. To really join, leave demo mode and open the link again.",
     "icons": {
@@ -376,7 +350,6 @@
   "settings": {
     "title": "Settings",
     "language": "Language",
-    "profile": "Profile",
     "displayName": "Display name in feeds",
     "ai": "AI (bring your own key)",
     "provider": "Provider",
@@ -390,7 +363,6 @@
     "lastSync": "Last sync: {{date}}",
     "syncVault": "Also back up my encrypted keys (zero-knowledge)",
     "restore": "Restore encrypted keys from OneDrive",
-    "network": "Network",
     "relays": "Nostr relays (one per line)",
     "proxy": "Personal Moodle proxy URL",
     "ads": "Ad manifest URL",
@@ -403,7 +375,6 @@
     "about": "About",
     "aboutBody": "Havruta runs entirely in your browser. No Havruta server stores your data.",
     "version": "Version",
-    "jump": "Jump to a section",
     "advancedHint": "optional",
     "sections": {
       "profile": "Profile",
@@ -476,9 +447,7 @@
     "verifiedBy": "Verified by teaching staff: {{names}}",
     "markVerified": "Mark as verified",
     "postAsStaff": "Post as teaching staff ({{name}})",
-    "staffAssignmentNote": "You're on the teaching staff of this course",
-    "recitation": "Prepare recitation (AI)",
-    "faq": "Build FAQ (AI)"
+    "staffAssignmentNote": "You're on the teaching staff of this course"
   },
   "cloud": {
     "title": "Cloud backup & sync",
@@ -503,9 +472,6 @@
     "restored": "Keys restored. Lock and unlock with the PIN you used on your other device.",
     "nothingToRestore": "No Havruta backup found in {{name}}.",
     "autoSync": "Sync automatically every 10 minutes",
-    "cancelled": "Cancelled.",
-    "popupBlocked": "The browser blocked the sign-in window. Allow pop-ups for this site and try again.",
-    "folderPermission": "Havruta needs permission for the folder again. Click Sync now and allow it.",
     "advanced": "Advanced: use my own app ID",
     "clientId": "App / client ID",
     "clientIdHint": "Only for site owners. Register a web app and allow this address:",
@@ -541,7 +507,6 @@
     "title": "Live study room",
     "join": "Join the room",
     "leave": "Leave the room",
-    "emptyNow": "Nobody's in the room right now. Go in, and whoever joins next connects to you directly.",
     "presentNow_one": "In the room now: {{names}}",
     "presentNow_other": "{{count}} in the room now: {{names}}",
     "joinVoice": "Join voice",
@@ -585,7 +550,6 @@
     "deafenHint": "Hear no one. Others do not know you muted them",
     "notListening": "You are not hearing the room. Press “Listen to the room” to hear it.",
     "muteAll": "Mute everyone",
-    "muteAllHint": "Asks every participant to mute their microphone. Anyone can unmute.",
     "mutedEveryone": "You asked everyone to mute their microphone",
     "mutedByOther": "{{name}} muted everyone. You can unmute with the microphone button.",
     "mutePeer": "Mute {{name}} for me",
@@ -610,7 +574,6 @@
     "turnGuide": "No TURN server? Open a free personal account with a TURN provider (e.g. Metered or Cloudflare Calls) and copy the address (turns:…:443 works best on university networks), user and password here. They are kept only in your encrypted vault.",
     "screenTaken": "{{name}} started presenting, so your screen share stopped. One presenter at a time.",
     "float": "Float cameras",
-    "floatHint": "A small window with the cameras that stays open on other screens",
     "dock": {
       "label": "Study room, floating window",
       "size": "Change size",
@@ -706,7 +669,6 @@
     "privacy": "The report has no IP addresses, keys or content."
   },
   "welcome": {
-    "title": "Havruta: your whole course in one place, and you learn together",
     "subtitle": "Courses, deadlines and recordings from Moodle, a timetable builder, calendar and grades, exam prep and live study rooms with friends. Free, with no server, and your data stays with you.",
     "cta": "Get started free",
     "back": "Back to Havruta",
@@ -1063,7 +1025,6 @@
     "unlockFirst": "Almost there: sign in to Havruta (or create a sign-in code if it is your first time on this phone), then type the pairing code from the computer.",
     "receiveTitle": "Connect from your computer",
     "receiveSub": "Type the 6 digits shown on the computer next to the QR code.",
-    "connect": "Connect",
     "connecting": "Connecting…",
     "badCode": "That code is wrong. Check the 6 digits on the computer and try again.",
     "tooMany": "Too many tries. Show a new code on the computer and scan again.",
@@ -1798,7 +1759,6 @@
     "redo": "Redo",
     "clear": "Clear board",
     "clearConfirm": "Clear the board for everyone in the room?",
-    "count": "{{n}} items",
     "note": "Every change reaches everyone in the room right away. The board is kept on the devices of the people who were in it, not on any server.",
     "tool": {
       "select": "Select and move",
@@ -1834,7 +1794,6 @@
     "editedBy": "edited by {{name}}",
     "someone": "Participant",
     "me": "Me",
-    "export": "Export",
     "pdf": "PDF (print)",
     "popupBlocked": "The browser blocked a new window. Allow pop-ups for this site and try again.",
     "full": "Full screen",
@@ -1970,7 +1929,6 @@
   },
   "share": {
     "whatsappCourse": "Share on WhatsApp",
-    "whatsappGroup": "Send on WhatsApp",
     "courseText": "Found Havruta: a Q&A feed for {{course}}, past exams and deadline reminders. Free, no server: {{url}}",
     "groupWarn": "The link carries the group key. Anyone who gets this message (forwarded too) can read the group. Send it?",
     "firstPost": "Write the first post",
@@ -2758,7 +2716,6 @@
   "feedback": {
     "open": "Feedback, an idea or a problem",
     "hide": "Hide this button (the links stay in Settings)",
-    "title": "Got feedback, an idea, or hit a snag?",
     "body": "Quickest: a message on Instagram. If something broke, include the technical details: they contain no passwords, codes or grades.",
     "hidden": "Help button hidden. You can bring it back in Settings.",
     "undo": "Undo",

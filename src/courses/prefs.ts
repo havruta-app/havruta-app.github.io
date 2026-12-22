@@ -21,7 +21,6 @@ export function courseName(c: Pick<Course, "id" | "fullname"> | undefined | null
   return prefs[c.id]?.alias?.trim() || c.fullname;
 }
 export const isHidden = (id: string, prefs: CoursePrefs = cache) => !!prefs[id]?.hidden || !!prefs[id]?.removed;
-export const isRemoved = (id: string, prefs: CoursePrefs = cache) => !!prefs[id]?.removed;
 export const visibleCourses = <T extends Pick<Course, "id">>(list: T[], prefs: CoursePrefs = cache) => list.filter((c) => !isHidden(c.id, prefs));
 
 async function update(id: string, change: (p: CoursePref) => CoursePref) {

@@ -29,11 +29,21 @@
         var d = t === "dark" || (t !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
         if (d) document.documentElement.classList.add("dark");
         if (localStorage.getItem("havruta.density") === "compact") document.documentElement.classList.add("compact");
+        /* Start downloading the first screen's texts now, in the right language (see src/i18n/index.ts). */
+        var l = localStorage.getItem("havruta.lang"), m = "%I18N_CORE%";
+        l = l === "he" || l === "en" ? l : navigator.language.indexOf("he") === 0 ? "he" : "en";
+        if (l === "en") { document.documentElement.lang = "en"; document.documentElement.dir = "ltr"; }
+        if (m[l]) { var k = document.createElement("link"); k.rel = "modulepreload"; k.href = m[l]; document.head.appendChild(k); }
       } catch (e) {}
+      setTimeout(function () { var p = document.getElementById("boot-slow"); if (p) p.hidden = false; }, 12000);
     </script>
   </head>
   <body class="bg-slate-50 text-slate-900">
-    <div id="root"></div>
+    <div id="root">
+      <!-- Shown until the app draws itself, so the page is never blank. -->
+      <div aria-hidden="true" class="flex min-h-dvh items-center justify-center"><img src="./favicon.svg" alt="" width="64" height="64" class="animate-pulse" /></div>
+      <p id="boot-slow" hidden class="px-4 text-center text-sm">הטעינה לוקחת יותר מהרגיל · Taking longer than usual<br /><a href="./" class="underline">טעינה מחדש · Reload</a></p>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

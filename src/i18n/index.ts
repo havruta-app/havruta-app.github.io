@@ -1,5 +1,6 @@
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
+import { useSyncExternalStore } from "react";
 
 export const LANGUAGES = [
   { code: "he", label: "עברית", dir: "rtl" },
@@ -7,10 +8,12 @@ export const LANGUAGES = [
 ] as const;
 type Lang = (typeof LANGUAGES)[number]["code"];
 
-// Each language is its own file, downloaded only when used: the first screen carries one, not both.
-const LOADERS: Record<Lang, () => Promise<{ default: Record<string, unknown> }>> = {
-  he: () => import("./he.json"),
-  en: () => import("./en.json"),
+// Each language is two files, downloaded only when used: `core` for the first screen, `rest` right after it
+// (cut by the build, see tools/i18n-split.mjs).
+type Dict = Promise<{ default: Record<string, unknown> }>;
+const LOADERS: Record<Lang, { core: () => Dict; rest: () => Dict }> = {
+  he: { core: () => import("./he.json?core"), rest: () => import("./he.json?rest") },
+  en: { core: () => import("./en.json?core"), rest: () => import("./en.json?rest") },
 };
 const isLang = (l: string): l is Lang => l in LOADERS;
 
@@ -23,9 +26,27 @@ function applyDir(lng: string) {
   document.documentElement.dir = dir;
 }
 
-async function ensureLoaded(lng: Lang) {
-  if (i18n.hasResourceBundle(lng, "translation")) return;
-  i18n.addResourceBundle(lng, "translation", (await LOADERS[lng]()).default, true, true);
+const add = (lng: Lang, d: { default: Record<string, unknown> }) => i18n.addResourceBundle(lng, "translation", d.default, true, true);
+const full = new Set<Lang>();
+const waiting = new Map<Lang, Promise<void>>();
+const listeners = new Set<() => void>();
+
+/** Both parts of a language. A failed download is not remembered, so the next call tries again. */
+function ensureLoaded(lng: Lang): Promise<void> {
+  if (full.has(lng)) return Promise.resolve();
+  let p = waiting.get(lng);
+  if (!p) {
+    p = Promise.all([LOADERS[lng].core(), LOADERS[lng].rest()])
+      .then(([a, b]) => { add(lng, a); add(lng, b); full.add(lng); listeners.forEach((f) => f()); })
+      .finally(() => waiting.delete(lng));
+    waiting.set(lng, p);
+  }
+  return p;
+}
+
+/** True once every text of the current language is here. Screens other than the first one wait for it. */
+export function useAllTexts(): boolean {
+  return useSyncExternalStore((f) => { listeners.add(f); return () => listeners.delete(f); }, () => full.has(i18n.language as Lang));
 }
 
 /** Load every language's strings, for text written in both languages at once (e.g. a bilingual announcement). */
@@ -38,8 +59,18 @@ export async function setLanguage(lng: string) {
   await i18n.changeLanguage(lng);
 }
 
-/** Resolves once the starting language is ready; render after this. */
-export const i18nReady = (async () => {
+let failures = 0;
+/** While a texts file is being tried again: main.tsx then leaves the page alone instead of reloading it (someone may be typing). */
+export const retryingTexts = () => failures < 4 && !full.has(initial);
+/** On a lost connection, keep trying quietly. */
+async function untilLoaded<T>(load: () => Promise<T>): Promise<T> {
+  for (let wait = 1500; ; wait = Math.min(wait * 2, 15_000)) {
+    try { return await load(); } catch { failures++; await new Promise((r) => setTimeout(r, wait)); }
+  }
+}
+
+/** Resolves once the first screen's texts are ready; render after this. */
+export const i18nCore = (async () => {
   await i18n.use(initReactI18next).init({
     resources: {},
     partialBundledLanguages: true,
@@ -47,10 +78,13 @@ export const i18nReady = (async () => {
     fallbackLng: false,
     interpolation: { escapeValue: false },
   });
-  await ensureLoaded(initial);
+  add(initial, await untilLoaded(LOADERS[initial].core));
   await i18n.changeLanguage(initial);
   applyDir(initial);
   i18n.on("languageChanged", (lng) => { localStorage.setItem("havruta.lang", lng); applyDir(lng); });
 })();
+
+/** Resolves once all the starting language's texts are ready. */
+export const i18nReady = i18nCore.then(() => untilLoaded(() => ensureLoaded(initial)));
 
 export default i18n;

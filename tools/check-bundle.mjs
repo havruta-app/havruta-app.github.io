@@ -32,6 +32,9 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const m = measure(resolve("dist"));
   const kb = (n) => `${(n / 1024).toFixed(1)} KB`;
   console.log(`initial JS ${kb(m.jsRaw)} (${kb(m.jsGzip)} gzip) · initial CSS ${kb(m.cssRaw)} (${kb(m.cssGzip)} gzip) · all JS ${kb(m.total)} · largest ${m.largest.f} ${kb(m.largest.size)}`);
+  // The first screen's texts (one language) come through a preload in the inline script, not a tag.
+  const texts = /"(?:he|en)":"\.\/(assets\/[^"]+)"/g, html = readFileSync(join(resolve("dist"), "index.html"), "utf8");
+  for (const [, f] of html.matchAll(texts)) { const b = readFileSync(join(resolve("dist"), f)); console.log(`  + texts ${f.split("/")[1]} ${kb(b.length)} (${kb(gzipSync(b).length)} gzip), one of these`); }
   const over = overBudget(m);
   if (over.length) { console.error(`over budget: ${over.map((k) => `${k} ${m[k]} > ${BUDGET[k]}`).join(", ")}`); process.exitCode = 1; }
 }

@@ -4,6 +4,7 @@ import { COLORS_KEY, useCoursePrefs } from "./courses/prefs";
 import { db, getKV } from "./db/db";
 import { useTranslation } from "react-i18next";
 import { BottomNav, FocusPill, LangSelect, Sidebar, type NavItem } from "./components/AppNav";
+import { useAllTexts } from "./i18n";
 import { setFocusWords } from "./planner/focusRun";
 import { vault } from "./crypto/vault";
 import { go, useOnline, useRoute, useUnlocked } from "./components/hooks";
@@ -75,6 +76,7 @@ capturePairLink();
 export default function App() {
   const { t, i18n } = useTranslation();
   const unlocked = useUnlocked();
+  const texts = useAllTexts(); // everything past the landing page and lock screen needs all the texts
   const online = useOnline();
   const queued = useLiveQuery(() => db.outbox.count(), []) ?? 0;
   // Every screen gives a course the same color.
@@ -150,14 +152,14 @@ export default function App() {
   // Deadline reminders run while the app is open and unlocked.
   useEffect(() => { setFocusWords((k, o) => i18n.t(k, o ?? {}) as string); }, [i18n]);
   useEffect(() => {
-    if (!unlocked) return;
+    if (!unlocked || !texts) return;
     let stop: (() => void) | undefined, gone = false;
     void import("./reminders").then(({ startReminders }) => {
       if (!gone) stop = startReminders((k, o) => i18n.t(k, o ?? {}) as string, () => i18n.language);
     });
     void import("./pwa/badge").then((m) => m.startBadge());
     return () => { gone = true; stop?.(); };
-  }, [unlocked, i18n]);
+  }, [unlocked, texts, i18n]);
 
   // The "Admin" menu item shows only on a device whose vault holds the owner's key (saved with
   // "remember on this device" in the panel), checked against ADMIN_PUBKEY. Nostr loads only then.
@@ -212,6 +214,9 @@ export default function App() {
     const id = setTimeout(() => setTour(true), 700);
     return () => clearTimeout(id);
   }, [home]);
+
+  const firstScreen = !unlocked && (route[0] === "about" || (!isDemo() && route[0] !== "s" && route[0] !== "admin"));
+  if (!texts && !firstScreen) return <WaitForTexts />;
 
   let page;
   // The admin key setup needs no vault and no Moodle: it only makes a key pair in this browser.
@@ -317,6 +322,20 @@ export default function App() {
       {shell && <Suspense fallback={null}><FeedbackBubble /></Suspense>}
       {tour && unlocked && <Suspense fallback={null}><Tour onClose={() => setTour(false)} /></Suspense>}
       {liveRoom && unlocked && <Suspense fallback={null}><RoomDock /></Suspense>}
+    </div>
+  );
+}
+
+/** The rest of the texts is still on its way: a skeleton, and after a while a way out. */
+function WaitForTexts() {
+  const { t } = useTranslation();
+  const [slow, setSlow] = useState(false);
+  useEffect(() => { const id = setTimeout(() => setSlow(true), 8000); return () => clearTimeout(id); }, []);
+  return (
+    <div className="mx-auto max-w-6xl space-y-4 px-4 pt-20 md:px-8">
+      <p role="status" className={slow ? "text-sm text-slate-600" : "sr-only"}>{t(slow ? "common.slow" : "common.loading")}</p>
+      {slow && <button type="button" onClick={() => location.reload()} className="min-h-11 rounded-lg bg-brand-700 px-4 text-sm font-medium text-white">{t("crash.reload")}</button>}
+      <PageSkeleton />
     </div>
   );
 }

@@ -8,7 +8,7 @@
  *  - a clear removes everything created before it.
  * Who made an element (`by`) never changes after it is created; `ed` is the last person who changed it.
  */
-import { BOARD_H, BOARD_W, type Stroke } from "./board";
+import type { Stroke } from "./board";
 
 export type Kind = "stroke" | "rect" | "ellipse" | "diamond" | "line" | "arrow" | "frame" | "text" | "sticky" | "image";
 export const KINDS: Kind[] = ["stroke", "rect", "ellipse", "diamond", "line", "arrow", "frame", "text", "sticky", "image"];
@@ -161,7 +161,6 @@ export function fromStroke(s: Stroke): El {
     by: { id: "", name: "", color: "#64748b" }, at: s.ts, up: s.ts,
   };
 }
-export const LEGACY_AREA: Box = { x0: 0, y0: 0, x1: BOARD_W, y1: BOARD_H };
 
 export const sorted = (cv: Canvas) => Object.values(cv.els).sort((a, b) => a.z - b.z || (a.id < b.id ? -1 : 1));
 export const topZ = (cv: Canvas) => Object.values(cv.els).reduce((m, e) => Math.max(m, e.z), 0);

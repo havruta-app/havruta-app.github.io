@@ -10,6 +10,8 @@ import { VitePWA } from "vite-plugin-pwa";
 import { createHash } from "node:crypto";
 import type { Plugin, PluginOption } from "vite";
 import { visualizer } from "rollup-plugin-visualizer";
+import { readFileSync } from "node:fs";
+import { splitDict } from "./tools/i18n-split.mjs";
 
 /**
  * Content-Security-Policy for the built site (GitHub Pages cannot send headers, so it is a <meta> tag).
@@ -43,13 +45,40 @@ function csp(): Plugin {
   };
 }
 
-export default defineConfig({
+/**
+ * `he.json?core` / `he.json?rest`: the first screen's texts and all the others, as separate files (tools/i18n-split.mjs).
+ * The page's inline script starts downloading the right language at once, instead of after the app has run.
+ */
+function i18nSplit(): Plugin {
+  return {
+    name: "havruta-i18n-split",
+    enforce: "pre",
+    load(id) {
+      const m = /^(.*\/i18n\/\w+\.json)\?(core|rest)$/.exec(id);
+      if (!m) return;
+      this.addWatchFile(m[1]);
+      const part = splitDict(JSON.parse(readFileSync(m[1], "utf8")))[m[2] as "core" | "rest"];
+      return { code: `export default ${JSON.stringify(part)}`, moduleType: "js" };
+    },
+    transformIndexHtml(html, ctx) {
+      const files: Record<string, string> = {};
+      for (const c of Object.values(ctx.bundle ?? {})) if (c.type === "chunk") {
+        const m = /\/i18n\/(\w+)\.json\?core$/.exec(c.facadeModuleId ?? "");
+        if (m) files[m[1]] = `./${c.fileName}`;
+      }
+      return html.replace('"%I18N_CORE%"', JSON.stringify(files));
+    },
+  };
+}
+
+export default defineConfig(({ command }) => ({
   base: "./",
   define: { __APP_VERSION__: JSON.stringify(APP_VERSION) },
   // npm run dev:phone opens the dev server through a temporary https://*.trycloudflare.com address.
   server: { allowedHosts: [".trycloudflare.com"] },
   plugins: [
     react(),
+    i18nSplit(), // before csp(), which hashes the inline script this one fills in
     csp(),
     // npm run analyze: a map of what is in the bundle (stats.html, not committed).
     ...(process.env.ANALYZE === "1" ? [visualizer(process.env.ANALYZE_JSON ? { filename: process.env.ANALYZE_JSON, template: "raw-data" } : { filename: "stats.html", gzipSize: true, template: "treemap" }) as PluginOption] : []),
@@ -99,5 +128,18 @@ export default defineConfig({
       },
     }),
   ],
+  // The same Dexie, built for today's browsers and already minified: half the size of the default build.
+  resolve: { alias: command === "build" ? [{ find: /^dexie$/, replacement: "dexie/dist/modern/dexie.min.mjs" }] : [] },
+  build: {
+    rolldownOptions: {
+      output: {
+        // React, Dexie and i18next change rarely: in a file of their own, an update of the app does not download them again.
+        codeSplitting: { groups: [{ name: "vendor", test: /node_modules[\\/](react|react-dom|scheduler|dexie|dexie-react-hooks|i18next|react-i18next)[\\/]/ },
+          // Small pieces both the first screen and the pages use: one file instead of ten requests.
+          { name: "base", test: /vite[\\/]preload-helper|src[\\/](i18n[\\/]index|demo[\\/]mode|db[\\/]db|grades[\\/]mergeDegree|crypto[\\/]vault|lib[\\/]safe|components[\\/]ui[\\/](palette|AppIcons)|components[\\/]fx|mail[\\/]match|usageLazy|planner[\\/]focusRun)\.tsx?$/ },
+        ] },
+      },
+    },
+  },
   test: { environment: "node", exclude: ["e2e/**", "node_modules/**", "dist/**"] },
-} as any);
+}) as any);

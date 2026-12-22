@@ -2,7 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "./index.css";
 import i18n from "i18next";
-import { i18nReady, setLanguage } from "./i18n";
+import { i18nCore, i18nReady, retryingTexts, setLanguage } from "./i18n";
 import { vault } from "./crypto/vault";
 import { linkTabs } from "./sync/tabs";
 import App from "./App";
@@ -18,7 +18,10 @@ import { applyDemoParam, isDemo } from "./demo/mode";
 // Reload once to pick up the new version instead of showing a misleading error.
 window.addEventListener("vite:preloadError", (e) => {
   // Offline, a reload would land on the browser's "no internet" page: keep the app and let the error card show.
-  if (!navigator.onLine) return;
+  if (!navigator.onLine || retryingTexts()) return;
+  // Never throw away what someone is typing.
+  const at = document.activeElement;
+  if ((at instanceof HTMLInputElement || at instanceof HTMLTextAreaElement) && at.value) return;
   const last = +(sessionStorage.getItem("havruta.reloadedForUpdate") ?? 0);
   if (Date.now() - last < 60_000) return; // reloaded a moment ago: let the error show instead of looping
   sessionStorage.setItem("havruta.reloadedForUpdate", String(Date.now()));
@@ -47,7 +50,7 @@ if (isMsalReturn()) {
   void import("./cloud").then((m) => m.startAutoSync());
   // Demo mode opens its own vault and sample data before the first screen.
   const demoReady = isDemo() ? i18nReady.then(() => import("./demo/seed")).then((m) => m.startDemo(localStorage.getItem("havruta.lang") ?? "he")).catch((e) => console.error("demo", e)) : Promise.resolve();
-  void Promise.all([i18nReady, demoReady]).then(() => createRoot(document.getElementById("root")!).render(
+  void Promise.all([i18nCore, demoReady]).then(() => createRoot(document.getElementById("root")!).render(
     <StrictMode>
       <App />
     </StrictMode>,

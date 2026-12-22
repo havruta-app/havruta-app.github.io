@@ -8,7 +8,7 @@
  * open, and anyone can run a modified copy. Personal data is never locked: under app_lock the user can
  * still export grades, drafts and backups.
  */
-import { finalizeEvent, getPublicKey, verifyEvent, type Event } from "nostr-tools";
+import { finalizeEvent, verifyEvent, type Event } from "nostr-tools";
 import { getKV, setKV } from "../db/db";
 import { ADMIN_PUBKEY } from "../config/owner";
 
@@ -105,4 +105,3 @@ export async function loadModeration(opts: { relays?: string[]; fetchImpl?: type
   adopt(pickNewest(candidates));
 }
 
-export const pubkeyOf = (sk: Uint8Array) => getPublicKey(sk);

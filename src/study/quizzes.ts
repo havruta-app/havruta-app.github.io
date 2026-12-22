@@ -20,7 +20,6 @@ export async function saveQuiz(courseId: string, q: Omit<SavedQuiz, "id" | "at">
 export async function deleteQuiz(courseId: string, id: string) {
   await setKV(key(courseId), (await listQuizzes(courseId)).filter((x) => x.id !== id));
 }
-export const savedQuizzesKey = key;
 
 /** Problems that stop a hand-written question from being saved; empty when it is fine. */
 export function quizProblems(qs: QuizQ[]): number[] {

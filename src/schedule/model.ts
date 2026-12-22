@@ -35,7 +35,6 @@ export interface Option {
   examGapMin?: number | null;
 }
 
-export const DAY_NAMES_HE = ["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"];
 
 /** "11:30 - 13:30" → [690, 810] */
 export function parseRange(s: string): [number, number] | null {
