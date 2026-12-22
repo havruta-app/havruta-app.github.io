@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { useOverrides } from "../components/Reminders";
 import { useLiveQuery } from "dexie-react-hooks";
 import { classInWeek, db, type ClassSlot, type Course } from "../db/db";
+import { termAt, termDates } from "../schedule/semesterDates";
 import { dueBetween, type DueItem } from "../reminders";
 import { calStyle, calendarLook, type CalLook } from "../calendar/look";
 import { toneVars } from "../components/ui/palette";
@@ -112,7 +113,7 @@ export function CalendarPage() {
   const timeOf = (sec: number) => new Date(sec * 1000).toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" });
   const weekLabel = `${anchor.toLocaleDateString(lang, { day: "numeric", month: "short" })} – ${addDays(anchor, 6).toLocaleDateString(lang, { day: "numeric", month: "short", year: "numeric" })}`;
 
-  const newDraft = (d = day, start = "10:00"): Draft => ({ title: "", day: d, days: [d], start, end: fromMin(Math.min(toMin(start) + 120, 23 * 60 + 59)), kind: "lecture", location: "" });
+  const newDraft = (d = day, start = "10:00"): Draft => ({ title: "", day: d, days: [d], start, end: fromMin(Math.min(toMin(start) + 120, 23 * 60 + 59)), kind: "lecture", location: "", until: termDates(termAt()).endIso });
 
   async function importFile(f: File) {
     const slots = parseIcs(await f.text(), courses);
@@ -355,14 +356,14 @@ function ClassDialog({ draft, courses, onClose }: { draft: Draft; courses: Cours
   const { t, i18n } = useTranslation();
   const [d, setD] = useState<Draft>(draft);
   const editing = !!draft.id;
-  const valid = d.title.trim() && toMin(d.end) > toMin(d.start) && d.days.length > 0;
+  const valid = (!d.from || !d.until || d.from <= d.until) && d.title.trim() && toMin(d.end) > toMin(d.start) && d.days.length > 0;
   const set = (p: Partial<Draft>) => setD((x) => ({ ...x, ...p }));
   const anchor = useMemo(() => weekStart(new Date()), []);
   const dayLabel = (n: number) => addDays(anchor, n).toLocaleDateString(i18n.language, { weekday: "short" });
 
   async function save() {
     const at = Date.now();
-    const base = { courseId: d.courseId || undefined, title: d.title.trim(), start: d.start, end: d.end, kind: d.kind, location: d.location?.trim() || undefined, updatedAt: at };
+    const base = { courseId: d.courseId || undefined, title: d.title.trim(), start: d.start, end: d.end, kind: d.kind, location: d.location?.trim() || undefined, who: d.who, from: d.from || undefined, until: d.until || undefined, updatedAt: at };
     if (editing) await db.classes.put({ ...base, id: d.id!, day: d.days[0], source: "manual" });
     else await db.classes.bulkPut(d.days.map((day) => ({ ...base, day, id: `cls:${crypto.randomUUID()}`, source: "manual" as const })));
     onClose();
@@ -414,6 +415,11 @@ function ClassDialog({ draft, courses, onClose }: { draft: Draft; courses: Cours
             <Field label={t("cal.end")}><Input type="time" required value={d.end} onChange={(e) => set({ end: e.target.value })} /></Field>
           </div>
           {toMin(d.end) <= toMin(d.start) && <p className="text-sm text-red-600">{t("cal.endAfterStart")}</p>}
+          <div className="grid grid-cols-2 gap-3">
+            <Field label={t("cal.from")}><Input type="date" value={d.from ?? ""} onChange={(e) => set({ from: e.target.value })} className="min-w-0" /></Field>
+            <Field label={t("cal.until")}><Input type="date" value={d.until ?? ""} onChange={(e) => set({ until: e.target.value })} className="min-w-0" /></Field>
+          </div>
+          {!!d.from && !!d.until && d.from > d.until && <p className="text-sm text-red-600">{t("schedule.imp.badDates")}</p>}
           <Field label={t("cal.location")}><Input value={d.location ?? ""} onChange={(e) => set({ location: e.target.value })} placeholder={t("cal.locationPh")} /></Field>
           <div className="flex gap-2 pt-2">
             <Button type="submit" disabled={!valid} className="flex-1">{t("common.save")}</Button>

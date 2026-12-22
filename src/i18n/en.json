@@ -1147,7 +1147,9 @@
     "prevMonth": "Previous month",
     "nextMonth": "Next month",
     "thisMonth": "This month",
-    "busyDay": "A busy stretch of deadlines"
+    "busyDay": "A busy stretch of deadlines",
+    "from": "From (optional)",
+    "until": "Until"
   },
   "chat": {
     "title": "AI assistant",
@@ -3732,7 +3734,16 @@
     "solving": "Searching timetables…",
     "examClashBanner": "Two exams on the same day",
     "skipped": "Without electives: {{names}}",
-    "gaveUp": "Too many clashing combinations: the search stopped before finding a timetable. Try locking a group or marking a course as an elective."
+    "gaveUp": "Too many clashing combinations: the search stopped before finding a timetable. Try locking a group or marking a course as an elective.",
+    "bounds": {
+      "user": "dates you set",
+      "catalog": "from the course catalog",
+      "exams": "until Moed A exams begin",
+      "default": "the usual academic calendar",
+      "change": "Change",
+      "reset": "Back to automatic dates",
+      "moved": "The dates were updated in the calendar too"
+    }
   },
   "usage": {
     "title": "Anonymous statistics",

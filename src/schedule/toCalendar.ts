@@ -7,10 +7,12 @@
  */
 import type { ClassSlot, PlannerItem } from "../db/db";
 import { examItems, hhmm, lessonsOf, type PlanCourse } from "./model";
+import { courseBounds, type BoundSource } from "./semesterDates";
 
 export interface ImportOptions {
   startIso: string; // first day of teaching, yyyy-mm-dd
   endIso: string;   // last day, yyyy-mm-dd
+  by?: BoundSource; // where the dates came from; "user" also overrides a course's own dates
   classes: boolean;
   exams: boolean;
   examLabel: (which: "A" | "B") => string;
@@ -26,11 +28,12 @@ const kindOf = (type: string): ClassSlot["kind"] =>
 /** What a timetable puts in the calendar. */
 export function timetableItems(courses: PlanCourse[], picks: Record<string, string>, o: ImportOptions): ImportSet {
   const now = o.now ?? Date.now();
+  const dates = new Map(courses.map((c) => [c.code, courseBounds(c, o)]));
   const classes: ClassSlot[] = o.classes ? lessonsOf(courses, picks).map((l) => ({
     id: `tt:${safe(l.code)}:${safe(l.group ?? "")}:${safe(l.type)}:${l.day}:${l.start}`,
     title: `${l.name} · ${l.type}`, courseId: o.courseIdOf?.(l.code), day: l.day, start: hhmm(l.start), end: hhmm(l.end),
     kind: kindOf(l.type), location: l.where || undefined, who: l.who || undefined,
-    from: o.startIso, until: o.endIso, source: "timetable", updatedAt: now,
+    from: dates.get(l.code)!.startIso, until: dates.get(l.code)!.endIso, bound: o.by ?? "default", source: "timetable", updatedAt: now,
   })) : [];
   const exams: PlannerItem[] = o.exams ? examItems(courses, o.examLabel).map((x) => ({
     id: `tt-${x.id}`, title: x.title, courseId: o.courseIdOf?.(x.code), kind: "exam", source: "timetable",
@@ -66,13 +69,4 @@ export function planRemove(existing: { classes: ClassSlot[]; exams: PlannerItem[
 export function summarize(set: ImportSet, o: Pick<ImportOptions, "startIso" | "endIso">): { classes: number; exams: number; weeks: number } {
   const [a, b] = [o.startIso, o.endIso].map((s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d).getTime(); });
   return { classes: set.classes.length, exams: set.exams.length, weeks: Math.max(1, Math.round((b - a) / (7 * 86400000))) };
-}
-
-/** A sensible semester when the catalog gives no dates: Israeli winter (late Oct – late Jan), spring (mid Mar – late Jun) or summer. */
-export function guessSemester(today = new Date()): { startIso: string; endIso: string } {
-  const y = today.getFullYear(), m = today.getMonth();
-  const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-  if (m >= 8 || m === 0) { const sy = m === 0 ? y - 1 : y; return { startIso: iso(new Date(sy, 9, 25)), endIso: iso(new Date(sy + 1, 0, 25)) }; }
-  if (m <= 6) return { startIso: iso(new Date(y, 2, 15)), endIso: iso(new Date(y, 5, 28)) };
-  return { startIso: iso(new Date(y, 6, 20)), endIso: iso(new Date(y, 8, 10)) };
 }

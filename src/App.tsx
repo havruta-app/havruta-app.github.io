@@ -132,6 +132,9 @@ export default function App() {
     return () => clearTimeout(id);
   }, [unlocked]);
 
+  // Timetable classes from older versions could run past the semester.
+  useEffect(() => { if (unlocked) void import("./schedule/cleanup").then((m) => m.trimTimetable()).catch(() => {}); }, [unlocked]);
+
   // Ctrl/Cmd+K opens quick search anywhere once the vault is open.
   const [palette, setPalette] = useState(false);
   useEffect(() => {

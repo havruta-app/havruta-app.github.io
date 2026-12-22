@@ -43,10 +43,10 @@ describe("timetable", () => {
 import { timetableIcs } from "../src/schedule/model";
 describe("timetable calendar", () => {
   it("starts each lesson on its first weekday and repeats until the end", () => {
-    const ics = timetableIcs([algo], { A: "12" }, "2026-10-28", "2027-03-23"); // Oct 28 2026 is a Wednesday
-    expect(ics).toContain("DTSTART:20261102T103000"); // Monday lecture
-    expect(ics).toContain("DTSTART:20261103T163000"); // Tuesday tutorial
-    expect(ics).toContain("RRULE:FREQ=WEEKLY;UNTIL=20270323T235959");
+    const ics = timetableIcs([algo], { A: "12" }, { startIso: "2026-10-28", endIso: "2027-01-28" }); // Oct 28 2026 is a Wednesday
+    expect(ics).toContain("DTSTART;TZID=Asia/Jerusalem:20261102T103000"); // Monday lecture
+    expect(ics).toContain("DTSTART;TZID=Asia/Jerusalem:20261103T163000"); // Tuesday tutorial
+    expect(ics).toContain("RRULE:FREQ=WEEKLY;UNTIL=20270128T235959Z");
   });
 });
 

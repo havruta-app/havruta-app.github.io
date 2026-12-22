@@ -209,14 +209,17 @@ export interface ClassSlot {
   /** Teaching weeks, yyyy-mm-dd (timetable imports): not shown outside them. */
   from?: string;
   until?: string;
+  /** Where a timetable class's dates came from (schedule/semesterDates.ts). */
+  bound?: "user" | "catalog" | "exams" | "default";
   who?: string;
   updatedAt: number;
   deleted?: boolean; // kept as a marker so a cloud backup does not bring it back
 }
 
-/** Whether a weekly class takes place in the week of `day` (always, unless it has teaching dates). */
-export function classInWeek(c: Pick<ClassSlot, "from" | "until">, day: Date): boolean {
+/** Whether a weekly class takes place on `day` (always, unless it has teaching dates). A timetable class with no last day never runs past 16 weeks. */
+export function classInWeek(c: Pick<ClassSlot, "from" | "until"> & { source?: string; updatedAt?: number }, day: Date): boolean {
   const iso = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
+  if (c.source === "timetable" && !c.until && +day - (c.from ? +new Date(c.from) : c.updatedAt ?? 0) > 112 * 864e5) return false;
   return (!c.from || iso >= c.from) && (!c.until || iso <= c.until);
 }
 

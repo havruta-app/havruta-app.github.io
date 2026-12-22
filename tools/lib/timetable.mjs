@@ -57,6 +57,6 @@ export function writeSource(dir, site, semesters) {
   rmSync(tmp, { recursive: true, force: true }); mkdirSync(tmp, { recursive: true });
   for (const s of semesters) writeFileSync(`${tmp}/${s.id}.json`, JSON.stringify({ courses: s.courses }));
   writeFileSync(`${tmp}/index.json`, JSON.stringify({ updated: new Date().toISOString().slice(0, 10), source: site,
-    semesters: semesters.map((s) => ({ id: s.id, label: s.label, count: s.courses.length })) }, null, 1));
+    semesters: semesters.map((s) => ({ id: s.id, label: s.label, count: s.courses.length, ...(s.start ? { start: s.start } : {}), ...(s.end ? { end: s.end } : {}) })) }, null, 1));
   rmSync(dir, { recursive: true, force: true }); renameSync(tmp, dir);
 }

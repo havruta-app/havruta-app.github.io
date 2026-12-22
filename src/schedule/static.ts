@@ -39,7 +39,7 @@ export function parseShareSem(s: string): { src: StaticSource; sem: string } | n
   return isStaticSource(src) ? { src, sem: m[2] } : null;
 }
 
-export interface StaticSemester { id: string; label: string; count?: number }
+export interface StaticSemester { id: string; label: string; count?: number; /** Teaching dates, where the institution publishes them. */ start?: string; end?: string }
 const DAY_MS = 86400000;
 
 async function cached<T>(key: string, url: string | string[], map: (j: unknown) => T, ttl = DAY_MS): Promise<T> {

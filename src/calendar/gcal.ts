@@ -6,6 +6,7 @@
  */
 import { classInWeek, db, getKV, setKV, type ClassSlot } from "../db/db";
 import type { DueItem } from "../reminders";
+import { termAt, termDates } from "../schedule/semesterDates";
 
 export const GCAL_SCOPE = "https://www.googleapis.com/auth/calendar.app.created";
 const API = "https://www.googleapis.com/calendar/v3";
@@ -37,11 +38,12 @@ export function buildEvents(classes: ClassSlot[], due: DueItem[], o: { tz: strin
     const [sh, sm] = c.start.split(":").map(Number), [eh, em] = c.end.split(":").map(Number);
     const s = new Date(first); s.setHours(sh, sm, 0, 0);
     const e = new Date(first); e.setHours(eh, em, 0, 0);
-    const until = c.until ? `;UNTIL=${c.until.replace(/-/g, "")}T235959Z` : "";
+    // Always with a last day: a typed class that has none goes up to the end of its semester.
+    const until = c.until ?? termDates(termAt(first)).endIso;
     out.push({ key: `class:${c.id}`, body: {
       summary: c.title, location: c.location || undefined, description: c.who || undefined,
       start: { dateTime: localIso(s), timeZone: o.tz }, end: { dateTime: localIso(e), timeZone: o.tz },
-      recurrence: [`RRULE:FREQ=WEEKLY${until}`], colorId: c.kind === "tutorial" ? "2" : c.kind === "lab" ? "6" : "9",
+      recurrence: [`RRULE:FREQ=WEEKLY;UNTIL=${until.replace(/-/g, "")}T235959Z`], colorId: c.kind === "tutorial" ? "2" : c.kind === "lab" ? "6" : "9",
     } });
   }
   for (const i of due) {

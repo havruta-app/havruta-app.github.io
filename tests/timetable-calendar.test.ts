@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PlanCourse } from "../src/schedule/model";
-import { guessSemester, planRemove, planSync, summarize, timetableItems } from "../src/schedule/toCalendar";
+import { planRemove, planSync, summarize, timetableItems } from "../src/schedule/toCalendar";
 import { classInWeek, type ClassSlot, type PlannerItem } from "../src/db/db";
 
 const courses: PlanCourse[] = [
@@ -56,11 +56,5 @@ describe("timetable → calendar", () => {
     const gone = planRemove({ classes: [...all.classes, typed], exams: all.exams }, 5);
     expect(gone.classes.map((c) => c.id).sort()).toEqual(all.classes.map((c) => c.id).sort());
     expect([...gone.classes, ...gone.exams].every((g) => g.deleted && g.updatedAt === 5)).toBe(true);
-  });
-
-  it("guesses Israeli semester dates", () => {
-    expect(guessSemester(new Date(2026, 10, 3))).toEqual({ startIso: "2026-10-25", endIso: "2027-01-25" });
-    expect(guessSemester(new Date(2027, 0, 10)).startIso).toBe("2026-10-25");
-    expect(guessSemester(new Date(2027, 3, 1))).toEqual({ startIso: "2027-03-15", endIso: "2027-06-28" });
   });
 });

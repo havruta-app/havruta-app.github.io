@@ -3,12 +3,16 @@
  * Pick one group per course so no lessons overlap, then rank the timetables by the student's preferences.
  * Pure logic, no network.
  */
+import { courseBounds, type BoundSource } from "./semesterDates";
+
 export interface Lesson { type: string; day: number; start: number; end: number; where?: string; who?: string }
 export interface Group { id: string; lessons: Lesson[] }
 export interface PlanCourse {
   code: string; name: string; points?: number; examA?: string; examB?: string; groups: Group[]; manual?: boolean;
   /** Registration details (Technion): prerequisite expression, courses that give no extra credit, faculty, syllabus, people in charge. */
   prereq?: string; noCredit?: string[]; faculty?: string; syllabus?: string; staff?: string;
+  /** First and last day of teaching (yyyy-mm-dd), when the catalog gives them for this course. */
+  startDate?: string; endDate?: string;
 }
 export interface Prefs {
   freeDays: number[]; earliest: number; latest: number; compact: boolean;
@@ -167,20 +171,24 @@ export function examTable(courses: PlanCourse[], which: "A" | "B"): ExamRow[] {
 }
 
 const icsEsc = (s: string) => s.replace(/[\\,;]/g, (m) => `\\${m}`).replace(/\n/g, "\\n");
-/** Weekly lessons as an .ics calendar, repeating from the semester start to its end (local times). */
-export function timetableIcs(courses: PlanCourse[], picks: Record<string, string>, startIso: string, endIso: string): string {
-  const [sy, sm, sd] = startIso.split("-").map(Number);
-  const until = endIso.replace(/-/g, "") + "T235959";
+/** Israel's clock, so the times and the UTC end date mean the same everywhere. */
+const ISRAEL = ["BEGIN:VTIMEZONE", "TZID:Asia/Jerusalem",
+  "BEGIN:DAYLIGHT", "DTSTART:20130329T020000", "RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=FR;BYMONTHDAY=23,24,25,26,27,28,29", "TZOFFSETFROM:+0200", "TZOFFSETTO:+0300", "TZNAME:IDT", "END:DAYLIGHT",
+  "BEGIN:STANDARD", "DTSTART:20131027T020000", "RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU", "TZOFFSETFROM:+0300", "TZOFFSETTO:+0200", "TZNAME:IST", "END:STANDARD", "END:VTIMEZONE"];
+/** Weekly lessons as an .ics calendar. Every one repeats from the first to the last day of teaching, never beyond. */
+export function timetableIcs(courses: PlanCourse[], picks: Record<string, string>, bounds: { startIso: string; endIso: string; by?: BoundSource }): string {
   const p2 = (n: number) => String(n).padStart(2, "0");
-  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Havruta//Timetable//HE", "CALSCALE:GREGORIAN"];
+  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Havruta//Timetable//HE", "CALSCALE:GREGORIAN", ...ISRAEL];
   let n = 0;
   for (const l of lessonsOf(courses, picks)) {
+    const b = courseBounds(courses.find((c) => c.code === l.code), bounds), [sy, sm, sd] = b.startIso.split("-").map(Number);
     const first = new Date(sy, sm - 1, sd);
     first.setDate(first.getDate() + ((l.day - first.getDay() + 7) % 7));
     const d = `${first.getFullYear()}${p2(first.getMonth() + 1)}${p2(first.getDate())}`;
+    if (d > b.endIso.replace(/-/g, "")) continue; // no such weekday between the dates
     const t = (m: number) => `${p2(Math.floor(m / 60))}${p2(m % 60)}00`;
     lines.push("BEGIN:VEVENT", `UID:havruta-tt-${l.code}-${l.group}-${n++}@havruta-app.github.io`, `DTSTAMP:${d}T000000`,
-      `DTSTART:${d}T${t(l.start)}`, `DTEND:${d}T${t(l.end)}`, `RRULE:FREQ=WEEKLY;UNTIL=${until}`,
+      `DTSTART;TZID=Asia/Jerusalem:${d}T${t(l.start)}`, `DTEND;TZID=Asia/Jerusalem:${d}T${t(l.end)}`, `RRULE:FREQ=WEEKLY;UNTIL=${b.endIso.replace(/-/g, "")}T235959Z`,
       `SUMMARY:${icsEsc(`${l.name} · ${l.type}`)}`, ...(l.where ? [`LOCATION:${icsEsc(l.where)}`] : []),
       ...(l.who ? [`DESCRIPTION:${icsEsc(l.who)}`] : []), "END:VEVENT");
   }

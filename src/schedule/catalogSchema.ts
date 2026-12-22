@@ -3,6 +3,7 @@
  * validated and trimmed, with prerequisites parsed. Anything from outside goes through cleanCourse.
  */
 import { parsePrereq } from "./prereqGraph";
+import { isIso } from "./semesterDates";
 import type { Group, Lesson, PlanCourse } from "./model";
 
 export interface CatalogCourse extends PlanCourse {
@@ -41,12 +42,14 @@ export function cleanCourse(raw: unknown): CatalogCourse | null {
     code, name, groups, prereq, canonicalCode: code.split(".")[0].replace(/-\d{1,2}$/, ""), requires: parsePrereq(prereq),
     points: points > 0 && points < 100 ? points : undefined, examA: opt(x.examA, 20), examB: opt(x.examB, 20),
     faculty: opt(x.faculty, 120), staff: opt(x.staff, 200), syllabus: opt(x.syllabus, 700),
+    ...(isIso(x.startDate) ? { startDate: x.startDate } : {}), ...(isIso(x.endDate) ? { endDate: x.endDate } : {}),
   };
 }
 
 export function cleanCatalog(raw: unknown): CatalogCourse[] {
-  const list = Array.isArray(raw) ? raw : ((raw as { courses?: unknown[] } | null)?.courses ?? []);
-  return Array.isArray(list) ? list.slice(0, LIMIT.courses).map(cleanCourse).filter((c): c is CatalogCourse => !!c) : [];
+  const file = (Array.isArray(raw) ? { courses: raw } : raw ?? {}) as { courses?: unknown[]; semesterStartDate?: unknown; semesterEndDate?: unknown };
+  const all = { ...(isIso(file.semesterStartDate) ? { startDate: file.semesterStartDate } : {}), ...(isIso(file.semesterEndDate) ? { endDate: file.semesterEndDate } : {}) };
+  return Array.isArray(file.courses) ? file.courses.slice(0, LIMIT.courses).map(cleanCourse).filter((c): c is CatalogCourse => !!c).map((c) => ({ ...all, ...c })) : [];
 }
 
 /* ---------- Pasted table ---------- */
@@ -103,7 +106,7 @@ export function parseCatalogText(text: string): { courses: CatalogCourse[]; skip
 
 /* ---------- Which institutions have automatic data ---------- */
 export type CatalogStatus = "live" | "community" | "manual-import";
-export interface CatalogEntry { id: string; status: CatalogStatus; lastUpdated?: string; semesters?: { id: string; courseCount: number }[] }
+export interface CatalogEntry { id: string; status: CatalogStatus; lastUpdated?: string; semesters?: { id: string; courseCount: number; semesterStartDate?: string; semesterEndDate?: string }[] }
 /** `community`: collected with an open project's code. `manual-import`: no public data we may read, so paste or load a file. */
 export const REGISTRY: CatalogEntry[] = [
   { id: "technion", status: "community" }, { id: "tau", status: "community" }, { id: "bgu", status: "live" },

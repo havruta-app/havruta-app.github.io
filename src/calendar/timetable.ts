@@ -3,6 +3,7 @@
  * portal / a schedule planner). Moodle does not know class hours, so nothing here talks to it.
  */
 import type { ClassSlot, Course } from "../db/db";
+import { addIso, isoOf, termAt, termDates } from "../schedule/semesterDates";
 
 export const toMin = (hhmm: string) => {
   const [h, m] = hhmm.split(":").map(Number);
@@ -81,12 +82,12 @@ function unfold(text: string) {
 const unescapeIcs = (v: string) => v.replace(/\\n/gi, " ").replace(/\\([,;\\])/g, "$1").trim();
 
 /** "20261025T083000" (local or Z) → local day and minutes. */
-function icsTime(v: string): { day: number; min: number } | null {
+function icsTime(v: string): { day: number; min: number; iso: string } | null {
   const m = v.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})?(Z)?$/);
   if (!m) return null;
   const [, y, mo, d, h, mi, , z] = m;
   const date = z ? new Date(Date.UTC(+y, +mo - 1, +d, +h, +mi)) : new Date(+y, +mo - 1, +d, +h, +mi);
-  return { day: date.getDay(), min: date.getHours() * 60 + date.getMinutes() };
+  return { day: date.getDay(), min: date.getHours() * 60 + date.getMinutes(), iso: isoOf(date) };
 }
 
 export type ImportedSlot = Omit<ClassSlot, "id" | "updatedAt" | "source">;
@@ -97,13 +98,14 @@ export type ImportedSlot = Omit<ClassSlot, "id" | "updatedAt" | "source">;
  */
 export function parseIcs(text: string, courses: Pick<Course, "id" | "shortname" | "fullname">[] = []): ImportedSlot[] {
   const lines = unfold(text);
-  const out = new Map<string, ImportedSlot>();
+  const out = new Map<string, ImportedSlot>(), weekly = new Set<ImportedSlot>();
+  let repeats = false;
   let ev: Record<string, string> | null = null;
   for (const line of lines) {
     if (line === "BEGIN:VEVENT") { ev = {}; continue; }
     if (line === "END:VEVENT" && ev) {
       const st = icsTime(ev.DTSTART ?? ""), en = icsTime(ev.DTEND ?? "");
-      const title = unescapeIcs(ev.SUMMARY ?? "");
+      const title = unescapeIcs(ev.SUMMARY ?? ""), rule = ev.RRULE ?? "";
       if (st && en && title && en.min > st.min) {
         const days = /FREQ=WEEKLY/i.test(ev.RRULE ?? "") && /BYDAY=([A-Z,0-9+-]+)/i.test(ev.RRULE)
           ? ev.RRULE.match(/BYDAY=([A-Z,0-9+-]+)/i)![1].split(",").map((d) => BYDAY[d.replace(/[^A-Z]/gi, "").toUpperCase()]).filter((d) => d !== undefined)
@@ -113,9 +115,14 @@ export function parseIcs(text: string, courses: Pick<Course, "id" | "shortname" 
             title, day, start: fromMin(st.min), end: fromMin(en.min),
             kind: guessKind(`${title} ${ev.DESCRIPTION ?? ""} ${ev.CATEGORIES ?? ""}`),
             location: ev.LOCATION ? unescapeIcs(ev.LOCATION) || undefined : undefined,
-            courseId: matchCourse(title, courses),
+            courseId: matchCourse(title, courses), from: st.iso, until: st.iso,
           };
-          out.set(`${title}|${day}|${slot.start}|${slot.end}`, slot);
+          const key = `${title}|${day}|${slot.start}|${slot.end}`, had = out.get(key), end = /UNTIL=(\d{4})(\d{2})(\d{2})/i.exec(rule), count = +(/COUNT=(\d+)/i.exec(rule)?.[1] ?? 0);
+          if (/FREQ=WEEKLY/i.test(rule)) {
+            slot.until = end ? `${end[1]}-${end[2]}-${end[3]}` : count ? addIso(st.iso, Math.ceil(count / days.length) * 7 - 1) : termEnd(st.iso);
+          } else weekly.add(slot);
+          if (had) { repeats = true; slot.from = had.from! < slot.from! ? had.from : slot.from; slot.until = had.until! > slot.until! ? had.until : slot.until; }
+          out.set(key, slot);
         }
       }
       ev = null;
@@ -127,8 +134,11 @@ export function parseIcs(text: string, courses: Pick<Course, "id" | "shortname" 
     const key = line.slice(0, i).split(";")[0].toUpperCase();
     if (!(key in ev)) ev[key] = line.slice(i + 1);
   }
+  // One sample week, with nothing that repeats: a weekly timetable up to the end of the semester.
+  if (!repeats) for (const s of weekly) s.until = termEnd(s.from!);
   return [...out.values()];
 }
+const termEnd = (iso: string) => termDates(termAt(new Date(`${iso}T12:00:00`))).endIso;
 
 /** A stable id, so importing the same file twice updates instead of duplicating. */
 export function slotId(s: Pick<ClassSlot, "title" | "day" | "start" | "end">) {

@@ -18,7 +18,8 @@ import { bguCourse, bguIndex, bguSemesters, BGU_SOURCE_URL, type BguSemester } f
 import { track } from "../usageLazy";
 import { useSolve } from "../schedule/useSolve";
 import { examItems } from "../schedule/model";
-import { guessSemester } from "../schedule/toCalendar";
+import { resolveBounds, termAt, termOf } from "../schedule/semesterDates";
+import { SemesterBounds } from "../schedule/SemesterBounds";
 import { useIsAdmin } from "../admin/useIsAdmin";
 import type { Hit } from "../schedule/allCatalogs";
 import { AppIcon } from "../components/ui/AppIcons";
@@ -35,7 +36,7 @@ const INSTITUTION_SOURCE: Record<string, Source> = { "il-technion": "technion", 
   ...Object.fromEntries(Object.entries(STATIC_SOURCES).map(([src, v]) => [v.institution, src as Source])) };
 const SOURCES: Source[] = ["technion", "tau", "bgu", ...(Object.keys(STATIC_SOURCES) as StaticSource[])];
 const isBguSem = (s: string) => /^\d{4}-\d$/.test(s);
-interface Plan { source: Source; sem: string; codes: string[]; manual: PlanCourse[]; prefs: Prefs; locked: Record<string, string>; done?: string[]; mode?: "auto" | "self"; build?: Record<string, Record<string, string>>; extra?: { from: string; to: string }[] }
+interface Plan { source: Source; sem: string; codes: string[]; manual: PlanCourse[]; prefs: Prefs; locked: Record<string, string>; done?: string[]; mode?: "auto" | "self"; build?: Record<string, Record<string, string>>; extra?: { from: string; to: string }[]; /** Teaching dates the student set, by "source:semester". */ dates?: Record<string, { start: string; end: string }> }
 const KEY = "schedule.plan";
 const IMPORTED = "sched.imported";
 const NONE: PlanCourse[] = [], NONE_E: { from: string; to: string }[] = [];
@@ -186,11 +187,22 @@ export function SchedulePage() {
   const admin = useIsAdmin();
   const [adminAll, setAdminAll] = useState(false);
   const imported = useLiveQuery(() => db.classes.filter((c) => c.source === "timetable" && !c.deleted).count(), [], 0);
+  const term = useMemo(() => termOf(plan?.source ?? "", plan?.sem ?? "") ?? termAt(), [plan?.source, plan?.sem]);
+  const datesKey = `${plan?.source}:${plan?.sem}`;
+  /** First and last day of teaching, for everything that repeats weekly. */
+  const { bounds, auto } = useMemo(() => {
+    const of = plan?.source === "tau" ? tauSems.find((s) => s.id === plan.sem) : plan?.source === "technion" ? sem : staticSems.find((s) => s.id === plan?.sem);
+    const all = (catalog ?? []).flatMap((c) => c.examA ?? []);
+    const input = { term, catalog: of, exams: all.length ? all : basket.map((c) => c.examA) };
+    return { bounds: resolveBounds({ ...input, user: plan?.dates?.[datesKey] }), auto: resolveBounds(input) };
+  }, [term, datesKey, plan?.dates, plan?.source, plan?.sem, tauSems, sem, staticSems, catalog, basket]);
   if (!plan) return <div className="h-40 animate-pulse rounded-2xl bg-slate-100" />;
-  const semRange = () => {
-    const tsem = plan?.source === "tau" ? tauSems.find((s) => s.id === plan.sem) : undefined;
-    const g = guessSemester();
-    return { startIso: tsem?.start ?? sem?.start ?? g.startIso, endIso: tsem?.end ?? sem?.end ?? g.endIso };
+  const setDates = async (v: { start: string; end: string } | undefined) => {
+    const dates = { ...plan.dates }; delete dates[datesKey];
+    update({ dates: v ? { ...dates, [datesKey]: v } : dates });
+    if (!imported) return;
+    const { moveImported } = await import("../schedule/cleanup");
+    if (await moveImported(basket.map((c) => c.code), v ? { startIso: v.start, endIso: v.end, by: "user" } : auto)) toast(t("schedule.bounds.moved"));
   };
 
   const points = basket.reduce((s, c) => s + (c.points ?? 0), 0);
@@ -253,10 +265,7 @@ export function SchedulePage() {
   const importBtn = <Button onClick={() => setImportOpen(true)}><AppIcon n="calendar" /> {t(imported ? "schedule.imp.buttonUpdate" : "schedule.imp.button")}</Button>;
   const exportIcs = () => {
     if (!picks) return;
-    const tsem = plan.source === "tau" ? tauSems.find((s) => s.id === plan.sem) : undefined;
-    const start = tsem?.start ?? sem?.start ?? new Date().toISOString().slice(0, 10);
-    const end = tsem?.end ?? sem?.end ?? new Date(Date.now() + 100 * 86400000).toISOString().slice(0, 10);
-    const blob = new Blob([timetableIcs(basket, picks, start, end)], { type: "text/calendar" });
+    const blob = new Blob([timetableIcs(basket, picks, bounds)], { type: "text/calendar" });
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "havruta-timetable.ics"; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   };
@@ -295,7 +304,7 @@ export function SchedulePage() {
           <AdminCatalog sourceOf={INSTITUTION_SOURCE} current={plan.source} onSource={(src) => update({ source: src as Source })} onPick={(h) => void pickAnywhere(h)} />
         </Suspense>
       )}
-      {importOpen && picks && <Suspense fallback={null}><ImportToCalendarDialog courses={basket} picks={picks} range={semRange()} onClose={() => setImportOpen(false)} /></Suspense>}
+      {importOpen && picks && <Suspense fallback={null}><ImportToCalendarDialog courses={basket} picks={picks} term={term} bounds={bounds} onDates={(v) => void setDates(v)} onClose={() => setImportOpen(false)} /></Suspense>}
       <div className="flex flex-wrap items-center gap-2">
         <PageTitle n="grid" tone="mint">{t("schedule.title")}</PageTitle>
         {/* phone: source and semester side by side on their own row; wider: inline at the end */}
@@ -490,6 +499,7 @@ export function SchedulePage() {
               ))}
             </div>
           )}
+          {picks && <SemesterBounds term={term} bounds={bounds} onChange={(v) => void setDates(v)} />}
           {self && basket.length > 0 ? (
             <SelfBuilder built={built} tones={tones} prefs={plan.prefs} dayName={dayName}
               onPick={(code, type, key) => { const cur = { ...(plan.build?.[code] ?? {}) }; if (key === null) delete cur[type]; else cur[type] = key; update({ build: { ...(plan.build ?? {}), [code]: cur } }); }}
