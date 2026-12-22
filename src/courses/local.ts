@@ -3,7 +3,8 @@
  * account id "local", so notes, flashcards, quizzes, the planner and grades all work with them unchanged.
  * Their social room id is random, so a personal course never meets anyone else's feed.
  */
-import { addTombstone, db, setKV, type Course } from "../db/db";
+import { addTombstone, db, getKV, setKV, type Course } from "../db/db";
+import { ALL, PRIMARY, activeOf, liveTracks, validView } from "../grades/degrees";
 
 export const LOCAL_ACCOUNT = "local";
 export const isLocalCourse = (c: Pick<Course, "accountId"> | undefined | null) => c?.accountId === LOCAL_ACCOUNT;
@@ -18,7 +19,12 @@ export function newLocalCourse(name: string, now = Date.now()): Course {
 }
 
 export async function createLocalCourse(name: string): Promise<Course> {
-  const c = newLocalCourse(name);
+  const c = newLocalCourse(name), tracks = liveTracks(await db.degrees.toArray());
+  if (tracks.length > 1) { // into the degree on screen, so it doesn't vanish the moment it is made
+    const view = validView(await getKV<string>("degrees.view", ""), tracks), id = view === ALL ? activeOf(tracks).id : view;
+    if (id !== PRIMARY) c.degreeId = id;
+    c.degreeAt = Date.now();
+  }
   await db.courses.put(c);
   return c;
 }

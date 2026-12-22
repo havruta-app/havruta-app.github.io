@@ -7,6 +7,7 @@ import { courseName, isHidden, useCoursePrefs } from "../courses/prefs";
 import { getChanges, markChangesRead, type Change, type ChangeKind } from "../moodle/diffEngine";
 import { AppIcon, IconBadge, type IconName } from "./ui/AppIcons";
 import type { Tone } from "./ui/palette";
+import type { Sees } from "../grades/degreeStore";
 
 const ICON: Record<ChangeKind, IconName> = { file: "file", recording: "video", solution: "bulb", assignment: "clipboard", deadline: "alarm", description: "pencil", grade: "chart", announcement: "pin", forum: "chat" };
 const TONE: Record<ChangeKind, Tone> = { file: "sky", recording: "rose", solution: "mint", assignment: "sky", deadline: "amber", description: "violet", grade: "mint", announcement: "violet", forum: "teal" };
@@ -30,7 +31,7 @@ function Row({ c, course }: { c: Change; course?: string }) {
   );
 }
 
-export default function Changes({ courseId }: { courseId?: string }) {
+export default function Changes({ courseId, sees = () => true }: { courseId?: string; sees?: Sees }) {
   const { t, i18n } = useTranslation();
   const prefs = useCoursePrefs();
   const all = useLiveQuery(getChanges, []);
@@ -38,7 +39,7 @@ export default function Changes({ courseId }: { courseId?: string }) {
   const names = useMemo(() => new Map(courses.map((c) => [c.id, courseName(c, prefs)])), [courses, prefs]);
   const [open, setOpen] = useState<boolean | null>(null);
   const [more, setMore] = useState(false);
-  const list = (all ?? []).filter((c) => (courseId ? c.courseId === courseId : !isHidden(c.courseId, prefs)));
+  const list = (all ?? []).filter((c) => (courseId ? c.courseId === courseId : !isHidden(c.courseId, prefs) && sees(c.courseId)));
   const unread = list.filter((c) => !c.read).length;
   // On the dashboard the card is there only while something is new; the course keeps its whole log.
   if (!list.length || (!courseId && !unread && !open)) return null;
@@ -58,7 +59,7 @@ export default function Changes({ courseId }: { courseId?: string }) {
             <span aria-hidden className={`text-slate-400 transition ${isOpen ? "rotate-180" : ""}`}><AppIcon n="chevron" /></span>
           </button>
         </h2>
-        {unread > 0 && <button type="button" className="shrink-0 rounded-lg px-2 py-1 text-xs font-medium text-brand-700 transition hover:bg-brand-50" onClick={() => void markChangesRead((c) => (courseId ? c.courseId === courseId : !isHidden(c.courseId, prefs)))}><AppIcon n="check" /> {t("changes.markAll")}</button>}
+        {unread > 0 && <button type="button" className="shrink-0 rounded-lg px-2 py-1 text-xs font-medium text-brand-700 transition hover:bg-brand-50" onClick={() => void markChangesRead((c) => (courseId ? c.courseId === courseId : !isHidden(c.courseId, prefs) && sees(c.courseId)))}><AppIcon n="check" /> {t("changes.markAll")}</button>}
       </div>
       {isOpen && (
         <div className="mt-2 space-y-2">

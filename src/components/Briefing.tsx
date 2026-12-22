@@ -9,7 +9,7 @@ import { useTranslation } from "react-i18next";
 import { useLiveQuery } from "dexie-react-hooks";
 import { classInWeek, db, getKV, setKV, type Account, type ClassSlot, type Course, type Grade } from "../db/db";
 import { courseName, isHidden, setHidden, useCoursePrefs } from "../courses/prefs";
-import { dueBetween, OVERRIDES_KEY, timeLeftText, type DueItem } from "../reminders";
+import { dueBetween, KEEP_OLD, OVERRIDES_KEY, timeLeftText, type DueItem } from "../reminders";
 import { isDone } from "../moodle/submission";
 import { accountLabel } from "../moodle/institutions";
 import { decodeEntities } from "../util/text";
@@ -25,8 +25,8 @@ import Changes from "./Changes";
 import { AppIcon, IconBadge } from "./ui/AppIcons";
 import { ld, toneVars, type Tone } from "./ui/palette";
 import { averageChange, averageOf, gradeRows, type ManualCourse } from "../grades/overview";
-import { inDegree } from "../grades/degrees";
-import { useDegrees } from "../grades/degreeStore";
+import { ALL, inDegree } from "../grades/degrees";
+import type { useLens } from "../grades/degreeStore";
 import type { CourseMeta } from "../grades/calc";
 import { useAllQuotaRules } from "./useQuota";
 import { dayKey } from "../planner/focus";
@@ -89,24 +89,29 @@ const linkCls = "shrink-0 rounded-full bg-slate-100 px-3 py-1 text-xs font-mediu
 /** The re-read key: changes whenever Moodle data, personal items or extensions change. */
 function useDueStamp() {
   return useLiveQuery(async () => {
-    const [d, a, p, cs, o] = await Promise.all([db.deadlines.count(), db.assignments.count(), db.plannerItems.toArray(), db.courses.toArray(), getKV(OVERRIDES_KEY, {})]);
-    return `${d}:${a}:${p.map((x) => x.updatedAt).join()}:${cs.map((c) => c.lastSync).join()}:${JSON.stringify(o)}`;
+    const [d, a, p, cs, o, k] = await Promise.all([db.deadlines.count(), db.assignments.count(), db.plannerItems.toArray(), db.courses.toArray(), getKV(OVERRIDES_KEY, {}), getKV(KEEP_OLD, [])]);
+    return `${d}:${a}:${p.map((x) => x.updatedAt).join()}:${cs.map((c) => c.lastSync).join()}:${JSON.stringify([o, k])}`;
   }, []);
 }
 
-function DeadlinesWidget() {
+type Lens = ReturnType<typeof useLens>;
+
+function DeadlinesWidget({ lens }: { lens: Lens }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const stamp = useDueStamp();
   const prefs = useCoursePrefs();
-  const [items, setItems] = useState<DueItem[]>([]);
+  const [found, setItems] = useState<DueItem[]>([]);
+  const { sees } = lens, items = found.filter((i) => sees(i.courseId));
   const [showDone, setShowDone] = useState(false);
   const [extending, setExtending] = useState<string | null>(null);
   useEffect(() => {
     const from = Math.floor(Date.now() / 1000);
     void dueBetween(from, from + 21 * DAY).then((all) => setItems(all.filter((i) => i.personal?.kind !== "meeting" && i.personal?.kind !== "task")));
   }, [stamp]);
-  const accounts = useLiveQuery(() => db.accounts.toArray(), []) ?? [];
+  const courses = useCourseMap();
+  // Only institutions with a course in the chosen degree.
+  const accounts = (useLiveQuery(() => db.accounts.toArray(), []) ?? []).filter((a) => lens.all || [...courses.values()].some((c) => c.accountId === a.id && sees(c.id)));
   const filter = useLiveQuery(() => getKV<string>("dash.upcomingFilter", "all"), []) ?? "all";
   const active = filter !== "all" && accounts.some((a) => a.id === filter) ? filter : "all";
   const shown = active === "all" ? items : items.filter((i) => i.courseId.startsWith(`${active}:`));
@@ -115,16 +120,16 @@ function DeadlinesWidget() {
     const now = Date.now() / 1000;
     const list = await db.assignments.where("duedate").between(now - 14 * DAY, now + 60 * DAY, true, true).toArray();
     const courses = new Map((await db.courses.toArray()).map((c) => [c.id, c]));
-    return list.filter((a) => isDone(a.submissionStatus) && !isHidden(a.courseId, prefs) && courses.get(a.courseId)?.role !== "staff")
+    return list.filter((a) => isDone(a.submissionStatus) && !isHidden(a.courseId, prefs) && courses.get(a.courseId)?.role !== "staff" && sees(a.courseId))
       .sort((a, b) => b.duedate - a.duedate).map((a) => ({ ...a, course: courseName(courses.get(a.courseId)) }));
-  }, [prefs]) ?? [];
+  }, [prefs, sees]) ?? [];
   const nowSec = Date.now() / 1000;
-  const courses = useCourseMap();
   // "2 of 5 done this week": what is due in the next seven days, submitted or not.
   const week = nowSec + 7 * DAY;
   const here = active === "all" ? submitted : submitted.filter((a) => a.courseId.startsWith(`${active}:`));
   const doneWeek = here.filter((a) => a.duedate > nowSec && a.duedate < week).length + shown.filter((i) => i.due < week && i.personal?.done).length;
   const openWeek = shown.filter((i) => i.due < week && !i.personal?.done).length;
+  const elsewhere = found.filter((i) => !sees(i.courseId) && i.due < week && !i.personal?.done).length;
   // The latest finished work stays in the list for a moment, crossed out; the rest is folded below.
   const fresh = here.filter((a) => a.duedate > nowSec - 2 * DAY).slice(-2);
   const older = submitted.filter((a) => !fresh.includes(a)).slice(0, 6);
@@ -184,6 +189,7 @@ function DeadlinesWidget() {
         </ul>
       )}
       {shown.length > 6 && <a href="#/calendar" className="mt-2 text-xs text-slate-500 hover:text-brand-700">{t("brief.more", { count: shown.length - 6 })}</a>}
+      {elsewhere > 0 && <button type="button" data-other-degrees onClick={() => void lens.setView(ALL)} className="mt-2 self-start text-start text-xs font-medium text-brand-700 hover:underline"><AppIcon n="cap" /> {t("degrees.elsewhere", { count: elsewhere })}</button>}
       {older.length > 0 && (
         <div className="mt-auto pt-3">
           <button type="button" onClick={() => setShowDone(!showDone)} aria-expanded={showDone} className="flex w-full items-center gap-2 text-start text-xs font-medium text-slate-500 hover:text-slate-700">
@@ -245,7 +251,7 @@ export function countdown(dueSec: number, nowMs: number, lang: string): string {
   return rtf.format(Math.round(days / 30), "month");
 }
 
-function AgendaWidget({ onAdd }: { onAdd: (d: PersonalDraft) => void }) {
+function AgendaWidget({ onAdd, sees }: { sees: Lens["sees"]; onAdd: (d: PersonalDraft) => void }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const stamp = useDueStamp();
@@ -263,10 +269,11 @@ function AgendaWidget({ onAdd }: { onAdd: (d: PersonalDraft) => void }) {
   const today = startOfDay();
   const tomorrow = new Date(today.getTime() + DAY * 1000);
   const dayName = (d: Date) => new Intl.DateTimeFormat(lang === "he" ? "he-IL" : "en-GB", { weekday: "long", day: "numeric", month: "numeric" }).format(d);
-  const hidden = (id: string) => isHidden(id, prefs);
+  const hidden = (id: string) => isHidden(id, prefs) || !sees(id);
 
-  const todayRows = agendaRows(today, classes, due, names, hidden, lang, t);
-  const tomorrowRows = agendaRows(tomorrow, classes, due, names, hidden, lang, t);
+  const mine = due.filter((d) => sees(d.courseId));
+  const todayRows = agendaRows(today, classes, mine, names, hidden, lang, t);
+  const tomorrowRows = agendaRows(tomorrow, classes, mine, names, hidden, lang, t);
   const quiet = todayRows.length + tomorrowRows.length < 3;
   const laterShown = quiet ? later.filter((d) => !hidden(d.courseId)) : [];
   const fmtDay = (sec: number) => new Intl.DateTimeFormat(lang === "he" ? "he-IL" : "en-GB", { weekday: "short", day: "numeric", month: "numeric" }).format(sec * 1000);
@@ -365,17 +372,17 @@ export function splitDismissed<T extends { id: string }>(list: T[], dismissed: s
   return { shown: list.filter((d) => !set.has(d.id)).slice(0, limit), put: list.filter((d) => set.has(d.id)) };
 }
 
-function MessagesWidget() {
+function MessagesWidget({ sees }: { sees: Lens["sees"] }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const prefs = useCoursePrefs();
-  const all = useRecentDiscussions(40);
+  const all = useRecentDiscussions(40, sees);
   const dismissed = useLiveQuery(() => getKV<string[]>(DISMISSED, []), []) ?? [];
   const [showRead, setShowRead] = useState(false);
   const { shown, put } = splitDismissed(all ?? [], dismissed, 4);
   const recent = showRead ? [...shown, ...put.slice(0, 10)] : shown;
-  // Keep the list short: drop ids that are no longer among the recent messages.
-  const save = (ids: string[]) => void setKV(DISMISSED, [...new Set(ids)].filter((id) => (all ?? []).some((d) => d.id === id)).slice(-200));
+  // Keep the list short: the newest 300 are enough.
+  const save = (ids: string[]) => void setKV(DISMISSED, [...new Set(ids)].slice(-300));
   const dismiss = (id: string) => { save([...dismissed, id]); toast(t("brief.dismissed"), 3500, { label: t("dnd.undo"), run: () => save(dismissed.filter((x) => x !== id)) }); };
   const courses = useCourseMap();
   return (
@@ -453,7 +460,7 @@ function StudyBars() {
 }
 
 const NO_META = {}, NO_MANUAL: ManualCourse[] = [];
-function GradesWidget() {
+function GradesWidget({ lens }: { lens: Lens }) {
   const { t } = useTranslation();
   const prefs = useCoursePrefs();
   const rules = useAllQuotaRules();
@@ -464,10 +471,10 @@ function GradesWidget() {
       getKV<Record<string, CourseMeta>>("grades.meta", NO_META), getKV<ManualCourse[]>("grades.manual", NO_MANUAL), db.assignments.where("duedate").between(1, Date.now() / 1000).toArray()]);
     return { courses, grades, meta, manual, assignments };
   }, []);
-  // More than one degree: the one studied now. The tag switches to the next one, for this visit.
-  const { tracks, active } = useDegrees();
+  // More than one degree: the one chosen for the page, and in "all" the one studied now. The tag switches to the next one.
+  const { tracks, active } = lens;
   const [peek, setPeek] = useState("");
-  const track = tracks.find((d) => d.id === peek) ?? active, next = track && tracks[(tracks.indexOf(track) + 1) % tracks.length];
+  const track = tracks.find((d) => d.id === (lens.all ? peek : lens.view)) ?? active, next = track && tracks[(tracks.indexOf(track) + 1) % tracks.length];
   const v = useMemo(() => {
     if (!raw) return null;
     const only = track ? inDegree(raw.courses, tracks, track.id) : raw.courses, manual = track ? inDegree(raw.manual, tracks, track.id) : raw.manual;
@@ -494,7 +501,7 @@ function GradesWidget() {
           <div className="grid grid-cols-1 flex-1 gap-4 sm:grid-cols-[repeat(auto-fit,minmax(13rem,1fr))]">
             <div className={`${ROW} flex flex-col justify-center gap-3 px-3 py-4 text-center`}>
               <div><Ring value={v.avg.average} blur={blur} /><div className="mt-1 text-xs text-slate-500">{t("grades.weightedAvg")}</div>
-                {track && next && <button type="button" data-dash-degree onClick={() => setPeek(next.id)} title={t("degrees.next", { name: next.name })} aria-label={`${track.name}. ${t("degrees.next", { name: next.name })}`} className="mx-auto mt-1 inline-flex min-h-7 max-w-full items-center gap-1 rounded-full bg-violet-50 px-2.5 text-xs font-medium text-violet-800"><AppIcon n="cap" /> <span className="truncate">{track.name}</span> <AppIcon n="next" /></button>}{changePill("mx-auto mt-2 w-fit sm:hidden")}</div>
+                {track && next && <button type="button" data-dash-degree onClick={() => { if (lens.all) setPeek(next.id); else void lens.setView(next.id); }} title={t("degrees.next", { name: next.name })} aria-label={`${track.name}. ${t("degrees.next", { name: next.name })}`} className="mx-auto mt-1 inline-flex min-h-7 max-w-full items-center gap-1 rounded-full bg-violet-50 px-2.5 text-xs font-medium text-violet-800"><AppIcon n="cap" /> <span className="truncate">{track.name}</span> <AppIcon n="next" /></button>}{changePill("mx-auto mt-2 w-fit sm:hidden")}</div>
               <div className="flex">
                 {stat(v.avg.earnedCredits || "–", t("brief.credits"))}
                 {v.rate != null && stat(`${v.rate}%`, t("brief.onTime"))}
@@ -586,7 +593,7 @@ function CoursesStrip({ courses }: { courses: Course[] }) {
   );
 }
 
-export default function Briefing({ courses }: { courses: Course[] }) {
+export default function Briefing({ courses, lens }: { courses: Course[]; lens: Lens }) {
   const [draft, setDraft] = useState<PersonalDraft | null>(null);
   useEffect(() => {
     const open = () => setDraft(newDraft(new Date(), undefined, "task"));
@@ -595,12 +602,12 @@ export default function Briefing({ courses }: { courses: Course[] }) {
   }, []);
   return (
     <div className="space-y-6">
-      <Changes />
+      <Changes sees={lens.sees} />
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-5">
-        <AgendaWidget onAdd={setDraft} />
-        <DeadlinesWidget />
-        <MessagesWidget />
-        <GradesWidget />
+        <AgendaWidget onAdd={setDraft} sees={lens.sees} />
+        <DeadlinesWidget lens={lens} />
+        <MessagesWidget sees={lens.sees} />
+        <GradesWidget lens={lens} />
       </div>
       <Suspense fallback={null}><HoursWidget /></Suspense>
       <CoursesStrip courses={courses} />

@@ -2711,8 +2711,8 @@
   "tools": {
     "cardsTitle": "Flashcards",
     "notesTitle": "Notebook",
-    "cardsSub": "All flashcards by course. Practice happens in each course's Study tab.",
-    "notesSub": "All notes by course, and each course's cheat sheet.",
+    "cardsSub": "All your flashcards, arranged the way you choose. Practice itself is in each course's Study tab.",
+    "notesSub": "All your notes, arranged the way you choose, and each course's formula sheet.",
     "dueToday_one": "1 card is due for review today",
     "dueToday_other": "{{count}} cards are due for review today",
     "recentNotes": "Recent notes",
@@ -2723,7 +2723,21 @@
     "noteCount_one": "1 note",
     "noteCount_other": "{{count}} notes",
     "due_one": "1 due",
-    "due_other": "{{count}} due"
+    "due_other": "{{count}} due",
+    "search": "Find a course",
+    "searchNotes": "Search notes and courses",
+    "semester": "Filter by semester",
+    "allSemesters": "All semesters",
+    "institution": "Filter by institution",
+    "groupBy": "Arrange",
+    "by": {
+      "semester": "By semester",
+      "institution": "By institution",
+      "degree": "By degree",
+      "none": "One list"
+    },
+    "foundNotes": "Notes found",
+    "nothing": "No courses match your choice."
   },
   "feedback": {
     "open": "Feedback, an idea or a problem",
@@ -4801,6 +4815,38 @@
     "next": "Show {{name}}",
     "prereqIn": "Prerequisite completed in {{name}} ✓",
     "prereqNow": "Prerequisite taken now in {{name}}",
-    "settingsHint": "Studying for another degree? You can keep its courses, average and credits separate."
+    "settingsHint": "Studying for another degree? You can keep its courses, average and credits separate.",
+    "elsewhere_one": "One more due this week in another degree",
+    "elsewhere_other": "{{count}} more due this week in another degree",
+    "emptyView": "No courses in this degree yet. Assign them under \"Manage degrees\".",
+    "teachHint": "A course you teach appears under the degree you studied that semester, unless you choose otherwise."
+  },
+  "finished": {
+    "hidden_one": "One deadline from an earlier year's course isn't shown",
+    "hidden_other": "{{count}} deadlines from earlier years' courses aren't shown",
+    "allShown": "Deadlines from earlier years' courses are shown",
+    "why": "An old Moodle course sometimes gets this year's dates. If you are still taking one of these, you can show it.",
+    "show": "Show anyway",
+    "hide": "Hide"
+  },
+  "calclear": {
+    "button": "Clear calendar",
+    "title": "Clear Havruta's calendar",
+    "classes_one": "One weekly class",
+    "classes_other": "{{count}} weekly classes",
+    "blocks_one": "One study block",
+    "blocks_other": "{{count}} study blocks",
+    "items_one": "One task or event you added",
+    "items_other": "{{count}} tasks, events and exams you added",
+    "itemsHint": "Also removed from the task board.",
+    "moodle": "Also hide Moodle deadlines",
+    "moodleHint": "They can't be deleted, because they come from the course. They stay on the home page and in reminders.",
+    "note": "This applies to all degrees and all your synced devices. Nothing changes in Moodle. If you synced to Google Calendar, the next sync removes them there too.",
+    "run": "Clear",
+    "undoLast": "Restore the last clean-up",
+    "done": "Calendar cleared",
+    "restored": "Calendar restored",
+    "hiddenNow": "Moodle deadlines are hidden from the calendar.",
+    "showAgain": "Show again"
   }
 }

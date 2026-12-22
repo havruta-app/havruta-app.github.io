@@ -55,3 +55,12 @@ export function degreeForNew(semester: string | undefined, known: (HasDegree & {
   if (!semester || !order.length || semester > order.at(-1)!) return out(activeOf(tracks).id);
   return out(most(sems.has(semester) ? semester : order.filter((s) => s < semester).at(-1) ?? order[0]));
 }
+
+/**
+ * The degree each course is shown under. A course you teach has no grades, so unless you chose a degree for it,
+ * it goes with the degree you studied in that semester.
+ */
+export function degreeHomes(courses: (HasDegree & { id: string; role?: string; semester?: string; degreeAt?: number })[], tracks: DegreeTrack[]): Map<string, string> {
+  const learning = courses.filter((c) => c.role !== "staff");
+  return new Map(courses.map((c) => [c.id, c.role === "staff" && !c.degreeId && !c.degreeAt ? degreeForNew(c.semester, learning, tracks) ?? PRIMARY : degreeOf(c, tracks)]));
+}

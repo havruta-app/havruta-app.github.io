@@ -119,6 +119,14 @@ export function mergeDeadlines(assignments: Assignment[], events: Deadline[], co
   return out.sort((a, b) => a.due - b.due);
 }
 
+/** Courses from earlier years whose deadlines the student wants to see anyway. */
+export const KEEP_OLD = "due.keepOld";
+/** Old Moodle courses sometimes get their dates moved to this year. A deadline after the course's own academic year isn't yours. */
+export function afterItsYear(semester: string | undefined, dueSec: number): boolean {
+  const m = /^(\d{4})[abs]$/i.exec(semester ?? "");
+  return !!m && dueSec * 1000 >= new Date(Number(m[1]) + 1, 9, 10).getTime(); // 10 October: after summer semester and its exams
+}
+
 export const plannerDueId = (id: string) => `plan:${id}`;
 
 export async function upcoming(days = 14, now = Date.now()): Promise<DueItem[]> {
@@ -128,7 +136,7 @@ export async function upcoming(days = 14, now = Date.now()): Promise<DueItem[]> 
 
 /** Every deadline between two times (unix seconds), past ones included: the calendar shows whole weeks. */
 /** Deadlines between two times. Finished personal items only when asked (the calendar shows them with ✓). */
-export async function dueBetween(from: number, to: number, includeDone = false, opts: { past?: boolean } = {}): Promise<DueItem[]> {
+export async function dueBetween(from: number, to: number, includeDone = false, opts: { past?: boolean; /** Only the ones left out because their course is from an earlier year. */ old?: boolean } = {}): Promise<DueItem[]> {
   // Read a window wide enough to catch items whose personal date moved them into [from, to].
   const overrides = await getOverrides();
   let qFrom = from, qTo = to;
@@ -144,7 +152,10 @@ export async function dueBetween(from: number, to: number, includeDone = false, 
   const accounts = await db.accounts.toArray();
   // It covers yesterday on, so for older deadlines (`past`) only the submission status can tell.
   const calendarWorks = !opts.past && accounts.length > 0 && accounts.every((a) => !!a.lastSyncOk && !a.partial?.includes("calendar"));
-  const fromMoodle = mergeDeadlines(assignments, events, courses, qFrom, qTo, calendarWorks);
+  const semester = new Map(courses.map((c) => [c.id, c.semester])), keep = new Set(await getKV<string[]>(KEEP_OLD, []));
+  const all = mergeDeadlines(assignments, events, courses, qFrom, qTo, calendarWorks);
+  if (opts.old) return all.filter((x) => afterItsYear(semester.get(x.courseId), x.due) && !overrides[x.id]);
+  const fromMoodle = all.filter((x) => keep.has(x.courseId) || overrides[x.id] || !afterItsYear(semester.get(x.courseId), x.due));
   // Assignments Moodle does not know about (typed in the planner) count like any other deadline.
   const name = new Map(courses.map((c) => [c.id, courseName(c)]));
   const external = (await db.plannerItems.where("due").between(qFrom, qTo, true, true).toArray())

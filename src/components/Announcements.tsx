@@ -12,6 +12,8 @@ import { discussionUrl, loadPosts, markAllRead, markRead, replyHtml, replySubjec
 import { isDemo } from "../demo/mode";
 import { toast } from "./fx";
 import MessageDigest from "./MessageDigest";
+import { DegreeSwitch } from "./Degrees";
+import { useLens, type Sees } from "../grades/degreeStore";
 import { clientFor } from "../moodle/sync";
 import { safeHref } from "../lib/safe";
 import { SafeHtml, htmlText } from "./SafeHtml";
@@ -28,9 +30,10 @@ const when = (sec: number, lang: string) => {
 };
 
 /** The newest items across courses: for the dashboard. */
-export function useRecentDiscussions(limit = 5) {
+const everything: Sees = () => true;
+export function useRecentDiscussions(limit = 5, sees = everything) {
   const prefs = useCoursePrefs();
-  return useLiveQuery(async () => (await db.discussions.orderBy("modified").reverse().limit(60).toArray()).filter((d) => !isHidden(d.courseId, prefs)).slice(0, limit), [limit, prefs]);
+  return useLiveQuery(async () => (await db.discussions.orderBy("modified").reverse().filter((d) => !isHidden(d.courseId, prefs) && sees(d.courseId)).limit(limit).toArray()), [limit, prefs, sees]);
 }
 
 export function Announcements({ courseId, initialOpen }: { courseId?: string; initialOpen?: string }) {
@@ -44,8 +47,10 @@ export function Announcements({ courseId, initialOpen }: { courseId?: string; in
     const courses = await db.courses.toArray();
     return { list, courses };
   }, [courseId]);
-  if (!data) return null;
-  const visible = data.list.filter((d) => courseId || !isHidden(d.courseId, prefs));
+  const lens = useLens();
+  if (!data || !lens.ready) return null;
+  const visible = data.list.filter((d) => courseId || (!isHidden(d.courseId, prefs) && lens.sees(d.courseId)));
+  const degrees = !courseId && <DegreeSwitch tracks={lens.tracks} view={lens.view} onView={(v) => void lens.setView(v)} />;
   const shown = visible
     .filter((d) => filter === "all" || (filter === "unread" ? !d.read : d.kind === filter))
     // Staff announcements first (pinned on top), then discussions; newest first in each.
@@ -56,11 +61,11 @@ export function Announcements({ courseId, initialOpen }: { courseId?: string; in
 
   if (!visible.length) {
     return (
-      <Card className="py-10 text-center">
+      <div className="space-y-3">{degrees}<Card className="py-10 text-center">
         <IconBadge n="megaphone" tone="violet" size={56} />
         <p className="mt-2 font-medium text-slate-700">{t("forums.emptyTitle")}</p>
         <p className="mx-auto mt-1 max-w-md text-sm text-slate-500">{t("forums.emptyBody")}</p>
-      </Card>
+      </Card></div>
     );
   }
 
@@ -68,6 +73,7 @@ export function Announcements({ courseId, initialOpen }: { courseId?: string; in
 
   return (
     <div className="space-y-3">
+      {degrees}
       <MessageDigest msgs={digestMsgs} />
       <div className="flex flex-wrap items-center gap-2">
         <div role="radiogroup" aria-label={t("forums.filter")} className="inline-flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1">
@@ -78,7 +84,7 @@ export function Announcements({ courseId, initialOpen }: { courseId?: string; in
             </button>
           ))}
         </div>
-        {unread > 0 && <button type="button" onClick={() => void markAllRead(courseId)} className="ms-auto text-sm text-brand-700 hover:underline"><AppIcon n="check" /> {t("forums.markAll")}</button>}
+        {unread > 0 && <button type="button" onClick={() => void markAllRead(courseId, (id) => !!courseId || (!isHidden(id, prefs) && lens.sees(id)))} className="ms-auto text-sm text-brand-700 hover:underline"><AppIcon n="check" /> {t("forums.markAll")}</button>}
       </div>
       {shown.length === 0 ? <p className="py-6 text-center text-sm text-slate-500">{t("forums.noneHere")}</p> : (
         <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">

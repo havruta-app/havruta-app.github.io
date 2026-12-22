@@ -14,6 +14,7 @@ import { courseLook } from "../components/look";
 import { celebrateAt, toast } from "../components/fx";
 import { Button, Input, Select } from "../components/ui";
 import { AppIcon } from "../components/ui/AppIcons";
+import type { Sees } from "../grades/degreeStore";
 
 const TYPE = "application/x-havruta-card";
 const COL_ICON: Record<Column, string> = { todo: "clipboard", doing: "sliders", review: "hourglass", done: "checkCircle" };
@@ -24,10 +25,11 @@ const COL_TONE: Record<Column, string> = {
   done: "bg-emerald-50",
 };
 
-export default function BoardView({ courses, onOpen, onAdd }: { courses: Course[]; onOpen: (p: PlannerItem) => void; onAdd: () => void }) {
+export default function BoardView({ courses, sees, onOpen, onAdd }: { sees: Sees; courses: Course[]; onOpen: (p: PlannerItem) => void; onAdd: () => void }) {
   const { t, i18n } = useTranslation();
   const rtl = i18n.dir() === "rtl";
-  const items = useLiveQuery(() => db.plannerItems.toArray(), []) ?? [];
+  const every = useLiveQuery(() => db.plannerItems.toArray(), []);
+  const items = useMemo(() => (every ?? []).filter((p) => sees(p.courseId)), [every, sees]);
   const [courseId, setCourseId] = useState("");
   const [tag, setTag] = useState("");
   const [q, setQ] = useState("");

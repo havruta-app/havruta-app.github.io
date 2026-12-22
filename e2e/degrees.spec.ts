@@ -35,3 +35,39 @@ test("one degree: no sign of degrees; a master's separates grades, home and the 
   await page.keyboard.press("Escape");
   await expect(hero).toContainText("81.90"); await expect(page.locator(MARKS)).toHaveCount(0);
 });
+
+test("the chosen degree filters home, courses, calendar, messages, flashcards and notes", async ({ page, errors }) => {
+  void errors;
+  await enterDemo(page);
+  await go(page, "#/cards");
+  await expect(page.locator("[data-degree-switch]")).toHaveCount(0);
+  await go(page, "#/grades");
+  await page.locator("[data-degrees-open]").click();
+  const box = page.getByRole("dialog");
+  await box.getByRole("button", { name: "יצירת התואר" }).click();
+  await box.getByRole("button", { name: "סיום" }).click();
+  const pick = (name: string) => page.locator("[data-degree-switch]").first().getByRole("button", { name, exact: true }).click();
+
+  // Nothing is in the master's yet: no institution, no deadlines; the other degree's are one click away.
+  await go(page, "#/courses"); await pick("תואר שני");
+  await expect(page.locator('main a[href^="#/course/"]')).toHaveCount(0);
+  await go(page, "#/");
+  await expect(page.locator("[data-other-degrees]")).toBeVisible();
+  await page.locator("[data-other-degrees]").click();
+  await expect(page.locator("[data-other-degrees]")).toHaveCount(0);
+
+  await pick("תואר ראשון");
+  await go(page, "#/calendar?view=month");
+  const items = page.locator("[data-day] [role=button]");
+  await expect(items.first()).toBeVisible();
+  const before = await items.count();
+  await pick("תואר שני"); await expect.poll(() => items.count()).toBeLessThan(before);
+  for (const r of ["#/cards", "#/notes", "#/messages", "#/recordings"]) {
+    await go(page, r); await expect(page.locator("[data-degree-switch]")).toBeVisible();
+    await pick("תואר ראשון"); await expectNoOverflow(page, r);
+    await pick("תואר שני");
+  }
+  await go(page, "#/cards"); await pick("הכול");
+  await page.getByLabel("סידור").selectOption("degree");
+  await expect(page.locator("[data-tools-group]").first()).toContainText("תואר ראשון");
+});

@@ -61,7 +61,7 @@ describe("month view", () => {
     await db.plannerItems.bulkPut([item({ id: "t1", title: "Print sheet", kind: "task" }), item({ id: "e1", title: "Quiz", kind: "exam", courseId: "a:2", due: at(18) }), item({ id: "m1", title: "Office hours", kind: "meeting", due: at(13) })]);
     const host = document.createElement("div"); document.body.append(host);
     const root = createRoot(host), none = () => {};
-    await act(async () => { root.render(<MonthView month={new Date(2026, 11, 1)} onPickDay={none} onOpenItem={none} onOpenWeek={none} onMoodleDrop={none} />); });
+    await act(async () => { root.render(<MonthView sees={() => true} month={new Date(2026, 11, 1)} onPickDay={none} onOpenItem={none} onOpenWeek={none} onMoodleDrop={none} />); });
     const cell = () => document.querySelector('[data-day="2026-11-22"]')!;
     for (let i = 0; i < 40 && cell().querySelectorAll("[data-type]").length < 4; i++) await act(async () => { await new Promise((r) => setTimeout(r, 25)); });
     const chips = [...cell().querySelectorAll<HTMLElement>("[data-type]")].map((e) => [e.dataset.type, e.dataset.tone]);

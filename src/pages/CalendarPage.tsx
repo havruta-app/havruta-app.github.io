@@ -4,9 +4,9 @@ import { useFocusTrap } from "../components/useFocusTrap";
 import { useTranslation } from "react-i18next";
 import { useOverrides } from "../components/Reminders";
 import { useLiveQuery } from "dexie-react-hooks";
-import { classInWeek, db, type ClassSlot, type Course } from "../db/db";
+import { classInWeek, db, getKV, setKV, type ClassSlot, type Course } from "../db/db";
 import { termAt, termDates } from "../schedule/semesterDates";
-import { dueBetween, type DueItem } from "../reminders";
+import { KEEP_OLD, dueBetween, type DueItem } from "../reminders";
 import { calStyle, calendarLook, type CalLook } from "../calendar/look";
 import { toneVars } from "../components/ui/palette";
 import { Alert, Button, Card, Field, Input, Select, PageTitle } from "../components/ui";
@@ -15,6 +15,11 @@ import { celebrateAt, toast } from "../components/fx";
 import { draftFromItem, newDraft as newPersonal, resizeTimes, setDone, type PersonalDraft } from "../planner/personal";
 import { DropZone, MoodleDropDialog, dragProps, type DragPayload } from "../planner/dnd";
 import { AppIcon } from "../components/ui/AppIcons";
+import { DegreeSwitch } from "../components/Degrees";
+import { useLens } from "../grades/degreeStore";
+import { HIDE_MOODLE } from "../calendar/clear";
+const ClearCalendar = lazy(() => import("../components/ClearCalendar"));
+const FinishedNote = lazy(() => import("../components/FinishedNote"));
 const PersonalItemDialog = lazy(() => import("../components/PersonalItemDialog"));
 const PhoneCalendarDialog = lazy(() => import("../components/PhoneCalendarDialog"));
 const MessageSuggestions = lazy(() => import("../components/MessageSuggestions"));
@@ -55,10 +60,11 @@ export function CalendarPage() {
   const fileRef = useRef<HTMLInputElement>(null);
   useEffect(() => { const i = setInterval(() => setNow(new Date()), 60_000); return () => clearInterval(i); }, []);
 
-  const classes = (useLiveQuery(() => db.classes.toArray(), []) ?? []).filter((c) => !c.deleted);
+  const lens = useLens(), { sees } = lens;
+  const classes = (useLiveQuery(() => db.classes.toArray(), []) ?? []).filter((c) => !c.deleted && sees(c.courseId));
   const courses = useLiveQuery(() => db.courses.toArray(), []) ?? [];
   const look = calendarLook(courses, classes);
-  const stamp = useLiveQuery(async () => `${await db.deadlines.count()}:${await db.assignments.count()}:${(await db.plannerItems.toArray()).map((p) => p.updatedAt).join()}`, []);
+  const stamp = useLiveQuery(async () => `${await db.deadlines.count()}:${await db.assignments.count()}:${(await db.plannerItems.toArray()).map((p) => p.updatedAt).join()}:${(await getKV<string[]>(KEEP_OLD, [])).join()}`, []);
   const [pdraft, setPdraft] = useState<PersonalDraft | null>(null);
   const [mdrop, setMdrop] = useState<MoodleDrop | null>(null);
   const onMoodle = (item: MoodleDrop["item"], d: Date) => setMdrop({ item, day: d });
@@ -79,7 +85,10 @@ export function CalendarPage() {
     return () => removeEventListener("hashchange", open);
   }, []);
   const [phone, setPhone] = useState(false);
-  const [due, setDue] = useState<DueItem[]>([]);
+  const [allDue, setDue] = useState<DueItem[]>([]);
+  const hideMoodle = useLiveQuery(() => getKV<boolean>(HIDE_MOODLE, false), []) ?? false;
+  const [clearing, setClearing] = useState(false);
+  const due = allDue.filter((x) => sees(x.courseId) && (x.personal || !hideMoodle));
   const overrides = useOverrides();
   const weekEnd = addDays(anchor, 7);
   useEffect(() => { void dueBetween(anchor.getTime() / 1000, weekEnd.getTime() / 1000, true).then(setDue); }, [anchor.getTime(), stamp, JSON.stringify(overrides)]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -89,7 +98,7 @@ export function CalendarPage() {
   const chipsByDay = (d: number) => dueByDay(d).filter((x) => !isTimed(x));
   const timedByDay = (d: number) => dueByDay(d).filter(isTimed);
   const classesByDay = (d: number) => classes.filter((c) => c.day === d && classInWeek(c, addDays(anchor, (d - anchor.getDay() + 7) % 7)));
-  const blocks = (useLiveQuery(() => db.studyBlocks.where("start").between(anchor.getTime(), weekEnd.getTime()).toArray(), [anchor.getTime()]) ?? []).filter((b) => !b.deleted);
+  const blocks = (useLiveQuery(() => db.studyBlocks.where("start").between(anchor.getTime(), weekEnd.getTime()).toArray(), [anchor.getTime()]) ?? []).filter((b) => !b.deleted && sees(b.courseId));
   const blocksByDay = (d: number) => blocks.filter((b) => new Date(b.start).getDay() === d);
   const minOf = (ms: number) => { const x = new Date(ms); return x.getHours() * 60 + x.getMinutes(); };
   // Sunday–Thursday always; Friday and Saturday only when something is on them.
@@ -219,6 +228,7 @@ export function CalendarPage() {
         <a href="#/miluim" className="inline-flex min-h-10 items-center gap-1 rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-medium text-slate-700 hover:bg-slate-50"><AppIcon n="medal" /> {t("miluim.short")}</a>
         <Button variant="subtle" onClick={() => setPhone(true)}><AppIcon n="phone" /> {t("phonecal.button")}</Button>
         <Button variant="subtle" onClick={() => fileRef.current?.click()}><AppIcon n="download" /> {t("cal.import")}</Button>
+        <Button variant="subtle" onClick={() => setClearing(true)}><AppIcon n="trash" /> {t("calclear.button")}</Button>
         <Button variant="subtle" onClick={() => setDraft(newDraft())}><AppIcon n="cap" /> {t("cal.add")}</Button>
         <Button onClick={() => setPdraft(newPersonal(isThisWeek ? now : addDays(anchor, day)))}><AppIcon n="plus" /> {t("pitem.add")}</Button>
         <input ref={fileRef} type="file" accept=".ics,text/calendar" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void importFile(f); }} />
@@ -234,6 +244,10 @@ export function CalendarPage() {
         <span className="ms-2 text-sm font-medium text-slate-600">{view === "month" ? month.toLocaleDateString(lang, { month: "long", year: "numeric" }) : weekLabel}</span>
       </div>}
 
+      {hideMoodle && <p data-moodle-hidden className="flex flex-wrap items-center gap-2 rounded-xl bg-slate-100 px-3 py-2 text-sm text-slate-600">{t("calclear.hiddenNow")}
+        <button type="button" onClick={() => void setKV(HIDE_MOODLE, false)} className="min-h-8 font-medium text-brand-700 hover:underline">{t("calclear.showAgain")}</button></p>}
+      {clearing && <Suspense fallback={null}><ClearCalendar onClose={() => setClearing(false)} /></Suspense>}
+      <DegreeSwitch tracks={lens.tracks} view={lens.view} onView={(v) => void lens.setView(v)} />
       <div role="tablist" data-tour="cal-views" aria-label={t("planner.views")} className="flex w-fit flex-wrap gap-1 rounded-xl bg-slate-100 p-1">
         {VIEWS.map((v) => (
           <button key={v} type="button" role="tab" aria-selected={view === v} onClick={() => setView(v)}
@@ -243,10 +257,10 @@ export function CalendarPage() {
 
       {view !== "week" && (
         <Suspense fallback={<div className="h-40 animate-pulse rounded-2xl bg-slate-100" />}>
-          {view === "month" && <MonthView month={month} onPickDay={(d) => setPdraft(newPersonal(d))} onOpenItem={openItem} onOpenWeek={(d) => { setAnchor(weekStart(d)); setDay(d.getDay()); setView("week"); }} onMoodleDrop={onMoodle} />}
-          {view === "agenda" && <AgendaView courses={courses} />}
-          {view === "planner" && <PlannerPanel courses={courses} />}
-          {view === "board" && <BoardView courses={courses} onOpen={(p) => setPdraft(draftFromItem(p))} onAdd={() => setPdraft(newPersonal(now))} />}
+          {view === "month" && <MonthView sees={sees} month={month} onPickDay={(d) => setPdraft(newPersonal(d))} onOpenItem={openItem} onOpenWeek={(d) => { setAnchor(weekStart(d)); setDay(d.getDay()); setView("week"); }} onMoodleDrop={onMoodle} />}
+          {view === "agenda" && <AgendaView sees={sees} courses={courses} />}
+          {view === "planner" && <PlannerPanel sees={sees} courses={courses} />}
+          {view === "board" && <BoardView sees={sees} courses={courses} onOpen={(p) => setPdraft(draftFromItem(p))} onAdd={() => setPdraft(newPersonal(now))} />}
         </Suspense>
       )}
       {view === "week" && <>
@@ -344,6 +358,7 @@ export function CalendarPage() {
       {draft && <ClassDialog draft={draft} courses={courses} onClose={() => setDraft(null)} />}
       {pdraft && <Suspense fallback={null}><PersonalItemDialog draft={pdraft} onClose={() => { setPdraft(null); if (location.hash.includes("item=")) history.replaceState(null, "", "#/calendar"); }}
         onWeeklyClass={() => { const d = new Date(pdraft.date); setPdraft(null); setDraft(newDraft(d.getDay(), pdraft.allDay ? undefined : pdraft.start)); }} /></Suspense>}
+      <Suspense fallback={null}><FinishedNote sees={sees} /></Suspense>
       {phone && <Suspense fallback={null}><PhoneCalendarDialog onClose={() => setPhone(false)} /></Suspense>}
       {mdrop && <MoodleDropDialog item={mdrop.item} day={mdrop.day} onClose={() => setMdrop(null)} />}
     </div>

@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, getKV } from "../db/db";
 import { courseName, useCoursePrefs } from "../courses/prefs";
-import { DEGREE_TYPES, PRESETS, PRIMARY, degreeOf, type DegreeTrack, type DegreeType } from "../grades/degrees";
+import { DEGREE_TYPES, PRESETS, PRIMARY, degreeHomes, degreeOf, type DegreeTrack, type DegreeType } from "../grades/degrees";
 import { useDegrees } from "../grades/degreeStore";
 import { addDegree, assignDegree, assignSemester, deleteDegree, editDegree, setActiveDegree } from "../grades/degreeEdit";
 import type { ManualCourse } from "../grades/overview";
@@ -15,7 +15,7 @@ import { Button, Input, Select } from "./ui";
 import { useFocusTrap } from "./useFocusTrap";
 import { AppIcon } from "./ui/AppIcons";
 
-interface Item { id: string; name: string; semester: string; degree: string }
+interface Item { id: string; name: string; semester: string; degree: string; teach?: boolean }
 
 export default function DegreeManager({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
@@ -110,13 +110,18 @@ function TrackRow({ d }: { d: DegreeTrack }) {
 function Assign({ tracks }: { tracks: DegreeTrack[] }) {
   const { t } = useTranslation();
   const prefs = useCoursePrefs();
-  const items = useLiveQuery(async () => {
-    const courses = await db.courses.filter((c) => c.role !== "staff").toArray(), manual = await getKV<ManualCourse[]>("grades.manual", []);
-    return [...courses.map((c): Item => ({ id: c.id, name: courseName(c, prefs), semester: c.semester ?? "", degree: degreeOf(c, tracks) })), ...manual.map((m): Item => ({ id: `m:${m.id}`, name: m.name, semester: m.semester, degree: degreeOf(m, tracks) }))];
+  const found = useLiveQuery(async () => {
+    const courses = await db.courses.toArray(), homes = degreeHomes(courses, tracks), manual = await getKV<ManualCourse[]>("grades.manual", []);
+    return [...courses.map((c): Item => ({ id: c.id, name: courseName(c, prefs), semester: c.semester ?? "", degree: homes.get(c.id)!, teach: c.role === "staff" })), ...manual.map((m): Item => ({ id: `m:${m.id}`, name: m.name, semester: m.semester, degree: degreeOf(m, tracks) }))];
   }, [prefs, tracks]) ?? [];
-  if (!items.length) return null;
+  if (!found.length) return null;
+  const items = found.filter((x) => !x.teach), teaching = found.filter((x) => x.teach);
   const groups = [...new Set(items.map((x) => x.semester))].sort().reverse();
   const options = tracks.map((d) => <option key={d.id} value={d.id}>{d.name}</option>);
+  const one = (x: Item) => (
+    <li key={x.id} className="flex items-center gap-2"><span className="min-w-0 flex-1 break-words">{x.name}</span>
+      <Select className="!w-auto max-w-[9rem] !py-1 text-xs" aria-label={t("degrees.moveCourse", { name: x.name })} value={x.degree} onChange={(e) => void assignDegree([x.id], e.target.value)}>{options}</Select></li>
+  );
   const move = async (sem: string, onwards: boolean, to: string) => {
     const count = sem ? await assignSemester(sem, onwards, to) : (await assignDegree(items.filter((x) => !x.semester).map((x) => x.id), to), items.filter((x) => !x.semester).length);
     toast(t("degrees.moved", { count, name: tracks.find((d) => d.id === to)?.name }));
@@ -137,14 +142,16 @@ function Assign({ tracks }: { tracks: DegreeTrack[] }) {
                 {sem && sem !== groups[0] && same && <button type="button" onClick={() => void move(sem, true, same)} className="min-h-9 rounded-lg px-2 text-xs font-medium text-brand-700 hover:bg-brand-50">{t("degrees.onwards")}</button>}
               </div>
               <details className="mt-1 text-sm"><summary className="cursor-pointer text-xs text-slate-500">{t("degrees.oneByOne")}</summary>
-                <ul className="mt-1 space-y-1">{list.map((x) => (
-                  <li key={x.id} className="flex items-center gap-2"><span className="min-w-0 flex-1 break-words">{x.name}</span>
-                    <Select className="!w-auto max-w-[9rem] !py-1 text-xs" aria-label={t("degrees.moveCourse", { name: x.name })} value={x.degree} onChange={(e) => void assignDegree([x.id], e.target.value)}>{options}</Select></li>
-                ))}</ul>
+                <ul className="mt-1 space-y-1">{list.map(one)}</ul>
               </details>
             </li>
           );
         })}
+        {teaching.length > 0 && <li data-teaching className="rounded-xl bg-slate-50 p-2.5">
+          <span className="text-sm font-medium text-slate-800"><AppIcon n="cap" /> {t("roles.teaching")}</span>
+          <p className="text-xs text-slate-500">{t("degrees.teachHint")}</p>
+          <ul className="mt-1 space-y-1 text-sm">{teaching.map(one)}</ul>
+        </li>}
       </ul>
     </section>
   );

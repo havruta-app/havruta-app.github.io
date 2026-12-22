@@ -73,8 +73,8 @@ export async function syncForums(client: MoodleClient, account: Account, moodleI
 
 export const discussionUrl = (site: string, discussionId: number) => `${site.replace(/\/+$/, "")}/mod/forum/discuss.php?d=${discussionId}`;
 export const markRead = (id: string) => db.discussions.update(id, { read: true });
-export const markAllRead = (courseId?: string) =>
-  (courseId ? db.discussions.where("courseId").equals(courseId) : db.discussions.toCollection()).filter((d) => !d.read).modify({ read: true });
+export const markAllRead = (courseId?: string, only: (courseId: string) => boolean = () => true) =>
+  (courseId ? db.discussions.where("courseId").equals(courseId) : db.discussions.toCollection()).filter((d) => !d.read && only(d.courseId)).modify({ read: true });
 
 export async function loadPosts(client: MoodleClient, d: Discussion) {
   const { posts } = await client.discussionPosts(d.discussionId);

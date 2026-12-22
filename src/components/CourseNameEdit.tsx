@@ -7,14 +7,12 @@ import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import type { Course } from "../db/db";
 import { courseName, isHidden, setAlias, setHidden, useCoursePrefs } from "../courses/prefs";
-import { db } from "../db/db";
 import { go } from "./hooks";
 import { isLocalCourse } from "../courses/local";
 import { useFocusTrap } from "./useFocusTrap";
 import { toast } from "./fx";
-import { useLiveQuery } from "dexie-react-hooks";
 import { degreeOf } from "../grades/degrees";
-import { useDegrees } from "../grades/degreeStore";
+import { useDegrees, useLens } from "../grades/degreeStore";
 import { assignDegree } from "../grades/degreeEdit";
 import { DegreesButton } from "./Degrees";
 import { Button, Card, Select } from "./ui";
@@ -43,7 +41,7 @@ export function CourseNameDialog({ course, onClose }: { course: Course; onClose:
   useEffect(() => { ref.current?.querySelector("input")?.focus(); }, []);
   const hidden = isHidden(course.id, prefs);
   const [scan, setScan] = useState(false);
-  const { tracks, multi } = useDegrees(), live = useLiveQuery(() => db.courses.get(course.id), [course.id]);
+  const { tracks, multi, homes } = useLens();
   if (scan) return <Suspense fallback={null}><SyllabusScan courseId={course.id} onClose={onClose} /></Suspense>;
   const save = async () => { await setAlias(course.id, name); toast(t("cprefs.saved")); onClose(); };
   return createPortal(
@@ -60,8 +58,8 @@ export function CourseNameDialog({ course, onClose }: { course: Course; onClose:
             <div className="mt-0.5 break-words text-slate-800"><bdi>{course.fullname}</bdi></div>
             {name.trim() && <button type="button" className="mt-2 font-medium text-brand-700 hover:underline" onClick={() => setName("")}><AppIcon n="undo" /> {t("cprefs.reset")}</button>}
           </div>
-          {multi && course.role !== "staff" && <label className="block text-sm font-medium text-slate-700">{t("degrees.courseDegree")}
-            <Select className="mt-1" value={degreeOf(live ?? course, tracks)} onChange={(e) => void assignDegree([course.id], e.target.value)}>{tracks.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</Select></label>}
+          {multi && <label className="block text-sm font-medium text-slate-700">{t("degrees.courseDegree")}
+            <Select className="mt-1" value={homes.get(course.id) ?? degreeOf(course, tracks)} onChange={(e) => void assignDegree([course.id], e.target.value)}>{tracks.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</Select></label>}
           <Button type="button" variant="subtle" className="w-full" onClick={() => setScan(true)}><AppIcon n="file" /> {t("scan.open")}</Button>
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
             <button type="button" className="rounded-lg px-2 py-1.5 text-sm text-slate-600 hover:bg-slate-100"

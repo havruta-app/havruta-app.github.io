@@ -17,6 +17,8 @@ import { getRecStates, watchProgress } from "../study/chapters";
 import { courseLook } from "../components/look";
 import { Card, PageTitle } from "../components/ui";
 import { AppIcon, IconBadge } from "../components/ui/AppIcons";
+import { DegreeSwitch } from "../components/Degrees";
+import { useLens } from "../grades/degreeStore";
 
 type BlockInfo = { hasBlock: boolean; links: { title: string; href: string }[] };
 const fold = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[\u0591-\u05C7]/g, "").replace(/["'׳״]/g, "");
@@ -26,6 +28,7 @@ export function RecordingsPage() {
   const prefs = useCoursePrefs();
   const [q, setQ] = useState("");
   const [only, setOnly] = useState("");
+  const lens = useLens(), { sees } = lens;
   const data = useLiveQuery(async () => {
     const [courses, accounts, sections] = await Promise.all([db.courses.toArray(), db.accounts.toArray(), db.sections.toArray()]);
     const by = new Map<string, typeof sections>();
@@ -37,7 +40,7 @@ export function RecordingsPage() {
   }, []);
   const view = useMemo(() => {
     if (!data) return null;
-    const courses = data.courses.filter((c) => !isHidden(c.id, prefs));
+    const courses = data.courses.filter((c) => !isHidden(c.id, prefs) && sees(c.id));
     const recOf = new Map(data.recs.map((r) => [r.courseId, r]));
     const portals = panoptoPortals(data.recs.flatMap((r) => [...r.items.map((i) => i.href), ...r.blockLinks.map((l) => l.href)]));
     for (const a of data.accounts) {
@@ -46,7 +49,7 @@ export function RecordingsPage() {
     }
     const needle = fold(q.trim());
     const groups = courses
-      .filter((c) => !only || c.id === only)
+      .filter((c) => !only || !courses.some((x) => x.id === only) || c.id === only)
       .map((c) => {
         const r = recOf.get(c.id)!;
         const items = needle ? r.items.filter((i) => fold(`${i.name} ${i.section}`).includes(needle) || fold(courseName(c, prefs)).includes(needle)) : r.items;
@@ -54,9 +57,9 @@ export function RecordingsPage() {
       })
       .filter(({ r }) => r.items.length || r.blockLinks.length || r.hasBlock || !needle);
     return { courses, groups, portals };
-  }, [data, prefs, q, only]);
+  }, [data, prefs, q, only, sees]);
 
-  if (!view) return null;
+  if (!view || !lens.ready) return null;
   const site = (c: Course) => data!.accounts.find((a) => a.id === c.accountId)?.siteUrl;
   const total = view.groups.reduce((n, g) => n + g.r.items.length + g.r.blockLinks.length, 0);
 
@@ -74,6 +77,7 @@ export function RecordingsPage() {
           </a>
         ))}
       </header>
+      <DegreeSwitch tracks={lens.tracks} view={lens.view} onView={(v) => void lens.setView(v)} />
 
       {view.courses.length === 0 ? (
         <Card className="py-10 text-center"><IconBadge n="video" tone="rose" size={56} /><p className="mt-2 text-sm text-slate-600">{t("rechub.noCourses")}</p></Card>

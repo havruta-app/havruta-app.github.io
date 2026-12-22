@@ -7,7 +7,7 @@ import { safeHref } from "../lib/safe";
 import { useTranslation } from "react-i18next";
 import { useLiveQuery } from "dexie-react-hooks";
 import { classInWeek, db, getKV, setKV, type ClassSlot, type Course, type PlannerItem, type StudyBlock } from "../db/db";
-import { dueBetween, plannerDueId, type DueItem } from "../reminders";
+import { KEEP_OLD, dueBetween, plannerDueId, type DueItem } from "../reminders";
 import { addDays, toMin, weekStart } from "../calendar/timetable";
 import { MS, atLocal, shiftDays, crunches, examClashes, schedule, type Planned } from "../planner/plan";
 import { Alert, Button, Card, Field, Input, Select } from "../components/ui";
@@ -15,6 +15,8 @@ import { MODULE_ICON } from "../components/look";
 import { calStyle, calendarLook, type CalLook, type CalendarLook } from "../calendar/look";
 import { toast } from "../components/fx";
 import { AppIcon } from "../components/ui/AppIcons";
+import { HIDE_MOODLE } from "../calendar/clear";
+import type { Sees } from "../grades/degreeStore";
 
 const { H } = MS;
 const dayKey = (t: number) => { const d = new Date(t); return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`; };
@@ -31,11 +33,12 @@ export function expandClasses(classes: ClassSlot[], from: number, days: number) 
   return out;
 }
 
-function useDue(from: number, to: number) {
-  const stamp = useLiveQuery(async () => `${await db.deadlines.count()}:${await db.assignments.count()}:${(await db.plannerItems.toArray()).map((p) => p.updatedAt).join()}:${(await db.kv.get("private.dueOverrides"))?.updatedAt ?? 0}`, []);
+function useDue(from: number, to: number, sees: Sees) {
+  const stamp = useLiveQuery(async () => `${await db.deadlines.count()}:${await db.assignments.count()}:${(await db.plannerItems.toArray()).map((p) => p.updatedAt).join()}:${(await db.kv.get("private.dueOverrides"))?.updatedAt ?? 0}:${(await getKV<string[]>(KEEP_OLD, [])).join()}`, []);
   const [due, setDue] = useState<DueItem[]>([]);
   useEffect(() => { void dueBetween(Math.floor(from / 1000), Math.floor(to / 1000), true).then(setDue); }, [from, to, stamp]);
-  return due;
+  const hideMoodle = useLiveQuery(() => getKV<boolean>(HIDE_MOODLE, false), []) ?? false;
+  return useMemo(() => due.filter((x) => sees(x.courseId) && (x.personal || !hideMoodle)), [due, sees, hideMoodle]);
 }
 
 /** A warning strip when deadlines pile up or two exams sit too close. */
@@ -112,15 +115,15 @@ function DaySheet({ day, rows, onClose, onItem, onAdd, onWeek }: { day: Date; ro
 
 const SHOWN = 4;
 /** `month`: any day of the month to show. */
-export function MonthView({ month, onPickDay, onOpenItem, onOpenWeek, onMoodleDrop }: { month: Date; onPickDay: (d: Date) => void; onOpenItem: (id: string) => void; onOpenWeek: (d: Date) => void; onMoodleDrop: (m: Extract<DragPayload, { moodle: unknown }>["moodle"], day: Date) => void }) {
+export function MonthView({ sees, month, onPickDay, onOpenItem, onOpenWeek, onMoodleDrop }: { sees: Sees; month: Date; onPickDay: (d: Date) => void; onOpenItem: (id: string) => void; onOpenWeek: (d: Date) => void; onMoodleDrop: (m: Extract<DragPayload, { moodle: unknown }>["moodle"], day: Date) => void }) {
   const { t, i18n } = useTranslation();
   const first = new Date(month.getFullYear(), month.getMonth(), 1);
   const gridStart = weekStart(first);
   const cells = Array.from({ length: 42 }, (_, i) => addDays(gridStart, i));
-  const due = useDue(gridStart.getTime(), addDays(gridStart, 42).getTime());
-  const blocks = useLiveQuery(() => db.studyBlocks.where("start").between(gridStart.getTime(), addDays(gridStart, 42).getTime()).toArray(), [gridStart.getTime()]) ?? [];
+  const due = useDue(gridStart.getTime(), addDays(gridStart, 42).getTime(), sees);
+  const blocks = (useLiveQuery(() => db.studyBlocks.where("start").between(gridStart.getTime(), addDays(gridStart, 42).getTime()).toArray(), [gridStart.getTime()]) ?? []).filter((b) => sees(b.courseId));
   // Weekly classes repeat on their weekday; shown small, in time order, so the month still reads at a glance.
-  const classes = (useLiveQuery(() => db.classes.toArray(), []) ?? []).filter((c) => !c.deleted).sort((a, b) => a.start.localeCompare(b.start));
+  const classes = (useLiveQuery(() => db.classes.toArray(), []) ?? []).filter((c) => !c.deleted && sees(c.courseId)).sort((a, b) => a.start.localeCompare(b.start));
   const courseList = useLiveQuery(() => db.courses.toArray(), []) ?? [];
   const classLabel = (c: ClassSlot) => { const co = c.courseId ? courseList.find((x) => x.id === c.courseId) : undefined; return co ? courseName(co) : c.title; };
   const look = calendarLook(courseList, classes);
@@ -179,13 +182,13 @@ export function MonthView({ month, onPickDay, onOpenItem, onOpenWeek, onMoodleDr
 
 const Row = ({ href, ...p }: { href?: string; style: React.CSSProperties; className: string; children: React.ReactNode }) => (href ? <a href={href} {...p} /> : <div {...p} />);
 
-export function AgendaView({ courses }: { courses: Course[] }) {
+export function AgendaView({ courses, sees }: { courses: Course[]; sees: Sees }) {
   const { t, i18n } = useTranslation();
   const from = startOfDay(Date.now());
   const to = shiftDays(from, 14);
-  const due = useDue(from, to);
-  const classes = useLiveQuery(() => db.classes.toArray(), []) ?? [];
-  const blocks = (useLiveQuery(() => db.studyBlocks.where("start").between(from, to).toArray(), [from]) ?? []).filter((b) => !b.deleted);
+  const due = useDue(from, to, sees);
+  const classes = (useLiveQuery(() => db.classes.toArray(), []) ?? []).filter((c) => sees(c.courseId));
+  const blocks = (useLiveQuery(() => db.studyBlocks.where("start").between(from, to).toArray(), [from]) ?? []).filter((b) => !b.deleted && sees(b.courseId));
   const look = calendarLook(courses, classes);
   const days = Array.from({ length: 14 }, (_, i) => shiftDays(from, i));
   return (
@@ -218,14 +221,15 @@ export function AgendaView({ courses }: { courses: Course[] }) {
 interface PlanSettings { start: string; end: string; freeDays: number[]; sessionMin: number }
 const DEFAULT_SETTINGS: PlanSettings = { start: "16:00", end: "21:00", freeDays: [5, 6], sessionMin: 50 };
 
-export function PlannerPanel({ courses }: { courses: Course[] }) {
+export function PlannerPanel({ courses, sees }: { courses: Course[]; sees: Sees }) {
   const { t, i18n } = useTranslation();
   // The planner board is for hand-ins: meetings, tasks and exams you added live in the calendar.
-  const items = (useLiveQuery(() => db.plannerItems.orderBy("due").toArray(), []) ?? []).filter((x) => !x.deleted && (!x.kind || x.kind === "homework"));
+  const items = (useLiveQuery(() => db.plannerItems.orderBy("due").toArray(), []) ?? []).filter((x) => !x.deleted && (!x.kind || x.kind === "homework") && sees(x.courseId));
   const settings = useLiveQuery(() => getKV<PlanSettings>("planner.settings", DEFAULT_SETTINGS), []) ?? DEFAULT_SETTINGS;
   const estimates = useLiveQuery(() => getKV<Record<string, number>>("planner.hours", {}), []) ?? {};
   const [preview, setPreview] = useState<{ blocks: Planned[]; short: { taskId: string; hours: number }[] } | null>(null);
-  const [due, setDue] = useState<DueItem[]>([]);
+  const [allDue, setDue] = useState<DueItem[]>([]);
+  const due = allDue.filter((x) => sees(x.courseId));
   const now = Date.now();
   useEffect(() => { void dueBetween(Math.floor(now / 1000), Math.floor(shiftDays(now, 14) / 1000)).then((d) => setDue(d.filter((x) => !x.personal || x.personal.kind === "homework"))); }, [items.length, JSON.stringify(estimates)]); // eslint-disable-line react-hooks/exhaustive-deps
 
