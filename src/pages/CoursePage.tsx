@@ -31,10 +31,11 @@ const NotesTab = lazy(() => import("./NotesTab").then((m) => ({ default: m.Notes
 const StaffTools = lazy(() => import("../components/StaffTools").then((m) => ({ default: m.StaffTools })));
 const Announcements = lazy(() => import("../components/Announcements"));
 const PastExams = lazy(() => import("../components/PastExams"));
+const ExamHub = lazy(() => import("../components/ExamHub"));
 const CourseSidePanel = lazy(() => import("../components/CourseSidePanel"));
 const StudyTab = lazy(() => import("../components/Study").then((m) => ({ default: m.StudyTab })));
 
-type Tab = "materials" | "recordings" | "assignments" | "forums" | "grades" | "feed" | "exams" | "study" | "notes" | "ai" | "staff";
+type Tab = "materials" | "recordings" | "assignments" | "forums" | "grades" | "feed" | "exams" | "examhub" | "study" | "notes" | "ai" | "staff";
 
 export function stripHtml(html: string) {
   return new DOMParser().parseFromString(html || "", "text/html").body.textContent?.replace(/\s+\n/g, "\n").trim() ?? "";
@@ -48,7 +49,11 @@ export function CoursePage({ courseId }: { courseId: string }) {
   const [tab, setTab] = useState<Tab>(initialTab);
   // A link to another tab of the same course (help assistant, tour, dashboard) switches tabs in place.
   useEffect(() => {
-    const h = () => { const t2 = new URLSearchParams(location.hash.split("?")[1]).get("tab") as Tab | null; if (t2) setTab(t2); };
+    const h = () => {
+      const q = new URLSearchParams(location.hash.split("?")[1]);
+      const t2 = q.get("tab") as Tab | null; if (t2) setTab(t2);
+      const d = q.get("d"); if (d) setOpenMsg(d); // a link to one message while the forums tab is already open
+    };
     window.addEventListener("hashchange", h);
     return () => window.removeEventListener("hashchange", h);
   }, []);
@@ -163,6 +168,7 @@ export function CoursePage({ courseId }: { courseId: string }) {
         { id: "forums", label: t("forums.tab"), icon: "📣", badge: unreadForums || undefined },
         ...(course.role !== "staff" ? [{ id: "grades" as const, label: t("course.grades"), icon: "📊", badge: newGrades || undefined }] : []),
         { id: "feed", label: t("course.feed"), icon: "💬" },
+        ...(course.role !== "staff" ? [{ id: "examhub" as const, label: t("examHub.tab"), icon: "🎯" }] : []),
         { id: "exams", label: t("course.exams"), icon: "🗂️" },
         { id: "study", label: t("course.study"), icon: "📚" },
         { id: "notes", label: t("course.notes"), icon: "📓" },
@@ -193,6 +199,7 @@ export function CoursePage({ courseId }: { courseId: string }) {
           <div className="space-y-3">{assignments.map((a) => <AssignmentCard key={a.id} a={a} lang={i18n.language} isStaff={isStaff} courseName={courseName(course)} files={aiFiles} />)}</div>
       )}
       {tab === "grades" && course.role !== "staff" && <CourseGrades courseId={courseId} />}
+      {tab === "examhub" && <Suspense fallback={<MaterialsSkeleton />}><ExamHub courseId={courseId} onTab={(to, extra) => { history.replaceState(null, "", `#/course/${encodeURIComponent(courseId)}?tab=${to}${extra ? `&${extra}` : ""}`); setTab(to as Tab); }} /></Suspense>}
       {tab === "feed" && <CourseGroups course={course} />}
       {tab === "feed" && isStaff && account && <StaffKeyCard courseId={course.id} courseHash={course.courseHash} moodleUserId={account.userId} siteUrl={account.siteUrl} />}
       {tab === "feed" && <Feed courseHash={course.courseHash} courseKey={course.courseKey} context={`${course.fullname} ${course.shortname}`} staffName={staffName} />}

@@ -203,7 +203,9 @@
       "grades": "Getting grades",
       "note": "The first time can take up to a minute. Keep this page open."
     },
-    "experimental": "experimental"
+    "experimental": "experimental",
+    "unverifiedNote": "We haven't tested this institution with a real account yet. It will most likely work, and if anything behaves oddly we'd love to hear.",
+    "unverifiedReport": "Tell us what happened"
   },
   "course": {
     "materials": "Materials",
@@ -1793,17 +1795,36 @@
       "page": "Page",
       "setting": "Setting",
       "action": "Action",
-      "note": "Note"
+      "note": "Note",
+      "task": "Task",
+      "message": "Message",
+      "recording": "Recording",
+      "exams": "Past exams",
+      "sheet": "Cheat sheet",
+      "exam": "Exam"
     },
     "act": {
       "connect": "Connect an institution",
       "dark": "Switch to dark mode",
-      "light": "Switch to light mode"
+      "light": "Switch to light mode",
+      "newTask": "New task",
+      "focus25": "Focus for 25 minutes",
+      "sync": "Sync with Moodle",
+      "importSchedule": "Import timetable",
+      "sheet": "Cheat sheet"
     },
     "hint": {
       "move": "move",
       "open": "open",
       "close": "close"
+    },
+    "group": {
+      "actions": "Quick actions",
+      "courses": "Courses",
+      "work": "Assignments and tasks",
+      "study": "Study material",
+      "messages": "Messages and groups",
+      "pages": "Screens and settings"
     }
   },
   "demo": {
@@ -3575,5 +3596,35 @@
     "ics": "Download .ics file",
     "live": "Live calendar from Moodle",
     "shortcuts": "Once installed, long-press the icon for shortcuts to the calendar, quick add, timetable and focus."
+  },
+  "examHub": {
+    "tab": "Exam hub",
+    "countdown": "Time left",
+    "examDay": "Exam day (from the syllabus)",
+    "noExam": "No exam date for this course yet.",
+    "importExams": "Import dates from the timetable",
+    "addExam": "Add one to the calendar",
+    "left": "{{days}} days {{hours}} h",
+    "now": "Now!",
+    "need": "What you need on the exam",
+    "noGrades": "No grades from Moodle in this course yet.",
+    "needDone": "You're already above {{target}} without the exam 🎉",
+    "needImpossible": "{{target}} is out of reach with the grades so far. Check the second sitting (Moed B) or a protective grade.",
+    "needOk": "To reach {{target}} you need on the exam:",
+    "minExam": "set by the exam minimum",
+    "fullCalc": "Full calculator →",
+    "sheet": "Cheat sheet",
+    "sheetSub_one": "1 note in this course · edit, print and share",
+    "sheetSub_other": "{{count}} notes in this course · edit, print and share",
+    "cards": "Flashcards and \"exam tomorrow\" mode",
+    "cardsSub_one": "{{due}} due today out of 1 card",
+    "cardsSub_other": "{{due}} due today out of {{count}}",
+    "cardsNone": "No flashcards yet. Make some from your notes or with AI.",
+    "examsSub": "Past exams and reconstructions from every year",
+    "recSub_one": "1 recording",
+    "recSub_other": "{{count}} recordings",
+    "syllabus": "Syllabus progress",
+    "syllabusSub": "{{done}} of {{total}} topics ready",
+    "syllabusNone": "Mark syllabus topics to see what is left."
   }
 }

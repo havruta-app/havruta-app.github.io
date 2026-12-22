@@ -11,6 +11,8 @@ import { toast } from "./fx";
 const Assistant = lazy(() => import("../help/Assistant"));
 export const HIDE_KEY = "havruta.feedback.hidden";
 export const SHOW_EVENT = "havruta:feedback-show";
+/** Opens the feedback panel from anywhere (dispatch it by name, so callers needn't load this file). */
+export const OPEN_EVENT = "havruta:feedback-open";
 /** Brings the help button back after it was tucked away. */
 export function showFeedbackBubble() { localStorage.removeItem(HIDE_KEY); dispatchEvent(new Event(SHOW_EVENT)); }
 
@@ -19,6 +21,7 @@ export default function FeedbackBubble() {
   const [open, setOpen] = useState(false);
   const [hidden, setHidden] = useState(() => localStorage.getItem(HIDE_KEY) === "1");
   useEffect(() => { const on = () => setHidden(false); addEventListener(SHOW_EVENT, on); return () => removeEventListener(SHOW_EVENT, on); }, []);
+  useEffect(() => { const on = () => { setHidden(false); setOpen(true); }; addEventListener(OPEN_EVENT, on); return () => removeEventListener(OPEN_EVENT, on); }, []);
   if (hidden) return null;
   return (
     <div className="group fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] end-4 z-30 flex items-center gap-1 md:bottom-5 md:end-5 print:hidden">

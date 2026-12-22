@@ -1,4 +1,5 @@
 import { createPortal } from "react-dom";
+import { vault } from "../crypto/vault";
 import { useFocusTrap } from "../components/useFocusTrap";
 import { ExtensionGuide } from "../components/ExtensionGuide";
 import { storePairLink } from "../moodle/pairLink";
@@ -177,6 +178,11 @@ export function Connect() {
           <Input dir="ltr" type="url" required value={siteUrl} onChange={(e) => setSiteUrl(e.target.value)} />
         </Field>
         <AddressCheck siteUrl={siteUrl} onCanonical={setSiteUrl} />
+        {inst && !inst.verified && (
+          <Alert tone="info">🧪 {t("connect.unverifiedNote")}{" "}
+            {vault.isUnlocked() && <button type="button" className="text-brand-700 underline" onClick={() => dispatchEvent(new Event("havruta:feedback-open"))}>{t("connect.unverifiedReport")}</button>}
+          </Alert>
+        )}
         {!browserLogin && <Alert tone="info">🔑 {t("connect.passwordSite")}</Alert>}
         {relogin && !inst?.ssoWantsUrl && <Alert tone="info">🔁 {t("connect.link.reloginSite")}</Alert>}
         {hasExt && browserLogin && (

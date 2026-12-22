@@ -218,6 +218,9 @@ async function seed(lang: "he" | "en") {
     { id: "demo-task-3", kind: "task", title: he ? "לבקש מהמתרגל בדיקה של טיוטת הדוח" : "Ask the TA to check the report draft", courseId: cid(2), due: at(2, 12), allDay: true, checklist: [], status: "review", tags: [he ? "מעבדה" : "lab"], updatedAt: Date.now() },
     { id: "demo-task-4", kind: "task", title: he ? "לפתור 5 שאלות ממבחני עבר" : "Solve 5 past-exam questions", courseId: cid(3), due: at(3, 12), allDay: true, checklist: [], status: "todo", tags: [he ? "מבחן" : "exam"], updatedAt: Date.now() },
     { id: "demo-exam-1", kind: "exam", title: he ? "בוחן בית בחדו״א" : "Calculus take-home quiz", courseId: cid(3), due: at(1, 18), checklist: [], status: "todo", updatedAt: Date.now() },
+    // Moed A and B of Data Structures, for the course's exam hub.
+    { id: "demo-exam-ds-a", kind: "exam", title: he ? "מבני נתונים 1 · מועד א׳" : "Data Structures 1 · Moed A (first sitting)", courseId: cid(1), due: at(12, 9), endAt: at(12, 12), checklist: [], status: "todo", updatedAt: Date.now() },
+    { id: "demo-exam-ds-b", kind: "exam", title: he ? "מבני נתונים 1 · מועד ב׳" : "Data Structures 1 · Moed B (second sitting)", courseId: cid(1), due: at(40, 9), endAt: at(40, 12), checklist: [], status: "todo", updatedAt: Date.now() },
   ]);
 
   // Staff announcements and a forum thread, and staff contacts (the emails are made up).

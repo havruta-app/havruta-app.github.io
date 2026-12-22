@@ -14,7 +14,7 @@ export function FocusPage() {
   const courses = useLiveQuery(() => db.courses.toArray(), []) ?? [];
   const sessions = useLiveQuery(() => db.studySessions.where("start").above(Date.now() - 91 * 86400e3).toArray(), []) ?? [];
   const [courseId, setCourseId] = useState("");
-  const [preset, setPreset] = useState<string>("50");
+  const [preset, setPreset] = useState<string>(() => { const p = new URLSearchParams(location.hash.split("?")[1]).get("preset"); return p && PRESETS.some((x) => x.id === p) ? p : "50"; });
   const [custom, setCustom] = useState({ work: 40, rest: 8 });
   const { run, left: runLeft } = useFocusRun();
   const [muted, setMuted] = useState(() => localStorage.getItem(MUTE_KEY) === "1");

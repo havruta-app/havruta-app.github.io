@@ -25,7 +25,17 @@ export function NotesTab({ courseId, courseName, open: openId }: { courseId: str
   const notes = useLiveQuery(() => db.notes.where("courseId").equals(courseId).filter((n) => !n.deleted).toArray(), [courseId]) ?? [];
   const [sel, setSel] = useState<string | null>(openId ?? null);
   const [q, setQ] = useState("");
-  const [sheet, setSheet] = useState(false);
+  const [sheet, setSheet] = useState(() => {
+    if (!/[?&]sheet=1/.test(location.hash)) return false;
+    history.replaceState(null, "", location.hash.replace(/[?&]sheet=1/, "").replace(/^([^?]*)&/, "$1?"));
+    return true;
+  });
+  // A cheat-sheet link while this tab is already open (Ctrl+K): open it in place.
+  useEffect(() => {
+    const h = () => { if (/[?&]sheet=1/.test(location.hash)) { history.replaceState(null, "", location.hash.replace(/[?&]sheet=1/, "").replace(/^([^?]*)&/, "$1?")); setSheet(true); } };
+    addEventListener("hashchange", h);
+    return () => removeEventListener("hashchange", h);
+  }, []);
   const current = notes.find((n) => n.id === sel) ?? null;
 
   useEffect(() => { if (openId) setSel(openId); }, [openId]);

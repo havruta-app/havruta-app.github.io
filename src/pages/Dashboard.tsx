@@ -61,6 +61,14 @@ export function Dashboard({ mode = "home" }: { mode?: "home" | "courses" }) {
     finally { setBusy(false); }
   }
 
+  // #/?sync=1 (the Ctrl+K "sync with Moodle" action): sync once, then drop the flag from the address.
+  useEffect(() => {
+    if (!accounts || !/[?&]sync=1/.test(location.hash)) return;
+    history.replaceState(null, "", "#/");
+    if (accounts.length && !isDemo()) void syncAll();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [accounts]);
+
   // Sync on its own when it matters: roles never detected, a new version of Havruta, or data older than 6 hours.
   const autoRan = useRef(false);
   useEffect(() => {

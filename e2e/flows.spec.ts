@@ -106,3 +106,54 @@ test("broken share link shows a calm error, not a crash", async ({ page, errors 
   await page.goto("./#/s/u/AAAA-this-is-not-a-real-link");
   await expect(page.locator("body")).toContainText(/קישור|link/i);
 });
+
+test("Ctrl+K: unified search with groups, niqqud-insensitive, and quick actions", async ({ page, errors }) => {
+  void errors;
+  await enterDemo(page);
+  const dialog = page.getByRole("dialog", { name: /חיפוש|search/i });
+  const open = async () => { await page.keyboard.press("Control+k"); await expect(dialog).toBeVisible(); };
+  await open();
+  const box = dialog.getByRole("combobox");
+  // niqqud and geresh are ignored: "חדוא" finds חדו"א; results are grouped and the match is highlighted
+  await box.fill("חֶדוא");
+  const list = dialog.getByRole("listbox");
+  await expect(list.getByRole("option").first()).toBeVisible();
+  await expect(list.locator("mark").first()).toBeVisible();
+  await expect(list.getByText("קורסים", { exact: true })).toBeVisible();
+  // a forum message and a recording are searchable
+  await box.fill("הקלטות");
+  await expect(list.getByText("הקלטה", { exact: true }).first()).toBeVisible();
+  // quick action: new task opens the calendar with a new item
+  await box.fill("משימה חדשה");
+  await expect(list.getByRole("option").first()).toContainText("משימה חדשה");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/#\/calendar/);
+  await expect(page.locator("input[name=title]")).toBeVisible();
+  await page.keyboard.press("Escape");
+  // quick action: focus 25 sets the preset
+  await open();
+  await box.fill("פוקוס 25");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/#\/focus/);
+  await expect(page.locator("#main select").first()).toHaveValue("25");
+});
+
+test("Exam hub: countdown, need-on-exam and launchers", async ({ page, errors }) => {
+  void errors;
+  await enterDemo(page);
+  await go(page, "#/course/demo-technion%3A1%3A1?tab=examhub");
+  await expect(page.getByText("מבני נתונים 1 · מועד א׳")).toBeVisible();
+  await expect(page.getByText("מבני נתונים 1 · מועד ב׳")).toBeVisible();
+  await expect(page.getByText(/\d+ ימים ו-\d+ שעות/).first()).toBeVisible();
+  await expect(page.getByText("כמה צריך במבחן")).toBeVisible();
+  await expect(page.getByRole("progressbar")).toBeVisible(); // syllabus progress from the demo data
+  await page.getByRole("button", { name: /דף נוסחאות/ }).click();
+  await expect(page).toHaveURL(/tab=notes/);
+  await expect(page).not.toHaveURL(/sheet=1/); // opened once, then dropped from the address
+  // Launchers keep working after moving between tabs (the address must not go stale)
+  for (let i = 0; i < 2; i++) {
+    await page.getByRole("tab", { name: /חמ״ל מבחן/ }).click();
+    await page.getByRole("button", { name: /כרטיסיות ומצב/ }).click();
+    await expect(page.getByRole("tab", { name: /לימוד מהחומר/, selected: true })).toBeVisible();
+  }
+});

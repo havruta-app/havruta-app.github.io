@@ -8,9 +8,30 @@ import { LANGUAGES, setLanguage } from "../i18n";
 import { resolvedDark, setTheme } from "../theme";
 import { go } from "./hooks";
 import { isDemo } from "../demo/mode";
-import { rank, type Searchable } from "../search/fuzzy";
+import { normalize, rank, type Searchable } from "../search/fuzzy";
+import { findRecordings } from "../moodle/recordings";
 
-interface Item extends Searchable { icon: string; kind: string; run: () => void }
+/** group: the heading the result is listed under when searching. */
+type Group = "actions" | "courses" | "work" | "study" | "messages" | "pages";
+interface Item extends Searchable { icon: string; kind: string; group: Group; run: () => void }
+
+/** The title with the parts that match the query marked (niqqud, geresh and case ignored). */
+function Highlight({ text, q }: { text: string; q: string }) {
+  const toks = normalize(q).split(" ").filter((x) => x.length > 1);
+  if (!toks.length) return <>{text}</>;
+  // Map each kept character of the normalized form back to its place in the original text.
+  const marks = new Array<boolean>(text.length).fill(false);
+  let norm = ""; const at: number[] = [];
+  for (let i = 0; i < text.length; i++) {
+    const n = normalize(text[i]);
+    for (const ch of n) { norm += ch; at.push(i); }
+    if (!n && /\s/.test(text[i]) && !norm.endsWith(" ")) { norm += " "; at.push(i); }
+  }
+  for (const tok of toks) for (let k = norm.indexOf(tok); k >= 0; k = norm.indexOf(tok, k + tok.length)) for (let j = k; j < k + tok.length; j++) marks[at[j]] = true;
+  const out: React.ReactNode[] = []; let i = 0;
+  while (i < text.length) { let j = i; while (j < text.length && marks[j] === marks[i]) j++; const part = text.slice(i, j); out.push(marks[i] ? <mark key={i} className="rounded bg-amber-100 px-0.5 text-inherit">{part}</mark> : part); i = j; }
+  return <>{out}</>;
+}
 
 const RECENT_KEY = "havruta.palette.recent";
 const recent = (): string[] => { try { return JSON.parse(localStorage.getItem(RECENT_KEY) || "[]").filter((x: unknown) => typeof x === "string"); } catch { return []; } };
@@ -38,39 +59,51 @@ export default function CommandPalette({ onClose }: { onClose: () => void }) {
     input.current?.focus();
     let live = true;
     void (async () => {
-      const [courses, assigns, deadlines, groups, docs, cards, notes] = await Promise.all([
+      const [courses, assigns, deadlines, groups, docs, cards, notes, tasks, discussions, sections] = await Promise.all([
         db.courses.toArray(), db.assignments.toArray(), db.deadlines.toArray(), db.groups.toArray(),
         db.studyDocs.toArray(), db.flashcards.toArray(), db.notes.filter((n) => !n.deleted).toArray(),
+        db.plannerItems.filter((p) => !p.deleted && p.status !== "done").toArray(), db.discussions.toArray(), db.sections.toArray(),
       ]);
       const cname = new Map(courses.map((c) => [c.id, courseName(c)]));
+      const bySection = new Map<string, typeof sections>();
+      for (const s of sections) bySection.set(s.courseId, [...(bySection.get(s.courseId) ?? []), s]);
       const course = (id: string, tab?: string) => () => openHash(`#/course/${encodeURIComponent(id)}${tab ? `?tab=${tab}` : ""}`);
       const deckCount = new Map<string, number>();
       for (const c of cards) deckCount.set(c.courseId, (deckCount.get(c.courseId) ?? 0) + 1);
       const items: Item[] = [
-        ...courses.map((c) => ({ id: `c:${c.id}`, icon: "📚", kind: t("palette.kind.course"), title: courseName(c), extra: `${c.shortname} ${c.fullname}`, run: course(c.id) })),
-        ...assigns.map((a) => ({ id: `a:${a.id}`, icon: "📝", kind: t("palette.kind.assignment"), title: a.name, extra: cname.get(a.courseId) ?? "", run: course(a.courseId, "assignments") })),
-        ...deadlines.filter((d) => d.due * 1000 > Date.now() - 86400e3 * 7).map((d) => ({ id: `d:${d.id}`, icon: "⏰", kind: t("palette.kind.deadline"), title: d.name, extra: cname.get(d.courseId) ?? "", run: () => go("calendar") })),
-        ...groups.map((g) => ({ id: `g:${g.id}`, icon: "👥", kind: t("palette.kind.group"), title: g.name, run: () => openHash(`#/groups/${g.id}`) })),
-        ...docs.map((d) => ({ id: `f:${d.id}`, icon: "📄", kind: t("palette.kind.file"), title: d.title, extra: cname.get(d.courseId) ?? "", run: course(d.courseId, "study") })),
-        ...notes.map((n) => ({ id: `n:${n.id}`, icon: "📓", kind: t("palette.kind.note"), title: n.title, extra: `${cname.get(n.courseId) ?? ""} ${n.unit ?? ""} ${n.tags.join(" ")}`.trim(), run: () => openHash(`#/course/${encodeURIComponent(n.courseId)}?tab=notes&note=${n.id}`) })),
-        ...[...deckCount].map(([cid, n]) => ({ id: `k:${cid}`, icon: "🃏", kind: t("palette.kind.cards", { count: n }), title: `${t("palette.cards")} · ${cname.get(cid) ?? ""}`, run: course(cid, "study") })),
+        ...courses.map((c) => ({ id: `c:${c.id}`, icon: "📚", kind: t("palette.kind.course"), group: "courses" as const, title: courseName(c), extra: `${c.shortname} ${c.fullname}`, run: course(c.id) })),
+        ...assigns.map((a) => ({ id: `a:${a.id}`, icon: "📝", kind: t("palette.kind.assignment"), group: "work" as const, title: a.name, extra: cname.get(a.courseId) ?? "", run: course(a.courseId, "assignments") })),
+        ...deadlines.filter((d) => d.due * 1000 > Date.now() - 86400e3 * 7).map((d) => ({ id: `d:${d.id}`, icon: "⏰", kind: t("palette.kind.deadline"), group: "work" as const, title: d.name, extra: cname.get(d.courseId) ?? "", run: () => go("calendar") })),
+        ...groups.map((g) => ({ id: `g:${g.id}`, icon: "👥", kind: t("palette.kind.group"), group: "messages" as const, title: g.name, run: () => openHash(`#/groups/${g.id}`) })),
+        ...docs.map((d) => ({ id: `f:${d.id}`, icon: "📄", kind: t("palette.kind.file"), group: "study" as const, title: d.title, extra: cname.get(d.courseId) ?? "", run: course(d.courseId, "study") })),
+        ...notes.map((n) => ({ id: `n:${n.id}`, icon: "📓", kind: t("palette.kind.note"), group: "study" as const, title: n.title, extra: `${cname.get(n.courseId) ?? ""} ${n.unit ?? ""} ${n.tags.join(" ")}`.trim(), run: () => openHash(`#/course/${encodeURIComponent(n.courseId)}?tab=notes&note=${n.id}`) })),
+        ...[...deckCount].map(([cid, n]) => ({ id: `k:${cid}`, icon: "🃏", kind: t("palette.kind.cards", { count: n }), group: "study" as const, title: `${t("palette.cards")} · ${cname.get(cid) ?? ""}`, run: course(cid, "study") })),
         ...(["", "calendar", "grades", "groups", "settings"] as const).map((p) => ({
-          id: `p:${p}`, icon: { "": "🏠", calendar: "📅", grades: "📊", groups: "👥", settings: "⚙️" }[p], kind: t("palette.kind.page"),
+          id: `p:${p}`, icon: { "": "🏠", calendar: "📅", grades: "📊", groups: "👥", settings: "⚙️" }[p], kind: t("palette.kind.page"), group: "pages" as const,
           title: t(`nav.${p || "dashboard"}`), run: () => go(p),
         })),
         ...(["profile", "reminders", "cloud", "ai", "checks", "advanced", "data"] as const).map((s) => ({
-          id: `s:${s}`, icon: "⚙️", kind: t("palette.kind.setting"), title: `${t("nav.settings")} · ${t(`settings.sections.${s}`)}`, run: () => toSetting(s),
+          id: `s:${s}`, icon: "⚙️", kind: t("palette.kind.setting"), group: "pages" as const, title: `${t("nav.settings")} · ${t(`settings.sections.${s}`)}`, run: () => toSetting(s),
         })),
-        { id: "x:focus", icon: "⏱️", kind: t("palette.kind.action"), title: t("focus.title"), extra: "pomodoro timer פומודורו טיימר", run: () => go("focus") },
-        { id: "x:recordings", icon: "🎥", kind: t("palette.kind.action"), title: t("rechub.title"), extra: "panopto video הקלטות וידאו פנופטו", run: () => go("recordings") },
-        { id: "x:courses", icon: "📚", kind: t("palette.kind.action"), title: t("nav.courses"), extra: "courses קורסים", run: () => go("courses") },
-        { id: "x:cards", icon: "🃏", kind: t("palette.kind.action"), title: t("nav.cards"), extra: "flashcards anki כרטיסיות", run: () => go("cards") },
-        { id: "x:notes", icon: "📓", kind: t("palette.kind.action"), title: t("nav.notes"), extra: "notebook notes מחברת פתקים", run: () => go("notes") },
-        { id: "x:planner", icon: "🗓️", kind: t("palette.kind.action"), title: t("planner.view.planner"), extra: "plan schedule תכנון לוז", run: () => openHash("#/calendar?view=planner") },
-        { id: "x:connect", icon: "🏛️", kind: t("palette.kind.action"), title: t("palette.act.connect"), run: () => go("connect") },
-        { id: "x:theme", icon: "🌓", kind: t("palette.kind.action"), title: t(resolvedDark() ? "palette.act.light" : "palette.act.dark"), extra: "theme dark light ערכת", run: () => setTheme(resolvedDark() ? "light" : "dark") },
-        ...LANGUAGES.filter((l) => l.code !== i18n.language).map((l) => ({ id: `x:lang:${l.code}`, icon: "🌐", kind: t("palette.kind.action"), title: `${t("settings.language")}: ${l.label}`, extra: "language שפה", run: () => void setLanguage(l.code) })),
-        ...(isDemo() ? [] : [{ id: "x:lock", icon: "🚪", kind: t("palette.kind.action"), title: t("nav.lock"), extra: "lock logout sign out vault כספת נעילה יציאה", run: () => vault.lock() }]),
+        ...tasks.map((p) => ({ id: `t:${p.id}`, icon: p.kind === "exam" ? "🖊️" : "✅", kind: t(p.kind === "exam" ? "palette.kind.exam" : "palette.kind.task"), group: "work" as const, title: p.title, extra: `${p.courseId ? cname.get(p.courseId) ?? "" : ""} ${(p.tags ?? []).join(" ")}`.trim(), run: () => openHash(`#/calendar?item=${encodeURIComponent(p.id)}`) })),
+        ...discussions.map((d) => ({ id: `m:${d.id}`, icon: "📣", kind: t("palette.kind.message"), group: "messages" as const, title: d.subject, extra: cname.get(d.courseId) ?? "", run: () => openHash(`#/course/${encodeURIComponent(d.courseId)}?tab=forums&d=${encodeURIComponent(d.id)}`) })),
+        ...courses.flatMap((c) => findRecordings(bySection.get(c.id) ?? []).map((r) => ({ id: `r:${c.id}:${r.id}`, icon: "🎥", kind: t("palette.kind.recording"), group: "study" as const, title: r.name, extra: `${courseName(c)} ${r.section}`, run: () => openHash(`#/course/${encodeURIComponent(c.id)}?tab=recordings`) }))),
+        ...courses.filter((c) => !c.id.startsWith("local:")).map((c) => ({ id: `e:${c.id}`, icon: "🗂️", kind: t("palette.kind.exams"), group: "study" as const, title: `${t("course.exams")} · ${courseName(c)}`, extra: `past exams מבחני עבר שחזורים ${c.shortname}`, run: course(c.id, "exams") })),
+        ...courses.map((c) => ({ id: `h:${c.id}`, icon: "🖨️", kind: t("palette.kind.sheet"), group: "study" as const, title: `${t("palette.act.sheet")} · ${courseName(c)}`, extra: `cheat sheet formula דף נוסחאות ${c.shortname}`, run: () => openHash(`#/course/${encodeURIComponent(c.id)}?tab=notes&sheet=1`) })),
+        { id: "x:newtask", icon: "➕", kind: t("palette.kind.action"), group: "actions", title: t("palette.act.newTask"), extra: "new task add event משימה חדשה הוספה אירוע", run: () => openHash("#/calendar?quickAdd=1") },
+        { id: "x:focus25", icon: "🍅", kind: t("palette.kind.action"), group: "actions", title: t("palette.act.focus25"), extra: "focus 25 pomodoro פוקוס פומודורו", run: () => openHash("#/focus?preset=25") },
+        ...(isDemo() ? [] : [{ id: "x:sync", icon: "🔄", kind: t("palette.kind.action"), group: "actions" as const, title: t("palette.act.sync"), extra: "sync moodle refresh סנכרון מודל רענון", run: () => openHash("#/?sync=1") }]),
+        { id: "x:schedule", icon: "🗓️", kind: t("palette.kind.action"), group: "actions", title: t("palette.act.importSchedule"), extra: "timetable schedule import מערכת שעות ייבוא", run: () => go("schedule") },
+        { id: "x:focus", icon: "⏱️", kind: t("palette.kind.action"), group: "actions" as const, title: t("focus.title"), extra: "pomodoro timer פומודורו טיימר", run: () => go("focus") },
+        { id: "x:recordings", icon: "🎥", kind: t("palette.kind.action"), group: "actions" as const, title: t("rechub.title"), extra: "panopto video הקלטות וידאו פנופטו", run: () => go("recordings") },
+        { id: "x:courses", icon: "📚", kind: t("palette.kind.action"), group: "actions" as const, title: t("nav.courses"), extra: "courses קורסים", run: () => go("courses") },
+        { id: "x:cards", icon: "🃏", kind: t("palette.kind.action"), group: "actions" as const, title: t("nav.cards"), extra: "flashcards anki כרטיסיות", run: () => go("cards") },
+        { id: "x:notes", icon: "📓", kind: t("palette.kind.action"), group: "actions" as const, title: t("nav.notes"), extra: "notebook notes מחברת פתקים", run: () => go("notes") },
+        { id: "x:planner", icon: "🗓️", kind: t("palette.kind.action"), group: "actions" as const, title: t("planner.view.planner"), extra: "plan schedule תכנון לוז", run: () => openHash("#/calendar?view=planner") },
+        { id: "x:connect", icon: "🏛️", kind: t("palette.kind.action"), group: "actions" as const, title: t("palette.act.connect"), run: () => go("connect") },
+        { id: "x:theme", icon: "🌓", kind: t("palette.kind.action"), group: "actions" as const, title: t(resolvedDark() ? "palette.act.light" : "palette.act.dark"), extra: "theme dark light ערכת", run: () => setTheme(resolvedDark() ? "light" : "dark") },
+        ...LANGUAGES.filter((l) => l.code !== i18n.language).map((l) => ({ id: `x:lang:${l.code}`, icon: "🌐", kind: t("palette.kind.action"), group: "actions" as const, title: `${t("settings.language")}: ${l.label}`, extra: "language שפה", run: () => void setLanguage(l.code) })),
+        ...(isDemo() ? [] : [{ id: "x:lock", icon: "🚪", kind: t("palette.kind.action"), group: "actions" as const, title: t("nav.lock"), extra: "lock logout sign out vault כספת נעילה יציאה", run: () => vault.lock() }]),
       ];
       if (live) setData(items);
     })();
@@ -78,7 +111,13 @@ export default function CommandPalette({ onClose }: { onClose: () => void }) {
   }, [t, i18n.language]);
 
   const shown = useMemo(() => {
-    if (q.trim()) return rank(q, data, 40);
+    if (q.trim()) {
+      // Best matches first within each group; groups in a fixed order, each capped so one kind can't flood the list.
+      // Groups appear in the order of their best match, so Enter always runs the best result overall.
+      const ranked = rank(q, data, 120);
+      const order = [...new Set(ranked.map((it) => it.group))];
+      return order.flatMap((g) => ranked.filter((it) => it.group === g).slice(0, g === "actions" ? 4 : 8));
+    }
     const r = recent();
     const byId = new Map(data.map((d) => [d.id, d]));
     const rec = r.map((id) => byId.get(id)).filter(Boolean) as Item[];
@@ -90,10 +129,13 @@ export default function CommandPalette({ onClose }: { onClose: () => void }) {
   useEffect(() => { list.current?.querySelector<HTMLElement>(`[data-i="${sel}"]`)?.scrollIntoView({ block: "nearest" }); }, [sel]);
 
   const choose = (it?: Item) => { if (!it) return; remember(it.id); onClose(); it.run(); };
+  // Enter pressed before the index finished loading (fast typists): run the top result once it arrives.
+  const pendingEnter = useRef(false);
+  useEffect(() => { if (pendingEnter.current && data.length) { pendingEnter.current = false; choose(shown[0]); } }); // eslint-disable-line react-hooks/exhaustive-deps
   const onKey = (e: React.KeyboardEvent) => {
     if (e.key === "ArrowDown") { e.preventDefault(); setSel((s) => Math.min(shown.length - 1, s + 1)); }
     else if (e.key === "ArrowUp") { e.preventDefault(); setSel((s) => Math.max(0, s - 1)); }
-    else if (e.key === "Enter") { e.preventDefault(); choose(shown[sel]); }
+    else if (e.key === "Enter") { e.preventDefault(); if (!data.length) pendingEnter.current = true; else choose(shown[sel]); }
     else if (e.key === "Escape") { e.preventDefault(); onClose(); }
     else if (e.key === "Tab") e.preventDefault(); // focus stays in the dialog
   };
@@ -112,13 +154,14 @@ export default function CommandPalette({ onClose }: { onClose: () => void }) {
           {shown.length === 0 && <li className="p-6 text-center text-sm text-slate-500">{data.length ? t("palette.none") : t("palette.loading")}</li>}
           {shown.map((it, i) => (
             <li key={it.id}>
+              {q.trim() && (i === 0 || shown[i - 1].group !== it.group) && <div className="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase text-slate-500">{t(`palette.group.${it.group}`)}</div>}
               {i === 0 && recentCount > 0 && <div className="px-3 pb-1 pt-1 text-[11px] font-semibold uppercase text-slate-400">{t("palette.recent")}</div>}
               {i === recentCount && recentCount > 0 && <div className="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase text-slate-400">{t("palette.suggested")}</div>}
               <div id={`pal-${i}`} data-i={i} role="option" aria-selected={i === sel} onMouseMove={() => setSel(i)} onClick={() => choose(it)}
                 className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-xl px-3 py-2 ${i === sel ? "bg-brand-50 text-brand-800" : "text-slate-700"}`}>
                 <span aria-hidden className="text-lg">{it.icon}</span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium">{it.title}</span>
+                  <span className="block truncate text-sm font-medium"><Highlight text={it.title} q={q} /></span>
                   {it.extra && !it.id.startsWith("x:") && <span className="block truncate text-xs text-slate-500">{it.extra}</span>}
                 </span>
                 <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] text-slate-500">{it.kind}</span>
