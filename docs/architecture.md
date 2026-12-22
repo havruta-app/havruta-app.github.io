@@ -136,8 +136,28 @@ flowchart LR
 
 This is soft control: it applies only in the official app. Relays are public, and anyone can run a fork.
 
-## 8. Build and delivery
+## 8. What v2.0 added
+
+| Area | Code | Where the data lives |
+|---|---|---|
+| Timetable builder, free windows, prerequisites | `schedule/generator.worker.ts`, `freeWindows.ts`, `prereqGraph.ts` | catalogs on the `data` branch; choices in Dexie |
+| Changes feed | `moodle/diffEngine.ts` | computed at sync, kept in Dexie |
+| Submission quotas | `grades/quota.ts` | `grades.*` keys, sealed in backups |
+| Reserve-duty dossier | `miluim/dossier.ts` | sealed by the vault, device only, never in a backup |
+| Recording chapters, split study, syllabus setup | `study/chapters.ts`, `study/syllabusParse.ts`, `study/syllabusApply.ts` | Dexie; files are read on the device |
+| Factor lab, course check | `staff/factor.ts`, `moodle/preflightAudit.ts` | grades in memory only |
+| Office-hours queue, class pulse | `staff/live.ts` | encrypted Nostr events; the key is in the link; nothing about students is kept |
+| Starter pack | `share/starter.ts` | inside the share link; import fills gaps only |
+| Course reviews | `social/reviews.ts` | public Nostr events (kind 30078) by `courseKey`, signed with HMAC(user key, course), own relay connections, moderated by the owner's list |
+| Scholarship hours | `life/hours.ts` | `private.hours.*` keys, sealed in backups |
+| Optional modules | `modules.ts` | `modules.off` |
+
+Every one of these is loaded on demand and stays out of the first load.
+
+## 9. Build and delivery
 
 - `vite.config.ts`: code splitting (every page and heavy library is a dynamic import), the PWA plugin (precached app shell, runtime cache for lazy chunks, update prompt instead of a silent reload), and a Content-Security-Policy meta tag added at build time.
 - `.github/workflows/pages.yml` builds and deploys to GitHub Pages. Only public values go through repository variables: cloud client IDs, `VITE_ADMIN_PUBKEY` and `VITE_CF_ANALYTICS_TOKEN`.
+- `.github/workflows/schedule-data.yml` collects timetable data weekly, and `update-catalogs.yml` rebuilds the catalog index from it. Both publish to the `data` branch.
+- `e2e/` holds the Playwright suite (`npm run e2e:full`); `v2-matrix.spec.ts` opens every v2 screen in 3 sizes × 2 languages × 2 themes.
 - `tools/` holds the checks: `check-i18n`, `check-rtl`, `check-bundle`, `validate-ads`, and the extension packer that builds the Chromium and Firefox zips.

@@ -49,6 +49,19 @@ Course-centric social learning that runs entirely in the browser. It works with 
 | **Reliability**: tabs stay in step (lock one, all lock), a recovery screen on errors with an emergency encrypted backup, a storage meter, and an "update ready" banner instead of a surprise reload | ✅ |
 | Light / dark / system theme, compact density, phone bottom bar with counters, WhatsApp sharing (with a warning for group invites) | ✅ |
 
+### New in v2.0
+
+Not yet tried on a real course or between real devices unless noted. Everything opens in demo mode (`?demo=student`, `?demo=staff`).
+
+| For | What |
+|---|---|
+| **Timetable** | A conflict-free timetable builder with preferences (runs in a worker), free windows shared by link, a prerequisites tree, and importing a course catalog by hand for institutions without an open one |
+| **Students** | "What changed since the last sync" feed; submission quotas (required count, lowest scores dropped); a reserve-duty (miluim) dossier that stays encrypted on the device; recording chapters; PDF beside notes; course setup from a syllabus file; partner mode for assignments; an appeal letter builder |
+| **Teaching staff** | Factor lab (grades in memory only, erased with the tab); a bank of grading comments; a live office-hours queue and a class pulse by QR, no account needed; a course check before the semester; clarification announcements from answered questions |
+| **Community** | Course starter pack by link (weights, rules, exam dates, topics, links; nothing personal; importing never overwrites what you set); course reviews and tips shared by all semesters, signed with a separate key per course; scholarship and volunteering hours with a monthly report |
+
+Staff tools, course reviews and the hours tracker can be switched off in Settings → Courses.
+
 ## Run
 
 ```bash
@@ -148,6 +161,10 @@ Included third-party code keeps its own license:
 - כרטיסיות זיכרון עם חזרה מרווחת, Cloze, מצב "המבחן מחר" וייבוא/ייצוא Anki.
 - AI במפתח שלכם על חומרי הקורס, עם ציטוטים לעמוד המקור.
 - פיד קורס, מבחני עבר ושחזורים, קבוצות מוצפנות עם לוח משימות וסקרים, וחדרי למידה חיים עם קול, וידאו, שיתוף מסך ולוח ציור.
+- **חדש ב-v2.0, לסטודנטים:** יומן שינויים מאז הסנכרון האחרון, מכסות הגשה עם זריקת הציון הנמוך, תיק מילואים מוצפן שלא יוצא מהמכשיר, פרקים בהקלטות, PDF לצד הסיכום, הגדרת קורס מתוך הסילבוס, מצב הגשה בזוג וניסוח ערעור.
+- **חדש ב-v2.0, במערכת השעות:** בנייה אוטומטית לפי העדפות, חלונות זמן משותפים בקישור, עץ קדמים וייבוא קטלוג ידני.
+- **חדש ב-v2.0, לסגל:** סימולטור פקטור (בזיכרון בלבד), בנק הערות לבדיקה, תור חי לשעות קבלה, מד דופק לכיתה, בדיקת קורס לפני הסמסטר והודעת הבהרות.
+- **חדש ב-v2.0, בקהילה:** חבילת פתיחת קורס בקישור, דירוג קורסים וטיפים בלי שם, ומעקב שעות מלגה עם דוח חודשי. את כלי הסגל, הדירוגים ומעקב השעות אפשר לכבות בהגדרות.
 - כלים לצוות ההוראה: תמונת מצב של ציוני הקורס (בזיכרון בלבד), קיבוץ שאלות נפוצות בלי פרטים מזהים, ושעות קבלה.
 - מצב הדגמה בלחיצה אחת, בלי חיבור ובלי לשמור כלום.
 
@@ -169,7 +186,7 @@ Included third-party code keeps its own license:
 - חדרי למידה הם רשת מלאה: הכי טוב עד כ-6 אנשים. בלי שרת TURN, חלק מרשתות ה-Wi-Fi באוניברסיטאות חוסמות חיבור ישיר.
 - תזכורות: בלי שרת אין Web Push, אז ההתראות קופצות רק כשחברותא פתוחה. המנוי ליומן מכסה את המצב שהיא סגורה. באייפון צריך להוסיף את האפליקציה למסך הבית (iOS 16.4 ומעלה).
 - חשבונות Microsoft 365 של אוניברסיטה צריכים בדרך כלל אישור של מחלקת המחשוב כדי להתחבר ל-OneDrive ולדואר.
-- הטעינה הראשונה היא כ-460KB של JavaScript (כ-144KB דחוס). כל השאר נטען לפי הצורך.
+- הטעינה הראשונה היא כ-464KB של JavaScript (כ-146KB דחוס). כל השאר נטען לפי הצורך.
 
 **משתנים במאגר (Settings → Secrets and variables → Actions → Variables):**
 - `GOOGLE_CLIENT_ID`, `DROPBOX_APP_KEY`, `MSAL_CLIENT_ID`: חיבורי הענן.
