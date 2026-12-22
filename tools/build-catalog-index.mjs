@@ -13,7 +13,7 @@ const SOURCES = {
   technion: ["community", () => ({ semesters: read("technion/last_semesters.json").map((s) => ({ id: `${s.year}_${s.semester}`, courseCount: size(read(`technion/courses_${s.year}_${s.semester}.json`)) })) })],
   tau: ["community", () => ({ semesters: Object.keys(read("tau/info.json").semesters ?? {}).map((id) => ({ id, courseCount: size(read(`tau/courses-${id}.json`)) })) })],
   bgu: ["live", () => ({ semesters: read("bgu/semesters.json").map((s) => { const id = String(s.id ?? s); let n = 0; try { n = size(read(`bgu/${id}/index.json`)); } catch { /* count unknown */ } return { id, courseCount: n }; }) })],
-  ...Object.fromEntries(["haifa", "huji", "mta", "braude", "yvc"].map((id) => [id, ["live", () => fixed(id)]])),
+  ...Object.fromEntries(["haifa", "huji", "mta", "braude", "yvc", "openu"].map((id) => [id, ["live", () => fixed(id)]])),
 };
 const institutions = [];
 for (const [id, [status, get]] of Object.entries(SOURCES)) {

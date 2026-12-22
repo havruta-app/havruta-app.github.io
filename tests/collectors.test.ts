@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 // @ts-expect-error plain .mjs tools without types
 import { combine } from "../tools/lib/timetable.mjs";
 // @ts-expect-error plain .mjs tools without types
+import { parseResults, parseSemesters, scrub, toCourses } from "../tools/fetch-openu.mjs";
+// @ts-expect-error plain .mjs tools without types
 import { toPlanCourses } from "../tools/fetch-huji.mjs";
 import { parseShareSem, shareSem } from "../src/schedule/static";
 import { decodePlan, encodePlan } from "../src/schedule/model";
@@ -61,5 +63,24 @@ describe("Firefly course guide collector", () => {
   it("skips courses not taught this year", () => {
     const row = (code: string, name: string, st: string) => `<div class="col">${code}</div><div class="col">${name}</div><div class="col">${st}</div>`;
     expect(parseList(row("111123", "מבוא להסתברות", "נלמד") + row("111124", "ישן", "לא נלמד"))).toEqual([{ code: "111123", name: "מבוא להסתברות" }]);
+  });
+});
+
+describe("Open University", () => {
+  const row = (code: string, sem: string, center: string, num: string, days: string, hours: string, note = "") => `<tr CourseID='${code}' class='even' semester='${sem}' InstructorID='012345678' IND_Pirsum='כ'><td><i title='<b>${note}</b>'></i></td><td><input type="checkbox"></td><td><a href='x'>${code}</a></td><td><a>אינפי &quot;א&quot;</a></td><td>${center}</td><td>הנחיה מקוונת</td><td>${num}</td><td>מוגברת</td><td>זום</td><td>${days}</td><td>${hours}</td><td>${sem}</td><td></td></tr>`;
+  const html = `<span>נמצאו 2,177 קב' לימוד</span><table>${row("20406", "2027ב", "780", "81", "ב", "21:00-18:00")}${row("20406", "2027ב", "780", "82", "ב ה", "20:00-18:00")}${row("20406", "2027ב", "199", "40", "ו", "11:00-08:00", "אפשרית אך ורק לסטודנטים הלומדים במוסד/מכללה")}${row("11236", "2027א3", "014", "01", "", "")}</table>`;
+  it("reads groups, hours and semesters", () => {
+    const { total, rows } = parseResults(html, "2027ב");
+    expect(total).toBe(2177);
+    const [c] = toCourses(rows);
+    expect(c.name).toBe('אינפי "א"');
+    expect(c.groups.map((g: { id: string }) => g.id)).toEqual(["780-81", "780-82"]);
+    expect(c.groups[0].lessons).toEqual([{ type: "הנחיה", day: 1, start: 1080, end: 1260, where: "הנחיה מקוונת · זום · הנחיה מוגברת" }]);
+    expect(c.groups[1].lessons.map((l: { day: number }) => l.day)).toEqual([1, 4]);
+    expect(parseSemesters(`<select name="ctl00$lstSemester"><option value="-1">x</option><option value="2027ב">אביב תשפ&quot;ז ב2027</option><option value="2027">שנתי</option></select>`)).toEqual([{ value: "2027ב", id: "2027.2", label: 'אביב תשפ"ז' }]);
+  });
+  it("never keeps the instructors' ID numbers", () => {
+    expect(scrub(html)).not.toMatch(/InstructorID|012345678/);
+    expect(JSON.stringify(parseResults(html, "2027ב"))).not.toContain("012345678");
   });
 });

@@ -15,6 +15,7 @@ export const STATIC_SOURCES = {
   mta: { institution: "il-mta", site: "https://mtamn.mta.ac.il/yedion/fireflyweb.aspx?prgname=Enter_Search" },
   braude: { institution: "il-braude", site: "https://info.braude.ac.il/yedion/fireflyweb.aspx?prgname=Enter_Search" },
   yvc: { institution: "il-yvc", site: "https://yedion.yvc.ac.il/yedion/fireflyweb.aspx?appname=BSHITA&prgname=Enter_Search" },
+  openu: { institution: "il-openu", site: "https://sheilta.apps.openu.ac.il/CoursesRegistration/pages/GroupsSearch.aspx" },
 } as const;
 export type StaticSource = keyof typeof STATIC_SOURCES;
 export const isStaticSource = (s: string): s is StaticSource => Object.hasOwn(STATIC_SOURCES, s);
