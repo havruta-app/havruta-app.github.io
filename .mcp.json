@@ -22,6 +22,10 @@
       "headers": {
         "X-MCP-Toolsets": "actions,issues,pull_requests"
       }
+    },
+    "buffer": {
+      "type": "http",
+      "url": "https://mcp.buffer.com/mcp"
     }
   }
 }
