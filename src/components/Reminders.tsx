@@ -54,7 +54,7 @@ export function ExtendDeadline({ item, onClose }: { item: DueItem; onClose: () =
         ))}
       </div>
       <input value={note} onChange={(e) => setNote(e.target.value.slice(0, 200))} placeholder={t("extend.note")} className="block w-full rounded border border-slate-300 bg-white px-2 py-1" />
-      <p className="text-slate-500">🔒 {t("extend.private")}</p>
+      <p className="text-slate-500">🔒 {t("extend.private")} <a href="#/miluim" className="font-medium text-brand-700 hover:underline">🎖️ {t("miluim.open")}</a></p>
       <div className="flex gap-1">
         <Button className="!px-2 !py-1 text-xs" disabled={!Number.isFinite(sec)} onClick={async () => {
           await setOverride(item.id, { customDue: sec, originalDue: original, reason, note: note || undefined, updatedAt: Date.now() });

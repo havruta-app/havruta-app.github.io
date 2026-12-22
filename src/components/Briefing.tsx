@@ -20,6 +20,8 @@ import { KIND_ICON, newDraft, setDone, type PersonalDraft } from "../planner/per
 import { pct } from "../grades/calc";
 import { celebrateAt, toast } from "./fx";
 import { ExtendDeadline } from "./Reminders";
+import { QuotaPills } from "./Quota";
+import Changes from "./Changes";
 
 const PersonalItemDialog = lazy(() => import("./PersonalItemDialog"));
 
@@ -406,7 +408,7 @@ function CoursesStrip({ courses }: { courses: Course[] }) {
             <li key={c.id} className="flex items-center gap-2 rounded-2xl border border-slate-200/80 bg-white p-2 pe-1 shadow-sm transition hover:border-brand-200">
               <a href={base} className="flex min-w-0 flex-1 items-center gap-2.5">
                 <CourseAvatar course={c} size={34} />
-                <span className="min-w-0 flex-1 truncate text-sm font-medium text-slate-800">{courseName(c, prefs)}</span>
+                <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium text-slate-800">{courseName(c, prefs)}</span><QuotaPills courseId={c.id} compact /></span>
               </a>
               <a href={`${base}?tab=materials`} className={quick} title={t("course.materials")} aria-label={t("course.materials")}>📂</a>
               {!!recCounts[c.id] && <a href={`${base}?tab=recordings`} className={quick} title={t("rec.tab")} aria-label={t("rec.tab")}>🎥</a>}
@@ -430,6 +432,7 @@ export default function Briefing({ courses }: { courses: Course[] }) {
   }, []);
   return (
     <div className="space-y-6">
+      <Changes />
       <div className="grid gap-4 lg:grid-cols-2">
         <DeadlinesWidget />
         <AgendaWidget onAdd={setDraft} />

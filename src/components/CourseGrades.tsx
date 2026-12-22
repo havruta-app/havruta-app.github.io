@@ -5,6 +5,9 @@ import { db, getKV, setKV, type Grade } from "../db/db";
 import { syncGrades } from "../moodle/sync";
 import { GradeMatrix } from "./GradeMatrix";
 import { effectiveWeights, isLeaf, needOnExam, pct, standing } from "../grades/calc";
+import { applyQuota, type QuotaRules } from "../grades/quota";
+import { useQuotaRules } from "./useQuota";
+import { QuotaEditor } from "./Quota";
 import { MODULE_ICON } from "./look";
 import { syncErrorText } from "./syncErrors";
 import { Alert, Button, Card, Input, Select, formatDate } from "./ui";
@@ -17,6 +20,8 @@ const text = (html?: string) => (html ? new DOMParser().parseFromString(html, "t
 export function CourseGrades({ courseId }: { courseId: string }) {
   const { t, i18n } = useTranslation();
   const items = useLiveQuery(() => db.grades.where("courseId").equals(courseId).toArray(), [courseId]);
+  const rules = useQuotaRules(courseId);
+  const assignments = useLiveQuery(() => db.assignments.where("courseId").equals(courseId).toArray(), [courseId]) ?? [];
   const hidden = useLiveQuery(() => getKV<boolean>("grades.hidden", false), []) ?? false;
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -38,15 +43,15 @@ export function CourseGrades({ courseId }: { courseId: string }) {
 
   if (!items) return null;
   const blur = hidden ? "blur-sm select-none" : "";
-  const st = standing(items);
-  const w = effectiveWeights(items);
+  const st = standing(items, rules);
+  const w = applyQuota(items, effectiveWeights(items), rules).weights;
   const leaves = items.filter((g) => isLeaf(g));
   const cats = new Map(items.filter((g) => g.itemtype === "category").map((g) => [g.iteminstance, g]));
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <p className="flex-1 text-xs text-slate-500">🔒 {t("grades.privateNote")}</p>
+        <p className="w-full text-xs text-slate-500 sm:w-auto sm:flex-1">🔒 {t("grades.privateNote")}</p>
         <Button variant="subtle" className="!py-1 text-xs" onClick={() => setKV("grades.hidden", !hidden)}>{hidden ? `👁 ${t("grades.show")}` : `🙈 ${t("grades.hide")}`}</Button>
         <Button variant="subtle" className="!py-1 text-xs" onClick={refresh} disabled={busy}><span aria-hidden className={busy ? "inline-block animate-spin" : ""}>🔄</span>{t("grades.refresh")}</Button>
       </div>
@@ -81,12 +86,13 @@ export function CourseGrades({ courseId }: { courseId: string }) {
                     </li>
                   );
                 }
-                return <GradeRow key={g.id} g={g} weight={w.get(g.itemId)} inCategory={cats.has(g.categoryid)} blur={blur} lang={i18n.language} />;
+                return <GradeRow key={g.id} g={g} weight={w.get(g.itemId)} dropped={st.dropped.has(g.itemId)} inCategory={cats.has(g.categoryid)} blur={blur} lang={i18n.language} />;
               })}
             </ul>
           </Card>
 
-          <ExamCalculator courseId={courseId} items={items} />
+          <QuotaEditor courseId={courseId} items={items} assignments={assignments} />
+          <ExamCalculator courseId={courseId} items={items} rules={rules} />
         </>
       )}
     </div>
@@ -103,7 +109,7 @@ function Stat({ label, value, blur, hint, note }: { label: string; value: string
   );
 }
 
-function GradeRow({ g, weight, inCategory, blur, lang }: { g: Grade; weight?: number; inCategory: boolean; blur: string; lang: string }) {
+function GradeRow({ g, weight, dropped, inCategory, blur, lang }: { g: Grade; weight?: number; dropped: boolean; inCategory: boolean; blur: string; lang: string }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const p = pct(g);
@@ -113,8 +119,9 @@ function GradeRow({ g, weight, inCategory, blur, lang }: { g: Grade; weight?: nu
       <div className="flex flex-wrap items-center gap-2">
         <span aria-hidden className="text-lg">{MODULE_ICON[g.itemmodule ?? ""] ?? "✏️"}</span>
         <span className="min-w-0 flex-1 font-medium">{g.name || t("grades.item")}</span>
+        {dropped && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600" title={t("quota.droppedHint")}>{t("quota.dropped")}</span>}
         {g.isNew && <span className="animate-pop rounded-full bg-amber-400 px-2 py-0.5 text-[11px] font-bold text-[#3d2c05]">{t("grades.new")}</span>}
-        <span className={`tabular-nums font-bold ${p === null ? "text-slate-400" : "text-slate-900"} ${blur}`}>
+        <span className={`tabular-nums font-bold ${p === null ? "text-slate-400" : dropped ? "text-slate-500 line-through" : "text-slate-900"} ${blur}`}>
           {p === null ? (g.hidden ? t("grades.hiddenByTeacher") : "–") : `${fmt(g.raw, 2)}/${fmt(g.max, 2)}`}
         </span>
       </div>
@@ -136,10 +143,10 @@ function GradeRow({ g, weight, inCategory, blur, lang }: { g: Grade; weight?: nu
   );
 }
 
-function ExamCalculator({ courseId, items }: { courseId: string; items: Grade[] }) {
+function ExamCalculator({ courseId, items, rules }: { courseId: string; items: Grade[]; rules: QuotaRules }) {
   const { t } = useTranslation();
   const w = useMemo(() => effectiveWeights(items), [items]);
-  const st = useMemo(() => standing(items), [items]);
+  const st = useMemo(() => standing(items, rules), [items, rules]);
   const candidates = items.filter((g) => isLeaf(g) && pct(g) === null && (w.get(g.itemId) ?? 0) > 0).sort((a, b) => (w.get(b.itemId) ?? 0) - (w.get(a.itemId) ?? 0));
   const [exam, setExam] = useState<string>(candidates[0] ? String(candidates[0].itemId) : "manual");
   const [manualWeight, setManualWeight] = useState(60);
@@ -160,7 +167,7 @@ function ExamCalculator({ courseId, items }: { courseId: string; items: Grade[] 
   }, [courseId]);
   useEffect(() => { void setKV(`grades.calc.${courseId}`, { target, magen, manualWeight, minExam }); }, [courseId, target, magen, manualWeight, minExam]);
 
-  const r = needOnExam({ items, examItemId: exam === "manual" ? undefined : Number(exam), examWeight: exam === "manual" ? manualWeight / 100 : undefined, target, assumeOthers: assume, magen, minExam });
+  const r = needOnExam({ items, examItemId: exam === "manual" ? undefined : Number(exam), examWeight: exam === "manual" ? manualWeight / 100 : undefined, target, assumeOthers: assume, magen, minExam, rules });
   const otherPending = items.some((g) => isLeaf(g) && pct(g) === null && String(g.itemId) !== exam && (w.get(g.itemId) ?? 0) > 0);
 
   return (
@@ -227,7 +234,7 @@ function ExamCalculator({ courseId, items }: { courseId: string; items: Grade[] 
             <input type="range" min={0} max={100} value={tryExam} onChange={(e) => setTryExam(Number(e.target.value))} className="w-full accent-brand-700" aria-label={t("grades.ifIGet")} />
             {minExam > 0 && tryExam < minExam && <p className="text-xs font-medium text-red-700">{t("grades.belowMin")}</p>}
           </div>
-          <GradeMatrix base={{ items, examItemId: exam === "manual" ? undefined : Number(exam), examWeight: exam === "manual" ? manualWeight / 100 : undefined, magen, minExam }} />
+          <GradeMatrix base={{ items, examItemId: exam === "manual" ? undefined : Number(exam), examWeight: exam === "manual" ? manualWeight / 100 : undefined, magen, minExam, rules }} />
           <p className="text-xs text-slate-500">{t("grades.calcNote")}</p>
         </>
       )}

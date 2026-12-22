@@ -4,7 +4,7 @@
  * - compact: one line per item, for scanning many at once.
  * Long names never overlap: every text box can shrink (min-w-0) and breaks long words.
  */
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import type { CourseSection } from "../db/db";
 import { db } from "../db/db";
@@ -47,8 +47,25 @@ export function Materials({ courseId, sections, view, accent, doneCmids, onVisib
 }) {
   const { t } = useTranslation();
   const compact = view === "compact";
+  const root = useRef<HTMLDivElement>(null);
+  // A link to one file (…&m=123): open its section, scroll to it and mark it for a moment.
+  useEffect(() => {
+    let timer = 0;
+    const show = () => {
+      const id = new URLSearchParams(location.hash.split("?")[1]).get("m");
+      const el = id && /^\d+$/.test(id) ? root.current?.querySelector<HTMLElement>(`[data-mod="${id}"]`) : null;
+      if (!el) return;
+      const box = el.closest("details"); if (box) box.open = true;
+      el.scrollIntoView({ block: "center" });
+      el.style.boxShadow = "0 0 0 2px var(--color-brand-600)";
+      clearTimeout(timer); timer = window.setTimeout(() => { el.style.boxShadow = ""; }, 2500);
+    };
+    show();
+    addEventListener("hashchange", show);
+    return () => { clearTimeout(timer); removeEventListener("hashchange", show); };
+  }, []);
   return (
-    <div className={compact ? "space-y-2" : "space-y-3"}>
+    <div ref={root} className={compact ? "space-y-2" : "space-y-3"}>
       {sections.map((s, i) => (
         <details key={s.id} open={i < 4} className="group animate-fade-up rounded-2xl border border-slate-200/80 bg-white shadow-sm" style={{ animationDelay: `${Math.min(i, 8) * 50}ms` }}>
           <summary className={`flex cursor-pointer list-none items-center gap-3 [&::-webkit-details-marker]:hidden ${compact ? "px-3 py-2" : "p-4"}`}>
@@ -85,7 +102,7 @@ function ModuleRow({ m, courseId, compact, done, onVisibility }: { m: Mod; cours
     <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className={`min-w-0 text-start hover:text-brand-700 ${compact ? "flex-1" : ""}`}>{name}</button>
   ) : href ? <a href={href} target="_blank" rel="noopener noreferrer" className={`min-w-0 hover:text-brand-700 hover:underline ${compact ? "flex-1" : ""}`}>{name}</a> : <span className={`min-w-0 ${compact ? "flex-1" : ""}`}>{name}</span>;
   return (
-    <li className={`${compact ? "rounded-lg hover:bg-slate-50" : "rounded-xl hover:bg-slate-50/70"} ${m.hidden ? "opacity-60" : ""}`}>
+    <li data-mod={m.id} className={`${compact ? "rounded-lg hover:bg-slate-50" : "rounded-xl hover:bg-slate-50/70"} ${m.hidden ? "opacity-60" : ""}`}>
       <div className={`flex items-start gap-2.5 ${compact ? "px-2 py-1 text-sm" : "px-2 py-2 text-sm"}`}>
         <span aria-hidden className={`shrink-0 ${compact ? "text-base" : "text-lg leading-6"}`}>{isFolder ? (open ? "📂" : "📁") : MODULE_ICON[m.modname] ?? "📌"}</span>
         <div className={`min-w-0 flex-1 ${compact ? "flex items-center gap-2" : ""}`}>

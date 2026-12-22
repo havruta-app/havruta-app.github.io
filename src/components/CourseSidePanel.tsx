@@ -7,6 +7,8 @@ import { useTranslation } from "react-i18next";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, type Course } from "../db/db";
 import { pct, standing } from "../grades/calc";
+import { useQuotaRules } from "./useQuota";
+import Changes from "./Changes";
 import { dueBetween, timeLeftText, type DueItem } from "../reminders";
 import { decodeEntities } from "../util/text";
 
@@ -41,11 +43,12 @@ export default function CourseSidePanel({ course, recCount, onTab, onOpenMessage
     void dueBetween(from, from + 120 * 86400).then((all) => setNext(all.find((i) => i.courseId === course.id && i.personal?.kind !== "meeting" && i.personal?.kind !== "task") ?? null));
   }, [stamp, course.id]);
 
-  const st = standing(grades);
+  const st = standing(grades, useQuotaRules(course.id));
   const latest = grades.filter((g) => g.itemtype !== "course" && g.itemtype !== "category" && pct(g) !== null).sort((a, b) => (b.graded ?? 0) - (a.graded ?? 0)).slice(0, 3);
 
   return (
     <div className="space-y-3">
+      <Changes courseId={course.id} />
       {student && (
         <Panel icon="📊" title={t("side.grades")} action={<button type="button" className={more} onClick={() => onTab("grades")}>{t("side.all")}</button>}>
           {st.shown == null ? <p className="text-sm text-slate-500">— {t("grades.noneYet")}</p> : (

@@ -11,6 +11,7 @@ import { db, getKV } from "../db/db";
 import { effectiveWeights, isLeaf, needOnExam, pct, standing } from "../grades/calc";
 import { readiness, topicsFrom, type SyllabusState } from "../notes/syllabus";
 import { findRecordings } from "../moodle/recordings";
+import { useQuotaRules } from "./useQuota";
 import { Card } from "./ui";
 
 const HOUR = 3_600_000, DAY = 24 * HOUR;
@@ -31,6 +32,7 @@ export default function ExamHub({ courseId, onTab }: { courseId: string; onTab: 
   const cards = useLiveQuery(() => db.flashcards.where("courseId").equals(courseId).toArray(), [courseId]) ?? [];
   const sections = useLiveQuery(() => db.sections.where("courseId").equals(courseId).toArray(), [courseId]) ?? [];
   const pinned = useLiveQuery(() => db.notes.where("courseId").equals(courseId).filter((n) => !n.deleted).count(), [courseId]) ?? 0;
+  const rules = useQuotaRules(courseId);
   const [syl, setSyl] = useState<SyllabusState | null>(null);
   const [calc, setCalc] = useState<{ target?: number; magen?: boolean; manualWeight?: number; minExam?: number } | null>(null);
   useEffect(() => {
@@ -49,11 +51,11 @@ export default function ExamHub({ courseId, onTab }: { courseId: string; onTab: 
     if (!grades.length) return null;
     const w = effectiveWeights(grades);
     const cand = grades.filter((g) => isLeaf(g) && pct(g) === null && (w.get(g.itemId) ?? 0) > 0).sort((a, b) => (w.get(b.itemId) ?? 0) - (w.get(a.itemId) ?? 0))[0];
-    const st = standing(grades);
+    const st = standing(grades, rules);
     const target = calc?.target ?? 55;
-    const r = needOnExam({ items: grades, examItemId: cand?.itemId, examWeight: cand ? undefined : (calc?.manualWeight ?? 60) / 100, target, assumeOthers: Math.round(st.soFar ?? 80), magen: calc?.magen, minExam: calc?.minExam });
+    const r = needOnExam({ items: grades, examItemId: cand?.itemId, examWeight: cand ? undefined : (calc?.manualWeight ?? 60) / 100, target, assumeOthers: Math.round(st.soFar ?? 80), magen: calc?.magen, minExam: calc?.minExam, rules });
     return r && { ...r, target };
-  }, [grades, calc]);
+  }, [grades, calc, rules]);
 
   const due = cards.filter((c) => c.due <= now).length;
   const recordings = useMemo(() => findRecordings(sections).length, [sections]);

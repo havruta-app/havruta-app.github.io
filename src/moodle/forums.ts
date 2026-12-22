@@ -8,6 +8,7 @@ import { db, type Account, type Discussion } from "../db/db";
 import { decodeEntities } from "../util/text";
 import type { MoodleClient, RawDiscussion } from "./client";
 import { pool } from "./submission";
+import { trackDiscussions } from "./diffEngine";
 
 export type ForumKind = Discussion["kind"];
 export const forumKind = (f: { type?: string; name?: string }): ForumKind =>
@@ -64,6 +65,7 @@ export async function syncForums(client: MoodleClient, account: Account, moodleI
         await db.discussions.bulkDelete([...prev.keys()].filter((id) => !keep.has(id)));
         await db.discussions.bulkPut(next);
       });
+      await trackDiscussions(courseId, f.id, next);
     } catch { ok = false; /* this forum is closed to the web service for students: skip it */ }
   });
   return ok;

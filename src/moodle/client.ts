@@ -109,7 +109,7 @@ export class MoodleClient {
   }
 
   contents(courseid: number) {
-    return this.call<{ id: number; name: string; summary: string; modules: { id: number; name: string; modname: string; url?: string; description?: string; visible?: number; availabilityinfo?: string; contents?: { filename: string; fileurl: string; mimetype?: string }[] }[] }[]>("core_course_get_contents", { courseid });
+    return this.call<{ id: number; name: string; summary: string; modules: { id: number; name: string; modname: string; url?: string; description?: string; visible?: number; availabilityinfo?: string; contents?: { filename: string; fileurl: string; mimetype?: string; filepath?: string }[] }[] }[]>("core_course_get_contents", { courseid });
   }
 
   /** Blocks on the course page, with their content (used to find the Panopto block). In the mobile service since Moodle 3.6. */
@@ -157,7 +157,7 @@ export class MoodleClient {
   gradeItems(courseid: number, userid: number) {
     type Item = {
       id: number; itemname?: string | null; itemtype: string; itemmodule?: string | null; iteminstance?: number; categoryid?: number | null; cmid?: number;
-      weightraw?: number; graderaw?: number | null; grademin?: number; grademax?: number; gradeformatted?: string; percentageformatted?: string;
+      weightraw?: number; status?: string; graderaw?: number | null; grademin?: number; grademax?: number; gradeformatted?: string; percentageformatted?: string;
       feedback?: string; gradedategraded?: number | null; averageformatted?: string; rank?: number; numusers?: number; gradeishidden?: boolean; gradehiddenbydate?: boolean;
     };
     return this.call<{ usergrades: { courseid: number; userid: number; gradeitems: Item[] }[] }>("gradereport_user_get_grade_items", { courseid, userid });

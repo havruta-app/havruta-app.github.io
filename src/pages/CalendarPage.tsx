@@ -214,6 +214,7 @@ export function CalendarPage() {
         <h1 className="me-auto text-2xl font-bold">📅 {t("cal.title")}</h1>
         <a href="#/focus" className="inline-flex min-h-10 items-center gap-1 rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-medium text-slate-700 hover:bg-slate-50">⏱️ {t("focus.title")}</a>
         <Button variant="subtle" onClick={() => setSuggest((v) => !v)} aria-expanded={suggest}>💡 {t("suggest.button")}</Button>
+        <a href="#/miluim" className="inline-flex min-h-10 items-center gap-1 rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-medium text-slate-700 hover:bg-slate-50">🎖️ {t("miluim.short")}</a>
         <Button variant="subtle" onClick={() => setPhone(true)}>📲 {t("phonecal.button")}</Button>
         <Button variant="subtle" onClick={() => fileRef.current?.click()}>📥 {t("cal.import")}</Button>
         <Button variant="subtle" onClick={() => setDraft(newDraft())}>🎓 {t("cal.add")}</Button>

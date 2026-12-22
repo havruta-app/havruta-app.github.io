@@ -3,6 +3,7 @@
  * assignments around today, a reserve-duty extension, grades with two exam sittings, feed posts
  * with math and code, a past exam and a few flashcards. The people in it are invented.
  */
+import { CHANGES_KEY, type Change } from "../moodle/diffEngine";
 import { db, setKV, type Assignment, type Course, type Grade, type Post } from "../db/db";
 import { vault } from "../crypto/vault";
 import { newCard } from "../study/srs";
@@ -152,6 +153,26 @@ async function seed(lang: "he" | "en") {
     g(1, 3, he ? "מבחן" : "Exam", null, 0.8),
     g(3, 1, he ? "בוחן" : "Quiz", 74, 0.2), g(3, 2, he ? "מבחן" : "Exam", null, 0.8),
   ]);
+  // Physics lab: five reports, four required, the lowest one doesn't count.
+  await db.grades.bulkPut([
+    ...[88, 0, 94, null, null].map((raw, i) => g(4, i + 1, he ? `דוח מעבדה ${i + 1}` : `Lab report ${i + 1}`, raw, 0.08)),
+    { ...g(4, 9, he ? "בחינה מסכמת" : "Final exam", null, 0.6), itemtype: "manual", itemmodule: undefined },
+  ]);
+  await setKV(`grades.quota.${cid(4)}`, { "mod:assign": { required: 4, total: 5, dropLowest: 1 } });
+  await setKV(`grades.quota.${cid(1)}`, { "mod:assign": { required: 2 } });
+  {
+    const at = Date.now() - 2 * 3600_000, href = (n: number, q: string) => `#/course/${encodeURIComponent(cid(n))}?tab=${q}`;
+    const ch = (n: number, id: string, kind: Change["kind"], title: string, q: string, x: Partial<Change> = {}): Change => ({ id: `demo-ch-${id}`, courseId: cid(n), kind, title, href: href(n, q), at, ...x });
+    await setKV(CHANGES_KEY, [
+      ch(3, "due", "deadline", he ? "תרגיל 5 – אינטגרלים כפולים" : "Exercise 5 – double integrals", "assignments", { from: t + 2 * DAY, to: t + 4 * DAY }),
+      ch(1, "sol", "solution", he ? "מבחנים ופתרונות" : "Exams and solutions", "materials&m=190", { where: he ? "מבחני עבר" : "Past exams" }),
+      ch(1, "desc", "description", he ? "תרגיל רטוב 1" : "Programming assignment 1", "assignments"),
+      ch(1, "grade", "grade", he ? "תרגיל רטוב 1" : "Programming 1", "grades"),
+      ch(1, "msg", "announcement", he ? "שינוי חדר לתרגול ביום רביעי" : "Wednesday tutorial moves rooms", "forums"),
+      ch(3, "file", "file", he ? "בחינות 2022–2024" : "Exams 2022–2024", "materials&m=390", { where: he ? "בחינות קודמות" : "Previous exams", at: at - DAY * 1000 }),
+      ch(2, "old", "announcement", he ? "פורסמו פתרונות לגיליון 2" : "Sheet 2 solutions are up", "forums", { at: at - 2 * DAY * 1000, read: true }),
+    ]);
+  }
   await setKV("grades.meta", {
     [cid(1)]: { credits: 3, include: true, category: "required" },
     [cid(2)]: { credits: 4, include: true },

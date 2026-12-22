@@ -1,6 +1,7 @@
 import { pool, submissionState, toCheck } from "./submission";
 import { isDemo } from "../demo/mode";
-import { addTombstone, db, type Grade, type Account } from "../db/db";
+import { addTombstone, db, type Grade, type Account, type Deadline } from "../db/db";
+import { diffEvents, dropCourseChanges, gradeChange, recordChanges, trackAssignments, trackSections, type Change } from "./diffEngine";
 import { vault } from "../crypto/vault";
 import { canonicalCode, courseHash, courseKey, semesterFromStart } from "../crypto/hash";
 import { AuthExpiredError, MoodleClient, isAuthError, requestToken } from "./client";
@@ -85,6 +86,7 @@ export async function removeAccount(accountId: string) {
     for (const t of [db.sections, db.assignments, db.deadlines, db.grades, db.discussions]) await t.where("courseId").startsWith(prefix).delete();
     await db.accounts.delete(accountId);
   });
+  await dropCourseChanges((id) => id.startsWith(prefix));
   await vault.remove(account.tokenRef).catch(() => {});
   await addTombstone("accounts", accountId);
 }
@@ -100,6 +102,7 @@ export async function removeCourse(courseId: string) {
     for (const t of [db.sections, db.assignments, db.deadlines, db.grades, db.discussions, db.classes]) await t.where("courseId").equals(courseId).delete();
     await db.courses.delete(courseId);
   });
+  await dropCourseChanges((id) => id === courseId);
   await addTombstone("courses", courseId);
 }
 
@@ -147,6 +150,10 @@ export async function syncAccount(account: Account, onProgress?: (msg: string) =
   if (courses.length) {
     try {
       const a = await client.assignments(courses.map((c) => c.id));
+      for (const course of a.courses) {
+        const cid = `${account.id}:${course.id}`;
+        await trackAssignments(cid, course.assignments.map((as) => ({ id: `${cid}:${as.id}`, name: decodeEntities(as.name), duedate: as.duedate, intro: as.intro })));
+      }
       for (const course of a.courses) for (const as of course.assignments) {
         const id = `${account.id}:${course.id}:${as.id}`;
         // Keep what is already known about the submission: the list call does not include it.
@@ -181,13 +188,19 @@ export async function syncAccount(account: Account, onProgress?: (msg: string) =
       const now = Math.floor(Date.now() / 1000);
       const { events } = await client.actionEvents(now - 86400, now + 120 * 86400);
       const ids = new Set(courses.map((c) => c.id));
+      const next = events.filter((e) => e.course && ids.has(e.course.id)).map((e) => ({
+        id: `${account.id}:event:${e.id}`, courseId: `${account.id}:${e.course!.id}`, name: decodeEntities(e.name), due: e.timesort,
+        modulename: e.modulename, instance: e.instance, url: e.url,
+      }));
+      let before: Deadline[] = [];
       await db.transaction("rw", db.deadlines, async () => {
-        await db.deadlines.where("courseId").anyOf(courses.map((c) => `${account.id}:${c.id}`)).delete();
-        await db.deadlines.bulkPut(events.filter((e) => e.course && ids.has(e.course.id)).map((e) => ({
-          id: `${account.id}:event:${e.id}`, courseId: `${account.id}:${e.course!.id}`, name: decodeEntities(e.name), due: e.timesort,
-          modulename: e.modulename, instance: e.instance, url: e.url,
-        })));
+        const mine = db.deadlines.where("courseId").anyOf(courses.map((c) => `${account.id}:${c.id}`));
+        before = await mine.toArray();
+        // Moodle was asked from yesterday on. Older quizzes stay on record (for the reserve-duty dossier), up to 200 days.
+        await db.deadlines.bulkDelete(before.filter((d) => d.due >= now - 86400 || d.due < now - 200 * 86400).map((d) => d.id));
+        await db.deadlines.bulkPut(next);
       });
+      await recordChanges(diffEvents(before, next));
     } catch (e) {
       console.warn("calendar unavailable", e);
       lost(e);
@@ -196,6 +209,18 @@ export async function syncAccount(account: Account, onProgress?: (msg: string) =
   }
   onProgress?.("grades");
   await syncGrades(account).catch((e) => { console.warn("grades unavailable", e); lost(e); partial.push("grades"); });
+  // New files are only visible in each course's contents. The first sync skips this to stay quick; after that,
+  // refresh the courses whose materials are already here, a few at a time: this semester's, the one that just
+  // ended (its exams are still ahead) and courses with no date.
+  if (account.lastSyncOk && !authLost) {
+    const have = new Set(await db.sections.orderBy("courseId").uniqueKeys() as string[]);
+    const list = (await db.courses.where("accountId").equals(account.id).toArray()).filter((c) => have.has(c.id));
+    const sec = Math.floor(Date.now() / 1000), current = [semesterFromStart(sec), semesterFromStart(sec - 45 * 86400)];
+    const rank = (s?: string) => (s && current.includes(s) ? 0 : !s || s === "unknown" ? 1 : 2);
+    await pool(list.filter((c) => c.role !== "staff" && rank(c.semester) < 2).sort((a, b) => rank(a.semester) - rank(b.semester)).slice(0, 15), 3, async (c) => {
+      if (!authLost) await syncCourseContents(c.id).catch((e) => { if (e instanceof AuthExpiredError) authLost = true; });
+    });
+  }
   if (authLost) { await db.accounts.update(account.id, { status: "expired", partial }); throw new AuthExpiredError(account.id); }
   if (roles.size < courses.length && courses.length) partial.push("roles");
   await db.accounts.update(account.id, { status: "ok", partial, lastSyncOk: Date.now() });
@@ -211,6 +236,7 @@ export async function syncGrades(account: Account) {
   if (isDemo()) return 0;
   const client = await clientFor(account);
   const courses = (await db.courses.where("accountId").equals(account.id).toArray()).filter((c) => c.role !== "staff");
+  const news: Change[] = [];
   const announced: { course: string; item: string; courseId: string }[] = [];
   await Promise.all(courses.map(async (c) => {
     let items;
@@ -223,11 +249,14 @@ export async function syncGrades(account: Account) {
       const raw = it.gradeishidden ? null : it.graderaw ?? null;
       const changed = raw !== null && raw !== undefined && prev?.raw !== raw;
       const isNew = changed && !firstRead ? true : prev?.isNew ?? false;
-      if (changed && !firstRead && it.itemtype !== "course" && it.itemtype !== "category") announced.push({ course: c.fullname, item: it.itemname || "", courseId: c.id });
+      if (changed && !firstRead && it.itemtype !== "course" && it.itemtype !== "category") {
+        announced.push({ course: c.fullname, item: it.itemname || "", courseId: c.id });
+        news.push(gradeChange(c.id, it.id, decodeEntities(it.itemname || "")));
+      }
       return {
         id: `${c.id}:${it.id}`, courseId: c.id, itemId: it.id, name: decodeEntities(it.itemname || ""), itemtype: it.itemtype,
         itemmodule: it.itemmodule ?? undefined, iteminstance: it.iteminstance, categoryid: it.categoryid ?? undefined, cmid: it.cmid,
-        weight: typeof it.weightraw === "number" ? it.weightraw : undefined, raw, min: it.grademin ?? 0, max: it.grademax ?? 100,
+        weight: typeof it.weightraw === "number" ? it.weightraw : undefined, ...(it.status === "dropped" ? { moodleDropped: true } : {}), raw, min: it.grademin ?? 0, max: it.grademax ?? 100,
         formatted: it.gradeformatted, percentage: it.percentageformatted, feedback: it.feedback || undefined,
         graded: it.gradedategraded ?? undefined, average: it.averageformatted || undefined, rank: it.rank, numusers: it.numusers,
         hidden: !!(it.gradeishidden || it.gradehiddenbydate), isNew,
@@ -238,6 +267,7 @@ export async function syncGrades(account: Account) {
       await db.grades.bulkPut(rows);
     });
   }));
+  await recordChanges(news);
   if (announced.length && (await getKV<boolean>("grades.notify", true))) {
     const { notifyIfAllowed } = await import("../reminders");
     const { default: i18n } = await import("../i18n");
@@ -268,12 +298,13 @@ export async function syncCourseContents(courseId: string) {
   // page jump and started another sync).
   const rows = sections.map((s) => ({
     id: `${courseId}:${s.id}`, courseId, name: decodeEntities(s.name), summary: s.summary,
-    modules: s.modules.map((m) => ({ id: m.id, name: decodeEntities(m.name), modname: m.modname, url: m.url, description: m.description, ...(m.visible === 0 ? { hidden: true } : {}), ...(m.availabilityinfo ? { restriction: m.availabilityinfo } : {}), files: m.contents?.map((f) => ({ filename: f.filename, fileurl: f.fileurl, mimetype: f.mimetype })) })),
+    modules: s.modules.map((m) => ({ id: m.id, name: decodeEntities(m.name), modname: m.modname, url: m.url, description: m.description, ...(m.visible === 0 ? { hidden: true } : {}), ...(m.availabilityinfo ? { restriction: m.availabilityinfo } : {}), files: m.contents?.map((f) => ({ filename: f.filename, fileurl: f.fileurl, mimetype: f.mimetype, ...(m.modname === "folder" && f.filepath ? { filepath: f.filepath } : {}) })) })),
   }));
   await db.transaction("rw", db.sections, async () => {
     await db.sections.where("courseId").equals(courseId).delete();
     await db.sections.bulkPut(rows);
   });
+  await trackSections(courseId, rows);
   // The Panopto block, if the course has one. Optional: older sites or a hidden block just give nothing.
   try {
     const { blocks } = await client.courseBlocks(course.moodleId);

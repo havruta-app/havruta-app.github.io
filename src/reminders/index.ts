@@ -128,19 +128,22 @@ export async function upcoming(days = 14, now = Date.now()): Promise<DueItem[]> 
 
 /** Every deadline between two times (unix seconds), past ones included: the calendar shows whole weeks. */
 /** Deadlines between two times. Finished personal items only when asked (the calendar shows them with ✓). */
-export async function dueBetween(from: number, to: number, includeDone = false): Promise<DueItem[]> {
+export async function dueBetween(from: number, to: number, includeDone = false, opts: { past?: boolean } = {}): Promise<DueItem[]> {
   // Read a window wide enough to catch items whose personal date moved them into [from, to].
   const overrides = await getOverrides();
   let qFrom = from, qTo = to;
   for (const o of Object.values(overrides)) if (o.customDue >= from && o.customDue <= to) { qFrom = Math.min(qFrom, o.originalDue); qTo = Math.max(qTo, o.originalDue); }
-  const [assignments, events, courses] = await Promise.all([
+  const [assignments, allEvents, courses] = await Promise.all([
     db.assignments.where("duedate").between(qFrom, qTo, true, true).toArray(),
     db.deadlines.where("due").between(qFrom, qTo, true, true).toArray(),
     db.courses.toArray(),
   ]);
+  // Quizzes that passed are kept for the reserve-duty dossier only (`past`).
+  const events = opts.past ? allEvents : allEvents.filter((e) => e.due >= Date.now() / 1000 - 2 * 86400);
   // Trust the calendar only when every account's last sync read it successfully.
   const accounts = await db.accounts.toArray();
-  const calendarWorks = accounts.length > 0 && accounts.every((a) => !!a.lastSyncOk && !a.partial?.includes("calendar"));
+  // It covers yesterday on, so for older deadlines (`past`) only the submission status can tell.
+  const calendarWorks = !opts.past && accounts.length > 0 && accounts.every((a) => !!a.lastSyncOk && !a.partial?.includes("calendar"));
   const fromMoodle = mergeDeadlines(assignments, events, courses, qFrom, qTo, calendarWorks);
   // Assignments Moodle does not know about (typed in the planner) count like any other deadline.
   const name = new Map(courses.map((c) => [c.id, courseName(c)]));

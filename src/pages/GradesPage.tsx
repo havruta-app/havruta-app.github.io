@@ -6,6 +6,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { db, getKV, setKV, type Course } from "../db/db";
 import { syncGrades } from "../moodle/sync";
 import { courseFinal, standing, transcript, type Attempt, type CourseMeta, type Outcome, type Term, type Category } from "../grades/calc";
+import { useAllQuotaRules } from "../components/useQuota";
 import { CourseAvatar } from "../components/look";
 import { gradeColor } from "../components/CourseGrades";
 import { syncErrorText } from "../components/syncErrors";
@@ -26,6 +27,7 @@ export function GradesPage() {
   const courses = useLiveQuery(() => db.courses.filter((c) => c.role !== "staff").toArray(), []);
   const grades = useLiveQuery(() => db.grades.toArray(), []);
   const meta = useLiveQuery(() => getKV<Record<string, Meta>>("grades.meta", {}), []) ?? {};
+  const rules = useAllQuotaRules();
   const manual = useLiveQuery(() => getKV<ManualCourse[]>("grades.manual", []), []) ?? [];
   const hidden = useLiveQuery(() => getKV<boolean>("grades.hidden", false), []) ?? false;
   const [sem, setSem] = useState("all");
@@ -35,12 +37,12 @@ export function GradesPage() {
 
   const rows = useMemo(() => (courses ?? []).map((c) => {
     const items = (grades ?? []).filter((g) => g.courseId === c.id);
-    const st = standing(items);
+    const st = standing(items, rules[c.id]);
     const m = meta[c.id] ?? {};
     const moodle = st.shown; // not Moodle's total while items are ungraded: some sites count them as 0
     const res = courseFinal(m, moodle);
     return { c, st, m, moodle, res, final: res.grade, isNew: items.some((g) => g.isNew), hasItems: items.length > 0 };
-  }), [courses, grades, meta]);
+  }), [courses, grades, meta, rules]);
 
   const semesters = [...new Set([...(courses ?? []).map((c) => c.semester ?? ""), ...manual.map((m) => m.semester)].filter(Boolean))].sort().reverse();
   const inSem = (s?: string) => sem === "all" || s === sem;

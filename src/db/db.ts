@@ -63,7 +63,7 @@ export interface CourseSection {
   courseId: string;
   name: string;
   summary: string;
-  modules: { id: number; name: string; modname: string; url?: string; description?: string; hidden?: boolean; restriction?: string; files?: { filename: string; fileurl: string; mimetype?: string }[] }[];
+  modules: { id: number; name: string; modname: string; url?: string; description?: string; hidden?: boolean; restriction?: string; files?: { filename: string; fileurl: string; mimetype?: string; filepath?: string }[] }[];
 }
 
 export interface Assignment {
@@ -170,6 +170,8 @@ export interface Grade {
   categoryid?: number;
   cmid?: number;
   weight?: number; // weightraw, share of the parent category (0..1)
+  /** Moodle left this grade out of the average itself ("drop the lowest"). */
+  moodleDropped?: boolean;
   raw?: number | null; // graderaw
   min: number;
   max: number;
@@ -342,7 +344,7 @@ export async function setKV(key: string, value: unknown) {
  * Keys that belong to this device only and never go into a backup:
  * the vault (travels separately, and only if the user allows it), cloud handles/tokens, usage counters.
  */
-export const isDeviceLocalKey = (k: string) => /^(vault\.|cloud\.|onedrive\.|votes\.parked\.|vote\.|remind\.sent\.|backup\.|pair\.|report\.|moderation\.(event|showHidden)|admin\.|staff\.contacts\.|staff\.ws\.)/.test(k);
+export const isDeviceLocalKey = (k: string) => /^(vault\.|cloud\.|onedrive\.|votes\.parked\.|vote\.|remind\.sent\.|backup\.|pair\.|report\.|moderation\.(event|showHidden)|admin\.|staff\.contacts\.|staff\.ws\.|miluim\.|moodle\.changes$|moodle\.seen\.)/.test(k);
 
 /** Current Dexie schema version; a backup from a newer app is refused instead of half-applied. */
 export const DB_VERSION = 10;

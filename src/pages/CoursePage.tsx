@@ -24,6 +24,7 @@ import { syncErrorText } from "../components/syncErrors";
 import { kindOf } from "../study/extract";
 
 import { Recordings, useRecordingCount } from "../components/Recordings";
+import { QuotaPills } from "../components/Quota";
 import { CourseGroups } from "../components/CourseGroups";
 import { isLocalCourse } from "../courses/local";
 import { go } from "../components/hooks";
@@ -196,7 +197,7 @@ export function CoursePage({ courseId }: { courseId: string }) {
       )}
       {tab === "assignments" && (
         !assignments?.length ? <EmptyState icon="🎉" text={t("course.noAssignments")} /> :
-          <div className="space-y-3">{assignments.map((a) => <AssignmentCard key={a.id} a={a} lang={i18n.language} isStaff={isStaff} courseName={courseName(course)} files={aiFiles} />)}</div>
+          <div className="space-y-3">{!isStaff && <QuotaPills courseId={courseId} />}{assignments.map((a) => <AssignmentCard key={a.id} a={a} lang={i18n.language} isStaff={isStaff} courseName={courseName(course)} files={aiFiles} />)}</div>
       )}
       {tab === "grades" && course.role !== "staff" && <CourseGrades courseId={courseId} />}
       {tab === "examhub" && <Suspense fallback={<MaterialsSkeleton />}><ExamHub courseId={courseId} onTab={(to, extra) => { history.replaceState(null, "", `#/course/${encodeURIComponent(courseId)}?tab=${to}${extra ? `&${extra}` : ""}`); setTab(to as Tab); }} /></Suspense>}

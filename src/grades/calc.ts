@@ -1,5 +1,6 @@
 /** Grade arithmetic on Moodle grade report rows. Pure functions, no I/O. */
 import type { Grade } from "../db/db";
+import { applyQuota, type QuotaRules } from "./quota";
 
 export const isLeaf = (g: Grade) => g.itemtype === "mod" || g.itemtype === "manual";
 
@@ -46,10 +47,12 @@ export interface Standing {
   graded: number;
   /** The number to show for the course: Moodle's total once everything is graded, else the fair average so far. */
   shown: number | null;
+  /** Items left out by a "lowest K don't count" rule. */
+  dropped: Set<number>;
 }
 
-export function standing(items: Grade[]): Standing {
-  const w = effectiveWeights(items);
+export function standing(items: Grade[], rules?: QuotaRules): Standing {
+  const { weights: w, dropped } = applyQuota(items, effectiveWeights(items), rules);
   const leaves = items.filter(isLeaf);
   const gradedLeaves = leaves.filter((g) => pct(g) !== null);
   let sum = 0, share = 0;
@@ -62,14 +65,15 @@ export function standing(items: Grade[]): Standing {
   // No weights from Moodle: fall back to points (what was earned out of what was graded).
   if (soFar === null && gradedLeaves.length && !leaves.some((g) => w.has(g.itemId))) {
     let got = 0, max = 0;
-    for (const g of gradedLeaves) { got += g.raw! - g.min; max += g.max - g.min; }
+    for (const g of gradedLeaves) { if (dropped.has(g.itemId)) continue; got += g.raw! - g.min; max += g.max - g.min; }
     soFar = max > 0 ? (got / max) * 100 : null;
   }
   const total = items.find((g) => g.itemtype === "course");
   const moodleTotal = total ? pct(total) : null;
   const ungraded = leaves.length - gradedLeaves.length;
-  const shown = ungraded > 0 && soFar !== null ? soFar : moodleTotal ?? soFar;
-  return { soFar, gradedShare: share, moodleTotal, items: leaves.length, graded: gradedLeaves.length, shown };
+  // Moodle's total doesn't know a rule the student set, so with dropped items ours is the right one.
+  const shown = (ungraded > 0 || dropped.size > 0) && soFar !== null ? soFar : moodleTotal ?? soFar;
+  return { soFar, gradedShare: share, moodleTotal, items: leaves.length, graded: gradedLeaves.length, shown, dropped };
 }
 
 export interface NeedInput {
@@ -84,6 +88,8 @@ export interface NeedInput {
   magen?: boolean;
   /** Minimum exam grade to pass the course at all (often 55 or 60), whatever the weighted grade. */
   minExam?: number;
+  /** "Lowest K don't count" per group; ungraded items take the assumed grade when choosing the lowest. */
+  rules?: QuotaRules;
 }
 
 export interface NeedResult {
@@ -96,7 +102,7 @@ export interface NeedResult {
 }
 
 export function needOnExam(i: NeedInput): NeedResult | null {
-  const w = effectiveWeights(i.items);
+  const w = applyQuota(i.items, effectiveWeights(i.items), i.rules, { assume: i.assumeOthers, exam: i.examItemId }).weights;
   const examW = i.examItemId !== undefined ? w.get(i.examItemId) ?? 0 : i.examWeight ?? 0;
   if (examW <= 0) return null;
   let known = 0, total = examW;
