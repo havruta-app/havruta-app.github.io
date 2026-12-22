@@ -9,7 +9,7 @@ import { dueBetween, type DueItem } from "../reminders";
 import { MODULE_ICON, courseLook } from "../components/look";
 import { Alert, Button, Card, Field, Input, Select } from "../components/ui";
 import { addDays, fromMin, hourRange, layoutDay, parseIcs, slotId, toMin, weekStart } from "../calendar/timetable";
-import { toast } from "../components/fx";
+import { celebrateAt, toast } from "../components/fx";
 import { KIND_CHIP, draftFromItem, newDraft as newPersonal, resizeTimes, setDone, type PersonalDraft } from "../planner/personal";
 import { DropZone, MoodleDropDialog, dragProps, type DragPayload } from "../planner/dnd";
 const PersonalItemDialog = lazy(() => import("../components/PersonalItemDialog"));
@@ -122,7 +122,7 @@ export function CalendarPage() {
       return (
         <div {...dragProps(x)} title={`${x.courseName ? `${x.courseName} · ` : ""}${x.name}`}
           className={`flex cursor-grab items-center gap-1 rounded-md border px-1 py-0.5 text-[11px] leading-tight transition hover:shadow active:cursor-grabbing ${p.done ? "border-emerald-200 bg-emerald-50 text-emerald-800" : KIND_CHIP[p.kind]}`}>
-          <input type="checkbox" checked={p.done} onChange={(e) => void setDone(p.id, e.target.checked)} onClick={(e) => e.stopPropagation()}
+          <input type="checkbox" checked={p.done} onChange={(e) => { if (e.target.checked) celebrateAt(e.target); void setDone(p.id, e.target.checked); }} onClick={(e) => e.stopPropagation()}
             aria-label={t("pitem.done")} className="h-3.5 w-3.5 shrink-0 accent-emerald-600" />
           <button type="button" onClick={() => openItem(p.id)} className={`min-w-0 flex-1 truncate text-start ${p.done ? "line-through opacity-70" : ""}`}>
             <span aria-hidden>{MODULE_ICON[x.kind] ?? "🧾"}</span> {!p.allDay && `${timeOf(x.due)} · `}{x.name}

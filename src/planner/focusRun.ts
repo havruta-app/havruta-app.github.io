@@ -86,6 +86,7 @@ export function tick(now = Date.now()) {
   chime();
   if (r.phase === "work") {
     void logMinutes(r, r.workMin);
+    if (typeof document !== "undefined" && document.visibilityState === "visible") void import("../components/fx").then((m) => m.confetti({ count: 90 }));
     void notify(say("focus.breakTitle"), say("focus.breakBody", { count: r.restMin }));
     save({ ...r, phase: "rest", endsAt: now + r.restMin * 60_000, left: 0, startedAt: now });
   } else {

@@ -67,7 +67,7 @@ export default function App() {
   const online = useOnline();
   const queued = useLiveQuery(() => db.outbox.count(), []) ?? 0;
   useCoursePrefs(); // keeps course names of your own and hidden courses fresh across the app
-  const route = useRoute();
+  const route = useRoute(true);
   const liveRoom = useActiveRoom();
   // A shared item waiting to be saved ("Save to my Havruta"): offered once the app is unlocked.
   const [importing, setImporting] = useState(false);

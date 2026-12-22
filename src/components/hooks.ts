@@ -1,4 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { flushSync } from "react-dom";
 import { vault } from "../crypto/vault";
 
 export function useOnline() {
@@ -16,15 +17,24 @@ export function useUnlocked() {
   return useSyncExternalStore(vault.subscribe, vault.isUnlocked);
 }
 
-/** Tiny hash router: #/path/segments */
-export function useRoute(): string[] {
+type VTDoc = { startViewTransition?: (cb: () => void) => unknown };
+/** Tiny hash router: #/path/segments. With `animate`, moving to another screen cross-fades (View Transitions, where supported). */
+export function useRoute(animate = false): string[] {
   const get = () => location.hash.replace(/^#\/?/, "").split("?")[0].split("/").filter(Boolean);
   const [r, setR] = useState(get);
   useEffect(() => {
-    const h = () => setR(get());
+    let cur = get()[0];
+    const h = () => {
+      const next = get();
+      const d = document as unknown as VTDoc;
+      const fade = animate && next[0] !== cur && d.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+      cur = next[0];
+      if (fade) d.startViewTransition!(() => flushSync(() => setR(next)));
+      else setR(next);
+    };
     window.addEventListener("hashchange", h);
     return () => window.removeEventListener("hashchange", h);
-  }, []);
+  }, [animate]);
   return r;
 }
 

@@ -18,7 +18,7 @@ import { useRecentDiscussions } from "./Announcements";
 import { htmlText } from "./SafeHtml";
 import { KIND_ICON, newDraft, setDone, type PersonalDraft } from "../planner/personal";
 import { pct } from "../grades/calc";
-import { toast } from "./fx";
+import { celebrateAt, toast } from "./fx";
 import { ExtendDeadline } from "./Reminders";
 
 const PersonalItemDialog = lazy(() => import("./PersonalItemDialog"));
@@ -232,7 +232,7 @@ function AgendaWidget({ onAdd }: { onAdd: (d: PersonalDraft) => void }) {
               <li key={r.key} className="flex items-center gap-2 rounded-xl px-1 py-1.5 hover:bg-slate-50">
                 <span className="w-24 shrink-0 text-xs tabular-nums text-slate-500"><bdi>{r.time}</bdi></span>
                 {r.personal ? (
-                  <input type="checkbox" checked={r.personal.done} onChange={(e) => void setDone(r.personal!.id, e.target.checked)}
+                  <input type="checkbox" checked={r.personal.done} onChange={(e) => { if (e.target.checked) celebrateAt(e.target); void setDone(r.personal!.id, e.target.checked); }}
                     aria-label={t("pitem.done")} className="h-4 w-4 shrink-0 accent-emerald-600" />
                 ) : <span aria-hidden className="w-4 shrink-0 text-center text-sm">{r.icon}</span>}
                 <a href={r.href} className={`min-w-0 flex-1 truncate text-sm ${r.personal?.done ? "text-slate-400 line-through" : "text-slate-800"}`}>

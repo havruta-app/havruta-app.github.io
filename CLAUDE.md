@@ -36,7 +36,7 @@ npm run check:bundle  # initial JS ≤ 480,000 B raw / 155,000 B gzip; CSS ≤ 1
 - Commit straight to `main`, small commits per milestone, then push. Commit messages end with the session's attribution lines.
 
 ## Design
-Calm: soft colors in light and dark, no harsh saturated tones, no pure black/white. Generous spacing, consistent radius (controls 8px, cards 12–16px), clear type. Desktop: vertical sidebar on the start edge. Phone: 360–430px wide with no horizontal scroll, no clipped menus, no overlapping text. Check both Hebrew (RTL) and English (LTR).
+Calm: soft colors in light and dark, no harsh saturated tones, no pure black/white. For motion, depth, celebration and empty states, follow `.claude/skills/havruta-experiential-design/SKILL.md` (reuse its primitives; no animation libraries). Generous spacing, consistent radius (controls 8px, cards 12–16px), clear type. Desktop: vertical sidebar on the start edge. Phone: 360–430px wide with no horizontal scroll, no clipped menus, no overlapping text. Check both Hebrew (RTL) and English (LTR).
 
 ## Sharing
 - Share links `#/s/...` (cheat sheet, flashcards, quiz) open with no PIN and no Moodle, also in WhatsApp's in-app browser.

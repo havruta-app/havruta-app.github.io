@@ -11,7 +11,7 @@ import { COLUMNS, DONE_KEEP_DAYS, allTags, groupBoard, parseTags, setStatus, set
 import { itemFromDraft, newDraft } from "../planner/personal";
 import { courseName } from "../courses/prefs";
 import { courseLook } from "../components/look";
-import { toast } from "../components/fx";
+import { celebrateAt, toast } from "../components/fx";
 import { Button, Input, Select } from "../components/ui";
 
 const TYPE = "application/x-havruta-card";
@@ -39,6 +39,7 @@ export default function BoardView({ courses, onOpen, onAdd }: { courses: Course[
 
   const move = async (id: string, to: Column) => {
     const undo = await setStatus(id, to);
+    if (to === "done") celebrateAt(document.querySelector(`[data-col="done"]`), 48);
     if (undo) toast(t("board.moved", { col: colName(to) }), 5000, { label: t("dnd.undo"), run: () => void undo() });
   };
   const drop = (c: Column) => ({
@@ -48,7 +49,7 @@ export default function BoardView({ courses, onOpen, onAdd }: { courses: Course[
   });
 
   const column = (c: Column, phone = false) => (
-    <section key={c} aria-label={colName(c)} {...drop(c)}
+    <section key={c} data-col={c} aria-label={colName(c)} {...drop(c)}
       className={`flex min-w-0 flex-col gap-2 rounded-2xl p-2.5 transition-colors duration-150 ${COL_TONE[c]} ${over === c ? "ring-2 ring-brand-400" : ""} ${phone ? "" : "min-h-48"}`}>
       {!phone && (
         <h3 className="flex items-center justify-between px-1 text-sm font-semibold text-slate-700">

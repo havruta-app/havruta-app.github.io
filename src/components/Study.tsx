@@ -398,6 +398,20 @@ function Cards({ courseId, docs, courseName }: { courseId: string; docs: StudyDo
   );
 }
 
+/** A card that turns over in 3D (a cross-fade-free instant swap with reduced motion). Only the visible face is read out. */
+function FlipCard({ front, back, flipped, onFlip, label, tone = "slate" }: { front: React.ReactNode; back: React.ReactNode; flipped: boolean; onFlip: () => void; label: string; tone?: "slate" | "amber" }) {
+  const face = `flex min-h-40 flex-col items-center justify-center rounded-2xl border bg-white p-5 text-center shadow-sm ${tone === "amber" ? "border-amber-200" : "border-slate-200"}`;
+  return (
+    <div className={`flip ${flipped ? "on" : ""}`}>
+      <div role="button" tabIndex={0} aria-label={label} aria-pressed={flipped} onClick={(e) => { if (!(e.target as HTMLElement).closest("a,button")) onFlip(); }}
+        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onFlip(); } }} className="flip-in cursor-pointer rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-brand-400">
+        <div className={face} aria-hidden={flipped}>{front}</div>
+        <div className={`${face} bg-brand-50/30`} aria-hidden={!flipped}>{back}</div>
+      </div>
+    </div>
+  );
+}
+
 function StudyCards({ cards, onDone }: { cards: FlashCard[]; onDone: () => void }) {
   const { t } = useTranslation();
   const cite = useCite(cards[0]?.courseId ?? "");
@@ -416,11 +430,9 @@ function StudyCards({ cards, onDone }: { cards: FlashCard[]; onDone: () => void 
         <span>{t("study.cards.progress", { i: i + 1, n: queue.length })}</span>
         <button className="hover:underline" onClick={onDone}>{t("study.cards.stop")}</button>
       </div>
-      <button className="min-h-40 w-full rounded-2xl border border-slate-200 bg-white p-5 text-center shadow-sm transition hover:shadow" onClick={() => setFlipped(!flipped)} aria-label={t("study.cards.flip")}>
-        <Markdown text={flipped ? c.back : c.front} className="text-base" />
-        {flipped && c.source && <p className="mt-2 text-xs text-slate-500"><SourceRef text={c.source} onOpen={cite.openRef} /></p>}
-        {!flipped && <p className="mt-3 text-xs text-slate-400">{t("study.cards.tapToFlip")}</p>}
-      </button>
+      <FlipCard key={c.id} flipped={flipped} onFlip={() => setFlipped(!flipped)} label={t("study.cards.flip")}
+        front={<><Markdown text={c.front} className="text-base" /><p className="mt-3 text-xs text-slate-400">{t("study.cards.tapToFlip")}</p></>}
+        back={<><Markdown text={c.back} className="text-base" />{c.source && <p className="mt-2 text-xs text-slate-500"><SourceRef text={c.source} onOpen={cite.openRef} /></p>}</>} />
       {flipped && (
         <div className="grid grid-cols-4 gap-2">
           {(["again", "hard", "good", "easy"] as Grade[]).map((g) => (
@@ -455,10 +467,9 @@ function CramCards({ queue: start, onDone }: { queue: FlashCard[]; onDone: () =>
         <button className="hover:underline" onClick={onDone}>{t("study.cards.stop")}</button>
       </div>
       <div className="h-1.5 overflow-hidden rounded-full bg-slate-100"><div className="h-full bg-amber-500 transition-all" style={{ width: `${((start.length - queue.length) / start.length) * 100}%` }} /></div>
-      <button className="min-h-40 w-full rounded-2xl border border-amber-200 bg-white p-5 text-center shadow-sm transition hover:shadow" onClick={() => setFlipped(!flipped)} aria-label={t("study.cards.flip")}>
-        <Markdown text={flipped ? c.back : c.front} className="text-base" />
-        {!flipped && <p className="mt-3 text-xs text-slate-400">{t("study.cards.tapToFlip")}</p>}
-      </button>
+      <FlipCard key={c.id} tone="amber" flipped={flipped} onFlip={() => setFlipped(!flipped)} label={t("study.cards.flip")}
+        front={<><Markdown text={c.front} className="text-base" /><p className="mt-3 text-xs text-slate-400">{t("study.cards.tapToFlip")}</p></>}
+        back={<Markdown text={c.back} className="text-base" />} />
       {flipped && (
         <div className="grid grid-cols-2 gap-2">
           <Button variant="subtle" onClick={() => answer(false)}>↻ {t("study.cards.cramAgain")}</Button>

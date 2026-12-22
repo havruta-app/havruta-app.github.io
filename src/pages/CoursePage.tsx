@@ -335,8 +335,17 @@ function StatusChip({ status }: { status: string }) {
 
 export function EmptyState({ icon, text }: { icon: string; text: string }) {
   return (
-    <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-slate-300 bg-white/60 px-6 py-10 text-center">
-      <span className="animate-float text-4xl" aria-hidden>{icon}</span>
+    <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-slate-300 bg-white/60 px-6 py-10 text-center">
+      {/* A soft halo with two orbiting dots around the icon: friendlier than an empty box. */}
+      <div className="relative grid h-24 w-24 place-items-center" aria-hidden>
+        <svg viewBox="0 0 96 96" className="absolute inset-0 text-brand-400">
+          <circle cx="48" cy="48" r="40" fill="currentColor" opacity="0.08" />
+          <circle cx="48" cy="48" r="30" fill="currentColor" opacity="0.1" />
+          <circle cx="48" cy="48" r="44" fill="none" stroke="currentColor" strokeOpacity="0.25" strokeDasharray="2 7" strokeLinecap="round" />
+          <g className="origin-center motion-safe:animate-[spin_14s_linear_infinite]"><circle cx="48" cy="4" r="3.5" fill="currentColor" opacity="0.55" /><circle cx="86" cy="70" r="2.5" fill="currentColor" opacity="0.35" /></g>
+        </svg>
+        <span className="relative animate-float text-4xl">{icon}</span>
+      </div>
       <p className="max-w-sm text-sm text-slate-500">{text}</p>
     </div>
   );

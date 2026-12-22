@@ -210,3 +210,18 @@ html.dark .pill-info { background: rgba(96, 165, 250, 0.12); color: #9cc6f2; bor
 html.dark .pill-warn { background: rgba(251, 191, 36, 0.12); color: #f2cf86; border-color: rgba(251, 191, 36, 0.22); }
 html.dark .pill-urgent { background: rgba(248, 113, 113, 0.12); color: #f3a3a3; border-color: rgba(248, 113, 113, 0.24); }
 
+
+/* Screen change: a short cross-fade (View Transitions). */
+::view-transition-old(root) { animation: 0.14s ease-out both vt-out; }
+::view-transition-new(root) { animation: 0.22s ease-out both vt-in; }
+@keyframes vt-out { to { opacity: 0; } }
+@keyframes vt-in { from { opacity: 0; transform: translateY(6px); } }
+/* Flashcard that turns over (both faces share one grid cell, so the card keeps the taller face's height). */
+.flip { perspective: 1200px; }
+.flip-in { display: grid; transform-style: preserve-3d; transition: transform 0.55s cubic-bezier(0.2, 0.7, 0.2, 1); }
+.flip-in > * { grid-area: 1 / 1; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.flip-in > :last-child, .flip.on .flip-in { transform: rotateY(180deg); }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+  .flip-in { transition: none; }
+}

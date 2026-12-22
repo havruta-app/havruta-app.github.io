@@ -112,6 +112,13 @@ export function confetti({ x = 0.5, y = 0.35, count = 120 }: { x?: number; y?: n
 }
 
 /** How strong a code is, 0–4, for the sign-up meter. Length counts most; variety helps. */
+/** A small burst from an element (a checkbox just ticked, a card moved to done). */
+export function celebrateAt(el: Element | null, count = 36) {
+  if (!el) return confetti({ count });
+  const r = el.getBoundingClientRect();
+  confetti({ x: (r.left + r.width / 2) / innerWidth, y: (r.top + r.height / 2) / innerHeight, count });
+}
+
 export function codeStrength(code: string): number {
   if (!code) return 0;
   let s = code.length >= 6 ? 1 : 0;

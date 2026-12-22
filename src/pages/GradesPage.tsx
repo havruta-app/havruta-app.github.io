@@ -1,5 +1,5 @@
 import { courseName } from "../courses/prefs";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -95,6 +95,7 @@ export function GradesPage() {
       )}
 
       <section className="print-plain relative overflow-hidden rounded-3xl bg-gradient-to-br from-brand-800 via-brand-700 to-brand-600 p-6 text-white shadow-lg">
+        {avg.average != null && <AvgGauge value={avg.average} className={`absolute end-6 top-6 hidden w-36 sm:block ${blur}`} />}
         <div className="text-sm text-white/80">{t("grades.weightedAvg")}</div>
         <div key={fmt(avg.average, 2)} className={`animate-pop text-6xl font-extrabold tabular-nums ${blur}`}>{fmt(avg.average, 2)}</div>
         <div className="mt-1 text-sm text-white/80">{t("grades.creditsCounted", { credits: fmt(avg.averageCredits) })}</div>
@@ -272,3 +273,17 @@ function NotifySetting() {
 }
 
 export type { Course };
+
+/** A half-ring that fills to the average (out of 100); it sweeps in when the number changes. */
+function AvgGauge({ value, className = "" }: { value: number; className?: string }) {
+  const [shown, setShown] = useState(0);
+  useEffect(() => { const id = requestAnimationFrame(() => setShown(Math.max(0, Math.min(100, value)))); return () => cancelAnimationFrame(id); }, [value]);
+  const len = Math.PI * 50; // half circumference, r = 50
+  return (
+    <svg viewBox="0 0 120 66" className={className} aria-hidden>
+      <path d="M10 60 A50 50 0 0 1 110 60" fill="none" stroke="rgb(255 255 255 / 0.18)" strokeWidth="10" strokeLinecap="round" />
+      <path d="M10 60 A50 50 0 0 1 110 60" fill="none" stroke="rgb(253 230 138)" strokeWidth="10" strokeLinecap="round"
+        strokeDasharray={len} strokeDashoffset={len * (1 - shown / 100)} style={{ transition: "stroke-dashoffset 1.1s cubic-bezier(0.2, 0.7, 0.2, 1)" }} />
+    </svg>
+  );
+}
