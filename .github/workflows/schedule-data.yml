@@ -1,6 +1,6 @@
 # Weekly: Havruta's own copy of the timetable data, on the "data" branch (read from raw.githubusercontent.com).
 # One job per source, in parallel; each publishes its own folder as soon as it is done (tools/publish-data.sh).
-#  - Haifa, Hebrew University, Open University, Ben-Gurion and the Firefly colleges (Tel Aviv-Yafo, Braude, Emek Yezreel, Afeka, Colman): our collectors.
+#  - Haifa, Hebrew University, Open University, Ben-Gurion and the Firefly colleges (Tel Aviv-Yafo, Braude, Emek Yezreel, Afeka, Colman, Reichman, Ono): our collectors.
 #  - Technion: tools/technion (GPL-3.0 copy of technion-sap-info-fetcher), run here.
 #  - Tel Aviv: tools/tau (MIT copy of tau-tools), run here.
 # If our own run of a source fails, the copy from the open project is used where there is one;
@@ -31,6 +31,8 @@ jobs:
           - { name: yvc, run: "node tools/fetch-firefly.mjs $OUT https://yedion.yvc.ac.il BSHITA" }
           - { name: afeka, run: "node tools/fetch-firefly.mjs $OUT https://yedionpub.afeka.ac.il" }
           - { name: colman, run: "node tools/fetch-firefly.mjs $OUT https://wwwi.colman.ac.il" }
+          - { name: runi, run: "node tools/fetch-firefly.mjs $OUT https://yedion.runi.ac.il" }
+          - { name: ono, run: "node tools/fetch-firefly.mjs $OUT https://yedion.ono.ac.il" }
           - { name: openu, run: "node tools/fetch-openu.mjs $OUT" }
     steps:
       - uses: actions/checkout@v4

@@ -46,7 +46,7 @@ describe("Hebrew University collector", () => {
 });
 
 // @ts-expect-error plain .mjs tools without types
-import { parseCourse as parseFirefly, parseList } from "../tools/fetch-firefly.mjs";
+import { parseCourse as parseFirefly, parseList, parseSearchPage } from "../tools/fetch-firefly.mjs";
 import { readFileSync } from "node:fs";
 describe("Firefly course guide collector", () => {
   it("reads a real course page: a lecture and two tutorials", () => {
@@ -100,4 +100,17 @@ it("finds the catalog of a college added as another Moodle site", () => {
   expect(staticSourceOfSite("x")).toBeNull();
   const link = { sem: "colman:2027.1", picks: { "511601": "227181351.2+227105201" } };
   expect(decodePlan(encodePlan(link))).toEqual(link);
+});
+
+it("Firefly: never keeps an unexplained number from the details button, and reads the years on offer", () => {
+  const page = (n: string) => `קורס מסוג ציון סופי &nbsp; מרצה הקורס : כהן <button data-progname="S_CourseDetails" data-arguments="-N7495,-N1,-N1,-N${n},-N10">פרטים נוספים</button>${["סמסטר", "יום בשבוע", "שעת התחלה ", "שעת סיום", "מרצה", "חדר לימוד", "&nbsp;1", "&nbsp;יום שני", "10:00", "12:30", "כהן", "69"].map((x) => `<div class="col">${x}</div>`).join("")}`;
+  const own = parseFirefly(page("12345678")).get(1);
+  expect(own[0]).toMatchObject({ type: "שיעור", lessons: [{ day: 1, start: 600, end: 750 }] });
+  expect(own[0].id).toMatch(/^x[0-9a-f]{8}$/);
+  expect(JSON.stringify(own)).not.toContain("12345678");
+  expect(parseFirefly(page("87654321")).get(1)[0].id).toBe(own[0].id);
+  expect(parseFirefly(page("227113501")).get(1)[0].id).toBe("227113501.10");
+  const s = parseSearchPage(`<h2>חיפוש קורסים במערכת תשע"ה</h2><select name="ChangeYear"><option value="" disabled>בחירת שנה</option><option selected value="2027">2027 - תשפ"ז</option></select>`);
+  expect(s.years).toEqual([{ year: 2027, label: 'תשפ"ז' }]);
+  expect(s.year).toBe('תשע"ה');
 });

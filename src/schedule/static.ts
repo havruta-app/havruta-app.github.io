@@ -18,6 +18,8 @@ export const STATIC_SOURCES = {
   openu: { institution: "il-openu", site: "https://sheilta.apps.openu.ac.il/CoursesRegistration/pages/GroupsSearch.aspx" },
   afeka: { institution: "il-afeka", site: "https://yedionpub.afeka.ac.il/yedion/fireflyweb.aspx?prgname=Enter_Search" },
   colman: { institution: "il-colman", site: "https://wwwi.colman.ac.il/yedion/fireflyweb.aspx?prgname=Enter_Search" },
+  runi: { institution: "il-runi", site: "https://yedion.runi.ac.il/yedion/fireflyweb.aspx?prgname=Enter_Search" },
+  ono: { institution: "il-ono", site: "https://yedion.ono.ac.il/yedion/fireflyweb.aspx?prgname=Enter_Search" },
 } as const;
 export type StaticSource = keyof typeof STATIC_SOURCES;
 export const isStaticSource = (s: string): s is StaticSource => Object.hasOwn(STATIC_SOURCES, s);

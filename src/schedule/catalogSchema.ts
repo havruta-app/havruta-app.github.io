@@ -107,8 +107,8 @@ export interface CatalogEntry { id: string; status: CatalogStatus; lastUpdated?:
 /** `community`: collected with an open project's code. `manual-import`: no public data we may read, so paste or load a file. */
 export const REGISTRY: CatalogEntry[] = [
   { id: "technion", status: "community" }, { id: "tau", status: "community" }, { id: "bgu", status: "live" },
-  { id: "haifa", status: "live" }, { id: "huji", status: "live" }, { id: "mta", status: "live" }, { id: "braude", status: "live" }, { id: "yvc", status: "live" }, { id: "openu", status: "live" }, { id: "afeka", status: "live" }, { id: "colman", status: "live" },
-  ...["biu", "runi", "hit", "sce"].map((id): CatalogEntry => ({ id, status: "manual-import" })),
+  { id: "haifa", status: "live" }, { id: "huji", status: "live" }, { id: "mta", status: "live" }, { id: "braude", status: "live" }, { id: "yvc", status: "live" }, { id: "openu", status: "live" }, { id: "afeka", status: "live" }, { id: "colman", status: "live" }, { id: "runi", status: "live" }, { id: "ono", status: "live" },
+  ...["biu", "hit", "sce"].map((id): CatalogEntry => ({ id, status: "manual-import" })),
 ];
 /** The registry with dates and counts from the published index (data/catalogs/index.json), where present. */
 export function withIndex(raw: unknown): CatalogEntry[] {

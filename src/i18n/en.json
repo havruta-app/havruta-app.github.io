@@ -3554,7 +3554,9 @@
       "yvc": "Emek Yezreel College: courses and times automatically",
       "openu": "Open University: study groups and times automatically",
       "afeka": "Afeka College: courses and times automatically",
-      "colman": "College of Management: courses and times automatically"
+      "colman": "College of Management: courses and times automatically",
+      "runi": "Reichman University: courses and times automatically",
+      "ono": "Ono Academic College: courses and times automatically"
     },
     "catalogOf": {
       "haifa": "University of Haifa course catalog",
@@ -3564,7 +3566,9 @@
       "yvc": "Emek Yezreel College course guide",
       "openu": "Open University course offering",
       "afeka": "Afeka College course guide",
-      "colman": "College of Management course guide"
+      "colman": "College of Management course guide",
+      "runi": "Reichman University course guide",
+      "ono": "Ono Academic College course guide"
     },
     "creditStatic": "Course and time data: a weekly copy of the",
     "examsToCalendar": "Add exams to calendar",
@@ -3789,7 +3793,8 @@
       "hit": "HIT Holon",
       "afeka": "Afeka",
       "sce": "Sami Shamoon College",
-      "colman": "College of Management"
+      "colman": "College of Management",
+      "ono": "Ono Academic College"
     }
   },
   "quota": {

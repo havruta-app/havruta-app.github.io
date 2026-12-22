@@ -60,6 +60,7 @@ export const INSTITUTIONS: Institution[] = [
   { id: "il-runi", name: { he: "אוניברסיטת רייכמן", en: "Reichman University" }, country: "IL", baseUrl: "https://moodle.runi.ac.il", auth: ["sso", "manual-token"], verified: false },
   { id: "il-afeka", name: { he: "אפקה, המכללה להנדסה", en: "Afeka College of Engineering" }, country: "IL", baseUrl: "https://moodle.afeka.ac.il", auth: ["sso", "manual-token"], verified: false },
   { id: "il-colman", name: { he: "המכללה למינהל", en: "College of Management" }, country: "IL", baseUrl: "https://moodle.colman.ac.il", auth: ["sso", "manual-token"], verified: false },
+  { id: "il-ono", name: { he: "הקריה האקדמית אונו", en: "Ono Academic College" }, country: "IL", baseUrl: "https://moodle.ono.ac.il", auth: ["sso", "manual-token"], verified: false },
   { id: "uk-ou", name: { he: "The Open University (UK)", en: "The Open University (UK)" }, country: "GB", baseUrl: "https://learn2.open.ac.uk", auth: ["sso", "manual-token"], verified: false },
   { id: "es-ub", name: { he: "Universitat de Barcelona", en: "Universitat de Barcelona" }, country: "ES", baseUrl: "https://campusvirtual.ub.edu", auth: ["sso", "manual-token"], verified: false },
   { id: "de-tud", name: { he: "TU Darmstadt", en: "TU Darmstadt" }, country: "DE", baseUrl: "https://moodle.tu-darmstadt.de", auth: ["sso", "manual-token"], verified: false },
