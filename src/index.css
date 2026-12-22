@@ -64,6 +64,18 @@
 @keyframes head-a { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2.5px); } }
 @keyframes head-b { 0%, 100% { transform: translateY(-2.5px); } 50% { transform: translateY(0); } }
 @keyframes shimmer { from { transform: translateX(-120%) skewX(-20deg); } to { transform: translateX(220%) skewX(-20deg); } }
+/* The drawing next to the greeting (src/greeting): barely moves, and not at all with reduced motion. */
+@keyframes em-twinkle { 50% { opacity: .35; } }
+@keyframes em-drift { 50% { transform: translateY(-1px); } }
+@keyframes em-drop { 0% { opacity: 0; transform: translateY(-1.5px); } 40% { opacity: 1; } 100% { opacity: 0; transform: translateY(2px); } }
+.em-twinkle, .em-glow { animation: em-twinkle 3.6s ease-in-out infinite; }
+.em-glow { animation-duration: 6s; }
+.em-drift { animation: em-drift 4s ease-in-out infinite; }
+.em-drop { animation: em-drop 2.4s ease-in infinite; }
+.em-late { animation-delay: 1.1s; }
+.em-cloud { fill: #94a3b8; }
+.em-line { animation: fade-up .35s ease-out; }
+@media (prefers-reduced-motion: reduce) { .em-twinkle, .em-glow, .em-drift, .em-drop, .em-line { animation: none; } }
 @keyframes draw { to { stroke-dashoffset: 0; } }
 @keyframes underline { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 

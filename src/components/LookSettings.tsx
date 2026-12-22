@@ -1,5 +1,8 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useLiveQuery } from "dexie-react-hooks";
+import { getKV, setKV } from "../db/db";
+import { WEATHER_KEY } from "../greeting/weather";
 import { getDensity, getTheme, setDensity, setTheme, type Density, type ThemeChoice } from "../theme";
 
 /** Theme and density pickers, as two small segmented controls. */
@@ -7,6 +10,7 @@ export function LookSettings() {
   const { t } = useTranslation();
   const [theme, setT] = useState<ThemeChoice>(getTheme);
   const [density, setD] = useState<Density>(getDensity);
+  const weather = useLiveQuery(() => getKV<boolean>(WEATHER_KEY, true), []) ?? true;
   return (
     <div className="space-y-3">
       <Segmented label={t("look.theme")} value={theme}
@@ -15,6 +19,10 @@ export function LookSettings() {
       <Segmented label={t("look.density")} value={density}
         options={(["comfortable", "compact"] as const).map((v) => ({ v, label: t(`look.${v}`) }))}
         onChange={(v) => { setDensity(v); setD(v); }} />
+      <div className="text-sm">
+        <label className="flex min-h-9 items-center gap-2 font-medium text-slate-700"><input type="checkbox" className="h-4 w-4" checked={weather} onChange={(e) => void setKV(WEATHER_KEY, e.target.checked)} />{t("greet.weatherSetting")}</label>
+        <p className="text-xs text-slate-500">{t("greet.weatherHint")} <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer" className="underline">{t("greet.weatherBy")}</a></p>
+      </div>
     </div>
   );
 }

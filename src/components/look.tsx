@@ -40,5 +40,5 @@ export function fileIcon(name: string): IconName {
 
 export function greetingKey(d = new Date()) {
   const h = d.getHours();
-  return h >= 5 && h < 12 ? "morning" : h >= 12 && h < 17 ? "noon" : h >= 17 && h < 22 ? "evening" : "night";
+  return h >= 5 && h < 12 ? "morning" : h >= 12 && h < 17 ? "noon" : h >= 17 && h < 21 ? "evening" : "night";
 }

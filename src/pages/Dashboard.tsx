@@ -24,10 +24,12 @@ import { AppIcon, IconBadge } from "../components/ui/AppIcons";
 import { useLens } from "../grades/degreeStore";
 import { DegreeSwitch, DegreeTag, DegreesButton } from "../components/Degrees";
 import { isMac } from "../components/AppNav";
+import { Greeting } from "../greeting/Greeting";
 import { currentSemester, semLabel, teachingWeek } from "../util/semester";
 
 const Briefing = lazy(() => import("../components/Briefing"));
 
+const NO_COURSES: Course[] = [];
 export function Dashboard({ mode = "home", onSearch }: { mode?: "home" | "courses"; onSearch?: () => void }) {
   const coursesMode = mode === "courses";
   const { t, i18n } = useTranslation();
@@ -189,10 +191,7 @@ export function Dashboard({ mode = "home", onSearch }: { mode?: "home" | "course
             <p className="mt-1 text-sm text-slate-600">{t("courses.sub", { count: shown.length })}</p>
           </div>
         ) : (
-        <div className="min-w-0 flex-1">
-          <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-[2rem] sm:leading-tight">{hello}</h1>
-          <p className="mt-1 text-sm text-slate-500">{[today, week && t("brief.week", { n: week }), sem && semLabel(sem, t)].filter(Boolean).join(" · ")}</p>
-        </div>
+          <Greeting name={name} week={week} accounts={accounts} courses={courses ?? NO_COURSES} meta={[today, week && t("brief.week", { n: week }), sem && semLabel(sem, t)].filter(Boolean).join(" · ")} />
         )}
         {coursesMode ? (
         <div className="grid grid-cols-2 gap-2 sm:flex">

@@ -4857,5 +4857,129 @@
     "more_one": "One more course (other semesters and degrees)…",
     "more_other": "{{count}} more courses (other semesters and degrees)…",
     "nowAll": "All courses are listed, open again to choose"
+  },
+  "greet": {
+    "more": "Another line",
+    "weatherAt": "Weather now: {{city}}",
+    "weatherSetting": "Show campus weather in greeting",
+    "weatherHint": "The temperature in your institution's city, on the home screen. Your location is never asked for: only the city is sent, at most once every 3 hours.",
+    "weatherBy": "Weather data: Open-Meteo",
+    "city": {
+      "haifa": "Haifa",
+      "telAviv": "Tel Aviv",
+      "jerusalem": "Jerusalem",
+      "beerSheva": "Beer Sheva",
+      "ramatGan": "Ramat Gan",
+      "ariel": "Ariel",
+      "herzliya": "Herzliya",
+      "rishon": "Rishon LeZion",
+      "kiryatOno": "Kiryat Ono",
+      "raanana": "Ra'anana"
+    },
+    "late": {
+      "1": "Your brain files things while you sleep, not now. One more part, then bed.",
+      "2": "Even Einstein didn't do problem sets at this hour. Wrap up and go to bed.",
+      "3": "This question will look a lot easier after some sleep.",
+      "4": "A great hour for sleeping, less so for integrals."
+    },
+    "examToday": {
+      "1": "Exam today: {{course}}. Eat something, breathe, read every question twice.",
+      "2": "{{course}}, today. What you've learned is already in there."
+    },
+    "examTomorrow": {
+      "1": "Exam tomorrow: {{course}}. One last pass over the summary, then an early night.",
+      "2": "{{course}} tomorrow. Go over what you know, don't open a new topic."
+    },
+    "examIn2": {
+      "1": "Exam in 2 days: {{course}}. Deep breath, one past exam.",
+      "2": "{{course}} in 2 days. One past exam against the clock, then a break."
+    },
+    "examIn3": {
+      "1": "Exam in 3 days: {{course}}. Right on time for a first past exam.",
+      "2": "{{course}} in 3 days. One topic a day and it adds up."
+    },
+    "examDone": {
+      "1": "{{course}} is behind you. No comparing answers in the group chat, okay?",
+      "2": "That exam is over: {{course}}. Doing nothing today is allowed."
+    },
+    "dueSoon": {
+      "1": "{{task}}, due by {{time}}. Upload a draft first, polish later.",
+      "2": "Still to hand in: {{task}}, by {{time}}."
+    },
+    "clear": {
+      "1": "Nothing to hand in. A rare moment, so have a guilt-free coffee.",
+      "2": "Zero open deadlines this week. Enjoy the quiet.",
+      "3": "Nothing due this week. Yes, we checked twice.",
+      "4": "A week with no deadlines. Don't tell the lecturers."
+    },
+    "momentum": {
+      "1": "{{n}} tasks done today already. You're on a roll.",
+      "2": "{{n}} tasks closed today. You could even stop here.",
+      "3": "{{n}} ticks on the list today. Looking good."
+    },
+    "focus": {
+      "1": "{{n}} minutes of focus today. Your phone probably misses you.",
+      "2": "{{n}} focused minutes today. A short break counts as studying."
+    },
+    "grade": {
+      "1": "Seen the {{grade}}? {{course}}, very nice.",
+      "2": "{{grade}} in {{course}}. That one you can send to your parents.",
+      "3": "{{course}}: {{grade}}. The work paid off."
+    },
+    "heavy": {
+      "1": "{{n}} deadlines this week. One at a time, nearest first.",
+      "2": "A packed week, {{n}} deadlines. You've made it through worse semesters.",
+      "3": "{{n}} deadlines in seven days. Smallest one first, just to get moving."
+    },
+    "degreeHalf": {
+      "1": "{{pct}}% of the degree is done. That's more than what's left.",
+      "2": "Past the middle: {{pct}}% of the degree."
+    },
+    "degreeFar": {
+      "1": "{{pct}}% of the degree. You can see the finish line from here.",
+      "2": "{{pct}}% of the degree already. Soon you'll need a graduation photo."
+    },
+    "rain": {
+      "1": "Rain in {{city}} today. A perfect excuse for a hot drink and a recorded lecture.",
+      "2": "It's raining in {{city}}. Umbrella, or the lecture on Zoom?"
+    },
+    "snow": {
+      "1": "Snow in {{city}}! The notes can wait an hour."
+    },
+    "hot": {
+      "1": "Very hot in {{city}} today. The library's air conditioning is a great reason to study.",
+      "2": "{{city}} is boiling today. Water, shade, and only then homework."
+    },
+    "crisp": {
+      "1": "A chilly evening in {{city}}. Tea, a blanket and one chapter of notes.",
+      "2": "Cold out in {{city}}, warm in here. A good evening to catch up on a lecture."
+    },
+    "firstWeek": {
+      "1": "Week one. Still time to promise you won't fall behind.",
+      "2": "The semester is on. This week is mostly about finding the classrooms."
+    },
+    "friday": {
+      "1": "It's Friday. Even Moodle is taking a breath.",
+      "2": "The weekend is here. The homework isn't going anywhere, sadly.",
+      "3": "Friday afternoon. Whatever isn't done by now can wait until Sunday."
+    },
+    "saturday": {
+      "1": "Saturday. Rest is part of the study plan too.",
+      "2": "A quiet day. One hour now saves a stressful Sunday."
+    },
+    "staff": {
+      "1": "The grading isn't going anywhere. Coffee first.",
+      "2": "Someone out there is waiting for feedback. Someone in here is waiting for coffee.",
+      "3": "Another day of “will this be on the exam?”"
+    },
+    "general": {
+      "1": "A small coffee, one focus session, and the day looks different.",
+      "2": "Starting is the hard part. Give it ten minutes.",
+      "3": "You don't have to get all of it today. One topic is enough.",
+      "4": "One question at office hours saves a whole evening.",
+      "5": "The best summary is the one you actually open.",
+      "6": "Twenty-five minutes without the phone. Who's in?",
+      "7": "Explain it to a friend and you'll remember it in the exam."
+    }
   }
 }
