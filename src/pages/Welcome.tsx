@@ -6,7 +6,7 @@ import { AnimatedLogo, HeroBackdrop, RotatingWord, useReveal } from "../componen
 const FEATURES = ["courses", "reminders", "feed", "rooms", "cloud", "ai"] as const;
 const ICONS: Record<(typeof FEATURES)[number], string> = { courses: "📚", reminders: "⏰", feed: "💬", rooms: "🎧", ai: "✨", cloud: "☁️" };
 const TINTS: Record<(typeof FEATURES)[number], string> = {
-  courses: "from-sky-100", reminders: "from-amber-100", feed: "from-emerald-100", rooms: "from-violet-100", ai: "from-pink-100", cloud: "from-cyan-100",
+  courses: "from-sky-100", reminders: "from-amber-100", feed: "from-emerald-100", rooms: "from-violet-100", ai: "from-rose-50", cloud: "from-brand-50",
 };
 const delay = (ms: number) => ({ "--d": `${ms}ms` }) as CSSProperties;
 

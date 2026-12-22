@@ -62,3 +62,15 @@ test("dialogs and views: palette, feedback, compact materials, what-if, extensio
   await expect(page.getByText(/🔮/).first()).toBeVisible();
   await expectNoOverflow(page, "grades what-if");
 });
+
+/** Widths between phone and desktop (small tablets, split screen): nothing may scroll sideways. */
+test("no horizontal scroll at in-between widths", async ({ page, errors }) => {
+  void errors;
+  for (const lang of ["he", "en"] as const) {
+    await enterDemo(page, { lang });
+    for (const width of [480, 640, 690, 768, 900]) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const r of ["#/", "#/courses", "#/grades"]) { await go(page, r); await expectNoOverflow(page, `${lang} ${width} ${r}`); }
+    }
+  }
+});

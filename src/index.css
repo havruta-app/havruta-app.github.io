@@ -225,3 +225,11 @@ html.dark .pill-urgent { background: rgba(248, 113, 113, 0.12); color: #f3a3a3; 
   ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
   .flip-in { transition: none; }
 }
+
+/* Numbers line up everywhere: grades, times, dates, counters, the focus timer. */
+body { font-variant-numeric: tabular-nums; }
+/* A small spring when a checkbox is ticked (tasks, assignments). Only the one just clicked (it has focus),
+   so boxes that are already checked don't all bounce when a list loads. */
+@keyframes check-pop { 0% { transform: scale(.8) } 60% { transform: scale(1.18) } 100% { transform: scale(1) } }
+input[type="checkbox"]:checked:focus { animation: check-pop .32s cubic-bezier(.34,1.56,.64,1); }
+@media (prefers-reduced-motion: reduce) { input[type="checkbox"]:checked:focus { animation: none; } }

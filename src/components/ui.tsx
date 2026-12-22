@@ -9,7 +9,7 @@ export function Button({ variant = "primary", className = "", ...p }: BtnProps) 
     subtle: "border border-slate-200 bg-white text-slate-700 shadow-sm hover:border-slate-300 hover:bg-slate-50",
     danger: "bg-red-600 text-white hover:bg-red-700",
   }[variant];
-  return <button {...p} className={`inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition disabled:cursor-not-allowed ${v} ${className}`} />;
+  return <button {...p} className={`inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition active:scale-[0.98] disabled:cursor-not-allowed disabled:active:scale-100 ${v} ${className}`} />;
 }
 
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {

@@ -1802,7 +1802,8 @@
     "tour": "Take the tour",
     "reset": "Start over",
     "resetConfirm": "Start the demo over? Anything you changed in the demo is deleted (nothing real is touched).",
-    "staffMode": "Teaching staff mode"
+    "staffMode": "Teaching staff mode",
+    "more": "More demo options"
   },
   "share": {
     "whatsappCourse": "Share on WhatsApp",

@@ -422,7 +422,7 @@ function StudyCards({ cards, onDone }: { cards: FlashCard[]; onDone: () => void 
   async function grade(g: Grade) {
     await db.flashcards.put(review(c, g));
     setFlipped(false);
-    if (i + 1 >= queue.length) onDone(); else setI(i + 1);
+    if (i + 1 >= queue.length) { void import("./fx").then((m) => m.confetti({ count: 60 })); onDone(); } else setI(i + 1);
   }
   return (
     <Card className="space-y-3">
@@ -452,6 +452,9 @@ function CramCards({ queue: start, onDone }: { queue: FlashCard[]; onDone: () =>
   const [flipped, setFlipped] = useState(false);
   const [seen, setSeen] = useState(0);
   const c = queue[0];
+  const finished = !c;
+  // The whole cram deck is known: a short celebration (our own small confetti, skipped with reduced motion).
+  useEffect(() => { if (finished) void import("./fx").then((m) => m.confetti({ count: 80 })); }, [finished]);
   if (!c) return (
     <Card className="space-y-3 text-center">
       <p className="text-3xl" aria-hidden>🎉</p>
