@@ -135,7 +135,7 @@ export function CoursePage({ courseId }: { courseId: string }) {
         </div>
       </header>
       {err && <Alert tone="error">{err}</Alert>}
-      <div className={local ? "" : "grid gap-5 lg:grid-cols-[minmax(0,1fr)_17rem] xl:grid-cols-[minmax(0,1fr)_19rem]"}>
+      <div className={local ? "" : "grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_17rem] xl:grid-cols-[minmax(0,1fr)_19rem]"}>
       <div className="min-w-0 space-y-4">
       {realStaff && (asStudent ? (
         <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-200" role="status" data-tour="staff-preview">

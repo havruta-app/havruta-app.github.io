@@ -220,32 +220,35 @@ export function SchedulePage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="text-2xl font-bold text-slate-900">🗓️ {t("schedule.title")}</h1>
-        <Select value={plan.source} onChange={(e) => update({ source: e.target.value as Source })} aria-label={t("schedule.source")} className="ms-auto !w-auto">
+        {/* phone: source and semester side by side on their own row; wider: inline at the end */}
+        <div className="grid w-full grid-cols-[repeat(auto-fit,minmax(0,1fr))] gap-2 sm:ms-auto sm:flex sm:w-auto">
+        <Select value={plan.source} onChange={(e) => update({ source: e.target.value as Source })} aria-label={t("schedule.source")} className="min-w-0 truncate sm:!w-auto">
           {SOURCES
             .filter((src) => !mine?.length || isDemo() || mine.includes(src) || plan.source === src)
             .map((src) => <option key={src} value={src}>{t(`schedule.src.${src}`)}</option>)}
           <option value="manual">{t("schedule.srcManual")}</option>
         </Select>
         {plan.source === "technion" && sems.length > 0 && (
-          <Select value={plan.sem} onChange={(e) => update({ sem: e.target.value, codes: [], locked: {} })} aria-label={t("schedule.semester")} className="!w-auto">
+          <Select value={plan.sem} onChange={(e) => update({ sem: e.target.value, codes: [], locked: {} })} aria-label={t("schedule.semester")} className="min-w-0 truncate sm:!w-auto">
             {sems.map((s) => <option key={semesterKey(s)} value={semesterKey(s)}>{semLabel(s)}</option>)}
           </Select>
         )}
         {plan.source === "tau" && tauSems.length > 0 && (
-          <Select value={plan.sem} onChange={(e) => update({ sem: e.target.value, codes: [], locked: {} })} aria-label={t("schedule.semester")} className="!w-auto">
+          <Select value={plan.sem} onChange={(e) => update({ sem: e.target.value, codes: [], locked: {} })} aria-label={t("schedule.semester")} className="min-w-0 truncate sm:!w-auto">
             {tauSems.map((s) => { const y = +s.id.slice(0, 4); return <option key={s.id} value={s.id}>{t(`schedule.tauSem.${s.id[4]}`)} {y - 1}/{String(y).slice(2)}</option>; })}
           </Select>
         )}
         {isStaticSource(plan.source) && staticSems.length > 0 && (
-          <Select value={plan.sem} onChange={(e) => update({ sem: e.target.value, codes: [], locked: {} })} aria-label={t("schedule.semester")} className="!w-auto">
+          <Select value={plan.sem} onChange={(e) => update({ sem: e.target.value, codes: [], locked: {} })} aria-label={t("schedule.semester")} className="min-w-0 truncate sm:!w-auto">
             {staticSems.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
           </Select>
         )}
         {plan.source === "bgu" && bguSems.length > 0 && (
-          <Select value={plan.sem} onChange={(e) => update({ sem: e.target.value, locked: {}, manual: plan.manual.filter((c) => c.manual) })} aria-label={t("schedule.semester")} className="!w-auto">
+          <Select value={plan.sem} onChange={(e) => update({ sem: e.target.value, locked: {}, manual: plan.manual.filter((c) => c.manual) })} aria-label={t("schedule.semester")} className="min-w-0 truncate sm:!w-auto">
             {bguSems.map((s) => <option key={s.id} value={s.id}>{s.label.replace("קייץ", "קיץ")}</option>)}
           </Select>
         )}
+        </div>
       </div>
       <p className="text-sm text-slate-600">{t(plan.source === "manual" ? "schedule.introManual" : "schedule.introTechnion")}</p>
       {loadErr && <Alert tone="error">{loadErr}</Alert>}
