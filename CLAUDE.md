@@ -61,4 +61,4 @@ Calm: soft colors in light and dark, no harsh saturated tones, no pure black/whi
 - `?debug=1` loads the Eruda phone console (separate chunk, not precached, never loaded otherwise).
 - GitHub: use the `gh` CLI (runs, logs, variables are read-only here) rather than the GitHub MCP.
 - Parallel work: `git worktree add ../havruta-wt -b <branch>`.
-- Social content: `tools/social-studio/` (see its README); reels in `scripts/reels/`.
+- Social content: `tools/social-studio/` (see its README); reels in `scripts/reels/`; carousels: `node scripts/carousels/render.mjs --all` or `--only=02` (output in `carousels-output/`, not committed).
