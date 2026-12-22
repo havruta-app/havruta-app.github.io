@@ -1,6 +1,6 @@
 import "fake-indexeddb/auto";
 import { describe, expect, it } from "vitest";
-import { applyToGroup, asOverride, emptyGrade, equalSplit, feedbackText, filterSubs, gradesCsv, mine, nextToGrade, parseAiPins, progressByTa, rubricMax, totalFor, type Grade, type Rubric, type Sub } from "../src/staff/grading";
+import { applyToGroup, asOverride, emptyGrade, equalSplit, feedbackText, filterSubs, gradesCsv, mine, nextToGrade, progressByTa, rubricMax, totalFor, type Grade, type Rubric, type Sub } from "../src/staff/grading";
 
 const R: Rubric = { questions: [{ id: "q1", label: "שאלה 1", max: 40 }, { id: "q2", label: "שאלה 2", max: 60 }], deductions: [{ id: "d1", label: "שכח מקרה קצה n=0", points: -5 }, { id: "d2", label: "סיבוכיות לא נכונה", points: 10 }] };
 const L = { error: "טעות", good: "יפה", question: "שאלה", note: "הערה" };
@@ -90,14 +90,6 @@ describe("export and AI drafts", () => {
     expect(csv.indexOf("\uFEFF", 1)).toBe(-1);
     expect(csv).toContain("\"'=HYPERLINK(\"\"x\"\")\"");
     expect(csv).toContain(",10,5,15,");
-  });
-  it("AI pins are drafts, quotes must exist in the submission", () => {
-    const text = "for (i = 0; i <= n; i++) sum += a[i];";
-    const p = parseAiPins('Here: [{"cat":"error","quote":"i <= n","comment":"off by one"},{"cat":"bogus","quote":"not there","comment":"x"},{"cat":"good"}]', text);
-    expect(p).toHaveLength(2);
-    expect(p[0]).toMatchObject({ cat: "error", quote: "i <= n", draft: true });
-    expect(p[1]).toMatchObject({ cat: "note", quote: undefined });
-    expect(parseAiPins("no json", text)).toEqual([]);
   });
 });
 

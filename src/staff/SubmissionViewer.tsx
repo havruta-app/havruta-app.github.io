@@ -3,12 +3,15 @@ import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRe
 import { useTranslation } from "react-i18next";
 import type { PDFDocumentLoadingTask, PDFDocumentProxy } from "pdfjs-dist";
 import type { Account } from "../db/db";
-import { isDemo } from "../demo/mode";
 import { Markdown } from "../components/Markdown";
 import { Alert, Button } from "../components/ui";
 import { PDF_TEXT_CSS, openPdf } from "../study/pdfjs";
-import { detectExtension, requestFileAccess } from "../moodle/extension";
-import { MAX_FILE, SubmissionError, loadSubmission, submissionCache, type Loaded } from "./submissionLoader";
+import { requestFileAccess } from "../moodle/extension";
+import { MAX_FILE, SubmissionError } from "./submissionLoader";
+import { openFile } from "./openFile";
+import { docKey } from "./annotate";
+import { MarkBar } from "./MarkBar";
+import { MarkLayer } from "./Marks";
 import { ZipError, decodeText, extOf, imageMime, kindByName, kindOf, listZip, notebookCells, readDocx, readZipEntry, type Block, type Cell, type Kind, type ZipEntry } from "./submissionFormats";
 import { AppIcon } from "../components/ui/AppIcons";
 
@@ -27,35 +30,24 @@ function download(name: string, bytes: Uint8Array) {
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
-export default function SubmissionViewer({ file, account, onClose }: { file: { name: string; url: string }; account?: Account; onClose: () => void }) {
+/** `submission` names the student's work, so marks stay with it; `tabs` is the row of files above the page. */
+export default function SubmissionViewer({ file, account, submission, tabs }: { file: { name: string; url: string }; account?: Account; submission: string; tabs?: ReactNode }) {
   const { t } = useTranslation();
   const [got, setGot] = useState<{ name: string; bytes: Uint8Array } | null>(null);
   const [err, setErr] = useState<SubmissionError | null>(null);
   const [prog, setProg] = useState<[number, number]>([0, 0]);
   const [round, setRound] = useState(0);
-  const frame = useRef<HTMLElement>(null);
 
   useEffect(() => {
     const ctl = new AbortController();
     setGot(null); setErr(null); setProg([0, 0]);
     void (async () => {
-      let r: Loaded | undefined = submissionCache.get(file.url);
-      if (!r) {
-        const ticket = submissionCache.ticket();
-        if (isDemo()) r = { bytes: (await import("./demoFiles")).demoBytes(file.url), type: "", via: "direct" };
-        else {
-          await detectExtension(300);
-          const { proxyUrl } = await import("../moodle/sync");
-          let last = 0;
-          r = await loadSubmission(file.url, file.name, { siteUrl: account?.siteUrl, proxyUrl: await proxyUrl(), signal: ctl.signal,
-            onProgress: (a, b) => { if (Date.now() - last > 150) { last = Date.now(); if (!ctl.signal.aborted) setProg([a, b]); } } });
-        }
-        submissionCache.put(file.url, r, ticket);
-      }
+      let last = 0;
+      const r = await openFile(file, account, ctl.signal, (x, y) => { if (Date.now() - last > 150) { last = Date.now(); if (!ctl.signal.aborted) setProg([x, y]); } });
       if (!ctl.signal.aborted) setGot({ name: file.name, bytes: r.bytes });
     })().catch((e: unknown) => { if (!ctl.signal.aborted) setErr(e instanceof SubmissionError ? e : new SubmissionError("blocked")); });
     return () => ctl.abort();
-  }, [file.url, file.name, account?.siteUrl, round]);
+  }, [file.url, file.name, account?.siteUrl, round]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const local = async (f: File | undefined) => {
     if (!f) return;
@@ -64,16 +56,15 @@ export default function SubmissionViewer({ file, account, onClose }: { file: { n
   };
   const pct = prog[1] ? Math.min(100, Math.round((prog[0] / prog[1]) * 100)) : 0;
   return (
-    <section ref={frame} className="mt-2 overflow-hidden rounded-xl bg-white ring-1 ring-slate-200" aria-label={t("viewer.title", { file: file.name })} data-testid="submission-viewer">
+    <section className="sv" aria-label={t("viewer.title", { file: file.name })} data-testid="submission-viewer">
       <style>{VIEW_CSS}</style>
       <div className="flex items-center gap-1 border-b border-slate-200 px-2 py-1">
-        <b className="min-w-0 flex-1 truncate text-sm" dir="auto">{got?.name ?? file.name}</b>
-        {got && <span className="shrink-0 text-xs text-slate-500" dir="ltr">{fileSize(got.bytes.length)}</span>}
-        {got && <button type="button" className={BTN} onClick={() => download(got.name, got.bytes)} aria-label={t("viewer.download")} title={t("viewer.download")}><span aria-hidden><AppIcon n="download" /></span></button>}
-        {got && document.fullscreenEnabled && <button type="button" className={BTN} onClick={() => void (document.fullscreenElement ? document.exitFullscreen() : frame.current?.requestFullscreen())?.catch(() => {})} aria-label={t("viewer.full")} title={t("viewer.full")}><span aria-hidden><AppIcon n="expand" /></span></button>}
-        <button type="button" className={BTN} onClick={onClose} aria-label={t("grading.hidePreview")} title={t("grading.hidePreview")}><span aria-hidden><AppIcon n="x" /></span></button>
+        {tabs ?? <b className="min-w-0 flex-1 truncate text-sm" dir="auto">{got?.name ?? file.name}</b>}
+        {got && <span className="ms-auto hidden shrink-0 text-xs text-slate-500 sm:block" dir="ltr">{fileSize(got.bytes.length)}</span>}
+        {got && <button type="button" className={BTN} onClick={() => download(got.name, got.bytes)} aria-label={t("viewer.original")} title={t("viewer.original")}><span aria-hidden><AppIcon n="download" /></span></button>}
+        <a href={file.url} target="_blank" rel="noopener noreferrer" className={BTN} aria-label={t("viewer.newTab")} title={t("viewer.newTab")}><span aria-hidden><AppIcon n="external" /></span></a>
       </div>
-      {got ? <FileView key={round + got.name} name={got.name} bytes={got.bytes} />
+      {got ? <FileView key={round + got.name} name={got.name} bytes={got.bytes} dkey={docKey(submission, got.name === file.name ? file.url : got.name)} />
         : err ? <Failed err={err} file={file} siteUrl={account?.siteUrl} onRetry={() => setRound((n) => n + 1)} onLocal={(f) => void local(f)} />
         : <div className="flex h-48 flex-col items-center justify-center gap-2 p-4 text-sm text-slate-600" role="status">
             {t("viewer.loading")}{prog[0] > 0 && <span className="text-xs tabular-nums" dir="ltr">{fileSize(prog[0])}{prog[1] ? ` / ${fileSize(prog[1])}` : ""}</span>}
@@ -113,13 +104,13 @@ function Failed({ err, file, siteUrl, onRetry, onLocal }: { err: SubmissionError
 }
 
 /** Picks the right view for a file. ZIP files call this again for what is inside. */
-function FileView({ name, bytes, depth = 0 }: { name: string; bytes: Uint8Array; depth?: number }) {
+function FileView({ name, bytes, dkey, depth = 0 }: { name: string; bytes: Uint8Array; dkey: string; depth?: number }) {
   const { t } = useTranslation();
   const kind = useMemo(() => kindOf(name, bytes), [name, bytes]);
   if (!bytes.length) return <p className="p-6 text-center text-sm text-slate-600">{t("viewer.empty")}</p>;
-  if (kind === "pdf") return <PdfView bytes={bytes} />;
-  if (kind === "image") return <ImageView name={name} bytes={bytes} />;
-  if (kind === "zip" && depth < 3) return <ZipView bytes={bytes} depth={depth} />;
+  if (kind === "pdf") return <PdfView bytes={bytes} name={name} dkey={dkey} />;
+  if (kind === "image") return <ImageView name={name} bytes={bytes} dkey={dkey} />;
+  if (kind === "zip" && depth < 3) return <ZipView bytes={bytes} depth={depth} dkey={dkey} />;
   if (kind === "docx") return <DocxView bytes={bytes} />;
   if (kind === "notebook" || kind === "markdown") return <RichView name={name} bytes={bytes} kind={kind} />;
   if (kind === "text") return <CodeView text={decodeText(bytes)} prose={/^(txt|text|log)?$/.test(extOf(name))} />;
@@ -133,17 +124,23 @@ function NoView({ name, bytes, text }: { name: string; bytes: Uint8Array; text?:
 
 const Bar = ({ label, children }: { label: string; children: ReactNode }) => <div className="flex flex-wrap items-center gap-1 border-b border-slate-200 bg-white px-2 py-1 text-sm" role="toolbar" aria-label={label}>{children}</div>;
 
-function ZoomButtons({ zoom, setZoom, onRotate }: { zoom: number; setZoom: (f: (z: number) => number) => void; onRotate: () => void }) {
+function ZoomButtons({ zoom, setZoom, onRotate, onFitPage }: { zoom: number; setZoom: (f: (z: number) => number) => void; onRotate: () => void; onFitPage: () => void }) {
   const { t } = useTranslation();
+  const b = (n: string, label: string, run: () => void, off = false) => <button type="button" className={BTN} disabled={off} onClick={run} aria-label={label} title={label}><span aria-hidden><AppIcon n={n} /></span></button>;
   return (
     <span className="ms-auto flex items-center">
-      <button type="button" className={BTN} disabled={zoom <= 0.5} onClick={() => setZoom((z) => Math.max(0.5, z - 0.25))} aria-label={t("studio.zoomOut")}><AppIcon n="minus" /></button>
-      <button type="button" className={`${BTN} text-xs tabular-nums`} onClick={() => setZoom(() => 1)} title={t("studio.fit")} aria-label={t("studio.fit")}>{Math.round(zoom * 100)}%</button>
-      <button type="button" className={BTN} disabled={zoom >= 4} onClick={() => setZoom((z) => Math.min(4, z + 0.25))} aria-label={t("studio.zoomIn")}>+</button>
-      <button type="button" className={BTN} onClick={onRotate} aria-label={t("viewer.rotate")} title={t("viewer.rotate")}><span aria-hidden><AppIcon n="refresh" /></span></button>
+      {b("minus", t("studio.zoomOut"), () => setZoom((z) => Math.max(MIN_ZOOM, z - 0.25)), zoom <= MIN_ZOOM)}
+      <span className="min-w-10 text-center text-xs tabular-nums text-slate-700 max-sm:hidden" dir="ltr" data-testid="viewer-zoom">{Math.round(zoom * 100)}%</span>
+      {b("plus", t("studio.zoomIn"), () => setZoom((z) => Math.min(4, z + 0.25)), zoom >= 4)}
+      {b("fitWidth", t("studio.fit"), () => setZoom(() => 1))}
+      {b("fit", t("viewer.fitPage"), onFitPage)}
+      {b("refresh", t("viewer.rotate"), onRotate)}
     </span>
   );
 }
+const MIN_ZOOM = 0.25;
+/** The zoom at which a whole page fits the visible height; 1 is the full width. */
+const pageZoom = (box: HTMLElement | null, width: number, ratio: number) => Math.max(MIN_ZOOM, Math.min(1, ((box?.clientHeight ?? 600) - 16) / ((width - 16) / ratio)));
 
 function useWidth(el: React.RefObject<HTMLElement | null>) {
   const [w, setW] = useState(0);
@@ -158,7 +155,7 @@ function useWidth(el: React.RefObject<HTMLElement | null>) {
 }
 
 /* ---------- PDF ---------- */
-function PdfView({ bytes }: { bytes: Uint8Array }) {
+function PdfView({ bytes, name, dkey }: { bytes: Uint8Array; name: string; dkey: string }) {
   const { t, i18n } = useTranslation();
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
   const [first, setFirst] = useState<[number, number]>([595, 842]);
@@ -166,6 +163,7 @@ function PdfView({ bytes }: { bytes: Uint8Array }) {
   const [page, setPage] = useState(1);
   const [zoom, setZoom] = useState(1);
   const [rot, setRot] = useState(0);
+  const [typed, setTyped] = useState<string | null>(null);
   const box = useRef<HTMLDivElement>(null), keep = useRef(1), jump = useRef(-1);
   const width = useWidth(box);
 
@@ -206,22 +204,26 @@ function PdfView({ bytes }: { bytes: Uint8Array }) {
     const rtl = i18n.dir() === "rtl";
     const act: Record<string, () => void> = {
       [rtl ? "ArrowLeft" : "ArrowRight"]: () => to(Math.min(pages, page + 1)), [rtl ? "ArrowRight" : "ArrowLeft"]: () => to(Math.max(1, page - 1)),
-      "+": () => setZoom((z) => Math.min(4, z + 0.25)), "=": () => setZoom((z) => Math.min(4, z + 0.25)), "-": () => setZoom((z) => Math.max(0.5, z - 0.25)), "0": () => setZoom(1), r: () => setRot((x) => (x + 90) % 360),
+      "+": () => setZoom((z) => Math.min(4, z + 0.25)), "=": () => setZoom((z) => Math.min(4, z + 0.25)), "-": () => setZoom((z) => Math.max(MIN_ZOOM, z - 0.25)), "0": () => setZoom(1), r: () => setRot((x) => (x + 90) % 360),
     };
     if (act[e.key]) { e.preventDefault(); e.stopPropagation(); act[e.key](); }
   };
   return (
-    <div>
+    <div className="sv-col">
       <style>{PDF_TEXT_CSS}</style>
       <Bar label={t("studio.toolbar")}>
         <button type="button" className={BTN} disabled={page <= 1} onClick={() => to(page - 1)} aria-label={t("studio.prev")}><AppIcon n="prev" /></button>
-        <span className="text-xs tabular-nums text-slate-700" data-testid="viewer-page">{t("viewer.page", { n: page, total: pages || "…" })}</span>
+        <label className="flex items-center gap-1 text-xs tabular-nums text-slate-700"><span className="max-sm:hidden">{t("viewer.pageWord")}</span>
+          <input value={typed ?? page} inputMode="numeric" size={Math.max(2, String(pages).length)} data-testid="viewer-page" aria-label={t("viewer.pageGo")} onFocus={(e) => e.target.select()} onChange={(e) => setTyped(e.target.value.replace(/\D/g, ""))}
+            onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} onBlur={() => { const n = Number(typed); if (typed && n) to(Math.min(pages, Math.max(1, n))); setTyped(null); }} className="min-h-8 w-10 rounded-lg border border-slate-300 bg-white text-center" />
+          <span data-testid="viewer-pages">/ {pages || "…"}</span></label>
         <button type="button" className={BTN} disabled={page >= pages} onClick={() => to(page + 1)} aria-label={t("studio.next")}><AppIcon n="next" /></button>
-        <ZoomButtons zoom={zoom} setZoom={setZoom} onRotate={() => setRot((x) => (x + 90) % 360)} />
+        <ZoomButtons zoom={zoom} setZoom={setZoom} onRotate={() => setRot((x) => (x + 90) % 360)} onFitPage={() => setZoom(pageZoom(box.current, width, rot % 180 ? first[1] / first[0] : first[0] / first[1]))} />
       </Bar>
+      {doc && <MarkBar dkey={dkey} page={page} name={name} make={async (pages) => { const x = await import("./exportPdf"); return x.annotatedPdf(bytes, pages, () => x.pdfShots(bytes)); }} />}
       {err ? <div className="p-3"><Alert tone="error">{t(`viewer.${err}`)}</Alert></div> : (
         <div ref={box} dir="ltr" tabIndex={0} role="region" aria-label={t("viewer.pdfKeys")} onScroll={onScroll} onKeyDown={keys} className={`${DESK} relative space-y-2 p-2`}>
-          {doc && width > 0 ? Array.from({ length: pages }, (_, i) => <PdfPage key={i} doc={doc} n={i + 1} guess={first} width={(width - 16) * zoom} rot={rot} root={box} />) : <div className="mx-auto h-full max-w-xl animate-pulse rounded bg-white" />}
+          {doc && width > 0 ? Array.from({ length: pages }, (_, i) => <PdfPage key={i} doc={doc} n={i + 1} guess={first} width={(width - 16) * zoom} rot={rot} root={box} dkey={dkey} />) : <div className="mx-auto h-full max-w-xl animate-pulse rounded bg-white" />}
         </div>
       )}
     </div>
@@ -229,7 +231,7 @@ function PdfView({ bytes }: { bytes: Uint8Array }) {
 }
 
 /** One page: drawn when it comes near the visible part, and its picture dropped when it is far away. */
-function PdfPage({ doc, n, guess, width, rot, root }: { doc: PDFDocumentProxy; n: number; guess: [number, number]; width: number; rot: number; root: React.RefObject<HTMLDivElement | null> }) {
+function PdfPage({ doc, n, guess, width, rot, root, dkey }: { doc: PDFDocumentProxy; n: number; guess: [number, number]; width: number; rot: number; root: React.RefObject<HTMLDivElement | null>; dkey: string }) {
   const [size, setSize] = useState(guess);
   const [near, setNear] = useState(false);
   const wrap = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), layer = useRef<HTMLDivElement>(null);
@@ -275,12 +277,13 @@ function PdfPage({ doc, n, guess, width, rot, root }: { doc: PDFDocumentProxy; n
     <div ref={wrap} data-page={n} className="relative mx-auto bg-white shadow-sm" style={{ width: w * scale, height: h * scale, "--total-scale-factor": scale, "--scale-factor": scale } as React.CSSProperties}>
       <canvas ref={canvas} className="h-full w-full" aria-hidden />
       <div ref={layer} className="pdfText" />
+      {near && <MarkLayer dkey={dkey} page={n} w={w * scale} h={h * scale} rot={rot} />}
     </div>
   );
 }
 
 /* ---------- pictures ---------- */
-function ImageView({ name, bytes }: { name: string; bytes: Uint8Array }) {
+function ImageView({ name, bytes, dkey }: { name: string; bytes: Uint8Array; dkey: string }) {
   const { t } = useTranslation();
   const [src, setSrc] = useState("");
   const [bad, setBad] = useState(false);
@@ -299,12 +302,14 @@ function ImageView({ name, bytes }: { name: string; bytes: Uint8Array }) {
   const turned = rot % 180 !== 0, [iw, ih] = dim, [vw, vh] = turned ? [ih, iw] : [iw, ih];
   const w = iw ? Math.min(width - 16, Math.max(vw, 320)) * zoom : 0, h = iw ? (w * vh) / vw : 0;
   return (
-    <div>
-      <Bar label={t("viewer.imageBar")}><ZoomButtons zoom={zoom} setZoom={setZoom} onRotate={() => setRot((x) => (x + 90) % 360)} /></Bar>
+    <div className="sv-col">
+      <Bar label={t("viewer.imageBar")}><ZoomButtons zoom={zoom} setZoom={setZoom} onRotate={() => setRot((x) => (x + 90) % 360)} onFitPage={() => { if (w) setZoom(Math.max(MIN_ZOOM, Math.min(4, (zoom * ((box.current?.clientHeight ?? 600) - 16)) / h, (zoom * (width - 16)) / w))); }} /></Bar>
+      {iw > 0 && <MarkBar dkey={dkey} page={1} name={name} make={async (pages) => { const x = await import("./exportPdf"); return x.annotatedPdf(null, pages, () => x.imageShots(new Blob([bytes as BlobPart], { type: imageMime(name, bytes) }))); }} />}
       <div ref={box} dir="ltr" className={`${DESK} p-2`} tabIndex={0} role="region" aria-label={name}>
         <div className="relative mx-auto" style={{ width: w, height: h }}>
           {src && <img src={src} alt={name} draggable={false} onError={() => setBad(true)} onLoad={(e) => setDim([e.currentTarget.naturalWidth || 800, e.currentTarget.naturalHeight || 600])}
             className="absolute max-w-none" style={{ width: turned ? h : w, height: turned ? w : h, insetInlineStart: "50%", top: "50%", transform: `translate(-50%, -50%) rotate(${rot}deg)` }} />}
+          {w > 0 && <MarkLayer dkey={dkey} page={1} w={w} h={h} rot={rot} />}
         </div>
       </div>
     </div>
@@ -313,7 +318,7 @@ function ImageView({ name, bytes }: { name: string; bytes: Uint8Array }) {
 
 /* ---------- code and text ---------- */
 const LINES = 3000;
-const VIEW_CSS = `.sv-body{height:70vh;overflow:auto}section:fullscreen{display:flex;flex-direction:column;overflow:auto;border-radius:0}section:fullscreen .sv-body{height:calc(100vh - 6rem)}.sv-zip{max-height:13rem;overflow-y:auto}.sv-on:is([aria-pressed=true],[aria-current=true]){background:var(--color-brand-50);color:var(--color-brand-800)}.sv-code.wrap{width:100%;white-space:pre-wrap;overflow-wrap:anywhere}.sv-code{width:max-content;min-width:100%;white-space:pre;font-size:13px;line-height:1.5rem}.sv-code{counter-reset:l}.sv-code>div{counter-increment:l;position:relative;padding-inline-start:3.75rem;min-height:1.5em}.sv-code>div::before{content:counter(l);position:absolute;inset-inline-start:0;width:3rem;text-align:end;opacity:.55;user-select:none}`;
+const VIEW_CSS = `.sv-zip{max-height:13rem;overflow-y:auto}.sv-on:is([aria-pressed=true],[aria-current=true]){background:var(--color-brand-50);color:var(--color-brand-800)}.sv-code.wrap{width:100%;white-space:pre-wrap;overflow-wrap:anywhere}.sv-code{width:max-content;min-width:100%;white-space:pre;font-size:13px;line-height:1.5rem}.sv-code{counter-reset:l}.sv-code>div{counter-increment:l;position:relative;padding-inline-start:3.75rem;min-height:1.5em}.sv-code>div::before{content:counter(l);position:absolute;inset-inline-start:0;width:3rem;text-align:end;opacity:.55;user-select:none}`;
 export function CodeView({ text, prose, flat }: { text: string; prose?: boolean; flat?: boolean }) {
   const { t } = useTranslation();
   const [wrap, setWrap] = useState(!!prose);
@@ -322,7 +327,7 @@ export function CodeView({ text, prose, flat }: { text: string; prose?: boolean;
   const lines = useMemo(() => text.replace(/\r\n?/g, "\n").replace(/\n$/, "").split("\n"), [text]);
   const shown = all ? lines : lines.slice(0, LINES);
   return (
-    <div>
+    <div className={flat ? undefined : "sv-col"}>
       {!flat && <Bar label={t("viewer.codeBar")}>
         <span className="text-xs text-slate-500">{t("viewer.lines", { count: lines.length })}</span>
         <button type="button" className={`${BTN} ms-auto text-xs sv-on`} aria-pressed={wrap} onClick={() => setWrap(!wrap)}><AppIcon n="reply" /> {t("viewer.wrap")}</button>
@@ -345,7 +350,7 @@ function RichView({ name, bytes, kind }: { name: string; bytes: Uint8Array; kind
   const cells = useMemo<Cell[] | null>(() => { if (kind !== "notebook") return null; try { return notebookCells(text); } catch { return null; } }, [text, kind]);
   if (kind === "notebook" && !cells) return <CodeView text={text} />;
   return (
-    <div>
+    <div className="sv-col">
       <Bar label={name}>
         {([false, true] as const).map((r) => <button key={String(r)} type="button" aria-pressed={raw === r} onClick={() => setRaw(r)} className={`${BTN} px-3 text-xs sv-on`}>{t(r ? "viewer.source" : "viewer.rendered")}</button>)}
       </Bar>
@@ -365,7 +370,7 @@ function RichView({ name, bytes, kind }: { name: string; bytes: Uint8Array; kind
 }
 
 /* ---------- ZIP ---------- */
-function ZipView({ bytes, depth }: { bytes: Uint8Array; depth: number }) {
+function ZipView({ bytes, depth, dkey }: { bytes: Uint8Array; depth: number; dkey: string }) {
   const { t } = useTranslation();
   const [list, setList] = useState<ZipEntry[] | null>(null);
   const [err, setErr] = useState("");
@@ -385,7 +390,7 @@ function ZipView({ bytes, depth }: { bytes: Uint8Array; depth: number }) {
   if (err) return <NoView name="submission.zip" bytes={bytes} text={t(`viewer.zip.${err}`)} />;
   if (!list) return <div className="h-32 animate-pulse bg-slate-100" />;
   return (
-    <div>
+    <div className="sv-col">
       <div className="border-b border-slate-200 p-2">
         <p className="mb-1 px-1 text-xs font-semibold text-slate-600">{t("viewer.zip.inside", { count: list.length })}</p>
         <ul className="sv-zip" data-testid="zip-list">
@@ -398,7 +403,7 @@ function ZipView({ bytes, depth }: { bytes: Uint8Array; depth: number }) {
         </ul>
       </div>
       {open?.err ? <p className="p-4 text-sm text-slate-600">{t(`viewer.zip.${open.err}`)}</p>
-        : open?.data ? <FileView key={open.entry.path} name={open.entry.label} bytes={open.data} depth={depth + 1} />
+        : open?.data ? <FileView key={open.entry.path} name={open.entry.label} bytes={open.data} depth={depth + 1} dkey={`${dkey}!${open.entry.path}`} />
         : open ? <div className="h-32 animate-pulse bg-slate-100" /> : <p className="p-6 text-center text-sm text-slate-500">{t("viewer.zip.pick")}</p>}
     </div>
   );
@@ -418,7 +423,7 @@ function DocxView({ bytes }: { bytes: Uint8Array }) {
   if (!blocks) return <div className="h-32 animate-pulse bg-slate-100" />;
   const size = ["", "text-xl font-bold", "text-lg font-bold", "font-bold", "font-semibold"];
   return (
-    <div>
+    <div className="sv-col">
       <p className="border-b border-slate-200 px-3 py-1.5 text-xs text-slate-600">{t("viewer.docxNote")}</p>
       <div className={`${BODY} space-y-2 p-4 text-sm leading-relaxed`} tabIndex={0} role="region" aria-label={t("viewer.docxNote")}>
         {blocks.map((b, i) => b.t === "image" ? <p key={i} className="rounded bg-slate-100 px-2 py-1 text-xs text-slate-600"><AppIcon n="image" /> {t("viewer.docxImage")}</p>

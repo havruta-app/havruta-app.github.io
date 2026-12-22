@@ -154,7 +154,7 @@ export function CoursePage({ courseId }: { courseId: string }) {
       </header>
       {pack && <Suspense fallback={null}><StarterDialog course={course} onClose={() => { setPack(false); if (/[?&]pack=1/.test(location.hash)) history.replaceState(null, "", location.hash.replace(/([?&])pack=1&?/, "$1").replace(/[?&]$/, "")); }} /></Suspense>}
       {err && <Alert tone="error">{err}</Alert>}
-      <div className={local ? "" : "grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_17rem] xl:grid-cols-[minmax(0,1fr)_19rem]"}>
+      <div data-course-grid className={local ? "" : "grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_17rem] xl:grid-cols-[minmax(0,1fr)_19rem]"}>
       <div className="min-w-0 space-y-4">
       {realStaff && (asStudent ? (
         <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-200" role="status" data-tour="staff-preview">

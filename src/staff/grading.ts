@@ -248,22 +248,3 @@ export type TaskStatus = "todo" | "doing" | "done";
 export interface StaffTask { id: string; title: string; assignee?: string; due?: number; status: TaskStatus; createdAt: number }
 export const nextStatus = (s: TaskStatus): TaskStatus => (s === "todo" ? "doing" : s === "doing" ? "done" : "todo");
 
-/** Suggested pins from an AI reply: a JSON array, cleaned and marked as drafts for a human to accept. */
-export function parseAiPins(reply: string, text: string): Pin[] {
-  const m = reply.match(/\[[\s\S]*\]/);
-  if (!m) return [];
-  let arr: unknown;
-  try { arr = JSON.parse(m[0]); } catch { return []; }
-  if (!Array.isArray(arr)) return [];
-  const out: Pin[] = [];
-  for (const x of arr.slice(0, 20)) {
-    if (!x || typeof x !== "object") continue;
-    const o = x as Record<string, unknown>;
-    const cat = PIN_CATS.includes(o.cat as PinCat) ? (o.cat as PinCat) : "note";
-    const comment = typeof o.comment === "string" ? o.comment.slice(0, 500) : "";
-    let quote = typeof o.quote === "string" ? o.quote.slice(0, 300) : undefined;
-    if (quote && !text.includes(quote)) quote = undefined; // only quotes that really are in the submission
-    if (comment) out.push({ id: `ai${out.length}-${Date.now()}`, cat, quote, comment, draft: true });
-  }
-  return out;
-}

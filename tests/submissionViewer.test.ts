@@ -164,7 +164,7 @@ describe("what is shown", () => {
   it("the viewer never turns a submission into markup", () => {
     const src = readFileSync("src/staff/SubmissionViewer.tsx", "utf8");
     expect(src).not.toMatch(/dangerouslySetInnerHTML|innerHTML|<iframe|srcDoc|SafeHtml/);
-    for (const f of ["SubmissionViewer.tsx", "submissionLoader.ts", "submissionFormats.ts"])
+    for (const f of ["SubmissionViewer.tsx", "submissionLoader.ts", "submissionFormats.ts", "annotate.ts", "exportPdf.ts", "session.ts", "openFile.ts", "aiReview.ts", "Marks.tsx", "MarkBar.tsx"])
       expect(readFileSync(`src/staff/${f}`, "utf8"), f).not.toMatch(/localStorage\.|sessionStorage\.|indexedDB|caches\.|setKV|console\./);
     expect(src.match(/createObjectURL/g)?.length).toBe(src.match(/revokeObjectURL/g)?.length);
   });

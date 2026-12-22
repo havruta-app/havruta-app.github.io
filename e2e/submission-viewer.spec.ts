@@ -10,8 +10,8 @@ const openGrading = async (page: Page) => {
 };
 test.use({ actionTimeout: 10_000 });
 const T = {
-  he: { show: "תצוגה כאן", all: /^הכל/, lines: "קוד", rotate: "סיבוב ב-90 מעלות", next: "העמוד הבא", page: /עמ׳ 1 \/ 2/, page2: /עמ׳ 2 \/ 2/ },
-  en: { show: "Preview here", all: /^All/, lines: "Code", rotate: "Rotate 90 degrees", next: "Next page", page: /p\. 1 \/ 2/, page2: /p\. 2 \/ 2/ },
+  he: { all: /^הכל/, lines: "קוד", rotate: "סיבוב ב-90 מעלות", next: "העמוד הבא", back: "חזרה לרשימת ההגשות" },
+  en: { all: /^All/, lines: "Code", rotate: "Rotate 90 degrees", next: "Next page", back: "Back to the submissions" },
 };
 const drawn = (page: Page, n = 1) => page.locator(`[data-page="${n}"] canvas`).evaluate((c: HTMLCanvasElement) => {
   if (!c.width) return 0;
@@ -31,22 +31,22 @@ for (const [lang, width] of [["he", 1280], ["en", 1280], ["he", 375], ["en", 360
     const mine = page.getByRole("checkbox", { name: lang === "he" ? "רק שלי" : "Mine only" });
     if (await mine.count()) await mine.uncheck();
     const student = (i: number) => page.locator("ul li button[aria-current], ul li button").filter({ hasText: lang === "he" ? ["נועה לוי", "איתי כהן", "מאיה פרץ", "יונתן אזולאי", "שירה מזרחי"][i] : ["Noa Levi", "Itai Cohen", "Maya Peretz", "Jonathan Azoulay", "Shira Mizrahi"][i] }).first();
-    const show = (n = 0) => page.locator("#grade-pane").getByRole("button", { name: L.show }).nth(n).click();
+    const back = () => page.getByRole("button", { name: L.back }).click();
     const view = page.getByTestId("submission-viewer");
 
-    await student(0).click(); await show();
-    await expect(page.getByTestId("viewer-page")).toHaveText(L.page);
+    await student(0).click();
+    await expect(page.getByTestId("viewer-page")).toHaveValue("1"); await expect(page.getByTestId("viewer-pages")).toHaveText("/ 2");
     await expect.poll(() => drawn(page)).toBeGreaterThan(20);
     await expect(view.locator(".pdfText").first()).toContainText("Claim: array_sum");
     await view.getByRole("button", { name: L.next }).click();
-    await expect(page.getByTestId("viewer-page")).toHaveText(L.page2);
+    await expect(page.getByTestId("viewer-page")).toHaveValue("2");
     await view.getByRole("button", { name: L.rotate }).click();
-    await expect(page.getByTestId("viewer-page")).toHaveText(L.page2);
+    await expect(page.getByTestId("viewer-page")).toHaveValue("2");
     await expect.poll(() => drawn(page, 2)).toBeGreaterThan(20);
     await expectNoOverflow(page, "pdf");
     await page.screenshot({ path: `${process.env.SHOTS ?? "test-results"}/viewer-pdf-${lang}-${width}.png` });
 
-    await student(1).click(); await show();
+    await back(); await student(1).click();
     await expect(page.getByTestId("zip-list").getByRole("button")).toHaveCount(5);
     await page.getByTestId("zip-list").getByText("sum.py").click();
     await expect(page.getByTestId("viewer-code")).toContainText("def array_sum(a):");
@@ -59,13 +59,64 @@ for (const [lang, width] of [["he", 1280], ["en", 1280], ["he", 375], ["en", 360
     await expectNoOverflow(page, "image");
     await page.screenshot({ path: `${process.env.SHOTS ?? "test-results"}/viewer-image-${lang}-${width}.png` });
 
-    await student(3).click(); await show();
+    await back(); await student(3).click();
     await expect(view.getByText("1000 499500")).toBeVisible();
     await expectNoOverflow(page, "notebook");
-    await student(4).click(); await show();
+    await back(); await student(4).click();
     await expect(view.locator("table td").first()).toHaveText("n");
     await expectNoOverflow(page, "docx");
     await page.screenshot({ path: `${process.env.SHOTS ?? "test-results"}/viewer-docx-${lang}-${width}.png` });
+  });
+}
+
+for (const [lang, width] of [["he", 1440], ["en", 375]] as const) {
+  test(`demo: marks, the marked PDF and AI suggestions (${lang}, ${width}px)`, async ({ page, errors }) => {
+    void errors;
+    const he = lang === "he", W = (a: string, b: string) => (he ? a : b);
+    await page.setViewportSize({ width, height: 850 });
+    await enterDemo(page, { lang }, "staff");
+    await openGrading(page);
+    await page.getByRole("button", { name: T[lang].all }).first().click();
+    const mine = page.getByRole("checkbox", { name: W("רק שלי", "Mine only") });
+    if (await mine.count()) await mine.uncheck();
+    await page.getByRole("button", { name: new RegExp(W("נועה לוי", "Noa Levi")) }).first().click();
+    await expect.poll(() => drawn(page)).toBeGreaterThan(20);
+    await page.getByRole("button", { name: W("מצב מיקוד", "Focus mode") }).click();
+    const layer = page.locator('[data-page="1"]').getByTestId("marks"), exp = page.getByTestId("export-marked");
+    await expect(exp).toBeDisabled();
+    const at = async (x: number, y: number) => { const b = (await layer.boundingBox())!; return [b.x + b.width * x, b.y + b.width * y] as const; };
+    await page.keyboard.press("p");
+    await page.mouse.move(...(await at(0.2, 0.3))); await page.mouse.down(); await page.mouse.move(...(await at(0.5, 0.33)), { steps: 6 }); await page.mouse.up();
+    await expect(layer).toHaveAttribute("data-marks", "1");
+    await page.keyboard.press("t"); await page.mouse.click(...(await at(0.3, 0.45))); await page.keyboard.type(W("חסר נימוק", "Reason missing")); await page.keyboard.press("Control+Enter");
+    await page.getByRole("button", { name: W("חותמת", "Stamp"), exact: true }).click();
+    await page.getByRole("button", { name: W("חותמת -2", "Stamp -2") }).click(); await page.mouse.click(...(await at(0.8, 0.2)));
+    await expect(layer).toHaveAttribute("data-marks", "3");
+    await expect(page.locator("#grade-pane")).toContainText("−2");
+    // Zoom doesn't move marks: the same share of the page before and after.
+    const spot = async () => { const b = (await layer.boundingBox())!, m = (await layer.locator(".mk-note").first().boundingBox())!; return [(m.x - b.x) / b.width, (m.y - b.y) / b.height]; };
+    const before = await spot();
+    await page.getByRole("button", { name: W("הגדלה", "Zoom in"), exact: true }).click(); await page.waitForTimeout(400);
+    const after = await spot(); expect(after[0]).toBeCloseTo(before[0], 2); expect(after[1]).toBeCloseTo(before[1], 2);
+    await page.keyboard.press("Control+z"); await expect(layer).toHaveAttribute("data-marks", "2");
+    await page.keyboard.press("Control+y"); await expect(layer).toHaveAttribute("data-marks", "3");
+    const got = page.waitForEvent("download"); await exp.click();
+    const file = await got; expect(file.suggestedFilename()).toBe("hw_100_graded.pdf");
+    const { readFileSync } = await import("node:fs"); expect(readFileSync((await file.path())!).subarray(0, 5).toString()).toBe("%PDF-");
+    // AI suggestions: a clearly marked sample, one click into the feedback.
+    await page.getByRole("button", { name: W("קבלת הצעות", "Get suggestions") }).click();
+    const card = page.getByTestId("ai-review"); await expect(card.getByText(W("דוגמה מההדגמה", "Demo sample"))).toBeVisible();
+    await card.getByRole("button", { name: W("הוסף למשוב", "Insert into Feedback") }).click();
+    await expect(page.locator("#grade-pane textarea").first()).not.toHaveValue("");
+    await expectNoOverflow(page, "desk");
+    // The next student starts clean; coming back finds the marks again.
+    await page.locator("body").evaluate(() => (document.activeElement as HTMLElement)?.blur());
+    await page.keyboard.press("j"); await expect(card.getByTestId("ai-result")).toHaveCount(0);
+    await page.keyboard.press("k"); await expect(layer).toHaveAttribute("data-marks", "3"); await expect(page.getByTestId("ai-result")).toBeVisible();
+    // Leaving the course forgets them.
+    await page.keyboard.press("Escape"); const here = page.url(); await go(page, "#/courses"); await page.goto(here);
+    await page.getByRole("button", { name: new RegExp(W("נועה לוי", "Noa Levi")) }).first().or(layer).first().click();
+    await expect(layer).toHaveAttribute("data-marks", "0");
   });
 }
 
@@ -128,7 +179,7 @@ async function connect(page: Page) {
   await page.getByRole("button", { name: /Student Two/ }).click();
 }
 const view = (page: Page) => page.getByTestId("submission-viewer");
-const show = (page: Page, name: string) => page.locator("#grade-pane li").filter({ hasText: name }).getByRole("button", { name: "Preview here" }).click();
+const show = (page: Page, name: string) => page.locator("#grade-pane").getByRole("tab", { name }).click();
 
 test("Moodle forbids framing: the file still opens here, runs nothing and is kept nowhere", async ({ page, errors }) => {
   void errors;
@@ -172,4 +223,28 @@ test("Moodle also blocks fetching: a clear way out, and a downloaded file opens 
   await page.screenshot({ path: `${process.env.SHOTS ?? "test-results"}/viewer-failed.png` });
   await failed.locator("input[type=file]").setInputFiles({ name: "mine.pdf", mimeType: "application/pdf", buffer: Buffer.from(FILES["hw.pdf"]) });
   await expect(view(page).locator(".pdfText").first()).toContainText("Submitted answer");
+});
+
+test("syncing one institution asks only that institution", async ({ page }) => {
+  await moodle(page, true);
+  await connect(page);
+  // A second connected institution, straight into the device's data.
+  const OTHER = "https://other.example.org", asked: string[] = [];
+  await page.evaluate((site) => new Promise<void>((ok) => {
+    const o = indexedDB.open("havruta");
+    o.onsuccess = () => { const s = o.result.transaction("accounts", "readwrite").objectStore("accounts"), q = s.getAll(); q.onsuccess = () => { const a = q.result[0]; const w = s.put({ ...a, id: "other:1", siteUrl: site, institutionId: "custom", siteName: "Other U" }); w.onsuccess = () => ok(); }; };
+  }), OTHER);
+  page.on("request", (r) => { const u = new URL(r.url()); if (/\.example\.org$/.test(u.host)) asked.push(u.host); });
+  await page.route(`${OTHER}/**`, (r) => r.abort());
+  await page.goto("./#/courses"); await page.reload();
+  const pin = page.locator('input[type="password"]').first(), buttons0 = page.getByRole("button", { name: /^Sync .+ only$/ }).first();
+  await pin.or(buttons0).first().waitFor();
+  if (await pin.isVisible()) { await pin.fill("test-pin-1"); await pin.press("Enter"); }
+  await buttons0.waitFor(); await settle(page);
+  const buttons = page.getByRole("button", { name: /^Sync .+ only$/ });
+  await expect(buttons).toHaveCount(2);
+  asked.length = 0;
+  await buttons.first().click();
+  await expect(page.getByText(/1 course synced/)).toBeVisible({ timeout: 15_000 });
+  expect(new Set(asked)).toEqual(new Set(["moodle.example.org"]));
 });
