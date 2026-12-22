@@ -6,12 +6,11 @@ import { useOverrides } from "../components/Reminders";
 import { useLiveQuery } from "dexie-react-hooks";
 import { classInWeek, db, type ClassSlot, type Course } from "../db/db";
 import { dueBetween, type DueItem } from "../reminders";
-import { MODULE_ICON, courseLook } from "../components/look";
-import { courseBlock } from "../components/ui/palette";
+import { calStyle, calendarLook, type CalLook } from "../calendar/look";
 import { Alert, Button, Card, Field, Input, Select, PageTitle } from "../components/ui";
 import { addDays, fromMin, hourRange, layoutDay, parseIcs, slotId, toMin, weekStart } from "../calendar/timetable";
 import { celebrateAt, toast } from "../components/fx";
-import { KIND_CHIP, draftFromItem, newDraft as newPersonal, resizeTimes, setDone, type PersonalDraft } from "../planner/personal";
+import { draftFromItem, newDraft as newPersonal, resizeTimes, setDone, type PersonalDraft } from "../planner/personal";
 import { DropZone, MoodleDropDialog, dragProps, type DragPayload } from "../planner/dnd";
 import { AppIcon } from "../components/ui/AppIcons";
 const PersonalItemDialog = lazy(() => import("../components/PersonalItemDialog"));
@@ -31,11 +30,6 @@ const VIEWS: View[] = ["week", "month", "agenda", "board", "planner"];
 const KIND_ICON: Record<ClassSlot["kind"], string> = { lecture: "mic", tutorial: "pencil", lab: "flask", other: "pin" };
 
 type Draft = Omit<ClassSlot, "id" | "updatedAt" | "source"> & { id?: string; days: number[] };
-
-function lookFor(slot: Pick<ClassSlot, "title" | "courseId">, courses: Course[]) {
-  const c = slot.courseId ? courses.find((x) => x.id === slot.courseId) : undefined;
-  return courseLook(c ?? { fullname: slot.title, shortname: "", courseHash: slot.title });
-}
 
 export function CalendarPage() {
   const { t, i18n } = useTranslation();
@@ -61,6 +55,7 @@ export function CalendarPage() {
 
   const classes = (useLiveQuery(() => db.classes.toArray(), []) ?? []).filter((c) => !c.deleted);
   const courses = useLiveQuery(() => db.courses.toArray(), []) ?? [];
+  const look = calendarLook(courses, classes);
   const stamp = useLiveQuery(async () => `${await db.deadlines.count()}:${await db.assignments.count()}:${(await db.plannerItems.toArray()).map((p) => p.updatedAt).join()}`, []);
   const [pdraft, setPdraft] = useState<PersonalDraft | null>(null);
   const [mdrop, setMdrop] = useState<MoodleDrop | null>(null);
@@ -100,6 +95,9 @@ export function CalendarPage() {
   const range = hourRange(classes, blocks.flatMap((b) => [minOf(b.start), minOf(b.end)]));
   const hours = Array.from({ length: range.to - range.from }, (_, i) => range.from + i);
   const isThisWeek = weekStart(now).getTime() === anchor.getTime();
+  // The month on screen: this one, or the one most of the chosen week is in.
+  const month = isThisWeek ? now : addDays(anchor, 3);
+  const step = (n: 1 | -1) => setAnchor(view === "month" ? weekStart(new Date(month.getFullYear(), month.getMonth() + n, 15)) : addDays(anchor, n * 7));
   const nowMin = now.getHours() * 60 + now.getMinutes();
   /** The half hour under the pointer in a day column. */
   const slotAt = (e: { clientY: number; currentTarget: EventTarget }) => {
@@ -127,24 +125,24 @@ export function CalendarPage() {
   const resizedAt = useRef(0);
   const openItem = (id: string) => void db.plannerItems.get(id).then((p) => p && setPdraft(draftFromItem(p)));
   const DueChip = ({ x }: { x: DueItem }) => {
-    const late = x.due * 1000 < now.getTime();
+    const late = x.due * 1000 < now.getTime(), l = look.ofDue(x);
     if (x.personal) {
       const p = x.personal;
       return (
-        <div {...dragProps(x)} title={`${x.courseName ? `${x.courseName} · ` : ""}${x.name}`}
-          className={`flex cursor-grab items-center gap-1 rounded-md border px-1 py-0.5 text-[11px] leading-tight transition hover:shadow active:cursor-grabbing ${p.done ? "border-emerald-200 bg-emerald-50 text-emerald-800" : KIND_CHIP[p.kind]}`}>
+        <div {...dragProps(x)} title={`${x.courseName ? `${x.courseName} · ` : ""}${x.name}`} style={calStyle(l)}
+          className="flex cursor-grab items-center gap-1 rounded-md px-1 py-0.5 text-[11px] leading-tight transition hover:shadow active:cursor-grabbing">
           <input type="checkbox" checked={p.done} onChange={(e) => { if (e.target.checked) celebrateAt(e.target); void setDone(p.id, e.target.checked); }} onClick={(e) => e.stopPropagation()}
             aria-label={t("pitem.done")} className="h-3.5 w-3.5 shrink-0 accent-emerald-600" />
           <button type="button" onClick={() => openItem(p.id)} className={`min-w-0 flex-1 truncate text-start ${p.done ? "line-through" : ""}`}>
-            <span aria-hidden><AppIcon n={MODULE_ICON[x.kind] ?? "file"} /></span> {!p.allDay && `${timeOf(x.due)} · `}{x.name}
+            <span aria-hidden><AppIcon n={l.icon} /></span> {!p.allDay && `${timeOf(x.due)} · `}{x.name}
           </button>
         </div>
       );
     }
     return (
-      <a href={x.url} {...dragProps(x)} title={`${x.courseName} · ${x.name} · ${timeOf(x.due)}`}
-        className={`block truncate rounded-md border px-1.5 py-0.5 text-[11px] leading-tight transition hover:shadow ${late ? "border-slate-200 bg-slate-50 text-slate-400 line-through" : "border-amber-300 bg-amber-50 text-amber-900"}`}>
-        <span aria-hidden><AppIcon n={MODULE_ICON[x.kind] ?? "clipboard"} /></span> {x.overrideReason && <span aria-label={t(`extend.tag.${x.overrideReason}`)}><AppIcon n="hourglass" /></span>} {timeOf(x.due)} · {x.name}
+      <a href={x.url} {...dragProps(x)} title={`${x.courseName} · ${x.name} · ${timeOf(x.due)}`} style={calStyle(l)}
+        className={`block truncate rounded-md px-1.5 py-0.5 text-[11px] leading-tight transition hover:shadow ${late ? "line-through" : ""}`}>
+        <span aria-hidden><AppIcon n={l.icon} /></span> {x.overrideReason && <span aria-label={t(`extend.tag.${x.overrideReason}`)}><AppIcon n="hourglass" /></span>} {timeOf(x.due)} · {x.name}
       </a>
     );
   };
@@ -173,7 +171,7 @@ export function CalendarPage() {
     addEventListener("pointermove", move); addEventListener("pointerup", up); addEventListener("pointercancel", up);
   };
   const TimedBlock = ({ x, style }: { x: DueItem; style?: React.CSSProperties }) => {
-    const p = x.personal!;
+    const p = x.personal!, l = look.ofDue(x);
     const live = rz?.id === x.id ? rz : null;
     const due = live?.due ?? x.due, end = live?.end ?? p.end!;
     const hours = Math.round(((end - due) / 3600) * 100) / 100;
@@ -185,10 +183,10 @@ export function CalendarPage() {
     );
     return (
       <div style={style} className={`group/tb ${live ? "z-30" : ""}`}>
-        <button type="button" {...dragProps(x)} onClick={(e) => { e.stopPropagation(); if (Date.now() - resizedAt.current > 300) openItem(p.id); }} title={x.name}
-          className={`relative block h-full w-full cursor-grab overflow-hidden rounded-lg border p-1.5 text-start text-[11px] leading-tight shadow-sm hover:z-10 hover:shadow-md ${live ? "ring-2 ring-brand-400" : ""} ${p.done ? "border-emerald-200 bg-emerald-50 text-emerald-800 line-through" : KIND_CHIP[p.kind]}`}>
+        <button type="button" {...dragProps(x)} onClick={(e) => { e.stopPropagation(); if (Date.now() - resizedAt.current > 300) openItem(p.id); }} title={x.name} style={calStyle(l)}
+          className={`relative block h-full w-full cursor-grab overflow-hidden rounded-lg p-1.5 text-start text-[11px] leading-tight shadow-sm hover:z-10 hover:shadow-md ${live ? "outline-2 outline-brand-400" : ""} ${p.done ? "line-through" : ""}`}>
           {handle("start")}
-          <div className="truncate font-semibold"><span aria-hidden>{p.done ? <AppIcon n="check" /> : <AppIcon n={MODULE_ICON[x.kind] ?? "file"} />}</span> {x.name}</div>
+          <div className="truncate font-semibold"><span aria-hidden>{p.done ? <AppIcon n="check" /> : <AppIcon n={l.icon} />}</span> {x.name}</div>
           <div><bdi dir="ltr">{timeOf(due)}–{timeOf(end)}</bdi></div>
           {handle("end")}
         </button>
@@ -199,11 +197,11 @@ export function CalendarPage() {
   };
 
   const ClassBlock = ({ c, style }: { c: ClassSlot; style?: React.CSSProperties }) => {
-    const l = lookFor(c, courses);
+    const l = look.ofClass(c);
     return (
-      <button type="button" onClick={() => setDraft({ ...c, days: [c.day], location: c.location ?? "" })} style={{ ...courseBlock(l.tone), ...style }}
+      <button type="button" onClick={() => setDraft({ ...c, days: [c.day], location: c.location ?? "" })} style={{ ...calStyle(l), ...style }}
         className="overflow-hidden rounded-lg p-1.5 text-start text-xs leading-tight transition hover:z-10 hover:shadow-md">
-        <div className="font-semibold"><span aria-hidden><AppIcon n={KIND_ICON[c.kind]} /></span> {c.title}</div>
+        <div className="font-semibold"><span aria-hidden><AppIcon n={l.icon} /></span> {c.title}</div>
         <div><bdi dir="ltr">{c.start}–{c.end}</bdi></div>
         {c.location && <div className="truncate"><AppIcon n="place" /> {c.location}</div>}
       </button>
@@ -228,10 +226,10 @@ export function CalendarPage() {
 
       {/* Week navigation moves the week and month views only. */}
       {(view === "week" || view === "month") && <div className="flex items-center gap-2">
-        <Button variant="subtle" className="!px-2.5" aria-label={t("cal.prev")} onClick={() => setAnchor(addDays(anchor, -7))}>{lang === "he" ? "→" : "←"}</Button>
-        <Button variant="subtle" disabled={isThisWeek} onClick={() => { setAnchor(weekStart(new Date())); setDay(new Date().getDay()); }}>{t("cal.today")}</Button>
-        <Button variant="subtle" className="!px-2.5" aria-label={t("cal.next")} onClick={() => setAnchor(addDays(anchor, 7))}>{lang === "he" ? "←" : "→"}</Button>
-        <span className="ms-2 text-sm font-medium text-slate-600">{weekLabel}</span>
+        <Button variant="subtle" className="!px-2.5" aria-label={t(view === "month" ? "cal.prevMonth" : "cal.prev")} onClick={() => step(-1)}><AppIcon n="prev" /></Button>
+        <Button variant="subtle" disabled={isThisWeek} onClick={() => { setAnchor(weekStart(new Date())); setDay(new Date().getDay()); }}>{t(view === "month" ? "cal.thisMonth" : "cal.today")}</Button>
+        <Button variant="subtle" className="!px-2.5" aria-label={t(view === "month" ? "cal.nextMonth" : "cal.next")} onClick={() => step(1)}><AppIcon n="next" /></Button>
+        <span className="ms-2 text-sm font-medium text-slate-600">{view === "month" ? month.toLocaleDateString(lang, { month: "long", year: "numeric" }) : weekLabel}</span>
       </div>}
 
       <div role="tablist" data-tour="cal-views" aria-label={t("planner.views")} className="flex w-fit flex-wrap gap-1 rounded-xl bg-slate-100 p-1">
@@ -243,7 +241,7 @@ export function CalendarPage() {
 
       {view !== "week" && (
         <Suspense fallback={<div className="h-40 animate-pulse rounded-2xl bg-slate-100" />}>
-          {view === "month" && <MonthView anchor={anchor} onPickDay={(d) => setPdraft(newPersonal(d))} onOpenWeek={(d) => { setAnchor(weekStart(d)); setDay(d.getDay()); setView("week"); }} onMoodleDrop={onMoodle} />}
+          {view === "month" && <MonthView month={month} onPickDay={(d) => setPdraft(newPersonal(d))} onOpenItem={openItem} onOpenWeek={(d) => { setAnchor(weekStart(d)); setDay(d.getDay()); setView("week"); }} onMoodleDrop={onMoodle} />}
           {view === "agenda" && <AgendaView courses={courses} />}
           {view === "planner" && <PlannerPanel courses={courses} />}
           {view === "board" && <BoardView courses={courses} onOpen={(p) => setPdraft(draftFromItem(p))} onAdd={() => setPdraft(newPersonal(now))} />}
@@ -278,7 +276,7 @@ export function CalendarPage() {
           {dueByDay(day).length > 0 && <div className="mb-3 space-y-1">{dueByDay(day).map((x) => <DueChip key={x.id} x={x} />)}</div>}
           <div className="space-y-2">
             {[...classesByDay(day)].sort((a, b) => toMin(a.start) - toMin(b.start)).map((c) => <ClassBlock key={c.id} c={c} style={{ width: "100%" }} />)}
-            {blocksByDay(day).map((b) => <StudyChip key={b.id} b={b} lang={lang} />)}
+            {blocksByDay(day).map((b) => <StudyChip key={b.id} b={b} look={look.ofStudy(b)} lang={lang} />)}
           </div>
           {!classesByDay(day).length && !dueByDay(day).length && !blocksByDay(day).length && <p className="py-4 text-center text-sm text-slate-500">{t("cal.freeDay")}</p>}
           <Button variant="ghost" className="mt-2 w-full" onClick={() => setPdraft(newPersonal(addDays(anchor, day)))}><AppIcon n="plus" /> {t("cal.addOn", { day: dayName(day, "long") })}</Button>
@@ -319,7 +317,7 @@ export function CalendarPage() {
                 {blocksByDay(d).map((b) => {
                   const top = ((minOf(b.start) - range.from * 60) / 60) * HOUR_PX;
                   const height = Math.max(20, ((b.end - b.start) / 3_600_000) * HOUR_PX - 2);
-                  return <StudyChip key={b.id} b={b} lang={lang} style={{ position: "absolute", top, height, insetInlineEnd: 2, width: "45%", zIndex: 5 }} />;
+                  return <StudyChip key={b.id} b={b} look={look.ofStudy(b)} lang={lang} style={{ position: "absolute", top, height, insetInlineEnd: 2, width: "45%", zIndex: 5 }} />;
                 })}
                 {timedByDay(d).map((x) => {
                   const due = rz?.id === x.id ? rz.due : x.due, end = rz?.id === x.id ? rz.end : x.personal!.end!;
@@ -426,12 +424,12 @@ function ClassDialog({ draft, courses, onClose }: { draft: Draft; courses: Cours
   );
 }
 
-/** A planned study session: dashed violet so it never looks like a class. */
-function StudyChip({ b, lang, style }: { b: import("../db/db").StudyBlock; lang: string; style?: React.CSSProperties }) {
+/** A planned study session: a dashed frame so it never looks like a class. */
+function StudyChip({ b, look, lang, style }: { b: import("../db/db").StudyBlock; look: CalLook; lang: string; style?: React.CSSProperties }) {
   const t0 = (ms: number) => new Date(ms).toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" });
   return (
-    <a href={`#/focus?block=${encodeURIComponent(b.id)}`} style={style} title={b.title}
-      className="block overflow-hidden rounded-lg border border-dashed border-violet-300 bg-violet-50 p-1.5 text-start text-[11px] leading-tight text-violet-900 shadow-sm hover:shadow-md">
+    <a href={`#/focus?block=${encodeURIComponent(b.id)}`} style={{ ...calStyle(look), ...style }} title={b.title}
+      className="block overflow-hidden rounded-lg p-1.5 text-start text-[11px] leading-tight shadow-sm hover:shadow-md">
       <div className="truncate font-semibold"><AppIcon n="book" /> {b.title}</div>
       <div><bdi dir="ltr">{t0(b.start)}–{t0(b.end)}</bdi> · <AppIcon n="play" /></div>
     </a>

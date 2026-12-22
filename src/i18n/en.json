@@ -1118,7 +1118,27 @@
     "locationPh": "e.g. Taub 2",
     "delete": "Delete",
     "resized": "Time updated: {{when}}",
-    "hours": "{{n}} h"
+    "hours": "{{n}} h",
+    "type": {
+      "lecture": "Lecture",
+      "tutorial": "Tutorial",
+      "lab": "Lab",
+      "other": "Class",
+      "deadline": "Moodle deadline",
+      "homework": "Hand-in",
+      "task": "Task",
+      "meeting": "Meeting",
+      "exam": "Exam",
+      "study": "Study time"
+    },
+    "items_one": "1 item",
+    "items_other": "{{count}} items",
+    "moreItems_one": "1 more item",
+    "moreItems_other": "{{count}} more items",
+    "prevMonth": "Previous month",
+    "nextMonth": "Next month",
+    "thisMonth": "This month",
+    "busyDay": "A busy stretch of deadlines"
   },
   "chat": {
     "title": "AI assistant",
@@ -1963,9 +1983,6 @@
     "crunch_one": "Busy stretch: 1 deadline between {{from}} and {{to}}",
     "crunch_other": "Busy stretch: {{count}} deadlines between {{from}} and {{to}}",
     "clash": "Two exams less than 48 hours apart: {{a}} and {{b}}",
-    "cellSummary": "{{due}} deadlines, {{blocks}} study sessions",
-    "blocks_one": "1 session",
-    "blocks_other": "{{count}} sessions",
     "agendaEmpty": "Nothing in the next two weeks. A good time to get ahead.",
     "external": "Assignments outside Moodle",
     "externalHint": "Work handed in on a course website, Git or a submission server. It gets reminders, a calendar entry and goes into the .ics file like any assignment.",
@@ -2012,9 +2029,7 @@
     "steps": "{{done}}/{{total}} steps",
     "openSubmit": "Open the submission page",
     "deleteConfirm": "Delete this assignment?",
-    "openWeek": "Open this week",
-    "moreClasses_one": "+1 more class",
-    "moreClasses_other": "+{{count}} more classes"
+    "openWeek": "Open this week"
   },
   "focus": {
     "title": "Focus timer",

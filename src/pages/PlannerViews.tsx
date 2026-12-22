@@ -1,15 +1,18 @@
 import { DropZone, dragProps, type DragPayload } from "../planner/dnd";
 import { courseName } from "../courses/prefs";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { useFocusTrap } from "../components/useFocusTrap";
 import { safeHref } from "../lib/safe";
 import { useTranslation } from "react-i18next";
 import { useLiveQuery } from "dexie-react-hooks";
-import { db, getKV, setKV, type ClassSlot, type Course, type PlannerItem, type StudyBlock } from "../db/db";
+import { classInWeek, db, getKV, setKV, type ClassSlot, type Course, type PlannerItem, type StudyBlock } from "../db/db";
 import { dueBetween, plannerDueId, type DueItem } from "../reminders";
 import { addDays, toMin, weekStart } from "../calendar/timetable";
 import { MS, atLocal, shiftDays, crunches, examClashes, schedule, type Planned } from "../planner/plan";
 import { Alert, Button, Card, Field, Input, Select } from "../components/ui";
 import { MODULE_ICON } from "../components/look";
+import { calStyle, calendarLook, type CalLook, type CalendarLook } from "../calendar/look";
 import { toast } from "../components/fx";
 import { AppIcon } from "../components/ui/AppIcons";
 
@@ -23,7 +26,7 @@ export function expandClasses(classes: ClassSlot[], from: number, days: number) 
   const out: { start: number; end: number; c: ClassSlot }[] = [];
   for (let i = 0; i <= days; i++) {
     const d = new Date(startOfDay(from)); d.setDate(d.getDate() + i);
-    for (const c of classes) if (!c.deleted && c.day === d.getDay()) out.push({ start: atLocal(d, toMin(c.start)), end: atLocal(d, toMin(c.end)), c });
+    for (const c of classes) if (!c.deleted && c.day === d.getDay() && classInWeek(c, d)) out.push({ start: atLocal(d, toMin(c.start)), end: atLocal(d, toMin(c.end)), c });
   }
   return out;
 }
@@ -51,9 +54,67 @@ function Crunch({ due }: { due: DueItem[] }) {
   );
 }
 
-export function MonthView({ anchor, onPickDay, onOpenWeek, onMoodleDrop }: { anchor: Date; onPickDay: (d: Date) => void; onOpenWeek: (d: Date) => void; onMoodleDrop: (m: Extract<DragPayload, { moodle: unknown }>["moodle"], day: Date) => void }) {
+interface DayRow { key: string; look: CalLook; name: string; time: string; at: number; done?: boolean; late?: boolean; course?: string; where?: string; drag?: DueItem; href?: string; personal?: string }
+
+/** Everything on one day: what must be handed in or taken first, then the day by the clock. */
+export function dayRows(d: Date, src: { due: DueItem[]; blocks: StudyBlock[]; classes: ClassSlot[] }, look: CalendarLook, className: (c: ClassSlot) => string, lang: string): DayRow[] {
+  const k = dayKey(d.getTime()), time = (ms: number) => new Date(ms).toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" });
+  const due = src.due.filter((x) => dayKey(x.due * 1000) === k).map((x): DayRow => {
+    const l = look.ofDue(x), p = x.personal;
+    return { key: x.id, look: l, name: x.name, course: x.courseName, done: p?.done, late: !p && x.due * 1000 < Date.now(), drag: x, at: x.due * 1000,
+      time: p?.allDay ? "" : p?.end ? `${time(x.due * 1000)}–${time(p.end * 1000)}` : time(x.due * 1000), ...(p ? { personal: p.id } : { href: x.url }) };
+  }).sort((a, b) => Number(b.look.type === "exam") - Number(a.look.type === "exam") || a.at - b.at);
+  const rest = [
+    ...src.blocks.filter((b) => !b.deleted && dayKey(b.start) === k).map((b): DayRow => ({ key: b.id, look: look.ofStudy(b), name: b.title, at: b.start, time: `${time(b.start)}–${time(b.end)}`, href: `#/focus?block=${encodeURIComponent(b.id)}` })),
+    ...src.classes.filter((c) => !c.deleted && c.day === d.getDay() && classInWeek(c, d)).map((c): DayRow => ({ key: c.id, look: look.ofClass(c), name: className(c), where: c.location, at: atLocal(d, toMin(c.start)), time: `${c.start}–${c.end}` })),
+  ].sort((a, b) => a.at - b.at);
+  return [...due, ...rest];
+}
+
+/** One day, in full: opens from any item of the month and from "+3". */
+function DaySheet({ day, rows, onClose, onItem, onAdd, onWeek }: { day: Date; rows: DayRow[]; onClose: () => void; onItem: (id: string) => void; onAdd: () => void; onWeek: () => void }) {
   const { t, i18n } = useTranslation();
-  const first = new Date(anchor.getFullYear(), anchor.getMonth(), 1);
+  const box = useRef<HTMLDivElement>(null);
+  useFocusTrap(box, true, onClose);
+  const cls = "flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-start text-sm transition hover:shadow-sm";
+  const inner = (r: DayRow) => <>
+    <span aria-hidden className="shrink-0"><AppIcon n={r.done ? "check" : r.look.icon} /></span>
+    <span className="min-w-0 flex-1">
+      <span className={`block font-semibold ${r.done || r.late ? "line-through" : ""}`}>{r.name}</span>
+      <span className="block text-xs">{[t(`cal.type.${r.look.type}`), r.course !== r.name && r.course, r.where].filter(Boolean).join(" · ")}</span>
+    </span>
+    {r.time && <bdi dir="ltr" className="shrink-0 text-xs font-medium tabular-nums">{r.time}</bdi>}
+  </>;
+  return createPortal(
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 backdrop-blur-sm sm:items-center sm:p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div ref={box} role="dialog" aria-modal="true" aria-labelledby="day-sheet" tabIndex={-1} className="flex max-h-[85dvh] w-full max-w-md animate-pop flex-col rounded-t-2xl bg-white shadow-xl sm:rounded-2xl">
+        <div className="flex items-center gap-2 p-4 pb-2">
+          <h2 id="day-sheet" className="me-auto font-bold text-slate-900">{day.toLocaleDateString(i18n.language, { weekday: "long", day: "numeric", month: "long" })}</h2>
+          <button type="button" onClick={onClose} aria-label={t("common.close")} className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100"><AppIcon n="x" /></button>
+        </div>
+        <ul className="min-h-0 flex-1 space-y-1.5 overflow-y-auto px-4 py-1">
+          {rows.map((r) => (
+            <li key={r.key} data-tone={r.look.tone}>
+              {r.personal ? <button type="button" className={cls} style={calStyle(r.look)} onClick={() => { onClose(); onItem(r.personal!); }}>{inner(r)}</button>
+                : r.href ? <a href={r.href} className={cls} style={calStyle(r.look)}>{inner(r)}</a>
+                : <div className={cls} style={calStyle(r.look)}>{inner(r)}</div>}
+            </li>
+          ))}
+          {!rows.length && <li className="py-4 text-center text-sm text-slate-500">{t("cal.freeDay")}</li>}
+        </ul>
+        <div className="flex gap-2 p-4 pt-3">
+          <Button className="flex-1" onClick={() => { onClose(); onAdd(); }}><AppIcon n="plus" /> {t("pitem.add")}</Button>
+          <Button variant="subtle" onClick={onWeek}>{t("planner.openWeek")}</Button>
+        </div>
+      </div>
+    </div>, document.body);
+}
+
+const SHOWN = 4;
+/** `month`: any day of the month to show. */
+export function MonthView({ month, onPickDay, onOpenItem, onOpenWeek, onMoodleDrop }: { month: Date; onPickDay: (d: Date) => void; onOpenItem: (id: string) => void; onOpenWeek: (d: Date) => void; onMoodleDrop: (m: Extract<DragPayload, { moodle: unknown }>["moodle"], day: Date) => void }) {
+  const { t, i18n } = useTranslation();
+  const first = new Date(month.getFullYear(), month.getMonth(), 1);
   const gridStart = weekStart(first);
   const cells = Array.from({ length: 42 }, (_, i) => addDays(gridStart, i));
   const due = useDue(gridStart.getTime(), addDays(gridStart, 42).getTime());
@@ -62,6 +123,9 @@ export function MonthView({ anchor, onPickDay, onOpenWeek, onMoodleDrop }: { anc
   const classes = (useLiveQuery(() => db.classes.toArray(), []) ?? []).filter((c) => !c.deleted).sort((a, b) => a.start.localeCompare(b.start));
   const courseList = useLiveQuery(() => db.courses.toArray(), []) ?? [];
   const classLabel = (c: ClassSlot) => { const co = c.courseId ? courseList.find((x) => x.id === c.courseId) : undefined; return co ? courseName(co) : c.title; };
+  const look = calendarLook(courseList, classes);
+  const rowsOf = (d: Date) => dayRows(d, { due, blocks, classes }, look, classLabel, i18n.language);
+  const [sheet, setSheet] = useState<Date | null>(null);
   const today = dayKey(Date.now());
   const crunchDays = new Set(crunches(due.map((d) => ({ id: d.id, due: d.due * 1000 }))).flatMap((c) => {
     const out: string[] = []; for (let x = startOfDay(c.start); x <= c.end; x = shiftDays(x, 1)) out.push(dayKey(x)); return out;
@@ -75,43 +139,45 @@ export function MonthView({ anchor, onPickDay, onOpenWeek, onMoodleDrop }: { anc
         </div>
         <div className="grid grid-cols-7 gap-1">
           {cells.map((d) => {
-            const k = dayKey(d.getTime());
-            const dd = due.filter((x) => dayKey(x.due * 1000) === k);
-            const bb = blocks.filter((b) => !b.deleted && dayKey(b.start) === k);
-            const other = d.getMonth() !== anchor.getMonth();
-            const cc = classes.filter((c) => c.day === d.getDay());
+            const k = dayKey(d.getTime()), rows = rowsOf(d);
+            const other = d.getMonth() !== month.getMonth();
+            const more = rows.length - SHOWN;
+            const shown = more > 1 ? rows.slice(0, SHOWN) : rows; // "+1" would take the room of the item itself
             return (
-              <DropZone key={k} day={d} onMoodle={onMoodleDrop} className={`group/cell relative min-h-24 rounded-lg border p-1 text-start text-[11px] ${crunchDays.has(k) ? "border-red-200 bg-red-50" : "border-slate-100 bg-white"} ${other ? "opacity-75" : ""}`}>
+              <DropZone key={k} day={d} onMoodle={onMoodleDrop} data-day={k} className={`group/cell relative flex min-h-24 min-w-0 flex-col rounded-lg border p-0.5 text-start sm:min-h-28 sm:p-1 ${k === today ? "border-brand-300" : "border-slate-100"} bg-white`}>
                 <div className="flex items-center gap-1">
                   <button type="button" onClick={() => onOpenWeek(d)} title={t("planner.openWeek")}
-                    className={`text-xs font-semibold hover:underline ${k === today ? "inline-flex h-5 w-5 items-center justify-center rounded-full bg-brand-700 text-white" : "text-slate-700"}`}>{d.getDate()}</button>
-                  <button type="button" onClick={() => onPickDay(d)} aria-label={`${t("pitem.add")}: ${d.toLocaleDateString(i18n.language, { dateStyle: "full" })} (${t("planner.cellSummary", { due: dd.length, blocks: bb.length })})`}
-                    className="ms-auto flex h-5 w-5 items-center justify-center rounded text-slate-400 opacity-0 transition hover:bg-slate-100 hover:text-brand-700 focus:opacity-100 group-hover/cell:opacity-100"><AppIcon n="plus" /></button>
+                    className={`text-xs font-semibold hover:underline ${k === today ? "inline-flex h-5 w-5 items-center justify-center rounded-full bg-brand-700 text-white" : other ? "px-0.5 text-slate-400" : "px-0.5 text-slate-700"}`}>{d.getDate()}</button>
+                  {crunchDays.has(k) && <span role="img" aria-label={t("cal.busyDay")} title={t("cal.busyDay")} className="text-[10px] text-red-600"><AppIcon n="flame" /></span>}
+                  <button type="button" onClick={() => onPickDay(d)} aria-label={`${t("pitem.add")}: ${d.toLocaleDateString(i18n.language, { dateStyle: "full" })} (${t("cal.items", { count: rows.length })})`}
+                    className="ms-auto hidden h-5 w-5 items-center justify-center rounded text-slate-400 opacity-0 transition hover:bg-slate-100 hover:text-brand-700 focus:opacity-100 group-hover/cell:opacity-100 sm:flex"><AppIcon n="plus" /></button>
                 </div>
-                <div className="mt-0.5 space-y-0.5" onClick={(e) => { if (e.target === e.currentTarget) onPickDay(d); }}>
-                  {dd.slice(0, 3).map((x) => (
-                    <div key={x.id} {...dragProps(x)} className={`cursor-grab truncate rounded px-0.5 ${x.personal?.done ? "text-emerald-700 line-through" : x.personal ? "text-slate-700" : "text-amber-900"}`}>
-                      <span aria-hidden>{x.personal?.done ? <AppIcon n="check" /> : <AppIcon n={MODULE_ICON[x.kind] ?? "clipboard"} />}</span> {x.name}
+                <div className="mt-0.5 flex-1 space-y-0.5" onClick={(e) => { if (e.target === e.currentTarget) { if (rows.length) setSheet(d); else onPickDay(d); } }}>
+                  {shown.map((r) => (
+                    // Not a <button>: Firefox does not let buttons be dragged.
+                    <div key={r.key} role="button" tabIndex={0} {...(r.drag ? dragProps(r.drag) : {})} onClick={() => setSheet(d)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSheet(d); } }} data-type={r.look.type} data-tone={r.look.tone} style={calStyle(r.look)}
+                      title={[t(`cal.type.${r.look.type}`), r.time, r.name, r.where].filter(Boolean).join(" · ")}
+                      className={`flex w-full min-w-0 items-center gap-1 rounded px-0.5 py-px text-start text-[10px] font-medium leading-tight transition hover:shadow-sm sm:px-1 sm:py-0.5 sm:text-[11px] cursor-pointer ${r.drag ? "active:cursor-grabbing" : ""}`}>
+                      <span aria-hidden className="hidden shrink-0 sm:inline"><AppIcon n={r.done ? "check" : r.look.icon} /></span>
+                      <span className={`min-w-0 flex-1 overflow-hidden whitespace-nowrap sm:truncate ${r.done || r.late ? "line-through" : ""}`}>{r.name}</span>
                     </div>
                   ))}
-                  {dd.length > 3 && <button type="button" onClick={() => onOpenWeek(d)} className="text-slate-500 hover:underline">+{dd.length - 3}</button>}
-                  {bb.length > 0 && <div className="truncate text-violet-800"><AppIcon n="book" /> {t("planner.blocks", { count: bb.length })}</div>}
-                  {cc.slice(0, 2).map((c) => (
-                    <div key={c.id} title={`${c.start}–${c.end} ${classLabel(c)}${c.location ? ` · ${c.location}` : ""}`} className="truncate rounded bg-sky-50 px-0.5 text-sky-900">
-                      <bdi dir="ltr" className="tabular-nums">{c.start}</bdi> {classLabel(c)}
-                    </div>
-                  ))}
-                  {cc.length > 2 && <button type="button" onClick={() => onOpenWeek(d)} className="text-sky-800 hover:underline">{t("planner.moreClasses", { count: cc.length - 2 })}</button>}
-                  <div className="min-h-4" aria-hidden />
+                  {rows.length > shown.length && <button type="button" onClick={() => setSheet(d)} aria-label={t("cal.moreItems", { count: more })} className="flex w-full items-center gap-0.5 rounded px-0.5 text-[10px] font-medium text-slate-600 hover:bg-slate-100 sm:gap-1 sm:px-1 sm:text-[11px]">
+                    <bdi dir="ltr">+{more}</bdi>
+                    {rows.slice(shown.length, shown.length + 3).map((r) => <span key={r.key} aria-hidden style={calStyle({ ...r.look, type: "other" })} className="h-2.5 w-1 rounded-full" />)}
+                  </button>}
                 </div>
               </DropZone>
             );
           })}
         </div>
       </Card>
+      {sheet && <DaySheet day={sheet} rows={rowsOf(sheet)} onClose={() => setSheet(null)} onItem={onOpenItem} onAdd={() => onPickDay(sheet)} onWeek={() => onOpenWeek(sheet)} />}
     </div>
   );
 }
+
+const Row = ({ href, ...p }: { href?: string; style: React.CSSProperties; className: string; children: React.ReactNode }) => (href ? <a href={href} {...p} /> : <div {...p} />);
 
 export function AgendaView({ courses }: { courses: Course[] }) {
   const { t, i18n } = useTranslation();
@@ -120,25 +186,27 @@ export function AgendaView({ courses }: { courses: Course[] }) {
   const due = useDue(from, to);
   const classes = useLiveQuery(() => db.classes.toArray(), []) ?? [];
   const blocks = (useLiveQuery(() => db.studyBlocks.where("start").between(from, to).toArray(), [from]) ?? []).filter((b) => !b.deleted);
-  const name = (id?: string) => courseName(courses.find((c) => c.id === id));
+  const look = calendarLook(courses, classes);
   const days = Array.from({ length: 14 }, (_, i) => shiftDays(from, i));
-  const time = (ms: number) => new Date(ms).toLocaleTimeString(i18n.language, { hour: "2-digit", minute: "2-digit" });
-  const cls = expandClasses(classes, from, 14);
   return (
     <div className="space-y-3">
       <Crunch due={due} />
       {days.map((d) => {
         const k = dayKey(d);
-        const rows = [
-          ...cls.filter((x) => dayKey(x.start) === k).map((x) => ({ at: x.start, key: `c${x.c.id}${x.start}`, el: <span><AppIcon n="cap" /> <bdi dir="ltr">{time(x.start)}–{time(x.end)}</bdi> · {x.c.title}</span> })),
-          ...due.filter((x) => dayKey(x.due * 1000) === k).map((x) => ({ at: x.due * 1000, key: `d${x.id}`, el: <a href={x.url} className="font-medium text-amber-900 hover:underline"><AppIcon n={MODULE_ICON[x.kind] ?? "clipboard"} /> {time(x.due * 1000)} · {x.name}{x.courseName && <span className="text-slate-500"> · {x.courseName}</span>}{x.overrideReason && <span className="ms-1 whitespace-nowrap rounded-full bg-violet-100 px-1.5 text-xs font-normal text-violet-800">{t(`extend.tag.${x.overrideReason}`)}</span>}</a> })),
-          ...blocks.filter((b) => dayKey(b.start) === k).map((b) => ({ at: b.start, key: `b${b.id}`, el: <span className="text-violet-800"><AppIcon n="book" /> <bdi dir="ltr">{time(b.start)}–{time(b.end)}</bdi> · {b.title}{b.courseId && <span className="text-slate-500"> · {name(b.courseId)}</span>}</span> })),
-        ].sort((a, b) => a.at - b.at);
+        const rows = dayRows(new Date(d), { due, blocks, classes }, look, (c) => c.title, i18n.language).sort((a, b) => a.at - b.at);
         if (!rows.length) return null;
         return (
           <Card key={k} className="!p-3">
             <h3 className="mb-1.5 text-sm font-semibold">{new Date(d).toLocaleDateString(i18n.language, { weekday: "long", day: "numeric", month: "long" })}</h3>
-            <ul className="space-y-1 text-sm">{rows.map((r) => <li key={r.key}>{r.el}</li>)}</ul>
+            <ul className="space-y-1.5 text-sm">{rows.map((r) => (
+              <li key={r.key} data-tone={r.look.tone}>
+                <Row href={r.href ?? r.drag?.url} style={calStyle(r.look)} className="flex items-center gap-2.5 rounded-lg px-2.5 py-1.5">
+                  <span aria-hidden className="shrink-0"><AppIcon n={r.done ? "check" : r.look.icon} /></span>
+                  <span className="min-w-0 flex-1"><span className={`font-semibold ${r.done ? "line-through" : ""}`}>{r.name}</span>{[r.course !== r.name && r.course, r.where].filter(Boolean).map((x) => <span key={String(x)} className="text-xs"> · {x}</span>)}
+                    {r.drag?.overrideReason && <span className="ms-1 whitespace-nowrap rounded-full bg-violet-100 px-1.5 text-xs font-normal text-violet-800">{t(`extend.tag.${r.drag.overrideReason}`)}</span>}</span>
+                  {r.time && <bdi dir="ltr" className="shrink-0 text-xs font-medium tabular-nums">{r.time}</bdi>}
+                </Row>
+              </li>))}</ul>
           </Card>
         );
       })}

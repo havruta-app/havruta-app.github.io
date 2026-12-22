@@ -1144,7 +1144,31 @@
     "locationPh": "למשל: טאוב 2",
     "delete": "מחיקה",
     "resized": "השעה עודכנה: {{when}}",
-    "hours": "{{n}} שעות"
+    "hours": "{{n}} שעות",
+    "type": {
+      "lecture": "הרצאה",
+      "tutorial": "תרגול",
+      "lab": "מעבדה",
+      "other": "שיעור",
+      "deadline": "הגשה ב-Moodle",
+      "homework": "הגשה",
+      "task": "משימה",
+      "meeting": "פגישה",
+      "exam": "מבחן",
+      "study": "זמן לימוד"
+    },
+    "items_one": "פריט אחד",
+    "items_two": "{{count}} פריטים",
+    "items_many": "{{count}} פריטים",
+    "items_other": "{{count}} פריטים",
+    "moreItems_one": "עוד פריט אחד",
+    "moreItems_two": "עוד {{count}} פריטים",
+    "moreItems_many": "עוד {{count}} פריטים",
+    "moreItems_other": "עוד {{count}} פריטים",
+    "prevMonth": "החודש הקודם",
+    "nextMonth": "החודש הבא",
+    "thisMonth": "החודש",
+    "busyDay": "תקופה עמוסה בהגשות"
   },
   "chat": {
     "title": "עוזר AI",
@@ -2001,11 +2025,6 @@
     "crunch_many": "שבוע עמוס: {{count}} הגשות בין {{from}} ל-{{to}}",
     "crunch_other": "שבוע עמוס: {{count}} הגשות בין {{from}} ל-{{to}}",
     "clash": "שני מבחנים פחות מ-48 שעות זה מזה: {{a}} ו-{{b}}",
-    "cellSummary": "{{due}} הגשות, {{blocks}} שעות לימוד מתוכננות",
-    "blocks_one": "סשן אחד",
-    "blocks_two": "{{count}} סשנים",
-    "blocks_many": "{{count}} סשנים",
-    "blocks_other": "{{count}} סשנים",
     "agendaEmpty": "אין כלום בשבועיים הקרובים. זמן טוב להתקדם בחומר.",
     "external": "מטלות מחוץ ל-Moodle",
     "externalHint": "מטלות שמגישים באתר הקורס, ב-Git או בשרת הגשה. הן נכנסות לתזכורות, ליומן ולקובץ ה-.ics כמו כל מטלה.",
@@ -2052,11 +2071,7 @@
     "steps": "{{done}}/{{total}} שלבים",
     "openSubmit": "פתיחת דף ההגשה",
     "deleteConfirm": "למחוק את המטלה?",
-    "openWeek": "לתצוגת השבוע",
-    "moreClasses_one": "+ שיעור נוסף",
-    "moreClasses_two": "+ עוד 2 שיעורים",
-    "moreClasses_many": "+ עוד {{count}} שיעורים",
-    "moreClasses_other": "+ עוד {{count}} שיעורים"
+    "openWeek": "לתצוגת השבוע"
   },
   "focus": {
     "title": "טיימר פוקוס",
