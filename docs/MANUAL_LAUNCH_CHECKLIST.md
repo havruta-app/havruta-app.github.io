@@ -61,7 +61,7 @@ After a store approves it, send the store link so the Connect page can show an "
 
 ## 6. Google Calendar sync scope
 
-For "sync to Google Calendar" (timetable and exams): Google Cloud Console → APIs & Services → enable **Google Calendar API**; OAuth consent screen → Data access → add the scope `https://www.googleapis.com/auth/calendar.app.created`. Without it, the calendar button explains the missing permission and nothing else is affected. ⬜
+For "sync to Google Calendar" (timetable and exams): Google Cloud Console → APIs & Services → enable **Google Calendar API**; OAuth consent screen → Data access → add the scope `https://www.googleapis.com/auth/calendar.app.created`. Without it, the calendar button explains the missing permission and nothing else is affected. ✅ done; tested with a real account (Dec 2026): the Havruta calendar appeared with the classes.
 
 ## 7. Live checks not done yet
 
