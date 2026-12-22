@@ -3,6 +3,7 @@
  * the app sees only Apps/<app name>/ in the user's Dropbox.
  */
 import { getKV, setKV } from "../db/db";
+import { errorTag } from "./errors";
 import { parseJson } from "../lib/safe";
 import { authorizeInPopup, pkcePair, redirectUri } from "./pkce";
 import { secrets } from "./secrets";
@@ -83,7 +84,7 @@ export const dropbox: CloudProvider = {
   async read<T>(name: string): Promise<CloudFile<T> | null> {
     const res = await api("https://content.dropboxapi.com/2/files/download", { method: "POST", headers: { "Dropbox-API-Arg": apiArg({ path: `/${name}` }) } });
     if (res.status === 409) return null; // path/not_found
-    if (!res.ok) throw new Error(`Dropbox ${res.status}`);
+    if (!res.ok) throw new Error(`Dropbox ${res.status} ${await errorTag(res)}`);
     let rev = parseJson<{ rev?: string }>(res.headers.get("Dropbox-API-Result"), {}).rev;
     const data = (await res.json()) as T;
     if (!rev) {
@@ -100,7 +101,7 @@ export const dropbox: CloudProvider = {
       body: JSON.stringify(data),
     });
     if (await isConflict(res)) throw new CloudConflict();
-    if (!res.ok) throw new Error(`Dropbox ${res.status}`);
+    if (!res.ok) throw new Error(`Dropbox ${res.status} ${await errorTag(res)}`);
   },
   async saveText(fileName, text) {
     const res = await api("https://content.dropboxapi.com/2/files/upload", {
@@ -108,7 +109,7 @@ export const dropbox: CloudProvider = {
       headers: { "content-type": "application/octet-stream", "Dropbox-API-Arg": apiArg({ path: `/summaries/${safeFileName(fileName)}.md`, mode: "overwrite", autorename: false, mute: true }) },
       body: new TextEncoder().encode(text),
     });
-    if (!res.ok) throw new Error(`Dropbox ${res.status}`);
+    if (!res.ok) throw new Error(`Dropbox ${res.status} ${await errorTag(res)}`);
   },
   async shareFile(file) {
     const up = await api("https://content.dropboxapi.com/2/files/upload", {
@@ -116,7 +117,7 @@ export const dropbox: CloudProvider = {
       headers: { "content-type": "application/octet-stream", "Dropbox-API-Arg": apiArg({ path: `/shared/${safeFileName(file.name)}`, mode: "add", autorename: true, mute: true }) },
       body: file,
     });
-    if (!up.ok) throw new Error(`Dropbox ${up.status}`);
+    if (!up.ok) throw new Error(`Dropbox ${up.status} ${await errorTag(up)}`);
     const path = (await up.json()).path_lower as string;
     let res = await api("https://api.dropboxapi.com/2/sharing/create_shared_link_with_settings", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ path, settings: { requested_visibility: "public", audience: "public", access: "viewer" } }) });
     if ([400, 401, 403].includes(res.status) && /missing_scope|insufficient_scope|sharing\.write/.test(await res.clone().text())) throw new Error("DROPBOX_SHARING_SCOPE");
@@ -126,10 +127,10 @@ export const dropbox: CloudProvider = {
       const existing = err?.error?.shared_link_already_exists?.metadata?.url;
       if (existing) return { name: file.name, url: existing, size: file.size };
       res = await api("https://api.dropboxapi.com/2/sharing/list_shared_links", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ path, direct_only: true }) });
-      if (!res.ok) throw new Error(`Dropbox ${res.status}`);
+      if (!res.ok) throw new Error(`Dropbox ${res.status} ${await errorTag(res)}`);
       return { name: file.name, url: (await res.json()).links[0].url, size: file.size };
     }
-    if (!res.ok) throw new Error(`Dropbox ${res.status}`);
+    if (!res.ok) throw new Error(`Dropbox ${res.status} ${await errorTag(res)}`);
     return { name: file.name, url: (await res.json()).url, size: file.size };
   },
 };

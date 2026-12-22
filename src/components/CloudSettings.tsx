@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { cloudErrorKind } from "../cloud/errors";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { getKV, setKV } from "../db/db";
@@ -42,13 +43,17 @@ export function CloudSettings() {
   }, [refresh]);
 
   const p = PROVIDERS.find((x) => x.id === selected) ?? null;
+  // Stored as "provider|message" by the background sync (older builds stored only the message).
+  const [lastFor, lastMsg] = lastError?.includes("|") ? lastError.split("|", 2) as [string, string] : [p?.id, lastError];
+  const clearLast = () => { setLastError(null); void setKV("cloud.lastError", null); };
   const st = p ? states[p.id] : undefined;
 
   const run = async (fn: () => Promise<void>) => {
     setBusy(true); setMsg(null);
     try { await fn(); } catch (e) {
-      const m = errMsg(e);
-      setMsg({ tone: "error", text: m === "CANCELLED" ? t("cloud.cancelled") : m === "POPUP_BLOCKED" ? t("cloud.popupBlocked") : m === "FOLDER_PERMISSION" ? t("cloud.folderPermission") : m });
+      const kind = cloudErrorKind(e);
+      if (kind === "unknown") console.warn("cloud error", errMsg(e)); // details for debugging only, never shown raw
+      setMsg({ tone: kind === "cancelled" ? "info" : "error", text: t(`cloud.err.${kind}`) });
     } finally { setBusy(false); void refresh(); }
   };
 
@@ -84,20 +89,21 @@ export function CloudSettings() {
           ) : st.account ? (
             <>
               <p className="text-sm">{t("cloud.connectedAs", { account: st.account })}</p>
-              {lastError === "FOLDER_PERMISSION" && p.id === "folder" && (
+              {lastFor === p.id && lastMsg && lastMsg !== "FOLDER_PERMISSION" && <Alert tone="warn">{t("cloud.err.autoFailed")} {t(`cloud.err.${cloudErrorKind(new Error(lastMsg))}`)}</Alert>}
+              {lastFor === p.id && lastMsg === "FOLDER_PERMISSION" && p.id === "folder" && (
                 <Alert tone="warn">📁 {t("cloud.folderRenewHint")}{" "}
                   <Button variant="subtle" disabled={busy} onClick={() => run(async () => { await syncNow(p); setLast(Date.now()); setLastError(null); setMsg({ tone: "success", text: t("cloud.folderRenewed") }); })}>{t("cloud.folderRenew")}</Button>
                 </Alert>
               )}
               <div className="flex flex-wrap gap-2">
                 <Button disabled={busy} onClick={() => run(async () => {
-                  const r = await syncNow(p); setLast(Date.now());
+                  const r = await syncNow(p); setLast(Date.now()); setLastError(null);
                   setMsg({ tone: "success", text: r.pulled ? t("cloud.syncedMerged") : t("cloud.syncedFirst") });
                 })}>{busy ? t("common.syncing") : t("settings.syncNow")}</Button>
                 <Button variant="subtle" disabled={busy} onClick={() => run(async () => {
                   setMsg((await restoreVault(p)) ? { tone: "success", text: t("cloud.restored") } : { tone: "info", text: t("cloud.nothingToRestore", { name: p.name }) });
                 })}>{t("settings.restore")}</Button>
-                <Button variant="ghost" disabled={busy} onClick={() => run(async () => { await p.disconnect(); })}>{t("cloud.disconnect")}</Button>
+                <Button variant="ghost" disabled={busy} onClick={() => run(async () => { await p.disconnect(); clearLast(); })}>{t("cloud.disconnect")}</Button>
               </div>
               {last > 0 && <p className="text-xs text-slate-500">{t("settings.lastSync", { date: formatDate(last, i18n.language) })}</p>}
             </>
@@ -105,7 +111,7 @@ export function CloudSettings() {
             <>
               {p.id === "folder" && <p className="text-sm text-slate-600">{t("cloud.folderHint")}</p>}
               <Button disabled={busy} onClick={() => run(async () => {
-                const label = await p.connect();
+                const label = await p.connect(); clearLast();
                 await setActiveProvider(p.id);
                 track("cloud-connect", p.id);
                 setMsg({ tone: "success", text: t("cloud.connectedAs", { account: label }) });

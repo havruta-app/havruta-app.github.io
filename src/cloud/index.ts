@@ -78,7 +78,7 @@ export function startAutoSync(everyMs = 10 * 60_000) {
     if (!p || !(await getKV<boolean>("settings.autoSync", true)) || !(await p.connected()) || !(await p.silentReady())) return;
     try { await withTabLock("havruta-cloud-sync", () => syncLocked(p), { wait: false }); } catch (e) {
       console.warn("auto-sync failed", e);
-      await setKV("cloud.lastError", e instanceof Error ? e.message : String(e));
+      await setKV("cloud.lastError", `${p.id}|${e instanceof Error ? e.message : String(e)}`);
     }
   }, everyMs);
 }

@@ -35,7 +35,7 @@ If you skip this, no analytics script is loaded at all.
 |---|---|---|
 | Google Drive (`GOOGLE_CLIENT_ID`) | ✅ verified by the owner | Origin `https://havruta-app.github.io` already added |
 | Dropbox (`DROPBOX_APP_KEY`) | ✅ verified by the owner | Make sure **`sharing.write`** is ticked under Permissions (needed for file attachments). Users who connected before it was added reconnect once. ⬜ |
-| OneDrive (`MSAL_CLIENT_ID`) | ⬜ not registered | Needs a Microsoft Entra app registration. The Technion account blocked it. A personal Microsoft account may work: Entra → App registrations → New → "Accounts in any organizational directory and personal Microsoft accounts" → Single-page application, redirect `https://havruta-app.github.io/` → API permissions `Files.ReadWrite.AppFolder`, `User.Read`. Until then, Windows users can pick a folder inside their OneDrive folder. |
+| OneDrive + Outlook mail (`MSAL_CLIENT_ID`) | ✅ registered (personal Microsoft account) | Single-page application, redirect `https://havruta-app.github.io/`, Graph permissions `Files.ReadWrite.AppFolder`, `Mail.ReadWrite`, `Mail.Send`, `User.Read`. University Microsoft 365 accounts need their IT to approve the app (admin consent). |
 
 ## 4. Institutions
 
@@ -53,13 +53,17 @@ When a friend tries, ask them to press **Settings → Moodle check → Copy repo
 
 The extension is optional (connecting without it works on desktop, and phones pair by QR).
 
-1. **Firefox Add-ons** (free): create a Mozilla account, upload `public/havruta-extension-firefox.zip`. Texts in `docs/free-extension-stores.md`. ⬜
-2. **Edge Add-ons** (free): Partner Center with a **personal** Microsoft account. Last time no verification email arrived; try again later or in an InPrivate window. ⬜
-3. **Chrome Web Store** ($5 one-time): postponed by choice. Texts in `docs/chrome-web-store.md`. ⬜
+1. **Chrome Web Store**: submitted for review (Dec 2026). ⏳
+2. **Edge Add-ons**: submitted for review. ⏳
+3. **Firefox Add-ons**: dropped for now (by choice). The zip is still built if needed later.
 
-After a store approves it, send the store link so the Connect page can show an "Add to Firefox/Edge" button.
+After a store approves it, send the store link so the Connect page can show an "Add to Chrome/Edge" button.
 
-## 6. Live checks not done yet
+## 6. Google Calendar sync scope
+
+For "sync to Google Calendar" (timetable and exams): Google Cloud Console → APIs & Services → enable **Google Calendar API**; OAuth consent screen → Data access → add the scope `https://www.googleapis.com/auth/calendar.app.created`. Without it, the calendar button explains the missing permission and nothing else is affected. ⬜
+
+## 7. Live checks not done yet
 
 - ⬜ A study room between two real devices on university Wi-Fi. If they cannot connect, set up a TURN server (Settings → Study rooms → TURN; free options are listed there) and press "Test TURN server".
 - ⬜ The live calendar subscription on a real phone calendar (Google / Apple).
@@ -71,7 +75,7 @@ After a store approves it, send the store link so the Connect page can show an "
 - ⬜ Google, Microsoft and Dropbox sign-in popups on the live site, now that the page has a Content-Security-Policy. If a popup is blank or a console error says "Refused to … Content Security Policy", copy that line to me.
 - ⬜ The "update ready" banner: after the next deploy, an open tab should offer "Refresh" instead of reloading by itself.
 
-## 7. Before announcing on social media
+## 8. Before announcing on social media
 
 1. Open the site in a private window: the landing page, **"Try it without connecting"** (demo mode), then leave the demo. 2 minutes.
 2. Check the footer links: About, Privacy, Terms.

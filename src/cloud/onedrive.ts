@@ -1,5 +1,6 @@
 /** OneDrive via Microsoft Graph + MSAL (auth code + PKCE). Data lives in the app folder (approot). */
 import type { PublicClientApplication } from "@azure/msal-browser";
+import { errorTag } from "./errors";
 import { getKV } from "../db/db";
 import { CloudConflict, CloudNotConfigured, safeFileName, type CloudFile, type CloudProvider } from "./types";
 
@@ -71,7 +72,7 @@ export const onedrive: CloudProvider = {
   async read<T>(name: string): Promise<CloudFile<T> | null> {
     const meta = await graph(`/me/drive/special/approot:/${encodeURIComponent(name)}`);
     if (meta.status === 404) return null;
-    if (!meta.ok) throw new Error(`OneDrive ${meta.status}`);
+    if (!meta.ok) throw new Error(`OneDrive ${meta.status} ${await errorTag(meta)}`);
     const item = await meta.json();
     const res = await fetch(item["@microsoft.graph.downloadUrl"]);
     return { data: (await res.json()) as T, etag: item.eTag as string };
@@ -83,13 +84,13 @@ export const onedrive: CloudProvider = {
       body: JSON.stringify(data),
     });
     if (res.status === 412) throw new CloudConflict();
-    if (!res.ok) throw new Error(`OneDrive ${res.status}`);
+    if (!res.ok) throw new Error(`OneDrive ${res.status} ${await errorTag(res)}`);
   },
   async saveText(fileName, text) {
     const res = await graph(`/me/drive/special/approot:/summaries/${encodeURIComponent(safeFileName(fileName))}.md:/content`, {
       method: "PUT", headers: { "content-type": "text/markdown" }, body: text,
     });
-    if (!res.ok) throw new Error(`OneDrive ${res.status}`);
+    if (!res.ok) throw new Error(`OneDrive ${res.status} ${await errorTag(res)}`);
   },
 };
 

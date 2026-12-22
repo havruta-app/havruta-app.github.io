@@ -148,7 +148,6 @@
     "autoHint": "Uses the Havruta browser extension: you log in to Moodle in a new tab (SSO works) and the token comes back here.",
     "autoWaiting": "Waiting for you to approve and log in to Moodle in the new tab…",
     "installExt": "Optional: the Havruta browser extension skips copying the link and connects in one click.",
-    "installSteps": "Download, unzip, open chrome://extensions, turn on Developer mode, click \"Load unpacked\" and choose the folder.",
     "download": "Download extension",
     "extCancelled": "Cancelled.",
     "extUnverified": "Token received, but Moodle's signature didn't match this address exactly. Checking it with Moodle…",
@@ -457,13 +456,8 @@
     "markVerified": "Mark as verified",
     "postAsStaff": "Post as teaching staff ({{name}})",
     "staffAssignmentNote": "You're on the teaching staff of this course",
-    "recitationTitle": "Prepare a recitation",
-    "recitationBody": "Session plan, worked examples with solutions and common mistakes, based on the course material.",
     "recitation": "Prepare recitation (AI)",
-    "faqTitle": "FAQ from student questions",
-    "faqBody": "Groups the {{count}} questions in the course feed into themes, with suggested answers.",
-    "faq": "Build FAQ (AI)",
-    "noQuestions": "No questions in the course feed yet."
+    "faq": "Build FAQ (AI)"
   },
   "cloud": {
     "title": "Cloud backup & sync",
@@ -501,7 +495,26 @@
     "folderRenewHint": "The browser was closed since last time, so it asks again before writing to the backup folder. Automatic backup is paused until you allow it.",
     "folderRenew": "Renew folder access",
     "folderRenewed": "Access renewed and the backup is up to date.",
-    "onedriveNotSetUp": "Direct OneDrive access is waiting for the app registration with Microsoft. Meanwhile: choose \"Folder on this computer\" and pick your OneDrive folder (the OneDrive app uploads the backup), or enter below a personal Client ID of an app you registered yourself."
+    "onedriveNotSetUp": "Direct OneDrive access is waiting for the app registration with Microsoft. Meanwhile: choose \"Folder on this computer\" and pick your OneDrive folder (the OneDrive app uploads the backup), or enter below a personal Client ID of an app you registered yourself.",
+    "err": {
+      "cancelled": "Connection cancelled.",
+      "popupBlocked": "The browser blocked the sign-in window. Allow pop-ups for this site and try again.",
+      "folderPermission": "The browser revoked access to the folder. Pick the folder again, or press \"Renew folder access\" if the button is shown.",
+      "signedOut": "The cloud sign-in expired. Disconnect and connect again; your data on this device is safe.",
+      "permission": "Havruta is missing a permission for this cloud. Disconnect, connect again and approve every permission shown.",
+      "notFound": "The backup file is not in the cloud. Syncing will create it again.",
+      "quota": "Your cloud storage is full. Free up space and try again.",
+      "rateLimit": "The cloud asked us to slow down. Try again in a minute.",
+      "conflict": "Another device saved at the same moment. Press \"Sync now\" again; changes from both devices will merge.",
+      "corrupt": "The backup file in the cloud is damaged. Your data on this device is safe; syncing will write a new good backup.",
+      "tooBig": "The file is too big to share.",
+      "offline": "You're offline. Syncing resumes by itself when you're back online.",
+      "server": "The cloud is not available right now. Try again later.",
+      "dropboxSharing": "To attach files from Dropbox, disconnect and connect again once (a sharing permission was added).",
+      "unknown": "Sync failed. Try again, and if it keeps happening send us feedback.",
+      "autoFailed": "The last automatic sync failed:",
+      "unsupported": "This option isn't available in this browser or isn't set up on this site yet."
+    }
   },
   "room": {
     "title": "Live study room",
@@ -1812,8 +1825,7 @@
     "groupWarn": "The link carries the group key. Anyone who gets this message (forwarded too) can read the group. Send it?",
     "firstPost": "Write the first post",
     "firstExam": "Add an exam or reconstruction",
-    "inviteClass": "Invite the class on WhatsApp",
-    "firstGroup": "Start your first group"
+    "inviteClass": "Invite the class on WhatsApp"
   },
   "extGuide": {
     "title": "Install the free extension in three steps",

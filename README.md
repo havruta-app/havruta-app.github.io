@@ -68,9 +68,9 @@ How the parts fit together: [`docs/architecture.md`](docs/architecture.md).
 
 All three cloud registrations are free. Each one gives a public ID (not a secret), which you put in a repository variable (Settings → Secrets and variables → Actions → Variables) so every visitor gets it. A user can also paste their own ID under Settings → Cloud → Advanced.
 
-1. **Google Drive** → variable `GOOGLE_CLIENT_ID`. In Google Cloud Console: create a project, enable the **Google Drive API**, configure the OAuth consent screen (External; scope `drive.file`), then Credentials → OAuth client ID → *Web application* with the authorized JavaScript origin `https://havruta-app.github.io`. The `drive.file` scope only lets Havruta see files it created, in a "Havruta" folder.
-2. **Dropbox** → variable `DROPBOX_APP_KEY`. In the Dropbox App Console: Create app → Scoped access → **App folder**. Permissions: `files.content.read`, `files.content.write`, `account_info.read`. Redirect URI: `https://havruta-app.github.io/`. Enable "Allow public clients (Implicit Grant & PKCE)". Copy the App key.
-3. **Microsoft (OneDrive)** → variable `MSAL_CLIENT_ID`. In Microsoft Entra: App registrations → New → *Accounts in any organizational directory and personal Microsoft accounts* → platform **Single-page application**, redirect URI `https://havruta-app.github.io/`. API permissions: delegated `Files.ReadWrite.AppFolder` and `User.Read`.
+1. **Google Drive** → variable `GOOGLE_CLIENT_ID`. In Google Cloud Console: create a project, enable the **Google Drive API**, configure the OAuth consent screen (External; scope `drive.file`), then Credentials → OAuth client ID → *Web application* with the authorized JavaScript origin `https://havruta-app.github.io`. The `drive.file` scope only lets Havruta see files it created, in a "Havruta" folder. For "sync to Google Calendar", also enable the **Google Calendar API** and add the scope `calendar.app.created` (it only touches the one calendar Havruta creates).
+2. **Dropbox** → variable `DROPBOX_APP_KEY`. In the Dropbox App Console: Create app → Scoped access → **App folder**. Permissions: `files.content.read`, `files.content.write`, `account_info.read`, and `sharing.write` (needed for file attachments in the feed). Redirect URI: `https://havruta-app.github.io/`. Enable "Allow public clients (Implicit Grant & PKCE)". Copy the App key.
+3. **Microsoft (OneDrive and Outlook mail)** → variable `MSAL_CLIENT_ID`. In Microsoft Entra: App registrations → New → *Accounts in any organizational directory and personal Microsoft accounts* → platform **Single-page application**, redirect URI `https://havruta-app.github.io/`. API permissions: delegated `Files.ReadWrite.AppFolder`, `Mail.ReadWrite`, `Mail.Send` and `User.Read`.
 4. **Hosting**: the workflow in `.github/workflows/pages.yml` deploys to GitHub Pages on every push to `main` and passes the variables to the build.
 5. **Owner moderation (optional)** → variable `VITE_ADMIN_PUBKEY`: the owner's **public** Nostr key (`npub…` or hex). The private key stays in the owner's password manager. Leave it empty and all owner features are off.
 6. **Visit counting (optional)** → variable `VITE_CF_ANALYTICS_TOKEN`: the token from a Cloudflare Web Analytics site.
@@ -89,7 +89,7 @@ The **folder on this computer** option needs no registration. It uses the File S
 
 The extension stores nothing, sends nothing anywhere else, and runs its bridge script only on Havruta pages.
 
-**Install:** the Connect page has a step-by-step guide that turns green once the extension is detected. In short: download `havruta-extension.zip` → unzip → `chrome://extensions` (or `edge://extensions`) → Developer mode → **Load unpacked** → choose the folder. A Firefox build (`havruta-extension-firefox.zip`) is made by the same script. Publishing to the free Edge Add-ons and Firefox Add-ons stores is described in [`docs/free-extension-stores.md`](docs/free-extension-stores.md); the paid Chrome Web Store is not used for now.
+**Install:** the Connect page has a step-by-step guide that turns green once the extension is detected. In short: download `havruta-extension.zip` → unzip → `chrome://extensions` (or `edge://extensions`) → Developer mode → **Load unpacked** → choose the folder. A Firefox build (`havruta-extension-firefox.zip`) is made by the same script. The extension has been submitted to the Chrome Web Store and Edge Add-ons (in review); once approved, installing is one click from the store and updates arrive automatically. Store steps are in [`docs/free-extension-stores.md`](docs/free-extension-stores.md).
 
 If you host Havruta somewhere else, add that address to `content_scripts.matches` in `extension/manifest.json` and to `APP_ORIGINS` in `extension/background.js`.
 
@@ -103,7 +103,7 @@ Havruta asks Moodle for *your* roles in each course (`core_user_get_course_user_
 
 ## Why connecting can't be fully automatic
 
-Moodle deliberately gives tokens only to its official app: `launch.php` redirects to the `moodlemobile://` scheme, which is the default `forcedurlscheme`. Students usually can't see "Security keys" either, because only managers have `moodle/webservice:createtoken` by default. A web page can't read another site's redirect, so a browser extension, or the institution's cooperation, is required. To make installation one click, publish the extension to a store (Edge Add-ons and Firefox Add-ons are free; see `docs/free-extension-stores.md`). For a zero-click login, the university's Moodle admin would need to partner with Havruta.
+Moodle deliberately gives tokens only to its official app: `launch.php` redirects to the `moodlemobile://` scheme, which is the default `forcedurlscheme`. Students usually can't see "Security keys" either, because only managers have `moodle/webservice:createtoken` by default. A web page can't read another site's redirect, so a browser extension, or the institution's cooperation, is required. The extension has been submitted to the Chrome Web Store and Edge Add-ons, so installing becomes one click once they approve it. For a zero-click login, the university's Moodle admin would need to partner with Havruta.
 
 ## Known limits
 
@@ -112,14 +112,14 @@ Moodle deliberately gives tokens only to its official app: `launch.php` redirect
 - **Nostr relays** are public. Course rooms are only as private as the course hash. Group posts are encrypted, and public course posts are not.
 - **Owner moderation is soft control:** it applies in the official app only. Relays may keep hidden posts, anyone can read them with another client, and a blocked user can make a new key. A suspended user always keeps access to their own data and exports.
 - Institution URLs marked "not verified" in `src/moodle/institutions.ts` are guesses. Confirm each one before launch.
-- First load is ~462 KB of JavaScript (~146 KB gzipped); `npm run check:bundle` fails the build above 480 KB / 155 KB. Pages, languages, Nostr, cloud, the AI SDKs, MSAL, KaTeX, pdf.js, the planner, notebook, staff tools and admin panel load on demand. React and Dexie alone are about 330 KB, so going much lower would mean replacing them.
+- First load is ~460 KB of JavaScript (~144 KB gzipped); `npm run check:bundle` fails the build above 480 KB / 155 KB. Pages, languages, Nostr, cloud, the AI SDKs, MSAL, KaTeX, pdf.js, the planner, notebook, staff tools and admin panel load on demand. React and Dexie alone are about 330 KB, so going much lower would mean replacing them.
 - File attachments in the public feed are view links: anyone with the link can open the file. In study groups files are encrypted by default; when a cloud doesn't allow a direct download from the page, the receiver downloads the `.hvenc` file and picks it.
 - The whiteboard and the room are not stored: when everyone leaves, they are gone (the board can be saved as PNG).
 - Dropbox attachments need the `sharing.write` permission on the Dropbox app (App Console → Permissions); users who connected before it was added reconnect once.
 - Study rooms are a full mesh: best up to about 6 people. Without a TURN server, some networks (often university Wi-Fi) block direct connections.
 - Demo mode is sample data only: it never connects to Moodle, relays or clouds.
 - Reminders: without a server there is no Web Push, so notifications only fire while Havruta is open. The calendar export covers the closed case. On iPhone, notifications need the app on the Home Screen (iOS 16.4+).
-- OneDrive has no direct connection until an app registration is available. Windows users can pick a folder inside their OneDrive folder instead.
+- OneDrive and Outlook mail work with personal Microsoft accounts. University Microsoft 365 accounts usually need the institution's IT to approve the app (admin consent); until then, a folder inside the OneDrive desktop folder works for backup.
 
 ---
 
@@ -142,6 +142,8 @@ Included third-party code keeps its own license:
 - מטלות ותזכורות, כולל דחיות אישיות (מילואים, מחלה), ייצוא ליומן ומנוי ליומן חי.
 - ציונים: ממוצע משוקלל לפי נ״ז, מועדים א׳/ב׳/ג׳, עובר/פטור, מחשבון "כמה אני צריך במבחן" עם מגן וציון מעבר מינימלי, סימולטור "מה אם", טבלת רגישות וייצוא CSV שנפתח נכון ב-Excel.
 - מתכנן שבועי עם מטלות מחוץ ל-Moodle, מפת עומס ותכנית למידה אוטומטית, וטיימר פוקוס.
+- בניית מערכת שעות מהקטלוג של הטכניון, תל אביב, בן גוריון, חיפה ומוסדות נוספים (מתעדכן לבד כל שבוע), כולל ייבוא השיעורים ומועדי המבחנים ליומן.
+- דואר Outlook לפי קורס, וגיבוי וסנכרון ל-Google Drive, Dropbox, OneDrive או תיקייה במחשב.
 - מחברת לכל קורס (Markdown, נוסחאות, קוד, קישורי `[[פתק]]`) ובונה דף נוסחאות להדפסה.
 - כרטיסיות זיכרון עם חזרה מרווחת, Cloze, מצב "המבחן מחר" וייבוא/ייצוא Anki.
 - AI במפתח שלכם על חומרי הקורס, עם ציטוטים לעמוד המקור.
@@ -149,15 +151,25 @@ Included third-party code keeps its own license:
 - כלים לצוות ההוראה: תמונת מצב של ציוני הקורס (בזיכרון בלבד), קיבוץ שאלות נפוצות בלי פרטים מזהים, ושעות קבלה.
 - מצב הדגמה בלחיצה אחת, בלי חיבור ובלי לשמור כלום.
 
-**הרצה מקומית:** `npm install`, ואז `npm run dev`. בדיקות: `npm test`, `npm run check:i18n`, `npm run check:rtl`, ואחרי בנייה `npm run check:bundle`.
+**הרצה מקומית:** `npm install`, ואז `npm run dev`. כל הבדיקות בפקודה אחת: `npm run verify` (בדיקות יחידה, תרגום, RTL, בנייה ותקציב גודל). בדיקות דפדפן מלאות: `npm run e2e:full`.
 
-**הגדרה חד-פעמית:** "תיקייה במחשב" עובדת בלי שום הגדרה. עבור Google Drive, Dropbox ו-OneDrive צריך רישום חינמי אחד לכל שירות, ולשים את המזהה שמתקבל כמשתנה במאגר. את הפרטים המלאים אפשר למצוא בחלק האנגלי.
+**הגדרה חד-פעמית (פעם אחת לכל האתר, לא לכל משתמש):**
+1. **Google Drive** ← משתנה `GOOGLE_CLIENT_ID`. ב-Google Cloud Console: פרויקט חדש, הפעלת **Google Drive API**, מסך הסכמה (External, הרשאה `drive.file`), ואז Credentials ← OAuth client ID ← *Web application* עם הכתובת `https://havruta-app.github.io` ב-Authorized JavaScript origins. לסנכרון ליומן Google מוסיפים גם את ההרשאה `calendar.app.created` ואת **Google Calendar API**.
+2. **Dropbox** ← משתנה `DROPBOX_APP_KEY`. ב-App Console: Create app ← Scoped access ← **App folder**. הרשאות: `files.content.read`, `files.content.write`, `account_info.read` ו-`sharing.write` (לצירוף קבצים לפיד). Redirect URI: `https://havruta-app.github.io/`. מפעילים "Allow public clients".
+3. **OneDrive ודואר Outlook** ← משתנה `MSAL_CLIENT_ID`. ב-Microsoft Entra: App registration לחשבונות אישיים ומוסדיים, פלטפורמת *Single-page application* עם הכתובת של האתר, והרשאות Graph: `Files.ReadWrite.AppFolder`, `Mail.ReadWrite`, `Mail.Send`, `User.Read`.
+4. "תיקייה במחשב" עובדת בלי שום הגדרה (Chrome ו-Edge במחשב).
+
+**תוסף הדפדפן:** נשלח לחנות של Chrome ושל Edge (בבדיקה). אחרי האישור ההתקנה היא בלחיצה אחת מהחנות, והעדכונים מגיעים לבד. עד אז מתקינים ידנית: מורידים את `havruta-extension.zip`, פותחים, נכנסים ל-`chrome://extensions`, מפעילים מצב מפתח, ובוחרים **Load unpacked**. התוסף לא שומר ולא שולח שום דבר, ומעביר את הטוקן רק ללשונית של חברותא שביקשה אותו.
 
 **מגבלות שכדאי להכיר:**
-- באוניברסיטאות שמתחברות דרך מערכת ההזדהות של המוסד (SSO): במחשב אפשר להתחבר בלי תוסף (מעתיקים קישור אחד מ-Moodle), או עם תוסף הדפדפן שבתיקייה `extension/` בלחיצה אחת. התוסף מותקן ידנית (Load unpacked) ומוכן לחנויות החינמיות של Edge ו-Firefox. בטלפון מצמדים מהמחשב בקוד QR.
-- כתובות המוסדות שמסומנות "לא אומתו" דורשות בדיקה.
-- הפוסטים הציבוריים בפיד לא מוצפנים. הפוסטים בקבוצות כן מוצפנים.
+- באוניברסיטאות עם הזדהות מוסדית (SSO), כמו רוב האוניברסיטאות בארץ: במחשב מתחברים בלי תוסף (מעתיקים קישור אחד מ-Moodle) או עם התוסף בלחיצה אחת. בטלפון מצמדים מהמחשב בקוד QR. אתרי Moodle ישנים מגרסה 4.4 (כמו חיפה 2025) לא מתחברים כך.
+- כתובות המוסדות שמסומנות "לא אומתו" עוד לא נבדקו מול חשבון אמיתי.
+- הפוסטים הציבוריים בפיד לא מוצפנים. הפוסטים והקבצים בקבוצות כן מוצפנים.
 - המודרציה של בעל הפרויקט פועלת רק באפליקציה הרשמית. שרתי Nostr ציבוריים עשויים לשמור פוסטים מוסתרים. משתמש מושעה תמיד יכול לגשת לנתונים שלו ולייצא אותם.
+- חדרי למידה הם רשת מלאה: הכי טוב עד כ-6 אנשים. בלי שרת TURN, חלק מרשתות ה-Wi-Fi באוניברסיטאות חוסמות חיבור ישיר.
+- תזכורות: בלי שרת אין Web Push, אז ההתראות קופצות רק כשחברותא פתוחה. המנוי ליומן מכסה את המצב שהיא סגורה. באייפון צריך להוסיף את האפליקציה למסך הבית (iOS 16.4 ומעלה).
+- חשבונות Microsoft 365 של אוניברסיטה צריכים בדרך כלל אישור של מחלקת המחשוב כדי להתחבר ל-OneDrive ולדואר.
+- הטעינה הראשונה היא כ-460KB של JavaScript (כ-144KB דחוס). כל השאר נטען לפי הצורך.
 
 **משתנים במאגר (Settings → Secrets and variables → Actions → Variables):**
 - `GOOGLE_CLIENT_ID`, `DROPBOX_APP_KEY`, `MSAL_CLIENT_ID`: חיבורי הענן.
