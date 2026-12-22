@@ -14,7 +14,8 @@
     "validate:ads": "node tools/validate-ads.mjs",
     "check:i18n": "node tools/check-i18n.mjs",
     "check:bundle": "node tools/check-bundle.mjs",
-    "check:rtl": "node tools/check-rtl.mjs"
+    "check:rtl": "node tools/check-rtl.mjs",
+    "verify": "npm test && npm run check:i18n && npm run check:rtl && npm run build && npm run check:bundle && bash .claude/hooks/check-gate.sh record"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.21.0",
