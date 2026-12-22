@@ -1,3 +1,4 @@
+import { tourOnFirstEntry } from "../tour/state";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { vault } from "../crypto/vault";
@@ -57,6 +58,7 @@ export function LockScreen() {
         toast(who ? t("lock.helloName", { name: who }) : t("lock.hello"));
       } else {
         if (name.trim()) await setKV("settings.displayName", name.trim().slice(0, 60));
+        tourOnFirstEntry();
         await vault.create(pin);
         confetti();
         toast(name.trim() ? t("lock.welcomeName", { name: name.trim() }) : t("lock.welcome"), 3200);

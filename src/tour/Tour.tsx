@@ -5,13 +5,22 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
-import { TOUR_DONE, TOUR_STEPS, placeCard } from "./steps";
+import { stepsFor, placeCard } from "./steps";
+import { tourFinished } from "./state";
+import { isDemo } from "../demo/mode";
+import { db } from "../db/db";
 import { AppIcon } from "../components/ui/AppIcons";
 
 interface Rect { top: number; bottom: number; left: number; width: number; height: number }
 const PAD = 8;
 
 export default function Tour({ onClose }: { onClose: () => void }) {
+  const [has, setHas] = useState<boolean | null>(null);
+  useEffect(() => { void db.courses.count().then((n) => setHas(n > 0), () => setHas(false)); }, []);
+  return has === null ? null : <Stops steps={stepsFor(has, isDemo())} onClose={onClose} />;
+}
+
+function Stops({ steps, onClose }: { steps: ReturnType<typeof stepsFor>; onClose: () => void }) {
   const { t, i18n } = useTranslation();
   const rtl = i18n.language === "he";
   const [i, setI] = useState(0);
@@ -20,10 +29,10 @@ export default function Tour({ onClose }: { onClose: () => void }) {
   const [size, setSize] = useState({ w: innerWidth, h: innerHeight });
   const card = useRef<HTMLDivElement>(null);
   const [cardH, setCardH] = useState(220);
-  const step = TOUR_STEPS[i];
-  const last = i === TOUR_STEPS.length - 1;
+  const step = steps[i];
+  const last = i === steps.length - 1;
 
-  const finish = () => { try { localStorage.setItem(TOUR_DONE, "1"); } catch { /* private mode */ } onClose(); };
+  const finish = () => { tourFinished(); onClose(); };
 
   // Go to the step's page, then wait for its target to appear and bring it into view.
   useEffect(() => {
@@ -96,11 +105,11 @@ export default function Tour({ onClose }: { onClose: () => void }) {
         <div className="mb-1 flex items-center gap-2">
           <span aria-hidden className="text-2xl"><AppIcon n={step.icon} /></span>
           <h2 id="tour-title" className="min-w-0 flex-1 font-bold text-slate-900">{t(`tour.${step.id}.title`)}</h2>
-          <span className="shrink-0 text-xs text-slate-500">{t("tour.counter", { n: i + 1, total: TOUR_STEPS.length })}</span>
+          <span className="shrink-0 text-xs text-slate-500">{t("tour.counter", { n: i + 1, total: steps.length })}</span>
         </div>
         <p className="text-sm leading-relaxed text-slate-600">{t(`tour.${step.id}.body`)}</p>
         <div className="mt-3 flex gap-1" aria-hidden>
-          {TOUR_STEPS.map((s, n) => <span key={s.id} className={`h-1 flex-1 rounded-full ${n <= i ? "bg-brand-600" : "bg-slate-200"}`} />)}
+          {steps.map((s, n) => <span key={s.id} className={`h-1 flex-1 rounded-full ${n <= i ? "bg-brand-600" : "bg-slate-200"}`} />)}
         </div>
         <div className="mt-4 flex items-center gap-2">
           {!last && <button type="button" onClick={finish} className="min-h-10 rounded-lg px-2 text-sm text-slate-500 hover:text-slate-800">{t("tour.skip")}</button>}

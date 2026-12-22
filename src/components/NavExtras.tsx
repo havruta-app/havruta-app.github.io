@@ -7,6 +7,9 @@ import { db, getKV } from "../db/db";
 import { accountLabel } from "../moodle/institutions";
 import { mmss, pauseFocus, resumeFocus, startFocus, useFocusRun } from "../planner/focusRun";
 import { courseName } from "../courses/prefs";
+import { getProfile } from "../profile";
+import { toSetting } from "./toSetting";
+import { ProfileAvatar } from "./ProfileAvatar";
 import { getTheme, setTheme, type ThemeChoice } from "../theme";
 import { useFocusTrap } from "./useFocusTrap";
 import { AppIcon, IconBadge, type IconName } from "./ui/AppIcons";
@@ -57,14 +60,16 @@ function FocusCard() {
 function useMe() {
   const { i18n } = useTranslation();
   return useLiveQuery(async () => {
-    const [name, accounts] = await Promise.all([getKV<string>("settings.displayName", ""), db.accounts.toArray()]);
-    const full = name || accounts[0]?.fullname || "";
-    return { name: full, initials: (full.replace(/\(.*?\)/g, "").match(/\p{L}[\p{L}\p{M}'׳״-]*/gu) ?? []).slice(0, 2).map((w) => w[0].toUpperCase()).join(""), place: accounts.map((a) => accountLabel(a, i18n.language)).join(", ") };
+    const [name, accounts, card] = await Promise.all([getKV<string>("settings.displayName", ""), db.accounts.toArray(), getProfile()]);
+    const full = card.nick || name || accounts[0]?.fullname || "";
+    return { name: full, card, place: card.status || accounts.map((a) => accountLabel(a, i18n.language)).join(", ") };
   }, [i18n.language]);
 }
 
+const EditProfile = ({ onClick }: { onClick?: () => void }) => { const { t } = useTranslation(); return <button type="button" data-edit-profile onClick={() => { onClick?.(); toSetting("profile"); }} className="flex min-h-10 w-full items-center gap-3 rounded-xl px-2 text-sm text-slate-600 transition hover:bg-slate-100"><IconBadge n="user" tone="sky" size={28} />{t("profile.edit")}</button>; };
+
 /** The focus session, then who is signed in; the row opens the look, language and sign-out options. */
-const Avatar = ({ me }: { me: ReturnType<typeof useMe> }) => <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-amber-100 text-sm font-bold text-amber-800">{me?.initials || <AppIcon n="user" />}</span>;
+const Avatar = ({ me }: { me: ReturnType<typeof useMe> }) => <ProfileAvatar card={me?.card} name={me?.name ?? ""} />;
 
 export default function SidebarFoot({ rail, status, attention, onLogout }: Pick<NavProps, "status" | "attention" | "onLogout"> & { rail: boolean }) {
   const { t } = useTranslation();
@@ -77,6 +82,7 @@ export default function SidebarFoot({ rail, status, attention, onLogout }: Pick<
       {more && (
         <div id="nav-profile" className="space-y-2">
           {!rail && <div className="flex items-center justify-between gap-2 px-1 text-xs">{status}</div>}
+          {!rail && <EditProfile />}
           <ThemeSwitch rail={rail} />
           {!rail && <LangSelect className="w-full" />}
           {onLogout && (
@@ -125,6 +131,7 @@ export function MoreDrawer({ items, active, badge, onSearch, onLogout, status, o
             </a>
           ))}
         </div>
+        <EditProfile onClick={onClose} />
         <div className="flex items-center gap-2"><div className="flex-1"><ThemeSwitch /></div><LangSelect /></div>
         <div className="flex items-center justify-between gap-2 text-xs">{status}</div>
         {onLogout && <button type="button" onClick={() => { onClose(); onLogout(); }} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-slate-100 text-sm text-slate-700"><AppIcon n="logout" /> {t("nav.lock")}</button>}

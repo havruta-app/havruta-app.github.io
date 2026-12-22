@@ -423,7 +423,7 @@
     "groups": {
       "profile": {
         "title": "Profile and look",
-        "desc": "Display name, language, theme and layout"
+        "desc": "Photo, nickname, status, language and appearance"
       },
       "courses": {
         "title": "Courses",
@@ -2966,6 +2966,14 @@
     "done": {
       "title": "You're all set",
       "body": "Everything here is sample data. Connect Moodle whenever you like and your own data shows up the same way."
+    },
+    "doneReal": {
+      "title": "You're ready",
+      "body": "You can come back to this tour any time from Settings."
+    },
+    "doneNew": {
+      "title": "Now bring in your courses",
+      "body": "Connect to Moodle, and your courses, deadlines and grades appear by themselves. You can also add a course by hand. The tour is always in Settings."
     }
   },
   "help": {
@@ -4980,6 +4988,77 @@
       "5": "The best summary is the one you actually open.",
       "6": "Twenty-five minutes without the phone. Who's in?",
       "7": "Explain it to a friend and you'll remember it in the exam."
+    }
+  },
+  "color": {
+    "button": "Colors",
+    "title": "Course color",
+    "all": "Course colors",
+    "of": "Color: {{name}}",
+    "custom": "Your own color",
+    "auto": "Back to the automatic color",
+    "everywhere": "The color changes everywhere: calendar, timetable, courses, flashcards and notebook.",
+    "none": "No courses in the calendar yet.",
+    "names": {
+      "sky": "Blue",
+      "violet": "Purple",
+      "mint": "Green",
+      "amber": "Yellow",
+      "rose": "Red",
+      "teal": "Turquoise",
+      "indigo": "Indigo",
+      "pink": "Pink",
+      "orange": "Orange",
+      "lime": "Lime",
+      "slate": "Gray"
+    }
+  },
+  "profile": {
+    "edit": "Edit profile",
+    "photoAdd": "Add a photo",
+    "photoChange": "Change photo",
+    "photoRemove": "Remove photo",
+    "photoFail": "We couldn't open that picture. Try a JPG or PNG file.",
+    "icon": "A drawing instead of a photo",
+    "color": "Background color",
+    "nameHint": "How people see you in the feed, groups and rooms.",
+    "nick": "Nickname",
+    "nickHint": "What Havruta calls you. Only on your side.",
+    "nickPh": "For example: Queen of Integrals",
+    "status": "Status",
+    "surprise": "Surprise me",
+    "noName": "No name yet",
+    "noStatus": "No status yet. “Surprise me” can help.",
+    "share": "Show my photo and status in study rooms",
+    "shareHint": "Off: only you see them. On: people in the room with you see them, straight from your browser, from the next time you enter a room. They don't appear in the feed.",
+    "icons": {
+      "letters": "Initials",
+      "sun": "Sun",
+      "bulb": "Light bulb",
+      "target": "Target",
+      "flask": "Flask",
+      "code": "Code",
+      "compass": "Compass",
+      "medal": "Medal",
+      "headphones": "Headphones",
+      "book": "Book",
+      "quote": "Quote",
+      "sparkles": "Sparkles",
+      "timer": "Timer"
+    },
+    "ideas": {
+      "1": "One more chapter, then sleep (a lie)",
+      "2": "In a complicated relationship with calculus",
+      "3": "Running on coffee and deadlines",
+      "4": "Wanted: notes from the lecture I missed",
+      "5": "The second sitting is also a sitting",
+      "6": "summary_final_2_really_final",
+      "7": "Recording at 2x, life at 0.5x",
+      "8": "At the library. Physically, at least",
+      "9": "A small question that will take an hour",
+      "10": "Not stressed. The deadline is just staring at me",
+      "11": "The homework is easy, they said",
+      "12": "Almost a degree"
     }
   }
 }

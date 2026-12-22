@@ -8,6 +8,8 @@ export interface TourStep {
   route?: string | (() => Promise<string>);
   /** A data-tour="…" anchor to light up; no target means a centred card. */
   target?: string;
+  /** About the student's courses: skipped while there are none. */
+  data?: boolean;
 }
 
 async function firstCourse(tab: string): Promise<string> {
@@ -17,12 +19,12 @@ async function firstCourse(tab: string): Promise<string> {
 
 export const TOUR_STEPS: TourStep[] = [
   { id: "welcome", icon: "party", route: "#/" },
-  { id: "deadlines", icon: "clipboard", route: "#/", target: "deadlines" },
-  { id: "agenda", icon: "calendar", route: "#/", target: "agenda" },
-  { id: "messages", icon: "megaphone", route: "#/", target: "messages" },
-  { id: "courses", icon: "book", route: "#/courses", target: "course-list" },
-  { id: "course", icon: "folderOpen", route: () => firstCourse("materials"), target: "tabs" },
-  { id: "exams", icon: "history", route: () => firstCourse("exams"), target: "exams" },
+  { id: "deadlines", icon: "clipboard", route: "#/", target: "deadlines", data: true },
+  { id: "agenda", icon: "calendar", route: "#/", target: "agenda", data: true },
+  { id: "messages", icon: "megaphone", route: "#/", target: "messages", data: true },
+  { id: "courses", icon: "book", route: "#/courses", target: "course-list", data: true },
+  { id: "course", icon: "folderOpen", route: () => firstCourse("materials"), target: "tabs", data: true },
+  { id: "exams", icon: "history", route: () => firstCourse("exams"), target: "exams", data: true },
   { id: "calendar", icon: "calendar", route: "#/calendar", target: "cal-views" },
   { id: "groups", icon: "users", route: "#/groups", target: "groups" },
   { id: "tools", icon: "notebook", route: "#/notes", target: "tools" },
@@ -30,7 +32,9 @@ export const TOUR_STEPS: TourStep[] = [
   { id: "done", icon: "party" },
 ];
 
-export { TOUR_DONE, tourDone, startTour } from "./state";
+/** A new Havruta has no courses yet, so its tour is shorter and ends with how to bring them. */
+export const stepsFor = (hasCourses: boolean, demo: boolean): TourStep[] => TOUR_STEPS.filter((s) => hasCourses || !s.data)
+  .map((s) => (s.id === "done" && !demo ? { ...s, id: hasCourses ? "doneReal" : "doneNew", route: "#/" } : s));
 
 /** Where the card goes: below the target when it fits, else above, else beside it; always on screen. */
 export function placeCard(r: { top: number; bottom: number; left: number; width: number }, vw: number, vh: number, cardW: number, cardH: number) {

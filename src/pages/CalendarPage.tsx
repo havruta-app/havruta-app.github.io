@@ -19,6 +19,7 @@ import { AppIcon } from "../components/ui/AppIcons";
 import { DegreeSwitch } from "../components/Degrees";
 import { useLens } from "../grades/degreeStore";
 import { HIDE_MOODLE } from "../calendar/clear";
+const CalendarColors = lazy(() => import("../components/CourseColor"));
 const ClearCalendar = lazy(() => import("../components/ClearCalendar"));
 const FinishedNote = lazy(() => import("../components/FinishedNote"));
 const PersonalItemDialog = lazy(() => import("../components/PersonalItemDialog"));
@@ -65,6 +66,7 @@ export function CalendarPage() {
   const classes = (useLiveQuery(() => db.classes.toArray(), []) ?? []).filter((c) => !c.deleted && sees(c.courseId));
   const courses = useLiveQuery(() => db.courses.toArray(), []) ?? [];
   const look = calendarLook(courses, classes);
+  const [coloring, setColoring] = useState(false);
   const stamp = useLiveQuery(async () => `${await db.deadlines.count()}:${await db.assignments.count()}:${(await db.plannerItems.toArray()).map((p) => p.updatedAt).join()}:${(await getKV<string[]>(KEEP_OLD, [])).join()}`, []);
   const [pdraft, setPdraft] = useState<PersonalDraft | null>(null);
   const [mdrop, setMdrop] = useState<MoodleDrop | null>(null);
@@ -229,6 +231,7 @@ export function CalendarPage() {
         <a href="#/miluim" className="inline-flex min-h-10 items-center gap-1 rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-medium text-slate-700 hover:bg-slate-50"><AppIcon n="medal" /> {t("miluim.short")}</a>
         <Button variant="subtle" onClick={() => setPhone(true)}><AppIcon n="phone" /> {t("phonecal.button")}</Button>
         <Button variant="subtle" onClick={() => fileRef.current?.click()}><AppIcon n="download" /> {t("cal.import")}</Button>
+        <Button variant="subtle" onClick={() => setColoring(true)}><AppIcon n="palette" /> {t("color.button")}</Button>
         <Button variant="subtle" onClick={() => setClearing(true)}><AppIcon n="trash" /> {t("calclear.button")}</Button>
         <Button variant="subtle" onClick={() => setDraft(newDraft())}><AppIcon n="cap" /> {t("cal.add")}</Button>
         <Button onClick={() => setPdraft(newPersonal(isThisWeek ? now : addDays(anchor, day)))}><AppIcon n="plus" /> {t("pitem.add")}</Button>
@@ -247,6 +250,7 @@ export function CalendarPage() {
 
       {hideMoodle && <p data-moodle-hidden className="flex flex-wrap items-center gap-2 rounded-xl bg-slate-100 px-3 py-2 text-sm text-slate-600">{t("calclear.hiddenNow")}
         <button type="button" onClick={() => void setKV(HIDE_MOODLE, false)} className="min-h-8 font-medium text-brand-700 hover:underline">{t("calclear.showAgain")}</button></p>}
+      {coloring && <Suspense fallback={null}><CalendarColors courses={courses.filter((c) => sees(c.id))} classes={classes} onClose={() => setColoring(false)} /></Suspense>}
       {clearing && <Suspense fallback={null}><ClearCalendar onClose={() => setClearing(false)} /></Suspense>}
       <DegreeSwitch tracks={lens.tracks} view={lens.view} onView={(v) => void lens.setView(v)} />
       <div role="tablist" data-tour="cal-views" aria-label={t("planner.views")} className="flex w-fit flex-wrap gap-1 rounded-xl bg-slate-100 p-1">

@@ -403,12 +403,13 @@ function Cards({ courseId, docs, courseName }: { courseId: string; docs: StudyDo
 /** A card that turns over in 3D (a cross-fade-free instant swap with reduced motion). Only the visible face is read out. */
 function FlipCard({ front, back, flipped, onFlip, label, tone = "slate" }: { front: React.ReactNode; back: React.ReactNode; flipped: boolean; onFlip: () => void; label: string; tone?: "slate" | "amber" }) {
   const face = `flex min-h-40 flex-col items-center justify-center rounded-2xl border bg-white p-5 text-center shadow-sm ${tone === "amber" ? "border-amber-200" : "border-slate-200"}`;
+  const edge = { borderTop: "4px solid var(--course-accent, var(--color-slate-200))" }; // the course's color, set by the course page
   return (
     <div className={`flip ${flipped ? "on" : ""}`}>
       <div role="button" tabIndex={0} aria-label={label} aria-pressed={flipped} onClick={(e) => { if (!(e.target as HTMLElement).closest("a,button")) onFlip(); }}
         onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onFlip(); } }} className="flip-in cursor-pointer rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-brand-400">
-        <div className={face} aria-hidden={flipped}>{front}</div>
-        <div className={`${face} bg-brand-50/60`} aria-hidden={!flipped}>{back}</div>
+        <div className={face} style={edge} aria-hidden={flipped}>{front}</div>
+        <div className={`${face} bg-brand-50/60`} style={edge} aria-hidden={!flipped}>{back}</div>
       </div>
     </div>
   );

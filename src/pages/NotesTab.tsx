@@ -99,7 +99,7 @@ export function NotesTab({ courseId, courseName, open: openId, compact }: { cour
             <ul className="max-h-[60vh] space-y-1 overflow-y-auto" style={compact ? { maxHeight: "7.5rem" } : undefined}>
               {shown.map((n) => (
                 <li key={n.id}>
-                  <button onClick={() => setSel(n.id)} aria-current={n.id === sel ? "true" : undefined}
+                  <button onClick={() => setSel(n.id)} style={{ borderInlineStart: "4px solid var(--course-accent)" }} aria-current={n.id === sel ? "true" : undefined}
                     className={`w-full rounded-xl px-3 py-2 text-start text-sm ${n.id === sel ? "bg-brand-700 text-white" : "bg-white ring-1 ring-slate-200 hover:bg-slate-50"}`}>
                     <div className="truncate font-medium">{n.pinToCheatSheet ? <><AppIcon n="pin" />{" "}</> : ""}{n.title}</div>
                     <div className={`truncate text-[11px] ${n.id === sel ? "text-white/80" : "text-slate-500"}`}>{n.unit ? `${n.unit} · ` : ""}{ago(n.updatedAt, i18n.language)}</div>

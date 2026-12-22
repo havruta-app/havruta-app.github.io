@@ -33,7 +33,7 @@ export { expect };
 export async function prepare(page: Page, { lang = "he", dark = false }: Opts = {}) {
   await page.addInitScript(([l, d]) => {
     localStorage.setItem("havruta.lang", l as string);
-    localStorage.setItem("havruta.tour.done", "1");
+    sessionStorage.setItem("havruta.tour.seen", "1");
     localStorage.setItem("havruta.theme", d ? "dark" : "light");
     localStorage.setItem("havruta.feedback.hidden", "0");
   }, [lang, dark] as const);

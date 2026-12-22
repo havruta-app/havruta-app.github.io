@@ -11,6 +11,7 @@ import { go } from "./hooks";
 import { isDemo } from "../demo/mode";
 import { normalize, rank, type Searchable } from "../search/fuzzy";
 import { findRecordings } from "../moodle/recordings";
+import { toSetting } from "./toSetting";
 import { AppIcon, IconBadge } from "./ui/AppIcons";
 import { toneOf, type Tone } from "./ui/palette";
 
@@ -44,10 +45,6 @@ const remember = (id: string) => { try { localStorage.setItem(RECENT_KEY, JSON.s
 const openHash = (h: string) => {
   // The same link again: tabs changed inside the page don't change the hash, so tell the page to follow it anyway.
   if (location.hash === h) window.dispatchEvent(new HashChangeEvent("hashchange")); else location.hash = h;
-};
-const toSetting = (id: string) => {
-  go("settings");
-  setTimeout(() => document.getElementById(`set-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 350);
 };
 
 /** Ctrl/Cmd+K search over everything on this device: courses, assignments, deadlines, groups,

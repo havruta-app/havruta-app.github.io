@@ -23,7 +23,8 @@ import { SemesterBounds } from "../schedule/SemesterBounds";
 import { useIsAdmin } from "../admin/useIsAdmin";
 import type { Hit } from "../schedule/allCatalogs";
 import { AppIcon } from "../components/ui/AppIcons";
-import { courseBlock, planTones, toneVars, type Tone } from "../components/ui/palette";
+import { codeTarget, ColorButton } from "../components/CourseColor";
+import { courseBlock, planTones, tonesVersion, toneVars, type Tone } from "../components/ui/palette";
 import { degreeOf } from "../grades/degrees";
 import { useDegrees } from "../grades/degreeStore";
 const DegreeTree = lazy(() => import("../schedule/DegreeTree"));
@@ -144,7 +145,7 @@ export function SchedulePage() {
     return [...fromCat, ...plan.manual];
   }, [plan, catalog]);
 
-  const tones = useMemo(() => planTones(basket.map((c) => c.code)), [basket]);
+  const tones = useMemo(() => planTones(basket.map((c) => c.code)), [basket, tonesVersion()]);
   const { result, busy: solving } = useSolve(basket, plan?.prefs, plan?.locked);
   useEffect(() => setIdx(0), [result]);
   const opt: Option | undefined = result?.options[Math.min(idx, (result?.options.length ?? 1) - 1)];
@@ -385,6 +386,7 @@ export function SchedulePage() {
                 {basket.map((c) => (
                   <li key={c.code} className="rounded-lg border border-slate-200 p-2 text-sm" style={bar(tones, c.code)}>
                     <div className="flex items-center gap-2">
+                      <ColorButton target={codeTarget(c.code, c.name)} tone={tones.get(c.code)} className="-my-1.5 -ms-1.5" />
                       <span className="flex-1 truncate font-medium">{c.name}</span>
                       {!c.manual && <button type="button" aria-expanded={info === c.code} className="text-xs text-brand-700 hover:underline" onClick={() => setInfo(info === c.code ? null : c.code)}><AppIcon n="info" /> {t("schedule.details")}</button>}
                       {c.manual && <button type="button" className="text-xs text-brand-700 hover:underline" onClick={() => setEditing(c)}>{t("schedule.edit")}</button>}

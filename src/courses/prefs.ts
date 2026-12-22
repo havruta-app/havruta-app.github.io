@@ -5,6 +5,7 @@
  */
 import { useLiveQuery } from "dexie-react-hooks";
 import { getKV, setKV, type Course } from "../db/db";
+import { isTone, type CourseColors, type Tone } from "../components/ui/palette";
 
 export const PREFS_KEY = "courses.prefs";
 /** removed: the course was deleted by the student (its name then), and sync leaves it out. */
@@ -36,6 +37,13 @@ async function update(id: string, change: (p: CoursePref) => CoursePref) {
 export const setAlias = (id: string, alias: string) => update(id, (p) => ({ ...p, alias: alias.trim().slice(0, 80) }));
 export const setHidden = (id: string, hidden: boolean) => update(id, (p) => ({ ...p, hidden }));
 export const setRemoved = (id: string, name: string | undefined) => update(id, (p) => ({ ...p, removed: name, hidden: false }));
+/** The colors the student chose, in one place for every screen. App.tsx reads them into the palette. */
+export const COLORS_KEY = "courses.colors";
+export async function setCourseColor(key: string, tone: Tone | null) {
+  const all = { ...(await getKV<CourseColors>(COLORS_KEY, {})) };
+  if (tone && isTone(tone)) all[key] = tone; else delete all[key];
+  await setKV(COLORS_KEY, all);
+}
 /** Courses the student deleted, for "restore". */
 export const removedCourses = (prefs: CoursePrefs = cache) => Object.entries(prefs).filter(([, p]) => p.removed).map(([id, p]) => ({ id, name: p.removed! }));
 

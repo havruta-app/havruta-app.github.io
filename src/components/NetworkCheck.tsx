@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { netCheck, netReportText, type NetResult } from "../social/netcheck";
-import { rememberCheck } from "../diag/debugLog";
+import { rememberCheck } from "../diag/debugReport";
 import { Alert, Button, Card, errMsg } from "./ui";
 import { AppIcon } from "./ui/AppIcons";
 

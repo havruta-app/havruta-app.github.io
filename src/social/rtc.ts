@@ -4,6 +4,7 @@
  * so only people holding the invite link can find or join the room. Media and data go
  * peer to peer (DTLS-SRTP); nothing passes through a Havruta server.
  */
+import { cleanCard, type ProfileCard } from "../profile";
 import { finalizeEvent, generateSecretKey, verifyEvent, type Event } from "nostr-tools";
 import type { Group } from "../db/db";
 import { edit, emptyDoc, merge, sanitizeDoc, toText, type BlockDoc } from "./blockdoc";
@@ -95,6 +96,8 @@ type DataMsg =
   | { t: "notes"; notes: NotesState; doc?: BlockDoc }
   | { t: "timer"; timer: WireTimer }
   | { t: "muteAll"; by: string; ts: number }
+  /** The photo and status of someone who chose to show them in rooms. */
+  | { t: "card"; card: ProfileCard }
   /** I started (on) or stopped presenting my screen. Only one presenter at a time: the newest wins. */
   | { t: "present"; on: boolean; ts: number }
   | { t: "wb"; add?: Stroke; undo?: string; clear?: number }
@@ -115,7 +118,7 @@ const fromWire = (w: WireTimer): TimerState => ({ phase: w.phase, running: w.run
 export const timeLeft = (s: TimerState) => Math.max(0, s.running ? s.endsAt - Date.now() : s.remainingMs);
 export const freshTimer = (phase: "focus" | "break" = "focus", ts = 0): TimerState => ({ phase, running: false, remainingMs: (phase === "focus" ? FOCUS_MIN : BREAK_MIN) * 60_000, endsAt: 0, ts });
 
-export interface PeerView { id: string; name: string; status: "connecting" | "connected" | "failed"; stream?: MediaStream; /** sending live video now */ video: boolean; /** direct, or relayed through TURN */ path?: "p2p" | "turn" }
+export interface PeerView { id: string; name: string; card?: ProfileCard; status: "connecting" | "connected" | "failed"; stream?: MediaStream; /** sending live video now */ video: boolean; /** direct, or relayed through TURN */ path?: "p2p" | "turn" }
 
 export type VideoKind = "camera" | "screen";
 /** Mesh rooms send one copy per participant, so video stays light. */
@@ -186,6 +189,7 @@ class PeerConn {
   private makingOffer = false;
   private ignoreOffer = false;
   private polite: boolean;
+  card?: ProfileCard;
 
   constructor(private room: StudyRoom, public id: string, public name: string, ice: RTCIceServer[]) {
     this.polite = room.me.id > id; // perfect negotiation: one side yields on offer collisions
@@ -248,6 +252,8 @@ class PeerConn {
 }
 
 export class StudyRoom {
+  /** Set before starting, only when the student chose to show it. */
+  card?: ProfileCard;
   readonly me = { id: crypto.randomUUID(), name: "" };
   peers = new Map<string, PeerConn>();
   chat: ChatLine[] = [];
@@ -297,6 +303,7 @@ export class StudyRoom {
   /** First message on a new data channel: what a late joiner needs to catch up. */
   greet(p: PeerConn) {
     this.sendTo(p, { t: "state", notes: this.notes, timer: toWire(this.timer), doc: this.doc });
+    if (this.card) this.sendTo(p, { t: "card", card: this.card });
     if (this.presenter?.id === this.me.id) this.sendTo(p, { t: "present", on: true, ts: this.presenter.ts });
     if (Object.keys(this.board.els).length || this.board.clearedAt || Object.keys(this.board.dead).length) {
       // In parts, so no single message gets too big for a data channel.
@@ -325,7 +332,7 @@ export class StudyRoom {
 
   view(): PeerView[] {
     return [...this.peers.values()].map((p) => ({
-      id: p.id, name: p.name, status: p.status, stream: p.stream, path: p.path,
+      id: p.id, name: p.name, card: p.card, status: p.status, stream: p.stream, path: p.path,
       video: !!p.stream?.getVideoTracks().some((t) => t.readyState === "live" && !t.muted),
     }));
   }
@@ -377,6 +384,9 @@ export class StudyRoom {
     p.lastSeen = Date.now();
     if (m.t === "chat" && typeof m.text === "string") {
       if (!this.chat.some((c) => c.id === m.id)) this.chat = [...this.chat, { id: m.id, from: p.id, name: p.name, text: m.text.slice(0, 2000), ts: m.ts, mine: false }].slice(-300);
+    } else if (m.t === "card") {
+      p.card = cleanCard(m.card) ?? undefined;
+      this.emit();
     } else if (m.t === "notes" || m.t === "state") {
       const incoming = m.doc ? sanitizeDoc(m.doc) : null;
       if (incoming) {

@@ -19,7 +19,7 @@ export async function newUser(browser, { lang = "he", width = 390, pin = "test-p
   const page = await ctx.newPage();
   const errors = []; page.on("pageerror", (e) => errors.push(e.message));
   await page.route(/^wss:\/\//, (r) => r.abort());
-  await ctx.addInitScript((l) => { localStorage.setItem("havruta.lang", l); localStorage.setItem("havruta.tour.done", "1"); }, lang);
+  await ctx.addInitScript((l) => { localStorage.setItem("havruta.lang", l); sessionStorage.setItem("havruta.tour.seen", "1"); }, lang);
   await page.goto(BASE); await page.waitForTimeout(800);
   if (!incognito) {
     await page.getByRole("button", { name: lang === "he" ? /מתחילים בחינם/ : /Start free|Get started/i }).first().click();

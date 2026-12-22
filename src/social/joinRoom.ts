@@ -3,6 +3,7 @@
  * The board is kept on the devices of the people who were in it; merging is safe in any order
  * (see canvas.ts), so everyone ends up with the same drawing.
  */
+import { cleanCard, getProfile } from "../profile";
 import { getKV, setKV, type Group } from "../db/db";
 import { identity } from "./nostr";
 import { getActiveRoom, leaveActiveRoom, setActiveRoom } from "./activeRoom";
@@ -26,6 +27,8 @@ export async function keepBoard(room: Pick<StudyRoom, "board" | "subscribeBoard"
 export async function joinRoom(group: Group, name: string): Promise<StudyRoom> {
   if (getActiveRoom()) await leaveActiveRoom();
   const room = new StudyRoom(await nostrTransport(group), name);
+  const profile = await getProfile();
+  if (profile.share) room.card = cleanCard(profile) ?? undefined;
   const pk = await identity().then((i) => i.pk, () => "");
   if (pk) {
     const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${group.id}:${pk}`));

@@ -27,7 +27,7 @@ export async function open(browser, { preset = "student", w = 360, h = 720, dsf 
   const ctx = context ?? await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: dsf, locale: "he-IL", timezoneId: "Asia/Jerusalem", isMobile: w < 700, hasTouch: w < 700, permissions: ["clipboard-read", "clipboard-write"] });
   const page = await ctx.newPage();
   await page.addInitScript((css) => {
-    for (const [k, v] of Object.entries({ "havruta.lang": "he", "havruta.tour.done": "1", "havruta.theme": "light", "havruta.feedback.hidden": "1" })) localStorage.setItem(k, v);
+    for (const [k, v] of Object.entries({ "havruta.lang": "he", "havruta.theme": "light", "havruta.feedback.hidden": "1" })) localStorage.setItem(k, v); sessionStorage.setItem("havruta.tour.seen", "1");
     addEventListener("DOMContentLoaded", () => { const s = document.createElement("style"); s.textContent = css; document.head.appendChild(s); });
   }, CSS);
   page.setDefaultTimeout(9000); page.setDefaultNavigationTimeout(45000);

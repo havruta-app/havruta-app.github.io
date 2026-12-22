@@ -22,6 +22,7 @@ import { AiChat, type AiPreset, type FileSource } from "../components/AiChat";
 import { Alert, Button, Card, Field, Input, Tabs, Textarea, errMsg, formatDate } from "../components/ui";
 import { Materials, ViewToggle, savedView, type MaterialsView, type StaffEyes } from "../components/Materials";
 import { CourseAvatar, courseLook } from "../components/look";
+import { ColorButton, colorTarget } from "../components/CourseColor";
 import { timeLeftText } from "../reminders";
 import { CourseGrades } from "../components/CourseGrades";
 import { syncErrorText } from "../components/syncErrors";
@@ -159,7 +160,7 @@ export function CoursePage({ courseId }: { courseId: string }) {
         <div className="relative flex flex-wrap items-start gap-4">
           <CourseAvatar course={course} size={48} />
           <div className="min-w-0 flex-1 pe-10 sm:pe-0">
-            <h1 className="flex flex-wrap items-center gap-2 text-xl font-extrabold text-slate-900 sm:text-2xl">{courseName(course)} <CourseNameButton course={course} /> {!local && <RoleBadge role={course.role} names={course.roleNames} />}{course.role !== "staff" && <DegreeTag of={course} tracks={degreeTracks} />}</h1>
+            <h1 className="flex flex-wrap items-center gap-2 text-xl font-extrabold text-slate-900 sm:text-2xl">{courseName(course)} <span className="inline-flex items-center"><CourseNameButton course={course} /><ColorButton target={colorTarget(course)} className="hover:!bg-white/70" /></span> {!local && <RoleBadge role={course.role} names={course.roleNames} />}{course.role !== "staff" && <DegreeTag of={course} tracks={degreeTracks} />}</h1>
           </div>
           {!isLocalCourse(course) && <Button variant="subtle" className="absolute -top-1 -end-1  !px-2.5 backdrop-blur-sm sm:static sm:!px-3.5" onClick={refresh} disabled={busy} title={t("course.refresh")}>
             <span aria-hidden className={busy ? "inline-block animate-spin" : ""}><AppIcon n="refresh" /></span>

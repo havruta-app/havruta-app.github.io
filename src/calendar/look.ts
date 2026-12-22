@@ -19,7 +19,7 @@ const CLASS_ICON: Record<ClassSlot["kind"], IconName> = { lecture: "mic", tutori
 const KIND_TONE: Record<"homework" | "task" | "meeting" | "exam", Tone> = { homework: "amber", task: "teal", meeting: "sky", exam: "rose" };
 
 /** The course code inside an id made by the timetable: "tt:<code>:<group>…", "tt-exam-<code>-A", "exam-<code>-B". */
-const codeIn = (id: string) => /^tt:([^:]+):/.exec(id)?.[1] ?? /^(?:plan:)?(?:tt-)?exam-(.+)-[AB]$/.exec(id)?.[1];
+export const codeIn = (id: string) => /^tt:([^:]+):/.exec(id)?.[1] ?? /^(?:plan:)?(?:tt-)?exam-(.+)-[AB]$/.exec(id)?.[1];
 
 export function calendarLook(courses: Pick<Course, "id" | "fullname" | "courseHash">[], classes: Pick<ClassSlot, "id">[] = []) {
   const byId = new Map(courses.map((c) => [c.id, toneOf(c.courseHash || c.fullname)]));

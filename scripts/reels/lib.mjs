@@ -27,7 +27,7 @@ export async function demoPage(browser, { demo = true, lang = "he" } = {}) {
   const ctx = await browser.newContext({ viewport: VIEW, deviceScaleFactor: DSF, locale: "he-IL", isMobile: true, hasTouch: false });
   const page = await ctx.newPage();
   await page.addInitScript(([lang, css, cur]) => {
-    localStorage.setItem("havruta.lang", lang); localStorage.setItem("havruta.tour.done", "1"); localStorage.setItem("havruta.feedback.hidden", "1");
+    localStorage.setItem("havruta.lang", lang); sessionStorage.setItem("havruta.tour.seen", "1"); localStorage.setItem("havruta.feedback.hidden", "1");
     addEventListener("DOMContentLoaded", () => {
       const s = document.createElement("style"); s.textContent = css; document.head.appendChild(s);
       const c = document.createElement("div"); c.id = "reel-cursor"; c.innerHTML = cur; c.style.left = "330px"; c.style.top = "380px"; document.body.appendChild(c);

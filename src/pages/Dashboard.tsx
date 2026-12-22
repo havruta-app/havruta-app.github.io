@@ -12,6 +12,8 @@ import { go } from "../components/hooks";
 import { RoleBadge } from "../components/RoleBadge";
 import { useOverrides } from "../components/Reminders";
 import { CourseAvatar, courseLook, greetingKey } from "../components/look";
+import { ColorButton, colorTarget } from "../components/CourseColor";
+import { getProfile } from "../profile";
 import { toast } from "../components/fx";
 import { AuthExpiredError } from "../moodle/client";
 import { startReconnect, syncErrorText } from "../components/syncErrors";
@@ -40,7 +42,7 @@ export function Dashboard({ mode = "home", onSearch }: { mode?: "home" | "course
   const lens = useLens(), { tracks, multi, view, setView, sees } = lens;
   const newGradeCourses = useLiveQuery(async () => new Set((await db.grades.filter((g) => !!g.isNew && g.itemtype !== "course" && g.itemtype !== "category").toArray()).map((g) => g.courseId)), []) ?? new Set<string>();
   const week = useLiveQuery(async () => teachingWeek(await db.classes.toArray()), []);
-  const name = useLiveQuery(() => getKV<string>("settings.displayName", ""), []);
+  const name = useLiveQuery(async () => (await getProfile()).nick || getKV<string>("settings.displayName", ""), []);
   const collapsed = useLiveQuery(() => getKV<string[]>("dash.collapsed", []), []) ?? [];
   const recoveryNudge = useLiveQuery(async () => !isDemo() && !(await getKV<boolean>("recovery.nudgeDismissed", false)) && !(await (await import("../crypto/vault")).vault.hasRecovery()), []);
   const toggleCollapsed = (id: string) => setKV("dash.collapsed", collapsed.includes(id) ? collapsed.filter((x) => x !== id) : [...collapsed, id]);
@@ -174,6 +176,7 @@ export function Dashboard({ mode = "home", onSearch }: { mode?: "home" | "course
               </div>
             </div>
           </a>
+          <ColorButton target={colorTarget(c)} className="absolute bottom-2 end-12 max-sm:hidden bg-white/95 shadow-sm ring-1 ring-slate-200 transition focus:opacity-100 sm:opacity-0 sm:group-hover/card:opacity-100" />
           <button type="button" onClick={() => hideCourse(c)} title={t("cprefs.hide")} aria-label={`${t("cprefs.hide")}: ${courseName(c)}`}
             className="absolute bottom-2.5 end-2.5 flex h-8 w-8 items-center justify-center rounded-lg bg-white/95 text-sm text-slate-400 shadow-sm ring-1 ring-slate-200 transition hover:text-slate-700 focus:opacity-100 sm:opacity-0 sm:group-hover/card:opacity-100"><AppIcon n="eyeOff" /></button>
           </div>

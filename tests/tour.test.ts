@@ -1,14 +1,19 @@
 import { describe, expect, it } from "vitest";
 import he from "../src/i18n/he.json";
 import en from "../src/i18n/en.json";
-import { TOUR_STEPS, placeCard } from "../src/tour/steps";
+import { TOUR_STEPS, placeCard, stepsFor } from "../src/tour/steps";
 
 describe("guided tour", () => {
   it("every stop has a title and body in both languages", () => {
-    for (const d of [he, en] as Record<string, any>[]) for (const s of TOUR_STEPS) {
+    for (const d of [he, en] as Record<string, any>[]) for (const s of [...TOUR_STEPS, ...stepsFor(true, false), ...stepsFor(false, false)]) {
       expect(d.tour[s.id]?.title, s.id).toBeTruthy();
       expect(d.tour[s.id]?.body, s.id).toBeTruthy();
     }
+  });
+  it("a new Havruta gets a short tour that ends with connecting courses", () => {
+    expect(stepsFor(false, false).map((s) => s.id)).toEqual(["welcome", "calendar", "groups", "tools", "assistant", "doneNew"]);
+    expect(stepsFor(true, false).at(-1)!.id).toBe("doneReal");
+    expect(stepsFor(true, true)).toEqual(TOUR_STEPS);
   });
   it("places the card below a small target, above one near the bottom, beside a tall one", () => {
     expect(placeCard({ top: 100, bottom: 150, left: 500, width: 200 }, 1280, 860, 350, 220).side).toBe("below");

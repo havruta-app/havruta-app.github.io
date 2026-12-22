@@ -27,6 +27,7 @@ import { UsageCard } from "../components/UsageCard";
 import { RecoveryKeyCard } from "../components/RecoveryKey";
 import { AnimatedLogo } from "../components/fx";
 import { PairPhoneCard } from "../components/Pairing";
+import { ProfileCard } from "../components/ProfileCard";
 import { LookSettings } from "../components/LookSettings";
 import { DEFAULT_RELAYS, relays } from "../social/nostr";
 import { Alert, Button, Card, Field, Input, Select, Textarea, errMsg, PageTitle } from "../components/ui";
@@ -107,7 +108,7 @@ export function SettingsPage() {
       <SettingsGroup id="profile" open={isOpen("profile")} onToggle={() => toggle("profile")}>
         <Card className="space-y-3" >
           <div id="set-profile" className="scroll-mt-28 space-y-3">
-            <KVInput k="settings.displayName" label={t("settings.displayName")} />
+            <ProfileCard />
             <Field label={t("settings.language")}>
               <Select value={i18n.language} onChange={(e) => void setLanguage(e.target.value)}>
                 {LANGUAGES.map((l) => <option key={l.code} value={l.code}>{l.label}</option>)}

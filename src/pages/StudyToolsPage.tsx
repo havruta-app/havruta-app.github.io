@@ -12,7 +12,8 @@ import { useLens } from "../grades/degreeStore";
 import { DegreeSwitch } from "../components/Degrees";
 import { arrange, matchesCourse, type ToolsGroup } from "../courses/arrange";
 import { semLabel } from "../util/semester";
-import { CourseAvatar } from "../components/look";
+import { ColorButton, colorTarget } from "../components/CourseColor";
+import { CourseAvatar, courseLook } from "../components/look";
 import { Card, Input, PageTitle, Select } from "../components/ui";
 import { Suspense, lazy, useState } from "react";
 import { AppIcon, IconBadge } from "../components/ui/AppIcons";
@@ -58,7 +59,8 @@ export function StudyToolsPage({ kind }: { kind: "cards" | "notes" }) {
   const sections = arrange(rows, group, (r) => ({ semester: r.c.semester ?? "", institution: isLocalCourse(r.c) ? "" : r.c.accountId, degree: lens.homes.get(r.c.id) ?? "" }), lens.tracks.map((d) => d.id));
   const title = (key: string) => (group === "semester" ? semName(key) : group === "institution" ? placeName(key) : lens.tracks.find((d) => d.id === key)?.name ?? "");
   const tile = ({ c, total, due }: (typeof rows)[number]) => (
-    <a key={c.id} href={href(c.id, kind === "cards" ? "study" : "notes")} className="card lift flex items-center gap-3 rounded-2xl bg-white p-4 shadow-sm">
+    <div key={c.id} data-tool-course className="relative" style={courseLook(c).vars}>
+    <a href={href(c.id, kind === "cards" ? "study" : "notes")} className="card lift flex h-full items-center gap-3 rounded-2xl bg-white p-4 pe-14 shadow-sm" style={{ borderInlineStart: "4px solid var(--course-accent)", backgroundImage: "linear-gradient(var(--course-bg), transparent)" }}>
       <CourseAvatar course={c} size={40} />
       <span className="min-w-0 flex-1">
         <span className="block break-words font-semibold text-slate-800">{courseName(c, prefs)}</span>
@@ -66,8 +68,9 @@ export function StudyToolsPage({ kind }: { kind: "cards" | "notes" }) {
         <span className="block truncate text-xs text-slate-500">{[group !== "semester" && c.semester && semName(c.semester), group !== "institution" && places.length > 1 && placeName(c.accountId)].filter(Boolean).join(" · ")}</span>
       </span>
       {kind === "cards" && due > 0 && <span className="shrink-0 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 ring-1 ring-amber-200">{t("tools.due", { count: due })}</span>}
-      <AppIcon n="next" className="text-slate-400" />
     </a>
+    <ColorButton target={colorTarget(c)} className="absolute end-2.5 top-1/2 -translate-y-1/2" />
+    </div>
   );
   const grid = (list: typeof rows) => <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">{list.map(tile)}</div>;
 
@@ -93,7 +96,7 @@ export function StudyToolsPage({ kind }: { kind: "cards" | "notes" }) {
           <ul className="divide-y divide-slate-100">
             {recent.map((n) => (
               <li key={n.id}><a href={href(n.courseId, "notes", `&note=${encodeURIComponent(n.id)}`)} className="flex min-h-11 items-center gap-3 rounded-lg px-1 py-2 hover:bg-slate-50">
-                <span aria-hidden><AppIcon n="clipboard" /></span>
+                <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ ...(inScope.get(n.courseId) && courseLook(inScope.get(n.courseId)!).vars), background: "var(--course-accent)" }} />
                 <span className="min-w-0 flex-1"><span className="block break-words text-sm font-medium text-slate-800">{n.title || t("tools.untitled")}</span>
                   <span className="block text-xs text-slate-500">{courseName(inScope.get(n.courseId), prefs)}</span></span>
                 <span className="shrink-0 text-xs text-slate-400">{fmt.format(n.updatedAt)}</span>

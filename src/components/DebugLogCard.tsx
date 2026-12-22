@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { buildDebugReport } from "../diag/debugLog";
+import { buildDebugReport } from "../diag/debugReport";
 import { Button, Card } from "./ui";
 import { AppIcon } from "./ui/AppIcons";
 

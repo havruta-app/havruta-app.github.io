@@ -1,3 +1,4 @@
+import { ProfileAvatar } from "./ProfileAvatar";
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Group } from "../db/db";
@@ -175,7 +176,7 @@ function Participants({ room, peers }: { room: StudyRoom; peers: PeerView[] }) {
         </li>
         {peers.map((p) => (
           <li key={p.id} className={`flex items-center gap-1 rounded-full py-1 ps-3 pe-1 ${room.mutedPeers.has(p.id) ? "bg-slate-200 text-slate-500" : "bg-slate-100"}`} title={t(`room.status.${p.status}`)}>
-            <span className={`h-2 w-2 rounded-full ${dot(p.status)}`} /> {p.name}{p.stream?.getAudioTracks().length ? <span role="img" aria-label={t("room.micOn")}><AppIcon n="volume" /></span> : ""}
+            <span className={`h-2 w-2 rounded-full ${dot(p.status)}`} /> {p.card && <ProfileAvatar card={p.card} name={p.name} size={24} />}{p.name}{p.stream?.getAudioTracks().length ? <span role="img" aria-label={t("room.micOn")}><AppIcon n="volume" /></span> : ""}
             {p.status === "connected" && p.path && <span className="rounded bg-white px-1 text-[10px] text-slate-500" title={t(`room.path.${p.path}Hint`)}>{t(`room.path.${p.path}`)}</span>}
             {p.stream?.getAudioTracks().length ? (
               <button className="ms-1 rounded-full px-1.5 py-0.5 text-xs hover:bg-white" onClick={() => room.togglePeerMute(p.id)} aria-pressed={room.mutedPeers.has(p.id)}
@@ -186,6 +187,7 @@ function Participants({ room, peers }: { room: StudyRoom; peers: PeerView[] }) {
           </li>
         ))}
       </ul>
+      {peers.some((p) => p.card?.status) && <ul data-room-status className="mt-2 space-y-0.5 text-xs text-slate-600">{peers.filter((p) => p.card?.status).map((p) => <li key={p.id} className="break-words"><b>{p.name}:</b> <bdi>{p.card!.status}</bdi></li>)}</ul>}
       {peers.length === 0 && <p className="mt-2 text-xs text-slate-500">{t("room.waiting")}</p>}
       {peers.some((p) => p.status === "failed") && <p className="mt-2 text-xs text-red-700">{t("room.failedHint")}</p>}
     </div>

@@ -30,7 +30,7 @@ async function site() {
 const version = (p: Page) => p.evaluate(() => document.querySelector('meta[name="test-version"]')?.getAttribute("content")).catch(() => null);
 const banner = (p: Page) => p.getByText("גרסה חדשה של חברותא מוכנה");
 async function open(p: Page, url: string) {
-  await p.addInitScript(() => { localStorage.setItem("havruta.lang", "he"); localStorage.setItem("havruta.tour.done", "1"); });
+  await p.addInitScript(() => { localStorage.setItem("havruta.lang", "he"); sessionStorage.setItem("havruta.tour.seen", "1"); });
   await p.goto(`${url}?demo=student`);
   await p.waitForSelector("#main h1");
   await p.evaluate(async () => { await navigator.serviceWorker.ready; });

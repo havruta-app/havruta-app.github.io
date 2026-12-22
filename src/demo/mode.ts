@@ -79,6 +79,7 @@ export async function exitDemo(next = "#/"): Promise<void> {
   sessionStorage.removeItem(FLAG);
   sessionStorage.removeItem(PRESET);
   sessionStorage.removeItem(PIN);
+  sessionStorage.removeItem("havruta.tour.seen");
   await dropDemoDb();
   location.hash = next;
   location.reload();

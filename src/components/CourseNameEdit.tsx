@@ -14,6 +14,7 @@ import { toast } from "./fx";
 import { degreeOf } from "../grades/degrees";
 import { useDegrees, useLens } from "../grades/degreeStore";
 import { assignDegree } from "../grades/degreeEdit";
+import { ColorButton, ColorSwatches, colorTarget } from "./CourseColor";
 import { DegreesButton } from "./Degrees";
 import { Button, Card, Select } from "./ui";
 import { AppIcon } from "./ui/AppIcons";
@@ -46,7 +47,7 @@ export function CourseNameDialog({ course, onClose }: { course: Course; onClose:
   const save = async () => { await setAlias(course.id, name); toast(t("cprefs.saved")); onClose(); };
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 p-3 sm:items-center" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div ref={ref} role="dialog" aria-modal="true" aria-labelledby="cprefs-title" className="w-full max-w-md animate-pop rounded-2xl bg-white p-5 shadow-xl">
+      <div ref={ref} role="dialog" aria-modal="true" aria-labelledby="cprefs-title" className="max-h-[92dvh] w-full max-w-md animate-pop overflow-y-auto rounded-2xl bg-white p-5 shadow-xl">
         <h2 id="cprefs-title" className="text-lg font-bold text-slate-900">{t("cprefs.title")}</h2>
         <form className="mt-4 space-y-3" onSubmit={(e) => { e.preventDefault(); void save(); }}>
           <label className="block text-sm font-medium text-slate-700">{t("cprefs.alias")}
@@ -58,6 +59,7 @@ export function CourseNameDialog({ course, onClose }: { course: Course; onClose:
             <div className="mt-0.5 break-words text-slate-800"><bdi>{course.fullname}</bdi></div>
             {name.trim() && <button type="button" className="mt-2 font-medium text-brand-700 hover:underline" onClick={() => setName("")}><AppIcon n="undo" /> {t("cprefs.reset")}</button>}
           </div>
+          <div className="text-sm font-medium text-slate-700">{t("color.title")}<ColorSwatches target={colorTarget(course)} /></div>
           {multi && <label className="block text-sm font-medium text-slate-700">{t("degrees.courseDegree")}
             <Select className="mt-1" value={homes.get(course.id) ?? degreeOf(course, tracks)} onChange={(e) => void assignDegree([course.id], e.target.value)}>{tracks.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</Select></label>}
           <Button type="button" variant="subtle" className="w-full" onClick={() => setScan(true)}><AppIcon n="file" /> {t("scan.open")}</Button>
@@ -110,6 +112,7 @@ export function CoursePrefsCard({ courses }: { courses: Course[] }) {
               <div className={`break-words text-sm ${isHidden(c.id, prefs) ? "text-slate-400" : "text-slate-800"}`}>{courseName(c, prefs)}{isHidden(c.id, prefs) && <span className="ms-2 text-xs">· {t("cprefs.hiddenTag")}</span>}</div>
               {prefs[c.id]?.alias && <div className="break-words text-xs text-slate-400"><bdi>{c.fullname}</bdi></div>}
             </div>
+            <ColorButton target={colorTarget(c)} />
             <button className="shrink-0 rounded-lg px-2 py-1 text-xs font-medium text-brand-700 hover:bg-brand-50" onClick={() => setEditing(c)}><AppIcon n="pencil" /> {t("cprefs.edit")}</button>
           </li>
         ))}

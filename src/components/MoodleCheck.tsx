@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "../db/db";
 import { diagnose, reportText, type CheckResult } from "../moodle/diagnose";
-import { rememberCheck } from "../diag/debugLog";
+import { rememberCheck } from "../diag/debugReport";
 import { Alert, Button, Card, Select, errMsg } from "./ui";
 import { AppIcon } from "./ui/AppIcons";
 

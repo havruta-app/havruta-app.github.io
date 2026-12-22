@@ -1,7 +1,7 @@
 import { Suspense, lazy, useEffect, useRef, useState, useMemo } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { useCoursePrefs } from "./courses/prefs";
-import { db } from "./db/db";
+import { COLORS_KEY, useCoursePrefs } from "./courses/prefs";
+import { db, getKV } from "./db/db";
 import { useTranslation } from "react-i18next";
 import { BottomNav, FocusPill, LangSelect, Sidebar, type NavItem } from "./components/AppNav";
 import { setFocusWords } from "./planner/focusRun";
@@ -59,13 +59,15 @@ const CommandPalette = lazy(() => import("./components/CommandPalette"));
 const Tour = lazy(() => import("./tour/Tour"));
 const RoomDock = lazy(() => import("./components/RoomDock"));
 import { useActiveRoom } from "./social/activeRoom";
-import { tourDone } from "./tour/state";
+import { tourIsDue } from "./tour/state";
 const PairReceive = lazy(() => import("./components/Pairing").then((m) => ({ default: m.PairReceive })));
 import { Alert, PageTitle } from "./components/ui";
 import { capturePairLink, pendingPair } from "./moodle/pairLink";
 import { pendingPayload } from "./share/pending";
 import { AppIcon, loadIcons } from "./components/ui/AppIcons";
-import { setCourseTones } from "./components/ui/palette";
+import { setCourseTones, type CourseColors } from "./components/ui/palette";
+
+const NO_COLORS: CourseColors = {};
 
 // A #pair= link from another device's QR code: keep it for this tab and clean the address bar.
 capturePairLink();
@@ -77,7 +79,8 @@ export default function App() {
   const queued = useLiveQuery(() => db.outbox.count(), []) ?? 0;
   // Every screen gives a course the same color.
   const all = useLiveQuery(() => (unlocked ? db.courses.toArray() : []), [unlocked]);
-  useMemo(() => setCourseTones(all ?? []), [all]);
+  const colors = useLiveQuery(() => getKV<CourseColors>(COLORS_KEY, NO_COLORS), []) ?? NO_COLORS;
+  useMemo(() => setCourseTones(all ?? [], colors), [all, colors]);
   useEffect(() => { const id = setTimeout(() => void loadIcons(), 1500); return () => clearTimeout(id); }, []);
   useCoursePrefs(); // keeps course names of your own and hidden courses fresh across the app
   const route = useRoute(true);
@@ -119,19 +122,13 @@ export default function App() {
     return () => clearTimeout(id);
   }, [unlocked]);
 
-  // The guided tour: started from the demo banner, Settings or the help bubble, and once by itself
-  // the first time someone opens the demo.
+  // The guided tour: started from the demo banner, Settings or the help bubble, and by itself (below).
   const [tour, setTour] = useState(false);
   useEffect(() => {
     const h = () => setTour(true);
     window.addEventListener("havruta:tour", h);
     return () => window.removeEventListener("havruta:tour", h);
   }, []);
-  useEffect(() => {
-    if (!unlocked || !isDemo() || tourDone()) return;
-    const id = setTimeout(() => setTour(true), 1200);
-    return () => clearTimeout(id);
-  }, [unlocked]);
 
   // Timetable classes from older versions could run past the semester.
   useEffect(() => { if (unlocked) void import("./schedule/cleanup").then((m) => m.trimTimetable()).catch(() => {}); }, [unlocked]);
@@ -207,6 +204,14 @@ export default function App() {
   }, [unlocked]) ?? {};
   const badge = (id: string) => (badges[id] ? <span className="ms-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold leading-none text-white" aria-label={t("nav.badge", { count: badges[id] })}>{badges[id] > 9 ? "9+" : badges[id]}</span> : null);
   const active = (id: string) => (route[0] ?? "") === id || (id === "courses" && route[0] === "course");
+
+  // On the home screen, by itself: at every entry to the demo and once in a new Havruta. A shared item, invite or pairing goes first.
+  const home = unlocked && !(route[0] ?? "") && !pair && !invite && !importing;
+  useEffect(() => {
+    if (!home || !tourIsDue()) return;
+    const id = setTimeout(() => setTour(true), 700);
+    return () => clearTimeout(id);
+  }, [home]);
 
   let page;
   // The admin key setup needs no vault and no Moodle: it only makes a key pair in this browser.

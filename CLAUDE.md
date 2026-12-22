@@ -50,7 +50,7 @@ Calm: soft colors in light and dark, no harsh saturated tones, no pure black/whi
 - `docs/` architecture, security model, launch checklist, social content.
 
 ## Testing in the browser
-`npx vite --port 5173`, then Playwright (preinstalled; in this container launch with `executablePath: '/opt/pw-browsers/chromium'` if versions differ). Set localStorage `havruta.lang=he` and `havruta.tour.done=1`, click "נסו עכשיו" for demo mode. Playwright MCP is configured in `.mcp.json`; GitHub MCP is off by default (turn on with `/mcp`).
+`npx vite --port 5173`, then Playwright (preinstalled; in this container launch with `executablePath: '/opt/pw-browsers/chromium'` if versions differ). Set localStorage `havruta.lang=he` and sessionStorage `havruta.tour.seen=1`, click "נסו עכשיו" for demo mode. Playwright MCP is configured in `.mcp.json`; GitHub MCP is off by default (turn on with `/mcp`).
 
 ## Dev scripts
 - `npm run verify` — all 5 checks (the Stop hook asks for it after app code changes).
