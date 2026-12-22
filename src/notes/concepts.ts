@@ -1,35 +1,72 @@
 /**
  * Study helpers over the notebook:
  *  - localCards: flashcards written in the note itself, no AI needed
- *    (cloze {{c1::…}}, "term :: definition", "Q: … / A: …" pairs).
+ *    (cloze, "term :: definition", questions and answers, toggles, bold terms).
  *  - conceptGraph + layout: a map of notes, study units and tags with the links between them.
  */
 import { expandCloze, hasCloze, type ImportedCard } from "../study/srs";
 import { wikiLinks } from "./notes";
 
-const clean = (s: string) => s.replace(/^\s*(?:[-*+]|\d+[.)])\s+/, "").trim();
+const clean = (s: string) => s.replace(/^\s*(?:[-*+•]|\d+[.)])\s+/, "").replace(/^\[[ xX]\]\s+/, "").trim();
+const plain = (s: string) => s.replace(/^\*\*([^*]+)\*\*$/, "$1").replace(/\s*[?:]?\s*$/, (x) => (x.includes("?") ? "?" : "")).trim();
+/** A line that is a card of its own, so it does not belong to the answer before it. */
+const ownCard = (l: string) => /\s::\s|^\*\*[^*]{1,120}(?::\*\*|\*\*\s*[-–—:])/.test(clean(l)) || hasCloze(l) || /^\s*>\s?\[!/.test(l);
+const unquote = (l: string) => l.replace(/^\s*>\s?/, "");
 
+/**
+ * Cards already written in a note: cloze sentences, "term :: definition", "Q: … / A: …", toggles (the title asks, the inside
+ * answers) and a bold term with its definition. Formulas and code are never cut in the middle.
+ */
 export function localCards(body: string, title: string, max = 200): ImportedCard[] {
-  const out: ImportedCard[] = [];
-  const lines = body.split(/\r?\n/);
-  let inCode = false;
+  const out: ImportedCard[] = [], seen = new Set<string>();
+  const push = (front: string, back: string) => {
+    front = front.trim(); back = back.trim();
+    const k = `${front}\n${back}`;
+    if (!front || !back || out.length >= max || seen.has(k)) return;
+    seen.add(k); out.push({ front, back: back.slice(0, 4000), source: title });
+  };
+  // Toggles pasted as HTML read like the ones written here.
+  const lines = body.replace(/<details\b[^<>]*>\s*<summary\b[^<>]*>([^<]*)<\/summary>([^<]*)<\/details>/gi, (_, q: string, a: string) => `\n> [!toggle]- ${q.trim()}\n${a.trim().split("\n").map((l) => `> ${l}`).join("\n")}\n`).split(/\r?\n/);
+  let inCode = "";
   for (let i = 0; i < lines.length && out.length < max; i++) {
     const raw = lines[i];
-    if (/^\s*```/.test(raw)) { inCode = !inCode; continue; }
-    if (inCode) continue;
-    const line = clean(raw);
-    if (!line) continue;
-    if (hasCloze(line)) { for (const c of expandCloze(line)) out.push({ ...c, source: title }); continue; }
-    const def = line.match(/^(.{1,120}?)\s+::\s+(.+)$/);
-    if (def) { out.push({ front: def[1].trim(), back: def[2].trim(), source: title }); continue; }
-    const q = line.match(/^(?:Q|ש|שאלה)\s*[:.]\s*(.+)$/i);
-    if (q) {
-      const next = clean(lines[i + 1] ?? "");
-      const a = next.match(/^(?:A|ת|תשובה)\s*[:.]\s*(.+)$/i);
-      if (a) { out.push({ front: q[1].trim(), back: a[1].trim(), source: title }); i++; }
+    const fence = /^\s*(?:>\s?)*(```|~~~|\$\$)(.*)/.exec(raw);
+    if (inCode) { if (inCode === "$$" ? raw.includes("$$") : fence?.[1] === inCode) inCode = ""; continue; }
+    if (fence && !(fence[1] === "$$" && fence[2].includes("$$"))) { inCode = fence[1]; continue; }
+    const toggle = raw.match(/^\s*>\s?\[!(?:toggle|\w+(?=\][-+]))\][-+]?\s*(.+)$/i);
+    if (toggle) {
+      const inside: string[] = [];
+      while (i + 1 < lines.length && /^\s*>/.test(lines[i + 1]) && !/^\s*>\s?\[!/.test(lines[i + 1])) inside.push(unquote(lines[++i]));
+      const text = inside.join("\n").trim();
+      // The questions inside a toggle of toggles are the cards, not the outer title.
+      const nested = localCards(text, title, max).filter(() => /^\s*>\s?\[!toggle/im.test(text));
+      if (nested.length) nested.forEach((c) => push(c.front, c.back)); else push(plain(toggle[1].trim()), text);
+      continue;
     }
+    const line = clean(unquote(raw));
+    if (!line || /^\[!\w+\]/.test(line) || /^\|/.test(line) || /^#{1,6}\s/.test(line)) continue;
+    if (hasCloze(line)) { for (const c of expandCloze(line)) push(c.front, c.back); continue; }
+    const def = line.match(/^(.{1,120}?)\s+::\s+(.+)$/) ?? line.match(/^([^:`]{1,120}?)\s*::\s+(.+)$/);
+    if (def) { push(plain(def[1]), def[2]); continue; }
+    const q = line.match(/^(?:\*\*)?(?:Q|ש|שאלה)\s*[:.]\s*(?:\*\*)?\s*(.+)$/i);
+    if (q) {
+      const same = q[1].match(/^(.+?)\s+(?:\*\*)?(?:A|ת|תשובה)\s*:\s*(?:\*\*)?\s*(.+)$/i);
+      if (same) { push(same[1], same[2]); continue; }
+      let j = i + 1;
+      while (j < lines.length && !lines[j].trim()) j++;
+      const a = clean(unquote(lines[j] ?? "")).match(/^(?:\*\*)?(?:A|ת|תשובה)\s*[:.]\s*(?:\*\*)?\s*(.+)$/i);
+      if (a) {
+        const more = [a[1]];
+        while (j + 1 < lines.length && lines[j + 1].trim() && !/^\s*```/.test(lines[j + 1]) && !/^\s*(?:\*\*)?(?:Q|ש|שאלה)\s*[:.]/i.test(clean(lines[j + 1])) && !/^#{1,6}\s/.test(lines[j + 1]) && !ownCard(lines[j + 1])) more.push(lines[++j]);
+        push(q[1], more.join("\n")); i = j;
+      }
+      continue;
+    }
+    // **Term** - definition, or **Term:** definition. A bold word in the middle of a sentence is not a term.
+    const bold = line.match(/^\*\*([^*]{1,120}?)(:?)\*\*\s*([-–—:]?)\s*(.+)$/);
+    if (bold && (bold[2] || bold[3])) push(plain(bold[1]), bold[4]);
   }
-  return out.slice(0, max);
+  return out;
 }
 
 export type NodeKind = "note" | "unit" | "tag";

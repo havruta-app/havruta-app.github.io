@@ -81,7 +81,8 @@ function CodeBlock({ code, lang }: { code: string; lang: string }) {
 
 // Inline tokens. Math is $x$ with no space just inside the dollars and no digit right after the closing one,
 // so "$5 and $10" stays text.
-const INLINE = /(`[^`]+`)|(\*\*[^*]+\*\*)|(__[^_]+__)|(\*[^*\s][^*]*\*)|(\[[^\]]+\]\([^)\s]+\))|(\$[^\s$](?:[^$\n]*[^\s$])?\$(?!\d))|(\[\[[^\[\]\n]{1,80}\]\])|(\[\d{1,2}\](?!\())/g;
+// A sign after a backslash is just that sign.
+const INLINE = /(`[^`]+`)|(\*\*[^*]+\*\*)|(__[^_]+__)|(\*[^*\s][^*]*\*)|(\[[^\]]+\]\([^)\s]+\))|(\$[^\s$](?:[^$\n]*[^\s$])?\$(?!\d))|(\[\[[^\[\]\n]{1,80}\]\])|(\[\d{1,2}\](?!\())|(\\[*_|$.#>+)-])/g;
 
 /** Notes pass a handler so [[Title]] opens that note. Elsewhere [[…]] stays text. */
 export const WikiContext = createContext<((title: string) => void) | null>(null);
@@ -110,7 +111,8 @@ function inline(text: string, key = ""): ReactNode[] {
   while ((m = re.exec(text))) {
     if (m.index > last) out.push(text.slice(last, m.index));
     const tok = m[0], k = `${key}-${i++}`;
-    if (m[1]) out.push(<code key={k} className="rounded bg-slate-100 px-1 py-0.5 font-mono text-[0.85em]" dir="ltr" style={ISOLATE}>{tok.slice(1, -1)}</code>);
+    if (m[9]) out.push(tok[1]);
+    else if (m[1]) out.push(<code key={k} className="rounded bg-slate-100 px-1 py-0.5 font-mono text-[0.85em]" dir="ltr" style={ISOLATE}>{tok.slice(1, -1)}</code>);
     else if (m[6]) out.push(<MathTex key={k} tex={tok.slice(1, -1)} />);
     else if (m[7]) out.push(<WikiLink key={k} title={tok.slice(2, -2).trim()} />);
     else if (m[8]) out.push(<CiteLink key={k} n={Number(tok.slice(1, -1))} />);
@@ -133,7 +135,27 @@ export const texDelims = (s: string) => (/\\[([]/.test(s) ? s.split(/(```[\s\S]*
 
 const BLOCK_START = /^(```|#{1,4}\s|\s*([-*•]|\d+[.)])\s+|>|\||\s*\$\$)/;
 
-export function Markdown({ text, className = "text-sm" }: { text: string; className?: string }) {
+/** Printing shows what is inside toggles; on screen they start closed. */
+export const OpenToggles = createContext(false);
+
+/** `> [!note] title` and `> [!toggle]- title`, as in Obsidian and GitHub. Other quotes are plain quotes. */
+function Quote({ lines, depth }: { lines: string[]; depth: number }) {
+  const open = useContext(OpenToggles);
+  const m = lines[0].match(/^\s*\[!(\w{1,20})\]([-+]?)[ \t]*(.*)$/);
+  const text = (m ? lines.slice(1) : lines).join("\n");
+  // Quotes inside quotes are drawn a few levels deep; beyond that the text is shown as it is.
+  const inner = !text.trim() ? null : depth < 6 ? <Markdown text={text} className="" depth={depth + 1} /> : <p>{text}</p>;
+  if (!m) return <blockquote className="border-s-4 border-slate-200 ps-3 text-slate-600">{inner}</blockquote>;
+  if (m[2] || m[1].toLowerCase() === "toggle") return (
+    <details open={open || m[2] === "+" || undefined} className="md-toggle rounded-lg bg-slate-50 px-3 py-1.5 ring-1 ring-slate-200">
+      <summary className="cursor-pointer font-medium">{inline(m[3] || "…", "s")}</summary>
+      {inner && <div className="mt-1.5 border-s-2 border-slate-200 ps-3">{inner}</div>}
+    </details>
+  );
+  return <div role="note" className="md-callout space-y-1 rounded-lg bg-sky-50 px-3 py-2">{m[3] && <p className="font-semibold">{inline(m[3], "c")}</p>}{inner}</div>;
+}
+
+export function Markdown({ text, className = "text-sm", depth = 0 }: { text: string; className?: string; /** How many quotes this text is inside of. */ depth?: number }) {
   const lines = texDelims(text.replace(/\r\n/g, "\n")).split("\n");
   const blocks: ReactNode[] = [];
   let i = 0;
@@ -168,16 +190,24 @@ export function Markdown({ text, className = "text-sm" }: { text: string; classN
     }
     if (/^\s*([-*•]|\d+[.)])\s+/.test(line)) {
       const ordered = /^\s*\d+[.)]/.test(line);
-      const items: string[] = [];
-      while (i < lines.length && /^\s*([-*•]|\d+[.)])\s+/.test(lines[i])) items.push(lines[i++].replace(/^\s*([-*•]|\d+[.)])\s+/, ""));
+      const items: string[] = [], deep: number[] = [];
+      while (i < lines.length && /^\s*([-*•]|\d+[.)])\s+/.test(lines[i])) {
+        const m = lines[i++].match(/^(\s*)(?:[-*•]|\d+[.)])\s+(.*)$/)!;
+        deep.push(Math.min(6, Math.floor(m[1].replace(/\t/g, "    ").length / 2))); items.push(m[2]);
+      }
+      // Two or four spaces per level: whatever this list uses is one step.
+      const step = Math.min(...deep.filter(Boolean), 6);
       const L = ordered ? "ol" : "ul";
-      blocks.push(<L key={k} className={`${ordered ? "list-decimal" : "list-disc"} space-y-0.5 ps-5`}>{items.map((x, j) => <li key={j}>{inline(x, `${k}-${j}`)}</li>)}</L>);
+      blocks.push(<L key={k} {...(ordered ? { start: Number(line.match(/\d+/)![0]) } : {})} className={`${ordered ? "list-decimal" : "list-disc"} space-y-0.5 ps-5`}>{items.map((x, j) => {
+        const box = x.match(/^\[([ xX])\]\s+(.*)$/), at = Math.round(deep[j] / step);
+        return <li key={j} className={box ? "list-none" : undefined} style={at ? { marginInlineStart: `${at * 1.25}em` } : undefined}>{box ? <><span role="checkbox" aria-label={box[2].replace(/[*`$\\]/g, "")} aria-disabled aria-checked={box[1] !== " "} className="md-box">{box[1] !== " " && <AppIcon n="check" />}</span><span className={box[1] === " " ? "" : "text-slate-500 line-through"}>{inline(box[2], `${k}-${j}`)}</span></> : inline(x, `${k}-${j}`)}</li>;
+      })}</L>);
       continue;
     }
     if (/^\|.*\|\s*$/.test(line)) {
       const rows: string[][] = [];
       while (i < lines.length && /^\|.*\|\s*$/.test(lines[i])) {
-        if (!/^\|[\s:-]+(\|[\s:-]+)*\|\s*$/.test(lines[i])) rows.push(lines[i].trim().slice(1, -1).split("|").map((c) => c.trim()));
+        if (!/^\|[\s:-]+(\|[\s:-]+)*\|\s*$/.test(lines[i])) rows.push(lines[i].trim().slice(1, -1).split(/(?<!\\)\|/).map((c) => c.trim()));
         i++;
       }
       blocks.push(
@@ -189,8 +219,8 @@ export function Markdown({ text, className = "text-sm" }: { text: string; classN
     }
     if (/^>\s?/.test(line)) {
       const q: string[] = [];
-      while (i < lines.length && /^>\s?/.test(lines[i])) q.push(lines[i++].replace(/^>\s?/, ""));
-      blocks.push(<blockquote key={k} className="border-s-4 border-slate-200 ps-3 text-slate-600">{q.map((x, j) => <Fragment key={j}>{inline(x, `${k}-${j}`)}<br /></Fragment>)}</blockquote>);
+      while (i < lines.length && /^>\s?/.test(lines[i]) && !(q.length && /^>\s?\[!/.test(lines[i]))) q.push(lines[i++].replace(/^>\s?/, ""));
+      blocks.push(<Quote key={k} lines={q} depth={depth} />);
       continue;
     }
     if (/^\s*(---|\*\*\*)\s*$/.test(line)) { blocks.push(<hr key={k} className="border-slate-200" />); i++; continue; }
@@ -199,5 +229,5 @@ export function Markdown({ text, className = "text-sm" }: { text: string; classN
     while (i < lines.length && lines[i].trim() && !BLOCK_START.test(lines[i])) para.push(lines[i++]);
     blocks.push(<p key={k}>{para.map((x, j) => <Fragment key={j}>{j > 0 && <br />}{inline(x, `${k}-${j}`)}</Fragment>)}</p>);
   }
-  return <div className={`space-y-2 break-words leading-relaxed ${className}`} dir="auto">{blocks}</div>;
+  return <div className={`space-y-2 break-words leading-relaxed ${className}`} dir={depth ? undefined : "auto"}>{blocks}</div>;
 }

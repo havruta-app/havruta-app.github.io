@@ -9,6 +9,7 @@ import { backlinks, cheatSheet, findByTitle, lineDiff, wikiQuery, type Note } fr
 import { joinBlocks, registerEditor } from "../notes/append";
 import { normalize } from "../search/fuzzy";
 import { toast } from "../components/fx";
+import { go } from "../components/hooks";
 import { Syllabus } from "../components/Syllabus";
 import { SheetPaper, usePrintSheet } from "../components/SheetPaper";
 import { ShareButton } from "../share/ShareButton";
@@ -21,6 +22,7 @@ const NoteCards = lazy(() => import("../components/NoteCards").then((m) => ({ de
 const ConceptMap = lazy(() => import("../components/ConceptMap").then((m) => ({ default: m.ConceptMap })));
 const MyNotes = lazy(() => import("../components/MyNotes").then((m) => ({ default: m.MyNotes })));
 
+const NotionImport = lazy(() => import("../components/NotionImportModal"));
 const StudyStudio = lazy(() => import("../components/StudyStudio"));
 
 const uid = () => crypto.randomUUID();
@@ -44,6 +46,7 @@ export function NotesTab({ courseId, courseName, open: openId, compact }: { cour
     return () => removeEventListener("hashchange", h);
   }, []);
   const [studio, setStudio] = useState(false);
+  const [notion, setNotion] = useState(false);
   useEffect(() => { void recoverNotes().catch(() => 0); }, []);
   const current = notes.find((n) => n.id === sel) ?? null;
 
@@ -89,6 +92,9 @@ export function NotesTab({ courseId, courseName, open: openId, compact }: { cour
 
   return (
     <WikiContext.Provider value={(title) => void openTitle(title)}>
+      {notion && <Suspense fallback={null}><NotionImport courseId={courseId} onClose={() => setNotion(false)}
+        onNotes={(id, c) => { setNotion(false); if (c === courseId) setSel(id); else go(`course/${encodeURIComponent(c)}?tab=notes`); }}
+        onSheet={(c) => { setNotion(false); if (c === courseId) setSheet(true); else go(`course/${encodeURIComponent(c)}?tab=notes&sheet=1`); }} /></Suspense>}
       {studio && <Suspense fallback={null}><StudyStudio courseId={courseId} courseName={courseName} onClose={() => setStudio(false)} /></Suspense>}
       {switcher}
       <div className={`grid gap-4 ${compact ? "" : "lg:grid-cols-[15rem_1fr]"}`}>
@@ -98,6 +104,7 @@ export function NotesTab({ courseId, courseName, open: openId, compact }: { cour
             <Button variant="subtle" onClick={() => setSheet(true)} title={t("notes.sheet")}><AppIcon n="printer" /></Button>
             {!compact && <Button variant="subtle" onClick={() => setStudio(true)} title={t("studio.withPdf")} aria-label={t("studio.withPdf")}><AppIcon n="book" /></Button>}
           </div>
+          <button type="button" onClick={() => setNotion(true)} className="min-h-9 w-full rounded-lg px-2 text-start text-sm text-brand-700 hover:bg-brand-50"><AppIcon n="download" /> {t("notion.button")}</button>
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("notes.search")} aria-label={t("notes.search")} />
           {!notes.length ? <p className="rounded-xl border border-dashed border-slate-300 p-4 text-center text-xs text-slate-500">{t("notes.empty")}</p> : (
             <ul className="max-h-[60dvh] space-y-1 overflow-y-auto" style={compact ? { maxHeight: "7.5rem" } : undefined}>
@@ -126,7 +133,7 @@ function Editor({ note, all, onOpen, compact }: { note: Note; all: Note[]; onOpe
   const [mode, setMode] = useState<"split" | "edit" | "preview">(() => (!compact && matchMedia("(min-width: 1024px)").matches ? "split" : "edit"));
   const [cursor, setCursor] = useState(0);
   const [history, setHistory] = useState(false);
-  const [cards, setCards] = useState(false);
+  const [cards, setCards] = useState<{ title: string; body: string }[] | null>(null);
   const ta = useRef<HTMLTextAreaElement>(null);
   const saved = useRef(note.body), savedTitle = useRef(note.title);
 
@@ -257,13 +264,13 @@ function Editor({ note, all, onOpen, compact }: { note: Note; all: Note[]; onOpe
 
       <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
         <span role="status">{dirty ? <><AppIcon n="hourglass" /> {t("notes.saving")}</> : <><AppIcon n="check" /> {t("notes.savedAt", { at: ago(note.updatedAt, i18n.language) })}</>}</span>
-        <button type="button" onClick={() => setCards(true)} className="text-brand-700 hover:underline"><AppIcon n="layers" /> {t("noteCards.open")}</button>
+        <button type="button" onClick={() => setCards([{ title, body }])} className="text-brand-700 hover:underline"><AppIcon n="layers" /> {t("noteCards.open")}</button>
         <button type="button" onClick={() => setHistory((h) => !h)} className="text-brand-700 hover:underline" aria-expanded={history}><AppIcon n="history" /> {t("notes.history", { count: note.versions.length })}</button>
         <SendToNotes title={title} markdown={body} className="ms-auto text-xs" />
         <button type="button" onClick={remove} className="text-red-700 hover:underline"><AppIcon n="trash" /> {t("notes.delete")}</button>
       </div>
       {history && <History note={note} current={body} onRestore={(b) => setBody(b)} />}
-      {cards && <Suspense fallback={null}><NoteCards courseId={note.courseId} title={title} body={body} onClose={() => setCards(false)} /></Suspense>}
+      {cards && <Suspense fallback={null}><NoteCards courseId={note.courseId} notes={cards} onClose={() => setCards(null)} /></Suspense>}
 
       <div className="rounded-xl bg-slate-50 p-3 text-sm">
         <h3 className="text-xs font-semibold text-slate-600"><AppIcon n="reply" /> {t("notes.backlinks")}</h3>

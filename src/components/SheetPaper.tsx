@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Markdown } from "./Markdown";
+import { Markdown, OpenToggles } from "./Markdown";
 import "./sheet.css";
 
 export interface PaperGroup { unit: string; notes: { id?: string; title: string; body: string }[] }
@@ -37,7 +37,7 @@ export function SheetPaper({ title, groups, cols, pt, margin, dir, titles, fit }
             {g.notes.map((n, ni) => (
               <div key={n.id ?? ni} style={{ breakInside: "avoid-column", marginBottom: "1.5mm" }}>
                 {titles && n.title && <div style={{ fontWeight: 700 }}>{n.title}</div>}
-                <Markdown text={n.body.replace(/\[\[([^[\]\n]{1,80})\]\]/g, "$1")} className="sheet-md" />
+                <OpenToggles value><Markdown text={n.body.replace(/\[\[([^[\]\n]{1,80})\]\]/g, "$1")} className="sheet-md" /></OpenToggles>
               </div>
             ))}
           </div>
