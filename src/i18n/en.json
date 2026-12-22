@@ -1952,7 +1952,9 @@
     "reset": "Start over",
     "resetConfirm": "Start the demo over? Anything you changed in the demo is deleted (nothing real is touched).",
     "staffMode": "Teaching staff mode",
-    "more": "More demo options"
+    "more": "More demo options",
+    "opening": "Opening the demo…",
+    "openFailed": "The demo didn't open in this browser."
   },
   "share": {
     "whatsappCourse": "Share on WhatsApp",

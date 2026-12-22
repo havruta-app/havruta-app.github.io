@@ -13,6 +13,7 @@ import { LockScreen } from "./pages/LockScreen";
 import { Welcome } from "./pages/Welcome";
 
 // Pages load on demand, so the first screen downloads less.
+const DemoOpening = lazy(() => import("./demo/DemoOpening"));
 const Dashboard = lazy(() => import("./pages/Dashboard").then((m) => ({ default: m.Dashboard })));
 const Connect = lazy(() => import("./pages/Connect").then((m) => ({ default: m.Connect })));
 const CoursePage = lazy(() => import("./pages/CoursePage").then((m) => ({ default: m.CoursePage })));
@@ -212,6 +213,7 @@ export default function App() {
   if (route[0] === "admin" && !ownerEnabled()) page = <AdminSetup />;
   else if (route[0] === "s") page = <GuestView route={route} />;
   else if (route[0] === "about") page = <Welcome started onStart={() => go("")} />;
+  else if (!unlocked && isDemo()) page = <DemoOpening />;
   else if (!unlocked) page = <>{pair && <div className="mx-auto mb-4 max-w-md"><Alert tone="info"><AppIcon n="phone" /> {t("pair.unlockFirst")}</Alert></div>}<LockScreen /></>;
   else if (pair) page = <PairReceive blob={pair.blob} onDone={() => setPair(null)} />;
   else if (invite) page = <JoinGroup group={invite} onDone={() => { setInvite(null); go("groups"); }} />;

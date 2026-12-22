@@ -1,4 +1,4 @@
-import { demoTable, enterDemo, expect, go, test } from "./fixtures";
+import { demoTable, enterDemo, expect, go, prepare, test } from "./fixtures";
 
 test("the demo never asks for a password, also after a demo tab was just closed", async ({ page, errors }) => {
   void errors;
@@ -11,6 +11,20 @@ test("the demo never asks for a password, also after a demo tab was just closed"
   await expect(page.locator('main a[href^="#/course/"]').first()).toBeVisible({ timeout: 15_000 });
   await expect(page.locator('input[type="password"]')).toHaveCount(0);
   expect((await demoTable(page, "courses")).length).toBeGreaterThan(3);
+});
+
+test("whatever keeps the demo locked, it opens by itself and shows no password", async ({ page }) => {
+  // The browser fails to open the demo on the first try.
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem("havruta.demo") !== "1") return;
+    const real = crypto.subtle.importKey.bind(crypto.subtle); let n = 0;
+    crypto.subtle.importKey = ((...a: Parameters<typeof real>) => (a[0] === "raw" && n++ < 1 ? Promise.reject(new Error("first try")) : real(...a))) as typeof real;
+  });
+  await prepare(page);
+  await page.goto("./");
+  await page.getByRole("button", { name: /הדגמה/ }).first().click();
+  await expect(page.locator('main a[href^="#/course/"]').first()).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator('input[type="password"]')).toHaveCount(0);
 });
 
 test("a new group lists this semester's courses first, the rest on request", async ({ page, errors }) => {
