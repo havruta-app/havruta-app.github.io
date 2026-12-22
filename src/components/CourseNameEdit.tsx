@@ -6,13 +6,18 @@ import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import type { Course } from "../db/db";
-import { courseName, isHidden, removedCourses, setAlias, setHidden, setRemoved, useCoursePrefs } from "../courses/prefs";
+import { courseName, isHidden, setAlias, setHidden, useCoursePrefs } from "../courses/prefs";
 import { db } from "../db/db";
 import { go } from "./hooks";
 import { isLocalCourse } from "../courses/local";
 import { useFocusTrap } from "./useFocusTrap";
 import { toast } from "./fx";
-import { Button, Card } from "./ui";
+import { useLiveQuery } from "dexie-react-hooks";
+import { degreeOf } from "../grades/degrees";
+import { useDegrees } from "../grades/degreeStore";
+import { assignDegree } from "../grades/degreeEdit";
+import { DegreesButton } from "./Degrees";
+import { Button, Card, Select } from "./ui";
 import { AppIcon } from "./ui/AppIcons";
 
 const SyllabusScan = lazy(() => import("./SyllabusScan"));
@@ -38,6 +43,7 @@ export function CourseNameDialog({ course, onClose }: { course: Course; onClose:
   useEffect(() => { ref.current?.querySelector("input")?.focus(); }, []);
   const hidden = isHidden(course.id, prefs);
   const [scan, setScan] = useState(false);
+  const { tracks, multi } = useDegrees(), live = useLiveQuery(() => db.courses.get(course.id), [course.id]);
   if (scan) return <Suspense fallback={null}><SyllabusScan courseId={course.id} onClose={onClose} /></Suspense>;
   const save = async () => { await setAlias(course.id, name); toast(t("cprefs.saved")); onClose(); };
   return createPortal(
@@ -54,6 +60,8 @@ export function CourseNameDialog({ course, onClose }: { course: Course; onClose:
             <div className="mt-0.5 break-words text-slate-800"><bdi>{course.fullname}</bdi></div>
             {name.trim() && <button type="button" className="mt-2 font-medium text-brand-700 hover:underline" onClick={() => setName("")}><AppIcon n="undo" /> {t("cprefs.reset")}</button>}
           </div>
+          {multi && course.role !== "staff" && <label className="block text-sm font-medium text-slate-700">{t("degrees.courseDegree")}
+            <Select className="mt-1" value={degreeOf(live ?? course, tracks)} onChange={(e) => void assignDegree([course.id], e.target.value)}>{tracks.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</Select></label>}
           <Button type="button" variant="subtle" className="w-full" onClick={() => setScan(true)}><AppIcon n="file" /> {t("scan.open")}</Button>
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
             <button type="button" className="rounded-lg px-2 py-1.5 text-sm text-slate-600 hover:bg-slate-100"
@@ -79,34 +87,12 @@ export function CourseNameDialog({ course, onClose }: { course: Course; onClose:
     </div>, document.body);
 }
 
-/** "Hidden courses (N)": collapsed list with one-click unhide. Renders nothing when none are hidden. */
-export function HiddenCourses({ courses }: { courses: Course[] }) {
-  const { t } = useTranslation();
-  const prefs = useCoursePrefs();
-  const list = courses.filter((c) => isHidden(c.id, prefs));
-  if (!list.length) return null;
-  return (
-    <details className="group rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
-      <summary className="cursor-pointer list-none text-sm font-medium text-slate-600">
-        <span aria-hidden className="me-1 inline-block transition group-open:rotate-90 rtl:group-open:-rotate-90"><AppIcon n="next" /></span><AppIcon n="eyeOff" /> {t("cprefs.hiddenCount", { count: list.length })}
-      </summary>
-      <ul className="mt-2 divide-y divide-slate-100">
-        {list.map((c) => (
-          <li key={c.id} className="flex items-center gap-2 py-2">
-            <a href={`#/course/${encodeURIComponent(c.id)}`} className="min-w-0 flex-1 break-words text-sm text-slate-700 hover:text-brand-700">{courseName(c, prefs)}</a>
-            <button className="shrink-0 rounded-lg px-2 py-1 text-xs font-medium text-brand-700 hover:bg-brand-50" onClick={() => setHidden(c.id, false)}><AppIcon n="eye" /> {t("cprefs.unhide")}</button>
-          </li>
-        ))}
-      </ul>
-    </details>
-  );
-}
-
 /** Settings: every course with its name of your own and visibility. */
 export function CoursePrefsCard({ courses }: { courses: Course[] }) {
   const { t } = useTranslation();
   const prefs = useCoursePrefs();
   const [editing, setEditing] = useState<Course | null>(null);
+  const { multi } = useDegrees();
   const [open, setOpen] = useState(() => localStorage.getItem("havruta.cprefs.open") !== "0");
   if (!courses.length) return null;
   return (
@@ -118,6 +104,7 @@ export function CoursePrefsCard({ courses }: { courses: Course[] }) {
         <span aria-hidden className={`ms-auto text-slate-500 transition-transform ${open ? "rotate-180" : ""}`}><AppIcon n="chevron" /></span>
       </button>
       {open && <><p className="text-sm text-slate-600">{t("cprefs.settingsHint")}</p>
+      <p className="text-xs text-slate-500">{!multi && <>{t("degrees.settingsHint")} </>}<DegreesButton multi={multi} /></p>
       <ul className="divide-y divide-slate-100">
         {courses.map((c) => (
           <li key={c.id} className="flex items-center gap-2 py-2">
@@ -131,33 +118,5 @@ export function CoursePrefsCard({ courses }: { courses: Course[] }) {
       </ul></>}
       {editing && <CourseNameDialog course={editing} onClose={() => setEditing(null)} />}
     </Card>
-  );
-}
-
-/** Courses the student deleted: one click brings a course back at the next sync. */
-export function RemovedCourses() {
-  const { t } = useTranslation();
-  const prefs = useCoursePrefs();
-  const list = removedCourses(prefs);
-  if (!list.length) return null;
-  return (
-    <details className="group rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
-      <summary className="cursor-pointer list-none text-sm font-medium text-slate-600">
-        <span aria-hidden className="me-1 inline-block transition group-open:rotate-90 rtl:group-open:-rotate-90"><AppIcon n="next" /></span><AppIcon n="trash" /> {t("cprefs.removedCount", { count: list.length })}
-      </summary>
-      <ul className="mt-2 divide-y divide-slate-100">
-        {list.map((c) => (
-          <li key={c.id} className="flex items-center gap-2 py-2">
-            <span className="min-w-0 flex-1 break-words text-sm text-slate-500"><bdi>{c.name}</bdi></span>
-            <button className="shrink-0 rounded-lg px-2 py-1 text-xs font-medium text-brand-700 hover:bg-brand-50" onClick={async () => {
-              await setRemoved(c.id, undefined);
-              toast(t("cprefs.restored"));
-              const acc = await db.accounts.get(c.id.slice(0, c.id.lastIndexOf(":")));
-              if (acc) { const { syncAccount } = await import("../moodle/sync"); void syncAccount(acc).catch(() => {}); }
-            }}><AppIcon n="reply" /> {t("cprefs.restore")}</button>
-          </li>
-        ))}
-      </ul>
-    </details>
   );
 }

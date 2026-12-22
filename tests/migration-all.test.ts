@@ -23,7 +23,7 @@ describe("upgrade from the first schema to today's", () => {
 
     const db = new HavrutaDB(name);
     await db.open();
-    expect(db.verno).toBe(10);
+    expect(db.verno).toBe(11);
     expect(await db.courses.count()).toBe(3);
     expect((await db.courses.get("acc:2"))?.fullname).toBe("קורס 2");
     expect(await db.assignments.where("duedate").above(0).count()).toBe(1);

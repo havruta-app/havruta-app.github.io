@@ -2,11 +2,13 @@
  * The degree and prerequisites tree: an SVG drawn from prereqGraph.ts, right to left in Hebrew.
  * Tap a course for its details; for a course taken now, "what if I postpone it" marks what it blocks.
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Card, Select } from "../components/ui";
 import { blockedBy, buildGraph, type GNode, type NodeStatus } from "./prereqGraph";
 import type { PlanCourse } from "./model";
+import { ALL, type DegreeTrack } from "../grades/degrees";
+import { DegreeSwitch, DegreesButton } from "../components/Degrees";
 import { AppIcon } from "../components/ui/AppIcons";
 
 const W = 156, H = 46, GX = 56, GY = 14, PAD = 16;
@@ -21,13 +23,22 @@ const LOOK: Record<NodeStatus | "blocked", { fill: string; line: string; text: s
 };
 const short = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 
-export default function DegreeTree({ basket, catalog, has, extra, onExtra }: {
+export interface TreeDegrees { tracks: DegreeTrack[]; view: string; onView: (v: string) => void; /** Undefined: not on the Moodle list and not planned, so its degree isn't known; it shows wherever it is needed. */ of: (code: string) => string | undefined }
+
+export default function DegreeTree({ basket, catalog, has, extra, onExtra, degrees }: {
   basket: PlanCourse[]; catalog: PlanCourse[]; has: (code: string) => boolean;
   extra: { from: string; to: string }[]; onExtra: (e: { from: string; to: string }[]) => void;
+  /** Only with more than one degree. */
+  degrees?: TreeDegrees;
 }) {
   const { t, i18n } = useTranslation();
   const rtl = i18n.dir() === "rtl";
-  const graph = useMemo(() => buildGraph({ basket, catalog, has, extra }), [basket, catalog, has, extra]);
+  const other = useCallback((code: string) => { if (!degrees || degrees.view === ALL) return undefined; const d = degrees.of(code); return d === degrees.view ? undefined : d; }, [degrees]);
+  const graph = useMemo(() => buildGraph({ basket, catalog, has, extra, other }), [basket, catalog, has, extra, other]);
+  const degreeName = (id?: string) => degrees?.tracks.find((d) => d.id === id)?.name ?? "";
+  const tagAll = !!degrees && degrees.view === ALL;
+  const from2 = (code: string) => graph.elsewhere.filter((x) => x.to === code);
+  const elsewhereText = (code: string) => from2(code).map((x) => `${t(x.done ? "degrees.prereqIn" : "degrees.prereqNow", { name: degreeName(x.degree) })}: ${x.name}`);
   const [sel, setSel] = useState<string | null>(null);
   const [postponed, setPostponed] = useState<string | null>(null);
   const [from, setFrom] = useState(""), [to, setTo] = useState("");
@@ -63,7 +74,8 @@ export default function DegreeTree({ basket, catalog, has, extra, onExtra }: {
   const needs = graph.edges.filter((e) => e.to === sel);
   const options = [...graph.nodes].sort((a, b) => a.name.localeCompare(b.name));
 
-  if (!graph.nodes.length) return <Card><p className="text-sm text-slate-500">{t("tree.empty")}</p></Card>;
+  const bar = <div className="mb-2 flex flex-wrap items-center gap-2">{degrees && <DegreeSwitch tracks={degrees.tracks} view={degrees.view} onView={(v) => { setSel(null); setPostponed(null); degrees.onView(v); }} />}<DegreesButton multi={!!degrees} /></div>;
+  if (!graph.nodes.length) return <Card>{bar}<p className="text-sm text-slate-500">{t("tree.empty")}</p></Card>;
   return (
     <Card>
       <div className="mb-2 flex flex-wrap items-center gap-2">
@@ -72,6 +84,7 @@ export default function DegreeTree({ basket, catalog, has, extra, onExtra }: {
         <Button variant="subtle" aria-label={t("tree.zoomOut")} onClick={() => zoomTo(zoom / 1.3)}><AppIcon n="minus" /></Button>
         <Button variant="subtle" onClick={fit}>{t("tree.fit")}</Button>
       </div>
+      {bar}
       <ul className="mb-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-600">
         {(["done", "current", "open", "locked"] as const).map((s) => <li key={s}><AppIcon n={LOOK[s].mark} /> {t(`tree.status.${s}`)}</li>)}
         <li>━ {t("tree.and")}</li><li>┅ {t("tree.or")}</li>
@@ -101,13 +114,14 @@ export default function DegreeTree({ basket, catalog, has, extra, onExtra }: {
             const p = pos.get(n.code)!, hit = blockedSet.has(n.code), l = LOOK[hit ? "blocked" : n.status];
             const pick = () => { if (!drag.current?.moved) setSel(sel === n.code ? null : n.code); };
             return (
-              <g key={n.code} role="button" tabIndex={0} data-node={n.code} aria-pressed={sel === n.code} aria-label={`${n.name}: ${t(`tree.status.${hit ? "locked" : n.status}`)}`}
+              <g key={n.code} role="button" tabIndex={0} data-node={n.code} aria-pressed={sel === n.code} aria-label={[`${n.name}: ${t(`tree.status.${hit ? "locked" : n.status}`)}`, ...elsewhereText(n.code)].join(". ")}
                 transform={`translate(${p.x} ${p.y})`} className="cursor-pointer"
                 onClick={pick} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSel(sel === n.code ? null : n.code); } }}>
                 <rect width={W} height={H} rx={10} style={{ fill: l.fill, stroke: l.line }} strokeWidth={sel === n.code ? 2.6 : 1.3} />
                 <text x={W / 2} y={20} textAnchor="middle" fontSize={12} fontWeight={600} style={{ fill: l.text }}>{short(n.name, 21)}</text>
-                <text x={W / 2} y={36} textAnchor="middle" fontSize={10} style={{ fill: v("slate-500") }} direction="ltr">{n.name === n.code ? "" : n.code}</text>
+                <text x={W / 2} y={36} textAnchor="middle" fontSize={10} style={{ fill: v("slate-500") }} direction={tagAll ? undefined : "ltr"}>{[n.name === n.code ? "" : n.code, tagAll && short(degreeName(degrees.of(n.code)), 13)].filter(Boolean).join(" · ")}</text>
                 <g transform={`translate(${rtl ? W - 22 : 6} 26) scale(.75)`} style={{ color: l.line }}><AppIcon n={l.mark} /></g>
+                {from2(n.code).length > 0 && <g data-elsewhere transform={`translate(${rtl ? 4 : W - 22} 3)`} style={{ color: v(from2(n.code).every((x) => x.done) ? "emerald-600" : "sky-600") }}><title>{elsewhereText(n.code).join("\n")}</title><g transform="scale(.75)"><AppIcon n="cap" /></g></g>}
               </g>
             );
           })}
@@ -118,6 +132,7 @@ export default function DegreeTree({ basket, catalog, has, extra, onExtra }: {
         <div className="mt-3 rounded-xl bg-slate-50 p-3 text-sm" aria-live="polite">
           <p className="font-semibold text-slate-800"><span dir="auto">{picked.name}</span> · {t(`tree.status.${picked.status}`)}</p>
           {needs.length > 0 && <p className="mt-1 text-slate-600">{t("tree.needs")}: {needs.map((e) => `${nameOf(e.from)}${e.kind === "or" ? ` (${t("tree.oneOf")})` : ""}`).join(" · ")}</p>}
+          {elsewhereText(picked.code).map((x) => <p key={x} data-prereq-elsewhere className="mt-1 font-medium text-emerald-800"><AppIcon n="cap" /> {x}</p>)}
           {picked.status === "current" && (
             <label className="mt-2 flex items-center gap-2">
               <input type="checkbox" checked={postponed === picked.code} onChange={(e) => setPostponed(e.target.checked ? picked.code : null)} />

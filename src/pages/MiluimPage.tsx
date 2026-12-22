@@ -5,6 +5,8 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { db, getKV, setKV, type Course } from "../db/db";
 import { courseName, useCoursePrefs } from "../courses/prefs";
 import { courseFinal, standing, transcript, type CourseMeta } from "../grades/calc";
+import { degreeOf, inDegree } from "../grades/degrees";
+import { useDegrees } from "../grades/degreeStore";
 import { dueBetween, OVERRIDES_KEY, type DueItem } from "../reminders";
 import { staffOf } from "../courses/staff";
 import { Alert, Button, Card, Input, Select, Textarea, PageTitle } from "../components/ui";
@@ -166,15 +168,18 @@ function BinaryPass({ d, courses, onToggle }: { d: Dossier; courses: Course[]; o
   const { t } = useTranslation();
   const prefs = useCoursePrefs();
   const rules = useAllQuotaRules();
+  const { tracks } = useDegrees();
   const grades = useLiveQuery(() => db.grades.toArray(), []) ?? [];
   const meta = useLiveQuery(() => getKV<Record<string, CourseMeta>>("grades.meta", {}), []) ?? {};
-  const manual = useLiveQuery(() => getKV<{ credits: number; grade: number | null }[]>("grades.manual", []), []) ?? [];
+  const manual = useLiveQuery(() => getKV<{ credits: number; grade: number | null; degreeId?: string }[]>("grades.manual", []), []) ?? [];
   const rows = courses.map((c) => ({ c, credits: meta[c.id]?.credits ?? 0, final: courseFinal(meta[c.id] ?? {}, standing(grades.filter((g) => g.courseId === c.id), rules[c.id]).shown) })).filter((r) => r.final.inAverage && r.credits > 0);
   if (!rows.length) return null;
-  const extra = manual.map((m) => ({ final: courseFinal({ manual: m.grade }, null), credits: m.credits }));
-  const now = transcript([...rows, ...extra]).average;
+  // One average per degree: a course from another degree never moves this one's.
   const chosen = rows.filter((r) => d.binary.includes(r.c.id));
-  const after = transcript([...rows.map((r) => (chosen.includes(r) ? { ...r, final: courseFinal({ outcome: "pass" }, null) } : r)), ...extra]).average;
+  const sums = (tracks.length ? tracks : [undefined]).map((d) => {
+    const mine = d ? rows.filter((r) => degreeOf(r.c, tracks) === d.id) : rows, extra = (d ? inDegree(manual, tracks, d.id) : manual).map((m) => ({ final: courseFinal({ manual: m.grade }, null), credits: m.credits }));
+    return { name: d?.name, courses: mine.length, picked: mine.some((r) => chosen.includes(r)), now: transcript([...mine, ...extra]).average, after: transcript([...mine.map((r) => (chosen.includes(r) ? { ...r, final: courseFinal({ outcome: "pass" }, null) } : r)), ...extra]).average };
+  }).filter((x) => x.courses);
   const f = (n: number | null) => (n === null ? "–" : n.toFixed(2));
   return (
     <Card className="space-y-3">
@@ -187,7 +192,7 @@ function BinaryPass({ d, courses, onToggle }: { d: Dossier; courses: Course[]; o
           </label></li>
         ))}
       </ul>
-      <p className="rounded-xl bg-slate-50 p-3 text-sm" role="status" data-binary>{t("miluim.gpa")} <b className="tabular-nums">{f(now)}</b>{chosen.length > 0 && <> ← <b className={`tabular-nums ${(after ?? 0) >= (now ?? 0) ? "text-emerald-700" : "text-red-700"}`}>{f(after)}</b></>}</p>
+      <div className="space-y-1 rounded-xl bg-slate-50 p-3 text-sm" role="status" data-binary>{sums.map((x) => <p key={x.name ?? "one"}>{t("miluim.gpa")}{x.name && ` · ${x.name}`} <b className="tabular-nums">{f(x.now)}</b>{x.picked && <> ← <b className={`tabular-nums ${(x.after ?? 0) >= (x.now ?? 0) ? "text-emerald-700" : "text-red-700"}`}>{f(x.after)}</b></>}</p>)}</div>
       {chosen.length > 0 && <Button variant="subtle" onClick={async () => {
         const all = await getKV<Record<string, CourseMeta>>("grades.meta", {});
         for (const r of chosen) all[r.c.id] = { ...all[r.c.id], outcome: "pass" };

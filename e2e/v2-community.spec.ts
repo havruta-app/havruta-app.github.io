@@ -50,7 +50,7 @@ test("reviews: averages, tips, write one, edit it and delete it", async ({ page,
   await form.locator("textarea").fill("<b>להתחיל מוקדם</b>");
   await send.click();
   await expect(page.getByText("7 חוות דעת", { exact: true })).toBeVisible();
-  await expect(page.getByText("<b>להתחיל מוקדם</b>")).toBeVisible();
+  await expect(page.getByRole("paragraph").filter({ hasText: "<b>להתחיל מוקדם</b>" })).toBeVisible();
   await expect(page.getByRole("button", { name: /עריכת חוות הדעת/ })).toBeVisible();
   expect((await demoTable(page, "outbox")).length).toBe(0);
   await expectNoOverflow(page, "reviews");

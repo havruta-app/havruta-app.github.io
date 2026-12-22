@@ -155,7 +155,7 @@ export interface CourseMeta {
   category?: Category;
 }
 
-export const CATEGORIES = ["required", "faculty", "free", "enrichment", "science"] as const;
+export const CATEGORIES = ["required", "faculty", "free", "seminar", "thesis", "enrichment", "science"] as const;
 export type Category = (typeof CATEGORIES)[number];
 
 const TERM_ORDER: Record<Term, number> = { a: 0, b: 1, c: 2, special: 3 };

@@ -25,6 +25,8 @@ import Changes from "./Changes";
 import { AppIcon, IconBadge } from "./ui/AppIcons";
 import { ld, toneVars, type Tone } from "./ui/palette";
 import { averageChange, averageOf, gradeRows, type ManualCourse } from "../grades/overview";
+import { inDegree } from "../grades/degrees";
+import { useDegrees } from "../grades/degreeStore";
 import type { CourseMeta } from "../grades/calc";
 import { useAllQuotaRules } from "./useQuota";
 import { dayKey } from "../planner/focus";
@@ -462,16 +464,21 @@ function GradesWidget() {
       getKV<Record<string, CourseMeta>>("grades.meta", NO_META), getKV<ManualCourse[]>("grades.manual", NO_MANUAL), db.assignments.where("duedate").between(1, Date.now() / 1000).toArray()]);
     return { courses, grades, meta, manual, assignments };
   }, []);
+  // More than one degree: the one studied now. The tag switches to the next one, for this visit.
+  const { tracks, active } = useDegrees();
+  const [peek, setPeek] = useState("");
+  const track = tracks.find((d) => d.id === peek) ?? active, next = track && tracks[(tracks.indexOf(track) + 1) % tracks.length];
   const v = useMemo(() => {
     if (!raw) return null;
-    const rows = gradeRows(raw.courses, raw.grades, raw.meta, rules), byId = new Map(raw.courses.map((c) => [c.id, c]));
+    const only = track ? inDegree(raw.courses, tracks, track.id) : raw.courses, manual = track ? inDegree(raw.manual, tracks, track.id) : raw.manual;
+    const rows = gradeRows(only, raw.grades, raw.meta, rules), byId = new Map(only.map((c) => [c.id, c]));
     const known = raw.assignments.filter((a) => a.submissionStatus && byId.has(a.courseId));
     return {
-      avg: averageOf(rows, raw.manual), change: averageChange(rows, raw.manual), byId,
+      avg: averageOf(rows, manual), change: averageChange(rows, manual), byId,
       rate: known.length ? Math.round((known.filter((a) => isDone(a.submissionStatus)).length / known.length) * 100) : null,
-      latest: raw.grades.filter((g) => g.itemtype !== "course" && g.itemtype !== "category" && g.raw != null && !isHidden(g.courseId, prefs)).sort((a, b) => (b.graded ?? 0) - (a.graded ?? 0)).slice(0, 3),
+      latest: raw.grades.filter((g) => (!track || byId.has(g.courseId)) && g.itemtype !== "course" && g.itemtype !== "category" && g.raw != null && !isHidden(g.courseId, prefs)).sort((a, b) => (b.graded ?? 0) - (a.graded ?? 0)).slice(0, 3),
     };
-  }, [raw, rules, prefs]);
+  }, [raw, rules, prefs, track, tracks]);
   const pill = (p: number) => p >= 85 ? "pill-ok" : p >= 60 ? "pill-info" : p >= 55 ? "pill-warn" : "pill-urgent";
   const change = v?.change != null && Math.abs(v.change) >= 0.05 ? v.change : null;
   const changePill = (cls: string) => change != null && <span className={`rounded-full px-3 py-1 text-xs font-medium ${change > 0 ? "pill-ok" : "pill-quiet"} ${blur} ${cls}`}><bdi dir="ltr">{change > 0 ? "+" : "−"}{Math.abs(change).toFixed(1)}</bdi> {t("brief.vsLast")}</span>;
@@ -486,7 +493,8 @@ function GradesWidget() {
         <>
           <div className="grid grid-cols-1 flex-1 gap-4 sm:grid-cols-[repeat(auto-fit,minmax(13rem,1fr))]">
             <div className={`${ROW} flex flex-col justify-center gap-3 px-3 py-4 text-center`}>
-              <div><Ring value={v.avg.average} blur={blur} /><div className="mt-1 text-xs text-slate-500">{t("grades.weightedAvg")}</div>{changePill("mx-auto mt-2 w-fit sm:hidden")}</div>
+              <div><Ring value={v.avg.average} blur={blur} /><div className="mt-1 text-xs text-slate-500">{t("grades.weightedAvg")}</div>
+                {track && next && <button type="button" data-dash-degree onClick={() => setPeek(next.id)} title={t("degrees.next", { name: next.name })} aria-label={`${track.name}. ${t("degrees.next", { name: next.name })}`} className="mx-auto mt-1 inline-flex min-h-7 max-w-full items-center gap-1 rounded-full bg-violet-50 px-2.5 text-xs font-medium text-violet-800"><AppIcon n="cap" /> <span className="truncate">{track.name}</span> <AppIcon n="next" /></button>}{changePill("mx-auto mt-2 w-fit sm:hidden")}</div>
               <div className="flex">
                 {stat(v.avg.earnedCredits || "–", t("brief.credits"))}
                 {v.rate != null && stat(`${v.rate}%`, t("brief.onTime"))}

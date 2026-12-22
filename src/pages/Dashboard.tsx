@@ -1,5 +1,5 @@
 import { courseName, isHidden, setHidden, useCoursePrefs } from "../courses/prefs";
-import { HiddenCourses } from "../components/CourseNameEdit";
+import { HiddenCourses } from "../components/HiddenCourses";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { isDemo } from "../demo/mode";
 import { useTranslation } from "react-i18next";
@@ -21,6 +21,9 @@ import { isLocalCourse } from "../courses/local";
 import { AddLocalCourse, ImportFileButton } from "../components/PersonalCourses";
 import { track } from "../usageLazy";
 import { AppIcon, IconBadge } from "../components/ui/AppIcons";
+import { inDegree } from "../grades/degrees";
+import { useDegrees } from "../grades/degreeStore";
+import { DegreeSwitch, DegreeTag, DegreesButton } from "../components/Degrees";
 import { isMac } from "../components/AppNav";
 import { currentSemester, semLabel, teachingWeek } from "../util/semester";
 
@@ -33,6 +36,7 @@ export function Dashboard({ mode = "home", onSearch }: { mode?: "home" | "course
   const accounts = useLiveQuery(() => db.accounts.toArray(), []);
   const courses = useLiveQuery(() => db.courses.toArray(), []);
   const prefs = useCoursePrefs();
+  const { tracks, multi, view, setView } = useDegrees();
   const newGradeCourses = useLiveQuery(async () => new Set((await db.grades.filter((g) => !!g.isNew && g.itemtype !== "course" && g.itemtype !== "category").toArray()).map((g) => g.courseId)), []) ?? new Set<string>();
   const week = useLiveQuery(async () => teachingWeek(await db.classes.toArray()), []);
   const name = useLiveQuery(() => getKV<string>("settings.displayName", ""), []);
@@ -155,6 +159,7 @@ export function Dashboard({ mode = "home", onSearch }: { mode?: "home" | "course
                 </div>
                 {newGradeCourses.has(c.id) && <div className="mt-1 inline-flex animate-pop items-center gap-1 rounded-full bg-amber-400 px-2 py-0.5 text-[11px] font-bold text-[#3d2c05]"><AppIcon n="chart" /> {t("grades.newOnCard")}</div>}
                 {!isLocalCourse(c) && <div className="mt-0.5 text-xs" style={{ color: "var(--course-text)" }}><bdi>{c.shortname}</bdi></div>}
+                {c.role !== "staff" && multi && <div className="mt-1"><DegreeTag of={c} tracks={tracks} /></div>}
                 {next ? (
                   <div className={`mt-2 inline-flex max-w-full items-center gap-1 rounded-full px-2 py-0.5 text-xs ${next.due - nowSec < 86400 ? "pill-urgent" : next.due - nowSec < 3 * 86400 ? "pill-warn" : "pill-quiet"}`}>
                     <AppIcon n="alarm" /> <span className="truncate">{next.name}</span><span className="shrink-0 whitespace-nowrap">· {timeLeftText(next.due - nowSec, lang)}</span>
@@ -238,10 +243,11 @@ export function Dashboard({ mode = "home", onSearch }: { mode?: "home" | "course
       {!coursesMode ? <Suspense fallback={<div className="h-96 animate-pulse rounded-2xl bg-slate-100" />}><Briefing courses={shown.filter((c) => c.role !== "staff").concat(shown.filter((c) => c.role === "staff"))} /></Suspense> : (
       <div className="space-y-6">
         <div className="space-y-6">
+          {multi && <div className="flex flex-wrap items-center gap-2"><DegreeSwitch tracks={tracks} view={view} onView={(v) => void setView(v)} /><DegreesButton multi /></div>}
           {accounts.map((a) => {
             const list = shown.filter((c) => c.accountId === a.id);
             const teaching = list.filter((c) => c.role === "staff");
-            const learning = list.filter((c) => c.role !== "staff");
+            const learning = inDegree(list.filter((c) => c.role !== "staff"), tracks, view);
             return (
               <section key={a.id} className="space-y-3">
                 <div className="flex items-center gap-2">
@@ -249,7 +255,7 @@ export function Dashboard({ mode = "home", onSearch }: { mode?: "home" | "course
                     <span aria-hidden className={`inline-block text-slate-400 transition ${collapsed.includes(a.id) ? "ltr:-rotate-90 rtl:rotate-90" : ""}`}><AppIcon n="chevron" /></span>
                     <span aria-hidden><AppIcon n="building" /></span>
                     <span className="truncate">{accountLabel(a, lang)} · {a.fullname}</span>
-                    <span className="rounded-full bg-slate-100 px-2 text-xs font-normal text-slate-500">{t("dash.courseCount", { count: list.length })}</span>
+                    <span className="hidden shrink-0 whitespace-nowrap sm:inline rounded-full bg-slate-100 px-2 text-xs font-normal text-slate-500">{t("dash.courseCount", { count: list.length })}</span>
                   </button>
                   {a.status !== "expired" && <button type="button" disabled={busy} onClick={() => void syncAll(false, a)} title={syncedAt(a.id)} aria-label={t("dash.syncOne", { site: accountLabel(a, lang) })}
                     className="flex min-h-9 shrink-0 items-center gap-1 rounded-lg px-2 text-xs font-medium text-brand-700 hover:bg-brand-50 disabled:opacity-60">
@@ -270,7 +276,7 @@ export function Dashboard({ mode = "home", onSearch }: { mode?: "home" | "course
           })}
           <section className="space-y-3">
             <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-600"><span aria-hidden><AppIcon n="notebook" /></span>{t("local.title")}<span className="rounded-full bg-slate-100 px-2 text-xs font-normal text-slate-500">{t("dash.courseCount", { count: local.length })}</span></h2>
-            {local.length > 0 && grid(local)}
+            {local.length > 0 && grid(inDegree(local, tracks, view))}
             <div className="flex flex-wrap items-center gap-2"><AddLocalCourse /><ImportFileButton /></div>
             <HiddenCourses courses={courses ?? []} />
             {accounts.length === 0 && (

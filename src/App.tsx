@@ -43,7 +43,8 @@ import { AnimatedLogo } from "./components/fx";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { UpdateBanner } from "./components/UpdateBanner";
 const InstallBanner = lazy(() => import("./components/InstallBanner").then((m) => ({ default: m.InstallBanner })));
-import { DemoBanner } from "./components/DemoBanner";
+// Only the sample data shows it.
+const DemoBanner = lazy(() => import("./components/DemoBanner").then((m) => ({ default: m.DemoBanner })));
 import { modulesOff } from "./modules";
 import { isDemo } from "./demo/mode";
 const AnnouncementBanner = lazy(() => import("./components/ModerationUI").then((m) => ({ default: m.AnnouncementBanner })));
@@ -277,7 +278,7 @@ export default function App() {
             </div>
           </div>
         </header>
-        <DemoBanner />
+        {isDemo() && <Suspense fallback={<div className="h-[50px]" />}><DemoBanner /></Suspense>}
         {palette && <Suspense fallback={null}><CommandPalette onClose={closePalette} /></Suspense>}
         {importing && unlocked && <Suspense fallback={null}><ImportDialog onDone={() => setImporting(false)} /></Suspense>}
         {unlocked && <Suspense fallback={null}><Shortcuts /></Suspense>}

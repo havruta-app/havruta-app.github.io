@@ -6,16 +6,25 @@ import { CATEGORIES, histogram, trendBySemester, whatIf, type Category, type Cou
 import { toCsv, downloadText } from "../lib/csv";
 import { Button, Input } from "./ui";
 import { AppIcon } from "./ui/AppIcons";
+import type { DegreeTrack } from "../grades/degrees";
+import { editDegree } from "../grades/degreeEdit";
 
-export interface InsightRow { id: string; name: string; semester?: string; credits: number; final: CourseFinal; rule?: "last" | "best"; category?: Category; outcome?: string }
+export interface InsightRow { id: string; name: string; semester?: string; credits: number; final: CourseFinal; rule?: "last" | "best"; category?: Category; outcome?: string; degree?: string }
 
 const fmt = (n: number | null | undefined, d = 2) => (n === null || n === undefined ? "–" : n.toFixed(d).replace(/\.?0+$/, ""));
-const CAT_COLOR: Record<Category, string> = { required: "#4338ca", faculty: "#0891b2", free: "#16a34a", enrichment: "#d97706", science: "#be185d" };
+const CAT_COLOR: Record<Category, string> = { required: "#4338ca", faculty: "#0891b2", free: "#16a34a", seminar: "#7c3aed", thesis: "#0f766e", enrichment: "#d97706", science: "#be185d" };
 
 /** Charts, degree progress, what-if and export. All computed here, nothing leaves the device. */
-export function GradeInsights({ rows, blur, onCategory }: { rows: InsightRow[]; blur: string; onCategory: (id: string, c: Category | undefined) => void }) {
+export function GradeInsights({ rows, blur, onCategory, track, overview }: {
+  rows: InsightRow[]; blur: string; onCategory: (id: string, c: Category | undefined) => void;
+  /** The degree these rows belong to, when there is more than one. */
+  track?: DegreeTrack;
+  /** All degrees together: only the export, since charts and what-if would mix the averages. */
+  overview?: boolean;
+}) {
   const { t } = useTranslation();
-  const target = useLiveQuery(() => getKV<number>("grades.degreeTarget", 0), []) ?? 0;
+  const single = useLiveQuery(() => getKV<number>("grades.degreeTarget", 0), []) ?? 0;
+  const courseTarget = track ? track.targetCredits ?? 0 : single, target = courseTarget + (track?.thesisCredits ?? 0);
   const [tries, setTries] = useState<Record<string, number | null>>({});
   const trend = trendBySemester(rows);
   const hist = histogram(rows.filter((r) => r.final.inAverage && r.final.grade !== null).map((r) => r.final.grade!));
@@ -25,22 +34,25 @@ export function GradeInsights({ rows, blur, onCategory }: { rows: InsightRow[]; 
   for (const r of rows) if (r.final.earnsCredits && r.credits > 0) byCat.set(r.category ?? "none", (byCat.get(r.category ?? "none") ?? 0) + r.credits);
   const earned = [...byCat.values()].reduce((a, b) => a + b, 0);
 
+  const byDegree = rows.some((r) => r.degree);
   function exportCsv() {
-    const head = [t("grades.courseName"), t("analytics.semester"), t("grades.credits"), t("grades.grade"), t("grades.outcomeLabel"), t("analytics.category"), t("analytics.inAverage")];
-    const body = rows.map((r) => [r.name, r.semester ?? "", r.credits || null, r.final.grade, t(`grades.outcome.${r.outcome ?? "numeric"}`), r.category ? t(`analytics.cat.${r.category}`) : "", r.final.inAverage ? "✓" : ""]);
-    const tail = [[], [t("grades.weightedAvg"), "", w.now.averageCredits, w.now.average !== null ? Number(w.now.average.toFixed(2)) : null], [t("grades.earnedCredits"), "", w.now.earnedCredits]];
-    downloadText(`havruta-grades-${new Date().toISOString().slice(0, 10)}.csv`, toCsv([head, ...body, ...tail]));
+    const head = [t("grades.courseName"), t("analytics.semester"), t("grades.credits"), t("grades.grade"), t("grades.outcomeLabel"), t("analytics.category"), t("analytics.inAverage"), ...(byDegree ? [t("degrees.column")] : [])];
+    const body = rows.map((r) => [r.name, r.semester ?? "", r.credits || null, r.final.grade, t(`grades.outcome.${r.outcome ?? "numeric"}`), r.category ? t(`analytics.cat.${r.category}`) : "", r.final.inAverage ? "✓" : "", ...(byDegree ? [r.degree ?? ""] : [])]);
+    const total = (list: InsightRow[], name = "") => { const x = whatIf(list).now, of = name ? ` · ${name}` : ""; return [[], [t("grades.weightedAvg") + of, "", x.averageCredits, x.average !== null ? Number(x.average.toFixed(2)) : null], [t("grades.earnedCredits") + of, "", x.earnedCredits]]; };
+    const tail = overview ? [...new Set(rows.map((r) => r.degree))].flatMap((d) => total(rows.filter((r) => r.degree === d), d)) : total(rows, track?.name);
+    downloadText(`havruta-grades-${track ? `${track.name.replace(/[^\p{L}\p{N}]+/gu, "-")}-` : ""}${new Date().toISOString().slice(0, 10)}.csv`, toCsv([head, ...body, ...tail]));
   }
 
   if (!rows.length) return null;
   return (
     <section className="space-y-4" aria-label={t("analytics.title")}>
       <div className="no-print flex flex-wrap items-center gap-2">
-        <h2 className="flex-1 text-lg font-bold"><AppIcon n="trend" /> {t("analytics.title")}</h2>
+        <h2 className="flex-1 text-lg font-bold"><AppIcon n="trend" /> {t("analytics.title")}{track && <span className="text-sm font-medium text-slate-500"> · {track.name}</span>}</h2>
         <Button variant="subtle" onClick={exportCsv}><AppIcon n="download" /> {t("analytics.csv")}</Button>
         <Button variant="subtle" onClick={() => window.print()}><AppIcon n="printer" /> {t("analytics.print")}</Button>
       </div>
 
+      {overview ? <p className="rounded-xl bg-slate-50 p-3 text-sm text-slate-600">{t("degrees.pickForCharts")}</p> : <>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="rounded-2xl border border-slate-200 bg-white p-3">
           <h3 className="text-sm font-semibold">{t("analytics.trend")}</h3>
@@ -56,13 +68,14 @@ export function GradeInsights({ rows, blur, onCategory }: { rows: InsightRow[]; 
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="flex-1 text-sm font-semibold"><AppIcon n="cap" /> {t("analytics.degree")}</h3>
           <label className="no-print flex items-center gap-1.5 text-xs">{t("analytics.degreeTarget")}
-            <Input type="number" min={0} max={400} defaultValue={target || ""} placeholder="155" className="!w-20 !py-1 text-center" onBlur={(e) => setKV("grades.degreeTarget", Number(e.target.value) || 0)} />
+            <Input type="number" min={0} max={400} key={track?.id} defaultValue={courseTarget || ""} placeholder="155" className="!w-20 !py-1 text-center" onBlur={(e) => { const n = Number(e.target.value) || 0; void (track ? editDegree(track.id, { targetCredits: n || undefined }) : setKV("grades.degreeTarget", n)); }} />
           </label>
         </div>
         <div className="mt-2 flex h-4 overflow-hidden rounded-full bg-slate-100" role="img" aria-label={t("analytics.degreeAria", { earned: fmt(earned, 1), target: target || "–" })}>
           {[...byCat.entries()].map(([c, n]) => <div key={c} style={{ width: `${Math.min(100, (n / Math.max(target, earned, 1)) * 100)}%`, background: c === "none" ? "#94a3b8" : CAT_COLOR[c] }} title={`${c === "none" ? t("analytics.noCategory") : t(`analytics.cat.${c}`)}: ${fmt(n, 1)}`} />)}
         </div>
         <p className="mt-1 text-xs text-slate-600 tabular-nums">{target ? t("analytics.degreeOf", { earned: fmt(earned, 1), target, pct: Math.round((earned / target) * 100) }) : t("analytics.degreeNoTarget", { earned: fmt(earned, 1) })}</p>
+        {!!track?.thesisCredits && <p className="text-xs text-slate-600 tabular-nums">{t("degrees.thesisPart", { earned: fmt(byCat.get("thesis") ?? 0, 1), target: track.thesisCredits })}</p>}
         <ul className="mt-1 flex flex-wrap gap-2 text-[11px]">
           {[...byCat.entries()].map(([c, n]) => <li key={c} className="flex items-center gap-1"><span className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: c === "none" ? "#94a3b8" : CAT_COLOR[c] }} />{c === "none" ? t("analytics.noCategory") : t(`analytics.cat.${c}`)} {fmt(n, 1)}</li>)}
         </ul>
@@ -112,6 +125,7 @@ export function GradeInsights({ rows, blur, onCategory }: { rows: InsightRow[]; 
         </div>
         <p className="mt-1 text-[11px] text-slate-500">{t("analytics.retakeNote")}</p>
       </div>
+      </>}
     </section>
   );
 }

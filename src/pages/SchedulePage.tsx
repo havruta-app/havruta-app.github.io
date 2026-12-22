@@ -23,6 +23,8 @@ import { useIsAdmin } from "../admin/useIsAdmin";
 import type { Hit } from "../schedule/allCatalogs";
 import { AppIcon } from "../components/ui/AppIcons";
 import { courseBlock, planTones, toneVars, type Tone } from "../components/ui/palette";
+import { degreeOf } from "../grades/degrees";
+import { useDegrees } from "../grades/degreeStore";
 const DegreeTree = lazy(() => import("../schedule/DegreeTree"));
 const CatalogTools = lazy(() => import("../schedule/CatalogTools"));
 const AdminCatalog = lazy(() => import("../schedule/AdminCatalog"));
@@ -175,8 +177,12 @@ export function SchedulePage() {
     const now = (enrolled ?? []).map((e) => catalog?.find((c) => e.forms.includes(c.code)) ?? { code: e.forms.find((f) => f.length === 8) ?? e.forms[0] ?? e.name, name: e.name, groups: [] } as PlanCourse);
     return [...new Map([...now, ...basket].map((c) => [c.code, c])).values()];
   }, [enrolled, catalog, basket]);
+  // With more than one degree the tree can show one of them. A planned course that isn't on the Moodle list belongs to the degree studied now.
+  const deg = useDegrees();
+  const codeDegree = useLiveQuery(async () => new Map((await db.courses.filter((c) => c.role !== "staff").toArray()).flatMap((c) => codeForms(courseCodeOf(c as { courseCode?: string; shortname?: string })).map((f) => [f, c.degreeId ?? ""] as const))), []);
+  const treeDegrees = useMemo(() => (deg.multi && deg.active ? { tracks: deg.tracks, view: deg.view, onView: (v: string) => void deg.setView(v), of: (code: string) => (codeDegree?.has(code) ? degreeOf({ degreeId: codeDegree.get(code) }, deg.tracks) : treeBasket.some((c) => c.code === code) ? deg.active!.id : undefined) } : undefined), [deg.multi, deg.tracks, deg.view, codeDegree, treeBasket]);
   const doneList = plan?.done;
-  const passed = useCallback((code: string) => !!doneList?.includes(code) || (!!taken?.has(code) && !(enrolled ?? []).some((e) => e.forms.includes(code))), [doneList, shownCourses, enrolled]);
+  const passed = useCallback((code: string) => !!doneList?.includes(code) || (!!taken?.has(code) && !(enrolled ?? []).some((e) => e.forms.includes(code))), [doneList, taken, enrolled]);
   const admin = useIsAdmin();
   const [adminAll, setAdminAll] = useState(false);
   const imported = useLiveQuery(() => db.classes.filter((c) => c.source === "timetable" && !c.deleted).count(), [], 0);
@@ -330,7 +336,7 @@ export function SchedulePage() {
       </div>
       {loadErr && <Alert tone="error">{loadErr}</Alert>}
       {toolsOpen && <Suspense fallback={null}><CatalogTools onClose={() => setToolsOpen(false)} onImport={(cs) => { void setKV(IMPORTED, cs); setCatalog(cs); update({ source: "manual", sem: "", codes: [], locked: {} }); toast(t("catalog.done", { count: cs.length })); }} /></Suspense>}
-      {treeOpen && <Suspense fallback={<div className="h-40 animate-pulse rounded-2xl bg-slate-100" />}><DegreeTree basket={treeBasket} catalog={catalog ?? NONE} has={passed} extra={plan.extra ?? NONE_E} onExtra={(extra) => update({ extra })} /></Suspense>}
+      {treeOpen && <Suspense fallback={<div className="h-40 animate-pulse rounded-2xl bg-slate-100" />}><DegreeTree basket={treeBasket} catalog={catalog ?? NONE} has={passed} extra={plan.extra ?? NONE_E} onExtra={(extra) => update({ extra })} degrees={treeDegrees} /></Suspense>}
       {sharedOpen && shared && (
         <Alert tone="info">
           <span className="flex flex-wrap items-center gap-2"><AppIcon n="link" /> {t("schedule.sharedIntro", { n: Object.keys(shared.picks).length })}

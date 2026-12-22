@@ -22,7 +22,7 @@ const enc = new TextEncoder();
 export interface PairedAccount { institutionId: string; siteUrl: string; token: string }
 export interface PairExtras {
   /** Preferences: selected KV settings, language, timetable rows. */
-  prefs?: { kv: Record<string, unknown>; lang?: string; classes?: unknown[] };
+  prefs?: { kv: Record<string, unknown>; lang?: string; classes?: unknown[]; degrees?: { list: unknown[]; of: Record<string, string> } };
   /** Study groups (with their shared keys) and the Nostr secret key, so posts stay "mine". */
   groups?: { list: unknown[]; nostrSk?: string };
   /** Vault secrets: AI provider keys and TURN credentials. */
@@ -88,7 +88,7 @@ export { capturePairLink, clearPair, notePairTry, pendingPair, storePairLink } f
 export const PREF_KEYS = [
   "settings.displayName", "settings.llm", "settings.relays", "settings.proxyUrl", "settings.autoSync",
   "settings.googleClientId", "settings.dropboxAppKey", "settings.msalClientId",
-  "reminders.enabled", "reminders.offsets", "dash.collapsed", "dash.upcomingFilter", "grades.meta",
+  "reminders.enabled", "reminders.offsets", "dash.collapsed", "dash.upcomingFilter", "grades.meta", "grades.degreeTarget",
 ] as const;
 const KEY_NAMES = /^(llm:(anthropic|openai|gemini)|turn)$/;
 
@@ -102,6 +102,8 @@ export async function collectExtras(choice: PairChoice): Promise<PairExtras> {
     const kv: Record<string, unknown> = {};
     for (const k of PREF_KEYS) { const v = await getKV<unknown>(k, undefined); if (v !== undefined && v !== null && v !== "") kv[k] = v; }
     out.prefs = { kv, lang: localStorage.getItem("havruta.lang") ?? undefined, classes: (await db.classes.toArray()).filter((c) => !c.deleted) };
+    const degrees = (await db.degrees.toArray()).filter((d) => !d.deleted);
+    if (degrees.length > 1) out.prefs.degrees = { list: degrees, of: Object.fromEntries((await db.courses.toArray()).flatMap((c) => (c.degreeId ? [[c.id, c.degreeId]] : []))) };
   }
   if (choice.groups) out.groups = { list: await db.groups.toArray(), nostrSk: (await vault.get("nostr:sk")) ?? undefined };
   if (choice.keys) {
@@ -136,6 +138,12 @@ export async function applyExtras(b: PairExtras) {
     for (const c of rows) {
       const mine = await db.classes.get(c.id);
       if (!mine || mine.updatedAt < c.updatedAt) await db.classes.put(c as never);
+    }
+    // Degree tracks. The courses themselves arrive with the first Moodle sync, which reads this map.
+    const deg = b.prefs.degrees;
+    if (deg && Array.isArray(deg.list) && deg.of && typeof deg.of === "object") {
+      for (const d of deg.list as Slot[]) if (d && typeof d.id === "string" && typeof d.updatedAt === "number") { const mine = await db.degrees.get(d.id); if (!mine || mine.updatedAt < d.updatedAt) await db.degrees.put(d as never); }
+      await setKV("degrees.map", Object.fromEntries(Object.entries(deg.of).filter(([, v]) => typeof v === "string")));
     }
   }
   if (b.groups) {

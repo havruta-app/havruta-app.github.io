@@ -14,6 +14,9 @@ import { toast } from "../components/fx";
 import { GradeInsights } from "../components/GradeInsights";
 import { averageOf, gradeRows, type ManualCourse } from "../grades/overview";
 import { semLabel } from "../util/semester";
+import { PRIMARY, degreeOf, inDegree, totalTarget, type DegreeTrack, type HasDegree } from "../grades/degrees";
+import { useDegrees } from "../grades/degreeStore";
+import { DegreeSwitch, DegreesButton } from "../components/Degrees";
 import { AppIcon, IconBadge } from "../components/ui/AppIcons";
 
 type Meta = CourseMeta;
@@ -31,17 +34,23 @@ export function GradesPage() {
   const rules = useAllQuotaRules();
   const manual = useLiveQuery(() => getKV<ManualCourse[]>("grades.manual", []), []) ?? [];
   const hidden = useLiveQuery(() => getKV<boolean>("grades.hidden", false), []) ?? false;
-  const [sem, setSem] = useState("all");
+  const [picked, setSem] = useState("all");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const blur = hidden ? "blur-sm select-none" : "";
 
-  const rows = useMemo(() => gradeRows(courses ?? [], grades ?? [], meta, rules), [courses, grades, meta, rules]);
+  // With more than one degree everything below is about the chosen one; "all" shows a summary of each, never one mixed average.
+  const { tracks, multi, active, view, setView } = useDegrees();
+  const track = tracks.find((d) => d.id === view), overview = multi && !track;
+  const allRows = useMemo(() => gradeRows(courses ?? [], grades ?? [], meta, rules), [courses, grades, meta, rules]);
+  const rows = useMemo(() => (track ? allRows.filter((r) => degreeOf(r.c, tracks) === track.id) : allRows), [allRows, track, tracks]);
+  const mine = inDegree(manual, tracks, view);
 
-  const semesters = [...new Set([...(courses ?? []).map((c) => c.semester ?? ""), ...manual.map((m) => m.semester)].filter(Boolean))].sort().reverse();
+  const semesters = [...new Set([...rows.map((r) => r.c.semester ?? ""), ...mine.map((m) => m.semester)].filter(Boolean))].sort().reverse();
+  const sem = semesters.includes(picked) ? picked : "all";
   const inSem = (s?: string) => sem === "all" || s === sem;
   const visible = rows.filter((r) => inSem(r.c.semester));
-  const visibleManual = manual.filter((m) => inSem(m.semester));
+  const visibleManual = mine.filter((m) => inSem(m.semester));
   const avg = averageOf(visible, visibleManual);
   const missingCredits = visible.filter((r) => (r.res.inAverage || r.res.earnsCredits) && !(r.m.credits! > 0)).length;
 
@@ -64,6 +73,8 @@ export function GradesPage() {
     } catch (e) { setErr(syncErrorText(e, t)); } finally { setBusy(false); }
   }
 
+  const nameOfDegree = (x: HasDegree) => (multi ? tracks.find((d) => d.id === degreeOf(x, tracks))?.name : undefined);
+
   if (!courses) return null;
   return (
     <div className="mx-auto max-w-3xl space-y-5">
@@ -77,6 +88,8 @@ export function GradesPage() {
       </div>
       {err && <Alert tone="error">{err}</Alert>}
 
+      <div className="!mt-3 flex flex-wrap items-center gap-2"><DegreeSwitch tracks={tracks} view={view} onView={(v) => { setSem("all"); void setView(v); }} /><DegreesButton multi={multi} /></div>
+
       {semesters.length > 1 && (
         <div className="flex flex-wrap gap-1.5">
           {["all", ...semesters].map((s) => (
@@ -87,14 +100,20 @@ export function GradesPage() {
         </div>
       )}
 
+      {overview ? (
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {tracks.map((d) => <DegreeCard key={d.id} d={d} blur={blur} rows={visible.filter((r) => degreeOf(r.c, tracks) === d.id)} manual={visibleManual.filter((m) => degreeOf(m, tracks) === d.id)} onOpen={() => { setSem("all"); void setView(d.id); }} />)}
+        </div>
+      ) : (
       <section className="print-plain relative overflow-hidden rounded-3xl p-6 text-white shadow-lg" style={{ background: "linear-gradient(135deg, #132442, #1b3764 50%, #2a5298)" }}>
         {avg.average != null && <AvgGauge value={avg.average} className={`absolute end-5 top-7 w-24 sm:end-6 sm:top-6 sm:w-36 ${blur}`} />}
-        <div className="text-sm text-white/80">{t("grades.weightedAvg")}</div>
+        <div className="text-sm text-white/80">{t("grades.weightedAvg")}{track && <span data-hero-degree> · {track.name}</span>}</div>
         <div key={fmt(avg.average, 2)} className={`animate-pop text-6xl font-extrabold tabular-nums ${blur}`}>{fmt(avg.average, 2)}</div>
         <div className="mt-1 text-sm text-white/80">{t("grades.creditsCounted", { credits: fmt(avg.averageCredits) })}</div>
         <div className="mt-3 inline-flex items-baseline gap-2 rounded-xl bg-white/10 px-3 py-1.5 text-sm"><span className="text-white/80">{t("grades.earnedCredits")}</span><span className="text-xl font-bold tabular-nums">{fmt(avg.earnedCredits)}</span></div>
         {missingCredits > 0 && <p className="mt-3 rounded-xl bg-white/10 px-3 py-2 text-xs"><AppIcon n="bulb" /> {t("grades.missingCredits", { count: missingCredits })}</p>}
       </section>
+      )}
 
       {!rows.length && !manual.length ? (
         <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-slate-300 bg-white/70 px-6 py-10 text-center">
@@ -103,8 +122,13 @@ export function GradesPage() {
           <a href="#/connect" className="mt-1 inline-flex min-h-9 items-center rounded-lg bg-brand-700 px-3 text-xs font-semibold text-white hover:bg-brand-800"><AppIcon n="building" /> {t("palette.act.connect")}</a>
         </div>
       ) : (
+        (overview ? tracks : [undefined]).map((d) => {
+        const list = d ? visible.filter((r) => degreeOf(r.c, tracks) === d.id) : visible, typed = d ? visibleManual.filter((m) => degreeOf(m, tracks) === d.id) : visibleManual;
+        return !list.length && !typed.length ? null : (
+        <section key={d?.id ?? "one"} className="space-y-3">
+        {d && <h2 className="pt-1 text-lg font-bold text-slate-900"><AppIcon n="cap" /> {d.name}</h2>}
         <ul className="space-y-3">
-          {visible.map((r, i) => (
+          {list.map((r, i) => (
             <li key={r.c.id} className="animate-fade-up rounded-2xl border border-slate-200 bg-white p-4 shadow-sm" style={{ animationDelay: `${Math.min(i, 8) * 50}ms` }}>
               <div className="flex items-start gap-3">
                 <CourseAvatar course={r.c} size={42} />
@@ -152,18 +176,37 @@ export function GradesPage() {
               </div>
             </li>
           ))}
-          {visibleManual.map((m) => <ManualRow key={m.id} m={m} blur={blur} />)}
+          {typed.map((m) => <ManualRow key={m.id} m={m} blur={blur} />)}
         </ul>
+        </section>
+        );
+        })
       )}
 
-      <GradeInsights blur={blur} onCategory={(id, category) => (id.startsWith("m:") ? setManual(id.slice(2), { category }) : setMeta(id, { category }))} rows={[
-        ...visible.map((r) => ({ id: r.c.id, name: courseName(r.c), semester: r.c.semester, credits: r.m.credits ?? 0, final: r.res, rule: r.m.attemptRule, category: r.m.category, outcome: r.m.outcome })),
-        ...visibleManual.map((m) => ({ id: `m:${m.id}`, name: m.name, semester: m.semester, credits: m.credits, final: courseFinal({ manual: m.grade }, null), category: m.category })),
+      <GradeInsights key={view} blur={blur} track={track} overview={overview} onCategory={(id, category) => (id.startsWith("m:") ? setManual(id.slice(2), { category }) : setMeta(id, { category }))} rows={[
+        ...visible.map((r) => ({ id: r.c.id, name: courseName(r.c), semester: r.c.semester, credits: r.m.credits ?? 0, final: r.res, rule: r.m.attemptRule, category: r.m.category, outcome: r.m.outcome, degree: nameOfDegree(r.c) })),
+        ...visibleManual.map((m) => ({ id: `m:${m.id}`, name: m.name, semester: m.semester, credits: m.credits, final: courseFinal({ manual: m.grade }, null), category: m.category, degree: nameOfDegree(m) })),
       ]} />
 
-      <AddManualCourse defaultSemester={sem !== "all" ? sem : semesters[0] ?? ""} />
+      <AddManualCourse defaultSemester={sem !== "all" ? sem : semesters[0] ?? ""} degree={(track ?? active)?.id} />
       <NotifySetting />
     </div>
+  );
+}
+
+/** One degree in the overview: its own average and progress. */
+function DegreeCard({ d, rows, manual, blur, onOpen }: { d: DegreeTrack; rows: ReturnType<typeof gradeRows>; manual: ManualCourse[]; blur: string; onOpen: () => void }) {
+  const { t } = useTranslation();
+  const a = averageOf(rows, manual), target = totalTarget(d);
+  return (
+    <button type="button" onClick={onOpen} data-degree-card={d.id} className="card lift rounded-2xl bg-white p-4 text-start shadow-sm">
+      <span className="flex items-center gap-2"><IconBadge n="cap" tone="violet" size={32} /><span className="min-w-0 flex-1 truncate font-semibold text-slate-900">{d.name}</span><span className="text-xs font-medium text-brand-700">{t("degrees.open")}</span></span>
+      <span className="mt-3 flex items-end justify-between gap-3">
+        <span><span className={`block text-3xl font-extrabold tabular-nums text-slate-900 ${blur}`}>{fmt(a.average, 2)}</span><span className="text-xs text-slate-500">{t("grades.weightedAvg")}</span></span>
+        <span className="text-end text-xs text-slate-600"><span className="block tabular-nums">{target ? t("analytics.degreeOf", { earned: fmt(a.earnedCredits), target, pct: Math.round((a.earnedCredits / target) * 100) }) : t("analytics.degreeNoTarget", { earned: fmt(a.earnedCredits) })}</span>{t("degrees.summary", { count: rows.length + manual.length })}</span>
+      </span>
+      {target > 0 && <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-slate-100"><span className="block h-full rounded-full bg-violet-500" style={{ width: `${Math.min(100, (a.earnedCredits / target) * 100)}%` }} /></span>}
+    </button>
   );
 }
 
@@ -220,7 +263,7 @@ function ManualRow({ m, blur }: { m: ManualCourse; blur: string }) {
   );
 }
 
-function AddManualCourse({ defaultSemester }: { defaultSemester: string }) {
+function AddManualCourse({ defaultSemester, degree }: { defaultSemester: string; degree?: string }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
@@ -235,7 +278,7 @@ function AddManualCourse({ defaultSemester }: { defaultSemester: string }) {
         e.preventDefault();
         if (!name.trim()) return;
         const list = await getKV<ManualCourse[]>("grades.manual", []);
-        await setKV("grades.manual", [...list, { id: crypto.randomUUID(), name: name.trim(), credits: Number(credits) || 0, grade: grade === "" ? null : Number(grade), semester: defaultSemester }]);
+        await setKV("grades.manual", [...list, { id: crypto.randomUUID(), name: name.trim(), credits: Number(credits) || 0, grade: grade === "" ? null : Number(grade), semester: defaultSemester, ...(degree && degree !== PRIMARY ? { degreeId: degree } : {}) }]);
         setName(""); setCredits(""); setGrade(""); setOpen(false);
       }}>
         <Input placeholder={t("grades.courseName")} value={name} onChange={(e) => setName(e.target.value)} required />

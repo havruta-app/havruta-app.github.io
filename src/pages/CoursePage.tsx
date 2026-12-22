@@ -12,6 +12,8 @@ import { useModulesOff } from "../modules";
 import { isDemo } from "../demo/mode";
 import { toast } from "../components/fx";
 import { StaffKeyCard } from "../components/StaffKeyCard";
+import { useDegrees } from "../grades/degreeStore";
+import { DegreeTag } from "../components/Degrees";
 import { changeVisibility, forStudents, moodleItemUrl, visibilityWay, type Way } from "../moodle/visibility";
 import { clientFor, freshenContents, refreshStaffRoster, setCourseCode, syncCourseContents, verifyMembership } from "../moodle/sync";
 import { RoleBadge } from "../components/RoleBadge";
@@ -128,6 +130,7 @@ export function CoursePage({ courseId }: { courseId: string }) {
   };
 
   const overrides = useOverrides();
+  const { tracks: degreeTracks } = useDegrees();
   // Staff can preview the course as a student sees it (this tab only).
   const [asStudent, setAsStudentState] = useState(() => !/[?&]tab=staff&tool=/.test(location.hash) && sessionStorage.getItem(`havruta.asStudent.${courseId}`) === "1");
   const setAsStudent = (v: boolean) => { sessionStorage.setItem(`havruta.asStudent.${courseId}`, v ? "1" : "0"); setAsStudentState(v); if (v && tab === "staff") setTab("materials"); };
@@ -156,7 +159,7 @@ export function CoursePage({ courseId }: { courseId: string }) {
         <div className="relative flex flex-wrap items-start gap-4">
           <CourseAvatar course={course} size={48} />
           <div className="min-w-0 flex-1 pe-10 sm:pe-0">
-            <h1 className="flex flex-wrap items-center gap-2 text-xl font-extrabold text-slate-900 sm:text-2xl">{courseName(course)} <CourseNameButton course={course} /> {!local && <RoleBadge role={course.role} names={course.roleNames} />}</h1>
+            <h1 className="flex flex-wrap items-center gap-2 text-xl font-extrabold text-slate-900 sm:text-2xl">{courseName(course)} <CourseNameButton course={course} /> {!local && <RoleBadge role={course.role} names={course.roleNames} />}{course.role !== "staff" && <DegreeTag of={course} tracks={degreeTracks} />}</h1>
           </div>
           {!isLocalCourse(course) && <Button variant="subtle" className="absolute -top-1 -end-1  !px-2.5 backdrop-blur-sm sm:static sm:!px-3.5" onClick={refresh} disabled={busy} title={t("course.refresh")}>
             <span aria-hidden className={busy ? "inline-block animate-spin" : ""}><AppIcon n="refresh" /></span>

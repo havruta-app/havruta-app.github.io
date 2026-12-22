@@ -9,7 +9,9 @@ export type EdgeKind = "and" | "or" | "co" | "manual";
 export type NodeStatus = "done" | "current" | "open" | "locked";
 export interface GNode { code: string; name: string; status: NodeStatus; layer: number; row: number }
 export interface GEdge { from: string; to: string; kind: EdgeKind }
-export interface Graph { nodes: GNode[]; edges: GEdge[]; layers: number }
+/** A prerequisite that belongs to another degree: not drawn, but it still counts. */
+export interface Elsewhere { to: string; code: string; name: string; degree: string; done: boolean }
+export interface Graph { nodes: GNode[]; edges: GEdge[]; layers: number; elsewhere: Elsewhere[] }
 
 type Expr = { code: string } | { op: "and" | "or"; kids: Expr[] };
 
@@ -52,14 +54,23 @@ export interface GraphInput {
   extra?: { from: string; to: string }[];
   /** Also show courses that need something in the basket. */
   dependents?: boolean;
+  /** The degree a course belongs to when that isn't the one shown. Such courses are left out of the drawing; passing them still counts. */
+  other?: (code: string) => string | undefined;
 }
 const MAX_BACK = 60, MAX_NEXT = 24;
 
-export function buildGraph({ basket, catalog, has, extra = [], dependents = true }: GraphInput): Graph {
-  const by = new Map<string, PlanCourse>(); for (const c of [...catalog, ...basket]) by.set(c.code, c);
+export function buildGraph({ basket: all, catalog, has, extra = [], dependents = true, other = () => undefined }: GraphInput): Graph {
+  const basket = all.filter((c) => !other(c.code)), taken = new Set(all.map((c) => c.code)), elsewhere: Elsewhere[] = [];
+  const by = new Map<string, PlanCourse>(); for (const c of [...catalog, ...all]) by.set(c.code, c);
   const current = new Set(basket.map((c) => c.code));
   const codes = new Set<string>(), edges = new Map<string, GEdge>();
-  const addEdge = (from: string, to: string, kind: EdgeKind) => { const k = `${from}>${to}`; if (from !== to && !edges.has(k)) edges.set(k, { from, to, kind }); };
+  /** True when the needed course is drawn too, so its own requirements are worth following. */
+  const addEdge = (from: string, to: string, kind: EdgeKind) => {
+    const k = `${from}>${to}`, degree = other(from);
+    if (degree) { if (!elsewhere.some((x) => x.to === to && x.code === from)) elsewhere.push({ to, code: from, name: by.get(from)?.name ?? from, degree, done: has(from) }); return false; }
+    if (from !== to && !edges.has(k)) edges.set(k, { from, to, kind });
+    return true;
+  };
   const extraTo = new Map<string, string[]>(); for (const e of extra) extraTo.set(e.to, [...(extraTo.get(e.to) ?? []), e.from]);
 
   // Backwards from the basket: everything it needs, and what those need, up to a sane size.
@@ -69,15 +80,15 @@ export function buildGraph({ basket, catalog, has, extra = [], dependents = true
     if (codes.has(code)) continue;
     codes.add(code);
     if (!current.has(code) && has(code)) continue; // already passed: no need to dig further
-    for (const e of edgesOf(by.get(code)?.prereq)) { addEdge(e.code, code, e.kind); queue.push(e.code); }
-    for (const f of extraTo.get(code) ?? []) { addEdge(f, code, "manual"); queue.push(f); }
+    for (const e of edgesOf(by.get(code)?.prereq)) if (addEdge(e.code, code, e.kind)) queue.push(e.code);
+    for (const f of extraTo.get(code) ?? []) if (addEdge(f, code, "manual")) queue.push(f);
   }
   // Forwards: courses that need something taken now.
   const openIf = (code: string, ok: (c: string) => boolean) => prereqCheck(by.get(code)?.prereq, ok).ok && (extraTo.get(code) ?? []).every(ok);
   if (dependents) {
     let n = 0;
     for (const c of catalog) {
-      if (codes.has(c.code) || n >= MAX_NEXT) continue;
+      if (codes.has(c.code) || n >= MAX_NEXT || other(c.code)) continue;
       const need = edgesOf(c.prereq).filter((e) => current.has(e.code));
       const man = (extraTo.get(c.code) ?? []).filter((f) => current.has(f));
       if (!need.length && !man.length) continue;
@@ -99,7 +110,7 @@ export function buildGraph({ basket, catalog, has, extra = [], dependents = true
   };
   for (const c of codes) depth(c);
 
-  const status = (code: string): NodeStatus => has(code) ? "done" : current.has(code) ? "current" : openIf(code, (c) => has(c) || current.has(c)) ? "open" : "locked";
+  const status = (code: string): NodeStatus => has(code) ? "done" : current.has(code) ? "current" : openIf(code, (c) => has(c) || taken.has(c)) ? "open" : "locked";
   const L = Math.max(0, ...layer.values()) + 1;
   const columns = Array.from({ length: L }, (_, i) => [...codes].filter((c) => layer.get(c) === i));
   const row = new Map<string, number>();
@@ -109,7 +120,7 @@ export function buildGraph({ basket, catalog, has, extra = [], dependents = true
     col.sort((a, b) => key(a) - key(b) || a.localeCompare(b)).forEach((c, r) => row.set(c, r));
   });
   const nodes = [...codes].map((code): GNode => ({ code, name: by.get(code)?.name ?? code, status: status(code), layer: layer.get(code)!, row: row.get(code)! }));
-  return { nodes, edges: es, layers: L };
+  return { nodes, edges: es, layers: L, elsewhere: elsewhere.filter((x) => codes.has(x.to)) };
 }
 
 /** Courses that become impossible next semester if `postponed` (taken now) isn't passed. */

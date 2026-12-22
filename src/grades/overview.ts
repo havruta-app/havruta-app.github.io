@@ -3,7 +3,7 @@ import type { Course, Grade } from "../db/db";
 import { courseFinal, standing, transcript, trendBySemester, type Category, type CourseMeta } from "./calc";
 import type { QuotaRules } from "./quota";
 
-export interface ManualCourse { id: string; name: string; credits: number; grade: number | null; semester: string; category?: Category }
+export interface ManualCourse { id: string; name: string; credits: number; grade: number | null; semester: string; category?: Category; degreeId?: string }
 
 export function gradeRows(courses: Course[], grades: Grade[], meta: Record<string, CourseMeta>, rules: Record<string, QuotaRules>) {
   return courses.map((c) => {

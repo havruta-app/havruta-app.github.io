@@ -1,6 +1,7 @@
 import { MODULES, setModule, useModulesOff } from "../modules";
 import { useLiveQuery } from "dexie-react-hooks";
-import { CoursePrefsCard, HiddenCourses, RemovedCourses } from "../components/CourseNameEdit";
+import { CoursePrefsCard } from "../components/CourseNameEdit";
+import { HiddenCourses, RemovedCourses } from "../components/HiddenCourses";
 import { StuckHelp } from "../components/StuckHelp";
 import { toast } from "../components/fx";
 import { HIDE_KEY, SHOW_EVENT, showFeedbackBubble } from "../components/FeedbackBubble";

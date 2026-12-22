@@ -2,6 +2,7 @@ import { pool, submissionState, toCheck } from "./submission";
 import { isDemo } from "../demo/mode";
 import { addTombstone, db, type Grade, type Account, type Deadline } from "../db/db";
 import { marksOf, off as isOff } from "./visibility";
+import { degreeForNew, liveTracks } from "../grades/degrees";
 import { diffEvents, dropCourseChanges, gradeChange, recordChanges, trackAssignments, trackSections, type Change } from "./diffEngine";
 import { vault } from "../crypto/vault";
 import { canonicalCode, courseHash, courseKey, semesterFromStart } from "../crypto/hash";
@@ -130,9 +131,14 @@ export async function syncAccount(account: Account, onProgress?: (msg: string) =
   const roles = await detectRoles(client, account.userId, courses.map((c) => c.id), institutionById(account.institutionId)?.customRoleMap);
   // One read for every course instead of one per course.
   const prevs = new Map((await db.courses.bulkGet(courses.map((c) => `${account.id}:${c.id}`))).filter((x) => !!x).map((x) => [x!.id, x!]));
+  // A new course goes to a degree by its semester (only for someone with more than one degree).
+  const tracks = liveTracks(await db.degrees.toArray());
+  const placed = tracks.length > 1 ? await db.courses.filter((c) => c.role !== "staff").toArray() : [];
+  const fromPair = tracks.length > 1 ? await getKV<Record<string, string>>("degrees.map", {}) : {};
   for (const c of courses) {
     const id = `${account.id}:${c.id}`;
     const prev = prevs.get(id);
+    const degreeId = prev ? prev.degreeId : fromPair[id] ?? degreeForNew(semesterFromStart(c.startdate), placed, tracks);
     const r = roles.get(c.id);
     const hash = await courseHash(account.institutionId, c.shortname, semesterFromStart(c.startdate));
     const code = (await getKV<string>(`course.code.${id}`, "")) || canonicalCode(decodeEntities(c.shortname), institutionById(account.institutionId)?.canonicalCodeRules);
@@ -141,7 +147,7 @@ export async function syncAccount(account: Account, onProgress?: (msg: string) =
       id, accountId: account.id, moodleId: c.id, shortname: decodeEntities(c.shortname), fullname: decodeEntities(c.fullname),
       courseHash: hash, courseKey: key, courseCode: code,
       role: r?.role ?? prev?.role ?? "unknown", roleNames: r?.names ?? prev?.roleNames,
-      semester: semesterFromStart(c.startdate),
+      semester: semesterFromStart(c.startdate), ...(degreeId ? { degreeId } : {}), ...(prev?.degreeAt ? { degreeAt: prev.degreeAt } : {}),
       lastSync: Date.now(),
     });
     // Posts this course's feed already holds belong to the same course in every semester.
