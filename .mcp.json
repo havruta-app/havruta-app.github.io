@@ -22,6 +22,12 @@
       "headers": {
         "X-MCP-Toolsets": "actions,issues,pull_requests"
       }
+    },
+    "fetch": {
+      "command": "uvx",
+      "args": [
+        "mcp-server-fetch"
+      ]
     }
   }
 }
