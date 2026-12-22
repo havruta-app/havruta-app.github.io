@@ -50,7 +50,7 @@ describe("group looks", () => {
   it("gives every group a stable colour even when none was chosen", () => {
     expect(defaultLook("abc")).toEqual(defaultLook("abc"));
     expect(lookOf("abc", {}).color).toBe(GROUP_COLORS[defaultLook("abc").color]);
-    expect(lookOf("abc", { abc: { color: 3, icon: 2 } })).toMatchObject({ color: GROUP_COLORS[3], icon: "🧠" });
+    expect(lookOf("abc", { abc: { color: 3, icon: 2 } })).toMatchObject({ color: GROUP_COLORS[3], icon: "bulb" });
   });
 });
 

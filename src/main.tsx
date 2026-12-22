@@ -42,6 +42,7 @@ if (isMsalReturn()) {
     isUnlocked: vault.isUnlocked, subscribeVault: vault.subscribe, lockVault: vault.lock,
     currentLang: () => i18n.language, onLangChange: (fn) => i18n.on("languageChanged", fn), setLang: setLanguage,
   }));
+  setTimeout(() => void import("./fonts-extra.css"), 1500);
   void import("./cloud").then((m) => m.startAutoSync());
   // Demo mode opens its own vault and sample data before the first screen.
   const demoReady = isDemo() ? i18nReady.then(() => import("./demo/seed")).then((m) => m.startDemo(localStorage.getItem("havruta.lang") ?? "he")).catch((e) => console.error("demo", e)) : Promise.resolve();

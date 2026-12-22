@@ -4,6 +4,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { getKV, setKV } from "../db/db";
 import { canPromptInstall, isIOS, isStandalone, onInstallChange, promptInstall } from "../pwa/install";
 import { Button } from "./ui";
+import { AppIcon, IconBadge } from "./ui/AppIcons";
 
 const SNOOZE_DAYS = 14;
 
@@ -22,12 +23,12 @@ export function InstallBanner() {
   return (
     <div role="region" aria-label={t("pwa.title")} className="mx-auto -mb-2 max-w-6xl animate-fade-up px-4">
       <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-brand-100 bg-gradient-to-l from-brand-50 to-white p-4 shadow-sm">
-        <span className="text-3xl" aria-hidden>📲</span>
+        <IconBadge n="phone" tone="sky" size={56} />
         <div className="min-w-0 flex-1">
           <div className="font-semibold">{t("pwa.title")}</div>
           {ios ? (
             <ol className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-700">
-              <li>1. {t("pwa.iosStep1")} <span aria-hidden className="inline-block rounded bg-white px-1 ring-1 ring-slate-200">⬆︎</span></li>
+              <li>1. {t("pwa.iosStep1")} <span aria-hidden className="inline-block rounded bg-white px-1 ring-1 ring-slate-200"><AppIcon n="upload" /></span></li>
               <li>2. {t("pwa.iosStep2")}</li>
               <li>3. {t("pwa.iosStep3")}</li>
             </ol>

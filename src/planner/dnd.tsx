@@ -13,6 +13,7 @@ import { moveItem } from "./personal";
 import { toast } from "../components/fx";
 import { useFocusTrap } from "../components/useFocusTrap";
 import { Button } from "../components/ui";
+import { AppIcon } from "../components/ui/AppIcons";
 
 const TYPE = "application/x-havruta-due";
 export type DragPayload = { personal: string } | { moodle: Pick<DueItem, "id" | "name" | "due" | "courseId" | "originalDue"> };
@@ -89,10 +90,10 @@ export function MoodleDropDialog({ item, day, onClose }: { item: Extract<DragPay
         <h2 id="dnd-title" className="font-bold text-slate-900">{t("dnd.title")}</h2>
         <p className="text-sm text-slate-600">{t("dnd.body", { name: item.name, date: label })}</p>
         <button type="button" onClick={() => void extend()} className="block w-full rounded-xl border border-slate-200 p-3 text-start hover:border-brand-300 hover:bg-brand-50">
-          <div className="font-semibold text-slate-800">⏳ {t("dnd.extend")}</div><div className="text-xs text-slate-500">{t("dnd.extendHint")}</div>
+          <div className="font-semibold text-slate-800"><AppIcon n="hourglass" /> {t("dnd.extend")}</div><div className="text-xs text-slate-500">{t("dnd.extendHint")}</div>
         </button>
         <button type="button" onClick={() => void study()} className="block w-full rounded-xl border border-slate-200 p-3 text-start hover:border-violet-300 hover:bg-violet-50">
-          <div className="font-semibold text-slate-800">📖 {t("dnd.study")}</div><div className="text-xs text-slate-500">{t("dnd.studyHint")}</div>
+          <div className="font-semibold text-slate-800"><AppIcon n="book" /> {t("dnd.study")}</div><div className="text-xs text-slate-500">{t("dnd.studyHint")}</div>
         </button>
         <div className="text-end"><Button variant="ghost" onClick={onClose}>{t("common.cancel")}</Button></div>
       </div>

@@ -3,7 +3,7 @@ import { useFocusTrap } from "../components/useFocusTrap";
 import type { MailAcc } from "../mail/outlook";
 import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, Button, Input, Textarea } from "../components/ui";
+import { Alert, Button, Input, Textarea, PageTitle } from "../components/ui";
 import { toast } from "../components/fx";
 import {
   folders as loadFolders, forward, mailAccount, mailAccounts, mailAvailable, mailSignIn, mailSignOut, mailUse, message, messages, move, parseRecipients, reply, send, setFlag, setRead,
@@ -11,6 +11,7 @@ import {
 } from "../mail/outlook";
 import { courseOf } from "../mail/match";
 import { rememberCourseMail, useCourseSigs } from "../mail/courseMail";
+import { AppIcon } from "../components/ui/AppIcons";
 
 type Compose = { mode: "new" | "reply" | "replyAll" | "forward"; to: string; cc: string; subject: string; body: string; ref?: Msg };
 
@@ -122,16 +123,16 @@ export function MailPage() {
   if (state === "loading") return <div className="h-40 animate-pulse rounded-2xl bg-slate-100" />;
   if (state === "off") return (
     <div className="mx-auto max-w-2xl space-y-3">
-      <h1 className="text-2xl font-bold text-slate-900">📧 {t("mail.title")}</h1>
+      <PageTitle n="mail" tone="sky">{t("mail.title")}</PageTitle>
       <Alert tone="info">{t("mail.off")}</Alert>
       <p className="text-sm text-slate-600">{t("mail.offMeanwhile")}</p>
     </div>
   );
   if (state === "signedOut") return (
     <div className="mx-auto max-w-2xl space-y-3">
-      <h1 className="text-2xl font-bold text-slate-900">📧 {t("mail.title")}</h1>
+      <PageTitle n="mail" tone="sky">{t("mail.title")}</PageTitle>
       <p className="text-slate-700">{t("mail.intro")}</p>
-      <p className="text-sm text-slate-500">🔒 {t("mail.privacy")}</p>
+      <p className="text-sm text-slate-500"><AppIcon n="lock" /> {t("mail.privacy")}</p>
       {err && <Alert tone="error">{err}</Alert>}
       <Button onClick={async () => { try { setAccount(await mailSignIn()); setState("ready"); } catch (e) { fail(e); } }}>{t("mail.signIn")}</Button>
       <p className="text-xs text-slate-500">{t("mail.orgNote")}</p>
@@ -145,35 +146,35 @@ export function MailPage() {
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="text-2xl font-bold text-slate-900">📧 {t("mail.title")}</h1>
+        <PageTitle n="mail" tone="sky">{t("mail.title")}</PageTitle>
         <details className="relative">
-          <summary className="cursor-pointer list-none rounded-lg px-2 py-1 text-sm text-slate-600 hover:bg-slate-100" aria-label={t("mail.accountMenu")}>👤 {account} ▾</summary>
+          <summary className="cursor-pointer list-none rounded-lg px-2 py-1 text-sm text-slate-600 hover:bg-slate-100" aria-label={t("mail.accountMenu")}><AppIcon n="user" /> {account} <AppIcon n="chevron" /></summary>
           <div className="fixed inset-x-4 z-20 mt-1 sm:absolute sm:inset-x-auto sm:start-0 sm:w-72 space-y-1 rounded-xl border border-slate-200 bg-white p-2 shadow-lg">
             {accs.map((x) => (
               <button key={x.id} type="button" className={`block w-full truncate rounded-lg px-2 py-1.5 text-start text-sm hover:bg-slate-100 ${x.label === account ? "font-semibold text-brand-700" : "text-slate-700"}`}
                 onClick={async (e) => { (e.currentTarget.closest("details") as HTMLDetailsElement).open = false; if (x.label !== account) switched(await mailUse(x.id)); }}>
-                {x.label === account ? "✓ " : ""}{x.label}
+                {x.label === account ? <><AppIcon n="check" />{" "}</> : ""}{x.label}
               </button>
             ))}
             <hr className="border-slate-200" />
             <button type="button" className="block w-full rounded-lg px-2 py-1.5 text-start text-sm text-slate-700 hover:bg-slate-100"
-              onClick={async (e) => { (e.currentTarget.closest("details") as HTMLDetailsElement).open = false; try { switched(await mailSignIn()); } catch (er) { fail(er); } }}>➕ {t("mail.addAccount")}</button>
+              onClick={async (e) => { (e.currentTarget.closest("details") as HTMLDetailsElement).open = false; try { switched(await mailSignIn()); } catch (er) { fail(er); } }}><AppIcon n="plus" /> {t("mail.addAccount")}</button>
             <button type="button" className="block w-full rounded-lg px-2 py-1.5 text-start text-sm text-rose-700 hover:bg-rose-50"
-              onClick={async (e) => { (e.currentTarget.closest("details") as HTMLDetailsElement).open = false; if (!confirm(t("mail.signOutConfirm", { a: account }))) return; await mailSignOut(); switched(await mailAccount()); }}>🚪 {t("mail.signOut")}</button>
+              onClick={async (e) => { (e.currentTarget.closest("details") as HTMLDetailsElement).open = false; if (!confirm(t("mail.signOutConfirm", { a: account }))) return; await mailSignOut(); switched(await mailAccount()); }}><AppIcon n="logout" /> {t("mail.signOut")}</button>
           </div>
         </details>
         <select value={course} onChange={(e) => setCourse(e.target.value)} aria-label={t("mail.byCourse")} className="ms-auto max-w-[14rem] rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm">
           <option value="">{t("mail.allMail")}</option>
-          <option value="*">🎓 {t("mail.courseMail")}</option>
+          <option value="*">{t("mail.courseMail")}</option>
           {sigs.map((c) => <option key={c.id} value={c.id}>{c.alias || c.name}</option>)}
         </select>
-        {courseMailCount > 0 && <a href="#/calendar?suggest=1" className="text-sm font-medium text-brand-700 hover:underline">💡 {t("mail.toCalendar")}</a>}
-        <Button onClick={() => setCompose({ mode: "new", to: "", cc: "", subject: "", body: "" })}>✏️ {t("mail.compose")}</Button>
+        {courseMailCount > 0 && <a href="#/calendar?suggest=1" className="text-sm font-medium text-brand-700 hover:underline"><AppIcon n="bulb" /> {t("mail.toCalendar")}</a>}
+        <Button onClick={() => setCompose({ mode: "new", to: "", cc: "", subject: "", body: "" })}><AppIcon n="pencil" /> {t("mail.compose")}</Button>
       </div>
       {err && (
         <Alert tone="error">
           <span className="flex flex-wrap items-center gap-2">{err}
-            <button type="button" className="font-semibold underline" onClick={() => { setErr(""); if (!fs.length) void refreshFolders(); else void loadList(); }}>↻ {t("mail.retry")}</button>
+            <button type="button" className="font-semibold underline" onClick={() => { setErr(""); if (!fs.length) void refreshFolders(); else void loadList(); }}><AppIcon n="refresh" /> {t("mail.retry")}</button>
           </span>
         </Alert>
       )}
@@ -192,7 +193,7 @@ export function MailPage() {
           </ul>
         </nav>
         <section className={`min-w-0 space-y-2 ${open ? "hidden lg:block" : ""}`} aria-label={cur ? name(cur) : t("mail.list")}>
-          <form onSubmit={(e) => { e.preventDefault(); void loadList(); }}><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={`🔎 ${t("mail.search")}`} aria-label={t("mail.search")} /></form>
+          <form onSubmit={(e) => { e.preventDefault(); void loadList(); }}><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("mail.search")} aria-label={t("mail.search")} /></form>
           {course && <p className="text-xs text-slate-500">{t("mail.filterNote", { n: shown.length, total: list.length })}</p>}
           {!shown.length && !busy && <p className="rounded-xl border border-dashed border-slate-300 p-4 text-center text-sm text-slate-500">{t("mail.empty")}</p>}
           <ul className="space-y-1">
@@ -201,12 +202,12 @@ export function MailPage() {
                 className={`w-full rounded-xl px-3 py-2 text-start ring-1 ${open?.id === m.id ? "bg-brand-50 ring-brand-600" : "bg-white ring-slate-200 hover:bg-slate-50"}`}>
                 <div className="flex items-center gap-2 text-sm">
                   {!m.read && <span className="h-2 w-2 shrink-0 rounded-full bg-brand-600" aria-label={t("mail.unread")} />}
-                  <span className={`truncate ${m.read ? "" : "font-semibold"}`}>{outgoing && m.to?.length ? `${t("mail.to")}: ${m.to.map((x) => x.name || x.address).join(", ")}` : m.from.name || m.from.address}{m.orig?.from && m.orig.from.address !== m.from.address ? ` ↪ ${m.orig.from.name || m.orig.from.address}` : ""}</span>
-                  <span className="ms-auto shrink-0 text-xs text-slate-500">{m.flagged ? "🚩 " : ""}{m.attachments ? "📎 " : ""}{when(m.date, i18n.language)}</span>
+                  <span className={`truncate ${m.read ? "" : "font-semibold"}`}>{outgoing && m.to?.length ? `${t("mail.to")}: ${m.to.map((x) => x.name || x.address).join(", ")}` : m.from.name || m.from.address}{m.orig?.from && m.orig.from.address !== m.from.address ? <>{" "}<AppIcon n="forward" /> {m.orig.from.name || m.orig.from.address}</> : ""}</span>
+                  <span className="ms-auto shrink-0 text-xs text-slate-500">{m.flagged ? <><AppIcon n="flag" />{" "}</> : ""}{m.attachments ? <><AppIcon n="clip" />{" "}</> : ""}{when(m.date, i18n.language)}</span>
                 </div>
                 <div className={`truncate text-sm ${m.read ? "text-slate-700" : "font-semibold text-slate-900"}`} dir="auto">{m.subject || t("mail.noSubject")}</div>
                 <div className="truncate text-xs text-slate-500" dir="auto">{m.preview}</div>
-                {tagOf.get(m.id) && <span className="mt-1 inline-block max-w-full truncate rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-medium text-brand-700">🎓 {nameOf(tagOf.get(m.id)!)}</span>}
+                {tagOf.get(m.id) && <span className="mt-1 inline-block max-w-full truncate rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-medium text-brand-700"><AppIcon n="cap" /> {nameOf(tagOf.get(m.id)!)}</span>}
               </button></li>
             ))}
           </ul>
@@ -217,22 +218,22 @@ export function MailPage() {
             <div className="space-y-3">
               <button className="text-sm text-brand-700 lg:hidden" onClick={() => setOpen(null)}>← {t("mail.back")}</button>
               <h2 className="text-lg font-semibold" dir="auto">{open.subject || t("mail.noSubject")}</h2>
-              {courseOf(open, sigs) && <a href={`#/course/${encodeURIComponent(courseOf(open, sigs)!)}`} className="inline-block rounded-full bg-brand-50 px-2 py-0.5 text-xs font-medium text-brand-700 hover:underline">🎓 {nameOf(courseOf(open, sigs)!)}</a>}
+              {courseOf(open, sigs) && <a href={`#/course/${encodeURIComponent(courseOf(open, sigs)!)}`} className="inline-block rounded-full bg-brand-50 px-2 py-0.5 text-xs font-medium text-brand-700 hover:underline"><AppIcon n="cap" /> {nameOf(courseOf(open, sigs)!)}</a>}
               <div className="text-sm text-slate-600">
-                <div><b>{open.from.name}</b> &lt;{open.from.address}&gt;{open.orig?.from && open.orig.from.address !== open.from.address && <> ↪ {t("mail.originally")} <b>{open.orig.from.name || open.orig.from.address}</b></>} · {new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short" }).format(open.date)}</div>
+                <div><b>{open.from.name}</b> &lt;{open.from.address}&gt;{open.orig?.from && open.orig.from.address !== open.from.address && <> <AppIcon n="forward" /> {t("mail.originally")} <b>{open.orig.from.name || open.orig.from.address}</b></>} · {new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short" }).format(open.date)}</div>
                 <div className="text-xs">{t("mail.to")}: {open.to.map((a) => a.name || a.address).join(", ")}{open.cc.length ? ` · ${t("mail.cc")}: ${open.cc.map((a) => a.name || a.address).join(", ")}` : ""}</div>
               </div>
               <div className="flex flex-wrap gap-2">
-                <Button variant="subtle" onClick={() => setCompose({ mode: "reply", to: open.from.address, cc: "", subject: `RE: ${open.subject}`, body: "", ref: open })}>↩ {t("mail.reply")}</Button>
-                <Button variant="subtle" onClick={() => setCompose({ mode: "replyAll", to: "", cc: "", subject: `RE: ${open.subject}`, body: "", ref: open })}>↩↩ {t("mail.replyAll")}</Button>
-                <Button variant="subtle" onClick={() => setCompose({ mode: "forward", to: "", cc: "", subject: `FW: ${open.subject}`, body: "", ref: open })}>↪ {t("mail.forward")}</Button>
-                <Button variant="subtle" onClick={() => void act(() => setFlag(open.id, !open.flagged).then(() => setOpen({ ...open, flagged: !open.flagged })), open.flagged ? t("mail.unflagged") : t("mail.flagged"))}>🚩 {open.flagged ? t("mail.unflag") : t("mail.flag")}</Button>
-                <Button variant="subtle" onClick={() => void act(() => setRead(open.id, false), t("mail.markedUnread"), true)}>✉️ {t("mail.markUnread")}</Button>
-                {cur?.well !== "archive" && <Button variant="subtle" onClick={() => void act(() => move(open.id, wellId("archive")), t("mail.archived"), true)}>🗄 {t("mail.archive")}</Button>}
-                {cur?.well !== "deleteditems" && <Button variant="subtle" onClick={() => void act(() => move(open.id, wellId("deleteditems")), t("mail.deleted"), true)}>🗑 {t("mail.delete")}</Button>}
-                {open.webLink && <a className="self-center text-sm text-brand-700" href={open.webLink} target="_blank" rel="noreferrer">{t("mail.openOutlook")} ↗</a>}
+                <Button variant="subtle" onClick={() => setCompose({ mode: "reply", to: open.from.address, cc: "", subject: `RE: ${open.subject}`, body: "", ref: open })}><AppIcon n="reply" /> {t("mail.reply")}</Button>
+                <Button variant="subtle" onClick={() => setCompose({ mode: "replyAll", to: "", cc: "", subject: `RE: ${open.subject}`, body: "", ref: open })}><AppIcon n="reply" /><AppIcon n="reply" /> {t("mail.replyAll")}</Button>
+                <Button variant="subtle" onClick={() => setCompose({ mode: "forward", to: "", cc: "", subject: `FW: ${open.subject}`, body: "", ref: open })}><AppIcon n="forward" /> {t("mail.forward")}</Button>
+                <Button variant="subtle" onClick={() => void act(() => setFlag(open.id, !open.flagged).then(() => setOpen({ ...open, flagged: !open.flagged })), open.flagged ? t("mail.unflagged") : t("mail.flagged"))}><AppIcon n="flag" /> {open.flagged ? t("mail.unflag") : t("mail.flag")}</Button>
+                <Button variant="subtle" onClick={() => void act(() => setRead(open.id, false), t("mail.markedUnread"), true)}><AppIcon n="mail" /> {t("mail.markUnread")}</Button>
+                {cur?.well !== "archive" && <Button variant="subtle" onClick={() => void act(() => move(open.id, wellId("archive")), t("mail.archived"), true)}><AppIcon n="archive" /> {t("mail.archive")}</Button>}
+                {cur?.well !== "deleteditems" && <Button variant="subtle" onClick={() => void act(() => move(open.id, wellId("deleteditems")), t("mail.deleted"), true)}><AppIcon n="trash" /> {t("mail.delete")}</Button>}
+                {open.webLink && <a className="self-center text-sm text-brand-700" href={open.webLink} target="_blank" rel="noreferrer">{t("mail.openOutlook")} <AppIcon n="external" /></a>}
               </div>
-              {open.attachments && <p className="text-xs text-slate-500">📎 {t("mail.attachmentsHint")}</p>}
+              {open.attachments && <p className="text-xs text-slate-500"><AppIcon n="clip" /> {t("mail.attachmentsHint")}</p>}
               <div className="whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-800" dir="auto">{open.body}</div>
             </div>
           )}
@@ -254,7 +255,7 @@ export function MailPage() {
             {compose.mode !== "new" && <p className="text-xs text-slate-500">{t("mail.quoteNote")}</p>}
             {err && <Alert tone="error">{err}</Alert>}
             <div className="flex gap-2">
-              <Button type="submit" disabled={busy}>{busy ? "…" : `📤 ${t("mail.send")}`}</Button>
+              <Button type="submit" disabled={busy}>{busy ? "…" : <><AppIcon n="upload" /> {t("mail.send")}</>}</Button>
               <Button type="button" variant="subtle" onClick={() => setCompose(null)}>{t("common.cancel")}</Button>
             </div>
           </form>
@@ -270,7 +271,7 @@ function UniForward({ open = false }: { open?: boolean }) {
   const { t } = useTranslation();
   return (
     <details open={open} className="rounded-xl border border-slate-200 bg-white p-3 text-sm">
-      <summary className="cursor-pointer font-medium text-slate-800">📨 {t("mail.fwd.title")}</summary>
+      <summary className="cursor-pointer font-medium text-slate-800"><AppIcon n="send" /> {t("mail.fwd.title")}</summary>
       <div className="mt-2 space-y-2 text-slate-700">
         <p>{t("mail.fwd.why")}</p>
         <ol className="list-decimal space-y-1 ps-5">

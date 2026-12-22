@@ -9,6 +9,7 @@ import { parseCsv } from "../lib/csv";
 import { applyPreview, buildPreview, guessMapping, type Mapping, type Preview } from "../staff/csvImport";
 import { totalFor, type Grade, type Rubric, type Sub } from "../staff/grading";
 import { Alert, Button, Select } from "./ui";
+import { AppIcon } from "./ui/AppIcons";
 
 export default function GradeImport({ subs, rubric, max, grades, by, onApply, onClose }: {
   subs: Sub[]; rubric: Rubric; max: number; grades: Record<number, Grade>; by?: string;
@@ -40,8 +41,8 @@ export default function GradeImport({ subs, rubric, max, grades, by, onApply, on
   return (
     <section className="space-y-3 rounded-2xl bg-slate-50 p-3 ring-1 ring-slate-200" aria-label={t("gimport.title")}>
       <div className="flex items-center gap-2">
-        <h3 className="flex-1 font-semibold">⬆️ {t("gimport.title")}</h3>
-        <button type="button" onClick={onClose} aria-label={t("extend.cancel")} className="rounded-lg p-1 text-slate-500 hover:bg-slate-200">✕</button>
+        <h3 className="flex-1 font-semibold"><AppIcon n="upload" /> {t("gimport.title")}</h3>
+        <button type="button" onClick={onClose} aria-label={t("extend.cancel")} className="rounded-lg p-1 text-slate-500 hover:bg-slate-200"><AppIcon n="x" /></button>
       </div>
       <p className="text-xs text-slate-500">{t("gimport.hint", { max })}</p>
       <input type="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values" aria-label={t("gimport.pick")}
@@ -49,11 +50,11 @@ export default function GradeImport({ subs, rubric, max, grades, by, onApply, on
       {err && <Alert tone="error">{err}</Alert>}
       {rows && map && preview && (
         <>
-          <div className="grid gap-2 sm:grid-cols-3">{col("student")}{col("grade")}{col("comment", true)}</div>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">{col("student")}{col("grade")}{col("comment", true)}</div>
           <p className="text-sm">
-            <span className="font-medium text-emerald-700">✓ {t("gimport.ok", { count: preview.ok.length })}</span>
+            <span className="font-medium text-emerald-700"><AppIcon n="check" /> {t("gimport.ok", { count: preview.ok.length })}</span>
             {" · "}{t("gimport.changes", { count: preview.ok.filter((r) => r.changes).length })}
-            {preview.problems.length > 0 && <span className="text-amber-700"> · ⚠️ {t("gimport.problems", { count: preview.problems.length })}</span>}
+            {preview.problems.length > 0 && <span className="text-amber-700"> · <AppIcon n="alert" /> {t("gimport.problems", { count: preview.problems.length })}</span>}
           </p>
           <div className="max-h-64 overflow-y-auto rounded-xl bg-white ring-1 ring-slate-200">
             <table className="w-full text-xs">
@@ -77,7 +78,7 @@ export default function GradeImport({ subs, rubric, max, grades, by, onApply, on
             <Button disabled={!preview.ok.length} onClick={() => onApply(applyPreview(grades, preview, by), preview.ok.length)}>{t("gimport.apply", { count: preview.ok.length })}</Button>
             <Button variant="ghost" onClick={onClose}>{t("extend.cancel")}</Button>
           </div>
-          <p className="text-xs text-slate-500">🔒 {t("gimport.notMoodle")}</p>
+          <p className="text-xs text-slate-500"><AppIcon n="lock" /> {t("gimport.notMoodle")}</p>
         </>
       )}
     </section>

@@ -17,6 +17,7 @@ import { go } from "../components/hooks";
 import { confetti, toast } from "../components/fx";
 import { takeReconnect } from "../components/syncErrors";
 import { track } from "../usageLazy";
+import { AppIcon } from "../components/ui/AppIcons";
 
 export function Connect() {
   const { t, i18n } = useTranslation();
@@ -158,7 +159,7 @@ export function Connect() {
     <Card className="mx-auto max-w-xl">
       <form onSubmit={submit} className="space-y-4">
         <h1 className="text-xl font-bold">{t("connect.title")}</h1>
-        <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600 ring-1 ring-slate-200">📲 {t("pair.connectHint")} <a href="#/settings" onClick={() => sessionStorage.setItem("havruta.scrollTo", "set-pair")} className="font-medium text-brand-700 hover:underline">{t("pair.connectHintLink")}</a></p>
+        <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600 ring-1 ring-slate-200"><AppIcon n="phone" /> {t("pair.connectHint")} <a href="#/settings" onClick={() => sessionStorage.setItem("havruta.scrollTo", "set-pair")} className="font-medium text-brand-700 hover:underline">{t("pair.connectHintLink")}</a></p>
         <details className="text-xs text-slate-500">
           <summary className="cursor-pointer">{t("pair.pasteLabel")}</summary>
           <Input dir="ltr" className="mt-1" placeholder="https://havruta-app.github.io/#pair=…" aria-label={t("pair.pasteLabel")}
@@ -174,27 +175,27 @@ export function Connect() {
             <option value="custom">{t("connect.custom")}</option>
           </Select>
         </Field>
-        <Field label={t("connect.siteUrl")} hint={inst && !inst.verified ? `⚠ ${t("common.unverified")}` : inst?.notes ? t(`inst.${inst.notes}`, { defaultValue: inst.notes }) : undefined}>
+        <Field label={t("connect.siteUrl")} hint={inst && !inst.verified ? <><AppIcon n="alert" /> {t("common.unverified")}</> : inst?.notes ? t(`inst.${inst.notes}`, { defaultValue: inst.notes }) : undefined}>
           <Input dir="ltr" type="url" required value={siteUrl} onChange={(e) => setSiteUrl(e.target.value)} />
         </Field>
         <AddressCheck siteUrl={siteUrl} onCanonical={setSiteUrl} />
         {inst && !inst.verified && (
-          <Alert tone="info">🧪 {t("connect.unverifiedNote")}{" "}
+          <Alert tone="info"><AppIcon n="flask" /> {t("connect.unverifiedNote")}{" "}
             {vault.isUnlocked() && <button type="button" className="text-brand-700 underline" onClick={() => dispatchEvent(new Event("havruta:feedback-open"))}>{t("connect.unverifiedReport")}</button>}
           </Alert>
         )}
-        {!browserLogin && <Alert tone="info">🔑 {t("connect.passwordSite")}</Alert>}
-        {relogin && !inst?.ssoWantsUrl && <Alert tone="info">🔁 {t("connect.link.reloginSite")}</Alert>}
+        {!browserLogin && <Alert tone="info"><AppIcon n="key" /> {t("connect.passwordSite")}</Alert>}
+        {relogin && !inst?.ssoWantsUrl && <Alert tone="info"><AppIcon n="refresh" /> {t("connect.link.reloginSite")}</Alert>}
         {hasExt && browserLogin && (
           <div className="space-y-1 rounded-xl border border-brand-100 bg-brand-50 p-4">
-            <Button type="button" className="w-full" onClick={viaExtension} disabled={busy}>🎓 {t("connect.viaUniversity")}</Button>
+            <Button type="button" className="w-full" onClick={viaExtension} disabled={busy}><AppIcon n="cap" /> {t("connect.viaUniversity")}</Button>
             <p className="text-xs text-slate-600">{t("connect.autoHint")}</p>
-            {extensionOutdated(extensionVersion()) && <p className="text-xs text-amber-800">⬆️ {t("connect.extOutdated")} <a className="underline" href="./havruta-extension.zip" download>{t("connect.extDownload")}</a></p>}
+            {extensionOutdated(extensionVersion()) && <p className="text-xs text-amber-800"><AppIcon n="upload" /> {t("connect.extOutdated")} <a className="underline" href="./havruta-extension.zip" download>{t("connect.extDownload")}</a></p>}
           </div>
         )}
         {browserLogin && <section aria-labelledby="link-login" className="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50/60 p-4">
           <div>
-            <h2 id="link-login" className="font-semibold">📱 {t("connect.link.title")}</h2>
+            <h2 id="link-login" className="font-semibold"><AppIcon n="phone" /> {t("connect.link.title")}</h2>
             <p className="text-xs text-slate-600">{t("connect.link.sub")}</p>
           </div>
           <ol className="space-y-3 text-sm">
@@ -202,7 +203,7 @@ export function Connect() {
               <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-emerald-600 text-xs font-bold text-white">1</span>
               <div className="flex-1 space-y-1">
                 <p>{inst?.ssoWantsUrl ? t("connect.link.step1sso") : relogin ? t("connect.link.step1relogin") : t("connect.link.step1")}</p>
-                <Button type="button" variant={linkStarted ? "subtle" : "primary"} onClick={() => openMoodleForLink()} disabled={busy}>🔐 {linkStarted ? t("connect.link.openAgain") : t("connect.link.open")}</Button>
+                <Button type="button" variant={linkStarted ? "subtle" : "primary"} onClick={() => openMoodleForLink()} disabled={busy}><AppIcon n="lock" /> {linkStarted ? t("connect.link.openAgain") : t("connect.link.open")}</Button>
                 {inst?.ssoWantsUrl && <button type="button" onClick={() => openMoodleForLink(true)} className="ms-3 text-xs text-slate-500 underline">{t("connect.link.openDirect")}</button>}
               </div>
             </li>
@@ -210,7 +211,7 @@ export function Connect() {
               <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-emerald-600 text-xs font-bold text-white">2</span>
               <div className="flex-1 space-y-1">
                 <p>{t("connect.link.step2")}</p>
-                <p className="rounded-lg bg-white px-3 py-2 text-xs text-slate-600 ring-1 ring-slate-200">👆 {t("connect.link.step2how")}</p>
+                <p className="rounded-lg bg-white px-3 py-2 text-xs text-slate-600 ring-1 ring-slate-200"><AppIcon n="pointer" /> {t("connect.link.step2how")}</p>
                 <p className="text-xs text-slate-500">{t("connect.link.step2alt")}</p>
               </div>
             </li>
@@ -219,7 +220,7 @@ export function Connect() {
               <div className="flex-1 space-y-2">
                 <p>{t("connect.link.step3")}</p>
                 <div className="flex flex-wrap gap-2">
-                  <Button type="button" onClick={pasteLink} disabled={busy || !linkStarted}>📋 {t("connect.link.paste")}</Button>
+                  <Button type="button" onClick={pasteLink} disabled={busy || !linkStarted}><AppIcon n="copy" /> {t("connect.link.paste")}</Button>
                 </div>
                 <Input dir="ltr" aria-label={t("connect.link.field")} placeholder="moodlemobile://token=…" value={appLink} disabled={!linkStarted || busy}
                   onChange={(e) => onLinkInput(e.target.value)} />
@@ -230,7 +231,7 @@ export function Connect() {
           <p className="text-xs text-slate-500">{t("connect.link.note")}</p>
           {!hasExt && (
             <details className="rounded-xl bg-white p-3 ring-1 ring-slate-200">
-              <summary className="cursor-pointer text-sm font-semibold text-brand-700">🧩 {t("connect.link.extTitle")}</summary>
+              <summary className="cursor-pointer text-sm font-semibold text-brand-700"><AppIcon n="puzzle" /> {t("connect.link.extTitle")}</summary>
               <div className="mt-2 space-y-2 text-sm">
                 <p className="text-slate-600">{t("connect.link.extBody")}</p>
                 <ExtensionGuide onDetected={onExtFound} />
@@ -296,7 +297,7 @@ function ConnectProgress({ stage, site }: { stage: Stage; site: string }) {
         <ol className="mt-4 space-y-2 text-sm">
           {STAGES.map((s, i) => (
             <li key={s} className={`flex items-center gap-2 ${i > at ? "text-slate-400" : i === at ? "font-semibold text-slate-900" : "text-slate-600"}`}>
-              <span aria-hidden className="w-5 text-center">{i < at ? "✅" : i === at ? "⏳" : "○"}</span>
+              <span aria-hidden className="w-5 text-center">{i < at ? <AppIcon n="checkCircle" /> : i === at ? <AppIcon n="hourglass" /> : <AppIcon n="circle" />}</span>
               {t(`connect.progress.${s}`)}
             </li>
           ))}

@@ -5,8 +5,9 @@ import { useTranslation } from "react-i18next";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "../db/db";
 import { PRESETS, heatmap, level, minutesByCourse, streak } from "../planner/focus";
-import { Button, Card, Field, Input, Select } from "../components/ui";
+import { Button, Card, Field, Input, Select, PageTitle } from "../components/ui";
 import { MUTE_KEY, mmss, pauseFocus, resumeFocus, setFocusCourse, startFocus, stopFocus, useFocusRun } from "../planner/focusRun";
+import { AppIcon } from "../components/ui/AppIcons";
 
 export function FocusPage() {
   const off = useModulesOff();
@@ -48,11 +49,11 @@ export function FocusPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
-      <h1 className="text-2xl font-bold">⏱️ {t("focus.title")}</h1>
-      {!off.includes("hours") && <a href="#/hours" className="inline-block text-sm text-brand-700 hover:underline">🤝 {t("hours.focusLink")}</a>}
+      <PageTitle n="timer" tone="slate">{t("focus.title")}</PageTitle>
+      {!off.includes("hours") && <a href="#/hours" className="inline-block text-sm text-brand-700 hover:underline"><AppIcon n="users" /> {t("hours.focusLink")}</a>}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-[1fr_260px]">
         <Card className="flex flex-col items-center gap-4">
-          {block && <p className="text-sm text-violet-800">📖 {block.title}</p>}
+          {block && <p className="text-sm text-violet-800"><AppIcon n="book" /> {block.title}</p>}
           <div className="relative h-52 w-52">
             <svg viewBox="0 0 200 200" className="h-full w-full -rotate-90" aria-hidden>
               <circle cx="100" cy="100" r={R} className="fill-none stroke-slate-100" strokeWidth="12" />
@@ -60,16 +61,16 @@ export function FocusPage() {
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center">
               <span className="text-xs text-slate-500">{run ? t(`focus.phase.${run.phase}`) : t("focus.ready")}</span>
-              <span className="font-mono text-5xl font-bold tabular-nums" dir="ltr" role="timer" aria-live="off">{mm}:{ss}</span>
+              <span className="text-5xl font-extrabold tabular-nums" dir="ltr" role="timer" aria-live="off">{mm}:{ss}</span>
             </div>
           </div>
           <p className="sr-only" aria-live="polite">{run ? t(`focus.phase.${run.phase}`) : ""}</p>
           <div className="flex flex-wrap justify-center gap-2">
-            {!run && <Button onClick={start}>▶ {t("focus.start")}</Button>}
-            {run?.endsAt && <Button variant="subtle" onClick={pause}>⏸ {t("focus.pause")}</Button>}
-            {run && !run.endsAt && <Button onClick={resume}>▶ {t("focus.resume")}</Button>}
-            {run && <Button variant="ghost" onClick={() => void stop()}>⏹ {t("focus.stop")}</Button>}
-            <Button variant="ghost" aria-pressed={muted} onClick={() => { const m = !muted; setMuted(m); localStorage.setItem(MUTE_KEY, m ? "1" : "0"); }}>{muted ? "🔇" : "🔔"} <span className="sr-only">{t("focus.mute")}</span></Button>
+            {!run && <Button onClick={start}><AppIcon n="play" /> {t("focus.start")}</Button>}
+            {run?.endsAt && <Button variant="subtle" onClick={pause}><AppIcon n="pause" /> {t("focus.pause")}</Button>}
+            {run && !run.endsAt && <Button onClick={resume}><AppIcon n="play" /> {t("focus.resume")}</Button>}
+            {run && <Button variant="ghost" onClick={() => void stop()}><AppIcon n="stop" /> {t("focus.stop")}</Button>}
+            <Button variant="ghost" aria-pressed={muted} onClick={() => { const m = !muted; setMuted(m); localStorage.setItem(MUTE_KEY, m ? "1" : "0"); }}>{muted ? <AppIcon n="volumeOff" /> : <AppIcon n="bell" />} <span className="sr-only">{t("focus.mute")}</span></Button>
           </div>
           {!run && typeof Notification !== "undefined" && Notification.permission === "default" && (
             <button type="button" className="text-xs text-brand-700 underline" onClick={() => void Notification.requestPermission()}>{t("focus.allowNotify")}</button>
@@ -99,8 +100,8 @@ export function FocusPage() {
 
       <Card className="space-y-3">
         <div className="flex flex-wrap items-baseline gap-3">
-          <h2 className="font-semibold">🔥 {t("focus.streak", { count: streak(sessions) })}</h2>
-          <span className="text-xs text-slate-500">🔒 {t("focus.private")}</span>
+          <h2 className="font-semibold"><AppIcon n="flame" /> {t("focus.streak", { count: streak(sessions) })}</h2>
+          <span className="text-xs text-slate-500"><AppIcon n="lock" /> {t("focus.private")}</span>
         </div>
         <div className="overflow-x-auto">
           <div className="grid w-max grid-flow-col grid-rows-7 gap-1" dir="ltr" role="img" aria-label={t("focus.heatmap")}>

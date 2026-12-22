@@ -13,7 +13,7 @@ export function ShowMore({ rest, onMore }: { rest: number; onMore: () => void })
   if (rest <= 0) return null;
   return (
     <div className="flex justify-center py-2">
-      <button type="button" onClick={onMore} className="min-h-10 rounded-full bg-white px-4 text-sm font-medium text-brand-700 shadow-sm ring-1 ring-slate-200 hover:ring-brand-600 dark:bg-slate-900">
+      <button type="button" onClick={onMore} className="min-h-10 rounded-full bg-white px-4 text-sm font-medium text-brand-700 shadow-sm ring-1 ring-slate-200 hover:ring-brand-600">
         {t("common.showMore", { count: rest })}
       </button>
     </div>

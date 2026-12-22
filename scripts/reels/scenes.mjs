@@ -39,7 +39,7 @@ export const reels = {
     { dur: 7, caption: ["המתכנן בונה לכם לו״ז אחורה מההגשות", "כולל WebCourse ו-Git, ובלי לגעת בשבת."], hl: "לו״ז", async setup(page) { await go(page, BASE + "#/calendar?view=planner"); },
       async run(page) {
         await step("crunch", async () => { await sleep(300); });
-        await step("add task", async () => { const i = page.locator("main input[type=text], main input:not([type])").first(); await click(page, i); await type(page, "הגשה ב-WebCourse", 55); await click(page, btn(page, /^＋ הוספה$|^＋$/)); });
+        await step("add task", async () => { const i = page.locator("main input[type=text], main input:not([type])").first(); await click(page, i); await type(page, "הגשה ב-WebCourse", 55); await click(page, btn(page, /^\s*הוספה( משימה)?$/)); });
         await step("shabbat", () => click(page, btn(page, /^שבת$/)));
         await step("plan", () => click(page, btn(page, /הצעת תכנית/), { pause: 1200 }));
         await step("show", () => smoothScroll(page, 320, 1000));
@@ -68,7 +68,7 @@ export const reels = {
     { dur: 7, caption: ["מסיכומים עם נוסחאות וקוד,", "לדף נוסחאות להדפסה וכרטיסיות ״המבחן מחר״."], hl: "דף נוסחאות", async setup(page) { await go(page, C(1, "?tab=notes")); },
       async run(page) {
         await step("note", () => click(page, btn(page, /תצוגה מקדימה/), { pause: 700 }));
-        await step("sheet", () => click(page, btn(page, /🖨️/), { pause: 900 }));
+        await step("sheet", () => click(page, btn(page, /דף נוסחאות/), { pause: 900 }));
         await step("cols", () => click(page, btn(page, /^3$/), { pause: 700 }));
         await step("font", async () => { const r = page.locator("input[type=range]").first(); const b = await r.boundingBox(); await moveTo(page, b.x + b.width * 0.5, b.y + b.height / 2); await page.mouse.down(); for (let k = 1; k <= 10; k++) { await page.mouse.move(b.x + b.width * (0.5 - k * 0.025), b.y + b.height / 2); await sleep(30); } await page.mouse.up(); await sleep(500); });
         
@@ -93,13 +93,13 @@ export const reels = {
         await step("name", async () => { const i = page.locator("form input").first(); await click(page, i); await type(page, "חברותא באלגו", 60); await page.locator("form select").first().selectOption({ index: 1 }); await sleep(400); });
         await step("create", () => click(page, btn(page, /יצירת קבוצה/), { pause: 1300 }));
         await step("room", () => click(page, btn(page, /^כניסה לחדר$/), { pause: 900 }));
-        await step("timer", () => click(page, btn(page, /▶ התחלה/), { pause: 500 }));
+        await step("timer", () => click(page, btn(page, /^\s*התחלה/), { pause: 500 }));
         await step("board", async () => { await click(page, page.getByText("לוח הכנה למבחן"), { pause: 1400 }); });
         await page.getByRole("button", { name: /יציאה מהחדר/ }).first().click({ timeout: 3000 }).catch(() => {});
       } },
     { dur: 7.5, caption: ["הנתונים שלכם נשארים שלכם.", "מוצפן במכשיר, מגובה לענן שלכם, ועובר לטלפון ב-QR."], hl: "שלכם", async setup(page) { await go(page, BASE + "#/settings"); },
       async run(page) {
-        await step("cloud", async () => { await page.getByText("🟢 Google Drive").first().scrollIntoViewIfNeeded(); await sleep(1400); });
+        await step("cloud", async () => { await page.getByText("Google Drive").first().scrollIntoViewIfNeeded(); await sleep(1400); });
         await step("scroll", () => smoothScroll(page, 200, 800));
         await step("pair", async () => { await click(page, btn(page, /הצגת QR/), { pause: 1500 }); });
       } },

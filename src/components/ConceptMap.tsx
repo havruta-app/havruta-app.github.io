@@ -11,6 +11,7 @@ import type { Note } from "../notes/notes";
 import { isDemo } from "../demo/mode";
 import { Alert, Button, Input } from "./ui";
 import { toast } from "./fx";
+import { AppIcon } from "./ui/AppIcons";
 
 const W = 900;
 type Kind = "note" | "unit" | "tag" | "concept";
@@ -104,11 +105,11 @@ export function ConceptMap({ courseId, notes, onOpen }: { courseId: string; note
     <div className="space-y-2">
       <p className="text-sm text-slate-600">{t("conceptMap.hint")}</p>
       <div className="flex flex-wrap items-center gap-2">
-        <Button onClick={() => void buildWithAi()} disabled={busy}>{busy ? `✨ ${t("conceptMap.building")}` : `✨ ${hasAi ? t("conceptMap.rebuild") : t("conceptMap.buildAi")}`}</Button>
-        <Button variant={connect ? "primary" : "subtle"} aria-pressed={connect} onClick={() => { setConnect((c) => !c); setFrom(null); setFocus(null); }}>🔗 {connect ? t("conceptMap.connectOn") : t("conceptMap.connect")}</Button>
+        <Button onClick={() => void buildWithAi()} disabled={busy}>{busy ? <><AppIcon n="sparkles" /> {t("conceptMap.building")}</> : <><AppIcon n="sparkles" /> {hasAi ? t("conceptMap.rebuild") : t("conceptMap.buildAi")}</>}</Button>
+        <Button variant={connect ? "primary" : "subtle"} aria-pressed={connect} onClick={() => { setConnect((c) => !c); setFrom(null); setFocus(null); }}><AppIcon n="link" /> {connect ? t("conceptMap.connectOn") : t("conceptMap.connect")}</Button>
         <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); void addConcept(); }}>
           <Input value={newConcept} onChange={(e) => setNewConcept(e.target.value)} placeholder={t("conceptMap.newConcept")} aria-label={t("conceptMap.newConcept")} className="!w-44" />
-          <Button variant="subtle" type="submit" disabled={!newConcept.trim()}>＋</Button>
+          <Button variant="subtle" type="submit" disabled={!newConcept.trim()} aria-label={t("kanban.add")} title={t("kanban.add")}><AppIcon n="plus" /></Button>
         </form>
         {hasAi && <button className="ms-auto text-sm text-slate-500 hover:underline" onClick={() => void clearAi()}>{t("conceptMap.clearAi")}</button>}
       </div>
@@ -163,8 +164,8 @@ export function ConceptMap({ courseId, notes, onOpen }: { courseId: string; note
             {extra.links.map((l, i) => (
               <li key={i} className="flex items-center gap-2">
                 <span dir="auto">{linkName(l.a)} {l.prereq ? "→" : "—"} {linkName(l.b)}{l.rel ? ` · ${l.rel}` : ""}</span>
-                <span className="text-xs text-slate-500">{l.by === "ai" ? "✨ AI" : t("conceptMap.mine")}</span>
-                <button className="ms-auto text-xs text-red-700 hover:underline" onClick={() => void removeLink(i)} aria-label={t("conceptMap.removeLink")}>🗑</button>
+                <span className="text-xs text-slate-500">{l.by === "ai" ? <><AppIcon n="sparkles" /> AI</> : t("conceptMap.mine")}</span>
+                <button className="ms-auto text-xs text-red-700 hover:underline" onClick={() => void removeLink(i)} aria-label={t("conceptMap.removeLink")}><AppIcon n="trash" /></button>
               </li>
             ))}
           </ul>

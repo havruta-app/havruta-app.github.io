@@ -7,7 +7,7 @@ import { db, type PlannerItem } from "../db/db";
 
 export type PersonalKind = NonNullable<PlannerItem["kind"]>;
 export const PERSONAL_KINDS: PersonalKind[] = ["homework", "task", "meeting", "exam"];
-export const KIND_ICON: Record<PersonalKind, string> = { homework: "🧾", task: "✔️", meeting: "🤝", exam: "🖊️" };
+export const KIND_ICON: Record<PersonalKind, string> = { homework: "file", task: "check", meeting: "users", exam: "pencil" };
 /** Soft chip colours per kind (calm palette tokens). */
 export const KIND_CHIP: Record<PersonalKind, string> = {
   homework: "border-amber-200 bg-amber-50 text-amber-900",

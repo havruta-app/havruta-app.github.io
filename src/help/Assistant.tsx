@@ -11,6 +11,7 @@ import { HelpIndex, type Answer } from "./search";
 import { StuckActions } from "../components/StuckHelp";
 import { useFocusTrap } from "../components/useFocusTrap";
 import { Input } from "../components/ui";
+import { AppIcon } from "../components/ui/AppIcons";
 
 type Turn = { id: number; q: string; a: Answer } | { id: number; cat: KbCat } | { id: number; article: KbArticle };
 const POPULAR = ["connect", "phone", "exams", "hide-course", "ics", "backup", "pin", "room"];
@@ -54,7 +55,7 @@ export default function Assistant({ info, onClose }: { info: string; onClose: ()
 
   const Card = ({ a, main }: { a: KbArticle; main?: boolean }) => (
     <div className={`rounded-xl border bg-white p-3 ${main ? "border-brand-200 shadow-sm" : "border-slate-200"}`}>
-      <p className="font-semibold text-slate-900"><span aria-hidden>{a.icon}</span> {L(a).t}</p>
+      <p className="font-semibold text-slate-900"><span aria-hidden><AppIcon n={a.icon} /></span> {L(a).t}</p>
       <ol className="mt-1.5 list-decimal space-y-1 ps-5 text-sm leading-relaxed text-slate-700">
         {L(a).s.split(" | ").map((s, i) => <li key={i}>{s}</li>)}
       </ol>
@@ -71,28 +72,28 @@ export default function Assistant({ info, onClose }: { info: string; onClose: ()
     return (
       <div className="space-y-2">
         {a.tier === "high" && <><Card a={a.hits[0].a} main />
-          {a.hits.length > 1 && <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500">{t("help.related")} {a.hits.slice(1, 3).map((h) => <Chip key={h.a.id} onClick={() => open(h.a)}>{h.a.icon} {L(h.a).t}</Chip>)}</div>}</>}
+          {a.hits.length > 1 && <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500">{t("help.related")} {a.hits.slice(1, 3).map((h) => <Chip key={h.a.id} onClick={() => open(h.a)}><AppIcon n={h.a.icon} /> {L(h.a).t}</Chip>)}</div>}</>}
         {a.tier === "medium" && <><p className="text-sm text-slate-600">{t("help.maybe")}</p>
-          <div className="flex flex-col gap-1.5">{a.hits.slice(0, 3).map((h) => <Chip key={h.a.id} onClick={() => open(h.a)}>{h.a.icon} {L(h.a).t}</Chip>)}</div></>}
+          <div className="flex flex-col gap-1.5">{a.hits.slice(0, 3).map((h) => <Chip key={h.a.id} onClick={() => open(h.a)}><AppIcon n={h.a.icon} /> {L(h.a).t}</Chip>)}</div></>}
         {a.tier === "low" && <><p className="text-sm text-slate-600">{t("help.notSure")}</p><Cats /></>}
         {(a.contact || a.tier === "low") && (
-          <button type="button" onClick={() => setTab("contact")} className="min-h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50">💬 {t("help.toContact")}</button>
+          <button type="button" onClick={() => setTab("contact")} className="min-h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50"><AppIcon n="chat" /> {t("help.toContact")}</button>
         )}
       </div>
     );
   };
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/30 sm:items-end sm:justify-end sm:bg-transparent sm:p-5 print:hidden" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 sm:items-end sm:justify-end sm:bg-transparent sm:p-5 print:hidden" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div ref={box} role="dialog" aria-modal="true" aria-labelledby="help-title" tabIndex={-1}
         className="flex h-[85dvh] w-full flex-col overflow-hidden rounded-t-2xl bg-slate-50 shadow-2xl ring-1 ring-slate-200 sm:h-[min(38rem,calc(100dvh-2.5rem))] sm:w-[25rem] sm:rounded-2xl">
         <div className="flex items-center gap-2 border-b border-slate-200 bg-white px-4 py-3">
-          <span aria-hidden className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-50 text-lg">🧭</span>
+          <span aria-hidden className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-50 text-lg"><AppIcon n="compass" /></span>
           <div className="min-w-0 flex-1">
             <h2 id="help-title" className="font-bold text-slate-900">{t("help.title")}</h2>
             <p className="text-xs text-slate-500">{t("help.sub")}</p>
           </div>
-          <button type="button" onClick={onClose} className="min-h-9 min-w-9 rounded-lg text-slate-500 hover:bg-slate-100" aria-label={t("common.close")}>✕</button>
+          <button type="button" onClick={onClose} className="min-h-9 min-w-9 rounded-lg text-slate-500 hover:bg-slate-100" aria-label={t("common.close")}><AppIcon n="x" /></button>
         </div>
         <div role="tablist" className="flex gap-1 border-b border-slate-200 bg-white px-3 pb-2">
           {(["ask", "contact"] as const).map((id) => (
@@ -108,7 +109,7 @@ export default function Assistant({ info, onClose }: { info: string; onClose: ()
               <div className="space-y-2">
                 <p className="text-sm text-slate-700">{t("help.hello")}</p>
                 <p className="text-xs font-semibold text-slate-500">{t("help.popular")}</p>
-                <div className="flex flex-wrap gap-1.5">{POPULAR.map((id) => KB.find((a) => a.id === id)!).map((a) => <Chip key={a.id} onClick={() => open(a)}>{a.icon} {L(a).t}</Chip>)}</div>
+                <div className="flex flex-wrap gap-1.5">{POPULAR.map((id) => KB.find((a) => a.id === id)!).map((a) => <Chip key={a.id} onClick={() => open(a)}><AppIcon n={a.icon} /> {L(a).t}</Chip>)}</div>
                 <p className="pt-1 text-xs font-semibold text-slate-500">{t("help.topics")}</p>
                 <Cats />
               </div>
@@ -117,7 +118,7 @@ export default function Assistant({ info, onClose }: { info: string; onClose: ()
                   {"q" in turn && <p className="ms-auto w-fit max-w-[85%] rounded-2xl rounded-ee-md bg-brand-700 px-3 py-2 text-sm text-white" dir="auto">{turn.q}</p>}
                   {"q" in turn && answer(turn)}
                   {"cat" in turn && <><p className="text-sm font-semibold text-slate-700">{t(`help.cats.${turn.cat}`)}</p>
-                    <div className="flex flex-col gap-1.5">{KB.filter((a) => a.cat === turn.cat).map((a) => <Chip key={a.id} onClick={() => open(a)}>{a.icon} {L(a).t}</Chip>)}</div></>}
+                    <div className="flex flex-col gap-1.5">{KB.filter((a) => a.cat === turn.cat).map((a) => <Chip key={a.id} onClick={() => open(a)}><AppIcon n={a.icon} /> {L(a).t}</Chip>)}</div></>}
                   {"article" in turn && <Card a={turn.article} main />}
                 </div>
               ))}

@@ -34,7 +34,7 @@ test("grading comments: keys, score, copy, next student and sharing", async ({ p
   await page.keyboard.press("1"); await page.keyboard.press("3");
   await expect(page.getByTestId("snippet-score")).toHaveText("88");
   await page.getByLabel("הערה חדשה").fill("כתיב לא ברור (-2)");
-  await page.getByRole("button", { name: "＋ הוספה" }).click();
+  await page.getByRole("button", { name: "הוספה", exact: true }).click();
   await page.getByRole("button", { name: /כתיב לא ברור/ }).click();
   await expect(page.getByTestId("snippet-score")).toHaveText("86");
   await page.getByRole("button", { name: /העתקה ל-Moodle/ }).click();

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Attachment } from "../db/db";
 import { directUrl, openSealed, openedBlob, type Opened } from "../social/sealedFile";
+import { AppIcon } from "./ui/AppIcons";
 
 const formatSize = (n: number) => (n > 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 
@@ -46,7 +47,7 @@ export function SealedAttachment({ a }: { a: Attachment & { sealed: NonNullable<
   return (
     <div className="space-y-1">
       <button type="button" onClick={open} disabled={state === "busy"} className="inline-flex items-center gap-1 rounded border border-emerald-200 bg-emerald-50 px-2 py-1 text-xs text-emerald-800 hover:bg-emerald-100" title={t("sealed.hint")}>
-        🔒 <bdi>{a.name}</bdi>{a.size ? <span dir="ltr">· {formatSize(a.size)}</span> : null} · {state === "busy" ? t("sealed.opening") : t("sealed.open")}
+        <AppIcon n="lock" /> <bdi>{a.name}</bdi>{a.size ? <span dir="ltr">· {formatSize(a.size)}</span> : null} · {state === "busy" ? t("sealed.opening") : t("sealed.open")}
       </button>
       {state === "manual" && (
         <div className="max-w-md rounded-lg border border-slate-200 bg-white p-2 text-xs text-slate-700">
@@ -58,7 +59,7 @@ export function SealedAttachment({ a }: { a: Attachment & { sealed: NonNullable<
           </div>
         </div>
       )}
-      {state === "error" && <p className="text-xs text-red-700">⚠️ {err}</p>}
+      {state === "error" && <p className="text-xs text-red-700"><AppIcon n="alert" /> {err}</p>}
       {view && (
         <div className="space-y-1">
           {view.inline && view.type.startsWith("image/") && <img src={view.url} alt={view.name} className="max-h-80 max-w-full rounded border border-slate-200" />}

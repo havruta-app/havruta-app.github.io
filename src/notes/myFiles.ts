@@ -52,7 +52,7 @@ const JUNK = /^(\.ds_store|thumbs\.db|desktop\.ini|icon\r?)$|^~\$|\.(tmp|crdownl
 /** Every real file is kept: shown when the browser can, otherwise offered for download. */
 export const supported = (name: string) => !!name && !name.startsWith(".") && !JUNK.test(name);
 
-export const KIND_ICON: Record<MyFileKind, string> = { pdf: "📕", image: "🖼️", text: "📄", markdown: "📝", html: "🌐", sdocx: "🗒️", office: "📘", other: "📎" };
+export const KIND_ICON: Record<MyFileKind, string> = { pdf: "file", image: "image", text: "file", markdown: "clipboard", html: "globe", sdocx: "sticky", office: "book", other: "clip" };
 
 /** Plain text from an HTML export (Apple Notes / Notability "export as HTML"): blocks become lines. */
 export function htmlToText(html: string): string {

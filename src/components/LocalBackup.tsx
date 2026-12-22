@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { downloadJSON, makeBackupFile, restoreBackupFile } from "../backup/localFile";
 import { getKV } from "../db/db";
 import { Alert, Button, Card, Field, Input, errMsg } from "./ui";
+import { AppIcon } from "./ui/AppIcons";
 
 /** Download an encrypted backup file, or restore one, with no cloud involved. */
 export function LocalBackupCard() {
@@ -45,7 +46,7 @@ export function LocalBackupCard() {
   return (
     <Card className="space-y-3">
       <div>
-        <h2 className="font-semibold">💾 {t("localBackup.title")}</h2>
+        <h2 className="font-semibold"><AppIcon n="save" /> {t("localBackup.title")}</h2>
         <p className="text-sm text-slate-600">{t("localBackup.sub")}</p>
       </div>
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -54,15 +55,15 @@ export function LocalBackupCard() {
       </div>
       <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={withSecrets} onChange={(e) => setWithSecrets(e.target.checked)} />{t("localBackup.withSecrets")}</label>
       <div className="flex flex-wrap gap-2">
-        <Button type="button" onClick={download} disabled={busy}>⬇️ {t("localBackup.download")}</Button>
+        <Button type="button" onClick={download} disabled={busy}><AppIcon n="download" /> {t("localBackup.download")}</Button>
         <label className="inline-flex cursor-pointer items-center rounded-lg bg-slate-100 px-4 py-2 text-sm font-medium hover:bg-slate-200">
-          ⬆️ {t("localBackup.restore")}
+          <AppIcon n="upload" /> {t("localBackup.restore")}
           <input type="file" accept=".json,application/json" className="sr-only" disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void restore(f); }} />
         </label>
         <button type="button" className="text-xs text-slate-500 underline" onClick={downloadPreMerge}>{t("localBackup.preMerge")}</button>
       </div>
       {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
-      <p className="text-xs text-slate-500">🔒 {t("localBackup.privacy")}</p>
+      <p className="text-xs text-slate-500"><AppIcon n="lock" /> {t("localBackup.privacy")}</p>
     </Card>
   );
 }

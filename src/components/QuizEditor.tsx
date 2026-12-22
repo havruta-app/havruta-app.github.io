@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import type { QuizQ } from "../study/srs";
 import { quizProblems } from "../study/quizzes";
 import { Alert, Button, Card, Input, Textarea } from "./ui";
+import { AppIcon } from "./ui/AppIcons";
 
 const blank = (): QuizQ => ({ q: "", options: ["", "", "", ""], answer: 0, explain: "" });
 
@@ -29,10 +30,10 @@ export function QuizEditor({ title: t0 = "", qs: q0, onSave, onCancel }: { title
 
   return (
     <Card className="space-y-3">
-      <h3 className="font-semibold">✍️ {t("quizEdit.title")}</h3>
+      <h3 className="font-semibold"><AppIcon n="write" /> {t("quizEdit.title")}</h3>
       <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t("quizEdit.name")} aria-label={t("quizEdit.name")} dir="auto" />
       {qs.map((q, i) => (
-        <fieldset key={i} className={`space-y-2 rounded-xl border p-3 ${bad.includes(i) ? "border-red-300 bg-red-50/40" : "border-slate-200"}`}>
+        <fieldset key={i} className={`space-y-2 rounded-xl border p-3 ${bad.includes(i) ? "border-red-300 bg-red-50/50" : "border-slate-200"}`}>
           <legend className="px-1 text-xs text-slate-500">{t("study.quiz.q", { n: i + 1 })}</legend>
           <Textarea rows={2} dir="auto" value={q.q} onChange={(e) => set(i, { q: e.target.value })} placeholder={t("quizEdit.question")} aria-label={t("quizEdit.question")} />
           <div className="flex gap-2 text-xs">
@@ -48,20 +49,20 @@ export function QuizEditor({ title: t0 = "", qs: q0, onSave, onCancel }: { title
                 </div>
               ))}
               <p className="text-[11px] text-slate-500">{t("quizEdit.markCorrect")}</p>
-              {q.options.length < 6 && <button type="button" className="text-xs text-brand-700 hover:underline" onClick={() => set(i, { options: [...q.options!, ""] })}>＋ {t("quizEdit.addOption")}</button>}
+              {q.options.length < 6 && <button type="button" className="text-xs text-brand-700 hover:underline" onClick={() => set(i, { options: [...q.options!, ""] })}><AppIcon n="plus" /> {t("quizEdit.addOption")}</button>}
             </div>
           ) : (
             <Textarea rows={2} dir="auto" value={String(q.answer)} onChange={(e) => set(i, { answer: e.target.value })} placeholder={t("quizEdit.answer")} aria-label={t("quizEdit.answer")} />
           )}
           <Textarea rows={2} dir="auto" value={q.explain} onChange={(e) => set(i, { explain: e.target.value })} placeholder={t("quizEdit.explain")} aria-label={t("quizEdit.explain")} />
-          {qs.length > 1 && <button type="button" className="text-xs text-red-700 hover:underline" onClick={() => setQs((l) => l.filter((_, k) => k !== i))}>✕ {t("quizEdit.remove")}</button>}
+          {qs.length > 1 && <button type="button" className="text-xs text-red-700 hover:underline" onClick={() => setQs((l) => l.filter((_, k) => k !== i))}><AppIcon n="x" /> {t("quizEdit.remove")}</button>}
         </fieldset>
       ))}
       {bad.length > 0 && <Alert tone="error">{t("quizEdit.fix")}</Alert>}
       {!title.trim() && bad.length === 0 && <p className="text-xs text-slate-500">{t("quizEdit.needName")}</p>}
       <div className="flex flex-wrap gap-2">
-        {qs.length < 30 && <Button variant="subtle" onClick={() => setQs((l) => [...l, blank()])}>＋ {t("quizEdit.addQ")}</Button>}
-        <Button onClick={save} disabled={!title.trim()}>💾 {t("quizEdit.save")}</Button>
+        {qs.length < 30 && <Button variant="subtle" onClick={() => setQs((l) => [...l, blank()])}><AppIcon n="plus" /> {t("quizEdit.addQ")}</Button>}
+        <Button onClick={save} disabled={!title.trim()}><AppIcon n="save" /> {t("quizEdit.save")}</Button>
         <Button variant="ghost" onClick={onCancel}>{t("common.cancel")}</Button>
       </div>
     </Card>

@@ -4,7 +4,7 @@
     "tagline": "Your whole course in one place, learning together"
   },
   "nav": {
-    "dashboard": "Dashboard",
+    "dashboard": "My day",
     "groups": "Groups",
     "settings": "Settings",
     "lock": "Log out",
@@ -29,7 +29,9 @@
     "expand": "Expand menu",
     "mail": "Mail",
     "schedule": "Timetable",
-    "hours": "Scholarship hours"
+    "hours": "Scholarship hours",
+    "space": "Study space",
+    "profile": "Appearance, language and sign out"
   },
   "common": {
     "save": "Save",
@@ -66,23 +68,23 @@
     "restore": "Restore from my cloud",
     "displayName": "Name others will see (optional)",
     "displayNameHint": "How you appear in feeds and study rooms. A nickname is fine. Without one you show as \"Student\".",
-    "welcomeBack": "Good to see you again 👋",
+    "welcomeBack": "Good to see you again",
     "welcomeBackSub": "Your code opens the vault on this device",
-    "helloName": "Hi {{name}}, good to see you 👋",
-    "hello": "Good to see you 👋",
-    "welcomeName": "Welcome to Havruta, {{name}}! 🎉",
-    "welcome": "Welcome to Havruta! 🎉",
-    "restored": "Vault restored. Now enter your code 🔓",
+    "helloName": "Hi {{name}}, good to see you",
+    "hello": "Good to see you",
+    "welcomeName": "Welcome to Havruta, {{name}}!",
+    "welcome": "Welcome to Havruta!",
+    "restored": "Vault restored. Now enter your code",
     "show": "Show code",
     "hide": "Hide code",
     "matches": "Codes match",
     "backToAbout": "← Back to what Havruta is",
     "strength": {
       "0": "",
-      "1": "😬 Works, but easy to guess. Try a longer code",
-      "2": "🙂 Not bad",
-      "3": "😎 Strong code",
-      "4": "🦾 Very strong code"
+      "1": "Works, but easy to guess. Try a longer code",
+      "2": "Not bad",
+      "3": "Strong code",
+      "4": "Very strong code"
     },
     "forgot": "Forgot your code?"
   },
@@ -98,19 +100,19 @@
     "lastSync": "Synced {{date}}",
     "noCourses": "No courses yet — press Sync.",
     "greeting": {
-      "morning": "Good morning, {{name}} ☀️",
-      "noon": "Good afternoon, {{name}} 🌤️",
-      "evening": "Good evening, {{name}} 🌆",
-      "night": "Good night, {{name}} 🌙"
+      "morning": "Good morning, {{name}}",
+      "noon": "Good afternoon, {{name}}",
+      "evening": "Good evening, {{name}}",
+      "night": "Good night, {{name}}"
     },
     "greetingNoName": {
-      "morning": "Good morning ☀️",
-      "noon": "Good afternoon 🌤️",
-      "evening": "Good evening 🌆",
-      "night": "Good night 🌙"
+      "morning": "Good morning",
+      "noon": "Good afternoon",
+      "evening": "Good evening",
+      "night": "Good night"
     },
-    "synced_one": "🔄 Synced. 1 course up to date",
-    "synced_other": "🔄 Synced. {{count}} courses up to date",
+    "synced_one": "Synced. 1 course up to date",
+    "synced_other": "Synced. {{count}} courses up to date",
     "emptyTitle": "Let's connect your courses",
     "emptyHint": "Takes under a minute and needs no install: sign in to Moodle and copy one link. Connect your phone later from the computer with one QR scan.",
     "stats": {
@@ -118,9 +120,9 @@
       "week": "Due this week",
       "groups": "Groups"
     },
-    "weekSummary_one": "1 deadline this week. You've got this 💪",
-    "weekSummary_other": "{{count}} deadlines this week. You've got this 💪",
-    "weekClear": "Nothing due this week. A good time to get ahead 🌱",
+    "weekSummary_one": "1 deadline this week. You've got this",
+    "weekSummary_other": "{{count}} deadlines this week. You've got this",
+    "weekClear": "Nothing due this week. A good time to get ahead",
     "connectShort": "Institution",
     "courseCount_one": "1 course",
     "courseCount_other": "{{count}} courses",
@@ -155,8 +157,8 @@
     "extError": "The extension couldn't get a token ({{code}}).",
     "viaUniversity": "Log in through my university",
     "otherMethods": "Or connect another way",
-    "found_one": "🎉 Connected! Found 1 course",
-    "found_other": "🎉 Connected! Found {{count}} courses",
+    "found_one": "Connected! Found 1 course",
+    "found_other": "Connected! Found {{count}} courses",
     "link": {
       "title": "Connect without an extension",
       "sub": "Sign in to Moodle as usual, copy one link and paste it here. Nothing to install. On Android phones the link doesn't always stay on the page: there, connect the phone from your computer with a QR scan.",
@@ -344,17 +346,27 @@
     "colors": {
       "sky": "Sky",
       "mint": "Mint",
-      "peach": "Peach",
-      "lavender": "Lavender",
+      "amber": "Amber",
+      "violet": "Violet",
       "rose": "Rose",
-      "sand": "Sand"
+      "teal": "Teal"
     },
     "posts_one": "1 message",
     "posts_other": "{{count}} messages",
     "quiet": "Quiet so far",
     "demoOffline": "Demo mode: this group exists only on this device. In demo mode Havruta connects to no one, so friends who join will not see you and you will not see them. To try a group with a friend, leave demo mode and both use a regular account.",
     "demoNoInvite": "You can't invite friends in demo mode, because nothing is sent. Leave demo mode to create a real group and share it.",
-    "demoJoin": "You are in demo mode. You can join, but you won't be connected to the group's members. To really join, leave demo mode and open the link again."
+    "demoJoin": "You are in demo mode. You can join, but you won't be connected to the group's members. To really join, leave demo mode and open the link again.",
+    "icons": {
+      "users": "People",
+      "book": "Book",
+      "bulb": "Light bulb",
+      "flask": "Flask",
+      "monitor": "Computer",
+      "ruler": "Ruler",
+      "target": "Target",
+      "coffee": "Coffee"
+    }
   },
   "settings": {
     "title": "Settings",
@@ -569,8 +581,8 @@
     "notListening": "You are not hearing the room. Press “Listen to the room” to hear it.",
     "muteAll": "Mute everyone",
     "muteAllHint": "Asks every participant to mute their microphone. Anyone can unmute.",
-    "mutedEveryone": "🤫 You asked everyone to mute their microphone",
-    "mutedByOther": "🤫 {{name}} muted everyone. You can unmute with the microphone button.",
+    "mutedEveryone": "You asked everyone to mute their microphone",
+    "mutedByOther": "{{name}} muted everyone. You can unmute with the microphone button.",
     "mutePeer": "Mute {{name}} for me",
     "unmutePeer": "Unmute {{name}}",
     "camOn": "Turn on camera",
@@ -602,10 +614,13 @@
       "pin": "Pin as the main camera",
       "noVideo": "No cameras on",
       "resize": "Drag to change width"
-    }
+    },
+    "muted": "Muted",
+    "micOn": "On voice",
+    "presenting": "sharing screen"
   },
   "remind": {
-    "title": "⏰ {{name}}",
+    "title": "{{name}}",
     "body": "{{course}} · due {{when}}",
     "calPrefix": "📌",
     "on": "Reminders on",
@@ -627,7 +642,7 @@
       "1": "An hour before"
     },
     "test": "Send a test notification",
-    "testTitle": "⏰ Test notification from Havruta",
+    "testTitle": "Test notification from Havruta",
     "testBody": "This is how deadline reminders will look.",
     "checkNow": "Check now",
     "checked": "Checked. {{count}} reminders sent.",
@@ -844,8 +859,8 @@
     "hide": "Hide grades",
     "refresh": "Refresh grades",
     "refreshed": "Grades updated",
-    "refreshedNew_one": "📊 1 new grade published",
-    "refreshedNew_other": "📊 {{count}} new grades published",
+    "refreshedNew_one": "1 new grade published",
+    "refreshedNew_other": "{{count}} new grades published",
     "emptyCourse": "No grades in this course on Moodle yet. When the lecturer or TA publishes one, it shows up here.",
     "empty": "No grades yet. As soon as one is published on Moodle it shows up here. You can also add a course with a grade you type in.",
     "moodleTotal": "Moodle total",
@@ -906,7 +921,7 @@
     "add": "Add",
     "notifyToggle": "Notify me when a new grade is published",
     "notifyHint": "The notification only says a grade was published and in which course, never the grade, so it does not show on your lock screen. Notifications must be on in Settings.",
-    "notifyTitle": "📊 New grade published",
+    "notifyTitle": "New grade published",
     "notifyOne": "{{item}} · {{course}}",
     "notifyMany": "{{count}} new grades published",
     "newOnCard": "New grade",
@@ -1006,7 +1021,7 @@
     "newPin": "New code (at least 6 characters)",
     "useSubmit": "Open and choose a new code",
     "bad": "That recovery key is not right. Check that you copied all 25 characters.",
-    "recovered": "🔓 Vault opened, and your new code is saved",
+    "recovered": "Vault opened, and your new code is saved",
     "noneOnLock": "No recovery key was created on this device, so the only option is to reset the vault: tokens and keys are deleted, courses and posts stay, and you reconnect.",
     "nudge": "Create a recovery key, so that if you forget your code you won't have to reconnect every service."
   },
@@ -1033,7 +1048,7 @@
     "tooMany": "Too many tries. Show a new code on the computer and scan again.",
     "expired": "The link expired (2 minutes). Show a new code on the computer and scan again.",
     "failed": "Couldn't connect to Moodle with the computer's connections. The connection there may have expired: reconnect on the computer and show a new code.",
-    "done": "📲 Phone connected! {{count}} institutions, {{courses}} courses",
+    "done": "Phone connected! {{count}} institutions, {{courses}} courses",
     "connectHint": "Already connected on a computer?",
     "connectHintLink": "Connect your phone with a QR scan →",
     "alsoSend": "What else to send (Moodle connections are always sent)",
@@ -1079,10 +1094,10 @@
     "today": "This week",
     "emptyTitle": "Build your timetable",
     "emptyBody": "Moodle doesn't know when your courses meet, so add the hours once: with \"Add class\" (you can pick several days at once), or import an .ics file from your university's catalog or schedule planner. Moodle deadlines already show here in yellow.",
-    "freeDay": "Free day 🌿",
+    "freeDay": "Free day",
     "hint": "Click an empty slot to add a task or meeting at that time (or a weekly class from there). Drag items between days.",
     "importNone": "No weekly classes found in the file",
-    "imported": "Added {{count}} classes to your timetable 🎉",
+    "imported": "Added {{count}} classes to your timetable",
     "course": "Course",
     "noCourse": "Other (not from Moodle)",
     "name": "Name",
@@ -1135,7 +1150,7 @@
     "inserted": "Added to the shared notes",
     "aiTitle": "Group AI assistant",
     "aiSub": "Ask about what came up in the group, or ask for a summary or a study plan. Members' names are not sent to the AI.",
-    "roomAi": "✨ AI",
+    "roomAi": "AI",
     "roomInsert": "Add to notes",
     "roomEmpty": "Write something in the shared notes or the chat first.",
     "assignAi": "AI help",
@@ -1151,38 +1166,38 @@
       "student": [
         {
           "id": "summary",
-          "icon": "📝",
+          "icon": "file",
           "label": "Course summary",
           "prompt": "Summarize the course material by topic: the key concepts in each unit with a one-line explanation, and 5 self-check questions at the end."
         },
         {
           "id": "quiz",
-          "icon": "🎯",
+          "icon": "target",
           "label": "Quiz me",
           "prompt": "Quiz me on the material: ask one question at a time, wait for my answer, give short feedback and move on. Start easy and build up."
         },
         {
           "id": "exam",
-          "icon": "🗓️",
+          "icon": "calendar",
           "label": "Exam review plan",
           "prompt": "Build me an exam review plan from the material and open deadlines: what to study each day, where to start and what matters most."
         },
         {
           "id": "cards",
-          "icon": "🃏",
+          "icon": "layers",
           "label": "Flashcards",
           "prompt": "Make 15 flashcards (question and short answer) on the key concepts of the course, as a table."
         },
         {
           "id": "explain",
-          "icon": "💡",
+          "icon": "bulb",
           "label": "Explain a concept",
           "prompt": "Explain simply, with an example: ",
           "draft": true
         },
         {
           "id": "file",
-          "icon": "📄",
+          "icon": "file",
           "label": "Ask about a course file",
           "prompt": "Summarize the attached file and explain its hard parts.",
           "draft": true
@@ -1191,39 +1206,39 @@
       "staff": [
         {
           "id": "recitation",
-          "icon": "🧑‍🏫",
+          "icon": "cap",
           "label": "Prepare a recitation",
           "prompt": "Help me prepare a recitation on the current topics: goals, a 45–90 minute outline, 4–6 worked examples of rising difficulty, common mistakes to address, and 3 short exit questions."
         },
         {
           "id": "faq",
-          "icon": "❓",
+          "icon": "help",
           "label": "FAQ from the feed",
           "prompt": "From the student questions in the feed (in the material), group them into themes, write a short answer for each, and point out what students struggle with most."
         },
         {
           "id": "struggle",
-          "icon": "🔍",
+          "icon": "search",
           "label": "Where students will struggle",
           "prompt": "From the material, which topics are likely hardest for students, what mistakes will come up, and how should I explain them in recitation?"
         },
         {
           "id": "exercise",
-          "icon": "✍️",
+          "icon": "write",
           "label": "Write an exercise or exam question",
           "prompt": "Write a medium-difficulty homework question with a full solution and a grading scheme, on: ",
           "draft": true
         },
         {
           "id": "rubric",
-          "icon": "✅",
+          "icon": "checkCircle",
           "label": "Grading rubric",
           "prompt": "Build a detailed grading rubric (points per part, common mistakes and deductions) for: ",
           "draft": true
         },
         {
           "id": "announce",
-          "icon": "📢",
+          "icon": "megaphone",
           "label": "Announcement to students",
           "prompt": "Draft a short, clear announcement to the course students about: ",
           "draft": true
@@ -1234,26 +1249,26 @@
       "student": [
         {
           "id": "plan",
-          "icon": "🗺️",
+          "icon": "map",
           "label": "Work plan",
           "prompt": "Help me plan this assignment: what exactly is asked, which concepts I need, and a step-by-step plan with a checklist before submitting. Don't solve it for me."
         },
         {
           "id": "explain",
-          "icon": "💡",
+          "icon": "bulb",
           "label": "What is being asked?",
           "prompt": "Explain in plain words what each part of the assignment asks and what I need to know to answer it."
         },
         {
           "id": "hint",
-          "icon": "🪜",
+          "icon": "trend",
           "label": "A hint, not a solution",
           "prompt": "I'm stuck on this part. Give me one small hint without solving it: ",
           "draft": true
         },
         {
           "id": "check",
-          "icon": "🔎",
+          "icon": "search",
           "label": "Feedback on my solution",
           "prompt": "Here is my solution (or in the attached file). Tell me where there are mistakes or gaps, without writing the solution for me:\n",
           "draft": true
@@ -1262,19 +1277,19 @@
       "staff": [
         {
           "id": "solution",
-          "icon": "🧩",
+          "icon": "puzzle",
           "label": "Sample solution",
           "prompt": "Write a full sample solution for the assignment, organized by part."
         },
         {
           "id": "rubric",
-          "icon": "✅",
+          "icon": "checkCircle",
           "label": "Grading rubric",
           "prompt": "Build a grading rubric for the assignment: points per part, expected mistakes and how much to deduct for each."
         },
         {
           "id": "mistakes",
-          "icon": "⚠️",
+          "icon": "alert",
           "label": "Expected mistakes",
           "prompt": "What mistakes will students likely make in this assignment? Also draft a short clarification for the forum to prevent them."
         }
@@ -1283,25 +1298,25 @@
     "group": [
       {
         "id": "summary",
-        "icon": "🧾",
+        "icon": "clipboard",
         "label": "Summarize the discussion",
         "prompt": "Summarize what came up in the group: topics, conclusions, and what to do next."
       },
       {
         "id": "open",
-        "icon": "❓",
+        "icon": "help",
         "label": "Unanswered questions",
         "prompt": "Which questions came up in the group without a good answer yet? Give each a short answer or a direction."
       },
       {
         "id": "plan",
-        "icon": "🗓️",
+        "icon": "calendar",
         "label": "Group study plan",
         "prompt": "Build a shared study plan for the group before the exam: split topics between members and plan sessions."
       },
       {
         "id": "quiz",
-        "icon": "🎯",
+        "icon": "target",
         "label": "Group quiz",
         "prompt": "Make an 8-question quiz for the group on what came up, with answers at the end."
       }
@@ -1309,19 +1324,19 @@
     "room": [
       {
         "id": "recap",
-        "icon": "🧾",
+        "icon": "clipboard",
         "label": "Session recap",
         "prompt": "Summarize the study session: what we learned, what is still unclear, and next steps."
       },
       {
         "id": "tidy",
-        "icon": "🧹",
+        "icon": "sparkles",
         "label": "Tidy the shared notes",
         "prompt": "Turn the shared notes into a clean summary organized by topic, without adding anything that was not in them."
       },
       {
         "id": "quiz",
-        "icon": "🎯",
+        "icon": "target",
         "label": "Check questions",
         "prompt": "Write 5 short self-check questions on what we covered in the session."
       }
@@ -1550,7 +1565,7 @@
       "slides_other": "{{count}} slides",
       "remove": "Remove",
       "removeConfirm": "Remove {{name}} from your materials?",
-      "scanned": "⚠️ {{empty}} of {{pages}} pages have no text: this is probably a scanned document (pictures of pages). The AI cannot read such pages. If there is a typed version, add that instead.",
+      "scanned": "{{empty}} of {{pages}} pages have no text: this is probably a scanned document (pictures of pages). The AI cannot read such pages. If there is a typed version, add that instead.",
       "someEmpty_one": "1 page has no text (maybe a picture or diagram).",
       "someEmpty_other": "{{count}} pages have no text (maybe pictures or diagrams).",
       "fixHebrew": "Fix Hebrew letter order (the text looks stored reversed)",
@@ -1607,7 +1622,7 @@
       "cramWhich": "Which cards",
       "cramFilter": {
         "all": "All",
-        "marked": "Marked ⭐",
+        "marked": "Marked",
         "hard": "Hard ones"
       },
       "cramStart": "Start ({{count}})",
@@ -1696,17 +1711,17 @@
     "inactive": "Not verified by key yet",
     "setup": "Set up",
     "showAgain": "Show code",
-    "why": "Without it, anyone can type your name and get the 🎓 badge. Paste a personal code into your Moodle profile once, and students will see 🎓 ✓ only on posts you really wrote, and a warning on anyone posing as you.",
+    "why": "Without it, anyone can type your name and get the staff badge. Paste a personal code into your Moodle profile once, and students will see a verified badge only on posts you really wrote, and a warning on anyone posing as you.",
     "step1": "Copy the code below.",
     "step2": "In Moodle: my profile → Edit profile → \"Description\". Paste the code on its own line and save.",
     "openProfile": "Open profile editing",
     "step3": "Come back and click \"Check\". The code only fits this course; each course you teach has its own, and you can paste several one under another.",
     "copy": "Copy",
-    "copied": "Copied ✓",
+    "copied": "Copied",
     "safe": "The code is not a secret: it is a signature that links your Havruta key to your Moodle account in this course. It can’t be used to post as you.",
     "check": "Check",
     "checking": "Checking with Moodle…",
-    "ok": "Done: the code is in your profile and checks out. Your posts are now marked 🎓 ✓.",
+    "ok": "Done: the code is in your profile and checks out. Your posts now carry the verified staff badge.",
     "notFound": "The code wasn’t found in your profile. Make sure you saved the profile and pasted the whole code. If your institution hides profile descriptions, key verification can’t work there and the badge stays name-based.",
     "verifiedHint": "This post is signed with the key this staff member registered in their Moodle profile for the course.",
     "impostor": "Staff name, different key",
@@ -1715,7 +1730,7 @@
   "sealed": {
     "toggle": "Encrypt file",
     "toggleHint": "The file is encrypted in your browser before it goes to your cloud. Only group members can open it.",
-    "note": "🔒 Encrypted: your cloud stores a file that can’t be read without the key, and the key is sent only inside the encrypted group message.",
+    "note": "Encrypted: your cloud stores a file that can’t be read without the key, and the key is sent only inside the encrypted group message.",
     "large": "Large file: encryption happens in your browser’s memory and may take a few seconds.",
     "plainInGroup": "This file will be uploaded without encryption. Cloud links are open to anyone who has the link and aren’t end-to-end encrypted by Havruta. Continue?",
     "hint": "Encrypted file: opened and checked here in your browser",
@@ -2033,7 +2048,10 @@
     "noneYet": "No study time yet this week. One 25-minute round is a great start.",
     "hm": "{{h}} h {{m}} min",
     "m_one": "1 min",
-    "m_other": "{{count}} min"
+    "m_other": "{{count}} min",
+    "active": "Focus session on",
+    "idle": "Focus session",
+    "paused": "Focus session paused"
   },
   "analytics": {
     "title": "Overview",
@@ -2139,7 +2157,7 @@
     "ltr": "Left to right",
     "allUnits": "All units",
     "showTitles": "Titles",
-    "sheetEmpty": "Mark notes with 📌 \"On the formula sheet\" and they show here, grouped by unit.",
+    "sheetEmpty": "Mark notes \"On the formula sheet\" and they show here, grouped by unit.",
     "sections": "Notes and syllabus"
   },
   "syllabus": {
@@ -2258,7 +2276,7 @@
     "kind": {
       "post": "Feed post",
       "groupPost": "Group message",
-      "reaction": "Reaction (👍 or staff check)",
+      "reaction": "Reaction (like or staff check)",
       "vote": "Poll vote",
       "kanban": "Board change",
       "report": "Report to the admin",
@@ -2772,7 +2790,7 @@
     "more_other": "{{count}} more in the calendar",
     "submitted_one": "Recently submitted (1)",
     "submitted_other": "Recently submitted ({{count}})",
-    "agenda": "My schedule",
+    "agenda": "My agenda",
     "add": "Add",
     "freeDay": "Nothing on the calendar.",
     "until": "due",
@@ -2798,7 +2816,23 @@
     "hideRead": "Hide read",
     "allRead": "You're all caught up. New messages will show here.",
     "hideCourse": "Hide course",
-    "courseHidden": "Course hidden. You can bring it back on the Courses page."
+    "courseHidden": "Course hidden. You can bring it back on the Courses page.",
+    "now": "Now · {{time}}",
+    "planned_one": "1 item planned",
+    "planned_other": "{{count}} items planned",
+    "weekDone_one": "{{done}} of {{count}} done this week",
+    "weekDone_other": "{{done}} of {{count}} done this week",
+    "progress": "Grades and progress",
+    "progressSub": "Degree average, latest grades and study hours",
+    "vsLast": "since last semester",
+    "credits": "credits earned",
+    "onTime": "handed in",
+    "studyHours": "Study hours, last 7 days",
+    "hoursTotal": "{{n}} h total",
+    "handedIn_one": "{{done}} of {{count}} assignment submitted",
+    "handedIn_other": "{{done}} of {{count}} assignments submitted",
+    "week": "Week {{n}}",
+    "search": "Search courses, deadlines..."
   },
   "side": {
     "grades": "Course grades",
@@ -2825,11 +2859,11 @@
     },
     "deadlines": {
       "title": "What's due",
-      "body": "Only what you haven't submitted yet, in order. Anything submitted gets a green ✓ and leaves the list."
+      "body": "The work you still have to hand in, in order. What you submit gets a green mark, stays crossed out for a short while and then leaves the list."
     },
     "agenda": {
       "title": "Your day",
-      "body": "Today's and tomorrow's classes, tasks and meetings. When the week is empty, the next things on your schedule show up. Tick ✓ to mark a task done."
+      "body": "Today's and tomorrow's classes, tasks and meetings. When the week is empty, the next things on your schedule show up. Tick the circle to mark a task done."
     },
     "messages": {
       "title": "Course messages",
@@ -3081,7 +3115,7 @@
     "nothingLeft": "Nothing left to grade. Well done!",
     "emptyFilter": "No submissions in this filter",
     "pick": "Pick a submission, or press \"Continue where I left off\"",
-    "allDone": "All submissions graded 🎉",
+    "allDone": "All submissions graded",
     "noAssignments": "This course has no assignments. They show up here after a Moodle sync.",
     "noAccount": "This course isn't connected to Moodle.",
     "noAccess": "Moodle doesn't let this account see submissions for this assignment. Grading needs a TA or grader role.",
@@ -3425,7 +3459,7 @@
     "signIn": "Sign in with Microsoft",
     "orgNote": "University accounts sometimes block outside apps. If sign-in is blocked, you can use a personal Outlook or Hotmail account.",
     "off": "Mail isn't switched on for this site yet: it's waiting for Havruta's registration with Microsoft. Once that's done, the button will appear here.",
-    "offMeanwhile": "Meanwhile, the ✉️ buttons next to course staff open a ready email in your mail app.",
+    "offMeanwhile": "Meanwhile, the envelope buttons next to course staff open a ready email in your mail app.",
     "folders": "Folders",
     "list": "Messages",
     "search": "Search this folder",
@@ -3549,11 +3583,11 @@
     "copyGroups": "Copy groups",
     "copied": "Groups copied, paste them at registration",
     "exportIcs": "To calendar (.ics)",
-    "clickToLock": "Click a lesson to lock its group (🔒); click again to release it.",
+    "clickToLock": "Click a lesson to lock its group; click again to release it.",
     "exams": "Exams",
     "moedA": "Moed A",
     "moedB": "Moed B",
-    "sameDay": "⚠️ same day",
+    "sameDay": "same day",
     "gapDays_one": "1 day after the previous",
     "gapDays_other": "{{count}} days after the previous",
     "credit": "Course and time data: Technion registration, via the open project",
@@ -3578,7 +3612,7 @@
     },
     "details": "Details",
     "prereq": "Prerequisites",
-    "prereqHint": "✓ = done (from your Moodle courses). Click to mark or unmark by hand.",
+    "prereqHint": "A green mark = done (from your Moodle courses). Click to mark or unmark by hand.",
     "markDone": "Mark as done",
     "noCredit": "No extra credit with",
     "missingPre": "“{{name}}” probably has missing prerequisites.",
@@ -3666,7 +3700,7 @@
       "failed": "Didn't load: {{list}}",
       "institutions_one": "1 institution in the registry",
       "institutions_other": "{{count}} institutions in the registry",
-      "open": "Open catalog ✓",
+      "open": "Open catalog",
       "noApi": "No public browser API",
       "added": "Added: {{name}}"
     },
@@ -3732,7 +3766,7 @@
     "now": "Now!",
     "need": "What you need on the exam",
     "noGrades": "No grades from Moodle in this course yet.",
-    "needDone": "You're already above {{target}} without the exam 🎉",
+    "needDone": "You're already above {{target}} without the exam",
     "needImpossible": "{{target}} is out of reach with the grades so far. Check the second sitting (Moed B) or a protective grade.",
     "needOk": "To reach {{target}} you need on the exam:",
     "minExam": "set by the exam minimum",
@@ -3869,7 +3903,7 @@
       "quiz": "Quizzes"
     },
     "count": "{{done}}/{{required}} handed in",
-    "met": "Requirement met ✓",
+    "met": "Requirement met",
     "tight": "you need to hand in everything that's left",
     "missed": "not enough submissions left. Talk to the staff",
     "canSkip_one": "you can skip 1",
@@ -4092,7 +4126,7 @@
     "undo": "Undo",
     "moodleSays": "Your Moodle shows this as submitted. Mark it here so your partner knows too.",
     "notYet": "Nobody has marked this as submitted yet.",
-    "mark": "Submitted to Moodle ✓",
+    "mark": "Submitted to Moodle",
     "markHint": "This only tells your partner. The submission itself is done in Moodle.",
     "who": "Who?",
     "remove": "Remove",

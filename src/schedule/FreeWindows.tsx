@@ -14,6 +14,7 @@ import type { SharedFree } from "../share/payload";
 import {
   DAY_START, DAYS, SLOT, SLOTS_PER_DAY, commonWindows, freeCounts, isBusy, maskFromB64, maskFromBusy, maskToB64, setBusy, type Busy,
 } from "./freeWindows";
+import { AppIcon } from "../components/ui/AppIcons";
 
 const MAX_FRIENDS = 8;
 const NAME_KEY = "havruta.free.name";
@@ -89,18 +90,18 @@ export default function FreeWindows({ initial = [], mine = [], guest = false }: 
   return (
     <div className="space-y-4">
       <Card>
-        {guest && <h2 className="font-semibold">🤝 {t("free.title")}</h2>}
+        {guest && <h2 className="font-semibold"><AppIcon n="users" /> {t("free.title")}</h2>}
         <p className="mt-1 text-sm text-slate-600">{t(guest ? "free.introGuest" : "free.intro")}</p>
-        <p className="mt-1 text-xs text-slate-500">🔒 {t("free.privacy")}</p>
+        <p className="mt-1 text-xs text-slate-500"><AppIcon n="lock" /> {t("free.privacy")}</p>
       </Card>
 
-      <div className="grid gap-4 lg:grid-cols-[22rem_1fr]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[22rem_1fr]">
         <Card className="min-w-0 lg:order-last">
           <div className="mb-2 flex flex-wrap items-center gap-2">
             <span className="text-sm font-semibold">{t("free.people", { count: total })}</span>
             <span className="inline-flex items-center gap-1 text-xs text-slate-600"><i className="inline-block h-3 w-3 rounded bg-emerald-200" />{t("free.allFree")}</span>
             {total >= 3 && <span className="inline-flex items-center gap-1 text-xs text-slate-600"><i className="inline-block h-3 w-3 rounded bg-amber-100" />{t("free.almostFree")}</span>}
-            <Button variant="subtle" className="ms-auto" aria-pressed={editing} onClick={() => setEditing(!editing)}>✏️ {t(editing ? "free.doneEditing" : "free.editMine")}</Button>
+            <Button variant="subtle" className="ms-auto" aria-pressed={editing} onClick={() => setEditing(!editing)}><AppIcon n="pencil" /> {t(editing ? "free.doneEditing" : "free.editMine")}</Button>
           </div>
           {editing && <p className="mb-2 text-xs text-slate-500">{t("free.editHint")}</p>}
           <div className="overflow-x-auto">
@@ -142,7 +143,7 @@ export default function FreeWindows({ initial = [], mine = [], guest = false }: 
 
         <div className="space-y-4">
           <Card>
-            <h3 className="mb-2 text-sm font-semibold">✨ {t("free.best")}</h3>
+            <h3 className="mb-2 text-sm font-semibold"><AppIcon n="sparkles" /> {t("free.best")}</h3>
             {total < 2 ? <p className="text-sm text-slate-500">{t("free.addFriendFirst")}</p>
               : all.length === 0 ? <p className="text-sm text-slate-500">{t("free.noneAll")}</p>
               : (
@@ -166,13 +167,13 @@ export default function FreeWindows({ initial = [], mine = [], guest = false }: 
           </Card>
 
           <Card>
-            <h3 className="mb-2 text-sm font-semibold">👥 {t("free.friends")}</h3>
+            <h3 className="mb-2 text-sm font-semibold"><AppIcon n="users" /> {t("free.friends")}</h3>
             <ul className="mb-2 flex flex-wrap gap-1.5">
               <li className="rounded-full bg-brand-50 px-2.5 py-1 text-xs text-brand-800">{t("free.me")}</li>
               {friends.map((f) => (
                 <li key={f.key} className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-xs text-slate-700">
                   <span dir="auto">{f.name}</span>
-                  <button type="button" aria-label={t("free.remove", { name: f.name })} className="text-slate-400 hover:text-rose-600" onClick={() => setFriends((x) => x.filter((y) => y.key !== f.key))}>✕</button>
+                  <button type="button" aria-label={t("free.remove", { name: f.name })} className="text-slate-400 hover:text-rose-600" onClick={() => setFriends((x) => x.filter((y) => y.key !== f.key))}><AppIcon n="x" /></button>
                 </li>
               ))}
             </ul>
@@ -186,7 +187,7 @@ export default function FreeWindows({ initial = [], mine = [], guest = false }: 
           </Card>
 
           <Card>
-            <h3 className="mb-2 text-sm font-semibold">🔗 {t("free.myLink")}</h3>
+            <h3 className="mb-2 text-sm font-semibold"><AppIcon n="link" /> {t("free.myLink")}</h3>
             <label className="mb-2 block text-xs text-slate-500">{t("free.myName")}
               <Input value={name} maxLength={40} onChange={(e) => setName(e.target.value)} dir="auto" className="mt-1" />
             </label>

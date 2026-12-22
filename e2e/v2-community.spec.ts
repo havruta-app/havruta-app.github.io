@@ -68,9 +68,9 @@ test("hours: progress, log, undo, focus session and CSV", async ({ page, errors 
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(box).toContainText("77 / 120");
   await page.getByText("הוספה מטיימר הפוקוס").click();
-  const n = await page.getByRole("button", { name: /＋ רישום/ }).count();
-  await page.getByRole("button", { name: /＋ רישום/ }).first().click();
-  await expect(page.getByRole("button", { name: /＋ רישום/ })).toHaveCount(n - 1);
+  const n = await page.getByRole("button", { name: /^\s*רישום$/ }).count();
+  await page.getByRole("button", { name: /^\s*רישום$/ }).first().click();
+  await expect(page.getByRole("button", { name: /^\s*רישום$/ })).toHaveCount(n - 1);
   const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: /קובץ לאקסל/ }).click()]);
   const csv = await (await import("fs/promises")).readFile(await file.path(), "utf8");
   expect(csv.charCodeAt(0)).toBe(0xfeff); expect(csv).toContain("'=1+1");
@@ -110,7 +110,7 @@ test("phone: secondary course tabs sit in the Tools menu", async ({ page, errors
   await enterDemo(page);
   await course(page, "?tab=materials");
   await expect(page.getByRole("tab", { name: "דירוג וטיפים" })).toHaveCount(0);
-  await page.getByRole("button", { name: /⋯ כלים/ }).click();
+  await page.getByRole("button", { name: /^\s*כלים/ }).click();
   await page.getByTestId("more-tabs").getByRole("button", { name: /דירוג וטיפים/ }).click();
   await expect(page.getByTestId("review-stats")).toBeVisible();
   await expect(page.getByRole("tab", { name: "דירוג וטיפים" })).toHaveAttribute("aria-selected", "true");

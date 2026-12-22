@@ -5,6 +5,7 @@ import { getKV, setKV } from "../db/db";
 import { CATEGORIES, histogram, trendBySemester, whatIf, type Category, type CourseFinal } from "../grades/calc";
 import { toCsv, downloadText } from "../lib/csv";
 import { Button, Input } from "./ui";
+import { AppIcon } from "./ui/AppIcons";
 
 export interface InsightRow { id: string; name: string; semester?: string; credits: number; final: CourseFinal; rule?: "last" | "best"; category?: Category; outcome?: string }
 
@@ -35,9 +36,9 @@ export function GradeInsights({ rows, blur, onCategory }: { rows: InsightRow[]; 
   return (
     <section className="space-y-4" aria-label={t("analytics.title")}>
       <div className="no-print flex flex-wrap items-center gap-2">
-        <h2 className="flex-1 text-lg font-bold">📈 {t("analytics.title")}</h2>
-        <Button variant="subtle" onClick={exportCsv}>⬇️ {t("analytics.csv")}</Button>
-        <Button variant="subtle" onClick={() => window.print()}>🖨️ {t("analytics.print")}</Button>
+        <h2 className="flex-1 text-lg font-bold"><AppIcon n="trend" /> {t("analytics.title")}</h2>
+        <Button variant="subtle" onClick={exportCsv}><AppIcon n="download" /> {t("analytics.csv")}</Button>
+        <Button variant="subtle" onClick={() => window.print()}><AppIcon n="printer" /> {t("analytics.print")}</Button>
       </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -53,7 +54,7 @@ export function GradeInsights({ rows, blur, onCategory }: { rows: InsightRow[]; 
 
       <div className="rounded-2xl border border-slate-200 bg-white p-3">
         <div className="flex flex-wrap items-center gap-2">
-          <h3 className="flex-1 text-sm font-semibold">🎓 {t("analytics.degree")}</h3>
+          <h3 className="flex-1 text-sm font-semibold"><AppIcon n="cap" /> {t("analytics.degree")}</h3>
           <label className="no-print flex items-center gap-1.5 text-xs">{t("analytics.degreeTarget")}
             <Input type="number" min={0} max={400} defaultValue={target || ""} placeholder="155" className="!w-20 !py-1 text-center" onBlur={(e) => setKV("grades.degreeTarget", Number(e.target.value) || 0)} />
           </label>
@@ -68,7 +69,7 @@ export function GradeInsights({ rows, blur, onCategory }: { rows: InsightRow[]; 
       </div>
 
       <div className="rounded-2xl border border-slate-200 bg-white p-3">
-        <h3 className="text-sm font-semibold">🔮 {t("analytics.whatIf")}</h3>
+        <h3 className="text-sm font-semibold"><AppIcon n="sparkles" /> {t("analytics.whatIf")}</h3>
         <p className="text-xs text-slate-500">{t("analytics.whatIfHint")}</p>
         <div className="mt-2 max-w-full overflow-x-auto">
           <table className="w-full min-w-[30rem] text-xs">

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { toast } from "./fx";
+import { AppIcon } from "./ui/AppIcons";
 
 /** "Send to Notes" menu: share sheet, formatted copy, PDF / HTML / Markdown. Loads its helpers on first open. */
 export function SendToNotes({ title, markdown, className = "" }: { title: string; markdown: string; className?: string }) {
@@ -46,18 +47,18 @@ export function SendToNotes({ title, markdown, className = "" }: { title: string
 
   const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
   const items: { k: "share" | "copy" | "pdf" | "html" | "md"; icon: string; hint: string }[] = [
-    ...(canShare ? [{ k: "share" as const, icon: "📲", hint: "sendNotes.shareHint" }] : []),
-    { k: "copy", icon: "📋", hint: "sendNotes.copyHint" },
-    { k: "pdf", icon: "📕", hint: "sendNotes.pdfHint" },
-    { k: "html", icon: "🌐", hint: "sendNotes.htmlHint" },
-    { k: "md", icon: "📝", hint: "sendNotes.mdHint" },
+    ...(canShare ? [{ k: "share" as const, icon: "phone", hint: "sendNotes.shareHint" }] : []),
+    { k: "copy", icon: "copy", hint: "sendNotes.copyHint" },
+    { k: "pdf", icon: "file", hint: "sendNotes.pdfHint" },
+    { k: "html", icon: "globe", hint: "sendNotes.htmlHint" },
+    { k: "md", icon: "clipboard", hint: "sendNotes.mdHint" },
   ];
 
   return (
     <>
       <button ref={btn} type="button" onClick={() => setOpen((o) => !o)} aria-haspopup="menu" aria-expanded={open} disabled={!markdown.trim()}
         className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-brand-700 hover:bg-brand-50 disabled:opacity-40 ${className}`}>
-        📤 {t("sendNotes.button")}
+        <AppIcon n="upload" /> {t("sendNotes.button")}
       </button>
       {open && pos && createPortal(
         <div ref={menu} role="menu" aria-label={t("sendNotes.button")} style={{ top: pos.top, left: pos.left }}
@@ -66,7 +67,7 @@ export function SendToNotes({ title, markdown, className = "" }: { title: string
           {items.map((it) => (
             <button key={it.k} role="menuitem" type="button" disabled={busy} onClick={() => void run(it.k)}
               className="flex w-full items-start gap-2.5 rounded-xl px-2.5 py-2 text-start hover:bg-slate-50 disabled:opacity-50">
-              <span aria-hidden className="text-base leading-5">{it.icon}</span>
+              <span aria-hidden className="text-base leading-5"><AppIcon n={it.icon} /></span>
               <span className="min-w-0"><span className="block font-medium">{t(`sendNotes.${it.k}`)}</span><span className="block text-[11px] leading-4 text-slate-500">{t(it.hint)}</span></span>
             </button>
           ))}

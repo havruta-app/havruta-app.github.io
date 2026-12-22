@@ -9,6 +9,7 @@ import { CloudNotConfigured } from "../cloud/types";
 import { isDemo } from "../demo/mode";
 import { track } from "../usageLazy";
 import { Alert, Button } from "./ui";
+import { AppIcon } from "./ui/AppIcons";
 
 type Msg = { tone: "error" | "success" | "info"; text: string } | null;
 
@@ -52,12 +53,12 @@ export default function PhoneCalendarDialog({ onClose }: { onClose: () => void }
       <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="pc-title" onClick={(e) => e.stopPropagation()}
         className="max-h-[90dvh] w-full max-w-lg animate-pop space-y-4 overflow-y-auto rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl" style={{ paddingBottom: "max(1.25rem, env(safe-area-inset-bottom))" }}>
         <div className="flex items-start gap-2">
-          <h2 id="pc-title" className="flex-1 text-lg font-bold text-slate-900">📲 {t("phonecal.title")}</h2>
-          <button type="button" onClick={onClose} aria-label={t("common.close")} className="rounded-lg px-2 text-xl text-slate-500 hover:bg-slate-100">×</button>
+          <h2 id="pc-title" className="flex-1 text-lg font-bold text-slate-900"><AppIcon n="phone" /> {t("phonecal.title")}</h2>
+          <button type="button" onClick={onClose} aria-label={t("common.close")} className="rounded-lg px-2 text-xl text-slate-500 hover:bg-slate-100"><AppIcon n="x" /></button>
         </div>
 
         <section className="space-y-2 rounded-xl border border-slate-200 p-3">
-          <h3 className="font-semibold">🗓️ {t("phonecal.gTitle")}</h3>
+          <h3 className="font-semibold"><AppIcon n="calendar" /> {t("phonecal.gTitle")}</h3>
           <p className="text-sm text-slate-600">{t("phonecal.gBody")}</p>
           <div className="flex flex-wrap items-center gap-2">
             <Button onClick={() => void google()} disabled={!!busy}>{busy ?? t(last ? "phonecal.gAgain" : "phonecal.gGo")}</Button>
@@ -68,20 +69,20 @@ export default function PhoneCalendarDialog({ onClose }: { onClose: () => void }
         </section>
 
         <section className="space-y-2 rounded-xl border border-slate-200 p-3">
-          <h3 className="font-semibold">🧩 {t("phonecal.wTitle")}</h3>
+          <h3 className="font-semibold"><AppIcon n="puzzle" /> {t("phonecal.wTitle")}</h3>
           <ol className="list-decimal space-y-1 ps-5 text-sm text-slate-700">
             {(ios ? ["ios1", "ios2", "ios3"] : android ? ["and1", "and2", "and3"] : ["any1", "any2"]).map((k) => <li key={k}>{t(`phonecal.${k}`)}</li>)}
           </ol>
           <div className="flex flex-wrap gap-2">
-            <Button variant="subtle" onClick={() => void ics()}>📥 {t("phonecal.ics")}</Button>
-            <a href="#/settings#set-reminders" onClick={onClose} className="inline-flex min-h-10 items-center rounded-xl px-3 text-sm font-medium text-brand-700 hover:bg-brand-50">🔗 {t("phonecal.live")}</a>
+            <Button variant="subtle" onClick={() => void ics()}><AppIcon n="download" /> {t("phonecal.ics")}</Button>
+            <a href="#/settings#set-reminders" onClick={onClose} className="inline-flex min-h-10 items-center rounded-xl px-3 text-sm font-medium text-brand-700 hover:bg-brand-50"><AppIcon n="link" /> {t("phonecal.live")}</a>
           </div>
         </section>
 
         {!isStandalone() && (ios || canPromptInstall()) && (
           <section className="space-y-2 rounded-xl border border-slate-200 p-3">
-            <h3 className="font-semibold">📱 {t("pwa.title")}</h3>
-            {ios ? <ol className="list-decimal space-y-1 ps-5 text-sm text-slate-700"><li>{t("pwa.iosStep1")} ⬆︎</li><li>{t("pwa.iosStep2")}</li><li>{t("pwa.iosStep3")}</li></ol>
+            <h3 className="font-semibold"><AppIcon n="phone" /> {t("pwa.title")}</h3>
+            {ios ? <ol className="list-decimal space-y-1 ps-5 text-sm text-slate-700"><li>{t("pwa.iosStep1")} <AppIcon n="upload" /></li><li>{t("pwa.iosStep2")}</li><li>{t("pwa.iosStep3")}</li></ol>
               : <Button variant="subtle" onClick={() => void promptInstall()}>{t("pwa.install")}</Button>}
             <p className="text-xs text-slate-500">{t("phonecal.shortcuts")}</p>
           </section>

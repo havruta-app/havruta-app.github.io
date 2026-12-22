@@ -4,6 +4,7 @@ import { createLocalCourse } from "../courses/local";
 import { Alert, Button, Input } from "./ui";
 import { go } from "./hooks";
 import type { SharedItem } from "../share/payload";
+import { AppIcon } from "./ui/AppIcons";
 
 const ImportDialog = lazy(() => import("../share/ImportDialog"));
 
@@ -13,7 +14,7 @@ export function AddLocalCourse({ primary, onAdded }: { primary?: boolean; onAdde
   const [open, setOpen] = useState(!!primary);
   const [name, setName] = useState("");
   const fromPdf = useRef(false);
-  if (!open) return <Button variant="subtle" onClick={() => setOpen(true)}>＋ {t("local.add")}</Button>;
+  if (!open) return <Button variant="subtle" onClick={() => setOpen(true)}><AppIcon n="plus" /> {t("local.add")}</Button>;
   return (
     <form className="flex flex-wrap gap-2" onSubmit={async (e) => {
       e.preventDefault();
@@ -25,7 +26,7 @@ export function AddLocalCourse({ primary, onAdded }: { primary?: boolean; onAdde
     }}>
       <Input className="min-w-0 flex-1" required autoFocus={!primary} value={name} onChange={(e) => setName(e.target.value)} placeholder={t("local.namePh")} aria-label={t("local.name")} dir="auto" />
       <Button type="submit" variant={primary ? "primary" : "subtle"} onClick={() => { fromPdf.current = false; }}>{t("local.create")}</Button>
-      <Button type="submit" variant="ghost" onClick={() => { fromPdf.current = true; }}>📄 {t("scan.create")}</Button>
+      <Button type="submit" variant="ghost" onClick={() => { fromPdf.current = true; }}><AppIcon n="file" /> {t("scan.create")}</Button>
     </form>
   );
 }
@@ -44,7 +45,7 @@ export function ImportFileButton() {
         setErr("");
         try { const { fromFile } = await import("../share/codec"); setItem(await fromFile(f)); } catch { setErr(t("local.badFile")); }
       }} />
-      <Button variant="ghost" onClick={() => ref.current?.click()}>📥 {t("local.importFile")}</Button>
+      <Button variant="ghost" onClick={() => ref.current?.click()}><AppIcon n="download" /> {t("local.importFile")}</Button>
       {err && <Alert tone="error">{err}</Alert>}
       {item && <Suspense fallback={null}><ImportDialog item={item} onDone={() => setItem(null)} /></Suspense>}
     </>

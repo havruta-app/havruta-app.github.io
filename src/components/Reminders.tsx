@@ -9,8 +9,9 @@ import {
 } from "../reminders";
 import { Alert, Button, Card, formatDate } from "./ui";
 import { badgeSupported, updateBadge } from "../pwa/badge";
+import { AppIcon } from "./ui/AppIcons";
 
-const KIND_ICON: Record<string, string> = { assign: "📝", quiz: "❓", forum: "💬", groupselect: "👥", scheduler: "🗓️", h5pactivity: "🎯", data: "🗃️", workshop: "🛠️", lesson: "📖", choice: "☑️", feedback: "📋" };
+const KIND_ICON: Record<string, string> = { assign: "clipboard", quiz: "help", forum: "chat", groupselect: "users", scheduler: "calendar", h5pactivity: "target", data: "archive", workshop: "tools", lesson: "book", choice: "checkSquare", feedback: "copy" };
 
 function useSettings() {
   return useLiveQuery(() => reminderSettings(), []) ?? { enabled: false, offsets: DEFAULT_OFFSETS };
@@ -54,7 +55,7 @@ export function ExtendDeadline({ item, onClose }: { item: DueItem; onClose: () =
         ))}
       </div>
       <input value={note} onChange={(e) => setNote(e.target.value.slice(0, 200))} placeholder={t("extend.note")} className="block w-full rounded border border-slate-300 bg-white px-2 py-1" />
-      <p className="text-slate-500">🔒 {t("extend.private")} <a href="#/miluim" className="font-medium text-brand-700 hover:underline">🎖️ {t("miluim.open")}</a></p>
+      <p className="text-slate-500"><AppIcon n="lock" /> {t("extend.private")} <a href="#/miluim" className="font-medium text-brand-700 hover:underline"><AppIcon n="medal" /> {t("miluim.open")}</a></p>
       <div className="flex gap-1">
         <Button className="!px-2 !py-1 text-xs" disabled={!Number.isFinite(sec)} onClick={async () => {
           await setOverride(item.id, { customDue: sec, originalDue: original, reason, note: note || undefined, updatedAt: Date.now() });
@@ -92,12 +93,12 @@ export function UpcomingCard() {
       <div className="mb-3 flex items-center gap-2">
         <h2 className="flex-1 font-semibold">{t("dash.upcoming")}</h2>
         {s.enabled && notificationsSupported() && Notification.permission === "granted"
-          ? <a href="#/settings" className="text-xs text-emerald-700" title={t("remind.settings")}>🔔 {t("remind.on")}</a>
+          ? <a href="#/settings" className="text-xs text-emerald-700" title={t("remind.settings")}><AppIcon n="bell" /> {t("remind.on")}</a>
           : <Button variant="subtle" className="!px-2 !py-1 text-xs" onClick={async () => {
               const r = await enable();
               setMsg(r === "granted" ? { tone: "info", text: t("remind.enabled") } : { tone: "error", text: r === "denied" ? t("remind.denied") : t("remind.unsupported") });
               if (r === "granted") await checkReminders((k, o) => t(k, o ?? {}) as string, lang);
-            }}>🔔 {t("remind.turnOn")}</Button>}
+            }}><AppIcon n="bell" /> {t("remind.turnOn")}</Button>}
       </div>
       {msg && <div className="mb-2"><Alert tone={msg.tone}>{msg.text}</Alert></div>}
       {accounts.length > 1 && (
@@ -107,7 +108,7 @@ export function UpcomingCard() {
             return (
               <button key={o.id} onClick={() => setKV("dash.upcomingFilter", o.id)} aria-pressed={active === o.id}
                 className={`rounded-full px-2.5 py-1 text-xs transition ${active === o.id ? "bg-brand-700 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"}`}>
-                {o.label} <span className={active === o.id ? "text-white/70" : "text-slate-400"}>{n}</span>
+                {o.label} <span className={active === o.id ? "text-white/80" : "text-slate-400"}>{n}</span>
               </button>
             );
           })}
@@ -121,7 +122,7 @@ export function UpcomingCard() {
               return (
                 <li key={i.id} className="group flex flex-wrap items-start gap-1 rounded-lg p-2 hover:bg-slate-50">
                   <a href={i.url} className="min-w-0 flex-1">
-                    <div className="text-sm font-medium">{KIND_ICON[i.kind] ?? "📌"} {i.name}</div>
+                    <div className="text-sm font-medium"><AppIcon n={KIND_ICON[i.kind] ?? "pin"} /> {i.name}</div>
                     <div className="truncate text-xs text-slate-500">{i.courseName}</div>
                     <div className={`text-xs ${left < 86400 ? "font-semibold text-red-700" : left < 3 * 86400 ? "text-amber-700" : "text-slate-600"}`}>
                       <bdi>{formatDate(i.due * 1000, lang)}</bdi> · {timeLeftText(left, lang)}
@@ -129,17 +130,17 @@ export function UpcomingCard() {
                       {i.originalDue !== undefined && <div className="font-normal text-slate-400">{t("extend.original")}: <s><bdi>{formatDate(i.originalDue * 1000, lang)}</bdi></s></div>}
                     </div>
                   </a>
-                  <button type="button" onClick={() => setExtending(extending === i.id ? null : i.id)} className="rounded p-1 text-xs text-slate-500 hover:bg-slate-200" title={t("extend.button")} aria-label={t("extend.button")} aria-expanded={extending === i.id}>⏳</button>
-                  <a href={googleCalendarUrl(i, siteUrl(), prefix)} target="_blank" rel="noopener noreferrer" className="rounded p-1 text-xs text-slate-500 hover:bg-slate-200" title={t("remind.addGoogle")} aria-label={t("remind.addGoogle")}>📅</a>
+                  <button type="button" onClick={() => setExtending(extending === i.id ? null : i.id)} className="rounded p-1 text-xs text-slate-500 hover:bg-slate-200" title={t("extend.button")} aria-label={t("extend.button")} aria-expanded={extending === i.id}><AppIcon n="hourglass" /></button>
+                  <a href={googleCalendarUrl(i, siteUrl(), prefix)} target="_blank" rel="noopener noreferrer" className="rounded p-1 text-xs text-slate-500 hover:bg-slate-200" title={t("remind.addGoogle")} aria-label={t("remind.addGoogle")}><AppIcon n="calendar" /></a>
                   {extending === i.id && <div className="basis-full"><ExtendDeadline item={i} onClose={() => setExtending(null)} /></div>}
                 </li>
               );
             })}
           </ul>
           <div className="mt-2 grid gap-1">
-            <a href="#/settings" onClick={() => sessionStorage.setItem("havruta.scrollTo", "set-reminders")} className="rounded-lg bg-brand-50 px-3 py-2 text-center text-xs font-semibold text-brand-700 transition hover:bg-brand-100">📅 {t("livecal.cta")}</a>
+            <a href="#/settings" onClick={() => sessionStorage.setItem("havruta.scrollTo", "set-reminders")} className="rounded-lg bg-brand-50 px-3 py-2 text-center text-xs font-semibold text-brand-700 transition hover:bg-brand-100"><AppIcon n="calendar" /> {t("livecal.cta")}</a>
             <Button variant="ghost" className="w-full !py-1 text-xs" onClick={() => downloadIcs(buildIcs(items, s.offsets, siteUrl(), { prefix, moved: t("extend.original") }))}>
-              📥 {t("remind.exportAll")}
+              <AppIcon n="download" /> {t("remind.exportAll")}
             </Button>
           </div>
         </>
@@ -158,7 +159,7 @@ export function ReminderSettings() {
 
   return (
     <Card className="space-y-3">
-      <h2 className="font-semibold">🔔 {t("remind.settings")}</h2>
+      <h2 className="font-semibold"><AppIcon n="bell" /> {t("remind.settings")}</h2>
       <p className="text-sm text-slate-600">{t("remind.intro")}</p>
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" checked={s.enabled && permission === "granted"} onChange={async (e) => {
@@ -198,7 +199,7 @@ export function ReminderSettings() {
           if (!items.length) { setMsg({ tone: "info", text: t("remind.nothingToExport") }); return; }
           downloadIcs(buildIcs(items, s.offsets, siteUrl(), { prefix: t("remind.calPrefix") }));
           setMsg({ tone: "success", text: t("remind.exported", { count: items.length }) });
-        }}>📥 {t("remind.exportAll")}</Button>
+        }}><AppIcon n="download" /> {t("remind.exportAll")}</Button>
         <Button variant="ghost" onClick={async () => { const n = await checkReminders((k, o) => t(k, o ?? {}) as string, i18n.language); setMsg({ tone: "info", text: t("remind.checked", { count: n }) }); }}>{t("remind.checkNow")}</Button>
       </div>
       <Alert tone="info">{t("remind.closedNote")}</Alert>

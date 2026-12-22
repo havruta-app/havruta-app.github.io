@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { INSTITUTIONS } from "../moodle/institutions";
 import { Input } from "../components/ui";
 import { ALL_CATALOGS, searchAll, type CatalogSource, type Hit } from "./allCatalogs";
+import { AppIcon } from "../components/ui/AppIcons";
 
 /** Admin only: every institution in the registry with its catalog status, and one search across all open catalogs. */
 export default function AdminCatalog({ sourceOf, current, onSource, onPick }: {
@@ -31,10 +32,10 @@ export default function AdminCatalog({ sourceOf, current, onSource, onPick }: {
 
   return (
     <div className="space-y-3 rounded-2xl border border-amber-200 bg-amber-50/60 p-4">
-      <h2 className="font-semibold text-amber-900">🛡️ {t("schedule.admin.title")}</h2>
+      <h2 className="font-semibold text-amber-900"><AppIcon n="shield" /> {t("schedule.admin.title")}</h2>
       <form onSubmit={(e) => void run(e)} className="flex gap-2">
         <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("schedule.admin.searchPh")} aria-label={t("schedule.admin.search")} className="min-w-0 flex-1" />
-        <button type="submit" disabled={busy || q.trim().length < 2} className="shrink-0 rounded-xl bg-amber-600 px-3 text-sm font-medium text-white disabled:opacity-50">{busy ? t("schedule.admin.searching") : t("schedule.admin.search")}</button>
+        <button type="submit" disabled={busy || q.trim().length < 2} className="shrink-0 rounded-xl bg-brand-700 px-3 text-sm font-medium text-white disabled:opacity-50">{busy ? t("schedule.admin.searching") : t("schedule.admin.search")}</button>
       </form>
       {(found.length > 0 || (!busy && Object.keys(hits).length > 0)) && (
         <ul className="max-h-72 space-y-1 overflow-y-auto text-sm" aria-live="polite">
@@ -53,7 +54,7 @@ export default function AdminCatalog({ sourceOf, current, onSource, onPick }: {
       {failed.length > 0 && <p className="text-xs text-rose-700">{t("schedule.admin.failed", { list: failed.map(srcName).join(", ") })}</p>}
       <details>
         <summary className="cursor-pointer text-sm font-medium text-amber-900">{t("schedule.admin.institutions", { count: rows.length })}</summary>
-        <ul className="mt-2 grid gap-1 sm:grid-cols-2">
+        <ul className="mt-2 grid grid-cols-1 gap-1 sm:grid-cols-2">
           {rows.map((r) => (
             <li key={r.id} className="flex min-w-0 items-center gap-2 rounded-lg bg-white px-2 py-1.5 text-sm">
               <span className="min-w-0 flex-1 truncate">{r.name}</span>

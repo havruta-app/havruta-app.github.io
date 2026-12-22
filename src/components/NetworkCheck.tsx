@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { netCheck, netReportText, type NetResult } from "../social/netcheck";
 import { rememberCheck } from "../diag/debugLog";
 import { Alert, Button, Card, errMsg } from "./ui";
+import { AppIcon } from "./ui/AppIcons";
 
 /** Settings card: can this network reach the feed relays and make direct connections for study rooms? */
 export function NetworkCheck() {
@@ -24,7 +25,7 @@ export function NetworkCheck() {
   const rtcOk = results.find((r) => r.id === "rtc")?.ok && results.find((r) => r.id === "nat")?.ok !== false;
   return (
     <Card className="space-y-3">
-      <h2 className="font-semibold">📡 {t("net.title")}</h2>
+      <h2 className="font-semibold"><AppIcon n="wifi" /> {t("net.title")}</h2>
       <p className="text-sm text-slate-600">{t("net.intro")}</p>
       <Button onClick={run} disabled={busy}>{busy ? t("diag.running") : t("diag.run")}</Button>
       {err && <Alert tone="error">{err}</Alert>}
@@ -32,7 +33,7 @@ export function NetworkCheck() {
         <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200 text-sm">
           {results.map((r) => (
             <li key={r.id} className="flex items-start gap-2 p-2">
-              <span aria-hidden>{r.ok ? (r.warn ? "⚠️" : "✅") : "❌"}</span>
+              <span aria-hidden>{r.ok ? (r.warn ? <AppIcon n="alert" /> : <AppIcon n="checkCircle" />) : <AppIcon n="xCircle" />}</span>
               <div className="min-w-0 flex-1">
                 <div className="font-medium" dir={r.id.startsWith("relay:") ? "ltr" : undefined}>{r.id.startsWith("relay:") ? r.label : t(`net.items.${r.id}`)}</div>
                 <div className="break-words text-xs text-slate-500" dir="ltr">{r.detail}{r.ms ? ` · ${r.ms} ms` : ""}</div>

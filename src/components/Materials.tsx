@@ -14,6 +14,7 @@ import { safeHref } from "../lib/safe";
 import { courseName } from "../courses/prefs";
 import { isDemo } from "../demo/mode";
 import { MODULE_ICON, fileIcon } from "./look";
+import { AppIcon } from "./ui/AppIcons";
 
 const StudyStudio = lazy(() => import("./StudyStudio"));
 
@@ -38,15 +39,15 @@ export function ViewToggle({ view, onChange }: { view: MaterialsView; onChange: 
       {(["normal", "compact"] as const).map((v) => (
         <button key={v} type="button" role="radio" aria-checked={view === v} onClick={() => { onChange(v); try { localStorage.setItem(VIEW_KEY, v); } catch { /* storage blocked */ } }}
           className={`min-h-8 rounded-lg px-3 font-medium transition ${view === v ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-700"}`}>
-          {v === "normal" ? `☰ ${t("materials.normal")}` : `≡ ${t("materials.compact")}`}
+          {v === "normal" ? <><AppIcon n="menu" /> {t("materials.normal")}</> : <><AppIcon n="rows" /> {t("materials.compact")}</>}
         </button>
       ))}
     </div>
   );
 }
 
-export function Materials({ courseId, sections, view, accent, doneCmids, onVisibility }: {
-  courseId: string; sections: CourseSection[]; view: MaterialsView; accent: { soft: string; strong: string }; doneCmids: Set<number>;
+export function Materials({ courseId, sections, view, doneCmids, onVisibility }: {
+  courseId: string; sections: CourseSection[]; view: MaterialsView; doneCmids: Set<number>;
   /** Staff in staff view: hide/show an activity in Moodle. */
   onVisibility?: (moduleId: number, hide: boolean) => Promise<void>;
 }) {
@@ -78,13 +79,13 @@ export function Materials({ courseId, sections, view, accent, doneCmids, onVisib
       {sections.map((s, i) => (
         <details key={s.id} open={i < 4} className="group animate-fade-up rounded-2xl border border-slate-200/80 bg-white shadow-sm" style={{ animationDelay: `${Math.min(i, 8) * 50}ms` }}>
           <summary className={`flex cursor-pointer list-none items-center gap-3 [&::-webkit-details-marker]:hidden ${compact ? "px-3 py-2" : "p-4"}`}>
-            <span className={`flex shrink-0 items-center justify-center rounded-lg text-sm font-bold ${compact ? "h-6 w-6 text-xs" : "h-8 w-8"}`} style={{ background: accent.soft, color: accent.strong }}>{i + 1}</span>
+            <span className={`flex shrink-0 items-center justify-center rounded-lg text-sm font-bold ${compact ? "h-6 w-6 text-xs" : "h-8 w-8"}`} style={{ background: "var(--course-bg)", color: "var(--course-text)" }}>{i + 1}</span>
             <div className="min-w-0 flex-1">
               <h2 className={`break-words font-semibold ${compact ? "truncate text-sm" : ""}`}>{s.name}</h2>
               {!compact && s.summary && <p className="line-clamp-2 break-words text-xs leading-relaxed text-slate-500 group-open:line-clamp-none">{stripHtml(s.summary)}</p>}
             </div>
             <span className="shrink-0 rounded-full bg-slate-100 px-2 text-xs text-slate-500">{s.modules.length}</span>
-            <span aria-hidden className="shrink-0 text-slate-400 transition group-open:rotate-180">⌄</span>
+            <span aria-hidden className="shrink-0 text-slate-400 transition group-open:rotate-180"><AppIcon n="chevron" /></span>
           </summary>
           <ul className={`border-t border-slate-100 ${compact ? "p-1.5" : "space-y-1 p-3"}`}>
             {s.modules.map((m) => <ModuleRow key={m.id} m={m} courseId={courseId} compact={compact} done={m.modname === "assign" && doneCmids.has(m.id)} onVisibility={onVisibility} onStudio={setStudio} />)}
@@ -108,7 +109,7 @@ async function loadFile(courseId: string, f: Pick<File, "fileurl">): Promise<Blo
 function StudioButton({ file, onOpen }: { file: File; onOpen: (f: File) => void }) {
   const { t } = useTranslation();
   if (!/\.pdf$/i.test(file.filename)) return null;
-  return <button type="button" onClick={() => onOpen(file)} title={t("studio.open")} aria-label={`${t("studio.open")}: ${file.filename}`} className="min-h-8 shrink-0 rounded-lg px-1.5 text-sm text-slate-600 hover:bg-slate-100">📖</button>;
+  return <button type="button" onClick={() => onOpen(file)} title={t("studio.open")} aria-label={`${t("studio.open")}: ${file.filename}`} className="min-h-8 shrink-0 rounded-lg px-1.5 text-sm text-slate-600 hover:bg-slate-100"><AppIcon n="book" /></button>;
 }
 
 function ModuleRow({ m, courseId, compact, done, onVisibility, onStudio }: { onStudio: (f: File) => void; m: Mod; courseId: string; compact: boolean; done: boolean; onVisibility?: (id: number, hide: boolean) => Promise<void> }) {
@@ -126,9 +127,9 @@ function ModuleRow({ m, courseId, compact, done, onVisibility, onStudio }: { onS
     <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className={`min-w-0 text-start hover:text-brand-700 ${compact ? "flex-1" : ""}`}>{name}</button>
   ) : href ? <a href={href} target="_blank" rel="noopener noreferrer" className={`min-w-0 hover:text-brand-700 hover:underline ${compact ? "flex-1" : ""}`}>{name}</a> : <span className={`min-w-0 ${compact ? "flex-1" : ""}`}>{name}</span>;
   return (
-    <li data-mod={m.id} className={`${compact ? "rounded-lg hover:bg-slate-50" : "rounded-xl hover:bg-slate-50/70"} ${m.hidden ? "opacity-60" : ""}`}>
+    <li data-mod={m.id} className={`${compact ? "rounded-lg hover:bg-slate-50" : "rounded-xl hover:bg-slate-50"} ${m.hidden ? "opacity-60" : ""}`}>
       <div className={`flex items-start gap-2.5 ${compact ? "px-2 py-1 text-sm" : "px-2 py-2 text-sm"}`}>
-        <span aria-hidden className={`shrink-0 ${compact ? "text-base" : "text-lg leading-6"}`}>{isFolder ? (open ? "📂" : "📁") : MODULE_ICON[m.modname] ?? "📌"}</span>
+        <span aria-hidden className={`shrink-0 ${compact ? "text-base" : "text-lg leading-6"}`}>{isFolder ? (open ? <AppIcon n="folderOpen" /> : <AppIcon n="folder" />) : <AppIcon n={MODULE_ICON[m.modname] ?? "pin"} />}</span>
         <div className={`min-w-0 flex-1 ${compact ? "flex items-center gap-2" : ""}`}>
           {title}
           {compact ? (
@@ -137,24 +138,24 @@ function ModuleRow({ m, courseId, compact, done, onVisibility, onStudio }: { onS
             <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
               <span>{t(`mod.${m.modname}`, { defaultValue: m.modname })}</span>
               {isFolder && <span>· {t("materials.files", { n: files.length })}</span>}
-              {done && <span className="rounded-full bg-emerald-50 px-2 font-medium text-emerald-800 ring-1 ring-emerald-200">✓ {t("assign.statusName.submitted")}</span>}
-              {m.hidden && <span className="rounded-full bg-slate-100 px-2 text-slate-600">🙈 {t("materials.hiddenTag")}</span>}
+              {done && <span className="rounded-full bg-emerald-50 px-2 font-medium text-emerald-800 ring-1 ring-emerald-200"><AppIcon n="check" /> {t("assign.statusName.submitted")}</span>}
+              {m.hidden && <span className="rounded-full bg-slate-100 px-2 text-slate-600"><AppIcon n="eyeOff" /> {t("materials.hiddenTag")}</span>}
             </div>
           )}
-          {!compact && m.restriction && <p className="mt-1 break-words text-xs text-amber-800">🔒 {stripHtml(m.restriction)}</p>}
+          {!compact && m.restriction && <p className="mt-1 break-words text-xs text-amber-800"><AppIcon n="lock" /> {stripHtml(m.restriction)}</p>}
           {!compact && m.description && <p className="mt-1 line-clamp-3 break-words text-xs leading-relaxed text-slate-500">{stripHtml(m.description)}</p>}
         </div>
-        {compact && done && <span className="shrink-0 text-xs font-medium text-emerald-700" title={t("assign.statusName.submitted")}>✓</span>}
+        {compact && done && <span className="shrink-0 text-xs font-medium text-emerald-700" title={t("assign.statusName.submitted")}><AppIcon n="check" /></span>}
         {single && <StudioButton file={single} onOpen={onStudio} />}
         {onVisibility && (
           <button type="button" disabled={busy} aria-pressed={!!m.hidden}
             title={m.hidden ? t("materials.show") : t("materials.hide")} aria-label={`${m.hidden ? t("materials.show") : t("materials.hide")}: ${m.name}`}
             onClick={async () => { setBusy(true); try { await onVisibility(m.id, !m.hidden); } finally { setBusy(false); } }}
-            className="shrink-0 rounded-md px-1.5 py-0.5 text-sm text-slate-500 hover:bg-slate-100 disabled:opacity-50">{busy ? "…" : m.hidden ? "🙈" : "👁"}</button>
+            className="shrink-0 rounded-md px-1.5 py-0.5 text-sm text-slate-500 hover:bg-slate-100 disabled:opacity-50">{busy ? "…" : m.hidden ? <AppIcon n="eyeOff" /> : <AppIcon n="eye" />}</button>
         )}
         {isFolder && (
           <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-label={open ? t("materials.closeFolder") : t("materials.openFolder")}
-            className="shrink-0 rounded-md px-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"><span aria-hidden className={`inline-block transition ${open ? "rotate-180" : ""}`}>⌄</span></button>
+            className="shrink-0 rounded-md px-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"><span aria-hidden className={`inline-block transition ${open ? "rotate-180" : ""}`}><AppIcon n="chevron" /></span></button>
         )}
       </div>
       {isFolder && open && (
@@ -162,7 +163,7 @@ function ModuleRow({ m, courseId, compact, done, onVisibility, onStudio }: { onS
           {files.map((f) => (
             <li key={f.fileurl} className="flex items-start">
               <button type="button" onClick={() => void openFile(courseId, f)} className="flex flex-1 min-w-0 items-start gap-2 rounded-lg px-2 py-1 text-start text-xs text-slate-700 hover:bg-slate-100 hover:text-brand-700">
-                <span aria-hidden className="shrink-0">{fileIcon(f.filename)}</span>
+                <span aria-hidden className="shrink-0"><AppIcon n={fileIcon(f.filename)} /></span>
                 <bdi className={`min-w-0 ${compact ? "truncate" : "break-all"}`}>{f.filename}</bdi>
               </button>
               <StudioButton file={f} onOpen={onStudio} />

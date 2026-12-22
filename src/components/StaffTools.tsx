@@ -13,6 +13,7 @@ import { downloadIcs } from "../reminders";
 import { downloadText } from "../lib/csv";
 import { Markdown } from "./Markdown";
 import { Alert, Button, Card, Input, Tabs, Textarea } from "./ui";
+import { AppIcon } from "./ui/AppIcons";
 
 type Tool = "grading" | "team" | "edit" | "health" | "faq" | "hours" | "factor" | "snippets" | "queue" | "pulse" | "preflight";
 const StaffGrading = lazy(() => import("./StaffGrading").then((m) => ({ default: m.StaffGrading })));
@@ -40,19 +41,19 @@ export function StaffTools({ course, account }: { course: Course; account?: Acco
   }, []);
   return (
     <div className="space-y-4">
-      <Alert tone="info">🎓 {t("staffTools.intro")}</Alert>
+      <Alert tone="info"><AppIcon n="cap" /> {t("staffTools.intro")}</Alert>
       <Tabs value={tool} onChange={setTool} items={[
-        { id: "grading", icon: "✍️", label: t("grading.tab") },
-        { id: "snippets", icon: "💬", label: t("snippets.tab") },
-        { id: "factor", icon: "📐", label: t("factor.tab") },
-        { id: "queue", icon: "🙋", label: t("live.queueTab") },
-        { id: "pulse", icon: "💓", label: t("live.pulseTab") },
-        { id: "preflight", icon: "🛫", label: t("preflight.tab") },
-        { id: "team", icon: "👥", label: t("staffTeam.tab") },
-        { id: "edit", icon: "✏️", label: t("staffEdit.tab") },
-        { id: "health", icon: "📈", label: t("staffTools.health.title") },
-        { id: "faq", icon: "❓", label: t("staffTools.faq.title") },
-        { id: "hours", icon: "🕑", label: t("staffTools.hours.title") },
+        { id: "grading", icon: "write", label: t("grading.tab") },
+        { id: "snippets", icon: "chat", label: t("snippets.tab") },
+        { id: "factor", icon: "ruler", label: t("factor.tab") },
+        { id: "queue", icon: "hand", label: t("live.queueTab") },
+        { id: "pulse", icon: "pulse", label: t("live.pulseTab") },
+        { id: "preflight", icon: "send", label: t("preflight.tab") },
+        { id: "team", icon: "users", label: t("staffTeam.tab") },
+        { id: "edit", icon: "pencil", label: t("staffEdit.tab") },
+        { id: "health", icon: "trend", label: t("staffTools.health.title") },
+        { id: "faq", icon: "help", label: t("staffTools.faq.title") },
+        { id: "hours", icon: "clock", label: t("staffTools.hours.title") },
       ]} />
       <Suspense fallback={<div className="h-40 animate-pulse rounded-2xl bg-slate-100" />}>
         {tool === "grading" && <StaffGrading course={course} account={account} />}
@@ -105,9 +106,9 @@ function CourseHealth({ course, account }: { course: Course; account?: Account }
     <Card className="space-y-3">
       <p className="text-xs text-slate-500">{t("staffTools.health.privacy")}</p>
       <div className="flex flex-wrap gap-2">
-        <Button onClick={load} disabled={busy || !account}>{busy ? t("common.loading") : `⬇️ ${t("staffTools.health.load")}`}</Button>
+        <Button onClick={load} disabled={busy || !account}>{busy ? t("common.loading") : <><AppIcon n="download" /> {t("staffTools.health.load")}</>}</Button>
         {items.length > 0 && (
-          <select className="rounded-lg border border-slate-300 bg-white px-2 text-sm dark:border-slate-600 dark:bg-slate-900" value={sel} onChange={(e) => setSel(e.target.value === "paste" ? "paste" : Number(e.target.value))} aria-label={t("staffTools.health.item")}>
+          <select className="rounded-lg border border-slate-300 bg-white px-2 text-sm" value={sel} onChange={(e) => setSel(e.target.value === "paste" ? "paste" : Number(e.target.value))} aria-label={t("staffTools.health.item")}>
             {items.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
             <option value="paste">{t("staffTools.health.pasteOption")}</option>
           </select>
@@ -123,7 +124,7 @@ function CourseHealth({ course, account }: { course: Course; account?: Account }
         <>
           <dl className="grid grid-cols-3 gap-2 text-center sm:grid-cols-5">
             {([["n", String(s.n)], ["missing", String(s.missing)], ["mean", f(s.mean)], ["median", f(s.median)], ["std", f(s.std)], ["q1", f(s.q1)], ["q3", f(s.q3)], ["iqr", f(s.iqr)], ["min", f(s.min)], ["max", f(s.max)]] as const).map(([k, v]) => (
-              <div key={k} className="rounded-xl bg-slate-50 p-2 dark:bg-slate-800/50">
+              <div key={k} className="rounded-xl bg-slate-50 p-2">
                 <dt className="text-xs text-slate-500">{t(`staffTools.health.stat.${k}`)}</dt>
                 <dd className="text-lg font-bold tabular-nums" dir="ltr">{v}</dd>
               </div>
@@ -199,14 +200,14 @@ function FaqTool({ course, account }: { course: Course; account?: Account }) {
       <p className="text-xs text-slate-500">{t("staffTools.faq.intro")}</p>
       <Textarea rows={6} value={raw} onChange={(e) => { setRaw(e.target.value); setCost(null); }} placeholder={t("staffTools.faq.placeholder")} aria-label={t("staffTools.faq.questions")} />
       <div className="flex flex-wrap items-center gap-2 text-xs">
-        <Button variant="subtle" className="!py-1 text-xs" onClick={loadNames}>👥 {participants ? t("staffTools.faq.namesLoaded", { count: participants.length }) : t("staffTools.faq.loadNames")}</Button>
+        <Button variant="subtle" className="!py-1 text-xs" onClick={loadNames}><AppIcon n="users" /> {participants ? t("staffTools.faq.namesLoaded", { count: participants.length }) : t("staffTools.faq.loadNames")}</Button>
         <label className="flex flex-1 items-center gap-1">{t("staffTools.faq.extraNames")}
           <Input value={extraNames} onChange={(e) => setExtraNames(e.target.value)} placeholder={t("staffTools.faq.extraNamesPh")} />
         </label>
       </div>
       {questions.length > 0 && (
-        <details className="rounded-xl bg-slate-50 p-2 text-sm dark:bg-slate-800/50" open>
-          <summary className="cursor-pointer text-xs font-semibold">🛡️ {t("staffTools.faq.preview", { count: questions.length, removed })}</summary>
+        <details className="rounded-xl bg-slate-50 p-2 text-sm" open>
+          <summary className="cursor-pointer text-xs font-semibold"><AppIcon n="shield" /> {t("staffTools.faq.preview", { count: questions.length, removed })}</summary>
           <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap text-xs" dir="auto">{text}</pre>
         </details>
       )}
@@ -214,17 +215,17 @@ function FaqTool({ course, account }: { course: Course; account?: Account }) {
         <Button disabled={!questions.length || busy} onClick={async () => {
           if (cost === null) { setCost((await estimateChatCost({ system, turns: [{ role: "user", text }] }, 2500)).usd); return; }
           void run();
-        }}>{busy ? t("common.loading") : cost === null ? `💲 ${t("staffTools.faq.estimate")}` : `✨ ${t("staffTools.faq.run", { cost: cost.toFixed(3) })}`}</Button>
+        }}>{busy ? t("common.loading") : cost === null ? <><AppIcon n="coin" /> {t("staffTools.faq.estimate")}</> : <><AppIcon n="sparkles" /> {t("staffTools.faq.run", { cost: cost.toFixed(3) })}</>}</Button>
         {busy && <Button variant="ghost" onClick={() => abort.current?.abort()}>{t("common.cancel")}</Button>}
       </div>
       {err && <Alert tone="error">{err}</Alert>}
       {out && (
         <>
-          <div id="faq-out" className="rounded-xl border border-slate-200 p-3 dark:border-slate-700" aria-live="polite"><Markdown text={out} /></div>
+          <div id="faq-out" className="rounded-xl border border-slate-200 p-3" aria-live="polite"><Markdown text={out} /></div>
           <div className="flex flex-wrap gap-2">
-            <Button variant="subtle" onClick={() => navigator.clipboard.writeText(out)}>📋 {t("staffTools.faq.copyMd")}</Button>
-            <Button variant="subtle" onClick={() => navigator.clipboard.writeText(html())}>📋 {t("staffTools.faq.copyHtml")}</Button>
-            <Button variant="subtle" onClick={() => downloadText("faq.md", out, "text/markdown;charset=utf-8")}>⬇️ {t("staffTools.faq.downloadMd")}</Button>
+            <Button variant="subtle" onClick={() => navigator.clipboard.writeText(out)}><AppIcon n="copy" /> {t("staffTools.faq.copyMd")}</Button>
+            <Button variant="subtle" onClick={() => navigator.clipboard.writeText(html())}><AppIcon n="copy" /> {t("staffTools.faq.copyHtml")}</Button>
+            <Button variant="subtle" onClick={() => downloadText("faq.md", out, "text/markdown;charset=utf-8")}><AppIcon n="download" /> {t("staffTools.faq.downloadMd")}</Button>
           </div>
         </>
       )}
@@ -261,7 +262,7 @@ function OfficeHours({ course }: { course: Course }) {
         <label className="grid gap-1">{t("staffTools.hours.from")}<Input type="time" value={p.start} onChange={(e) => setP({ ...p, start: e.target.value })} /></label>
         <label className="grid gap-1">{t("staffTools.hours.to")}<Input type="time" value={p.end} onChange={(e) => setP({ ...p, end: e.target.value })} /></label>
         <label className="grid gap-1">{t("staffTools.hours.slot")}
-          <select className="rounded-lg border border-slate-300 bg-white px-2 py-2 dark:border-slate-600 dark:bg-slate-900" value={p.slotMin} onChange={(e) => setP({ ...p, slotMin: Number(e.target.value) })}>
+          <select className="rounded-lg border border-slate-300 bg-white px-2 py-2" value={p.slotMin} onChange={(e) => setP({ ...p, slotMin: Number(e.target.value) })}>
             <option value={0}>{t("staffTools.hours.oneBlock")}</option>
             {[10, 15, 20, 30].map((m) => <option key={m} value={m}>{t("staffTools.hours.minutes", { m })}</option>)}
           </select>
@@ -272,10 +273,10 @@ function OfficeHours({ course }: { course: Course }) {
       </div>
       <p className="text-sm">{slots.length ? t("staffTools.hours.summary", { count: slots.length, days: daysText }) : t("staffTools.hours.noSlots")}</p>
       <div className="flex flex-wrap gap-2">
-        <Button disabled={!slots.length} onClick={() => downloadIcs(officeHoursIcs(p, slots, t("staffTools.hours.eventTitle")), "office-hours.ics")}>📅 {t("staffTools.hours.ics")}</Button>
-        <Button variant="subtle" disabled={!slots.length} onClick={() => navigator.clipboard.writeText(announcement)}>📋 {t("staffTools.hours.copy")}</Button>
+        <Button disabled={!slots.length} onClick={() => downloadIcs(officeHoursIcs(p, slots, t("staffTools.hours.eventTitle")), "office-hours.ics")}><AppIcon n="calendar" /> {t("staffTools.hours.ics")}</Button>
+        <Button variant="subtle" disabled={!slots.length} onClick={() => navigator.clipboard.writeText(announcement)}><AppIcon n="copy" /> {t("staffTools.hours.copy")}</Button>
       </div>
-      {slots.length > 0 && <pre className="whitespace-pre-wrap rounded-xl bg-slate-50 p-3 text-sm dark:bg-slate-800/50" dir="auto">{announcement}</pre>}
+      {slots.length > 0 && <pre className="whitespace-pre-wrap rounded-xl bg-slate-50 p-3 text-sm" dir="auto">{announcement}</pre>}
     </Card>
   );
 }

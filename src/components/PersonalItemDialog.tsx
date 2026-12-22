@@ -12,6 +12,7 @@ import { KIND_ICON, PERSONAL_KINDS, removeItem, saveDraft, type PersonalDraft } 
 import { useFocusTrap } from "./useFocusTrap";
 import { toast } from "./fx";
 import { Button } from "./ui";
+import { AppIcon } from "./ui/AppIcons";
 
 const REMIND = [0, 15, 60, 24 * 60];
 
@@ -36,14 +37,14 @@ export function PersonalItemDialog({ draft, onClose, onWeeklyClass }: { draft: P
         className="max-h-[92dvh] w-full max-w-md animate-pop overflow-y-auto rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl" style={{ paddingBottom: "max(1.25rem, env(safe-area-inset-bottom))" }}>
         <div className="flex items-center gap-2">
           <h2 id="pitem-title" className="flex-1 text-lg font-bold text-slate-900">{d.id ? t("pitem.edit") : t("pitem.new")}</h2>
-          <button type="button" onClick={onClose} className="min-h-9 rounded-lg px-2 text-slate-500 hover:bg-slate-100" aria-label={t("common.close")}>✕</button>
+          <button type="button" onClick={onClose} className="min-h-9 rounded-lg px-2 text-slate-500 hover:bg-slate-100" aria-label={t("common.close")}><AppIcon n="x" /></button>
         </div>
         <form className="mt-3 space-y-3" onSubmit={(e) => { e.preventDefault(); void save(); }}>
           <div role="radiogroup" aria-label={t("pitem.kind")} className="grid grid-cols-4 gap-1 rounded-xl bg-slate-100 p-1">
             {PERSONAL_KINDS.map((k) => (
               <button key={k} type="button" role="radio" aria-checked={d.kind === k} onClick={() => set({ kind: k, allDay: k === "meeting" ? false : d.allDay })}
                 className={`flex min-h-12 flex-col items-center justify-center rounded-lg text-[11px] transition ${d.kind === k ? "bg-white font-semibold text-brand-700 shadow-sm" : "text-slate-600 hover:text-slate-900"}`}>
-                <span aria-hidden className="text-base">{KIND_ICON[k]}</span>{t(`pitem.k.${k}`)}
+                <span aria-hidden className="text-base"><AppIcon n={KIND_ICON[k]} /></span>{t(`pitem.k.${k}`)}
               </button>
             ))}
           </div>
@@ -80,13 +81,13 @@ export function PersonalItemDialog({ draft, onClose, onWeeklyClass }: { draft: P
           </label>
           {d.id && (
             <label className="flex items-center gap-2 text-sm text-slate-700">
-              <input type="checkbox" checked={!!d.done} onChange={(e) => set({ done: e.target.checked })} className="h-4 w-4 accent-emerald-600" /> ✓ {t("pitem.done")}
+              <input type="checkbox" checked={!!d.done} onChange={(e) => set({ done: e.target.checked })} className="h-4 w-4 accent-emerald-600" /> <AppIcon n="check" /> {t("pitem.done")}
             </label>
           )}
           <div className="flex flex-wrap items-center gap-2 pt-1">
             {d.id && <button type="button" className="rounded-lg px-2 py-1.5 text-sm text-red-700 hover:bg-red-50"
-              onClick={async () => { await removeItem(d.id!); toast(t("pitem.deleted")); onClose(); }}>🗑 {t("common.delete")}</button>}
-            {!d.id && onWeeklyClass && <button type="button" className="text-xs text-brand-700 hover:underline" onClick={onWeeklyClass}>🎓 {t("pitem.weekly")}</button>}
+              onClick={async () => { await removeItem(d.id!); toast(t("pitem.deleted")); onClose(); }}><AppIcon n="trash" /> {t("common.delete")}</button>}
+            {!d.id && onWeeklyClass && <button type="button" className="text-xs text-brand-700 hover:underline" onClick={onWeeklyClass}><AppIcon n="cap" /> {t("pitem.weekly")}</button>}
             <div className="ms-auto flex gap-2">
               <Button type="button" variant="subtle" onClick={onClose}>{t("common.cancel")}</Button>
               <Button type="submit" disabled={!d.title.trim()}>{t("common.save")}</Button>

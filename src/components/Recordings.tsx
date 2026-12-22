@@ -7,6 +7,7 @@ import { courseName } from "../courses/prefs";
 import { ShareButton } from "../share/ShareButton";
 import { getRecStates, publicUrl, watchProgress } from "../study/chapters";
 import { RecordingRow } from "./RecordingRow";
+import { AppIcon } from "./ui/AppIcons";
 
 interface BlockInfo { hasBlock: boolean; links: { title: string; href: string }[] }
 
@@ -51,7 +52,7 @@ export function Recordings({ courseId, moodleId, sections, account, full, onOpen
     if (!site) return null;
     return (
       <p className="text-xs text-slate-500">
-        🎥 {t("rec.lookingFor")}{" "}
+        <AppIcon n="video" /> {t("rec.lookingFor")}{" "}
         <a className="text-brand-700 hover:underline" href={coursePageUrl(site, moodleId)} target="_blank" rel="noopener noreferrer">{t("rec.coursePage")}</a>
         {" · "}
         <a className="text-brand-700 hover:underline" href={courseToolsUrl(site, moodleId)} target="_blank" rel="noopener noreferrer">{t("rec.tools")}</a>
@@ -79,16 +80,16 @@ export function Recordings({ courseId, moodleId, sections, account, full, onOpen
       <ul className="mt-2 space-y-0.5">
         {rows.map((r) => <RecordingRow key={r.id} courseId={courseId} {...r} st={states[r.id]} />)}
         {block?.hasBlock && !block.links.length && site && (
-          <li><a href={coursePageUrl(site, moodleId)} target="_blank" rel="noopener noreferrer" className="flex min-h-11 items-center gap-2 rounded-xl px-2 py-1.5 text-sm font-medium text-slate-800 hover:bg-white"><span aria-hidden>▶️</span>{t("rec.blockOpen")}</a></li>
+          <li><a href={coursePageUrl(site, moodleId)} target="_blank" rel="noopener noreferrer" className="flex min-h-11 items-center gap-2 rounded-xl px-2 py-1.5 text-sm font-medium text-slate-800 hover:bg-white"><span aria-hidden><AppIcon n="play" /></span>{t("rec.blockOpen")}</a></li>
         )}
       </ul>
     </>
   );
-  const hint = <p className="mt-2 text-xs text-violet-900/70">{t("rec.hint")}</p>;
+  const hint = <p className="mt-2 text-xs text-violet-900">{t("rec.hint")}</p>;
 
   if (full) return (
     <section className="rounded-2xl bg-violet-50 p-4 ring-1 ring-violet-200" aria-labelledby={`rec-${courseId}`}>
-      <h2 id={`rec-${courseId}`} className="flex items-center gap-2 font-semibold text-violet-900">🎥 {t("rec.title")} <span className="text-sm font-normal text-violet-800/70">({count})</span></h2>
+      <h2 id={`rec-${courseId}`} className="flex items-center gap-2 font-semibold text-violet-900"><AppIcon n="video" /> {t("rec.title")} <span className="text-sm font-normal text-violet-800">({count})</span></h2>
       {list}
       {hint}
     </section>
@@ -98,10 +99,10 @@ export function Recordings({ courseId, moodleId, sections, account, full, onOpen
     <details open={open} onToggle={(e) => { const o = (e.currentTarget as HTMLDetailsElement).open; if (o !== open) { setOpen(o); saveOpen(courseId, o); } }}
       className="group rounded-2xl bg-violet-50 px-4 py-3 ring-1 ring-violet-200">
       <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 font-semibold text-violet-900 [&::-webkit-details-marker]:hidden">
-        <span aria-hidden>🎥</span>
-        <span className="flex-1">{t("rec.title")} <span className="text-sm font-normal text-violet-800/70">({count})</span></span>
+        <span aria-hidden><AppIcon n="video" /></span>
+        <span className="flex-1">{t("rec.title")} <span className="text-sm font-normal text-violet-800">({count})</span></span>
         {onOpenTab && <button type="button" onClick={(e) => { e.preventDefault(); onOpenTab(); }} className="rounded-lg px-2 py-1 text-xs font-normal text-violet-800 hover:bg-violet-100">{t("rec.openTab")}</button>}
-        <span aria-hidden className="text-violet-700 transition-transform group-open:rotate-180">▾</span>
+        <span aria-hidden className="text-violet-700 transition-transform group-open:rotate-180"><AppIcon n="chevron" /></span>
       </summary>
       {list}
       {hint}

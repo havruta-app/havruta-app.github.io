@@ -5,9 +5,10 @@ import { EMPTY_REC, editRec, formatTime, jumpUrl, MAX_MARKS, parseTime, sortMark
 import { safeHref } from "../lib/safe";
 import { toast } from "./fx";
 import { Button, Input } from "./ui";
+import { AppIcon } from "./ui/AppIcons";
 
 const NEXT: Record<Watch, Watch> = { new: "mid", mid: "done", done: "new" };
-const ICON: Record<Watch, string> = { new: "○", mid: "◐", done: "✓" };
+const ICON: Record<Watch, string> = { new: "circle", mid: "half", done: "check" };
 const TONE: Record<Watch, string> = { new: "bg-white text-slate-600 ring-1 ring-slate-300", mid: "bg-amber-100 text-amber-900", done: "bg-emerald-100 text-emerald-900" };
 
 export function RecordingRow({ courseId, id, href, name, sub, host, st = EMPTY_REC }: { courseId: string; id: string; href: string; name: string; sub?: string; host?: string; st?: RecState }) {
@@ -42,16 +43,16 @@ export function RecordingRow({ courseId, id, href, name, sub, host, st = EMPTY_R
       <div className="flex min-h-11 items-center gap-1 rounded-xl hover:bg-white">
         <a href={(resume && jumpUrl(video, resume)) || safe} target="_blank" rel="noopener noreferrer" className="flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5 text-sm"
           onClick={() => { if (st.s === "new") edit((r) => ({ ...r, s: "mid" })); }}>
-          <span aria-hidden>▶️</span>
+          <span aria-hidden><AppIcon n="play" /></span>
           <span className="min-w-0 flex-1"><span className="break-words font-medium text-slate-800">{name}</span>
             {host && <span className="ms-2 rounded-full bg-violet-100 px-1.5 py-0.5 text-[11px] text-violet-800">{host === "video" ? t("rec.videoFile") : host}</span>}
             {(sub || resume > 0) && <span className="block text-xs text-slate-500">{sub}{resume > 0 && <> · {t("rec.resume")} <bdi>{formatTime(resume)}</bdi></>}</span>}
           </span>
         </a>
         <button type="button" onClick={() => edit((r) => ({ ...r, s: NEXT[r.s] }))} title={t(`rec.watch.${st.s}`)} aria-label={`${t("rec.watchLabel", { name })}: ${t(`rec.watch.${st.s}`)}`}
-          className={`min-h-8 min-w-8 shrink-0 rounded-full px-2 text-xs font-medium ${TONE[st.s]}`}><span aria-hidden>{ICON[st.s]}</span><span className="hidden sm:inline"> {t(`rec.watch.${st.s}`)}</span></button>
+          className={`min-h-8 min-w-8 shrink-0 rounded-full px-2 text-xs font-medium ${TONE[st.s]}`}><span aria-hidden><AppIcon n={ICON[st.s]} /></span><span className="hidden sm:inline"> {t(`rec.watch.${st.s}`)}</span></button>
         <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-label={t("rec.chaptersOf", { name })} title={t("rec.chapters")}
-          className="min-h-8 min-w-8 shrink-0 rounded-lg px-1.5 text-xs text-slate-600 hover:bg-slate-100">🔖{st.marks.length > 0 && <span className="ms-0.5 tabular-nums">{st.marks.length}</span>}</button>
+          className="min-h-8 min-w-8 shrink-0 rounded-lg px-1.5 text-xs text-slate-600 hover:bg-slate-100"><AppIcon n="bookmark" />{st.marks.length > 0 && <span className="ms-0.5 tabular-nums">{st.marks.length}</span>}</button>
       </div>
       {open && (
         <div className="mb-2 ms-3 space-y-2 rounded-xl border border-slate-200 bg-white p-3 text-sm">
@@ -67,8 +68,8 @@ export function RecordingRow({ courseId, id, href, name, sub, host, st = EMPTY_R
                 <li key={m.id} className="flex flex-wrap items-center gap-x-2">
                   <button type="button" onClick={() => void jump(m.t)} className="flex min-h-8 min-w-0 flex-1 items-center gap-2 text-start text-slate-800 hover:text-brand-700">
                     <bdi dir="ltr" className="shrink-0 rounded bg-slate-100 px-1.5 text-xs tabular-nums">{formatTime(m.t)}</bdi><span className="min-w-0 break-words" dir="auto">{m.title}</span></button>
-                  <button type="button" aria-label={`${t("rec.removeMark")}: ${m.title}`} className="min-h-8 min-w-8 rounded-lg text-slate-400 hover:bg-slate-100" onClick={() => edit((r) => ({ ...r, marks: r.marks.filter((x) => x.id !== m.id) }))}>✕</button>
-                  <input key={m.note ?? ""} defaultValue={m.note ?? ""} maxLength={500} dir="auto" placeholder={`🔒 ${t("rec.notePh")}`} aria-label={`${t("rec.notePh")}: ${m.title}`} className="w-full bg-transparent px-1 text-xs text-slate-600 outline-none focus:ring-2 focus:ring-brand-300"
+                  <button type="button" aria-label={`${t("rec.removeMark")}: ${m.title}`} className="min-h-8 min-w-8 rounded-lg text-slate-400 hover:bg-slate-100" onClick={() => edit((r) => ({ ...r, marks: r.marks.filter((x) => x.id !== m.id) }))}><AppIcon n="x" /></button>
+                  <input key={m.note ?? ""} defaultValue={m.note ?? ""} maxLength={500} dir="auto" placeholder={t("rec.notePh")} aria-label={`${t("rec.notePh")}: ${m.title}`} className="w-full bg-transparent px-1 text-xs text-slate-600 outline-none focus:ring-2 focus:ring-brand-300"
                     onBlur={(e) => { const v = e.target.value.trim() || undefined; if (v !== m.note) edit((r) => ({ ...r, marks: r.marks.map((x) => (x.id === m.id ? { ...x, note: v } : x)) })); }} />
                 </li>
               ))}
@@ -77,7 +78,7 @@ export function RecordingRow({ courseId, id, href, name, sub, host, st = EMPTY_R
           <form className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); add(); }}>
             <Input dir="ltr" value={time} onChange={(e) => setTime(e.target.value)} placeholder="24:15" aria-label={t("rec.time")} className="!w-24 !py-1 text-center" />
             <Input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} placeholder={t("rec.markPh")} aria-label={t("rec.markTitle")} dir="auto" className="!w-auto min-w-40 flex-1 !py-1" />
-            <Button type="submit" variant="subtle" className="!py-1">＋ {t("rec.addMark")}</Button>
+            <Button type="submit" variant="subtle" className="!py-1"><AppIcon n="plus" /> {t("rec.addMark")}</Button>
           </form>
           {bad && <p role="alert" className="text-xs text-red-700">{t("rec.badMark")}</p>}
           <details className="text-xs text-slate-600">

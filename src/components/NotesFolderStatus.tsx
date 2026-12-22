@@ -10,6 +10,7 @@ import { courseName } from "../courses/prefs";
 import { LAST_KEY, folderLinkSupported, linkedFolderName, scanFolder, type ScanResult } from "../notes/folderLink";
 import { go } from "./hooks";
 import { toast } from "./fx";
+import { AppIcon } from "./ui/AppIcons";
 
 type Last = (ScanResult & { at: number }) | null;
 
@@ -52,21 +53,21 @@ export function CourseNotesStatus({ courseId, compact = false }: { courseId: str
   const when = folder.last?.at ? new Intl.DateTimeFormat(i18n.language === "he" ? "he-IL" : "en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(folder.last.at) : null;
 
   let state: { tone: string; icon: string; text: string };
-  if (!folder.name) state = { tone: "text-slate-500", icon: "📁", text: folder.supported ? t("notesStatus.notLinked") : t("notesStatus.unsupported") };
-  else if (!counts.fromFolder) state = { tone: "text-amber-800", icon: "⚠️", text: t("notesStatus.noCourseFolder", { name: folder.name }) };
-  else state = { tone: "text-emerald-800", icon: "✅", text: t("notesStatus.linked", { path: `${folder.name}/${counts.base ?? ""}`, count: counts.fromFolder }) };
+  if (!folder.name) state = { tone: "text-slate-500", icon: "folder", text: folder.supported ? t("notesStatus.notLinked") : t("notesStatus.unsupported") };
+  else if (!counts.fromFolder) state = { tone: "text-amber-800", icon: "alert", text: t("notesStatus.noCourseFolder", { name: folder.name }) };
+  else state = { tone: "text-emerald-800", icon: "checkCircle", text: t("notesStatus.linked", { path: `${folder.name}/${counts.base ?? ""}`, count: counts.fromFolder }) };
 
   const parts = [t("notesStatus.notes", { count: counts.notes }), counts.imported ? t("notesStatus.imported", { count: counts.imported }) : null].filter(Boolean).join(" · ");
   if (compact) return (
     <span className="block space-y-0.5 text-xs">
       <span className="block text-slate-500">{parts}</span>
-      <span className={`block truncate ${state.tone}`} dir="auto">{state.icon} {state.text}</span>
+      <span className={`block truncate ${state.tone}`} dir="auto"><AppIcon n={state.icon} /> {state.text}</span>
     </span>
   );
   return (
     <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-slate-50 px-3 py-2 text-xs" role="status">
       <span className="text-slate-600">{parts}</span>
-      <span className={`min-w-0 ${state.tone}`} dir="auto">{state.icon} {state.text}</span>
+      <span className={`min-w-0 ${state.tone}`} dir="auto"><AppIcon n={state.icon} /> {state.text}</span>
       {folder.name && when && <span className="text-slate-500">{t("notesStatus.lastScan", { when })}</span>}
       <span className="ms-auto flex gap-1">
         {folder.name && <button type="button" onClick={() => void scan.run()} disabled={scan.busy} className="rounded-lg px-2 py-1 text-brand-700 hover:bg-brand-100 disabled:opacity-50">{scan.busy ? t("notesStatus.scanning") : `⟳ ${t("notesStatus.scan")}`}</button>}
@@ -86,11 +87,11 @@ export function FolderSummary() {
   const unmatched = folder.last?.unmatched ?? [];
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm shadow-sm" role="status">
-      <span className="font-medium">📁 {t("notesStatus.title")}</span>
+      <span className="font-medium"><AppIcon n="folder" /> {t("notesStatus.title")}</span>
       {folder.name
-        ? <span className="text-emerald-800" dir="auto">✅ {t("notesStatus.folderLinked", { name: folder.name })}{when ? ` · ${t("notesStatus.lastScan", { when })}` : ""}</span>
+        ? <span className="text-emerald-800" dir="auto"><AppIcon n="checkCircle" /> {t("notesStatus.folderLinked", { name: folder.name })}{when ? ` · ${t("notesStatus.lastScan", { when })}` : ""}</span>
         : <span className="text-slate-500">{folder.supported ? t("notesStatus.notLinked") : t("notesStatus.unsupported")}</span>}
-      {unmatched.length > 0 && <span className="text-amber-800" dir="auto">⚠️ {t("notesStatus.unmatched", { count: unmatched.length, list: unmatched.slice(0, 3).join(", ") })}</span>}
+      {unmatched.length > 0 && <span className="text-amber-800" dir="auto"><AppIcon n="alert" /> {t("notesStatus.unmatched", { count: unmatched.length, list: unmatched.slice(0, 3).join(", ") })}</span>}
       <span className="ms-auto flex gap-1">
         {folder.name && <button type="button" onClick={() => void scan.run()} disabled={scan.busy} className="rounded-lg px-2 py-1 text-brand-700 hover:bg-brand-50 disabled:opacity-50">{scan.busy ? t("notesStatus.scanning") : `⟳ ${t("notesStatus.scan")}`}</button>}
         {folder.supported && <button type="button" onClick={toSettings} className="rounded-lg px-2 py-1 text-brand-700 hover:bg-brand-50">{folder.name ? t("notesStatus.manage") : t("notesStatus.link")}</button>}

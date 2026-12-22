@@ -7,7 +7,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { db, dropOrphanCourses, getKV, setKV } from "../db/db";
 import { accountLabel } from "../moodle/institutions";
 import { removeAccount, syncAccount } from "../moodle/sync";
-import { Alert, Button, Card, formatDate } from "../components/ui";
+import { Alert, Button, Card, formatDate, PageTitle } from "../components/ui";
 import { go } from "../components/hooks";
 import { RoleBadge } from "../components/RoleBadge";
 import { useOverrides } from "../components/Reminders";
@@ -20,10 +20,13 @@ import type { Course } from "../db/db";
 import { isLocalCourse } from "../courses/local";
 import { AddLocalCourse, ImportFileButton } from "../components/PersonalCourses";
 import { track } from "../usageLazy";
+import { AppIcon, IconBadge } from "../components/ui/AppIcons";
+import { isMac } from "../components/AppNav";
+import { currentSemester, semLabel, teachingWeek } from "../util/semester";
 
 const Briefing = lazy(() => import("../components/Briefing"));
 
-export function Dashboard({ mode = "home" }: { mode?: "home" | "courses" }) {
+export function Dashboard({ mode = "home", onSearch }: { mode?: "home" | "courses"; onSearch?: () => void }) {
   const coursesMode = mode === "courses";
   const { t, i18n } = useTranslation();
   const lang = i18n.language as "he" | "en";
@@ -31,6 +34,7 @@ export function Dashboard({ mode = "home" }: { mode?: "home" | "courses" }) {
   const courses = useLiveQuery(() => db.courses.toArray(), []);
   const prefs = useCoursePrefs();
   const newGradeCourses = useLiveQuery(async () => new Set((await db.grades.filter((g) => !!g.isNew && g.itemtype !== "course" && g.itemtype !== "category").toArray()).map((g) => g.courseId)), []) ?? new Set<string>();
+  const week = useLiveQuery(async () => teachingWeek(await db.classes.toArray()), []);
   const name = useLiveQuery(() => getKV<string>("settings.displayName", ""), []);
   const collapsed = useLiveQuery(() => getKV<string[]>("dash.collapsed", []), []) ?? [];
   const recoveryNudge = useLiveQuery(async () => !isDemo() && !(await getKV<boolean>("recovery.nudgeDismissed", false)) && !(await (await import("../crypto/vault")).vault.hasRecovery()), []);
@@ -95,17 +99,17 @@ export function Dashboard({ mode = "home" }: { mode?: "home" | "courses" }) {
       <div className="mx-auto max-w-xl space-y-5 text-center">
         <div>
           <p className="text-sm text-slate-500">{today}</p>
-          <h1 className="text-2xl font-extrabold text-brand-800">{hello}</h1>
+          <h1 className="text-2xl font-extrabold text-slate-900">{hello}</h1>
         </div>
         <Card className="space-y-4 p-8">
-          <div className="mx-auto flex h-16 w-16 animate-float items-center justify-center rounded-2xl bg-brand-50 text-4xl" aria-hidden>🎓</div>
+          <IconBadge n="cap" size={64} className="animate-float" />
           <h2 className="text-lg font-bold">{t("dash.emptyTitle")}</h2>
           <p className="text-slate-600">{t("dash.noAccounts")}</p>
           <Button onClick={() => go("connect")} className="shine !rounded-full !px-6 !py-3 text-base">{t("dash.connect")}</Button>
           <p className="text-xs text-slate-500">{t("dash.emptyHint")}</p>
         </Card>
         <Card className="space-y-3 text-start">
-          <h2 className="font-bold">📒 {t("local.withoutTitle")}</h2>
+          <h2 className="font-bold"><AppIcon n="notebook" /> {t("local.withoutTitle")}</h2>
           <p className="text-sm text-slate-600">{t("local.withoutBody")}</p>
           <AddLocalCourse primary />
           <ImportFileButton />
@@ -115,9 +119,9 @@ export function Dashboard({ mode = "home" }: { mode?: "home" | "courses" }) {
   }
 
   const nowSec = Date.now() / 1000;
-  const thisWeek = due.filter((d) => d.due - nowSec < 7 * 86400).length;
   const nextFor = (courseId: string) => due.find((d) => d.courseId === courseId);
 
+  const sem = currentSemester(shown);
   const newest = Math.max(0, ...shown.filter((c) => !isLocalCourse(c)).map((c) => c.lastSync || 0));
   const mins = Math.round((Date.now() - newest) / 60000);
   const rtf = new Intl.RelativeTimeFormat(lang, { numeric: "auto" });
@@ -135,30 +139,30 @@ export function Dashboard({ mode = "home" }: { mode?: "home" | "courses" }) {
         const next = nextFor(c.id);
         return (
           <div key={c.id} className="group/card relative animate-fade-up" style={{ animationDelay: `${Math.min(i, 8) * 60}ms` }}>
-          <a href={`#/course/${encodeURIComponent(c.id)}`} style={{ borderColor: look.ring }}
-            className="lift group block h-full overflow-hidden rounded-2xl border bg-white shadow-sm">
-            <div className="h-1.5" style={{ background: look.gradient }} aria-hidden />
-            <div className="flex items-start gap-3 p-4 pe-12">
+          <a href={`#/course/${encodeURIComponent(c.id)}`} style={look.vars}
+            className="card lift group block h-full rounded-2xl bg-white p-4 shadow-sm">
+            <div className="h-[3px] rounded-full" style={{ background: "var(--course-accent)" }} aria-hidden />
+            <div className="flex items-start gap-3 pt-3 pe-8">
               <CourseAvatar course={c} />
               <div className="min-w-0 flex-1">
                 <div className="flex items-start justify-between gap-2">
-                  <div className="font-semibold leading-snug group-hover:text-brand-700">{courseName(c)}</div>
+                  <div className="font-bold leading-snug text-slate-900 group-hover:text-brand-700">{courseName(c)}</div>
                   {!isLocalCourse(c) && <RoleBadge role={c.role} names={c.roleNames} />}
                 </div>
-                {newGradeCourses.has(c.id) && <div className="mt-1 inline-flex animate-pop items-center gap-1 rounded-full bg-amber-400 px-2 py-0.5 text-[11px] font-bold text-[#3d2c05]">📊 {t("grades.newOnCard")}</div>}
-                {!isLocalCourse(c) && <div className="mt-0.5 text-xs text-slate-500"><bdi>{c.shortname}</bdi></div>}
+                {newGradeCourses.has(c.id) && <div className="mt-1 inline-flex animate-pop items-center gap-1 rounded-full bg-amber-400 px-2 py-0.5 text-[11px] font-bold text-[#3d2c05]"><AppIcon n="chart" /> {t("grades.newOnCard")}</div>}
+                {!isLocalCourse(c) && <div className="mt-0.5 text-xs" style={{ color: "var(--course-text)" }}><bdi>{c.shortname}</bdi></div>}
                 {next ? (
-                  <div className={`mt-2 inline-flex max-w-full items-center gap-1 rounded-full px-2 py-0.5 text-xs ${next.due - nowSec < 86400 ? "bg-red-50 text-red-700" : next.due - nowSec < 3 * 86400 ? "bg-amber-50 text-amber-800" : "bg-slate-100 text-slate-600"}`}>
-                    ⏰ <span className="truncate">{next.name}</span> · {timeLeftText(next.due - nowSec, lang)}
+                  <div className={`mt-2 inline-flex max-w-full items-center gap-1 rounded-full px-2 py-0.5 text-xs ${next.due - nowSec < 86400 ? "pill-urgent" : next.due - nowSec < 3 * 86400 ? "pill-warn" : "pill-quiet"}`}>
+                    <AppIcon n="alarm" /> <span className="truncate">{next.name}</span><span className="shrink-0 whitespace-nowrap">· {timeLeftText(next.due - nowSec, lang)}</span>
                   </div>
-                ) : isLocalCourse(c) ? <div className="mt-2 text-xs text-slate-400">📒 {t("local.badge")}</div> : (
+                ) : isLocalCourse(c) ? <div className="mt-2 text-xs text-slate-400"><AppIcon n="notebook" /> {t("local.badge")}</div> : (
                   <div className="mt-2 text-xs text-slate-400">{t("dash.lastSync", { date: formatDate(c.lastSync, lang) })}</div>
                 )}
               </div>
             </div>
           </a>
           <button type="button" onClick={() => hideCourse(c)} title={t("cprefs.hide")} aria-label={`${t("cprefs.hide")}: ${courseName(c)}`}
-            className="absolute bottom-2.5 end-2.5 flex h-8 w-8 items-center justify-center rounded-lg bg-white/90 text-sm text-slate-400 shadow-sm ring-1 ring-slate-200 transition hover:text-slate-700 focus:opacity-100 sm:opacity-0 sm:group-hover/card:opacity-100">🙈</button>
+            className="absolute bottom-2.5 end-2.5 flex h-8 w-8 items-center justify-center rounded-lg bg-white/95 text-sm text-slate-400 shadow-sm ring-1 ring-slate-200 transition hover:text-slate-700 focus:opacity-100 sm:opacity-0 sm:group-hover/card:opacity-100"><AppIcon n="eyeOff" /></button>
           </div>
         );
       })}
@@ -170,31 +174,33 @@ export function Dashboard({ mode = "home" }: { mode?: "home" | "courses" }) {
       <section className="flex flex-col gap-3 sm:flex-row sm:items-end">
         {coursesMode ? (
           <div className="min-w-0 flex-1">
-            <h1 className="text-2xl font-bold text-slate-900">📚 {t("nav.courses")}</h1>
+            <PageTitle n="book" tone="sky">{t("nav.courses")}</PageTitle>
             <p className="mt-1 text-sm text-slate-600">{t("courses.sub", { count: shown.length })}</p>
           </div>
         ) : (
         <div className="min-w-0 flex-1">
-          <p className="text-sm text-slate-500">{today}</p>
-          <h1 className="text-2xl font-extrabold text-brand-800 sm:text-3xl">{hello}</h1>
-          <p className="mt-1 text-sm text-slate-600">{thisWeek ? t("dash.weekSummary", { count: thisWeek }) : t("dash.weekClear")}</p>
+          <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-[2rem] sm:leading-tight">{hello}</h1>
+          <p className="mt-1 text-sm text-slate-500">{[today, week && t("brief.week", { n: week }), sem && semLabel(sem, t)].filter(Boolean).join(" · ")}</p>
         </div>
         )}
         {coursesMode ? (
         <div className="grid grid-cols-2 gap-2 sm:flex">
-          <Button variant="subtle" onClick={() => go("connect")}>＋ {t("dash.connectShort")}</Button>
+          <Button variant="subtle" onClick={() => go("connect")}><AppIcon n="plus" /> {t("dash.connectShort")}</Button>
           {accounts.length > 0 && <Button onClick={() => syncAll()} disabled={busy}>
-            <span aria-hidden className={busy ? "inline-block animate-spin" : ""}>🔄</span>{busy ? t("common.syncing") : t("dash.syncAll")}
+            <span aria-hidden className={busy ? "inline-block animate-spin" : ""}><AppIcon n="refresh" /></span>{busy ? t("common.syncing") : t("dash.syncAll")}
           </Button>}
         </div>
         ) : (
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2.5">
           {accounts.length > 0 && <button type="button" onClick={() => syncAll()} disabled={busy} title={t("brief.sync")} aria-label={t("brief.sync")}
-            className="flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-500 shadow-sm transition hover:text-brand-700 disabled:opacity-70">
-            <span aria-hidden className={busy ? "inline-block animate-spin" : ""}>🔄</span>
-            <span className="hidden sm:inline">{busy ? t("common.syncing") : lastSync ? t("brief.synced", { when: lastSync }) : t("dash.syncAll")}</span>
+            className="flex h-9 items-center gap-2 rounded-full border border-slate-200 bg-white px-3.5 text-xs text-slate-600 transition hover:border-slate-300 hover:text-brand-700 disabled:opacity-70">
+            {busy ? <AppIcon n="refresh" className="animate-spin" /> : <span aria-hidden className={`h-2 w-2 rounded-full ${newest && mins < 24 * 60 ? "bg-emerald-500" : "bg-amber-400"}`} />}
+            {busy ? t("common.syncing") : lastSync ? t("brief.synced", { when: lastSync }) : t("dash.syncAll")}
           </button>}
-          <Button onClick={() => window.dispatchEvent(new Event("havruta:add-task"))} className="!h-10">＋ {t("brief.addTask")}</Button>
+          {onSearch && <button type="button" onClick={onSearch} aria-label={t("palette.open")} className="hidden h-10 w-56 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-500 shadow-sm transition hover:border-slate-300 lg:flex xl:w-64">
+            <AppIcon n="search" /><span className="flex-1 truncate text-start">{t("brief.search")}</span><kbd dir="ltr" className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-600">{isMac() ? "⌘K" : "Ctrl+K"}</kbd>
+          </button>}
+          <Button onClick={() => window.dispatchEvent(new Event("havruta:add-task"))} className="!h-10 !rounded-xl !px-5 !font-semibold"><AppIcon n="plus" /> {t("brief.addTask")}</Button>
         </div>
         )}
       </section>
@@ -202,7 +208,7 @@ export function Dashboard({ mode = "home" }: { mode?: "home" | "courses" }) {
 
       {!coursesMode && recoveryNudge && (
         <div className="flex animate-fade-up flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-          <span className="text-2xl" aria-hidden>🔑</span>
+          <span className="text-2xl" aria-hidden><AppIcon n="key" /></span>
           <p className="min-w-0 flex-1 text-sm text-slate-700">{t("recovery.nudge")}</p>
           <a href="#/settings" onClick={() => sessionStorage.setItem("havruta.scrollTo", "set-recovery")} className="rounded-lg bg-brand-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-800">{t("recovery.create")}</a>
           <button className="text-xs text-slate-500 hover:underline" onClick={() => setKV("recovery.nudgeDismissed", true)}>{t("pwa.later")}</button>
@@ -210,10 +216,10 @@ export function Dashboard({ mode = "home" }: { mode?: "home" | "courses" }) {
       )}
       {accounts.filter((a) => a.status === "expired").map((a) => (
         <div key={a.id} role="alert" className="flex animate-fade-up flex-wrap items-center gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4">
-          <span className="text-2xl" aria-hidden>🔑</span>
+          <span className="text-2xl" aria-hidden><AppIcon n="key" /></span>
           <div className="min-w-0 flex-1">
             <div className="font-semibold text-amber-900">{t("sync.expiredTitle", { site: accountLabel(a, lang) })}</div>
-            <div className="text-sm text-amber-900/80">{t("sync.expiredBody")}</div>
+            <div className="text-sm text-amber-900">{t("sync.expiredBody")}</div>
           </div>
           <div className="flex flex-wrap gap-2">
             <Button onClick={() => { startReconnect(a.institutionId, a.siteUrl); go("connect"); }}>{t("sync.reconnect")}</Button>
@@ -236,8 +242,8 @@ export function Dashboard({ mode = "home" }: { mode?: "home" | "courses" }) {
               <section key={a.id} className="space-y-3">
                 <div className="flex items-center gap-2">
                   <button onClick={() => toggleCollapsed(a.id)} aria-expanded={!collapsed.includes(a.id)} className="flex min-w-0 flex-1 items-center gap-2 rounded-lg py-1 text-start text-sm font-semibold text-slate-600 hover:text-brand-700">
-                    <span aria-hidden className={`inline-block text-slate-400 transition ${collapsed.includes(a.id) ? "ltr:-rotate-90 rtl:rotate-90" : ""}`}>⌄</span>
-                    <span aria-hidden>🏛️</span>
+                    <span aria-hidden className={`inline-block text-slate-400 transition ${collapsed.includes(a.id) ? "ltr:-rotate-90 rtl:rotate-90" : ""}`}><AppIcon n="chevron" /></span>
+                    <span aria-hidden><AppIcon n="building" /></span>
                     <span className="truncate">{accountLabel(a, lang)} · {a.fullname}</span>
                     <span className="rounded-full bg-slate-100 px-2 text-xs font-normal text-slate-500">{t("dash.courseCount", { count: list.length })}</span>
                   </button>
@@ -245,23 +251,23 @@ export function Dashboard({ mode = "home" }: { mode?: "home" | "courses" }) {
                     if (confirm(t("dash.disconnectConfirm", { site: accountLabel(a, lang) }))) { await removeAccount(a.id); toast(t("dash.disconnected")); }
                   }}>{t("dash.disconnect")}</button>
                 </div>
-                {a.status !== "expired" && !!a.partial?.length && <p className="text-xs text-slate-500">⚠️ {t("sync.partial", { parts: a.partial.map((p) => t(`sync.parts.${p}`)).join(", ") })}</p>}
+                {a.status !== "expired" && !!a.partial?.length && <p className="text-xs text-slate-500"><AppIcon n="alert" /> {t("sync.partial", { parts: a.partial.map((p) => t(`sync.parts.${p}`)).join(", ") })}</p>}
                 {collapsed.includes(a.id) ? null : list.length === 0 ? <p className="text-sm text-slate-500">{t("dash.noCourses")}</p> : (
                   <>
-                    {teaching.length > 0 && <div className="space-y-2"><h3 className="text-sm font-medium text-violet-800">🎓 {t("roles.teaching")}</h3>{grid(teaching)}</div>}
-                    {learning.length > 0 && <div className="space-y-2">{teaching.length > 0 && <h3 className="text-sm font-medium text-slate-700">📚 {t("roles.learning")}</h3>}{grid(learning)}</div>}
+                    {teaching.length > 0 && <div className="space-y-2"><h3 className="text-sm font-medium text-violet-800"><AppIcon n="cap" /> {t("roles.teaching")}</h3>{grid(teaching)}</div>}
+                    {learning.length > 0 && <div className="space-y-2">{teaching.length > 0 && <h3 className="text-sm font-medium text-slate-700"><AppIcon n="book" /> {t("roles.learning")}</h3>}{grid(learning)}</div>}
                   </>
                 )}
               </section>
             );
           })}
           <section className="space-y-3">
-            <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-600"><span aria-hidden>📒</span>{t("local.title")}<span className="rounded-full bg-slate-100 px-2 text-xs font-normal text-slate-500">{t("dash.courseCount", { count: local.length })}</span></h2>
+            <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-600"><span aria-hidden><AppIcon n="notebook" /></span>{t("local.title")}<span className="rounded-full bg-slate-100 px-2 text-xs font-normal text-slate-500">{t("dash.courseCount", { count: local.length })}</span></h2>
             {local.length > 0 && grid(local)}
             <div className="flex flex-wrap items-center gap-2"><AddLocalCourse /><ImportFileButton /></div>
             <HiddenCourses courses={courses ?? []} />
             {accounts.length === 0 && (
-              <p className="rounded-xl bg-slate-50 p-3 text-sm text-slate-600">🔗 {t("local.connectLater")} <a href="#/connect" className="font-medium text-brand-700 hover:underline">{t("local.connectLink")}</a></p>
+              <p className="rounded-xl bg-slate-50 p-3 text-sm text-slate-600"><AppIcon n="link" /> {t("local.connectLater")} <a href="#/connect" className="font-medium text-brand-700 hover:underline">{t("local.connectLink")}</a></p>
             )}
           </section>
         </div>

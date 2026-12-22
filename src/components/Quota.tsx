@@ -5,6 +5,7 @@ import type { Assignment, Grade } from "../db/db";
 import { groupsOf, type QuotaRule, type QuotaStatus } from "../grades/quota";
 import { saveQuotaRules, useQuotaRules, useQuotaStatus } from "./useQuota";
 import { Card, Input } from "./ui";
+import { AppIcon } from "./ui/AppIcons";
 
 const TONE: Record<QuotaStatus["state"], string> = { met: "pill-ok", ok: "pill-info", tight: "pill-warn", missed: "pill-urgent" };
 
@@ -20,7 +21,7 @@ export function QuotaPills({ courseId, compact = false }: { courseId: string; co
         const more = q.state === "met" ? t("quota.met") : q.state === "missed" ? t("quota.missed") : q.state === "tight" ? t("quota.tight") : q.canSkip > 0 ? t("quota.canSkip", { count: q.canSkip }) : "";
         return (
           <span key={q.key} data-quota={q.state} title={name} className={`rounded-full border px-2 py-0.5 text-xs font-medium ${TONE[q.state]}`}>
-            {compact ? (q.state === "met" ? `✓ ${count}` : count) : <>{name}: {count}{more && ` · ${more}`}</>}
+            {compact ? (q.state === "met" ? <><AppIcon n="check" /> {count}</> : count) : <>{name}: {count}{more && ` · ${more}`}</>}
           </span>
         );
       })}
@@ -45,8 +46,8 @@ export function QuotaEditor({ courseId, items, assignments }: { courseId: string
   return (
     <Card className="space-y-3">
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex w-full items-center gap-2 text-start">
-        <span className="min-w-0 flex-1"><span className="font-semibold">📋 {t("quota.title")}</span><span className="block text-xs text-slate-500">{t("quota.sub")}</span></span>
-        <span aria-hidden className={`text-slate-400 transition ${open ? "rotate-180" : ""}`}>⌄</span>
+        <span className="min-w-0 flex-1"><span className="font-semibold"><AppIcon n="copy" /> {t("quota.title")}</span><span className="block text-xs text-slate-500">{t("quota.sub")}</span></span>
+        <span aria-hidden className={`text-slate-400 transition ${open ? "rotate-180" : ""}`}><AppIcon n="chevron" /></span>
       </button>
       <QuotaPills courseId={courseId} />
       {open && (

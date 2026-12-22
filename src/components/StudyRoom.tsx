@@ -10,6 +10,7 @@ import { toast } from "./fx";
 import { AiChat, type AiPreset } from "./AiChat";
 import { leaveActiveRoom, setActiveRoom, setFloating, useActiveRoom } from "../social/activeRoom";
 import { roomContext } from "./aiContext";
+import { AppIcon } from "./ui/AppIcons";
 
 const Whiteboard = lazy(() => import("./Whiteboard"));
 
@@ -45,7 +46,7 @@ export function StudyRoomCard({ group, staffName }: { group: Group; staffName?: 
   return (
     <Card className="flex flex-wrap items-center gap-3">
       <div className="flex-1">
-        <h2 className="font-semibold">🎧 {t("room.title")}</h2>
+        <h2 className="font-semibold"><AppIcon n="headphones" /> {t("room.title")}</h2>
         <p className="text-xs text-slate-500">
           {present.length ? t("room.presentNow", { count: present.length, names: present.join(", ") }) : t("room.emptyNow")}
         </p>
@@ -82,45 +83,45 @@ function RoomView({ room, groupName, onLeave }: { room: StudyRoom; groupName: st
   return (
     <Card className="space-y-4 border-brand-600">
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="w-full font-semibold sm:w-auto sm:flex-1">🎧 {t("room.title")} <span className="text-sm font-normal text-slate-500">· {groupName}</span></h2>
+        <h2 className="w-full font-semibold sm:w-auto sm:flex-1"><AppIcon n="headphones" /> {t("room.title")} <span className="text-sm font-normal text-slate-500">· {groupName}</span></h2>
         <Button variant={room.listening ? "subtle" : "primary"} onClick={() => room.toggleListening()} aria-pressed={room.listening} title={room.listening ? t("room.deafenHint") : t("room.listenHint")}>
-          {room.listening ? `🎧 ${t("room.deafen")}` : `🔇 ${t("room.listen")}`}
+          {room.listening ? <><AppIcon n="headphones" /> {t("room.deafen")}</> : <><AppIcon n="volumeOff" /> {t("room.listen")}</>}
         </Button>
         {room.localStream ? (
           <>
-            <Button variant={room.muted ? "danger" : "subtle"} onClick={() => room.toggleMute()}>{room.muted ? `🔇 ${t("room.unmute")}` : `🎙️ ${t("room.mute")}`}</Button>
+            <Button variant={room.muted ? "danger" : "subtle"} onClick={() => room.toggleMute()}>{room.muted ? <><AppIcon n="volumeOff" /> {t("room.unmute")}</> : <><AppIcon n="mic" /> {t("room.mute")}</>}</Button>
             <Button variant="subtle" onClick={() => room.leaveVoice()}>{t("room.leaveVoice")}</Button>
-            {peers.length > 0 && <Button variant="subtle" onClick={() => { room.muteEveryone(); toast(t("room.mutedEveryone")); }} title={t("room.muteAllHint")}>🤫 {t("room.muteAll")}</Button>}
+            {peers.length > 0 && <Button variant="subtle" onClick={() => { room.muteEveryone(); toast(t("room.mutedEveryone")); }} title={t("room.muteAllHint")}><AppIcon n="volumeOff" /> {t("room.muteAll")}</Button>}
           </>
         ) : (
           <Button variant="subtle" onClick={async () => {
             setVoiceErr("");
             try { await room.joinVoice(); } catch (e) { setVoiceErr(errMsg(e).includes("Permission") || errMsg(e).includes("NotAllowed") ? t("room.micDenied") : errMsg(e)); }
-          }}>🎙️ {t("room.joinVoice")}</Button>
+          }}><AppIcon n="mic" /> {t("room.joinVoice")}</Button>
         )}
         {room.videoKind === "camera"
-          ? <Button variant="subtle" onClick={() => room.stopVideo()} aria-pressed>📷 {t("room.camOff")}</Button>
-          : <Button variant="subtle" onClick={() => void video("camera")}>📷 {t("room.camOn")}</Button>}
+          ? <Button variant="subtle" onClick={() => room.stopVideo()} aria-pressed><AppIcon n="camera" /> {t("room.camOff")}</Button>
+          : <Button variant="subtle" onClick={() => void video("camera")}><AppIcon n="camera" /> {t("room.camOn")}</Button>}
         {canShare && (room.videoKind === "screen"
-          ? <Button variant="subtle" onClick={() => room.stopVideo()} aria-pressed>🖥️ {t("room.shareStop")}</Button>
-          : <Button variant="subtle" onClick={() => void video("screen")}>🖥️ {t("room.share")}</Button>)}
-        <Button variant="subtle" className="ms-auto" onClick={() => setFloating(true)} title={t("room.floatHint")}>🪟 {t("room.float")}</Button>
-        <Button variant="subtle" className="!border-red-200 !text-red-700 hover:!bg-red-50" onClick={onLeave}>🚪 {t("room.leave")}</Button>
+          ? <Button variant="subtle" onClick={() => room.stopVideo()} aria-pressed><AppIcon n="monitor" /> {t("room.shareStop")}</Button>
+          : <Button variant="subtle" onClick={() => void video("screen")}><AppIcon n="monitor" /> {t("room.share")}</Button>)}
+        <Button variant="subtle" className="ms-auto" onClick={() => setFloating(true)} title={t("room.floatHint")}><AppIcon n="window" /> {t("room.float")}</Button>
+        <Button variant="subtle" className="!border-red-200 !text-red-700 hover:!bg-red-50" onClick={onLeave}><AppIcon n="logout" /> {t("room.leave")}</Button>
       </div>
       {voiceErr && <Alert tone="error">{voiceErr}</Alert>}
-      {!room.listening && peers.length > 0 && <p className="text-xs text-slate-500">🔇 {t("room.notListening")}</p>}
+      {!room.listening && peers.length > 0 && <p className="text-xs text-slate-500"><AppIcon n="volumeOff" /> {t("room.notListening")}</p>}
       <MutedByNotice room={room} />
       {crowded && <Alert tone="warn">{t("room.crowded", { max: MESH_LIMIT })}</Alert>}
 
-      {room.screenTakenBy && <Alert tone="info">🖥️ {t("room.screenTaken", { name: room.screenTakenBy })}</Alert>}
+      {room.screenTakenBy && <Alert tone="info"><AppIcon n="monitor" /> {t("room.screenTaken", { name: room.screenTakenBy })}</Alert>}
       <Participants room={room} peers={peers} />
       <VideoGrid room={room} peers={peers} />
       <details className="rounded-xl border border-slate-200 p-3" onToggle={(e) => setBoard((e.target as HTMLDetailsElement).open)}>
-        <summary className="cursor-pointer font-medium">🖍️ {t("board.title")} {Object.keys(room.board.els).length > 0 && <span className="text-xs font-normal text-slate-500">· {t("board.count", { n: Object.keys(room.board.els).length })}</span>}</summary>
+        <summary className="cursor-pointer font-medium"><AppIcon n="mark" /> {t("board.title")} {Object.keys(room.board.els).length > 0 && <span className="text-xs font-normal text-slate-500">· {t("board.count", { n: Object.keys(room.board.els).length })}</span>}</summary>
         {board && <Suspense fallback={<p className="mt-2 text-sm text-slate-500">…</p>}><div className="mt-3"><Whiteboard room={room} /></div></Suspense>}
       </details>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <div className="space-y-4">
           <Timer room={room} />
           <Notes room={room} groupName={groupName} />
@@ -149,16 +150,16 @@ function Participants({ room, peers }: { room: StudyRoom; peers: PeerView[] }) {
     <div>
       <ul className="flex flex-wrap gap-2 text-sm" aria-label={t("room.participants")}>
         <li className="flex items-center gap-1 rounded-full bg-brand-50 px-3 py-1 text-brand-700">
-          <span className="h-2 w-2 rounded-full bg-emerald-500" /> {me} ({t("room.you")}){voice && (muted ? " 🔇" : " 🎙️")}
+          <span className="h-2 w-2 rounded-full bg-emerald-500" /> {me} ({t("room.you")}){voice && (muted ? <span role="img" aria-label={t("room.muted")} title={t("room.muted")}><AppIcon n="volumeOff" /></span> : <span role="img" aria-label={t("room.micOn")} title={t("room.micOn")}><AppIcon n="mic" /></span>)}
         </li>
         {peers.map((p) => (
           <li key={p.id} className={`flex items-center gap-1 rounded-full py-1 ps-3 pe-1 ${room.mutedPeers.has(p.id) ? "bg-slate-200 text-slate-500" : "bg-slate-100"}`} title={t(`room.status.${p.status}`)}>
-            <span className={`h-2 w-2 rounded-full ${dot(p.status)}`} /> {p.name}{p.stream?.getAudioTracks().length ? " 🔊" : ""}
+            <span className={`h-2 w-2 rounded-full ${dot(p.status)}`} /> {p.name}{p.stream?.getAudioTracks().length ? <span role="img" aria-label={t("room.micOn")}><AppIcon n="volume" /></span> : ""}
             {p.status === "connected" && p.path && <span className="rounded bg-white px-1 text-[10px] text-slate-500" title={t(`room.path.${p.path}Hint`)}>{t(`room.path.${p.path}`)}</span>}
             {p.stream?.getAudioTracks().length ? (
               <button className="ms-1 rounded-full px-1.5 py-0.5 text-xs hover:bg-white" onClick={() => room.togglePeerMute(p.id)} aria-pressed={room.mutedPeers.has(p.id)}
                 aria-label={room.mutedPeers.has(p.id) ? t("room.unmutePeer", { name: p.name }) : t("room.mutePeer", { name: p.name })} title={room.mutedPeers.has(p.id) ? t("room.unmutePeer", { name: p.name }) : t("room.mutePeer", { name: p.name })}>
-                {room.mutedPeers.has(p.id) ? "🔇" : "🔈"}
+                {room.mutedPeers.has(p.id) ? <AppIcon n="volumeOff" /> : <AppIcon n="volume" />}
               </button>
             ) : null}
           </li>
@@ -180,7 +181,7 @@ function VideoGrid({ room, peers }: { room: StudyRoom; peers: PeerView[] }) {
   const mine = useMemo(() => (room.videoTrack ? new MediaStream([room.videoTrack]) : undefined), [room.videoTrack]);
   const tiles = [
     ...(mine ? [{ id: "me", name: `${room.me.name} (${t("room.you")})`, stream: mine, mirror: room.videoKind === "camera", screen: room.videoKind === "screen" }] : []),
-    ...peers.filter((p) => p.video && p.stream).map((p) => ({ id: p.id, name: p.id === room.presenter?.id ? `🖥️ ${p.name}` : p.name, stream: p.stream!, mirror: false, screen: p.id === room.presenter?.id })),
+    ...peers.filter((p) => p.video && p.stream).map((p) => ({ id: p.id, name: p.id === room.presenter?.id ? `${p.name} · ${t("room.presenting")}` : p.name, stream: p.stream!, mirror: false, screen: p.id === room.presenter?.id })),
   ];
   if (!tiles.length) return null;
   const big = tiles.find((x) => x.id === focus);
@@ -226,7 +227,7 @@ function Timer({ room }: { room: StudyRoom }) {
       <div className="text-xs font-medium text-slate-500">{s.phase === "focus" ? t("room.focus", { min: FOCUS_MIN }) : t("room.break", { min: BREAK_MIN })}</div>
       <div className={`font-mono text-4xl font-bold tabular-nums ${s.phase === "focus" ? "text-brand-700" : "text-emerald-700"}`} dir="ltr" role="timer">{mm}:{ss}</div>
       <div className="mt-2 flex flex-wrap justify-center gap-2">
-        {s.running ? <Button variant="subtle" onClick={pause}>⏸ {t("room.pause")}</Button> : <Button onClick={start}>▶ {t("room.start")}</Button>}
+        {s.running ? <Button variant="subtle" onClick={pause}><AppIcon n="pause" /> {t("room.pause")}</Button> : <Button onClick={start}><AppIcon n="play" /> {t("room.start")}</Button>}
         <Button variant="ghost" onClick={() => reset("focus")}>{t("room.resetFocus")}</Button>
         <Button variant="ghost" onClick={() => reset("break")}>{t("room.resetBreak")}</Button>
       </div>
@@ -275,7 +276,7 @@ function Notes({ room, groupName }: { room: StudyRoom; groupName: string }) {
   return (
     <section className="space-y-2" aria-label={t("room.notes")}>
       <div className="flex items-center gap-2">
-        <h3 className="flex-1 text-sm font-semibold">📝 {t("room.notes")}</h3>
+        <h3 className="flex-1 text-sm font-semibold"><AppIcon n="clipboard" /> {t("room.notes")}</h3>
         {room.notes.by && <span className="text-xs text-slate-500">{t("room.lastEdit", { name: room.notes.by })}</span>}
       </div>
       <Textarea rows={8} value={text} onChange={(e) => change(e.target.value)} placeholder={t("room.notesPh")} />
@@ -303,7 +304,7 @@ function Chat({ room }: { room: StudyRoom }) {
   useEffect(() => { end.current?.scrollIntoView({ block: "nearest" }); }, [room.chat.length]);
   return (
     <section className="flex h-80 flex-col rounded-xl border border-slate-200 lg:h-auto" aria-label={t("room.chat")}>
-      <h3 className="border-b border-slate-200 px-3 py-2 text-sm font-semibold">💬 {t("room.chat")}</h3>
+      <h3 className="border-b border-slate-200 px-3 py-2 text-sm font-semibold"><AppIcon n="chat" /> {t("room.chat")}</h3>
       <div className="flex-1 space-y-1 overflow-y-auto p-3 text-sm" aria-live="polite">
         {room.chat.length === 0 && <p className="text-xs text-slate-500">{t("room.chatEmpty")}</p>}
         {room.chat.map((c) => (

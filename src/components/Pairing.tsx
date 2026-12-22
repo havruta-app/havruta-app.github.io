@@ -12,6 +12,7 @@ import { Alert, Button, Card, Input, errMsg } from "./ui";
 import { confetti, toast } from "./fx";
 import { go } from "./hooks";
 import { track } from "../usageLazy";
+import { AppIcon, IconBadge } from "./ui/AppIcons";
 
 const SHOW_SECONDS = 120;
 
@@ -55,7 +56,7 @@ export function PairPhoneCard() {
   return (
     <Card className="space-y-3">
       <div>
-        <h2 className="text-lg font-semibold">📱 {t("pair.title")}</h2>
+        <h2 className="text-lg font-semibold"><AppIcon n="phone" /> {t("pair.title")}</h2>
         <p className="text-sm text-slate-600">{t("pair.sub")}</p>
       </div>
       {!usable.length ? <p className="text-sm text-slate-500">{t("pair.none")}</p> : !shown ? (
@@ -66,7 +67,7 @@ export function PairPhoneCard() {
             {(["prefs", "groups", "keys"] as const).map((k) => (
               <label key={k} className="flex items-start gap-2">
                 <input type="checkbox" className="mt-1" checked={choice[k]} onChange={(e) => setChoice({ ...choice, [k]: e.target.checked })} />
-                <span>{t(`pair.opt.${k}`)}{k === "keys" && choice.keys && <span className="mt-1 block rounded-md bg-red-50 px-2 py-1 text-xs text-red-700 ring-1 ring-red-200">⚠️ {t("pair.keysWarn")}</span>}</span>
+                <span>{t(`pair.opt.${k}`)}{k === "keys" && choice.keys && <span className="mt-1 block rounded-md bg-red-50 px-2 py-1 text-xs text-red-700 ring-1 ring-red-200"><AppIcon n="alert" /> {t("pair.keysWarn")}</span>}</span>
               </label>
             ))}
           </fieldset>
@@ -77,7 +78,7 @@ export function PairPhoneCard() {
           {shown.qr ? <img src={shown.qr} alt={t("pair.qrAlt")} className="h-56 w-56 rounded-xl ring-1 ring-slate-200" />
             : <div className="w-56 space-y-2 rounded-xl bg-amber-50 p-3 text-xs text-amber-900 ring-1 ring-amber-200">
                 <p>{t("pair.tooBig")}</p>
-                <Button type="button" variant="subtle" onClick={async () => { await navigator.clipboard.writeText(shown.link); setCopied(true); }}>{copied ? `✓ ${t("common.copied")}` : `📋 ${t("pair.copyLink")}`}</Button>
+                <Button type="button" variant="subtle" onClick={async () => { await navigator.clipboard.writeText(shown.link); setCopied(true); }}>{copied ? <><AppIcon n="check" /> {t("common.copied")}</> : <><AppIcon n="copy" /> {t("pair.copyLink")}</>}</Button>
               </div>}
           <div className="space-y-2 text-sm">
             <ol className="list-decimal space-y-1 ps-5">
@@ -89,12 +90,12 @@ export function PairPhoneCard() {
             <p dir="ltr" className="font-mono text-3xl font-bold tracking-[0.3em] text-brand-700">{shown.code.slice(0, 3)} {shown.code.slice(3)}</p>
             <p className="text-xs text-slate-500">{t("pair.hidesIn", { s: left })}</p>
             <Button type="button" variant="subtle" onClick={() => setShown(null)}>{t("pair.hide")}</Button>
-            <Button type="button" variant="ghost" onClick={show}>🔄 {t("pair.newCode")}</Button>
+            <Button type="button" variant="ghost" onClick={show}><AppIcon n="refresh" /> {t("pair.newCode")}</Button>
           </div>
         </div>
       )}
       {err && <Alert tone="error">{err}</Alert>}
-      <p className="text-xs text-slate-500">🔒 {t("pair.privacy")}</p>
+      <p className="text-xs text-slate-500"><AppIcon n="lock" /> {t("pair.privacy")}</p>
     </Card>
   );
 }
@@ -149,11 +150,11 @@ export function PairReceive({ blob, onDone }: { blob: string; onDone: () => void
   return (
     <Card className="mx-auto max-w-md space-y-4">
       <div className="text-center">
-        <div className="text-4xl" aria-hidden>📲</div>
+        <IconBadge n="phone" tone="sky" size={56} />
         <h1 className="text-xl font-bold">{t("pair.receiveTitle")}</h1>
         <p className="text-sm text-slate-600">{d ? t("pair.previewSub") : t("pair.receiveSub")}</p>
       </div>
-      {iosSafari && !d && <Alert tone="info">🍎 {t("pair.iosNote")}</Alert>}
+      {iosSafari && !d && <Alert tone="info"><AppIcon n="book" /> {t("pair.iosNote")}</Alert>}
       {!d ? (
         <form onSubmit={submit} className="space-y-3">
           <Input dir="ltr" inputMode="numeric" autoComplete="one-time-code" maxLength={7} required autoFocus aria-label={t("pair.codeLabel")}
@@ -167,13 +168,13 @@ export function PairReceive({ blob, onDone }: { blob: string; onDone: () => void
       ) : (
         <div className="space-y-3">
           <ul className="space-y-1.5 rounded-xl bg-slate-50 p-3 text-sm ring-1 ring-slate-200">
-            <li>🏫 {t("pair.pv.sites", { count: d.sites.length })} <span dir="ltr" className="text-xs text-slate-500">{d.sites.join(", ")}</span></li>
-            {d.prefs > 0 && <li>⚙️ {t("pair.pv.prefs", { count: d.prefs })}{d.classes ? ` · ${t("pair.pv.classes", { count: d.classes })}` : ""}</li>}
-            {d.groups > 0 && <li>👥 {t("pair.pv.groups", { count: d.groups })}</li>}
-            {d.nostr && <li>🪪 {t("pair.pv.nostr")}</li>}
-            {d.keys.length > 0 && <li className="text-red-700">🔑 {t("pair.pv.keys", { list: d.keys.join(", ") })}</li>}
+            <li><AppIcon n="building" /> {t("pair.pv.sites", { count: d.sites.length })} <span dir="ltr" className="text-xs text-slate-500">{d.sites.join(", ")}</span></li>
+            {d.prefs > 0 && <li><AppIcon n="sliders" /> {t("pair.pv.prefs", { count: d.prefs })}{d.classes ? ` · ${t("pair.pv.classes", { count: d.classes })}` : ""}</li>}
+            {d.groups > 0 && <li><AppIcon n="users" /> {t("pair.pv.groups", { count: d.groups })}</li>}
+            {d.nostr && <li><AppIcon n="user" /> {t("pair.pv.nostr")}</li>}
+            {d.keys.length > 0 && <li className="text-red-700"><AppIcon n="key" /> {t("pair.pv.keys", { list: d.keys.join(", ") })}</li>}
           </ul>
-          <p className="text-xs text-slate-500">🔒 {t("pair.pv.vault")}</p>
+          <p className="text-xs text-slate-500"><AppIcon n="lock" /> {t("pair.pv.vault")}</p>
           {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
           <div className="flex gap-2">
             <Button type="button" className="flex-1" onClick={confirmImport} disabled={busy}>{busy ? t("pair.connecting") : t("pair.importNow")}</Button>

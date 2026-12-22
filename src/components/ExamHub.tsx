@@ -14,6 +14,7 @@ import { findRecordings } from "../moodle/recordings";
 import { useQuotaRules } from "./useQuota";
 import { PostExam } from "./Appeal";
 import { Card } from "./ui";
+import { AppIcon } from "./ui/AppIcons";
 
 const HOUR = 3_600_000, DAY = 24 * HOUR;
 
@@ -68,14 +69,14 @@ export default function ExamHub({ courseId, onTab }: { courseId: string; onTab: 
   return (
     <div className="space-y-4">
       <Card className="space-y-3">
-        <h2 className="font-semibold">⏳ {t("examHub.countdown")}</h2>
+        <h2 className="font-semibold"><AppIcon n="hourglass" /> {t("examHub.countdown")}</h2>
         {upcoming.length === 0 ? (
           <p className="text-sm text-slate-600">{t("examHub.noExam")}{" "}
             <a className="text-brand-700 underline" href="#/schedule">{t("examHub.importExams")}</a>{" · "}
             <a className="text-brand-700 underline" href="#/calendar?quickAdd=1">{t("examHub.addExam")}</a>
           </p>
         ) : (
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {upcoming.map((e, i) => {
               const p = untilParts(e.at, now);
               return (
@@ -95,7 +96,7 @@ export default function ExamHub({ courseId, onTab }: { courseId: string; onTab: 
       <PostExam courseId={courseId} />
 
       <Card className="space-y-2">
-        <h2 className="font-semibold">🎯 {t("examHub.need")}</h2>
+        <h2 className="font-semibold"><AppIcon n="target" /> {t("examHub.need")}</h2>
         {!need ? <p className="text-sm text-slate-600">{t("examHub.noGrades")}</p> : (
           <p className="text-sm">
             {need.status === "done" ? t("examHub.needDone", { target: need.target })
@@ -108,25 +109,25 @@ export default function ExamHub({ courseId, onTab }: { courseId: string; onTab: 
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
         <button type="button" className={tile} onClick={() => onTab("notes", "sheet=1")}>
-          <span className="text-2xl" aria-hidden>🖨️</span><span className="font-semibold">{t("examHub.sheet")}</span>
+          <span className="text-2xl" aria-hidden><AppIcon n="printer" /></span><span className="font-semibold">{t("examHub.sheet")}</span>
           <span className="text-xs text-slate-600">{t("examHub.sheetSub", { count: pinned })}</span>
         </button>
         <button type="button" className={tile} onClick={() => onTab("study")}>
-          <span className="text-2xl" aria-hidden>🃏</span><span className="font-semibold">{t("examHub.cards")}</span>
+          <span className="text-2xl" aria-hidden><AppIcon n="layers" /></span><span className="font-semibold">{t("examHub.cards")}</span>
           <span className="text-xs text-slate-600">{cards.length ? t("examHub.cardsSub", { due, count: cards.length }) : t("examHub.cardsNone")}</span>
         </button>
         <button type="button" className={tile} onClick={() => onTab("exams")}>
-          <span className="text-2xl" aria-hidden>🗂️</span><span className="font-semibold">{t("course.exams")}</span>
+          <span className="text-2xl" aria-hidden><AppIcon n="layers" /></span><span className="font-semibold">{t("course.exams")}</span>
           <span className="text-xs text-slate-600">{t("examHub.examsSub")}</span>
         </button>
         {recordings > 0 && (
           <button type="button" className={tile} onClick={() => onTab("recordings")}>
-            <span className="text-2xl" aria-hidden>🎥</span><span className="font-semibold">{t("rec.tab")}</span>
+            <span className="text-2xl" aria-hidden><AppIcon n="video" /></span><span className="font-semibold">{t("rec.tab")}</span>
             <span className="text-xs text-slate-600">{t("examHub.recSub", { count: recordings })}</span>
           </button>
         )}
         <button type="button" className={tile} onClick={() => onTab("notes", "view=syllabus")}>
-          <span className="text-2xl" aria-hidden>🧭</span><span className="font-semibold">{t("examHub.syllabus")}</span>
+          <span className="text-2xl" aria-hidden><AppIcon n="compass" /></span><span className="font-semibold">{t("examHub.syllabus")}</span>
           {ready && ready.total > 0 ? (
             <span className="w-full">
               <span className="block text-xs text-slate-600">{t("examHub.syllabusSub", { done: ready.done, total: ready.total })}</span>

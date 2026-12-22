@@ -7,6 +7,7 @@ import { enforcement, isActive, moderationList, onModeration, type BlockedPubkey
 import type { ReportCategory, ReportTarget } from "../social/reports";
 import { Alert, Button, Select, Textarea, formatDate } from "./ui";
 import { useUnlocked } from "./hooks";
+import { AppIcon } from "./ui/AppIcons";
 
 /** The owner's list, the rules it implies, and whether this device's Nostr key is locked. */
 export function useModeration() {
@@ -27,7 +28,7 @@ export function useModeration() {
 
 /** Owner's announcement, dismissable; the dismissal is remembered on this device. */
 export function AnnouncementBanner() {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { list } = useModeration();
   const a = list.announcement;
   const [dismissed, setDismissed] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem("havruta.dismissedAnnouncementIds") ?? "[]"); } catch { return []; } });
@@ -38,11 +39,11 @@ export function AnnouncementBanner() {
       <Alert tone={a.level === "warning" ? "warn" : "info"}>
         <div className="flex items-start gap-2">
           <div className="flex-1"><b>{he ? a.titleHe : a.titleEn}</b> {he ? a.bodyHe : a.bodyEn}</div>
-          <button type="button" aria-label="✕" className="rounded px-1.5 hover:bg-black/5" onClick={() => {
+          <button type="button" aria-label={t("common.close")} className="rounded px-1.5 hover:bg-black/5" onClick={() => {
             const next = [...dismissed, a.id].slice(-20);
             localStorage.setItem("havruta.dismissedAnnouncementIds", JSON.stringify(next));
             setDismissed(next);
-          }}>✕</button>
+          }}><AppIcon n="x" /></button>
         </div>
       </Alert>
     </div>
@@ -57,7 +58,7 @@ export function LockNotice() {
   return (
     <div className="mx-auto max-w-6xl px-4 pt-4">
       <Alert tone="error">
-        <p className="font-semibold">⛔ {t("mod.lockedTitle")}</p>
+        <p className="font-semibold"><AppIcon n="ban" /> {t("mod.lockedTitle")}</p>
         <p>{t("mod.lockedBody", { reason: t(`mod.reason.${myLock.reasonCode}`) })}
           {myLock.expiresAt ? ` ${t("mod.lockedUntil", { date: formatDate(myLock.expiresAt, i18n.language) })}` : ""}</p>
         <p className="mt-1 text-xs">{t("mod.lockedData")} <a href="#/settings" onClick={() => sessionStorage.setItem("havruta.scrollTo", "set-localbackup")} className="underline">{t("mod.lockedExport")}</a></p>
@@ -80,10 +81,10 @@ export function ReportButton({ targetType, targetPubkey, eventId, courseHash, ex
   const [named, setNamed] = useState(false);
   const [msg, setMsg] = useState<{ tone: "success" | "error" | "info"; text: string } | null>(null);
   if (!ADMIN_PUBKEY) return null;
-  if (!open) return <Button variant="ghost" className={`!px-2 !py-1 text-xs ${className}`} onClick={() => { setOpen(true); setMsg(null); }}>🚩 {t("mod.report")}</Button>;
+  if (!open) return <Button variant="ghost" className={`!px-2 !py-1 text-xs ${className}`} onClick={() => { setOpen(true); setMsg(null); }}><AppIcon n="flag" /> {t("mod.report")}</Button>;
   return (
     <div className="mt-2 w-full space-y-2 rounded-lg border border-red-200 bg-red-50/50 p-3 text-xs">
-      <p className="font-semibold">🚩 {t("mod.reportTitle")}</p>
+      <p className="font-semibold"><AppIcon n="flag" /> {t("mod.reportTitle")}</p>
       <p className="text-slate-600">{t("mod.reportPrivacy")}</p>
       <Select value={category} onChange={(e) => setCategory(e.target.value as ReportCategory)} aria-label={t("mod.category")}>
         {CATEGORIES.map((c) => <option key={c} value={c}>{t(`mod.reason.${c}`)}</option>)}
@@ -91,7 +92,7 @@ export function ReportButton({ targetType, targetPubkey, eventId, courseHash, ex
       <Textarea rows={2} maxLength={500} placeholder={t("mod.details")} value={details} onChange={(e) => setDetails(e.target.value)} />
       {excerpt && (
         <label className="flex items-start gap-2"><input type="checkbox" className="mt-0.5" checked={quote} onChange={(e) => setQuote(e.target.checked)} />
-          <span>{t("mod.includeExcerpt")}{inGroup && <span className="block font-medium text-amber-800">⚠️ {t("mod.groupWarn")}</span>}</span>
+          <span>{t("mod.includeExcerpt")}{inGroup && <span className="block font-medium text-amber-800"><AppIcon n="alert" /> {t("mod.groupWarn")}</span>}</span>
         </label>
       )}
       <label className="flex items-start gap-2"><input type="checkbox" className="mt-0.5" checked={named} onChange={(e) => setNamed(e.target.checked)} />{t("mod.named")}</label>
@@ -119,7 +120,7 @@ export function ModerationStatus() {
   if (!ADMIN_PUBKEY) return null;
   return (
     <div className="space-y-1 text-sm">
-      <p>🛡️ {list.seq ? t("mod.statusOn", { seq: list.seq, authors: enf.hiddenAuthors.size, posts: enf.hiddenEvents.size }) : t("mod.statusNone")}</p>
+      <p><AppIcon n="shield" /> {list.seq ? t("mod.statusOn", { seq: list.seq, authors: enf.hiddenAuthors.size, posts: enf.hiddenEvents.size }) : t("mod.statusNone")}</p>
       <p className="text-xs text-slate-500">{t("mod.statusHint")}</p>
       <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={showHidden} onChange={async (e) => { setShowHidden(e.target.checked); await setKV("moderation.showHidden", e.target.checked); }} />{t("mod.showHidden")}</label>
     </div>

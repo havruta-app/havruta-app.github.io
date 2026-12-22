@@ -48,14 +48,14 @@ export const folder: CloudProvider = {
   available: async () => typeof (window as unknown as PickerWindow).showDirectoryPicker === "function" || !!(await getKV(HANDLE, null)),
   async connected() {
     const h = await getKV<DirHandle | null>(HANDLE, null);
-    return h && typeof h.queryPermission === "function" ? `📁 ${h.name}` : null;
+    return h && typeof h.queryPermission === "function" ? h.name : null;
   },
   async connect() {
     const pick = (window as unknown as PickerWindow).showDirectoryPicker;
     if (!pick) throw new Error("FOLDER_UNSUPPORTED");
     const h = await pick({ id: "havruta", mode: "readwrite" });
     await setKV(HANDLE, h);
-    return `📁 ${h.name}`;
+    return h.name;
   },
   async disconnect() { await setKV(HANDLE, null); },
   async silentReady() { try { await handle(false); return true; } catch { return false; } },

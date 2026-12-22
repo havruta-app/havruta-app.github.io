@@ -5,8 +5,9 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { db, getKV } from "../db/db";
 import { downloadText, toCsv } from "../lib/csv";
 import { defaultDue, hoursText, listEntries, listPrograms, minutesBetween, monthsOf, parseHours, PRESETS, progress, removeEntry, removeProgram, saveEntry, saveProgram, type Entry, type Program } from "../life/hours";
-import { Button, Card, Field, Input, Select } from "../components/ui";
+import { Button, Card, Field, Input, Select, PageTitle } from "../components/ui";
 import { toast } from "../components/fx";
+import { AppIcon } from "../components/ui/AppIcons";
 
 /** Columns a phone has no room for; the printed page and the Excel file have them all. */
 const NARROW = "hidden sm:table-cell print:table-cell";
@@ -23,17 +24,17 @@ export default function HoursPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-4">
       <div className="no-print">
-        <h1 className="text-2xl font-bold">🤝 {t("hours.title")}</h1>
+        <PageTitle n="heart" tone="rose">{t("hours.title")}</PageTitle>
         <p className="mt-1 text-sm text-slate-600">{t("hours.intro")}</p>
       </div>
       {programs.length > 0 && <div className="no-print flex flex-wrap gap-2" role="tablist" aria-label={t("hours.programs")}>
         {programs.map((x) => <button key={x.id} type="button" role="tab" aria-selected={x.id === p?.id && !adding} onClick={() => { setPicked(x.id); setAdding(false); }} className={`min-h-10 max-w-full truncate rounded-full px-4 text-sm font-medium ${x.id === p?.id && !adding ? "bg-brand-700 text-white" : "bg-white text-slate-700 ring-1 ring-slate-200"}`}>{x.name}</button>)}
-        <button type="button" onClick={() => setAdding(true)} className="min-h-10 rounded-full px-3 text-sm text-brand-700 hover:bg-brand-50">＋ {t("hours.add")}</button>
+        <button type="button" onClick={() => setAdding(true)} className="min-h-10 rounded-full px-3 text-sm text-brand-700 hover:bg-brand-50"><AppIcon n="plus" /> {t("hours.add")}</button>
       </div>}
       {(adding || !p) && <NewProgram onSave={(x) => { setPicked(x.id); setAdding(false); }} onCancel={p ? () => setAdding(false) : undefined} />}
       {p && !adding && <ProgramView key={p.id} p={p} entries={entries.filter((e) => e.p === p.id)} lang={lang}
         focus={sessions.filter((s) => s.minutes >= 5 && !entries.some((e) => e.sid === s.id))} />}
-      <p className="no-print text-xs text-slate-500">🔒 {t("hours.privacy")}</p>
+      <p className="no-print text-xs text-slate-500"><AppIcon n="lock" /> {t("hours.privacy")}</p>
     </div>
   );
 }
@@ -45,10 +46,10 @@ function NewProgram({ onSave, onCancel }: { onSave: (p: Program) => void; onCanc
   return (
     <Card className="no-print space-y-4">
       <h2 className="font-semibold">{t("hours.newTitle")}</h2>
-      <div className="grid gap-2 sm:grid-cols-2">{PRESETS.map((x) => (
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">{PRESETS.map((x) => (
         <button key={x.id} type="button" onClick={() => { setName(t(`hours.presets.${x.id}`)); setTarget(String(x.target)); }} aria-pressed={name === t(`hours.presets.${x.id}`) && n === x.target}
           className={`flex min-h-11 items-center justify-between gap-2 rounded-xl px-3 text-start text-sm ring-1 ${name === t(`hours.presets.${x.id}`) && n === x.target ? "bg-brand-50 ring-brand-600" : "ring-slate-200 hover:bg-slate-50"}`}><span>{t(`hours.presets.${x.id}`)}</span><b>{t("hours.h", { n: x.target })}</b></button>))}</div>
-      <form className="grid gap-3 sm:grid-cols-3" onSubmit={async (e) => { e.preventDefault(); if (!ok) return; const p: Program = { id: crypto.randomUUID(), name: name.trim(), target: n, due: due || undefined, createdAt: Date.now() }; await saveProgram(p); onSave(p); }}>
+      <form className="grid grid-cols-1 gap-3 sm:grid-cols-3" onSubmit={async (e) => { e.preventDefault(); if (!ok) return; const p: Program = { id: crypto.randomUUID(), name: name.trim(), target: n, due: due || undefined, createdAt: Date.now() }; await saveProgram(p); onSave(p); }}>
         <Field label={t("hours.name")}><Input value={name} maxLength={80} onChange={(e) => setName(e.target.value)} /></Field>
         <Field label={t("hours.target")}><Input type="number" min={1} max={2000} value={target} onChange={(e) => setTarget(e.target.value)} /></Field>
         <Field label={t("hours.due")}><Input type="date" value={due} onChange={(e) => setDue(e.target.value)} /></Field>
@@ -89,12 +90,12 @@ function ProgramView({ p, entries, lang, focus }: { p: Program; entries: Entry[]
         <div className="min-w-0 flex-1 space-y-1">
           <h2 className="break-words text-lg font-bold">{p.name}</h2>
           <p className="text-sm text-slate-700"><bdi dir="ltr" className="font-semibold tabular-nums">{hoursText(g.done)} / {p.target}</bdi> {t("hours.unit")}</p>
-          <p className={`text-sm ${g.late ? "text-red-700" : "text-slate-600"}`}>{!g.left ? `🎉 ${t("hours.finished")}` : g.late ? t("hours.late", { h: hoursText(g.left) }) : g.pace !== null ? t("hours.pace", { h: g.pace, date: new Date(`${p.due}T12:00`).toLocaleDateString(lang, { day: "numeric", month: "long" }) }) : t("hours.left", { h: hoursText(g.left) })}</p>
+          <p className={`text-sm ${g.late ? "text-red-700" : "text-slate-600"}`}>{!g.left ? <><AppIcon n="party" /> {t("hours.finished")}</> : g.late ? t("hours.late", { h: hoursText(g.left) }) : g.pace !== null ? t("hours.pace", { h: g.pace, date: new Date(`${p.due}T12:00`).toLocaleDateString(lang, { day: "numeric", month: "long" }) }) : t("hours.left", { h: hoursText(g.left) })}</p>
           <button type="button" className="text-xs text-red-700 hover:underline" onClick={() => { if (confirm(t("hours.removeProgramQ", { name: p.name }))) void removeProgram(p.id); }}>{t("hours.removeProgram")}</button>
         </div>
       </Card></div>
       <Card className="no-print space-y-3">
-        <h2 className="font-semibold">＋ {t("hours.log")}</h2>
+        <h2 className="font-semibold"><AppIcon n="plus" /> {t("hours.log")}</h2>
         <form className="grid grid-cols-2 gap-3 sm:grid-cols-4" onSubmit={async (e) => {
           e.preventDefault(); if (!min || !date || !what.trim()) return;
           await saveEntry({ id: crypto.randomUUID(), p: p.id, date, min, ...(minutesBetween(from, to) ? { from, to } : {}), what: what.trim(), who: who.trim() || undefined });
@@ -108,14 +109,14 @@ function ProgramView({ p, entries, lang, focus }: { p: Program; entries: Entry[]
           <div className="col-span-2"><Field label={t("hours.who")}><Input value={who} maxLength={120} onChange={(e) => setWho(e.target.value)} /></Field></div>
           <div className="col-span-2"><Button type="submit" disabled={!min || !date || !what.trim()}>{t("hours.save")}</Button></div>
         </form>
-        {focus.length > 0 && <details className="text-sm"><summary className="cursor-pointer font-medium text-brand-700">⏱️ {t("hours.fromFocus")}</summary>
+        {focus.length > 0 && <details className="text-sm"><summary className="cursor-pointer font-medium text-brand-700"><AppIcon n="timer" /> {t("hours.fromFocus")}</summary>
           <ul className="mt-2 divide-y divide-slate-100">{focus.slice(0, 8).map((s) => (
             <li key={s.id} className="flex items-center gap-2 py-1.5"><span className="min-w-0 flex-1">{day(new Date(s.start).toLocaleDateString("en-CA"))} · {t("hours.h", { n: hoursText(s.minutes) })}</span>
-              <Button variant="subtle" onClick={async () => { await saveEntry({ id: `focus-${s.id}`, p: p.id, date: new Date(s.start).toLocaleDateString("en-CA"), min: s.minutes, what: what.trim() || t("hours.focusWhat"), who: who.trim() || undefined, sid: s.id }); toast(t("hours.saved")); }}>＋ {t("hours.logThis")}</Button></li>))}</ul></details>}
+              <Button variant="subtle" onClick={async () => { await saveEntry({ id: `focus-${s.id}`, p: p.id, date: new Date(s.start).toLocaleDateString("en-CA"), min: s.minutes, what: what.trim() || t("hours.focusWhat"), who: who.trim() || undefined, sid: s.id }); toast(t("hours.saved")); }}><AppIcon n="plus" /> {t("hours.logThis")}</Button></li>))}</ul></details>}
       </Card>
       {entries.length > 0 && <Card className="print-plain space-y-3">
         <div className="no-print flex flex-wrap items-center gap-2">
-          <h2 className="flex-1 font-semibold">🧾 {t("hours.report")}</h2>
+          <h2 className="flex-1 font-semibold"><AppIcon n="file" /> {t("hours.report")}</h2>
           <Select aria-label={t("hours.month")} value={month} onChange={(e) => setMonth(e.target.value)} className="!w-auto">{months.map((m) => <option key={m} value={m}>{monthName(m)}</option>)}</Select>
         </div>
         <div className="hidden print:block"><h1 className="text-xl font-bold">{t("hours.reportTitle", { name: p.name })}</h1><p>{monthName(month)}{name && ` · ${name}`}</p></div>
@@ -123,13 +124,13 @@ function ProgramView({ p, entries, lang, focus }: { p: Program; entries: Entry[]
           <thead><tr className="border-b border-slate-200 text-xs text-slate-600">{head.map((h, i) => <th key={i} scope="col" className={`px-1.5 py-1.5 text-start font-medium ${i === 1 || i === 2 || i === 5 ? NARROW : ""}`}>{h}</th>)}<th className="no-print"><span className="sr-only">{t("hours.remove")}</span></th></tr></thead>
           <tbody>{rows.map((e) => (
             <tr key={e.id} className="border-b border-slate-100"><td className="whitespace-nowrap px-1.5 py-2">{day(e.date)}</td><td className={`px-1.5 py-2 tabular-nums ${NARROW}`}>{e.from ?? ""}</td><td className={`px-1.5 py-2 tabular-nums ${NARROW}`}>{e.to ?? ""}</td><td className="px-1.5 py-2 font-semibold tabular-nums">{hoursText(e.min)}</td><td className="px-1.5 py-2" dir="auto">{e.what}</td><td className={`px-1.5 py-2 ${NARROW}`} dir="auto">{e.who ?? ""}</td>
-              <td className="no-print"><button type="button" aria-label={`${t("hours.remove")}: ${e.what}`} onClick={() => undo(e)} className="min-h-8 min-w-8 rounded-lg text-slate-500 hover:bg-red-50 hover:text-red-700">✕</button></td></tr>))}</tbody>
+              <td className="no-print"><button type="button" aria-label={`${t("hours.remove")}: ${e.what}`} onClick={() => undo(e)} className="min-h-8 min-w-8 rounded-lg text-slate-500 hover:bg-red-50 hover:text-red-700"><AppIcon n="x" /></button></td></tr>))}</tbody>
           <tfoot><tr className="font-bold"><td className="px-1.5 py-2">{t("hours.total")}</td><td className={NARROW} /><td className={NARROW} /><td className="px-1.5 py-2 tabular-nums">{hoursText(total)}</td><td /><td className={NARROW} /><td className="no-print" /></tr></tfoot>
         </table></div>
         <p className="hidden pt-8 print:block">{t("hours.sign")}: ____________________</p>
         <div className="no-print flex flex-wrap gap-2">
-          <Button variant="subtle" onClick={() => window.print()}>🖨️ {t("hours.print")}</Button>
-          <Button variant="subtle" onClick={() => downloadText(`havruta-hours-${month}.csv`, toCsv([head, ...rows.map((e) => [e.date, e.from ?? "", e.to ?? "", Number(hoursText(e.min)), e.what, e.who ?? ""]), [t("hours.total"), "", "", Number(hoursText(total)), "", ""]]))}>⬇️ {t("hours.csv")}</Button>
+          <Button variant="subtle" onClick={() => window.print()}><AppIcon n="printer" /> {t("hours.print")}</Button>
+          <Button variant="subtle" onClick={() => downloadText(`havruta-hours-${month}.csv`, toCsv([head, ...rows.map((e) => [e.date, e.from ?? "", e.to ?? "", Number(hoursText(e.min)), e.what, e.who ?? ""]), [t("hours.total"), "", "", Number(hoursText(total)), "", ""]]))}><AppIcon n="download" /> {t("hours.csv")}</Button>
         </div>
       </Card>}
     </>

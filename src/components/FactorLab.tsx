@@ -8,6 +8,7 @@ import { demoClass, loadClassItems, noPermission } from "../staff/classGrades";
 import { applyFactor, buckets, compileExpr, DEFAULT_OPTS, gradeColumns, kpis, moodleFormula, saved, type Curve, type FactorOpts } from "../staff/factor";
 import { toast } from "./fx";
 import { Alert, Button, Card, errMsg, Input, Select } from "./ui";
+import { AppIcon } from "./ui/AppIcons";
 
 const KINDS = ["none", "add", "mul", "sqrt", "linear", "expr"] as const;
 type Kind = (typeof KINDS)[number];
@@ -58,13 +59,13 @@ export default function FactorLab({ course, account }: { course: Course; account
   return (
     <Card className={`space-y-4 ${over ? "ring-2 ring-brand-500" : ""}`}>
       <div className="flex flex-wrap items-center gap-2" onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); void file(e.dataTransfer.files[0]); }}>
-        <h3 className="font-bold text-slate-900">📐 {t("factor.title")}</h3>
-        <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-800">🔒 {t("factor.ram")}</span>
+        <h3 className="font-bold text-slate-900"><AppIcon n="ruler" /> {t("factor.title")}</h3>
+        <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-800"><AppIcon n="lock" /> {t("factor.ram")}</span>
         <span className="flex w-full flex-wrap gap-2">
-          {!isDemo() && <Button onClick={() => void load()} disabled={busy || !account}>{busy ? t("common.loading") : `⬇️ ${t("staffTools.health.load")}`}</Button>}
-          <label className="inline-flex min-h-10 cursor-pointer items-center rounded-lg border border-slate-300 px-3 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-within:ring-2 focus-within:ring-brand-500">📄 {t("factor.file")}
+          {!isDemo() && <Button onClick={() => void load()} disabled={busy || !account}>{busy ? t("common.loading") : <><AppIcon n="download" /> {t("staffTools.health.load")}</>}</Button>}
+          <label className="inline-flex min-h-10 cursor-pointer items-center rounded-lg border border-slate-300 px-3 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-within:ring-2 focus-within:ring-brand-500"><AppIcon n="file" /> {t("factor.file")}
             <input type="file" accept=".csv,.tsv,.txt,text/csv" className="sr-only" onChange={(e) => { void file(e.target.files?.[0]); e.target.value = ""; }} /></label>
-          {sets.length > 0 && <Button variant="ghost" onClick={() => { setSets([]); setSel(0); }}>🗑️ {t("factor.clear")}</Button>}
+          {sets.length > 0 && <Button variant="ghost" onClick={() => { setSets([]); setSel(0); }}><AppIcon n="trash" /> {t("factor.clear")}</Button>}
         </span>
       </div>
       {err && <Alert tone="warn">{err}</Alert>}
@@ -101,8 +102,8 @@ export default function FactorLab({ course, account }: { course: Course; account
           <code dir="ltr" className="block break-all rounded-lg bg-slate-100 p-2 text-xs text-slate-800">{badExpr ? "—" : formula()}</code>
           <p className="text-xs text-slate-500">{t("factor.formulaHint")}{o.bumpFrom !== null && ` ${t("factor.noBump")}`}</p>
           <div className="flex flex-wrap gap-2">
-            <Button variant="subtle" disabled={badExpr} onClick={() => copy(formula(), t("factor.copied"))}>📋 {t("factor.copyFormula")}</Button>
-            <Button variant="subtle" onClick={() => copy(summary(), t("factor.copied"))}>📋 {t("factor.copySummary")}</Button>
+            <Button variant="subtle" disabled={badExpr} onClick={() => copy(formula(), t("factor.copied"))}><AppIcon n="copy" /> {t("factor.copyFormula")}</Button>
+            <Button variant="subtle" onClick={() => copy(summary(), t("factor.copied"))}><AppIcon n="copy" /> {t("factor.copySummary")}</Button>
           </div>
         </div>
       </>}

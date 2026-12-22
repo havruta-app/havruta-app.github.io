@@ -9,6 +9,7 @@ import { toast } from "./fx";
 import { Markdown } from "./Markdown";
 import { SafeHtml } from "./SafeHtml";
 import { NotesGuides } from "./NotesGuides";
+import { AppIcon, IconBadge } from "./ui/AppIcons";
 
 const fmtSize = (n: number) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
 
@@ -67,37 +68,37 @@ export function MyNotes({ courseId, onToNote }: { courseId: string; onToNote: (t
       onDragLeave={(e) => { if (e.currentTarget === e.target) setDrag(false); }}
       onDrop={(e) => { e.preventDefault(); setDrag(false); if (e.dataTransfer.files.length) void add(e.dataTransfer.files); }}>
       <div className="flex flex-wrap items-center gap-2">
-        <Button onClick={() => input.current?.click()} disabled={busy > 0} data-tour="mynotes-import">📥 {busy ? t("myNotes.importing", { n: busy }) : t("myNotes.import")}</Button>
+        <Button onClick={() => input.current?.click()} disabled={busy > 0} data-tour="mynotes-import"><AppIcon n="download" /> {busy ? t("myNotes.importing", { n: busy }) : t("myNotes.import")}</Button>
         <input ref={input} type="file" multiple accept={ACCEPT} className="hidden" onChange={(e) => { if (e.target.files) void add(e.target.files); e.target.value = ""; }} />
-        <button type="button" onClick={() => setGuides((g) => !g)} aria-expanded={guides} className="rounded-lg px-2 py-1 text-sm text-brand-700 hover:bg-brand-50">❓ {t("myNotes.how")}</button>
-        <button type="button" onClick={() => { sessionStorage.setItem("havruta.scrollTo", "set-notesapps"); go("settings"); }} className="rounded-lg px-2 py-1 text-sm text-brand-700 hover:bg-brand-50">📁 {t("myNotes.linkFolder")}</button>
-        {!!files.length && <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={`🔎 ${t("myNotes.search")}`} aria-label={t("myNotes.search")} className="!w-auto min-w-0 flex-1 sm:max-w-xs" />}
+        <button type="button" onClick={() => setGuides((g) => !g)} aria-expanded={guides} className="rounded-lg px-2 py-1 text-sm text-brand-700 hover:bg-brand-50"><AppIcon n="help" /> {t("myNotes.how")}</button>
+        <button type="button" onClick={() => { sessionStorage.setItem("havruta.scrollTo", "set-notesapps"); go("settings"); }} className="rounded-lg px-2 py-1 text-sm text-brand-700 hover:bg-brand-50"><AppIcon n="folder" /> {t("myNotes.linkFolder")}</button>
+        {!!files.length && <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("myNotes.search")} aria-label={t("myNotes.search")} className="!w-auto min-w-0 flex-1 sm:max-w-xs" />}
       </div>
       {guides && <NotesGuides />}
 
       {!files.length ? (
         <button type="button" onClick={() => input.current?.click()}
           className={`flex w-full flex-col items-center gap-2 rounded-2xl border-2 border-dashed p-8 text-center transition-colors ${drag ? "border-brand-400 bg-brand-50" : "border-slate-300 hover:border-brand-300 hover:bg-slate-50"}`}>
-          <span aria-hidden className="text-3xl">📥</span>
+          <IconBadge n="download" tone="sky" size={56} />
           <span className="font-medium">{t("myNotes.emptyTitle")}</span>
           <span className="max-w-md text-xs text-slate-500">{t("myNotes.emptyText")}</span>
         </button>
       ) : (
         <div className={`grid gap-3 lg:grid-cols-[minmax(0,280px)_minmax(0,1fr)] ${drag ? "rounded-2xl ring-2 ring-brand-300" : ""}`}>
           <ul className="max-h-[65vh] min-w-0 space-y-1 overflow-y-auto" aria-label={t("myNotes.title")}>
-            {base && <li className="truncate px-1 text-xs text-slate-500" dir="auto">📁 {base}</li>}
+            {base && <li className="truncate px-1 text-xs text-slate-500" dir="auto"><AppIcon n="folder" /> {base}</li>}
             {groups.map(([dir, list]) => (
               <li key={dir}>
                 {dir !== "\u0000" && dir !== "" ? (
                   <details open>
                     <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-100">
-                      📂 <span className="min-w-0 flex-1 truncate" dir="auto">{dir.split("/").join(" / ")}</span> <span className="text-slate-400">{list.length}</span>
+                      <AppIcon n="folderOpen" /> <span className="min-w-0 flex-1 truncate" dir="auto">{dir.split("/").join(" / ")}</span> <span className="text-slate-400">{list.length}</span>
                     </summary>
                     <ul className="mt-1 space-y-1 ps-3">{list.map(row)}</ul>
                   </details>
                 ) : (
                   <ul className="space-y-1">
-                    {dir === "" && groups.length > 1 && <li className="px-2 pt-1 text-xs font-semibold text-slate-600">📂 {t("myNotes.topFolder")}</li>}
+                    {dir === "" && groups.length > 1 && <li className="px-2 pt-1 text-xs font-semibold text-slate-600"><AppIcon n="folderOpen" /> {t("myNotes.topFolder")}</li>}
                     {list.map(row)}
                   </ul>
                 )}
@@ -108,7 +109,7 @@ export function MyNotes({ courseId, onToNote }: { courseId: string; onToNote: (t
           {current ? <Viewer key={current.id} f={current} onDelete={() => void remove(current)} onToNote={onToNote} /> : <p className="hidden rounded-2xl bg-slate-50 p-6 text-center text-sm text-slate-500 lg:block">{t("myNotes.pick")}</p>}
         </div>
       )}
-      <p className="text-[11px] text-slate-500">🔒 {t("myNotes.privacy")}</p>
+      <p className="text-[11px] text-slate-500"><AppIcon n="lock" /> {t("myNotes.privacy")}</p>
       <span className="sr-only" aria-live="polite">{busy ? t("myNotes.importing", { n: busy }) : ""}</span>
     </div>
   );
@@ -118,10 +119,10 @@ export function MyNotes({ courseId, onToNote }: { courseId: string; onToNote: (t
               <li key={f.id}>
                 <button type="button" onClick={() => setSel(f.id)} aria-current={f.id === current?.id ? "true" : undefined}
                   className={`flex w-full items-center gap-2 rounded-xl px-3 py-2 text-start text-sm ${f.id === current?.id ? "bg-brand-700 text-white" : "bg-white ring-1 ring-slate-200 hover:bg-slate-50"}`}>
-                  <span aria-hidden>{KIND_ICON[f.kind]}</span>
+                  <span aria-hidden><AppIcon n={KIND_ICON[f.kind]} /></span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-medium" dir="auto">{titleFromName(f.name)}</span>
-                    <span className={`block truncate text-[11px] ${f.id === current?.id ? "text-white/80" : "text-slate-500"}`}><bdi dir="ltr">{fmtSize(f.size)}</bdi>{f.source === "folder" ? ` · 📁 ${t("myNotes.fromFolder")}` : ""}</span>
+                    <span className={`block truncate text-[11px] ${f.id === current?.id ? "text-white/80" : "text-slate-500"}`}><bdi dir="ltr">{fmtSize(f.size)}</bdi>{f.source === "folder" ? <>{" "}· <AppIcon n="folder" /> {t("myNotes.fromFolder")}</> : ""}</span>
                   </span>
                 </button>
               </li>
@@ -155,10 +156,10 @@ function Viewer({ f, onDelete, onToNote }: { f: MyFile; onDelete: () => void; on
     <section className="min-w-0 space-y-2" aria-label={f.name}>
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="min-w-0 flex-1 truncate text-lg font-bold" dir="auto">{titleFromName(f.name)}</h3>
-        {url && <a href={url} download={f.name} className="rounded-lg px-2 py-1 text-sm text-brand-700 hover:bg-brand-50">⬇️ {t("myNotes.download")}</a>}
-        {url && (f.kind === "pdf" || f.kind === "image") && <a href={url} target="_blank" rel="noopener" className="rounded-lg px-2 py-1 text-sm text-brand-700 hover:bg-brand-50">↗ {t("myNotes.openTab")}</a>}
-        {textual && <button type="button" onClick={() => onToNote(titleFromName(f.name), noteBody)} className="rounded-lg px-2 py-1 text-sm text-brand-700 hover:bg-brand-50">📓 {t("myNotes.toNote")}</button>}
-        <button type="button" onClick={onDelete} className="rounded-lg px-2 py-1 text-sm text-red-700 hover:bg-red-50">🗑 {t("myNotes.delete")}</button>
+        {url && <a href={url} download={f.name} className="rounded-lg px-2 py-1 text-sm text-brand-700 hover:bg-brand-50"><AppIcon n="download" /> {t("myNotes.download")}</a>}
+        {url && (f.kind === "pdf" || f.kind === "image") && <a href={url} target="_blank" rel="noopener" className="rounded-lg px-2 py-1 text-sm text-brand-700 hover:bg-brand-50"><AppIcon n="external" /> {t("myNotes.openTab")}</a>}
+        {textual && <button type="button" onClick={() => onToNote(titleFromName(f.name), noteBody)} className="rounded-lg px-2 py-1 text-sm text-brand-700 hover:bg-brand-50"><AppIcon n="notebook" /> {t("myNotes.toNote")}</button>}
+        <button type="button" onClick={onDelete} className="rounded-lg px-2 py-1 text-sm text-red-700 hover:bg-red-50"><AppIcon n="trash" /> {t("myNotes.delete")}</button>
       </div>
       <div className="overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
         {f.kind === "pdf" && url && <iframe src={url} title={f.name} className="h-[70vh] w-full" />}
@@ -166,10 +167,10 @@ function Viewer({ f, onDelete, onToNote }: { f: MyFile; onDelete: () => void; on
         {f.kind === "office" && f.text && <pre className="max-h-[70vh] overflow-auto whitespace-pre-wrap p-4 font-sans text-sm" dir="auto"><span className="mb-2 block text-xs text-slate-500">{t("myNotes.officeText")}</span>{f.text}</pre>}
         {cannotShow && url && (
           <div className="flex flex-col items-center gap-2 p-8 text-center text-sm">
-            <span aria-hidden className="text-3xl">{KIND_ICON[f.kind]}</span>
+            <IconBadge n={KIND_ICON[f.kind]} tone="sky" size={56} />
             <p className="font-medium" dir="auto">{f.name}</p>
             <p className="max-w-sm text-slate-600">{t("myNotes.cannotShow")}</p>
-            <a href={url} download={f.name} className="rounded-lg bg-brand-700 px-3 py-1.5 font-medium text-white hover:bg-brand-800">⬇️ {t("myNotes.download")}</a>
+            <a href={url} download={f.name} className="rounded-lg bg-brand-700 px-3 py-1.5 font-medium text-white hover:bg-brand-800"><AppIcon n="download" /> {t("myNotes.download")}</a>
           </div>
         )}
         {f.kind === "markdown" && raw !== null && <div className="p-4" dir="auto"><Markdown text={raw} /></div>}
@@ -187,7 +188,7 @@ function Sdocx({ f }: { f: MyFile }) {
   useEffect(() => () => urls.forEach((u) => URL.revokeObjectURL(u)), [urls]);
   if (!urls.length && !f.text) return (
     <div className="space-y-2 p-4 text-sm">
-      <p className="font-medium">🔒 {t("myNotes.sdocxLocked")}</p>
+      <p className="font-medium"><AppIcon n="lock" /> {t("myNotes.sdocxLocked")}</p>
       <p className="text-slate-600">{t("myNotes.sdocxTip")}</p>
     </div>
   );

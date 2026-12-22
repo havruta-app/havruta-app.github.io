@@ -13,6 +13,14 @@ Goal: calm and friendly, with small moments of delight. Never loud, never slow. 
 - Heavy visuals live in lazy chunks (`React.lazy`, dynamic `import()`).
 - Run `npm run check:bundle` after any visual change.
 
+## Look: tokens, colors, icons
+- **Light**: cool mist canvas, white cards, navy (`--color-navy`) for the main action and the current menu item, pastel course colors. **Dark**: midnight navy canvas, slate cards with a thin light top edge, gold for the main action. Both come from the variables in `src/index.css`; Tailwind's slate/brand/amber/… scales flip by themselves, so **never write `dark:` classes** (they cost CSS and usually break the flip).
+- A one-off color that differs between the themes: `ld(light, dark)` from `src/components/ui/palette.ts` in an inline style. Not `light-dark()` (older Safari).
+- **Course colors**: `toneOf(courseHash | name | code)` → one of six tones; put `toneVars(tone)` on the element and use `var(--course-bg / -border / -accent / -text)`. `courseBlock(tone)` for calendar/timetable blocks. Never a color from an ad-hoc hash.
+- **Icons**: `<AppIcon n="calendar" />` in text, `<IconBadge n="calendar" tone="sky" size={36} />` in a tinted square, `<PageTitle n tone>` for page headings (`src/components/ui.tsx`). **No emoji in the UI** (only inside text people send or write). A new icon: one 24px path, 1.75 stroke; first-screen icons in `AppIcons.tsx` (under 4 KB of paths), everything else in `moreIcons.ts`.
+- Status: `.pill-ok / -info / -warn / -urgent / -quiet`. Never dim text with `opacity`: use a lighter slate, so contrast stays above 4.5:1.
+- Phone grids: always give the base case, `grid grid-cols-1 sm:grid-cols-2`, or long text pushes the card open.
+
 ## Primitives that already exist (reuse them)
 | Need | Use |
 |---|---|
@@ -22,7 +30,7 @@ Goal: calm and friendly, with small moments of delight. Never loud, never slow. 
 | Celebration | `confetti()` / `celebrateAt(el)` (`fx.tsx`): task done, focus session done, connected, unlocked |
 | Turning card | `.flip` / `.flip-in` (both faces in one grid cell) — `FlipCard` in `src/components/Study.tsx` |
 | Gauge / ring | inline SVG with `stroke-dasharray` + CSS transition (`AvgGauge` in `GradesPage.tsx`, focus ring in `FocusPage.tsx`) |
-| Empty state | `EmptyState` in `CoursePage.tsx` (halo + orbiting dots around an emoji) |
+| Empty state | `EmptyState` in `CoursePage.tsx` (halo + orbiting dots around an `IconBadge`) |
 | Heatmap | `heatmap()` on `FocusPage.tsx` |
 | Overlay dialogs | render with `createPortal(…, document.body)`; the page wrapper animates and would trap `fixed` under the bottom nav |
 

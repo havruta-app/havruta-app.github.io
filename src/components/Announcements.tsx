@@ -16,6 +16,7 @@ import { clientFor } from "../moodle/sync";
 import { safeHref } from "../lib/safe";
 import { SafeHtml, htmlText } from "./SafeHtml";
 import { Button, Card } from "./ui";
+import { AppIcon, IconBadge } from "./ui/AppIcons";
 
 const when = (sec: number, lang: string) => {
   const d = Date.now() / 1000 - sec;
@@ -56,7 +57,7 @@ export function Announcements({ courseId, initialOpen }: { courseId?: string; in
   if (!visible.length) {
     return (
       <Card className="py-10 text-center">
-        <div className="text-4xl" aria-hidden>📣</div>
+        <IconBadge n="megaphone" tone="violet" size={56} />
         <p className="mt-2 font-medium text-slate-700">{t("forums.emptyTitle")}</p>
         <p className="mx-auto mt-1 max-w-md text-sm text-slate-500">{t("forums.emptyBody")}</p>
       </Card>
@@ -77,7 +78,7 @@ export function Announcements({ courseId, initialOpen }: { courseId?: string; in
             </button>
           ))}
         </div>
-        {unread > 0 && <button type="button" onClick={() => void markAllRead(courseId)} className="ms-auto text-sm text-brand-700 hover:underline">✓ {t("forums.markAll")}</button>}
+        {unread > 0 && <button type="button" onClick={() => void markAllRead(courseId)} className="ms-auto text-sm text-brand-700 hover:underline"><AppIcon n="check" /> {t("forums.markAll")}</button>}
       </div>
       {shown.length === 0 ? <p className="py-6 text-center text-sm text-slate-500">{t("forums.noneHere")}</p> : (
         <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
@@ -85,12 +86,12 @@ export function Announcements({ courseId, initialOpen }: { courseId?: string; in
             <li key={d.id}>
               <button type="button" onClick={() => { setOpenId(d.id); if (!d.read) void markRead(d.id); }}
                 className={`flex w-full items-start gap-3 px-4 py-3 text-start transition hover:bg-slate-50 ${openId === d.id ? "bg-brand-50/60" : ""}`}>
-                <span className="relative mt-0.5 text-lg" aria-hidden>{d.kind === "announcement" ? "📣" : "💬"}
+                <span className="relative mt-0.5 text-lg" aria-hidden>{d.kind === "announcement" ? <AppIcon n="megaphone" /> : <AppIcon n="chat" />}
                   {!d.read && <span className="absolute -end-1 -top-0.5 h-2.5 w-2.5 rounded-full bg-brand-600 ring-2 ring-white" />}</span>
                 <span className="min-w-0 flex-1">
                   <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                     <span className={`break-words ${d.read ? "text-slate-700" : "font-semibold text-slate-900"}`}>{d.subject}</span>
-                    {d.pinned && <span className="text-xs" title={t("forums.pinned")}>📌</span>}
+                    {d.pinned && <span className="text-xs" title={t("forums.pinned")}><AppIcon n="pin" /></span>}
                     {d.kind === "announcement" && <span className="rounded-full bg-sky-50 px-1.5 py-0.5 text-[11px] text-sky-800 ring-1 ring-sky-200">{t("forums.staff")}</span>}
                   </span>
                   <span className="mt-0.5 line-clamp-2 block text-xs text-slate-500" dir="auto">{htmlText(d.message)}</span>
@@ -144,12 +145,12 @@ function Reader({ d, onClose }: { d: Discussion; onClose: () => void }) {
     } finally { setSending(false); }
   }
   return (
-    <div className="border-t border-slate-100 bg-slate-50/60 px-4 py-4">
+    <div className="border-t border-slate-100 bg-slate-50/70 px-4 py-4">
       <div className="mx-auto max-w-3xl space-y-3">
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="min-w-0 flex-1 break-words text-base font-bold text-slate-900" dir="auto">{d.subject}</h3>
-          {moodle && <a href={moodle} target="_blank" rel="noopener noreferrer" className="text-sm text-brand-700 hover:underline">↗ {t("forums.openMoodle")}</a>}
-          <button type="button" onClick={onClose} className="min-h-9 rounded-lg px-2 text-sm text-slate-500 hover:bg-slate-100" aria-label={t("common.close")}>✕</button>
+          {moodle && <a href={moodle} target="_blank" rel="noopener noreferrer" className="text-sm text-brand-700 hover:underline"><AppIcon n="external" /> {t("forums.openMoodle")}</a>}
+          <button type="button" onClick={onClose} className="min-h-9 rounded-lg px-2 text-sm text-slate-500 hover:bg-slate-100" aria-label={t("common.close")}><AppIcon n="x" /></button>
         </div>
         <p className="text-xs text-slate-500">{d.forumName}{d.author && <> · {d.author}</>} · {new Date(d.created * 1000).toLocaleString(i18n.language === "he" ? "he-IL" : "en-GB")}</p>
         {posts ? (
@@ -162,7 +163,7 @@ function Reader({ d, onClose }: { d: Discussion; onClose: () => void }) {
                   <li key={a.fileurl}><AttachmentLink name={a.filename} url={a.fileurl} accountId={account?.id} /></li>
                 ))}</ul>}
                 {p.canReply && replyTo !== p.id && (
-                  <button type="button" onClick={() => { setReplyTo(p.id); setText(""); }} className="mt-2 text-xs font-medium text-brand-700 hover:underline">↩ {t("forums.reply")}</button>
+                  <button type="button" onClick={() => { setReplyTo(p.id); setText(""); }} className="mt-2 text-xs font-medium text-brand-700 hover:underline"><AppIcon n="reply" /> {t("forums.reply")}</button>
                 )}
                 {replyTo === p.id && (
                   <form className="mt-2 space-y-2" onSubmit={(e) => { e.preventDefault(); void send(p); }}>
@@ -187,7 +188,7 @@ function Reader({ d, onClose }: { d: Discussion; onClose: () => void }) {
                 <Button variant="subtle" onClick={() => void more()} disabled={state === "loading" || !navigator.onLine}>
                   {state === "loading" ? t("common.loading") : d.replies > 0 ? t("forums.loadReplies", { count: d.replies }) : t("forums.loadFull")}
                 </Button>
-                {account && <Button variant="ghost" onClick={async () => { const list = await more(); if (list?.[0]) setReplyTo(list[0].id); }} disabled={state === "loading" || !navigator.onLine}>↩ {t("forums.reply")}</Button>}
+                {account && <Button variant="ghost" onClick={async () => { const list = await more(); if (list?.[0]) setReplyTo(list[0].id); }} disabled={state === "loading" || !navigator.onLine}><AppIcon n="reply" /> {t("forums.reply")}</Button>}
                 {state === "error" && <span className="text-xs text-red-700">{t("forums.loadError")}</span>}
               </div>
             )}
@@ -206,7 +207,7 @@ function AttachmentLink({ name, url, accountId }: { name: string; url: string; a
     const safe = safeHref(href);
     if (safe) window.open(safe, "_blank", "noopener,noreferrer");
   };
-  return <button type="button" onClick={() => void open()} className="inline-flex max-w-full items-center gap-1 rounded-lg bg-slate-100 px-2 py-1 text-xs text-slate-700 hover:bg-slate-200">📎 <span className="truncate">{name}</span></button>;
+  return <button type="button" onClick={() => void open()} className="inline-flex max-w-full items-center gap-1 rounded-lg bg-slate-100 px-2 py-1 text-xs text-slate-700 hover:bg-slate-200"><AppIcon n="clip" /> <span className="truncate">{name}</span></button>;
 }
 
 export default Announcements;

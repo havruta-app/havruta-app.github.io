@@ -29,6 +29,7 @@ import { QuotaPills } from "../components/Quota";
 import { CourseGroups } from "../components/CourseGroups";
 import { isLocalCourse } from "../courses/local";
 import { go } from "../components/hooks";
+import { AppIcon, IconBadge } from "../components/ui/AppIcons";
 const NotesTab = lazy(() => import("./NotesTab").then((m) => ({ default: m.NotesTab })));
 const StaffTools = lazy(() => import("../components/StaffTools").then((m) => ({ default: m.StaffTools })));
 const Announcements = lazy(() => import("../components/Announcements"));
@@ -121,33 +122,33 @@ export function CoursePage({ courseId }: { courseId: string }) {
   const material = (sections ?? []).map((s) => `## ${s.name}\n${stripHtml(s.summary)}\n${s.modules.map((m) => `- ${m.name} (${m.modname})${m.description ? `: ${stripHtml(m.description)}` : ""}`).join("\n")}`).join("\n\n");
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" style={look.vars}>
       <a href="#/" className="inline-flex items-center gap-1 text-sm text-brand-700 hover:underline"><span className="ltr:hidden" aria-hidden>→</span><span className="rtl:hidden" aria-hidden>←</span>{t("common.back")}</a>
-      <header className="relative overflow-hidden rounded-3xl p-5 shadow-sm ring-1 ring-black/5 sm:p-6" style={{ background: look.gradient }}>
-        <span className="pointer-events-none absolute -end-6 -top-8 select-none text-[120px] leading-none opacity-15" aria-hidden>{look.emoji}</span>
+      <header className="card relative overflow-hidden rounded-2xl bg-white p-5 shadow-sm sm:p-6" style={{ backgroundImage: "linear-gradient(110deg, var(--course-bg), transparent 70%)", borderTop: "3px solid var(--course-accent)" }}>
+        <span className="pointer-events-none absolute -end-5 -top-6 select-none text-[120px] leading-none opacity-[.07]" style={{ color: "var(--course-text)" }} aria-hidden><AppIcon n={look.icon} /></span>
         <div className="relative flex flex-wrap items-start gap-4">
           <CourseAvatar course={course} size={48} />
           <div className="min-w-0 flex-1 pe-10 sm:pe-0">
             <h1 className="flex flex-wrap items-center gap-2 text-xl font-extrabold text-slate-900 sm:text-2xl">{courseName(course)} <CourseNameButton course={course} /> {!local && <RoleBadge role={course.role} names={course.roleNames} />}</h1>
           </div>
-          {!isLocalCourse(course) && <Button variant="subtle" className="absolute -top-1 -end-1 !bg-white/80 !px-2.5 backdrop-blur sm:static sm:!px-3.5" onClick={refresh} disabled={busy} title={t("course.refresh")}>
-            <span aria-hidden className={busy ? "inline-block animate-spin" : ""}>🔄</span>
+          {!isLocalCourse(course) && <Button variant="subtle" className="absolute -top-1 -end-1  !px-2.5 backdrop-blur-sm sm:static sm:!px-3.5" onClick={refresh} disabled={busy} title={t("course.refresh")}>
+            <span aria-hidden className={busy ? "inline-block animate-spin" : ""}><AppIcon n="refresh" /></span>
             <span className="sr-only sm:not-sr-only">{busy ? t("common.syncing") : t("course.refresh")}</span>
           </Button>}
             <div className="flex w-full flex-wrap items-center gap-1.5 text-xs">
               {!local && <span className="rounded-full bg-white/70 px-2 py-0.5 text-slate-700"><bdi>{course.shortname}</bdi></span>}
               {!local && <StaffContacts courseId={courseId} />}
-              {verified && <span className="rounded-full bg-emerald-100 px-2 py-0.5 font-medium text-emerald-800" title={`${t("course.members")}: ${course.courseHash.slice(0, 10)}`}>✓ {t("course.verified")}</span>}
-              {nextDue && <span className="rounded-full bg-white/70 px-2 py-0.5 text-slate-700">⏰ {t("course.nextDue", { when: timeLeftText(nextDue.duedate - Date.now() / 1000, i18n.language) })}</span>}
+              {verified && <span className="rounded-full bg-emerald-100 px-2 py-0.5 font-medium text-emerald-800" title={`${t("course.members")}: ${course.courseHash.slice(0, 10)}`}><AppIcon n="check" /> {t("course.verified")}</span>}
+              {nextDue && <span className="rounded-full bg-white/70 px-2 py-0.5 text-slate-700"><AppIcon n="alarm" /> {t("course.nextDue", { when: timeLeftText(nextDue.duedate - Date.now() / 1000, i18n.language) })}</span>}
               {!local && <a href={whatsappUrl(t("share.courseText", { course: courseName(course), url: SITE_URL }))} target="_blank" rel="noopener noreferrer"
-                className="rounded-full bg-white/70 px-2 py-0.5 font-medium text-emerald-800 hover:bg-white">💬 {t("share.whatsappCourse")}</a>}
-              {!local && (isDemo() || localStorage.getItem("havruta.mail.used") === "1") && <a href={`#/mail?course=${encodeURIComponent(courseId)}`} className="rounded-full bg-white/70 px-2 py-0.5 font-medium text-brand-700 hover:bg-white">📧 {t("mail.courseLink")}</a>}
-              <button type="button" onClick={() => setPack(true)} className="rounded-full bg-white/70 px-2 py-0.5 font-medium text-brand-700 hover:bg-white">📦 {t("starter.button")}</button>
-              {isLocalCourse(course) && <span className="rounded-full bg-white/70 px-2 py-0.5 text-slate-700">📒 {t("local.badge")}</span>}
+                className="rounded-full bg-white/70 px-2 py-0.5 font-medium text-emerald-800 hover:bg-white"><AppIcon n="chat" /> {t("share.whatsappCourse")}</a>}
+              {!local && (isDemo() || localStorage.getItem("havruta.mail.used") === "1") && <a href={`#/mail?course=${encodeURIComponent(courseId)}`} className="rounded-full bg-white/70 px-2 py-0.5 font-medium text-brand-700 hover:bg-white"><AppIcon n="mail" /> {t("mail.courseLink")}</a>}
+              <button type="button" onClick={() => setPack(true)} className="rounded-full bg-white/70 px-2 py-0.5 font-medium text-brand-700 hover:bg-white"><AppIcon n="box" /> {t("starter.button")}</button>
+              {isLocalCourse(course) && <span className="rounded-full bg-white/70 px-2 py-0.5 text-slate-700"><AppIcon n="notebook" /> {t("local.badge")}</span>}
               {isLocalCourse(course) && <button type="button" className="rounded-full bg-white/70 px-2 py-0.5 text-red-700 hover:bg-white" onClick={async () => {
                 if (!confirm(t("local.deleteConfirm", { name: courseName(course) }))) return;
                 const { deleteLocalCourse } = await import("../courses/local"); await deleteLocalCourse(course.id); go("");
-              }}>🗑 {t("local.delete")}</button>}
+              }}><AppIcon n="trash" /> {t("local.delete")}</button>}
             </div>
         </div>
       </header>
@@ -157,46 +158,46 @@ export function CoursePage({ courseId }: { courseId: string }) {
       <div className="min-w-0 space-y-4">
       {realStaff && (asStudent ? (
         <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-200" role="status" data-tour="staff-preview">
-          <span>👁 {t("staffMode.previewing")}</span>
-          <button type="button" onClick={() => setAsStudent(false)} className="ms-auto rounded-lg bg-white px-2.5 py-1 text-xs font-medium ring-1 ring-amber-300 hover:bg-amber-100">🎓 {t("staffMode.back")}</button>
+          <span><AppIcon n="eye" /> {t("staffMode.previewing")}</span>
+          <button type="button" onClick={() => setAsStudent(false)} className="ms-auto rounded-lg bg-white px-2.5 py-1 text-xs font-medium ring-1 ring-amber-300 hover:bg-amber-100"><AppIcon n="cap" /> {t("staffMode.back")}</button>
         </div>
       ) : (
         <div className="flex items-center gap-2 text-xs" data-tour="staff-preview">
           <div role="radiogroup" aria-label={t("staffMode.label")} className="inline-flex rounded-xl bg-slate-100 p-0.5">
-            <button type="button" role="radio" aria-checked className="rounded-lg bg-white px-2.5 py-1 font-semibold shadow-sm">🎓 {t("staffMode.staff")}</button>
-            <button type="button" role="radio" aria-checked={false} onClick={() => setAsStudent(true)} className="rounded-lg px-2.5 py-1 text-slate-600 hover:text-slate-900">👁 {t("staffMode.student")}</button>
+            <button type="button" role="radio" aria-checked className="rounded-lg bg-white px-2.5 py-1 font-semibold shadow-sm"><AppIcon n="cap" /> {t("staffMode.staff")}</button>
+            <button type="button" role="radio" aria-checked={false} onClick={() => setAsStudent(true)} className="rounded-lg px-2.5 py-1 text-slate-600 hover:text-slate-900"><AppIcon n="eye" /> {t("staffMode.student")}</button>
           </div>
-          {staffTools && <button type="button" onClick={() => setTab("staff")} className="text-brand-700 hover:underline">✏️ {t("staffMode.edit")}</button>}
+          {staffTools && <button type="button" onClick={() => setTab("staff")} className="text-brand-700 hover:underline"><AppIcon n="pencil" /> {t("staffMode.edit")}</button>}
         </div>
       ))}
       {isLocalCourse(course) ? <Tabs value={tab} onChange={setTab} items={[
-        { id: "notes", label: t("course.notes"), icon: "📓" },
-        { id: "study", label: t("course.study"), icon: "📚" },
-        { id: "ai", label: t("course.ai"), icon: "✨" },
+        { id: "notes", label: t("course.notes"), icon: "notebook" },
+        { id: "study", label: t("course.study"), icon: "book" },
+        { id: "ai", label: t("course.ai"), icon: "sparkles" },
       ]} /> : <Tabs value={tab} onChange={setTab} moreLabel={t("course.more")} items={[
-        ...(staffTools ? [{ id: "staff" as const, label: t("staffTools.tab"), icon: "🎓" }] : []),
-        { id: "materials", label: t("course.materials"), icon: "📂" },
-        ...(recCount ? [{ id: "recordings" as const, label: t("rec.tab"), icon: "🎥", badge: recCount, extra: true }] : []),
-        { id: "assignments", label: t("course.assignments"), icon: "📝", badge: openAssignments },
-        { id: "forums", label: t("forums.tab"), icon: "📣", badge: unreadForums || undefined },
-        ...(course.role !== "staff" ? [{ id: "grades" as const, label: t("course.grades"), icon: "📊", badge: newGrades || undefined }] : []),
-        { id: "feed", label: t("course.feed"), icon: "💬" },
-        ...(course.role !== "staff" ? [{ id: "examhub" as const, label: t("examHub.tab"), icon: "🎯", extra: true }] : []),
-        { id: "exams", label: t("course.exams"), icon: "🗂️", extra: true },
-        ...(course.courseKey && !off.includes("reviews") ? [{ id: "reviews" as const, label: t("reviews.tab"), icon: "⭐", extra: true }] : []),
-        { id: "study", label: t("course.study"), icon: "📚", extra: true },
-        { id: "notes", label: t("course.notes"), icon: "📓", extra: true },
-        { id: "ai", label: t("course.ai"), icon: "✨", extra: true },
+        ...(staffTools ? [{ id: "staff" as const, label: t("staffTools.tab"), icon: "cap" }] : []),
+        { id: "materials", label: t("course.materials"), icon: "folderOpen" },
+        ...(recCount ? [{ id: "recordings" as const, label: t("rec.tab"), icon: "video", badge: recCount, extra: true }] : []),
+        { id: "assignments", label: t("course.assignments"), icon: "clipboard", badge: openAssignments },
+        { id: "forums", label: t("forums.tab"), icon: "megaphone", badge: unreadForums || undefined },
+        ...(course.role !== "staff" ? [{ id: "grades" as const, label: t("course.grades"), icon: "chart", badge: newGrades || undefined }] : []),
+        { id: "feed", label: t("course.feed"), icon: "chat" },
+        ...(course.role !== "staff" ? [{ id: "examhub" as const, label: t("examHub.tab"), icon: "target", extra: true }] : []),
+        { id: "exams", label: t("course.exams"), icon: "layers", extra: true },
+        ...(course.courseKey && !off.includes("reviews") ? [{ id: "reviews" as const, label: t("reviews.tab"), icon: "star", extra: true }] : []),
+        { id: "study", label: t("course.study"), icon: "book", extra: true },
+        { id: "notes", label: t("course.notes"), icon: "notebook", extra: true },
+        { id: "ai", label: t("course.ai"), icon: "sparkles", extra: true },
       ]} />}
       {tab === "forums" && <Suspense fallback={<MaterialsSkeleton />}><Announcements key={openMsg ?? ""} courseId={courseId} initialOpen={openMsg ?? params.get("d") ?? undefined} /></Suspense>}
       {tab === "recordings" && sections && <Recordings full courseId={courseId} moodleId={course.moodleId} sections={sections} account={account} />}
       {tab === "staff" && staffTools && <Suspense fallback={null}><StaffTools course={course} account={account} /></Suspense>}
       {tab === "materials" && (
-        !sections?.length ? (busy ? <MaterialsSkeleton /> : <EmptyState icon="📂" text={t("course.noMaterials")} />) : (
+        !sections?.length ? (busy ? <MaterialsSkeleton /> : <EmptyState icon="folderOpen" text={t("course.noMaterials")} />) : (
           <div className="space-y-3">
             <Recordings courseId={courseId} moodleId={course.moodleId} sections={sections} account={account} onOpenTab={() => setTab("recordings")} />
             <div className="flex justify-end"><ViewToggle view={matView} onChange={setMatView} /></div>
-            <Materials courseId={courseId} view={matView} accent={look} doneCmids={doneCmids}
+            <Materials courseId={courseId} view={matView} doneCmids={doneCmids}
               sections={asStudent ? sections.map((x) => ({ ...x, modules: x.modules.filter((m) => !m.hidden) })) : sections}
               onVisibility={isStaff && account ? async (id, hide) => {
                 try {
@@ -209,7 +210,7 @@ export function CoursePage({ courseId }: { courseId: string }) {
         )
       )}
       {tab === "assignments" && (
-        !assignments?.length ? <EmptyState icon="🎉" text={t("course.noAssignments")} /> :
+        !assignments?.length ? <EmptyState icon="party" text={t("course.noAssignments")} /> :
           <div className="space-y-3">{!isStaff && <QuotaPills courseId={courseId} />}{assignments.map((a) => <AssignmentCard key={a.id} a={a} courseHash={course.courseHash} lang={i18n.language} isStaff={isStaff} courseName={courseName(course)} files={aiFiles} />)}</div>
       )}
       {tab === "grades" && course.role !== "staff" && <CourseGrades courseId={courseId} />}
@@ -254,7 +255,7 @@ function AssignmentCard({ a, courseHash, lang, isStaff, courseName, files }: { a
   return (
     <Card className="animate-fade-up">
       <div className="flex flex-wrap items-start gap-3">
-        <span aria-hidden className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-xl ${isDone(a.submissionStatus) ? "bg-emerald-50" : "bg-amber-50"}`}>{isDone(a.submissionStatus) ? "✅" : "📝"}</span>
+        <span aria-hidden className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-xl ${isDone(a.submissionStatus) ? "bg-emerald-50" : "bg-amber-50"}`}>{isDone(a.submissionStatus) ? <AppIcon n="checkCircle" /> : <AppIcon n="clipboard" />}</span>
         <div className="min-w-0 flex-1 basis-52">
           <h3 className="font-semibold">{a.name}</h3>
           <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
@@ -265,13 +266,13 @@ function AssignmentCard({ a, courseHash, lang, isStaff, courseName, files }: { a
         {isStaff ? (
           <div className="ms-auto flex items-center gap-2">
             <span className="text-xs text-slate-500">{t("roles.staffAssignmentNote")}</span>
-            <Button variant={mode === "plan" ? "subtle" : "ghost"} className="!px-2.5 text-xs text-slate-500" onClick={() => setMode(mode === "plan" ? "none" : "plan")} aria-expanded={mode === "plan"}>✨ {t("chat.assignAi")}</Button>
+            <Button variant={mode === "plan" ? "subtle" : "ghost"} className="!px-2.5 text-xs text-slate-500" onClick={() => setMode(mode === "plan" ? "none" : "plan")} aria-expanded={mode === "plan"}><AppIcon n="sparkles" /> {t("chat.assignAi")}</Button>
           </div>
         ) : (
           <div className="ms-auto flex flex-wrap gap-2">
-            <Button variant={mode === "pair" ? "subtle" : "ghost"} className="!px-2.5 text-xs text-slate-500" onClick={() => setMode(mode === "pair" ? "none" : "pair")} aria-expanded={mode === "pair"}>👥 {t("partner.open")}</Button>
-            <Button variant={mode === "plan" ? "subtle" : "ghost"} className="!px-2.5 text-xs text-slate-500" onClick={() => setMode(mode === "plan" ? "none" : "plan")} aria-expanded={mode === "plan"}>✨ {t("chat.assignAi")}</Button>
-            <Button variant={mode === "submit" ? "primary" : "subtle"} onClick={() => setMode(mode === "submit" ? "none" : "submit")}>📤 {t("assign.submit")}</Button>
+            <Button variant={mode === "pair" ? "subtle" : "ghost"} className="!px-2.5 text-xs text-slate-500" onClick={() => setMode(mode === "pair" ? "none" : "pair")} aria-expanded={mode === "pair"}><AppIcon n="users" /> {t("partner.open")}</Button>
+            <Button variant={mode === "plan" ? "subtle" : "ghost"} className="!px-2.5 text-xs text-slate-500" onClick={() => setMode(mode === "plan" ? "none" : "plan")} aria-expanded={mode === "plan"}><AppIcon n="sparkles" /> {t("chat.assignAi")}</Button>
+            <Button variant={mode === "submit" ? "primary" : "subtle"} onClick={() => setMode(mode === "submit" ? "none" : "submit")}><AppIcon n="upload" /> {t("assign.submit")}</Button>
           </div>
         )}
       </div>
@@ -347,19 +348,19 @@ function DueChip({ due, lang, submitted }: { due: number; lang: string; submitte
   const left = due - Date.now() / 1000;
   // Submitted work is never shown as urgent or late, whether its date has passed or not.
   const cls = submitted ? "bg-slate-100 text-slate-600" : left < 0 ? "bg-rose-50 text-rose-800" : left < 86400 ? "bg-rose-50 text-rose-800" : left < 3 * 86400 ? "bg-amber-50 text-amber-800" : "bg-sky-50 text-sky-800";
-  return <span className={`rounded-full px-2 py-0.5 ${cls}`} title={formatDate(due * 1000, lang)}>⏰ {formatDate(due * 1000, lang)}{left > 0 && !submitted ? ` · ${timeLeftText(left, lang)}` : left < 0 && !submitted ? ` · ${t("assign.late")}` : ""}</span>;
+  return <span className={`rounded-full px-2 py-0.5 ${cls}`} title={formatDate(due * 1000, lang)}><AppIcon n="alarm" /> {formatDate(due * 1000, lang)}{left > 0 && !submitted ? ` · ${timeLeftText(left, lang)}` : left < 0 && !submitted ? ` · ${t("assign.late")}` : ""}</span>;
 }
 
 function StatusChip({ status }: { status: string }) {
   const { t } = useTranslation();
   const cls = isDone(status) ? "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200" : status === "draft" ? "bg-violet-50 text-violet-800" : "bg-slate-100 text-slate-600";
-  const icon = isDone(status) ? "✓" : status === "draft" ? "✎" : "•";
-  return <span className={`rounded-full px-2 py-0.5 font-medium ${cls}`}>{icon} {t(`assign.statusName.${status}`, { defaultValue: status })}</span>;
+  const icon = isDone(status) ? "check" : status === "draft" ? "pencil" : "•";
+  return <span className={`rounded-full px-2 py-0.5 font-medium ${cls}`}><AppIcon n={icon} /> {t(`assign.statusName.${status}`, { defaultValue: status })}</span>;
 }
 
 export function EmptyState({ icon, text }: { icon: string; text: string }) {
   return (
-    <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-slate-300 bg-white/60 px-6 py-10 text-center">
+    <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-slate-300 bg-white/70 px-6 py-10 text-center">
       {/* A soft halo with two orbiting dots around the icon: friendlier than an empty box. */}
       <div className="relative grid h-24 w-24 place-items-center" aria-hidden>
         <svg viewBox="0 0 96 96" className="absolute inset-0 text-brand-400">
@@ -368,7 +369,7 @@ export function EmptyState({ icon, text }: { icon: string; text: string }) {
           <circle cx="48" cy="48" r="44" fill="none" stroke="currentColor" strokeOpacity="0.25" strokeDasharray="2 7" strokeLinecap="round" />
           <g className="origin-center motion-safe:animate-[spin_14s_linear_infinite]"><circle cx="48" cy="4" r="3.5" fill="currentColor" opacity="0.55" /><circle cx="86" cy="70" r="2.5" fill="currentColor" opacity="0.35" /></g>
         </svg>
-        <span className="relative animate-float text-4xl">{icon}</span>
+        <IconBadge n={icon} tone="sky" size={56} className="relative animate-float" />
       </div>
       <p className="max-w-sm text-sm text-slate-500">{text}</p>
     </div>
@@ -376,7 +377,7 @@ export function EmptyState({ icon, text }: { icon: string; text: string }) {
 }
 
 function MaterialsSkeleton() {
-  return <div className="animate-pulse space-y-3" aria-hidden>{[0, 1, 2].map((i) => <div key={i} className="h-16 rounded-2xl bg-slate-200/70" />)}</div>;
+  return <div className="animate-pulse space-y-3" aria-hidden>{[0, 1, 2].map((i) => <div key={i} className="h-16 rounded-2xl bg-slate-200" />)}</div>;
 }
 
 const AI_FILE = /\.(pdf|png|jpe?g|gif|webp|txt|md|py|c|h|cpp|java|js|ts|json|csv|tex|m|r|sql)$/i;
@@ -415,7 +416,7 @@ function CourseCode({ courseId, code }: { courseId: string; code?: string }) {
   const save = async (v: string) => { const next = await setCourseCode(courseId, v); setValue(next); setEditing(false); };
   return (
     <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600" title={t("semesters.codeHint")}>
-      <span>🔗 {t("semesters.code")}:</span>
+      <span><AppIcon n="link" /> {t("semesters.code")}:</span>
       {editing ? (
         <form className="flex items-center gap-1" onSubmit={(e) => { e.preventDefault(); void save(value); }}>
           <input dir="auto" value={value} onChange={(e) => setValue(e.target.value)} maxLength={60} aria-label={t("semesters.code")} className="rounded border border-slate-300 px-2 py-0.5" />

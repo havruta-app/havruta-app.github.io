@@ -7,6 +7,7 @@ import { cleanPulseView, cleanQueueView, newNonce, openChannel, PACES, parseLive
 import { safeHref } from "../lib/safe";
 import { Alert, Button, Card, Field, Input } from "../components/ui";
 import { go } from "../components/hooks";
+import { AppIcon, IconBadge, type IconName } from "../components/ui/AppIcons";
 
 const read = <T,>(s: Storage, k: string): T | null => { try { return JSON.parse(s.getItem(k) ?? "null") as T | null; } catch { return null; } };
 const write = (s: Storage, k: string, v: unknown) => { try { s.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } };
@@ -93,21 +94,21 @@ function QueueGuest({ live }: { live: LiveRef }) {
   useEffect(() => {
     if (!called) return;
     chime();
-    const old = document.title; document.title = `🔔 ${t("liveGuest.yourTurn")}`;
+    const old = document.title; document.title = `(!) ${t("liveGuest.yourTurn")}`;
     return () => { document.title = old; };
   }, [called]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const room = view?.room ? safeHref(view.room) : undefined;
-  if (view?.ended && !called) return <Card className="space-y-2 text-center"><p className="text-3xl" aria-hidden>🏁</p><p className="font-semibold">{t("liveGuest.ended")}</p></Card>;
+  if (view?.ended && !called) return <Card className="space-y-2 text-center"><IconBadge n="flag" tone="mint" size={56} /><p className="font-semibold">{t("liveGuest.ended")}</p></Card>;
   return (
     <>
-      <h1 className="break-words text-center text-2xl font-extrabold text-brand-800" dir="auto">🙋 {view?.title || t("live.queue")}</h1>
+      <h1 className="break-words text-center text-2xl font-extrabold text-brand-800" dir="auto"><AppIcon n="hand" /> {view?.title || t("live.queue")}</h1>
       {!view && <Alert tone={fail ? "warn" : "info"}>{t(fail ? "liveGuest.noNet" : "liveGuest.connecting")}</Alert>}
       {view && away && <Alert tone="warn">{t("liveGuest.away")}</Alert>}
       {called ? (
-        <Card className="space-y-3 text-center ring-2 ring-emerald-600"><p className="animate-float text-5xl" aria-hidden>🔔</p>
+        <Card className="space-y-3 text-center ring-2 ring-emerald-600"><IconBadge n="bell" tone="mint" size={56} className="animate-float" />
           <p className="text-2xl font-extrabold text-emerald-800" role="alert">{t("liveGuest.yourTurn")}</p>
-          {room ? <a href={room} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center rounded-lg bg-brand-700 px-4 font-semibold text-white hover:bg-brand-800">🎥 {t("live.enterRoom")}</a> : view.room ? <p className="break-words font-medium" dir="auto">📍 {view.room}</p> : <p className="text-sm text-slate-600">{t("liveGuest.goIn")}</p>}
+          {room ? <a href={room} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center rounded-lg bg-brand-700 px-4 font-semibold text-white hover:bg-brand-800"><AppIcon n="video" /> {t("live.enterRoom")}</a> : view.room ? <p className="break-words font-medium" dir="auto"><AppIcon n="place" /> {view.room}</p> : <p className="text-sm text-slate-600">{t("liveGuest.goIn")}</p>}
         </Card>
       ) : active ? (
         <Card className="space-y-3 text-center" >{place ? <div aria-live="polite" data-testid="queue-place">
@@ -119,7 +120,7 @@ function QueueGuest({ live }: { live: LiveRef }) {
         <Card className="space-y-3">
           {mine.done && <Alert tone="success">{t("liveGuest.finished")}</Alert>}
           {view && <p className="text-center text-sm text-slate-600">{t("live.waiting", { count: view.order.length })}</p>}
-          {view?.paused ? <p className="text-center font-medium">⏸️ {t("liveGuest.paused")}</p> : (
+          {view?.paused ? <p className="text-center font-medium"><AppIcon n="pause" /> {t("liveGuest.paused")}</p> : (
             <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (!mine.name.trim()) return; armSound(); setMine((m) => ({ name: m.name.trim(), q: m.q.trim(), j: newNonce(), joined: true, seen: false, done: false })); }}>
               <Field label={t("liveGuest.name")}><Input required maxLength={40} dir="auto" value={mine.name} autoComplete="given-name" onChange={(e) => setMine({ ...mine, name: e.target.value })} /></Field>
               <Field label={t("liveGuest.question")}><Input maxLength={200} dir="auto" value={mine.q} onChange={(e) => setMine({ ...mine, q: e.target.value })} /></Field>
@@ -130,7 +131,7 @@ function QueueGuest({ live }: { live: LiveRef }) {
   );
 }
 
-const LOOK: Record<Pace, string> = { fast: "🐇", ok: "👌", slow: "🐢" };
+const LOOK: Record<Pace, IconName> = { fast: "fast", ok: "thumb", slow: "hourglass" };
 function PulseGuest({ live }: { live: LiveRef }) {
   const { t } = useTranslation();
   const { view, me, fail, away, send } = useLive<PulseView>(live, cleanPulseView);
@@ -149,8 +150,8 @@ function PulseGuest({ live }: { live: LiveRef }) {
     return () => clearInterval(i);
   }, [vote, got, ended, me, !!view]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (vote) return <Card className="space-y-2 text-center"><p className="text-5xl" aria-hidden>{got ? "💚" : ended ? "⌛" : "📨"}</p><p className="text-lg font-bold" aria-live="polite">{t(got ? "liveGuest.thanks" : ended ? "liveGuest.pulseEnded" : "liveGuest.sending")}</p></Card>;
-  if (ended) return <Card className="space-y-2 text-center"><p className="text-3xl" aria-hidden>⌛</p><p className="font-semibold">{t("liveGuest.pulseEnded")}</p></Card>;
+  if (vote) return <Card className="space-y-2 text-center"><p className="text-5xl" aria-hidden>{got ? <AppIcon n="heart" /> : ended ? <AppIcon n="hourglass" /> : <AppIcon n="send" />}</p><p className="text-lg font-bold" aria-live="polite">{t(got ? "liveGuest.thanks" : ended ? "liveGuest.pulseEnded" : "liveGuest.sending")}</p></Card>;
+  if (ended) return <Card className="space-y-2 text-center"><IconBadge n="hourglass" tone="slate" size={56} /><p className="font-semibold">{t("liveGuest.pulseEnded")}</p></Card>;
   return (
     <>
       {view?.title && <p className="text-center text-sm text-slate-600" dir="auto">{view.title}</p>}
@@ -159,7 +160,7 @@ function PulseGuest({ live }: { live: LiveRef }) {
       {view && away && <Alert tone="warn">{t("liveGuest.away")}</Alert>}
       <Card className="space-y-4">
         <div className="grid grid-cols-3 gap-2" role="group" aria-label={t("live.pulseQuestion")}>{PACES.map((p) => (
-          <button key={p} type="button" aria-pressed={pace === p} onClick={() => setPace(p)} className={`flex min-h-24 flex-col items-center justify-center gap-1 rounded-xl border-2 p-2 text-sm font-semibold ${pace === p ? "border-brand-700 bg-brand-50 text-brand-800" : "border-slate-200 text-slate-700 hover:bg-slate-50"}`}><span className="text-3xl" aria-hidden>{LOOK[p]}</span>{t(`live.pace.${p}`)}</button>))}</div>
+          <button key={p} type="button" aria-pressed={pace === p} onClick={() => setPace(p)} className={`flex min-h-24 flex-col items-center justify-center gap-1 rounded-xl border-2 p-2 text-sm font-semibold ${pace === p ? "border-brand-700 bg-brand-50 text-brand-800" : "border-slate-200 text-slate-700 hover:bg-slate-50"}`}><span className="text-3xl" aria-hidden><AppIcon n={LOOK[p]} /></span>{t(`live.pace.${p}`)}</button>))}</div>
         <Field label={t("liveGuest.unclear")}><Input maxLength={120} dir="auto" value={topic} onChange={(e) => setTopic(e.target.value)} /></Field>
         <Button className="w-full" disabled={!pace || !view} onClick={() => pace && setVote({ pace, topic: topic.trim() })}>{t("liveGuest.send")}</Button>
       </Card>

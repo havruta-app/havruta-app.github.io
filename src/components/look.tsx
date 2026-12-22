@@ -1,57 +1,41 @@
-/** Visual identity helpers: a stable color and emoji per course, icons for Moodle activities and files. */
+/** Visual identity helpers: a stable color and icon per course, icons for Moodle activities and files. */
 import type { Course } from "../db/db";
 import { topicsFor } from "../ads/manifest";
+import { IconBadge, type IconName } from "./ui/AppIcons";
+import { toneOf, toneVars } from "./ui/palette";
 
-const TOPIC_EMOJI: Record<string, string> = { cs: "💻", math: "📐", engineering: "⚙️", law: "⚖️", business: "📊", social: "🧠", humanities: "📜" };
-
-function hashHue(s: string) {
-  let h = 0;
-  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
-  return h % 360;
-}
+const TOPIC_ICON: Record<string, IconName> = { cs: "code", math: "ruler", engineering: "pulse", law: "scale", business: "chart", social: "users", humanities: "quote" };
 
 export function courseLook(c: Pick<Course, "fullname" | "shortname" | "courseHash">) {
   const topic = topicsFor(`${c.fullname} ${c.shortname}`)[0];
-  const hue = hashHue(c.courseHash || c.fullname);
-  return {
-    emoji: (topic && TOPIC_EMOJI[topic]) || "📘",
-    hue,
-    // Soft, desaturated course colors, with a low-glare version for the dark theme (light-dark follows color-scheme).
-    soft: `light-dark(hsl(${hue} 55% 95%), hsl(${hue} 28% 20%))`,
-    ring: `light-dark(hsl(${hue} 35% 87%), hsl(${hue} 22% 28%))`,
-    strong: `light-dark(hsl(${hue} 40% 32%), hsl(${hue} 45% 76%))`,
-    gradient: `linear-gradient(135deg, light-dark(hsl(${hue} 50% 94%), hsl(${hue} 24% 17%)), light-dark(hsl(${(hue + 40) % 360} 55% 97%), hsl(${(hue + 40) % 360} 18% 14%)))`,
-  };
+  const tone = toneOf(c.courseHash || c.fullname);
+  return { icon: ((topic && TOPIC_ICON[topic]) || "book") as IconName, tone, vars: toneVars(tone) };
 }
 
 export function CourseAvatar({ course, size = 44 }: { course: Pick<Course, "fullname" | "shortname" | "courseHash">; size?: number }) {
   const l = courseLook(course);
-  return (
-    <span aria-hidden className="inline-flex shrink-0 items-center justify-center rounded-xl shadow-sm ring-1" style={{ width: size, height: size, background: l.soft, fontSize: size * 0.5, ["--tw-ring-color" as string]: l.ring }}>
-      {l.emoji}
-    </span>
-  );
+  return <IconBadge n={l.icon} tone={l.tone} size={size} />;
 }
 
 /** Moodle module names → an icon and an i18n key under "mod." */
-export const MODULE_ICON: Record<string, string> = {
-  external: "🧾", "personal-task": "✔️", "personal-meeting": "🤝", "personal-exam": "🖊️", resource: "📄", folder: "📁", url: "🔗", page: "📃", book: "📖", forum: "💬", assign: "📝", quiz: "❓",
-  lesson: "🧭", label: "🏷️", choice: "☑️", feedback: "📋", glossary: "🔤", wiki: "📚", workshop: "🛠️",
-  lti: "🧩", h5pactivity: "🎯", scorm: "🎓", data: "🗃️", chat: "💭", survey: "📊", zoom: "🎥", bigbluebuttonbn: "🎥", kalvidres: "🎬", groupselect: "👥",
+export const MODULE_ICON: Record<string, IconName> = {
+  external: "file", "personal-task": "check", "personal-meeting": "users", "personal-exam": "pencil", resource: "file", folder: "folder", url: "link", page: "file", book: "book", forum: "chat", assign: "clipboard", quiz: "help",
+  lesson: "compass", label: "tag", choice: "checkSquare", feedback: "copy", glossary: "text", wiki: "book", workshop: "tools",
+  lti: "puzzle", h5pactivity: "target", scorm: "cap", data: "archive", chat: "chat", survey: "chart", zoom: "video", bigbluebuttonbn: "video", kalvidres: "video", groupselect: "users",
 };
 
-export function fileIcon(name: string) {
+export function fileIcon(name: string): IconName {
   const ext = name.split(".").pop()?.toLowerCase() ?? "";
-  if (ext === "pdf") return "📕";
-  if (["doc", "docx", "odt", "rtf"].includes(ext)) return "📘";
-  if (["ppt", "pptx", "odp", "key"].includes(ext)) return "📙";
-  if (["xls", "xlsx", "csv", "ods"].includes(ext)) return "📗";
-  if (["zip", "rar", "7z", "tar", "gz"].includes(ext)) return "🗜️";
-  if (["png", "jpg", "jpeg", "gif", "webp", "svg"].includes(ext)) return "🖼️";
-  if (["mp4", "mov", "webm", "mkv", "avi"].includes(ext)) return "🎬";
-  if (["mp3", "wav", "m4a", "ogg"].includes(ext)) return "🎧";
-  if (["py", "java", "c", "cpp", "js", "ts", "ipynb", "m", "r"].includes(ext)) return "🧑‍💻";
-  return "📄";
+  if (ext === "pdf") return "file";
+  if (["doc", "docx", "odt", "rtf"].includes(ext)) return "book";
+  if (["ppt", "pptx", "odp", "key"].includes(ext)) return "file";
+  if (["xls", "xlsx", "csv", "ods"].includes(ext)) return "rubric";
+  if (["zip", "rar", "7z", "tar", "gz"].includes(ext)) return "archive";
+  if (["png", "jpg", "jpeg", "gif", "webp", "svg"].includes(ext)) return "image";
+  if (["mp4", "mov", "webm", "mkv", "avi"].includes(ext)) return "video";
+  if (["mp3", "wav", "m4a", "ogg"].includes(ext)) return "headphones";
+  if (["py", "java", "c", "cpp", "js", "ts", "ipynb", "m", "r"].includes(ext)) return "code";
+  return "file";
 }
 
 export function greetingKey(d = new Date()) {

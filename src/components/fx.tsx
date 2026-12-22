@@ -1,5 +1,6 @@
 /** Small, dependency-free motion helpers. All of them respect "reduce motion" (see index.css and reducedMotion()). */
 import { useEffect, useRef, useState } from "react";
+import { IconBadge } from "./ui/AppIcons";
 
 export const reducedMotion = () => typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -52,14 +53,14 @@ export function useReveal<T extends HTMLElement>() {
 /** Soft brand-colored blobs and drifting study emoji, for behind a hero. */
 export function HeroBackdrop() {
   // Few, small and faint: they drift at the edges so they never sit on the text.
-  const emoji = ["📚", "✏️", "💡", "🎓"];
+  const icons = ["book", "pencil", "bulb", "cap"] as const;
   return (
     <div className="pointer-events-none absolute -inset-x-16 -inset-y-8 -z-10 overflow-hidden [mask-image:radial-gradient(closest-side,#000_55%,transparent)]" aria-hidden>
       <div className="blob" style={{ width: 340, height: 340, background: "#7dd3fc", top: -60, insetInlineStart: "8%" }} />
       <div className="blob" style={{ width: 300, height: 300, background: "#fbbf24", top: 80, insetInlineEnd: "6%", animationDelay: "-6s", opacity: 0.3 }} />
       <div className="blob" style={{ width: 260, height: 260, background: "#a78bfa", top: 260, insetInlineStart: "40%", animationDelay: "-12s", opacity: 0.25 }} />
-      {emoji.map((e, i) => (
-        <span key={e} className="drift hidden text-2xl opacity-40 sm:inline" style={{ insetInlineStart: `${[3, 12, 84, 93][i]}%`, animationDuration: `${16 + (i % 4) * 4}s`, animationDelay: `${-i * 2.7}s` }}>{e}</span>
+      {icons.map((e, i) => (
+        <span key={e} className="drift hidden text-2xl opacity-40 sm:inline" style={{ insetInlineStart: `${[3, 12, 84, 93][i]}%`, animationDuration: `${16 + (i % 4) * 4}s`, animationDelay: `${-i * 2.7}s` }}><IconBadge n={e} tone={(["sky", "amber", "violet", "mint"] as const)[i]} size={40} /></span>
       ))}
     </div>
   );
@@ -77,7 +78,7 @@ export function confetti({ x = 0.5, y = 0.35, count = 120 }: { x?: number; y?: n
   document.body.append(canvas);
   const ctx = canvas.getContext("2d")!;
   ctx.scale(dpr, dpr);
-  const colors = ["#fbbf24", "#7dd3fc", "#1e3a5f", "#a78bfa", "#34d399", "#f472b6"];
+  const colors = ["#fbbf24", "#7dd3fc", "#3b82f6", "#a78bfa", "#34d399", "#f472b6"];
   const parts = Array.from({ length: count }, () => {
     const angle = Math.random() * Math.PI * 2;
     const speed = 4 + Math.random() * 8;
@@ -146,7 +147,7 @@ export function toast(text: string, ms = 2600, action?: { label: string; run: ()
   }
   Object.assign(el.style, {
     position: "fixed", top: "18px", left: "50%", transform: "translate(-50%, -20px)", opacity: "0", zIndex: "10000",
-    background: "#273449", color: "#f6f7f9", padding: "10px 18px", borderRadius: "999px", fontWeight: "600",
+    background: "#1c3359", color: "#f6f7f9", padding: "10px 18px", borderRadius: "999px", fontWeight: "600",
     boxShadow: "0 12px 30px -10px rgb(30 58 95 / .5)", transition: "opacity .35s ease, transform .35s cubic-bezier(.34,1.56,.64,1)",
     fontFamily: "inherit", maxWidth: "90vw", textAlign: "center",
   });

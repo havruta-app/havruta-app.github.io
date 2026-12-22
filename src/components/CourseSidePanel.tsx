@@ -11,6 +11,7 @@ import { useQuotaRules } from "./useQuota";
 import Changes from "./Changes";
 import { dueBetween, timeLeftText, type DueItem } from "../reminders";
 import { decodeEntities } from "../util/text";
+import { AppIcon } from "./ui/AppIcons";
 
 type Tab = "grades" | "forums" | "assignments" | "recordings";
 
@@ -18,7 +19,7 @@ function Panel({ icon, title, action, children }: { icon: string; title: string;
   return (
     <section className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
       <div className="mb-2 flex items-center gap-2">
-        <span aria-hidden>{icon}</span>
+        <span aria-hidden><AppIcon n={icon} /></span>
         <h2 className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-800">{title}</h2>
         {action}
       </div>
@@ -50,7 +51,7 @@ export default function CourseSidePanel({ course, recCount, onTab, onOpenMessage
     <div className="space-y-3">
       <Changes courseId={course.id} />
       {student && (
-        <Panel icon="📊" title={t("side.grades")} action={<button type="button" className={more} onClick={() => onTab("grades")}>{t("side.all")}</button>}>
+        <Panel icon="chart" title={t("side.grades")} action={<button type="button" className={more} onClick={() => onTab("grades")}>{t("side.all")}</button>}>
           {st.shown == null ? <p className="text-sm text-slate-500">— {t("grades.noneYet")}</p> : (
             <>
               <div className="flex items-baseline gap-2">
@@ -73,7 +74,7 @@ export default function CourseSidePanel({ course, recCount, onTab, onOpenMessage
         </Panel>
       )}
 
-      <Panel icon="📣" title={t("side.messages")} action={<button type="button" className={more} onClick={() => onTab("forums")}>{t("side.all")}</button>}>
+      <Panel icon="megaphone" title={t("side.messages")} action={<button type="button" className={more} onClick={() => onTab("forums")}>{t("side.all")}</button>}>
         {!messages.length ? <p className="text-sm text-slate-500">{t("side.noMessages")}</p> : (
           <ul className="-mx-1.5 space-y-0.5">
             {messages.map((d) => (
@@ -81,7 +82,7 @@ export default function CourseSidePanel({ course, recCount, onTab, onOpenMessage
                 <button type="button" onClick={() => onOpenMessage(d.id)} className="flex w-full items-start gap-2 rounded-lg px-1.5 py-1.5 text-start hover:bg-slate-50">
                   <span aria-hidden className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${d.read ? "bg-transparent" : "bg-brand-500"}`} />
                   <span className="min-w-0 flex-1">
-                    <span className={`block truncate text-sm ${d.read ? "text-slate-700" : "font-semibold text-slate-900"}`}>{d.kind === "announcement" && "📌 "}{decodeEntities(d.subject)}</span>
+                    <span className={`block truncate text-sm ${d.read ? "text-slate-700" : "font-semibold text-slate-900"}`}>{d.kind === "announcement" && <><AppIcon n="pin" />{" "}</>}{decodeEntities(d.subject)}</span>
                     <span className="block truncate text-xs text-slate-400">{d.author}</span>
                   </span>
                 </button>
@@ -92,18 +93,18 @@ export default function CourseSidePanel({ course, recCount, onTab, onOpenMessage
       </Panel>
 
       {(student || recCount > 0) && (
-        <Panel icon="⏰" title={t("side.next")}>
+        <Panel icon="alarm" title={t("side.next")}>
           {student && (next ? (
             <button type="button" onClick={() => onTab("assignments")} className="block w-full rounded-xl bg-slate-50 p-3 text-start hover:bg-slate-100">
               <span className="block text-sm font-medium text-slate-800">{next.name}</span>
               <span className={`mt-1 inline-block rounded-full border px-2 py-0.5 text-xs ${next.due - Date.now() / 1000 < 86400 ? "pill-urgent" : next.due - Date.now() / 1000 < 3 * 86400 ? "pill-warn" : "pill-quiet"}`}>{timeLeftText(next.due - Date.now() / 1000, lang)}</span>
             </button>
           ) : next === null && assignCount > 0 ? (
-            <p className="pill-ok rounded-xl border px-3 py-2 text-sm font-medium">✓ {t("side.allDone")}</p>
+            <p className="pill-ok rounded-xl border px-3 py-2 text-sm font-medium"><AppIcon n="check" /> {t("side.allDone")}</p>
           ) : next === null ? <p className="text-sm text-slate-500">{t("side.nothingDue")}</p> : null)}
           {recCount > 0 && (
             <button type="button" onClick={() => onTab("recordings")} className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 transition hover:border-brand-200 hover:text-brand-700">
-              🎥 {t("side.recordings", { count: recCount })}
+              <AppIcon n="video" /> {t("side.recordings", { count: recCount })}
             </button>
           )}
         </Panel>

@@ -16,18 +16,18 @@ async function firstCourse(tab: string): Promise<string> {
 }
 
 export const TOUR_STEPS: TourStep[] = [
-  { id: "welcome", icon: "👋", route: "#/" },
-  { id: "deadlines", icon: "📝", route: "#/", target: "deadlines" },
-  { id: "agenda", icon: "🗓️", route: "#/", target: "agenda" },
-  { id: "messages", icon: "📣", route: "#/", target: "messages" },
-  { id: "courses", icon: "📚", route: "#/courses", target: "course-list" },
-  { id: "course", icon: "📂", route: () => firstCourse("materials"), target: "tabs" },
-  { id: "exams", icon: "📜", route: () => firstCourse("exams"), target: "exams" },
-  { id: "calendar", icon: "📅", route: "#/calendar", target: "cal-views" },
-  { id: "groups", icon: "👥", route: "#/groups", target: "groups" },
-  { id: "tools", icon: "📓", route: "#/notes", target: "tools" },
-  { id: "assistant", icon: "💬", target: "assistant" },
-  { id: "done", icon: "🎉" },
+  { id: "welcome", icon: "party", route: "#/" },
+  { id: "deadlines", icon: "clipboard", route: "#/", target: "deadlines" },
+  { id: "agenda", icon: "calendar", route: "#/", target: "agenda" },
+  { id: "messages", icon: "megaphone", route: "#/", target: "messages" },
+  { id: "courses", icon: "book", route: "#/courses", target: "course-list" },
+  { id: "course", icon: "folderOpen", route: () => firstCourse("materials"), target: "tabs" },
+  { id: "exams", icon: "history", route: () => firstCourse("exams"), target: "exams" },
+  { id: "calendar", icon: "calendar", route: "#/calendar", target: "cal-views" },
+  { id: "groups", icon: "users", route: "#/groups", target: "groups" },
+  { id: "tools", icon: "notebook", route: "#/notes", target: "tools" },
+  { id: "assistant", icon: "chat", target: "assistant" },
+  { id: "done", icon: "party" },
 ];
 
 export { TOUR_DONE, tourDone, startTour } from "./state";

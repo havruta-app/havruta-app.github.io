@@ -1,5 +1,6 @@
 import { createContext, Fragment, useContext, useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { AppIcon } from "./ui/AppIcons";
 
 /**
  * A small, safe Markdown renderer for AI answers, feed posts and replies: headings, lists, bold/italic,
@@ -51,7 +52,7 @@ function CodeBlock({ code, lang }: { code: string; lang: string }) {
         <button type="button" className="rounded px-1.5 hover:bg-slate-700" onClick={() => {
           void navigator.clipboard?.writeText(code).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); });
         }}>
-          {copied ? `✓ ${t("md.copied")}` : `📋 ${t("md.copy")}`}
+          {copied ? <><AppIcon n="check" /> {t("md.copied")}</> : <><AppIcon n="copy" /> {t("md.copy")}</>}
         </button>
       </div>
       <pre className="overflow-x-auto p-3 text-start text-xs leading-relaxed text-slate-100"><code>{code}</code></pre>

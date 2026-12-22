@@ -8,6 +8,7 @@ import { mergeChunks, quoteFor } from "../study/cite";
 import { newCard } from "../study/srs";
 import { Button, Textarea } from "./ui";
 import { toast } from "./fx";
+import { AppIcon } from "./ui/AppIcons";
 
 export interface CiteTarget { courseId: string; docId?: string; title: string; page: number; chunkId?: string }
 
@@ -64,16 +65,16 @@ export function CitationPanel({ target, onClose }: { target: CiteTarget; onClose
 
   return createPortal(
     <div className="fixed inset-0 z-50" role="presentation">
-      <button type="button" aria-label={t("cite.close")} onClick={onClose} className="absolute inset-0 bg-slate-900/30" />
+      <button type="button" aria-label={t("cite.close")} onClick={onClose} className="absolute inset-0 bg-slate-900/40" />
       <aside ref={panel} tabIndex={-1} role="dialog" aria-modal="true" aria-label={t("cite.title", { title: target.title, page: pageLabel })}
         className="absolute inset-x-0 bottom-0 flex max-h-[85vh] flex-col rounded-t-3xl bg-white shadow-2xl outline-none sm:inset-y-0 sm:end-0 sm:start-auto sm:max-h-none sm:w-[28rem] sm:rounded-none sm:rounded-s-3xl">
         <header className="flex items-start gap-2 border-b border-slate-100 p-4">
           <div className="min-w-0 flex-1">
-            <p className="text-xs text-slate-500">📄 {t("cite.source")}</p>
+            <p className="text-xs text-slate-500"><AppIcon n="file" /> {t("cite.source")}</p>
             <h2 className="truncate font-bold"><bdi>{target.title}</bdi></h2>
             <p className="text-xs text-slate-600">{pageLabel}</p>
           </div>
-          <button type="button" onClick={onClose} className="min-h-9 min-w-9 rounded-lg text-lg hover:bg-slate-100" aria-label={t("cite.close")}>✕</button>
+          <button type="button" onClick={onClose} className="min-h-9 min-w-9 rounded-lg text-lg hover:bg-slate-100" aria-label={t("cite.close")}><AppIcon n="x" /></button>
         </header>
         <div className="flex-1 overflow-y-auto p-4" dir="auto">
           {chunks === undefined ? <p className="text-sm text-slate-500">{t("common.loading")}</p>
@@ -89,15 +90,15 @@ export function CitationPanel({ target, onClose }: { target: CiteTarget; onClose
                 <option value="">{t("cite.newNote")}</option>
                 {notes.map((n) => <option key={n.id} value={n.id}>{n.title}</option>)}
               </select>
-              <Button variant="subtle" onClick={() => void toNote()}>❝ {t("cite.toNote")}</Button>
+              <Button variant="subtle" onClick={() => void toNote()}><AppIcon n="quote" /> {t("cite.toNote")}</Button>
             </div>
             {cardOpen ? (
               <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); void toCard(); }}>
                 <Textarea value={front} onChange={(e) => setFront(e.target.value)} rows={2} dir="auto" autoFocus placeholder={t("cite.cardFront")} aria-label={t("cite.cardFront")} />
                 <p className="text-[11px] text-slate-500">{t("cite.cardBack")}</p>
-                <div className="flex gap-2"><Button type="submit" disabled={!front.trim()}>🃏 {t("cite.makeCard")}</Button><Button variant="ghost" onClick={() => setCardOpen(false)}>{t("common.cancel")}</Button></div>
+                <div className="flex gap-2"><Button type="submit" disabled={!front.trim()}><AppIcon n="layers" /> {t("cite.makeCard")}</Button><Button variant="ghost" onClick={() => setCardOpen(false)}>{t("common.cancel")}</Button></div>
               </form>
-            ) : <Button variant="ghost" onClick={() => setCardOpen(true)}>🃏 {t("cite.toCard")}</Button>}
+            ) : <Button variant="ghost" onClick={() => setCardOpen(true)}><AppIcon n="layers" /> {t("cite.toCard")}</Button>}
           </footer>
         )}
       </aside>

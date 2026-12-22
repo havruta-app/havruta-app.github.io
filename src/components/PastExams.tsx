@@ -9,6 +9,7 @@ import { openFile } from "./Materials";
 import { toast } from "./fx";
 import { Input } from "./ui";
 import { errMsg } from "./ui";
+import { AppIcon, type IconName } from "./ui/AppIcons";
 
 type Filter = "all" | "paired" | "missing" | "todo" | "done";
 /** done: exams the student marked as solved (by exam key: year, sitting, semester). */
@@ -60,14 +61,14 @@ export default function PastExams({ courseId }: { courseId: string }) {
     } catch (e) { toast(errMsg(e)); } finally { setBusy(false); }
   }
 
-  const FileBtn = ({ f, label, tone }: { f: FoundExam; label: string; tone: string }) => (
+  const FileBtn = ({ f, icon, label, tone }: { f: FoundExam; icon: IconName; label: string; tone: string }) => (
     <span className="inline-flex min-w-0 max-w-full items-center gap-0.5">
       <button type="button" onClick={() => void openFile(courseId, { fileurl: f.fileUrl })} title={f.fileName}
-        className={`min-h-9 min-w-0 truncate rounded-lg px-2.5 text-sm font-medium ${tone}`}>{label}</button>
+        className={`min-h-9 min-w-0 truncate rounded-lg px-2.5 text-sm font-medium ${tone}`}><AppIcon n={icon} /> {label}</button>
       <button type="button" onClick={() => toggle("pin", f.id)} aria-pressed={marks.pin.includes(f.id)} title={t("pexams.pin")} aria-label={`${t("pexams.pin")}: ${f.fileName}`}
-        className={`h-8 w-7 shrink-0 rounded-md text-xs ${marks.pin.includes(f.id) ? "" : "opacity-40 hover:opacity-100"}`}>📌</button>
+        className={`h-8 w-7 shrink-0 rounded-md text-xs ${marks.pin.includes(f.id) ? "" : "opacity-40 hover:opacity-100"}`}><AppIcon n="pin" /></button>
       <button type="button" onClick={() => { toggle("hide", f.id); toast(t("pexams.hidden"), 3500, { label: t("dnd.undo"), run: () => save(marks) }); }} title={t("pexams.notExam")} aria-label={`${t("pexams.notExam")}: ${f.fileName}`}
-        className="h-8 w-7 shrink-0 rounded-md text-xs opacity-40 hover:opacity-100">🚫</button>
+        className="h-8 w-7 shrink-0 rounded-md text-xs opacity-40 hover:opacity-100"><AppIcon n="ban" /></button>
     </span>
   );
   const moedLabel = (g: (typeof groups)[number]) => [t(`pexams.moed.${g.moed}`), g.semester && t(`pexams.sem.${g.semester}`)].filter(Boolean).join(" · ");
@@ -78,12 +79,12 @@ export default function PastExams({ courseId }: { courseId: string }) {
       <label className="flex w-full cursor-pointer items-center gap-2 text-sm font-semibold text-slate-700 sm:w-32 sm:shrink-0">
         <input type="checkbox" checked={isDone} onChange={() => toggleDone(g.key)} className="h-4 w-4 accent-emerald-600" aria-label={`${t("pexams.markDone")}: ${g.year ?? ""} ${moedLabel(g)}`} />
         <span className={isDone ? "text-emerald-800" : ""}>{moedLabel(g)}</span>
-        {isDone && <span className="text-xs font-medium text-emerald-700">✓ {t("pexams.didIt")}</span>}
+        {isDone && <span className="text-xs font-medium text-emerald-700"><AppIcon n="check" /> {t("pexams.didIt")}</span>}
       </label>
-      {g.exam && <FileBtn f={g.exam} label={g.exam.type === "both" ? `📄 ${t("pexams.examWithSol")}` : `📄 ${t("pexams.exam")}`} tone="bg-brand-50 text-brand-800 hover:bg-brand-100" />}
-      {g.solution ? <FileBtn f={g.solution} label={`✅ ${t("pexams.solution")}`} tone="pill-ok hover:opacity-90" />
+      {g.exam && <FileBtn f={g.exam} icon="file" label={t(g.exam.type === "both" ? "pexams.examWithSol" : "pexams.exam")} tone="bg-brand-50 text-brand-800 hover:bg-brand-100" />}
+      {g.solution ? <FileBtn f={g.solution} icon="checkCircle" label={t("pexams.solution")} tone="pill-ok hover:opacity-90" />
         : g.exam?.type !== "both" && <span className="text-xs text-slate-400">{t("pexams.noSolution")}</span>}
-      {g.extras.map((f) => <FileBtn key={f.id} f={f} label={`📎 ${f.type === "solution" ? t("pexams.solution") : t("pexams.exam")}`} tone="bg-slate-100 text-slate-700 hover:bg-slate-200" />)}
+      {g.extras.map((f) => <FileBtn key={f.id} f={f} icon="clip" label={t(f.type === "solution" ? "pexams.solution" : "pexams.exam")} tone="bg-slate-100 text-slate-700 hover:bg-slate-200" />)}
     </li>
     );
   };
@@ -93,7 +94,7 @@ export default function PastExams({ courseId }: { courseId: string }) {
     <section data-tour="exams" className="space-y-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm sm:p-5">
       <div className="flex flex-wrap items-start gap-2">
         <div className="min-w-0 flex-1">
-          <h2 className="font-semibold text-slate-900">📜 {t("pexams.title")}</h2>
+          <h2 className="font-semibold text-slate-900"><AppIcon n="history" /> {t("pexams.title")}</h2>
           <p className="text-xs text-slate-500">{found.length ? t("pexams.found", { exams, sols }) : t("pexams.none")}</p>
           {allGroups.length > 0 && (
             <div className="mt-1.5 flex items-center gap-2 text-xs text-slate-600">
@@ -103,7 +104,7 @@ export default function PastExams({ courseId }: { courseId: string }) {
           )}
         </div>
         <button type="button" onClick={() => void rescan()} disabled={busy} className="min-h-9 rounded-lg border border-slate-200 px-3 text-xs font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-60">
-          <span aria-hidden className={busy ? "inline-block animate-spin" : ""}>🔄</span> {t("pexams.rescan")}
+          <span aria-hidden className={busy ? "inline-block animate-spin" : ""}><AppIcon n="refresh" /></span> {t("pexams.rescan")}
         </button>
       </div>
       {found.length > 0 && <>
@@ -119,7 +120,7 @@ export default function PastExams({ courseId }: { courseId: string }) {
           ))}
         </div>
         <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("pexams.search")} aria-label={t("pexams.search")} dir="auto" className="!min-h-10 text-sm" />
-        {pinned.length > 0 && <div><h3 className="mb-1 text-xs font-semibold text-slate-500">📌 {t("pexams.pinned")}</h3><ul>{pinned.map((g) => <Row key={g.key} g={g} />)}</ul></div>}
+        {pinned.length > 0 && <div><h3 className="mb-1 text-xs font-semibold text-slate-500"><AppIcon n="pin" /> {t("pexams.pinned")}</h3><ul>{pinned.map((g) => <Row key={g.key} g={g} />)}</ul></div>}
         {[...byYear].map(([y, gs]) => (
           <div key={y}>
             <h3 className="mb-1 border-b border-slate-100 pb-1 text-sm font-bold tabular-nums text-slate-800">{y === "?" ? t("pexams.noYear") : y}</h3>

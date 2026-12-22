@@ -77,7 +77,7 @@ export const families = {
     await step("need", async () => { await p.getByLabel(/מבחן מגן/).check(); await p.getByRole("button", { name: "85", exact: true }).click(); await sleep(500); await card(p, "need", "כמה צריך במבחן?", { maxH: 640 }); await card(p, "need-top", "כדי להגיע ל-85 צריך במבחן לפחות"); });
     await step("sens", async () => { await p.getByText("טבלת רגישות").first().click(); await sleep(500); await card(p, "sens", "טבלת רגישות", { min: 0.7, maxH: 620 }); });
     await step("quota", async () => { await go(p, course(4, "?tab=grades")); await btn(p, /חובת הגשה והשמטת ציונים/).click(); await sleep(500); await card(p, "quota", "חובת הגשה והשמטת ציונים", { maxH: 520 }); await card(p, "dropped", "הושמט", { min: 0.85, maxH: 420 }); });
-    await step("appeal", async () => { await go(p, course(1, "?tab=examhub")); await card(p, "after-exam", "אחרי המבחן"); await btn(p, "✍️ כתיבת ערעור").click(); await p.getByLabel("שאלה/סעיף", { exact: true }).fill("3ב"); await p.getByLabel("קיבלתי", { exact: true }).fill("4"); await p.getByLabel("נימוק עובדתי").fill("הפתרון נכון לפי הגדרה 2 בהרצאה 4"); await sleep(500); await card(p, "appeal", "הנוסח (אפשר לערוך)", { maxH: 640 }); });
+    await step("appeal", async () => { await go(p, course(1, "?tab=examhub")); await card(p, "after-exam", "אחרי המבחן"); await btn(p, "כתיבת ערעור").click(); await p.getByLabel("שאלה/סעיף", { exact: true }).fill("3ב"); await p.getByLabel("קיבלתי", { exact: true }).fill("4"); await p.getByLabel("נימוק עובדתי").fill("הפתרון נכון לפי הגדרה 2 בהרצאה 4"); await sleep(500); await card(p, "appeal", "הנוסח (אפשר לערוך)", { maxH: 640 }); });
     await step("countdown", async () => { await go(p, "#/"); await go(p, course(1, "?tab=examhub")); await card(p, "countdown", "כמה זמן נשאר"); });
   },
   async planner(b) {
@@ -98,10 +98,10 @@ export const families = {
     await step("grid", () => card(p, "schedule-grid", "מערכת 1 מתוך", { maxH: 760, min: 0.6 }));
     const m = await open(b); await go(m, "#/schedule", 2200);
     await step("schedule-phone", () => phone(m, "schedule-phone", "מערכת 1 מתוך", 80));
-    await step("prefs", async () => { await m.getByRole("slider").fill("3"); await sleep(500); await card(m, "prefs", "⚙️ העדפות", { maxH: 640 }); });
+    await step("prefs", async () => { await m.getByRole("slider").fill("3"); await sleep(500); await card(m, "prefs", "העדפות", { maxH: 640 }); });
     await step("exams", () => card(m, "schedule-exams", "הוספת המועדים ליומן", { min: 0.85, maxH: 460 }));
     await step("sources", async () => { const list = await m.locator("select").first().locator("option").allTextContents(); console.log("sources:", list.join(" | ")); });
-    await step("tree", async () => { await p.setViewportSize({ width: 1000, height: 900 }); await btn(p, "🌳 עץ תואר וקדמים").click(); await sleep(1200); await p.locator('[data-node="02340218"]').click(); await p.getByLabel("מה אם אדחה או אכשל בקורס הזה?").check(); await sleep(600); await card(p, "tree", "עץ תואר", { maxH: 900, min: 0.8 }); });
+    await step("tree", async () => { await p.setViewportSize({ width: 1000, height: 900 }); await btn(p, "עץ תואר וקדמים").click(); await sleep(1200); await p.locator('[data-node="02340218"]').click(); await p.getByLabel("מה אם אדחה או אכשל בקורס הזה?").check(); await sleep(600); await card(p, "tree", "עץ תואר", { maxH: 900, min: 0.8 }); });
     await step("free", async () => {
       await go(m, "#/free"); await m.getByLabel("השם שיופיע לחברים").fill("דנה"); await btn(m, "יצירת קישור והעתקה").click(); await sleep(500);
       const link = await guestLink(m); await card(m, "free-link", "הקישור שלי", { maxH: 420 });
@@ -113,12 +113,12 @@ export const families = {
   },
   async sheet(b) {
     const d = await open(b, { w: 1800, h: 1100, dsf: 2 }); await seed(d); await go(d, course(1, "?tab=notes"));
-    for (const n of ["3"]) await step(`sheet${n}`, async () => { if (n === "3") { await btn(d, /🖨️/).click(); await sleep(900); } await d.getByRole("button", { name: n, exact: true }).first().click(); await sleep(700); await d.evaluate(() => { for (const n of document.querySelectorAll("[data-shot]")) n.removeAttribute("data-shot"); const t = [...document.querySelectorAll("main *")].filter((e) => { const r = e.getBoundingClientRect(); const c = getComputedStyle(e); return r.width > 380 && r.height > 260 && c.backgroundColor === "rgb(255, 255, 255)" && e.querySelector("table"); })[0]; t?.setAttribute("id", "car-sheet"); }); await card(d, `sheet-${n}`, "css:#car-sheet", { maxH: 640, cutLeft: 30 }); });
+    for (const n of ["3"]) await step(`sheet${n}`, async () => { if (n === "3") { await btn(d, /דף נוסחאות/).click(); await sleep(900); } await d.getByRole("button", { name: n, exact: true }).first().click(); await sleep(700); await d.evaluate(() => { for (const n of document.querySelectorAll("[data-shot]")) n.removeAttribute("data-shot"); const t = [...document.querySelectorAll("main *")].filter((e) => { const r = e.getBoundingClientRect(); const c = getComputedStyle(e); return r.width > 380 && r.height > 260 && c.backgroundColor === "rgb(255, 255, 255)" && e.querySelector("table"); })[0]; t?.setAttribute("id", "car-sheet"); }); await card(d, `sheet-${n}`, "css:#car-sheet", { maxH: 640, cutLeft: 30 }); });
   },
   async notes(b) {
     const p = await open(b); await seed(p);
     await go(p, course(1, "?tab=notes"));
-    await step("editor", async () => { await p.getByRole("button", { name: /^📌 עצי AVL/ }).click(); await sleep(400); await phone(p, "note-edit", "יחידה", 120); });
+    await step("editor", async () => { await p.getByRole("button", { name: /^עצי AVL/ }).click(); await sleep(400); await phone(p, "note-edit", "יחידה", 120); });
     await step("preview", async () => { await btn(p, /^תצוגה מקדימה$/).click(); await sleep(700); await phone(p, "note-phone", "יחידה", 120); });
     await step("scan", async () => {
       await go(p, "#/"); await go(p, course(1, "?tab=notes&view=syllabus&scan=1")); await sleep(1200); if (!(await p.getByText("או הדביקו את הטקסט של הסילבוס").count())) await btn(p, /סרוק סילבוס/).click(); await sleep(400); await p.getByText("או הדביקו את הטקסט של הסילבוס").click();
@@ -144,8 +144,8 @@ export const families = {
       const g = await open(b, { preset: null, context: ctx }); await g.goto(`${process.env.CAROUSELS_URL || "http://localhost:5173"}/${link}`); await sleep(2500);
       await phone(g, `guest-${name}`); if (extra) await extra(g); await ctx.close();
     });
-    await share("deck", async () => { await deck(); await btn(p, /📤 שיתוף/).click(); }, async (g) => { await btn(g, /הצגת התשובה|לחיצה/).click().catch(() => {}); await sleep(600); await phone(g, "guest-deck-back"); });
-    await share("sheet", async () => { await go(p, course(1, "?tab=notes")); await btn(p, /🖨️/).click(); await sleep(700); await p.locator("main").getByRole("button", { name: "📤 שיתוף", exact: true }).click(); });
+    await share("deck", async () => { await deck(); await btn(p, /שיתוף/).click(); }, async (g) => { await btn(g, /הצגת התשובה|לחיצה/).click().catch(() => {}); await sleep(600); await phone(g, "guest-deck-back"); });
+    await share("sheet", async () => { await go(p, course(1, "?tab=notes")); await btn(p, /דף נוסחאות/).click(); await sleep(700); await p.locator("main").getByRole("button", { name: "שיתוף", exact: true }).click(); });
     await share("starter", async () => { await p.keyboard.press("Escape"); await go(p, course(1)); await btn(p, /חבילת פתיחה/).click(); await sleep(600); await btn(p, /המשך לשיתוף/).click(); });
     // a practice quiz, through the app's own share encoder
     await step("quiz", async () => {
@@ -180,13 +180,13 @@ export const families = {
       await p.evaluate(() => { const el = document.querySelectorAll(".pdfText span")[1], r = document.createRange(); r.selectNodeContents(el); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }); await sleep(500); await p.screenshot({ path: `${SHOTS}/split-phone.png` }); });
     const d = await open(b, { w: 1100, h: 760, dsf: 2 });
     await step("split wide", async () => { await go(d, course(1, "?tab=materials")); await btn(d, "מבחנים ופתרונות").click(); await btn(d, /^מצב לימוד מפוצל/).click(); await d.locator(".pdfText span").nth(1).waitFor({ state: "attached" }); await sleep(900);
-      await d.evaluate(() => { const el = document.querySelectorAll(".pdfText span")[1], r = document.createRange(); r.selectNodeContents(el); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }); await sleep(500); await btn(d, "❝ צטט למחברת").click(); await sleep(1500); await d.screenshot({ path: `${SHOTS}/split-wide.png` }); });
+      await d.evaluate(() => { const el = document.querySelectorAll(".pdfText span")[1], r = document.createRange(); r.selectNodeContents(el); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }); await sleep(500); await btn(d, "צטט למחברת").click(); await sleep(1500); await d.screenshot({ path: `${SHOTS}/split-wide.png` }); });
   },
   async recordings(b) {
     const p = await open(b);
     await p.evaluate(async () => { const { db } = await import("/src/db/db.ts"); console.log(Object.keys(db)); });
     await go(p, "#/recordings"); await step("recs", () => phone(p, "recs-phone"));
-    await step("chapters", async () => { await go(p, course(1, "?tab=recordings")); await btn(p, /^פרקים וזמנים:/).click(); for (const [t, n] of [["0:48:10", "סיבוב כפול ב-AVL"], ["1:02:03", "הוכחת הסיבוכיות"]]) { await p.getByLabel("זמן בהקלטה").fill(t); await p.getByLabel("שם הפרק").fill(n); await btn(p, "＋ הוספה").click(); await sleep(300); }
+    await step("chapters", async () => { await go(p, course(1, "?tab=recordings")); await btn(p, /^פרקים וזמנים:/).click(); for (const [t, n] of [["0:48:10", "סיבוב כפול ב-AVL"], ["1:02:03", "הוכחת הסיבוכיות"]]) { await p.getByLabel("זמן בהקלטה").fill(t); await p.getByLabel("שם הפרק").fill(n); await btn(p, /^\s*הוספה$/).click(); await sleep(300); }
       await card(p, "chapters", "הוכחת הסיבוכיות", { min: 0.85, maxH: 640 }); await btn(p, /^מצב הצפייה/).click(); await sleep(400); await card(p, "watched", "הרצאות נצפו", { min: 0.85, maxH: 300 }); });
     await step("chapters guest", async () => { await btn(p, "שיתוף הפרקים").click(); await sleep(600); const link = await guestLink(p); const ctx = await b.newContext({ viewport: { width: 360, height: 720 }, deviceScaleFactor: 3, locale: "he-IL", isMobile: true }); const g = await open(b, { preset: null, context: ctx }); await g.goto(`${process.env.CAROUSELS_URL || "http://localhost:5173"}/${link}`); await sleep(2200); await g.evaluate(() => { for (const e of document.querySelectorAll("main *")) if (!e.children.length && e.textContent.trim() === "www.youtube.com") e.dataset.hide = ""; /* the demo stand-in host */ }); await phone(g, "guest-chapters"); });
     const d = await open(b, { w: 760, h: 700, dsf: 2 });
@@ -211,14 +211,14 @@ export const families = {
       ]); }));
     await sleep(500);
     // The demo-only notice does not exist in a real group.
-    await p.evaluate(() => [...document.querySelectorAll("main *")].filter((e) => e.textContent.startsWith("🧪 מצב הדגמה") && e.children.length <= 1).forEach((e) => e.setAttribute("data-hide", "1")));
+    await p.evaluate(() => [...document.querySelectorAll("main *")].filter((e) => e.textContent.startsWith("מצב הדגמה") && e.children.length <= 1).forEach((e) => e.setAttribute("data-hide", "1")));
     await step("group", () => phone(p, "group-phone", "חברותא למבחן במבני נתונים", 90));
     await step("poll", () => card(p, "poll", "מתי נפגשים ללמוד למבחן", { min: 0.85, maxH: 520 }));
-    await step("tasks", async () => { await p.getByRole("tab", { name: /לוח/ }).click(); await sleep(500); for (const x of ["לפתור את מבחן 2025 מועד א׳", "לסכם ערמות בינומיות", "לכתוב דף נוסחאות"]) { await p.getByPlaceholder(/שחזור 2025|למשל/).first().fill(x); await btn(p, /^(＋ )?הוספה$/).click(); await sleep(300); } await phone(p, "group-board", "לוח הכנה למבחן", 90); });
+    await step("tasks", async () => { await p.getByRole("tab", { name: /לוח/ }).click(); await sleep(500); for (const x of ["לפתור את מבחן 2025 מועד א׳", "לסכם ערמות בינומיות", "לכתוב דף נוסחאות"]) { await p.getByPlaceholder(/שחזור 2025|למשל/).first().fill(x); await btn(p, /^\s*הוספה$/).click(); await sleep(300); } await phone(p, "group-board", "לוח הכנה למבחן", 90); });
     const enter = async (q) => { await btn(q, /^כניסה לחדר$/).click(); await sleep(1500); };
-    await step("room", async () => { await enter(p); await btn(p, /▶ התחלה/).click(); await sleep(1300); await phone(p, "room-phone", "חדר לימוד חי", 90); await card(p, "room-tools", "האזנה לחדר", { min: 0.7, maxH: 262 }); await card(p, "room-timer", "הטיימר משותף", { min: 0.7, maxH: 420 }); });
+    await step("room", async () => { await enter(p); await btn(p, /^\s*התחלה/).click(); await sleep(1300); await phone(p, "room-phone", "חדר לימוד חי", 90); await card(p, "room-tools", "האזנה לחדר", { min: 0.7, maxH: 262 }); await card(p, "room-timer", "הטיימר משותף", { min: 0.7, maxH: 420 }); });
     // In the dev server StrictMode cancels the board's first frame and it never repaints; the live build is fine.
-    await step("board", async () => { const p = await open(b, { w: 760, h: 900, dsf: 2 }); await p.addInitScript(() => { window.cancelAnimationFrame = () => {}; }); await p.reload(); await sleep(2500); await go(p, "#/groups"); await btn(p, /קבוצה חדשה/).click(); await p.locator("form input").first().fill("חברותא"); await p.locator("form select").selectOption({ label: "מבני נתונים 1" }); await btn(p, /יצירת קבוצה/).click(); await sleep(1200); await enter(p); await p.locator("summary", { hasText: "🖍️" }).click(); await sleep(1500); const c = p.locator("canvas").first(); await c.scrollIntoViewIfNeeded(); await sleep(300); await p.locator("main button", { hasText: "✏️" }).first().click(); await sleep(200); const m = await c.boundingBox(); const X = (x) => m.x + m.width * x, Y = (y) => m.y + m.height * y;
+    await step("board", async () => { const p = await open(b, { w: 760, h: 900, dsf: 2 }); await p.addInitScript(() => { window.cancelAnimationFrame = () => {}; }); await p.reload(); await sleep(2500); await go(p, "#/groups"); await btn(p, /קבוצה חדשה/).click(); await p.locator("form input").first().fill("חברותא"); await p.locator("form select").selectOption({ label: "מבני נתונים 1" }); await btn(p, /יצירת קבוצה/).click(); await sleep(1200); await enter(p); await p.locator("summary", { hasText: "לוח משותף" }).click(); await sleep(1500); const c = p.locator("canvas").first(); await c.scrollIntoViewIfNeeded(); await sleep(300); await p.getByRole("button", { name: "עט", exact: true }).first().click(); await sleep(200); const m = await c.boundingBox(); const X = (x) => m.x + m.width * x, Y = (y) => m.y + m.height * y;
       const line = async (pts) => { await p.mouse.move(X(pts[0][0]), Y(pts[0][1])); await p.mouse.down(); for (const [x, y] of pts.slice(1)) await p.mouse.move(X(x), Y(y), { steps: 6 }); await p.mouse.up(); await sleep(150); };
       const ring = (x, y, r) => line(Array.from({ length: 20 }, (_, i) => [x + r * Math.cos(i / 3), y + r * (m.width / m.height) * Math.sin(i / 3)]));
       for (const [x, y] of [[0.5, 0.2], [0.3, 0.48], [0.7, 0.48], [0.18, 0.76], [0.42, 0.76]]) await ring(x, y, 0.065);

@@ -6,6 +6,7 @@ import { db } from "../db/db";
 import { diagnose, reportText, type CheckResult } from "../moodle/diagnose";
 import { rememberCheck } from "../diag/debugLog";
 import { Alert, Button, Card, Select, errMsg } from "./ui";
+import { AppIcon } from "./ui/AppIcons";
 
 /** Settings card: run every Moodle call Havruta uses against the real site and share a report without personal data. */
 export function MoodleCheck() {
@@ -34,7 +35,7 @@ export function MoodleCheck() {
   const failed = results.filter((r) => !r.ok).length;
   return (
     <Card className="space-y-3">
-      <h2 className="font-semibold">🩺 {t("diag.title")}</h2>
+      <h2 className="font-semibold"><AppIcon n="pulse" /> {t("diag.title")}</h2>
       <p className="text-sm text-slate-600">{t("diag.intro")}</p>
       <div className="flex flex-wrap gap-2">
         {accounts.length > 1 && (
@@ -49,7 +50,7 @@ export function MoodleCheck() {
         <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200 text-sm">
           {results.map((r) => (
             <li key={r.id} className="flex items-start gap-2 p-2">
-              <span aria-hidden>{r.ok ? "✅" : r.listed === false ? "⛔" : "❌"}</span>
+              <span aria-hidden>{r.ok ? <AppIcon n="checkCircle" /> : r.listed === false ? <AppIcon n="ban" /> : <AppIcon n="xCircle" />}</span>
               <div className="min-w-0 flex-1">
                 <div className="font-medium">{t(`diag.items.${r.id}`, { defaultValue: r.fn })}</div>
                 <div className="break-words text-xs text-slate-500" dir="ltr">{r.detail}{r.ms ? ` · ${r.ms} ms` : ""}</div>

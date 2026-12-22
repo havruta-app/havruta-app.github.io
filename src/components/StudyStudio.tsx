@@ -13,6 +13,7 @@ import { PdfPane } from "./PdfPane";
 import { Modal } from "./Modal";
 import { toast } from "./fx";
 import { Alert, Button, Textarea } from "./ui";
+import { AppIcon } from "./ui/AppIcons";
 
 const NotesTab = lazy(() => import("../pages/NotesTab").then((m) => ({ default: m.NotesTab })));
 const StudyTab = lazy(() => import("./Study").then((m) => ({ default: m.StudyTab })));
@@ -56,12 +57,12 @@ export default function StudyStudio({ courseId, courseName, source, onClose }: {
 
   const tab = (on: boolean) => `min-h-9 rounded-lg px-3 text-sm font-medium ${on ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"}`;
   const pdf = file ? <PdfPane blob={file.blob} actions={[
-    { id: "quote", label: `❝ ${t("studio.quote")}`, run: (x, p) => void quote(x, p) },
-    { id: "card", label: `🃏 ${t("studio.toCard")}`, run: (x, p) => setCard({ text: x.replace(/\s+/g, " "), source: cite(p) }) },
+    { id: "quote", icon: "quote", label: t("studio.quote"), run: (x, p) => void quote(x, p) },
+    { id: "card", icon: "layers", label: t("studio.toCard"), run: (x, p) => setCard({ text: x.replace(/\s+/g, " "), source: cite(p) }) },
   ]} /> : (
     <div className="grid h-full place-items-center p-4 text-center text-sm text-slate-600">
       {err ? <Alert tone="error">{err}</Alert> : source ? <p aria-live="polite">{t("common.loading")}</p> : (
-        <label className="cursor-pointer rounded-2xl border border-dashed border-slate-300 bg-white p-8">📄 {t("studio.choose")}
+        <label className="cursor-pointer rounded-2xl border border-dashed border-slate-300 bg-white p-8"><AppIcon n="file" /> {t("studio.choose")}
           <input type="file" accept="application/pdf,.pdf" className="mt-3 block w-full text-xs" onChange={(e) => { const f = e.target.files?.[0]; if (!f) return; if (f.size > MAX_FILE_BYTES) setErr(t("study.err.tooBig", { mb: MAX_FILE_BYTES >> 20 })); else setFile({ name: f.name, blob: f }); }} />
         </label>
       )}
@@ -71,11 +72,11 @@ export default function StudyStudio({ courseId, courseName, source, onClose }: {
     <div role="dialog" aria-modal="true" aria-label={t("studio.title")} className="fixed inset-0 z-40 flex flex-col bg-slate-50"
       onKeyDown={(e) => { if (e.key === "Escape" && !card && !e.defaultPrevented && e.currentTarget.contains(e.target as Node)) onClose(); }}>
       <header className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-white px-3 py-2" style={{ paddingTop: "max(0.5rem, env(safe-area-inset-top))" }}>
-        <button ref={close} type="button" onClick={onClose} aria-label={t("common.close")} className="min-h-9 min-w-9 rounded-lg px-2 text-sm text-slate-700 hover:bg-slate-100">✕<span className="hidden sm:inline"> {t("common.close")}</span></button>
+        <button ref={close} type="button" onClick={onClose} aria-label={t("common.close")} className="min-h-9 min-w-9 rounded-lg px-2 text-sm text-slate-700 hover:bg-slate-100"><AppIcon n="x" /><span className="hidden sm:inline"> {t("common.close")}</span></button>
         <p className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-900"><bdi>{file?.name ?? source?.name ?? t("studio.title")}</bdi></p>
         <div role="tablist" aria-label={t("studio.panes")} className="inline-flex rounded-xl bg-slate-100 p-0.5">
           {!wide && <button type="button" role="tab" aria-selected={pane === "pdf"} className={tab(pane === "pdf")} onClick={() => setPane("pdf")}>PDF</button>}
-          {(["notes", "cards"] as const).map((s) => <button key={s} type="button" role="tab" aria-selected={(wide || pane === "side") && side === s} className={tab((wide || pane === "side") && side === s)} onClick={() => { setSide(s); setPane("side"); }}><span aria-hidden className="hidden sm:inline">{s === "notes" ? "📓" : "🃏"} </span>{t(s === "notes" ? "course.notes" : "study.cards.tab")}</button>)}
+          {(["notes", "cards"] as const).map((s) => <button key={s} type="button" role="tab" aria-selected={(wide || pane === "side") && side === s} className={tab((wide || pane === "side") && side === s)} onClick={() => { setSide(s); setPane("side"); }}><span aria-hidden className="hidden sm:inline">{s === "notes" ? <AppIcon n="notebook" /> : <AppIcon n="layers" />} </span>{t(s === "notes" ? "course.notes" : "study.cards.tab")}</button>)}
         </div>
       </header>
       <div ref={area} className="flex min-h-0 flex-1">
@@ -119,14 +120,14 @@ function CardModal({ courseId, text, source, onClose }: { courseId: string; text
     toast(t("studio.cardSaved", { count: cards.length })); onClose();
   }
   return (
-    <Modal title={`🃏 ${t("studio.toCard")}`} onClose={onClose}>
+    <Modal title={<><AppIcon n="layers" /> {t("studio.toCard")}</>} onClose={onClose}>
       <div role="radiogroup" aria-label={t("studio.useAs")} className="flex flex-wrap gap-1 text-xs">
         {(["back", "front", "cloze"] as const).map((v) => <button key={v} type="button" role="radio" aria-checked={as === v} onClick={() => turn(v)} className={`min-h-9 rounded-lg px-3 font-medium ${as === v ? "bg-brand-700 text-white" : "bg-slate-100 text-slate-700"}`}>{t(`studio.as.${v}`)}</button>)}
       </div>
       <label className="block text-xs font-medium text-slate-600">{t(as === "cloze" ? "studio.sentence" : "studio.front")}<Textarea ref={ta} rows={as === "front" || as === "cloze" ? 4 : 2} dir="auto" value={front} onChange={(e) => setFront(e.target.value)} /></label>
-      {as === "cloze" && <Button variant="subtle" onClick={hide}>▮ {t("studio.hide")}</Button>}
+      {as === "cloze" && <Button variant="subtle" onClick={hide}><AppIcon n="eyeOff" /> {t("studio.hide")}</Button>}
       <label className="block text-xs font-medium text-slate-600">{t(as === "cloze" ? "studio.extra" : "studio.back")}<Textarea rows={as === "back" ? 4 : 2} dir="auto" value={back} onChange={(e) => setBack(e.target.value)} /></label>
-      <p className="break-words text-xs text-slate-500">🏷️ <bdi>{source}</bdi></p>
+      <p className="break-words text-xs text-slate-500"><AppIcon n="tag" /> <bdi>{source}</bdi></p>
       <Button onClick={() => void save()} disabled={!ok}>{t("studio.saveCard")}</Button>
     </Modal>
   );

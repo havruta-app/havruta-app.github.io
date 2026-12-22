@@ -13,7 +13,7 @@ test("recordings: progress, chapters, and a guest opens them", async ({ page, er
   await page.getByRole("button", { name: /^פרקים וזמנים:/ }).first().click();
   await page.getByLabel("זמן בהקלטה").fill("1:02:03");
   await page.getByLabel("שם הפרק").fill("הוכחת הסיבוכיות");
-  await page.getByRole("button", { name: "＋ הוספה" }).click();
+  await page.getByRole("button", { name: "הוספה", exact: true }).click();
   await expect(page.getByText("הוכחת הסיבוכיות")).toBeVisible();
   await page.getByRole("button", { name: /^מצב הצפייה/ }).first().click();
   await expect(page.getByText("1/1 הרצאות נצפו").first()).toBeVisible();
@@ -40,7 +40,7 @@ test("split study: quote and flashcard from a PDF", async ({ page, errors }) => 
   const btn = page.getByRole("button", { name: /^מצב לימוד מפוצל/ }).first();
   await btn.click();
   await selectText(page);
-  await page.getByRole("button", { name: "❝ צטט למחברת" }).click();
+  await page.getByRole("button", { name: "צטט למחברת" }).click();
   await expect(page.getByText("נוסף למחברת")).toBeVisible();
   await page.waitForTimeout(1200);
   const notes = await demoTable<{ body: string }>(page, "notes");
@@ -48,7 +48,7 @@ test("split study: quote and flashcard from a PDF", async ({ page, errors }) => 
   await page.getByRole("button", { name: "העמוד הבא" }).click();
   await expect(page.locator(".pdfText")).toContainText("Rotations");
   await selectText(page);
-  await page.getByRole("button", { name: "🃏 הפוך לכרטיסייה" }).click();
+  await page.getByRole("button", { name: "הפוך לכרטיסייה" }).click();
   await page.getByLabel("שאלה", { exact: true }).fill("מה עושים אחרי הכנסה?");
   await page.getByRole("button", { name: "שמירת הכרטיסייה" }).click();
   await expect(page.getByText("הכרטיסייה נשמרה")).toBeVisible();
@@ -87,7 +87,7 @@ test("syllabus scan: review, then the course is set up", async ({ page, errors }
   await expect(page.getByText("סה״כ 100%")).toBeVisible();
   await page.getByRole("checkbox", { name: "עצי קטעים" }).uncheck();
   await expectNoOverflow(page, "scan review");
-  await page.getByRole("button", { name: "✓ שמירה בקורס" }).click();
+  await page.getByRole("button", { name: "שמירה בקורס" }).click();
   await expect(page.getByTestId("scheme")).toContainText("70%");
   await expect(page.locator("span", { hasText: "ערימות בינומיות" })).toBeVisible();
   await expect(page.getByText("עצי קטעים")).toHaveCount(0);
@@ -99,16 +99,16 @@ test("partner mode: room, task, link and hand-in", async ({ page, errors }) => {
   void errors;
   await enterDemo(page);
   await open(page, "tab=assignments");
-  await page.getByRole("button", { name: "👥 עבודה בזוגות" }).first().click();
-  await page.getByRole("button", { name: "🔗 יצירת קישור לשותף" }).click();
+  await page.getByRole("button", { name: "עבודה בזוגות" }).first().click();
+  await page.getByRole("button", { name: "יצירת קישור לשותף" }).click();
   const box = page.getByTestId("partner");
   await box.getByLabel("הוספת משימה").fill("שאלה 1");
   await box.getByLabel("הוספת משימה").press("Enter");
   await expect(box.getByText("שאלה 1")).toBeVisible();
   await box.getByLabel("הוספת קישור עבודה").fill("overleaf.com/project/1");
   await box.getByLabel("הוספת קישור עבודה").press("Enter");
-  await expect(box.getByRole("link", { name: "🔗 Overleaf" })).toHaveAttribute("href", "https://overleaf.com/project/1");
-  await box.getByRole("button", { name: "הוגש למוודל ✓" }).click();
+  await expect(box.getByRole("link", { name: "Overleaf" })).toHaveAttribute("href", "https://overleaf.com/project/1");
+  await box.getByRole("button", { name: "הוגש למוודל" }).click();
   await expect(box.getByRole("status")).toContainText("הוגש למוודל על ידי");
   await expectNoOverflow(page, "partner");
   await go(page, "#/groups");
@@ -120,7 +120,7 @@ test("after the exam: days passed and an appeal text", async ({ page, errors }) 
   await enterDemo(page);
   await open(page, "tab=examhub");
   await expect(page.getByTestId("after-exam")).toContainText("עברו 9/14 ימים");
-  await page.getByRole("button", { name: "✍️ כתיבת ערעור" }).click();
+  await page.getByRole("button", { name: "כתיבת ערעור" }).click();
   await page.getByLabel("שאלה/סעיף", { exact: true }).fill("3ב");
   await page.getByLabel("קיבלתי", { exact: true }).fill("4");
   await page.getByLabel("נימוק עובדתי").fill("הפתרון נכון לפי הגדרה 2");

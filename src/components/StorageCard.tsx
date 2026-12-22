@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { db } from "../db/db";
 import { Button, Card } from "./ui";
+import { AppIcon } from "./ui/AppIcons";
 
 interface Usage { usage?: number; quota?: number; rag: number; versions: number; caches: number | null; rest: number }
 
@@ -53,7 +54,7 @@ export function StorageCard() {
   const rows: [string, number | null][] = u ? [["rag", u.rag], ["versions", u.versions], ["caches", u.caches], ["rest", u.rest]] : [];
   return (
     <Card className="space-y-3">
-      <h2 className="font-semibold">🗄️ {t("storage.title")}</h2>
+      <h2 className="font-semibold"><AppIcon n="archive" /> {t("storage.title")}</h2>
       {!u ? <p className="text-sm text-slate-500">{t("common.loading")}</p> : (
         <>
           {pct !== null && (
@@ -66,7 +67,7 @@ export function StorageCard() {
           )}
           <dl className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
             {rows.map(([k, v]) => (
-              <div key={k} className="rounded-xl bg-slate-50 p-2 dark:bg-slate-800/50">
+              <div key={k} className="rounded-xl bg-slate-50 p-2">
                 <dt className="text-xs text-slate-500">{t(`storage.part.${k}`)}</dt>
                 <dd className="font-semibold tabular-nums">{fmt(v, i18n.language)}</dd>
               </div>
@@ -74,10 +75,10 @@ export function StorageCard() {
           </dl>
           <p className="text-xs text-slate-500">{t("storage.safe")}</p>
           <div className="flex flex-wrap gap-2">
-            <Button variant="subtle" onClick={clearCaches}>🧹 {t("storage.clearCache")}</Button>
-            <Button variant="subtle" disabled={!u.rag} onClick={clearRag}>📄 {t("storage.clearRag")}</Button>
+            <Button variant="subtle" onClick={clearCaches}><AppIcon n="eraser" /> {t("storage.clearCache")}</Button>
+            <Button variant="subtle" disabled={!u.rag} onClick={clearRag}><AppIcon n="file" /> {t("storage.clearRag")}</Button>
           </div>
-          {msg && <p className="text-sm text-emerald-700" aria-live="polite">✓ {msg}</p>}
+          {msg && <p className="text-sm text-emerald-700" aria-live="polite"><AppIcon n="check" /> {msg}</p>}
         </>
       )}
     </Card>

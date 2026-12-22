@@ -13,9 +13,10 @@ import { courseName } from "../courses/prefs";
 import { courseLook } from "../components/look";
 import { celebrateAt, toast } from "../components/fx";
 import { Button, Input, Select } from "../components/ui";
+import { AppIcon } from "../components/ui/AppIcons";
 
 const TYPE = "application/x-havruta-card";
-const COL_ICON: Record<Column, string> = { todo: "📝", doing: "⚙️", review: "⏳", done: "✅" };
+const COL_ICON: Record<Column, string> = { todo: "clipboard", doing: "sliders", review: "hourglass", done: "checkCircle" };
 const COL_TONE: Record<Column, string> = {
   todo: "bg-slate-50",
   doing: "bg-sky-50",
@@ -53,7 +54,7 @@ export default function BoardView({ courses, onOpen, onAdd }: { courses: Course[
       className={`flex min-w-0 flex-col gap-2 rounded-2xl p-2.5 transition-colors duration-150 ${COL_TONE[c]} ${over === c ? "ring-2 ring-brand-400" : ""} ${phone ? "" : "min-h-48"}`}>
       {!phone && (
         <h3 className="flex items-center justify-between px-1 text-sm font-semibold text-slate-700">
-          <span>{COL_ICON[c]} {colName(c)}</span>
+          <span><AppIcon n={COL_ICON[c]} /> {colName(c)}</span>
           <span className="rounded-full bg-white/80 px-2 text-xs font-medium text-slate-500">{cols[c].length}</span>
         </h3>
       )}
@@ -78,14 +79,14 @@ export default function BoardView({ courses, onOpen, onAdd }: { courses: Course[
             {usedCourses.map((c) => <option key={c.id} value={c.id}>{courseName(c)}</option>)}
           </Select>
         )}
-        <Button variant="subtle" onClick={onAdd}>＋ {t("board.addFull")}</Button>
+        <Button variant="subtle" onClick={onAdd}><AppIcon n="plus" /> {t("board.addFull")}</Button>
       </div>
       {tags.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={t("board.tags")}>
           <span className="text-xs text-slate-500">{t("board.tags")}:</span>
           {tags.map((x) => (
             <button key={x} type="button" aria-pressed={tag === x} onClick={() => setTag(tag === x ? "" : x)}
-              className={`rounded-full border px-2.5 py-0.5 text-xs transition ${tag === x ? "border-brand-500 bg-brand-600 text-white" : "border-slate-200 bg-white text-slate-600 hover:border-brand-300"}`}>#{x}</button>
+              className={`rounded-full border px-2.5 py-0.5 text-xs transition ${tag === x ? "border-brand-500 bg-brand-700 text-white" : "border-slate-200 bg-white text-slate-600 hover:border-brand-300"}`}>#{x}</button>
           ))}
         </div>
       )}
@@ -97,7 +98,7 @@ export default function BoardView({ courses, onOpen, onAdd }: { courses: Course[
           {COLUMNS.map((c) => (
             <button key={c} type="button" role="tab" aria-selected={phoneCol === c} onClick={() => setPhoneCol(c)} {...drop(c)}
               className={`min-h-11 rounded-lg px-1 text-xs leading-tight ${phoneCol === c ? "bg-white font-semibold text-brand-700 shadow-sm" : "text-slate-600"}`}>
-              <span aria-hidden>{COL_ICON[c]}</span> {colName(c)} <span className="text-slate-400">({cols[c].length})</span>
+              <span aria-hidden><AppIcon n={COL_ICON[c]} /></span> {colName(c)} <span className="text-slate-400">({cols[c].length})</span>
             </button>
           ))}
         </div>
@@ -126,7 +127,7 @@ function QuickAdd() {
   return (
     <form className="flex gap-1.5" onSubmit={(e) => { e.preventDefault(); void add(); }}>
       <Input className="!py-1 text-sm" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t("board.quick")} aria-label={t("board.quick")} maxLength={200} />
-      <Button type="submit" className="!px-2.5" disabled={!title.trim()} aria-label={t("board.add")}>＋</Button>
+      <Button type="submit" className="!px-2.5" disabled={!title.trim()} aria-label={t("board.add")}><AppIcon n="plus" /></Button>
     </form>
   );
 }
@@ -158,14 +159,14 @@ function Card({ p, col, course, rtl, onOpen, onMove, onTag }: { p: PlannerItem; 
       aria-label={`${p.title}, ${t(`board.col.${col}`)}`}
       className="group cursor-grab rounded-xl border border-slate-200 bg-white p-3 shadow-sm transition duration-150 hover:shadow-md active:cursor-grabbing">
       <button type="button" onClick={() => onOpen(p)} className={`block w-full text-start text-sm font-medium break-words text-slate-800 hover:text-brand-700 ${col === "done" ? "line-through opacity-70" : ""}`} dir="auto">
-        {(p.kind ?? "homework") === "homework" ? "🧾 " : ""}{p.title}
+        {(p.kind ?? "homework") === "homework" ? <><AppIcon n="file" />{" "}</> : ""}{p.title}
       </button>
       <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs">
-        {course && look && <span className="max-w-full truncate rounded-md px-1.5 py-0.5" style={{ background: look.soft, color: look.strong }} dir="auto">{courseName(course)}</span>}
+        {course && look && <span className="max-w-full truncate rounded-md px-1.5 py-0.5" style={{ ...look.vars, background: "var(--course-bg)", color: "var(--course-text)" }} dir="auto">{courseName(course)}</span>}
         <span className={late ? "font-medium text-red-700" : "text-slate-500"}>
           {late ? `${t("board.late")} · ` : ""}{new Date(p.due * 1000).toLocaleDateString(i18n.language, { weekday: "short", day: "numeric", month: "numeric" })}
         </span>
-        {steps && <span className="text-slate-500" title={t("board.steps")}>☑ <bdi dir="ltr">{steps}</bdi></span>}
+        {steps && <span className="text-slate-500" title={t("board.steps")}><AppIcon n="checkSquare" /> <bdi dir="ltr">{steps}</bdi></span>}
       </div>
       {(p.tags?.length || editTags) ? (
         <div className="mt-1.5 flex flex-wrap gap-1">
@@ -179,7 +180,7 @@ function Card({ p, col, course, rtl, onOpen, onMove, onTag }: { p: PlannerItem; 
         </form>
       )}
       <div className="mt-2 flex items-center justify-between gap-1">
-        <button type="button" onClick={() => { setTagText((p.tags ?? []).join(", ")); setEditTags(!editTags); }} className="rounded-md px-1.5 py-1 text-xs text-slate-500 hover:bg-slate-100" aria-expanded={editTags}>🏷️ {t("board.editTags")}</button>
+        <button type="button" onClick={() => { setTagText((p.tags ?? []).join(", ")); setEditTags(!editTags); }} className="rounded-md px-1.5 py-1 text-xs text-slate-500 hover:bg-slate-100" aria-expanded={editTags}><AppIcon n="tag" /> {t("board.editTags")}</button>
         <div className="flex gap-1">
           {prev && <button type="button" onClick={() => onMove(prev)} aria-label={t("board.moveTo", { col: t(`board.col.${prev}`) })} title={t("board.moveTo", { col: t(`board.col.${prev}`) })} className="min-h-8 min-w-8 rounded-md border border-slate-200 text-sm text-slate-600 hover:bg-slate-50">{rtl ? "→" : "←"}</button>}
           {next && <button type="button" onClick={() => onMove(next)} aria-label={t("board.moveTo", { col: t(`board.col.${next}`) })} title={t("board.moveTo", { col: t(`board.col.${next}`) })} className="min-h-8 min-w-8 rounded-md border border-slate-200 text-sm text-slate-600 hover:bg-slate-50">{rtl ? "←" : "→"}</button>}

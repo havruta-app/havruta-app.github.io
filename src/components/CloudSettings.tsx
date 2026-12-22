@@ -7,12 +7,12 @@ import { PROVIDERS, activeProvider, restoreVault, setActiveProvider, syncNow, ty
 import { resetOneDrive } from "../cloud/onedrive";
 import { Alert, Button, Card, Field, Input, errMsg, formatDate } from "./ui";
 import { track } from "../usageLazy";
+import { AppIcon } from "./ui/AppIcons";
 
-const ICONS: Record<ProviderId, string> = { gdrive: "🟢", onedrive: "🔷", dropbox: "📦", folder: "📁" };
 const CONFIG_KEYS: Partial<Record<ProviderId, string>> = { onedrive: "settings.msalClientId", gdrive: "settings.googleClientId", dropbox: "settings.dropboxAppKey" };
 
 export function providerLabel(p: CloudProvider, t: TFunction) {
-  return `${ICONS[p.id]} ${p.id === "folder" ? t("cloud.folderName") : p.name}`;
+  return p.id === "folder" ? t("cloud.folderName") : p.name;
 }
 
 interface State { available: boolean; account: string | null }
@@ -60,7 +60,7 @@ export function CloudSettings() {
   return (
     <Card className="space-y-4">
       <div>
-        <h2 className="font-semibold">☁️ {t("cloud.title")}</h2>
+        <h2 className="font-semibold"><AppIcon n="cloud" /> {t("cloud.title")}</h2>
         <p className="text-sm text-slate-600">{t("cloud.intro")}</p>
       </div>
       <div role="radiogroup" className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -70,9 +70,9 @@ export function CloudSettings() {
           return (
             <button key={x.id} role="radio" aria-checked={on} onClick={async () => { setSelected(x.id); setMsg(null); await setActiveProvider(x.id); }}
               className={`rounded-xl border p-3 text-start transition ${on ? "border-brand-700 bg-brand-50 ring-2 ring-brand-100" : "border-slate-200 bg-white hover:border-slate-400"}`}>
-              <div className="font-medium">{providerLabel(x, t)}</div>
+              <div className="font-medium"><AppIcon n={x.id === "folder" ? "folder" : "cloud"} /> {providerLabel(x, t)}</div>
               <div className="text-xs text-slate-500">
-                {s?.account ? `✓ ${s.account}` : s && !s.available ? t("cloud.notSetUp") : t(`cloud.desc.${x.id}`)}
+                {s?.account ? <><AppIcon n="check" /> {s.account}</> : s && !s.available ? t("cloud.notSetUp") : t(`cloud.desc.${x.id}`)}
               </div>
             </button>
           );
@@ -91,7 +91,7 @@ export function CloudSettings() {
               <p className="text-sm">{t("cloud.connectedAs", { account: st.account })}</p>
               {lastFor === p.id && lastMsg && lastMsg !== "FOLDER_PERMISSION" && <Alert tone="warn">{t("cloud.err.autoFailed")} {t(`cloud.err.${cloudErrorKind(new Error(lastMsg))}`)}</Alert>}
               {lastFor === p.id && lastMsg === "FOLDER_PERMISSION" && p.id === "folder" && (
-                <Alert tone="warn">📁 {t("cloud.folderRenewHint")}{" "}
+                <Alert tone="warn"><AppIcon n="folder" /> {t("cloud.folderRenewHint")}{" "}
                   <Button variant="subtle" disabled={busy} onClick={() => run(async () => { await syncNow(p); setLast(Date.now()); setLastError(null); setMsg({ tone: "success", text: t("cloud.folderRenewed") }); })}>{t("cloud.folderRenew")}</Button>
                 </Alert>
               )}

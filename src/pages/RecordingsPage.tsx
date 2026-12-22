@@ -15,7 +15,8 @@ import { safeHref } from "../lib/safe";
 import { RecordingRow } from "../components/RecordingRow";
 import { getRecStates, watchProgress } from "../study/chapters";
 import { courseLook } from "../components/look";
-import { Card } from "../components/ui";
+import { Card, PageTitle } from "../components/ui";
+import { AppIcon, IconBadge } from "../components/ui/AppIcons";
 
 type BlockInfo = { hasBlock: boolean; links: { title: string; href: string }[] };
 const fold = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[\u0591-\u05C7]/g, "").replace(/["'׳״]/g, "");
@@ -63,19 +64,19 @@ export function RecordingsPage() {
     <div className="mx-auto max-w-4xl space-y-5">
       <header className="flex flex-wrap items-end gap-3">
         <div className="min-w-0 flex-1">
-          <h1 className="text-2xl font-bold text-slate-900">🎥 {t("rechub.title")}</h1>
+          <PageTitle n="video" tone="rose">{t("rechub.title")}</PageTitle>
           <p className="mt-1 text-sm text-slate-600">{t("rechub.sub")}</p>
         </div>
         {view.portals.map((p) => (
           <a key={p} href={safeHref(p) ?? "#"} target="_blank" rel="noopener noreferrer"
-            className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-violet-700 px-4 text-sm font-medium text-white shadow-sm hover:bg-violet-800">
-            ▶️ {t("rechub.portal")} <span className="text-xs opacity-80" dir="ltr">{new URL(p).hostname}</span>
+            className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-violet-700 px-4 text-sm font-medium text-white shadow-sm transition hover:shadow-md">
+            <AppIcon n="play" /> {t("rechub.portal")} <span className="text-xs opacity-80" dir="ltr">{new URL(p).hostname}</span>
           </a>
         ))}
       </header>
 
       {view.courses.length === 0 ? (
-        <Card className="py-10 text-center"><div className="text-4xl" aria-hidden>🎬</div><p className="mt-2 text-sm text-slate-600">{t("rechub.noCourses")}</p></Card>
+        <Card className="py-10 text-center"><IconBadge n="video" tone="rose" size={56} /><p className="mt-2 text-sm text-slate-600">{t("rechub.noCourses")}</p></Card>
       ) : (
         <>
           <div className="flex flex-col gap-2 sm:flex-row">
@@ -93,12 +94,12 @@ export function RecordingsPage() {
               const s = site(c);
               const count = r.items.length + r.blockLinks.length;
               return (
-                <details key={c.id} open={count > 0 && count <= 12} className="group overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                <details key={c.id} style={look.vars} open={count > 0 && count <= 12} className="group overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
                   <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3 px-4 py-2 [&::-webkit-details-marker]:hidden">
-                    <span className="h-8 w-1.5 shrink-0 rounded-full" style={{ background: look.gradient }} aria-hidden />
+                    <span className="h-8 w-1.5 shrink-0 rounded-full" style={{ background: "var(--course-accent)" }} aria-hidden />
                     <span className="min-w-0 flex-1 break-words font-semibold text-slate-800">{courseName(c, prefs)}</span>
-                    <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">{count ? t("rec.progress", { done: watchProgress([...r.items.map((i) => i.id), ...r.blockLinks.map((l) => `b:${l.href}`)], data!.states[c.id] ?? {}).done, count }) : r.hasBlock ? "▶" : "0"}</span>
-                    <span aria-hidden className="text-slate-400 transition-transform group-open:rotate-180">▾</span>
+                    <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">{count ? t("rec.progress", { done: watchProgress([...r.items.map((i) => i.id), ...r.blockLinks.map((l) => `b:${l.href}`)], data!.states[c.id] ?? {}).done, count }) : r.hasBlock ? <AppIcon n="play" /> : "0"}</span>
+                    <span aria-hidden className="text-slate-400 transition-transform group-open:rotate-180"><AppIcon n="chevron" /></span>
                   </summary>
                   <div className="border-t border-slate-100 px-2 py-2">
                     <ul className="space-y-0.5">

@@ -6,12 +6,13 @@ import { STATUSES, readiness, topicsFrom, type SyllabusState, type TopicState, t
 import type { PackLink } from "../share/payload";
 import { SchemeLine } from "./SchemeLine";
 import { Button, Input } from "./ui";
+import { AppIcon } from "./ui/AppIcons";
 
 const SyllabusScan = lazy(() => import("./SyllabusScan"));
 const LinkList = lazy(() => import("../share/StarterCard").then((m) => ({ default: m.LinkList })));
 
 const TONE: Record<TopicStatus, string> = { none: "bg-white text-slate-600 ring-1 ring-slate-300", started: "bg-amber-100 text-amber-900", reviewed: "bg-sky-100 text-sky-900", mastered: "bg-emerald-600 text-white" };
-const ICON: Record<TopicStatus, string> = { none: "○", started: "◔", reviewed: "◑", mastered: "●" };
+const ICON: Record<TopicStatus, string> = { none: "circle", started: "half", reviewed: "half", mastered: "dot" };
 const empty: SyllabusState = { items: {}, custom: [] };
 const toDateInput = (ms?: number) => (ms ? new Date(ms - new Date(ms).getTimezoneOffset() * 60_000).toISOString().slice(0, 10) : "");
 
@@ -43,8 +44,8 @@ export function Syllabus({ courseId }: { courseId: string }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2"><Button variant="subtle" onClick={() => setScan(true)}>📄 {t("scan.open")}</Button><SchemeLine courseId={courseId} /></div>
-      {links.length > 0 && <div className="rounded-2xl border border-slate-200 bg-white p-4"><h3 className="mb-2 text-sm font-semibold">🔗 {t("starter.links")}</h3><Suspense fallback={null}><LinkList links={links} onRemove={(u) => void setKV(linksKey, links.filter((l) => l.url !== u))} /></Suspense></div>}
+      <div className="flex flex-wrap items-center gap-2"><Button variant="subtle" onClick={() => setScan(true)}><AppIcon n="file" /> {t("scan.open")}</Button><SchemeLine courseId={courseId} /></div>
+      {links.length > 0 && <div className="rounded-2xl border border-slate-200 bg-white p-4"><h3 className="mb-2 text-sm font-semibold"><AppIcon n="link" /> {t("starter.links")}</h3><Suspense fallback={null}><LinkList links={links} onRemove={(u) => void setKV(linksKey, links.filter((l) => l.url !== u))} /></Suspense></div>}
       {scan && <Suspense fallback={null}><SyllabusScan courseId={courseId} onClose={() => setScan(false)} /></Suspense>}
       <div className="rounded-2xl border border-slate-200 bg-white p-4">
         <div className="flex flex-wrap items-center gap-4">
@@ -70,10 +71,10 @@ export function Syllabus({ courseId }: { courseId: string }) {
       </div>
 
       <div className="flex flex-wrap items-center gap-3 text-xs">
-        <label className="flex items-center gap-1.5"><input type="checkbox" checked={examOnly} onChange={(e) => setExamOnly(e.target.checked)} />🎯 {t("syllabus.examOnly")}</label>
+        <label className="flex items-center gap-1.5"><input type="checkbox" checked={examOnly} onChange={(e) => setExamOnly(e.target.checked)} /><AppIcon n="target" /> {t("syllabus.examOnly")}</label>
         <label className="flex items-center gap-1.5"><input type="checkbox" checked={showHidden} onChange={(e) => setShowHidden(e.target.checked)} />{t("syllabus.showHidden")}</label>
         <span className="text-slate-500">{t("syllabus.legend")}</span>
-        {STATUSES.map((st) => <span key={st} className={`rounded-full px-2 py-0.5 ${TONE[st]}`}>{ICON[st]} {t(`syllabus.status.${st}`)}</span>)}
+        {STATUSES.map((st) => <span key={st} className={`rounded-full px-2 py-0.5 ${TONE[st]}`}><AppIcon n={ICON[st]} /> {t(`syllabus.status.${st}`)}</span>)}
       </div>
 
       {!topics.length && <p className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">{t("syllabus.empty")}</p>}
@@ -87,15 +88,15 @@ export function Syllabus({ courseId }: { courseId: string }) {
               return (
                 <li key={tp.key} className={`flex flex-wrap items-center gap-2 py-1.5 text-sm ${st.hidden ? "opacity-50" : ""}`}>
                   <select value={status} onChange={(e) => setItem(tp.key, { status: e.target.value as TopicStatus })} aria-label={t("syllabus.statusOf", { title: tp.title })} className={`min-h-8 rounded-full border-0 px-2 py-0.5 text-xs ${TONE[status]}`}>
-                    {STATUSES.map((x) => <option key={x} value={x}>{ICON[x]} {t(`syllabus.status.${x}`)}</option>)}
+                    {STATUSES.map((x) => <option key={x} value={x}>{t(`syllabus.status.${x}`)}</option>)}
                   </select>
                   <span className="min-w-0 flex-1 truncate">{tp.title}</span>
-                  <button type="button" onClick={() => setItem(tp.key, { exam: !st.exam })} aria-pressed={!!st.exam} title={t("syllabus.forExam")} className={`min-h-8 rounded-full px-2 text-xs ${st.exam ? "bg-red-100 text-red-800" : "opacity-50 grayscale ring-1 ring-slate-200"}`}>🎯<span className="sr-only">{t("syllabus.forExam")}</span></button>
+                  <button type="button" onClick={() => setItem(tp.key, { exam: !st.exam })} aria-pressed={!!st.exam} title={t("syllabus.forExam")} className={`min-h-8 rounded-full px-2 text-xs ${st.exam ? "bg-red-100 text-red-800" : "opacity-50 grayscale ring-1 ring-slate-200"}`}><AppIcon n="target" /><span className="sr-only">{t("syllabus.forExam")}</span></button>
                   <label className="flex items-center gap-1 text-xs text-slate-500"><span className="sr-only">{t("syllabus.minutes")}</span>
                     <input type="number" min={0} max={600} step={10} defaultValue={st.minutes ?? ""} placeholder={t("syllabus.min")} onBlur={(e) => setItem(tp.key, { minutes: e.target.value === "" ? undefined : Math.max(0, Number(e.target.value)) })} aria-label={t("syllabus.minutesFor", { title: tp.title })} className="w-16 rounded-md border border-slate-300 bg-white px-1 py-0.5 text-center" />
                   </label>
                   {tp.custom
-                    ? <button type="button" onClick={() => save({ ...s, custom: s.custom.filter((c) => `c:${c.id}` !== tp.key) })} className="text-xs text-red-700" aria-label={t("syllabus.remove", { title: tp.title })}>✕</button>
+                    ? <button type="button" onClick={() => save({ ...s, custom: s.custom.filter((c) => `c:${c.id}` !== tp.key) })} className="text-xs text-red-700" aria-label={t("syllabus.remove", { title: tp.title })}><AppIcon n="x" /></button>
                     : <button type="button" onClick={() => setItem(tp.key, { hidden: !st.hidden })} className="text-xs text-slate-500 hover:underline">{st.hidden ? t("syllabus.unhide") : t("syllabus.hide")}</button>}
                 </li>
               );
@@ -106,7 +107,7 @@ export function Syllabus({ courseId }: { courseId: string }) {
 
       <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (!title.trim()) return; void save({ ...s, custom: [...s.custom, { id: crypto.randomUUID(), title: title.trim().slice(0, 120) }] }); setTitle(""); }}>
         <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t("syllabus.addPlaceholder")} aria-label={t("syllabus.add")} />
-        <Button type="submit" className="whitespace-nowrap" disabled={!title.trim()}>＋ {t("syllabus.add")}</Button>
+        <Button type="submit" className="whitespace-nowrap" disabled={!title.trim()}><AppIcon n="plus" /> {t("syllabus.add")}</Button>
       </form>
     </div>
   );

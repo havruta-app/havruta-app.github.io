@@ -9,12 +9,13 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { db, getKV, setKV } from "../db/db";
 import { courseName, isHidden, useCoursePrefs } from "../courses/prefs";
 import { extractCandidates, knownKey, type Candidate, type SourceMsg } from "../calendar/extract";
-import { KIND_ICON, PERSONAL_KINDS, saveDraft, type PersonalKind } from "../planner/personal";
+import { PERSONAL_KINDS, saveDraft, type PersonalKind } from "../planner/personal";
 import { isDemo } from "../demo/mode";
 import { htmlText } from "./SafeHtml";
 import { MAIL_CACHE } from "../mail/courseMail";
 import { Button, Input, Select } from "./ui";
 import { toast } from "./fx";
+import { AppIcon } from "./ui/AppIcons";
 
 const DISMISSED = "cal.dismissedSuggestions";
 const DAY = 86400;
@@ -91,18 +92,18 @@ export default function MessageSuggestions({ onClose }: { onClose: () => void })
   return (
     <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm" aria-label={t("suggest.title")}>
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="me-auto text-lg font-semibold">📥 {t("suggest.title")}</h2>
-        <Button variant="subtle" onClick={() => void scanAi()} disabled={ai === "busy" || !msgs.length}>{ai === "busy" ? t("common.loading") : `✨ ${t("suggest.ai")}`}</Button>
-        <button type="button" onClick={onClose} aria-label={t("common.close")} className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100">✕</button>
+        <h2 className="me-auto text-lg font-semibold"><AppIcon n="download" /> {t("suggest.title")}</h2>
+        <Button variant="subtle" onClick={() => void scanAi()} disabled={ai === "busy" || !msgs.length}>{ai === "busy" ? t("common.loading") : <><AppIcon n="sparkles" /> {t("suggest.ai")}</>}</Button>
+        <button type="button" onClick={onClose} aria-label={t("common.close")} className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"><AppIcon n="x" /></button>
       </div>
       <p className="text-xs text-slate-500">{t("suggest.hint")}</p>
-      {!rows.length ? <p className="py-6 text-center text-sm text-slate-500">🌿 {t("suggest.none")}</p> : (
+      {!rows.length ? <p className="py-6 text-center text-sm text-slate-500"><AppIcon n="leaf" /> {t("suggest.none")}</p> : (
         <ul className="space-y-2">
           {rows.map((c) => (
             <li key={c.key} className="space-y-2 rounded-xl bg-slate-50 p-3 ring-1 ring-slate-200">
               <div className="flex flex-wrap items-center gap-2">
                 <Select value={c.kind} aria-label={t("pitem.kind")} onChange={(e) => edit(c.key, { kind: e.target.value as PersonalKind })} className="!w-auto !py-1 text-sm">
-                  {PERSONAL_KINDS.map((k) => <option key={k} value={k}>{KIND_ICON[k]} {t(`pitem.k.${k}`)}</option>)}
+                  {PERSONAL_KINDS.map((k) => <option key={k} value={k}>{t(`pitem.k.${k}`)}</option>)}
                 </Select>
                 <Input value={c.title} aria-label={t("pitem.title")} onChange={(e) => edit(c.key, { title: e.target.value.slice(0, 120) })} className="!w-auto min-w-0 flex-1 !py-1" />
               </div>
@@ -121,7 +122,7 @@ export default function MessageSuggestions({ onClose }: { onClose: () => void })
                 {c.source.snippet && <>: “{c.source.snippet}”</>}
               </blockquote>
               <div className="flex flex-wrap gap-2">
-                <Button className="!py-1" onClick={() => void approve(c)}>✓ {t("suggest.approve")}</Button>
+                <Button className="!py-1" onClick={() => void approve(c)}><AppIcon n="check" /> {t("suggest.approve")}</Button>
                 <Button variant="ghost" className="!py-1" onClick={() => { void dismiss([c.key]); setAiItems((x) => x.filter((y) => y.key !== c.key)); }}>{t("suggest.dismiss")}</Button>
               </div>
             </li>
@@ -129,7 +130,7 @@ export default function MessageSuggestions({ onClose }: { onClose: () => void })
         </ul>
       )}
       {rows.length > 1 && <button type="button" onClick={() => { void dismiss(rows.map((r) => r.key)); setAiItems([]); }} className="text-xs text-slate-500 hover:text-slate-800">{t("suggest.dismissAll")}</button>}
-      <p className="text-[11px] text-slate-400">🔒 {t("suggest.privacy")}</p>
+      <p className="text-[11px] text-slate-400"><AppIcon n="lock" /> {t("suggest.privacy")}</p>
     </section>
   );
 }

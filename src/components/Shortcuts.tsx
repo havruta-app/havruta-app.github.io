@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { GO_KEYS, goTarget, isHelpKey, isTyping, keyLetter } from "../lib/keys";
 import { useFocusTrap } from "./useFocusTrap";
+import { AppIcon } from "./ui/AppIcons";
 
 /** Keyboard shortcuts: "g" then a letter to move between pages, "?" for the list. Off while typing. */
 export function Shortcuts() {
@@ -41,7 +42,7 @@ export function Shortcuts() {
       <div ref={box} role="dialog" aria-modal="true" aria-label={t("keys.title")} className="w-full max-w-sm animate-pop rounded-2xl bg-white p-5 shadow-2xl ring-1 ring-slate-200 [animation-duration:.2s]">
         <div className="mb-3 flex items-center justify-between">
           <h2 className="font-semibold">{t("keys.title")}</h2>
-          <button className="min-h-9 rounded-lg px-2 text-slate-500 hover:bg-slate-100" onClick={() => setHelp(false)} aria-label={t("keys.close")}>✕</button>
+          <button className="min-h-9 rounded-lg px-2 text-slate-500 hover:bg-slate-100" onClick={() => setHelp(false)} aria-label={t("keys.close")}><AppIcon n="x" /></button>
         </div>
         <table className="w-full text-sm">
           <tbody>

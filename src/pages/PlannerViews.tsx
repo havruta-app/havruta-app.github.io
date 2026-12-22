@@ -11,6 +11,7 @@ import { MS, atLocal, shiftDays, crunches, examClashes, schedule, type Planned }
 import { Alert, Button, Card, Field, Input, Select } from "../components/ui";
 import { MODULE_ICON } from "../components/look";
 import { toast } from "../components/fx";
+import { AppIcon } from "../components/ui/AppIcons";
 
 const { H } = MS;
 const dayKey = (t: number) => { const d = new Date(t); return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`; };
@@ -44,8 +45,8 @@ function Crunch({ due }: { due: DueItem[] }) {
   const fmt = (t0: number) => new Date(t0).toLocaleDateString(i18n.language, { weekday: "short", day: "numeric", month: "numeric" });
   return (
     <Alert tone="warn">
-      {c.map((x) => <p key={x.start}>🔥 {t("planner.crunch", { count: x.ids.length, from: fmt(x.start), to: fmt(x.end) })}</p>)}
-      {clash.map(([a, b]) => <p key={a + b}>⚠️ {t("planner.clash", { a: due.find((d) => d.id === a)?.name, b: due.find((d) => d.id === b)?.name })}</p>)}
+      {c.map((x) => <p key={x.start}><AppIcon n="flame" /> {t("planner.crunch", { count: x.ids.length, from: fmt(x.start), to: fmt(x.end) })}</p>)}
+      {clash.map(([a, b]) => <p key={a + b}><AppIcon n="alert" /> {t("planner.clash", { a: due.find((d) => d.id === a)?.name, b: due.find((d) => d.id === b)?.name })}</p>)}
     </Alert>
   );
 }
@@ -80,21 +81,21 @@ export function MonthView({ anchor, onPickDay, onOpenWeek, onMoodleDrop }: { anc
             const other = d.getMonth() !== anchor.getMonth();
             const cc = classes.filter((c) => c.day === d.getDay());
             return (
-              <DropZone key={k} day={d} onMoodle={onMoodleDrop} className={`group/cell relative min-h-24 rounded-lg border p-1 text-start text-[11px] ${crunchDays.has(k) ? "border-red-200 bg-red-50" : "border-slate-100 bg-white"} ${other ? "opacity-50" : ""}`}>
+              <DropZone key={k} day={d} onMoodle={onMoodleDrop} className={`group/cell relative min-h-24 rounded-lg border p-1 text-start text-[11px] ${crunchDays.has(k) ? "border-red-200 bg-red-50" : "border-slate-100 bg-white"} ${other ? "opacity-75" : ""}`}>
                 <div className="flex items-center gap-1">
                   <button type="button" onClick={() => onOpenWeek(d)} title={t("planner.openWeek")}
                     className={`text-xs font-semibold hover:underline ${k === today ? "inline-flex h-5 w-5 items-center justify-center rounded-full bg-brand-700 text-white" : "text-slate-700"}`}>{d.getDate()}</button>
                   <button type="button" onClick={() => onPickDay(d)} aria-label={`${t("pitem.add")}: ${d.toLocaleDateString(i18n.language, { dateStyle: "full" })} (${t("planner.cellSummary", { due: dd.length, blocks: bb.length })})`}
-                    className="ms-auto flex h-5 w-5 items-center justify-center rounded text-slate-400 opacity-0 transition hover:bg-slate-100 hover:text-brand-700 focus:opacity-100 group-hover/cell:opacity-100">＋</button>
+                    className="ms-auto flex h-5 w-5 items-center justify-center rounded text-slate-400 opacity-0 transition hover:bg-slate-100 hover:text-brand-700 focus:opacity-100 group-hover/cell:opacity-100"><AppIcon n="plus" /></button>
                 </div>
                 <div className="mt-0.5 space-y-0.5" onClick={(e) => { if (e.target === e.currentTarget) onPickDay(d); }}>
                   {dd.slice(0, 3).map((x) => (
                     <div key={x.id} {...dragProps(x)} className={`cursor-grab truncate rounded px-0.5 ${x.personal?.done ? "text-emerald-700 line-through" : x.personal ? "text-slate-700" : "text-amber-900"}`}>
-                      <span aria-hidden>{x.personal?.done ? "✓" : MODULE_ICON[x.kind] ?? "📝"}</span> {x.name}
+                      <span aria-hidden>{x.personal?.done ? <AppIcon n="check" /> : <AppIcon n={MODULE_ICON[x.kind] ?? "clipboard"} />}</span> {x.name}
                     </div>
                   ))}
                   {dd.length > 3 && <button type="button" onClick={() => onOpenWeek(d)} className="text-slate-500 hover:underline">+{dd.length - 3}</button>}
-                  {bb.length > 0 && <div className="truncate text-violet-800">📖 {t("planner.blocks", { count: bb.length })}</div>}
+                  {bb.length > 0 && <div className="truncate text-violet-800"><AppIcon n="book" /> {t("planner.blocks", { count: bb.length })}</div>}
                   {cc.slice(0, 2).map((c) => (
                     <div key={c.id} title={`${c.start}–${c.end} ${classLabel(c)}${c.location ? ` · ${c.location}` : ""}`} className="truncate rounded bg-sky-50 px-0.5 text-sky-900">
                       <bdi dir="ltr" className="tabular-nums">{c.start}</bdi> {classLabel(c)}
@@ -129,9 +130,9 @@ export function AgendaView({ courses }: { courses: Course[] }) {
       {days.map((d) => {
         const k = dayKey(d);
         const rows = [
-          ...cls.filter((x) => dayKey(x.start) === k).map((x) => ({ at: x.start, key: `c${x.c.id}${x.start}`, el: <span>🎓 <bdi dir="ltr">{time(x.start)}–{time(x.end)}</bdi> · {x.c.title}</span> })),
-          ...due.filter((x) => dayKey(x.due * 1000) === k).map((x) => ({ at: x.due * 1000, key: `d${x.id}`, el: <a href={x.url} className="font-medium text-amber-900 hover:underline">{MODULE_ICON[x.kind] ?? "📝"} {time(x.due * 1000)} · {x.name}{x.courseName && <span className="text-slate-500"> · {x.courseName}</span>}{x.overrideReason && <span className="ms-1 whitespace-nowrap rounded-full bg-violet-100 px-1.5 text-xs font-normal text-violet-800">{t(`extend.tag.${x.overrideReason}`)}</span>}</a> })),
-          ...blocks.filter((b) => dayKey(b.start) === k).map((b) => ({ at: b.start, key: `b${b.id}`, el: <span className="text-violet-800">📖 <bdi dir="ltr">{time(b.start)}–{time(b.end)}</bdi> · {b.title}{b.courseId && <span className="text-slate-500"> · {name(b.courseId)}</span>}</span> })),
+          ...cls.filter((x) => dayKey(x.start) === k).map((x) => ({ at: x.start, key: `c${x.c.id}${x.start}`, el: <span><AppIcon n="cap" /> <bdi dir="ltr">{time(x.start)}–{time(x.end)}</bdi> · {x.c.title}</span> })),
+          ...due.filter((x) => dayKey(x.due * 1000) === k).map((x) => ({ at: x.due * 1000, key: `d${x.id}`, el: <a href={x.url} className="font-medium text-amber-900 hover:underline"><AppIcon n={MODULE_ICON[x.kind] ?? "clipboard"} /> {time(x.due * 1000)} · {x.name}{x.courseName && <span className="text-slate-500"> · {x.courseName}</span>}{x.overrideReason && <span className="ms-1 whitespace-nowrap rounded-full bg-violet-100 px-1.5 text-xs font-normal text-violet-800">{t(`extend.tag.${x.overrideReason}`)}</span>}</a> })),
+          ...blocks.filter((b) => dayKey(b.start) === k).map((b) => ({ at: b.start, key: `b${b.id}`, el: <span className="text-violet-800"><AppIcon n="book" /> <bdi dir="ltr">{time(b.start)}–{time(b.end)}</bdi> · {b.title}{b.courseId && <span className="text-slate-500"> · {name(b.courseId)}</span>}</span> })),
         ].sort((a, b) => a.at - b.at);
         if (!rows.length) return null;
         return (
@@ -195,7 +196,7 @@ export function PlannerPanel({ courses }: { courses: Course[] }) {
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
       <Card className="space-y-3">
-        <h2 className="font-semibold">🧾 {t("planner.external")}</h2>
+        <h2 className="font-semibold"><AppIcon n="file" /> {t("planner.external")}</h2>
         <p className="text-xs text-slate-500">{t("planner.externalHint")}</p>
         <ExternalForm courses={courses} />
         <ul className="space-y-2">
@@ -204,7 +205,7 @@ export function PlannerPanel({ courses }: { courses: Course[] }) {
       </Card>
 
       <Card className="space-y-3">
-        <h2 className="font-semibold">🧠 {t("planner.auto")}</h2>
+        <h2 className="font-semibold"><AppIcon n="bulb" /> {t("planner.auto")}</h2>
         <p className="text-xs text-slate-500">{t("planner.autoHint")}</p>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           <Field label={t("planner.from")}><Input type="time" value={settings.start} onChange={(e) => void saveSettings({ start: e.target.value })} /></Field>
@@ -233,7 +234,7 @@ export function PlannerPanel({ courses }: { courses: Course[] }) {
             <ul className="mt-2 space-y-1.5">
               {due.map((d) => (
                 <li key={d.id} className="flex items-center gap-2">
-                  <span className="min-w-0 flex-1 truncate">{MODULE_ICON[d.kind] ?? "📝"} {d.name}</span>
+                  <span className="min-w-0 flex-1 truncate"><AppIcon n={MODULE_ICON[d.kind] ?? "clipboard"} /> {d.name}</span>
                   <Input type="number" min={0} max={60} step={0.5} className="!w-20" aria-label={t("planner.hoursFor", { name: d.name })} value={hoursFor(d)}
                     onChange={async (e) => setKV("planner.hours", { ...(await getKV<Record<string, number>>("planner.hours", {})), [d.id]: Math.max(0, Number(e.target.value) || 0) })} />
                   <span className="text-xs text-slate-500">{t("planner.h")}</span>
@@ -243,7 +244,7 @@ export function PlannerPanel({ courses }: { courses: Course[] }) {
           </details>
         )}
         <div className="flex flex-wrap gap-2">
-          <Button onClick={() => void suggest()} disabled={!due.length}>✨ {t("planner.suggest")}</Button>
+          <Button onClick={() => void suggest()} disabled={!due.length}><AppIcon n="sparkles" /> {t("planner.suggest")}</Button>
           <Button variant="subtle" onClick={() => void clearFuture()}>{t("planner.clear")}</Button>
         </div>
         {!due.length && <p className="text-xs text-slate-500">{t("planner.nothingDue")}</p>}
@@ -254,10 +255,10 @@ export function PlannerPanel({ courses }: { courses: Course[] }) {
             <ul className="max-h-72 space-y-1 overflow-y-auto text-sm">
               {preview.blocks.map((b, i) => (
                 <li key={`${b.taskId}${b.start}`} className="flex items-center gap-2 rounded-lg bg-white px-2 py-1">
-                  <span className="min-w-0 flex-1 break-words">📖 {time(b.start)} · {b.title}</span>
+                  <span className="min-w-0 flex-1 break-words"><AppIcon n="book" /> {time(b.start)} · {b.title}</span>
                   <button type="button" className="min-h-8 rounded px-1.5 text-xs hover:bg-slate-100" aria-label={t("planner.earlier")} onClick={() => move(i, -1)}>−1</button>
                   <button type="button" className="min-h-8 rounded px-1.5 text-xs hover:bg-slate-100" aria-label={t("planner.later")} onClick={() => move(i, 1)}>+1</button>
-                  <button type="button" className="min-h-8 rounded px-1.5 text-xs text-red-700 hover:bg-red-50" aria-label={t("common.delete")} onClick={() => drop(i)}>✕</button>
+                  <button type="button" className="min-h-8 rounded px-1.5 text-xs text-red-700 hover:bg-red-50" aria-label={t("common.delete")} onClick={() => drop(i)}><AppIcon n="x" /></button>
                 </li>
               ))}
             </ul>
@@ -281,7 +282,7 @@ function ExternalForm({ courses }: { courses: Course[] }) {
   const [hours, setHours] = useState("3");
   const [err, setErr] = useState("");
   return (
-    <form className="grid gap-2 rounded-xl border border-slate-200 p-3 sm:grid-cols-2" onSubmit={async (e) => {
+    <form className="grid grid-cols-1 gap-2 rounded-xl border border-slate-200 p-3 sm:grid-cols-2" onSubmit={async (e) => {
       e.preventDefault();
       const when = new Date(due).getTime();
       if (!title.trim() || !Number.isFinite(when)) return;
@@ -302,7 +303,7 @@ function ExternalForm({ courses }: { courses: Course[] }) {
       <Field label={t("planner.hours")}><Input type="number" min={0} max={60} step={0.5} value={hours} onChange={(e) => setHours(e.target.value)} /></Field>
       <div className="sm:col-span-2"><Field label={t("planner.url")} hint={t("planner.urlHint")}><Input type="url" dir="ltr" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://" /></Field></div>
       {err && <div className="sm:col-span-2"><Alert tone="error">{err}</Alert></div>}
-      <div className="sm:col-span-2"><Button type="submit">＋ {t("planner.add")}</Button></div>
+      <div className="sm:col-span-2"><Button type="submit"><AppIcon n="plus" /> {t("planner.add")}</Button></div>
     </form>
   );
 }
@@ -318,7 +319,7 @@ function ExternalRow({ p, courses }: { p: PlannerItem; courses: Course[] }) {
     <li className={`space-y-2 rounded-xl border p-3 ${p.status === "done" ? "border-emerald-200 bg-emerald-50/60" : late ? "border-red-200 bg-red-50/50" : "border-slate-200 bg-white"}`}>
       <div className="flex flex-wrap items-start gap-2">
         <div className="min-w-0 flex-1">
-          <p className={`font-medium ${p.status === "done" ? "line-through opacity-70" : ""}`}>🧾 {p.title}</p>
+          <p className={`font-medium ${p.status === "done" ? "text-slate-600 line-through" : ""}`}><AppIcon n="file" /> {p.title}</p>
           <p className="text-xs text-slate-500">{new Date(p.due * 1000).toLocaleString(i18n.language, { weekday: "short", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" })}{course ? ` · ${course}` : ""}{p.hours ? ` · ${t("planner.hoursShort", { count: p.hours })}` : ""}</p>
         </div>
         <Select aria-label={t("planner.status")} className="!w-auto !py-1 text-xs" value={p.status} onChange={(e) => void save({ status: e.target.value as PlannerItem["status"] })}>
@@ -334,11 +335,11 @@ function ExternalRow({ p, courses }: { p: PlannerItem; courses: Course[] }) {
       )}
       <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (step.trim()) { void save({ checklist: [...p.checklist, { id: crypto.randomUUID(), text: step.trim(), done: false }] }); setStep(""); } }}>
         <Input className="!py-1 text-sm" value={step} onChange={(e) => setStep(e.target.value)} placeholder={t("planner.stepPh")} aria-label={t("planner.stepPh")} />
-        <Button type="submit" variant="subtle" className="!py-1 text-xs">＋</Button>
+        <Button type="submit" variant="subtle" className="!py-1 text-xs" aria-label={t("planner.add")} title={t("planner.add")}><AppIcon n="plus" /></Button>
       </form>
       <div className="flex flex-wrap items-center gap-3 text-xs">
         {p.checklist.length > 0 && <span className="text-slate-500">{t("planner.steps", { done: doneCount, total: p.checklist.length })}</span>}
-        {safeHref(p.url) && <a href={safeHref(p.url)} target="_blank" rel="noopener noreferrer" className="font-medium text-brand-700 hover:underline">↗ {t("planner.openSubmit")}</a>}
+        {safeHref(p.url) && <a href={safeHref(p.url)} target="_blank" rel="noopener noreferrer" className="font-medium text-brand-700 hover:underline"><AppIcon n="external" /> {t("planner.openSubmit")}</a>}
         <button type="button" className="ms-auto text-red-700 hover:underline" onClick={() => { if (confirm(t("planner.deleteConfirm"))) void save({ deleted: true }); }}>{t("common.delete")}</button>
       </div>
     </li>

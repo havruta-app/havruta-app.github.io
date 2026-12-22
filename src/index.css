@@ -1,41 +1,42 @@
 /* Only the app itself: classes mentioned in tests, docs or tools must not end up in the first-load CSS. */
 @import "tailwindcss" source("./");
 @source "../index.html";
-@import "@fontsource-variable/rubik/wght.css";
+
+/* Rubik, Hebrew and Latin. The other alphabets are in fonts-extra.css. */
+@font-face { font-family: 'Rubik Variable'; font-style: normal; font-display: swap; font-weight: 300 900; src: url(@fontsource-variable/rubik/files/rubik-hebrew-wght-normal.woff2) format('woff2-variations'); unicode-range: U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F; }
+@font-face { font-family: 'Rubik Variable'; font-style: normal; font-display: swap; font-weight: 300 900; src: url(@fontsource-variable/rubik/files/rubik-latin-wght-normal.woff2) format('woff2-variations'); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
 
 @theme {
   --font-sans: "Rubik Variable", "Rubik", "Assistant", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
-  /* Calm palette: soft paper and warm slate, a refined slate-blue accent, and desaturated status colors.
+  /* Light: cool mist canvas, white cards, deep navy as the main action, six pastel course colors (ui/palette.ts).
    * Tailwind's own scales are retuned here, so every screen picks it up without per-component changes. */
-  --color-brand-50: #eef2fb;
-  --color-brand-100: #dde5f6;
-  --color-brand-200: #c4d2ee;
-  --color-brand-600: #3e63ad;
-  --color-brand-700: #3557a0;
-  --color-brand-800: #2b4884;
-  --color-brand-900: #233a6a;
-  --color-sun: #e9bb5f;
+  --color-brand-50: #edf4ff; --color-brand-100: #dbe8fe; --color-brand-200: #bfd5fb; --color-brand-300: #93b7f5; --color-brand-400: #6096f0;
+  --color-brand-500: #3b82f6; --color-brand-600: #2f66d0; --color-brand-700: #22509f; --color-brand-800: #1c3f7c; --color-brand-900: #132442;
+  --color-navy: #132442;
+  --color-sun: #f5b82e;
   --color-sky: #a9cbe9;
 
-  --color-slate-50: #f6f7f9; --color-slate-100: #eef1f4; --color-slate-200: #e3e7ed; --color-slate-300: #c9d0d9;
-  --color-slate-400: #6a7582; --color-slate-500: #5b6774; --color-slate-600: #526071; --color-slate-700: #3c4a5c;
-  --color-slate-800: #273449; --color-slate-900: #1e293b; --color-slate-950: #172030;
+  --color-slate-50: #f3f5f9; --color-slate-100: #ebeff5; --color-slate-200: #e1e6ee; --color-slate-300: #c8d0dc;
+  --color-slate-400: #64748b; --color-slate-500: #586880; --color-slate-600: #475569; --color-slate-700: #334155;
+  --color-slate-800: #1c2a42; --color-slate-900: #0f1d36; --color-slate-950: #0a1428;
 
-  --color-red-50: #fdf0f0; --color-red-100: #fae2e2; --color-red-200: #f5cece; --color-red-300: #ecb0b0; --color-red-400: #dd8585;
-  --color-red-500: #c95c5c; --color-red-600: #b84848; --color-red-700: #a63a3a; --color-red-800: #8f3232; --color-red-900: #6e2727;
-  --color-rose-50: #fdf0f0; --color-rose-100: #fae2e2; --color-rose-200: #f5cece; --color-rose-500: #c95c5c; --color-rose-600: #b84848;
-  --color-rose-700: #a63a3a; --color-rose-800: #8f3232;
-  --color-amber-50: #fdf6e7; --color-amber-100: #fbedcd; --color-amber-200: #f5e1b8; --color-amber-300: #efcd8a; --color-amber-400: #e9bb5f;
-  --color-amber-500: #d9a03a; --color-amber-600: #b8801f; --color-amber-700: #9a6716; --color-amber-800: #8a5a12; --color-amber-900: #6b450e;
-  --color-emerald-50: #ecf7f0; --color-emerald-100: #d9efe1; --color-emerald-200: #cbead7; --color-emerald-300: #a3d6b6; --color-emerald-400: #6fbb8c;
-  --color-emerald-500: #3f9d66; --color-emerald-600: #2c8553; --color-emerald-700: #23784a; --color-emerald-800: #1f6e43; --color-emerald-900: #185535;
-  --color-sky-50: #eff6fc; --color-sky-100: #e1eef9; --color-sky-200: #d0e4f5; --color-sky-300: #a9cbe9; --color-sky-400: #74a9d6;
-  --color-sky-500: #4a8cc4; --color-sky-600: #3577ad; --color-sky-700: #2f6a9e; --color-sky-800: #275a8a; --color-sky-900: #1f476c;
-  --color-violet-50: #f4f2fc; --color-violet-100: #e9e5f9; --color-violet-200: #d6cff2; --color-violet-500: #7d6bd0; --color-violet-600: #6c58c4;
-  --color-violet-700: #5d4aa8; --color-violet-800: #4c3d8a; --color-violet-900: #3b2f6b;
+  --color-red-50: #fff0f3; --color-red-100: #ffe1e7; --color-red-200: #fccdd6; --color-red-300: #f7a8b7; --color-red-400: #ec7189;
+  --color-red-500: #e23b5a; --color-red-600: #cc2b4b; --color-red-700: #b3173a; --color-red-800: #981434; --color-red-900: #70132a;
+  --color-rose-50: #fff0f3; --color-rose-100: #ffe1e7; --color-rose-200: #fccdd6; --color-rose-500: #e23b5a; --color-rose-600: #cc2b4b;
+  --color-rose-700: #b3173a; --color-rose-800: #981434;
+  --color-amber-50: #fef6e6; --color-amber-100: #fcebc8; --color-amber-200: #f8dda4; --color-amber-300: #f4ca70; --color-amber-400: #f5b82e;
+  --color-amber-500: #e69a17; --color-amber-600: #c27a0e; --color-amber-700: #a5530a; --color-amber-800: #8a430d; --color-amber-900: #68330c;
+  --color-emerald-50: #e9f8f0; --color-emerald-100: #d3f1e1; --color-emerald-200: #b7e6cf; --color-emerald-300: #87d4b0; --color-emerald-400: #45bd8c;
+  --color-emerald-500: #17a673; --color-emerald-600: #087f5b; --color-emerald-700: #047054; --color-emerald-800: #065f48; --color-emerald-900: #064b3a;
+  --color-sky-50: #ebf5ff; --color-sky-100: #dcebfe; --color-sky-200: #c3dcfd; --color-sky-300: #98c3fa; --color-sky-400: #60a5fa;
+  --color-sky-500: #3b82f6; --color-sky-600: #2f6bdb; --color-sky-700: #1f55c0; --color-sky-800: #1d4697; --color-sky-900: #1b3970;
+  --color-violet-50: #f3eeff; --color-violet-100: #e8dffe; --color-violet-200: #d7c9fc; --color-violet-500: #8b5cf6; --color-violet-600: #7a49e6;
+  --color-violet-700: #6430c9; --color-violet-800: #5226a5; --color-violet-900: #3f2080;
+
+  --radius-xl: 0.875rem; --radius-2xl: 1.125rem;
 
   /* Soft, ambient shadows instead of heavy drops. */
-  --shadow-sm: 0 1px 2px 0 rgb(15 23 42 / 0.04), 0 1px 1px 0 rgb(15 23 42 / 0.02);
+  --shadow-sm: 0 1px 2px rgb(15 23 42 / 0.04), 0 6px 20px -6px rgb(15 23 42 / 0.06);
   --shadow: 0 1px 3px 0 rgb(15 23 42 / 0.05), 0 1px 2px -1px rgb(15 23 42 / 0.04);
   --shadow-md: 0 4px 12px -2px rgb(15 23 42 / 0.06), 0 2px 4px -2px rgb(15 23 42 / 0.04);
   --shadow-lg: 0 12px 28px -8px rgb(15 23 42 / 0.10), 0 4px 8px -4px rgb(15 23 42 / 0.05);
@@ -67,10 +68,11 @@
 
 /* Decorative backdrops bleed past the edges; clip them so phones never zoom the page out to fit. */
 html, body { overflow-x: clip; }
-html { color-scheme: light; }
+/* --L / --D: a value for light and a value for dark in one inline style (ld() in ui/palette.ts). */
+html { color-scheme: light; --L: initial; --D: ; --now: #e8604f; --now-ink: #c0392f; --now-glow: transparent; }
 html { -webkit-text-size-adjust: 100%; }
 body { font-family: var(--font-sans); line-height: 1.55; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
-::selection { background: #c4d2ee; }
+::selection { background: #bfd5fb; }
 /* One calm focus ring for everything a keyboard can reach. */
 :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible { outline: 2px solid color-mix(in oklab, var(--color-brand-600) 70%, transparent); outline-offset: 2px; border-radius: 0.5rem; }
 /* Quick, gentle state changes. */
@@ -123,25 +125,26 @@ body { font-family: var(--font-sans); line-height: 1.55; -webkit-font-smoothing:
  * colors below, because flipping them would put white text on a pale fill. Unlayered on purpose:
  * it outranks Tailwind's utilities layer. */
 html.dark {
-  color-scheme: dark;
-  /* Calm deep slate, low glare: canvas, card surface, elevated surface. */
-  --surface: #161d27;
-  --color-slate-50: #0f141b; --color-slate-100: #1d2633; --color-slate-200: #263142; --color-slate-300: #344154;
-  --color-slate-400: #7c8b9d; --color-slate-500: #8a99aa; --color-slate-600: #9aa8b8; --color-slate-700: #bcc7d3;
-  --color-slate-800: #d6dee7; --color-slate-900: #e6ecf2; --color-slate-950: #f0f4f8;
-  --color-brand-50: rgb(110 140 220 / 0.14); --color-brand-100: rgb(110 140 220 / 0.22); --color-brand-200: rgb(110 140 220 / 0.32);
-  --color-brand-600: #8fa8e6; --color-brand-700: #a9bff0; --color-brand-800: #c8d6f6; --color-brand-900: #dfe7fa;
-  --color-amber-50: rgb(240 190 90 / 0.12); --color-amber-100: rgb(240 190 90 / 0.18); --color-amber-200: rgb(240 190 90 / 0.28); --color-amber-300: rgb(240 190 90 / 0.4);
-  --color-amber-600: #e6b45a; --color-amber-700: #ebc274; --color-amber-800: #f0cf86; --color-amber-900: #f6e2b5;
-  --color-red-50: rgb(240 120 120 / 0.12); --color-red-100: rgb(240 120 120 / 0.18); --color-red-200: rgb(240 120 120 / 0.28); --color-red-300: rgb(240 120 120 / 0.4);
-  --color-red-600: #e88d8d; --color-red-700: #f2a0a0; --color-red-800: #f6b8b8; --color-red-900: #fad4d4;
-  --color-rose-50: rgb(240 120 120 / 0.12); --color-rose-200: rgb(240 120 120 / 0.28); --color-rose-700: #f2a0a0; --color-rose-800: #f6b8b8; --color-rose-900: #fad4d4;
-  --color-emerald-50: rgb(52 211 153 / 0.12); --color-emerald-100: rgb(52 211 153 / 0.18); --color-emerald-200: rgb(52 211 153 / 0.26); --color-emerald-300: rgb(52 211 153 / 0.38);
-  --color-emerald-600: #5fd29d; --color-emerald-700: #6fd9a7; --color-emerald-800: #7ce0b0; --color-emerald-900: #b5f0d2;
-  --color-violet-50: rgb(160 140 240 / 0.12); --color-violet-100: rgb(160 140 240 / 0.18); --color-violet-200: rgb(160 140 240 / 0.28);
-  --color-violet-700: #bfb2f5; --color-violet-800: #d4cbf8; --color-violet-900: #e7e1fb;
-  --color-sky-50: rgb(96 165 250 / 0.12); --color-sky-100: rgb(96 165 250 / 0.18); --color-sky-200: rgb(96 165 250 / 0.28);
-  --color-sky-700: #8cbdea; --color-sky-800: #9ccaf0; --color-sky-900: #cfe4f7;
+  color-scheme: dark; --L: ; --D: initial;
+  --color-navy: #253451; --now: #3b82f6; --now-ink: #7db4fb; --now-glow: #3b82f6;
+  /* Midnight navy, low glare: canvas, card surface, raised surface. */
+  --surface: #131e33;
+  --color-slate-50: #0b1324; --color-slate-100: #1a2742; --color-slate-200: #253451; --color-slate-300: #394a6a;
+  --color-slate-400: #8493ab; --color-slate-500: #94a3b8; --color-slate-600: #a7b4c8; --color-slate-700: #c5cfde;
+  --color-slate-800: #dbe3ee; --color-slate-900: #f1f5f9; --color-slate-950: #f8fafc;
+  --color-brand-50: rgb(59 130 246 / 0.14); --color-brand-100: rgb(59 130 246 / 0.22); --color-brand-200: rgb(96 165 250 / 0.32); --color-brand-300: rgb(96 165 250 / 0.5);
+  --color-brand-500: #60a5fa; --color-brand-600: #60a5fa; --color-brand-700: #8ab9fb; --color-brand-800: #b7d3fd; --color-brand-900: #dbe9fe;
+  --color-amber-50: rgb(245 158 11 / 0.12); --color-amber-100: rgb(245 158 11 / 0.18); --color-amber-200: rgb(245 158 11 / 0.26); --color-amber-300: rgb(245 158 11 / 0.4);
+  --color-amber-600: #f5b82e; --color-amber-700: #fbc64a; --color-amber-800: #fcd34d; --color-amber-900: #fde9a9;
+  --color-red-50: rgb(244 63 94 / 0.12); --color-red-100: rgb(244 63 94 / 0.18); --color-red-200: rgb(244 63 94 / 0.26); --color-red-300: rgb(244 63 94 / 0.4);
+  --color-red-600: #fb8196; --color-red-700: #fd9bab; --color-red-800: #fda4af; --color-red-900: #fecdd3;
+  --color-rose-50: rgb(244 63 94 / 0.12); --color-rose-200: rgb(244 63 94 / 0.26); --color-rose-700: #fd9bab; --color-rose-800: #fda4af; --color-rose-900: #fecdd3;
+  --color-emerald-50: rgb(16 185 129 / 0.12); --color-emerald-100: rgb(16 185 129 / 0.18); --color-emerald-200: rgb(16 185 129 / 0.26); --color-emerald-300: rgb(16 185 129 / 0.4);
+  --color-emerald-600: #34d399; --color-emerald-700: #5fe0b0; --color-emerald-800: #6ee7b7; --color-emerald-900: #a7f3d0;
+  --color-violet-50: rgb(139 92 246 / 0.14); --color-violet-100: rgb(139 92 246 / 0.2); --color-violet-200: rgb(139 92 246 / 0.3);
+  --color-violet-700: #bba6fb; --color-violet-800: #cdbdfd; --color-violet-900: #e2d8fe;
+  --color-sky-50: rgb(59 130 246 / 0.12); --color-sky-100: rgb(59 130 246 / 0.18); --color-sky-200: rgb(59 130 246 / 0.28);
+  --color-sky-700: #7db4fb; --color-sky-800: #93c5fd; --color-sky-900: #c7dffe;
   --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.25);
   --shadow: 0 1px 3px 0 rgb(0 0 0 / 0.3);
   --shadow-md: 0 4px 12px -2px rgb(0 0 0 / 0.35);
@@ -154,20 +157,26 @@ html.dark [class*="bg-white/"]:not([class*="bg-white/1"]):not([class*="bg-white/
 }
 html.dark .to-white { --tw-gradient-to: var(--surface); }
 html.dark .border-white\/40 { border-color: color-mix(in oklab, var(--color-slate-300) 60%, transparent); }
-/* Solid fills under white text keep their light-theme color. */
-html.dark .bg-brand-700, html.dark .bg-brand-800, html.dark .hover\:bg-brand-800:hover { background-color: #3e5fa6; }
-html.dark .bg-slate-900, html.dark .bg-slate-800, html.dark .bg-slate-700, html.dark .hover\:bg-slate-700:hover { background-color: #2c3747; }
+/* The main action: navy in light, gold in dark. Other solid brand fills (chosen chips, badges) stay blue in dark. */
+.bg-brand-700 { background-color: var(--color-navy); }
+.hover\:bg-brand-800:hover { background-color: #1c3359; }
+html.dark .bg-brand-700, html.dark .bg-brand-800 { background-color: #2a4d8f; }
+html.dark .hover\:bg-brand-800:not(:disabled) { background-color: #f5b82e; color: #0f172a; }
+html.dark .hover\:bg-brand-800:hover:not(:disabled) { background-color: #fbc64a; }
+html .bg-brand-700:disabled { background-color: var(--color-slate-300); }
+/* Solid fills under white text keep a dark enough color. */
+html.dark .bg-slate-900, html.dark .bg-slate-800, html.dark .bg-slate-700, html.dark .hover\:bg-slate-700:hover { background-color: #2b3b5b; }
 html.dark .bg-slate-900\/40 { background-color: rgb(0 0 0 / 0.55); }
-html.dark .bg-red-700, html.dark .hover\:bg-red-700:hover { background-color: #9c3b3b; }
-html.dark .bg-red-600, html.dark .bg-red-500 { background-color: #a94545; }
-html.dark .bg-violet-700 { background-color: #5d4aa8; }
-html.dark .bg-emerald-600, html.dark .bg-emerald-700 { background-color: #2a7a50; }
-html.dark .from-brand-800 { --tw-gradient-from: #23365c; }
-html.dark .via-brand-700 { --tw-gradient-via: #2b4472; }
-html.dark .text-brand-700.bg-white, html.dark .bg-white .text-white { color: inherit; }
+html.dark .bg-red-700, html.dark .hover\:bg-red-700:hover { background-color: #a11d3b; }
+html.dark .bg-red-600, html.dark .bg-red-500 { background-color: #c22f4e; }
+html.dark .bg-violet-700 { background-color: #5b3bb0; }
+html.dark .bg-emerald-600, html.dark .bg-emerald-700 { background-color: #087f5b; }
+html.dark .from-brand-800 { --tw-gradient-from: #16274a; }
+html.dark .via-brand-700 { --tw-gradient-via: #1f3a6b; }
+html.dark .text-brand-700.bg-white { color: inherit; }
 html.dark img, html.dark video { color-scheme: normal; }
 html.dark .katex { color: var(--color-slate-900); }
-html.dark ::selection { background: #3e5fa6; color: #fff; }
+html.dark ::selection { background: #2a4d8f; color: #fff; }
 
 /* Compact density: tighter padding on cards and rows, for people who like more on one screen. */
 html.compact .p-5 { padding: 0.85rem; }
@@ -189,46 +198,49 @@ html.compact body { font-size: 0.95rem; }
   details:not([open]) { display: none !important; }
 }
 
-/* Formula sheet: dense, black on white, no app chrome inside notes. */
-#cheat-sheet .sheet-md p { margin: 0; font-size: inherit; }
-#cheat-sheet .sheet-md .md-code { background: #fff; border: 0.5px solid #999; border-radius: 2px; margin: 0.5mm 0; }
-#cheat-sheet .sheet-md .md-code-bar { display: none; }
-#cheat-sheet .sheet-md pre { padding: 0.5mm 1mm; color: #000; font-size: 0.9em; line-height: 1.2; }
-#cheat-sheet .sheet-md ul, #cheat-sheet .sheet-md ol { padding-inline-start: 3mm; }
-#cheat-sheet .katex-display { margin: 0.5mm 0; padding: 0; }
-
 /* Important (!) white glass fills, e.g. buttons over a course header, follow the dark surface too. */
 html.dark [class*="!bg-white/"] { background-color: color-mix(in oklab, var(--surface) 85%, transparent) !important; }
 
 /* Soft status pills: submitted, info, upcoming, urgent, quiet. Noticeable without shouting. */
-.pill-ok { background: #ecf7f0; color: #1f6e43; border-color: #cbead7; }
-.pill-info { background: #eff6fc; color: #275a8a; border-color: #d0e4f5; }
-.pill-warn { background: #fdf6e7; color: #8a5a12; border-color: #f5e1b8; }
-.pill-urgent { background: #fdf0f0; color: #a63a3a; border-color: #f5cece; }
-.pill-quiet { background: var(--color-slate-100); color: var(--color-slate-600); border-color: var(--color-slate-200); }
-html.dark .pill-ok { background: rgba(52, 211, 153, 0.12); color: #7ce0b0; border-color: rgba(52, 211, 153, 0.22); }
-html.dark .pill-info { background: rgba(96, 165, 250, 0.12); color: #9cc6f2; border-color: rgba(96, 165, 250, 0.22); }
-html.dark .pill-warn { background: rgba(251, 191, 36, 0.12); color: #f2cf86; border-color: rgba(251, 191, 36, 0.22); }
-html.dark .pill-urgent { background: rgba(248, 113, 113, 0.12); color: #f3a3a3; border-color: rgba(248, 113, 113, 0.24); }
+.pill-ok { background: var(--color-emerald-50); color: var(--color-emerald-700); border-color: transparent; }
+.pill-info { background: var(--color-sky-50); color: var(--color-sky-700); border-color: transparent; }
+.pill-warn { background: var(--color-amber-50); color: var(--color-amber-700); border-color: transparent; }
+.pill-urgent { background: var(--color-red-50); color: var(--color-red-700); border-color: transparent; }
+.pill-quiet { background: var(--color-slate-100); color: var(--color-slate-600); border-color: transparent; }
 
+/* Icons: one outline style that follows the text around it (ui/AppIcons.tsx), alone or in a tinted square. */
+.ic { width: 1.2em; height: 1.2em; flex: none; display: inline-block; vertical-align: -0.24em; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.ib { display: inline-flex; align-items: center; justify-content: center; flex: none; border-radius: 30%; background: var(--course-bg); color: var(--course-text); }
+html.dark .ib { background: rgb(255 255 255 / 0.06); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08); color: var(--course-accent); }
+/* A round tick for tasks; on a plain element it is only the empty circle. */
+.tick { appearance: none; width: 1.125rem; height: 1.125rem; flex: none; border: 1.5px solid var(--color-slate-300); border-radius: 50%; }
+input.tick { cursor: pointer; background: var(--surface, #fff); }
+input.tick:checked { border-color: transparent; background: #087f5b url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12.5l4 4L18 8'/%3E%3C/svg%3E") center / 80% no-repeat; }
+/* The current screen in the menu: a navy pill in light, translucent blue in dark. */
+.nav-on { background: var(--color-navy); color: #fff; }
+.nav-on .ib { background: rgb(255 255 255 / 0.14); color: var(--color-sun); }
+html.dark .nav-on { background: rgb(59 130 246 / 0.16); color: #8ab9fb; box-shadow: inset 0 0 0 1px rgb(96 165 250 / 0.25); }
+html.dark .nav-on .ib { color: #60a5fa; }
+html.dark .nav-on > .bg-sun { background: #60a5fa; }
+html:not(.dark) .only-dark, html.dark .only-light { display: none; }
+/* Cards. Dark: slate glass with a thin light edge on top. The surface is solid (not a blur): a page of
+   blurred cards is slow on phones, and dialogs share the style and must hide what is under them. */
+.card { border: 1px solid rgb(15 23 42 / 0.06); }
+html.dark .bg-white.rounded-2xl, html.dark .card { border-color: rgb(255 255 255 / 0.08); background-image: linear-gradient(rgb(255 255 255 / 0.035), transparent 9rem); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06), var(--shadow-sm); }
+/* A soft light at the top of the page. */
+body { --at: 15%; background-image: radial-gradient(60rem 26rem at var(--at) -8rem, #fff, transparent), radial-gradient(40rem 22rem at calc(100% - var(--at)) -10rem, #e4efff, transparent); background-repeat: no-repeat; }
+[dir="rtl"] body { --at: 85%; }
+html.dark body { background-image: radial-gradient(64rem 36rem at var(--at) -10rem, #1a3059, transparent); }
 
 /* Screen change: a short cross-fade (View Transitions). */
 ::view-transition-old(root) { animation: 0.14s ease-out both vt-out; }
 ::view-transition-new(root) { animation: 0.22s ease-out both vt-in; }
 @keyframes vt-out { to { opacity: 0; } }
 @keyframes vt-in { from { opacity: 0; transform: translateY(6px); } }
-/* Flashcard that turns over (both faces share one grid cell, so the card keeps the taller face's height). */
-.flip { perspective: 1200px; }
-.flip-in { display: grid; transform-style: preserve-3d; transition: transform 0.55s cubic-bezier(0.2, 0.7, 0.2, 1); }
-.flip-in > * { grid-area: 1 / 1; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
-.flip-in > :last-child, .flip.on .flip-in { transform: rotateY(180deg); }
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
-  .flip-in { transition: none; }
 }
 
-/* Numbers line up everywhere: grades, times, dates, counters, the focus timer. */
-body { font-variant-numeric: tabular-nums; }
 /* A small spring when a checkbox is ticked (tasks, assignments). Only the one just clicked (it has focus),
    so boxes that are already checked don't all bounce when a list loads. */
 @keyframes check-pop { 0% { transform: scale(.8) } 60% { transform: scale(1.18) } 100% { transform: scale(1) } }

@@ -7,16 +7,17 @@ import { useTranslation } from "react-i18next";
 import { Button, Card, Select } from "../components/ui";
 import { blockedBy, buildGraph, type GNode, type NodeStatus } from "./prereqGraph";
 import type { PlanCourse } from "./model";
+import { AppIcon } from "../components/ui/AppIcons";
 
 const W = 156, H = 46, GX = 56, GY = 14, PAD = 16;
 const v = (name: string) => `var(--color-${name})`;
 /** Colors as theme variables rather than fill-/stroke- classes, to keep the first-load CSS small. */
 const LOOK: Record<NodeStatus | "blocked", { fill: string; line: string; text: string; mark: string }> = {
-  done: { fill: v("emerald-50"), line: v("emerald-500"), text: v("emerald-900"), mark: "✓" },
-  current: { fill: v("sky-50"), line: v("sky-500"), text: v("sky-900"), mark: "●" },
-  open: { fill: v("slate-50"), line: v("slate-400"), text: v("slate-800"), mark: "○" },
-  locked: { fill: v("slate-100"), line: v("slate-300"), text: v("slate-500"), mark: "🔒" },
-  blocked: { fill: v("rose-50"), line: v("rose-500"), text: v("rose-800"), mark: "⛔" },
+  done: { fill: v("emerald-50"), line: v("emerald-500"), text: v("emerald-900"), mark: "check" },
+  current: { fill: v("sky-50"), line: v("sky-500"), text: v("sky-900"), mark: "dot" },
+  open: { fill: v("slate-50"), line: v("slate-400"), text: v("slate-800"), mark: "circle" },
+  locked: { fill: v("slate-100"), line: v("slate-300"), text: v("slate-500"), mark: "lock" },
+  blocked: { fill: v("rose-50"), line: v("rose-500"), text: v("rose-800"), mark: "ban" },
 };
 const short = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 
@@ -66,13 +67,13 @@ export default function DegreeTree({ basket, catalog, has, extra, onExtra }: {
   return (
     <Card>
       <div className="mb-2 flex flex-wrap items-center gap-2">
-        <h2 className="flex-1 font-semibold">🌳 {t("tree.title")}</h2>
-        <Button variant="subtle" aria-label={t("tree.zoomIn")} onClick={() => zoomTo(zoom * 1.3)}>＋</Button>
-        <Button variant="subtle" aria-label={t("tree.zoomOut")} onClick={() => zoomTo(zoom / 1.3)}>－</Button>
+        <h2 className="flex-1 font-semibold"><AppIcon n="nodes" /> {t("tree.title")}</h2>
+        <Button variant="subtle" aria-label={t("tree.zoomIn")} onClick={() => zoomTo(zoom * 1.3)}><AppIcon n="plus" /></Button>
+        <Button variant="subtle" aria-label={t("tree.zoomOut")} onClick={() => zoomTo(zoom / 1.3)}><AppIcon n="minus" /></Button>
         <Button variant="subtle" onClick={fit}>{t("tree.fit")}</Button>
       </div>
       <ul className="mb-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-600">
-        {(["done", "current", "open", "locked"] as const).map((s) => <li key={s}><span aria-hidden>{LOOK[s].mark}</span> {t(`tree.status.${s}`)}</li>)}
+        {(["done", "current", "open", "locked"] as const).map((s) => <li key={s}><AppIcon n={LOOK[s].mark} /> {t(`tree.status.${s}`)}</li>)}
         <li>━ {t("tree.and")}</li><li>┅ {t("tree.or")}</li>
       </ul>
 
@@ -105,7 +106,8 @@ export default function DegreeTree({ basket, catalog, has, extra, onExtra }: {
                 onClick={pick} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSel(sel === n.code ? null : n.code); } }}>
                 <rect width={W} height={H} rx={10} style={{ fill: l.fill, stroke: l.line }} strokeWidth={sel === n.code ? 2.6 : 1.3} />
                 <text x={W / 2} y={20} textAnchor="middle" fontSize={12} fontWeight={600} style={{ fill: l.text }}>{short(n.name, 21)}</text>
-                <text x={W / 2} y={36} textAnchor="middle" fontSize={10} style={{ fill: v("slate-500") }} direction="ltr">{n.name === n.code ? "" : n.code} {l.mark}</text>
+                <text x={W / 2} y={36} textAnchor="middle" fontSize={10} style={{ fill: v("slate-500") }} direction="ltr">{n.name === n.code ? "" : n.code}</text>
+                <g transform={`translate(${rtl ? W - 22 : 6} 26) scale(.75)`} style={{ color: l.line }}><AppIcon n={l.mark} /></g>
               </g>
             );
           })}
@@ -126,7 +128,7 @@ export default function DegreeTree({ basket, catalog, has, extra, onExtra }: {
       )}
       {postponed && (
         <p role="status" className={`mt-2 rounded-xl px-3 py-2 text-sm ${blocked.length ? "bg-rose-50 text-rose-800" : "bg-emerald-50 text-emerald-800"}`}>
-          {blocked.length ? <>⛔ {t("tree.blocks", { name: nameOf(postponed), count: blocked.length })}: {blocked.slice(0, 8).map((c) => c.name).join(", ")}{blocked.length > 8 && "…"}</> : <>✓ {t("tree.blocksNone", { name: nameOf(postponed) })}</>}
+          {blocked.length ? <><AppIcon n="ban" /> {t("tree.blocks", { name: nameOf(postponed), count: blocked.length })}: {blocked.slice(0, 8).map((c) => c.name).join(", ")}{blocked.length > 8 && "…"}</> : <><AppIcon n="check" /> {t("tree.blocksNone", { name: nameOf(postponed) })}</>}
         </p>
       )}
 
@@ -139,7 +141,7 @@ export default function DegreeTree({ basket, catalog, has, extra, onExtra }: {
         </form>
         <ul className="mt-2 space-y-1">
           {extra.map((e) => <li key={`${e.from}>${e.to}`} className="flex items-center gap-2 text-xs text-slate-600">{t("tree.edge", { to: nameOf(e.to), from: nameOf(e.from) })}
-            <button type="button" aria-label={t("tree.removeEdge")} className="px-2 py-1 text-slate-500 hover:text-rose-600" onClick={() => onExtra(extra.filter((x) => x !== e))}>✕</button></li>)}
+            <button type="button" aria-label={t("tree.removeEdge")} className="px-2 py-1 text-slate-500 hover:text-rose-600" onClick={() => onExtra(extra.filter((x) => x !== e))}><AppIcon n="x" /></button></li>)}
         </ul>
       </details>
     </Card>

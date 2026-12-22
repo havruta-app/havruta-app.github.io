@@ -11,10 +11,13 @@ import { go } from "./hooks";
 import { isDemo } from "../demo/mode";
 import { normalize, rank, type Searchable } from "../search/fuzzy";
 import { findRecordings } from "../moodle/recordings";
+import { AppIcon, IconBadge } from "./ui/AppIcons";
+import { toneOf, type Tone } from "./ui/palette";
 
 /** group: the heading the result is listed under when searching. */
 type Group = "actions" | "courses" | "work" | "study" | "messages" | "pages";
-interface Item extends Searchable { icon: string; kind: string; group: Group; run: () => void }
+const TONE: Record<Group, Tone> = { courses: "sky", work: "amber", study: "violet", messages: "teal", pages: "slate", actions: "mint" };
+interface Item extends Searchable { icon: string; tone?: Tone; kind: string; group: Group; run: () => void }
 
 /** The title with the parts that match the query marked (niqqud, geresh and case ignored). */
 function Highlight({ text, q }: { text: string; q: string }) {
@@ -75,55 +78,55 @@ export default function CommandPalette({ onClose }: { onClose: () => void }) {
       const deckCount = new Map<string, number>();
       for (const c of cards) deckCount.set(c.courseId, (deckCount.get(c.courseId) ?? 0) + 1);
       const items: Item[] = [
-        ...courses.map((c) => ({ id: `c:${c.id}`, icon: "📚", kind: t("palette.kind.course"), group: "courses" as const, title: courseName(c), extra: `${c.shortname} ${c.fullname}`, run: course(c.id) })),
-        ...assigns.map((a) => ({ id: `a:${a.id}`, icon: "📝", kind: t("palette.kind.assignment"), group: "work" as const, title: a.name, extra: cname.get(a.courseId) ?? "", run: course(a.courseId, "assignments") })),
-        ...deadlines.filter((d) => d.due * 1000 > Date.now() - 86400e3 * 7).map((d) => ({ id: `d:${d.id}`, icon: "⏰", kind: t("palette.kind.deadline"), group: "work" as const, title: d.name, extra: cname.get(d.courseId) ?? "", run: () => go("calendar") })),
-        ...groups.map((g) => ({ id: `g:${g.id}`, icon: "👥", kind: t("palette.kind.group"), group: "messages" as const, title: g.name, run: () => openHash(`#/groups/${g.id}`) })),
-        ...docs.map((d) => ({ id: `f:${d.id}`, icon: "📄", kind: t("palette.kind.file"), group: "study" as const, title: d.title, extra: cname.get(d.courseId) ?? "", run: course(d.courseId, "study") })),
-        ...notes.map((n) => ({ id: `n:${n.id}`, icon: "📓", kind: t("palette.kind.note"), group: "study" as const, title: n.title, extra: `${cname.get(n.courseId) ?? ""} ${n.unit ?? ""} ${n.tags.join(" ")}`.trim(), run: () => openHash(`#/course/${encodeURIComponent(n.courseId)}?tab=notes&note=${n.id}`) })),
-        ...[...deckCount].map(([cid, n]) => ({ id: `k:${cid}`, icon: "🃏", kind: t("palette.kind.cards", { count: n }), group: "study" as const, title: `${t("palette.cards")} · ${cname.get(cid) ?? ""}`, run: course(cid, "study") })),
+        ...courses.map((c) => ({ id: `c:${c.id}`, icon: "book", tone: toneOf(c.courseHash || c.fullname), kind: t("palette.kind.course"), group: "courses" as const, title: courseName(c), extra: `${c.shortname} ${c.fullname}`, run: course(c.id) })),
+        ...assigns.map((a) => ({ id: `a:${a.id}`, icon: "clipboard", kind: t("palette.kind.assignment"), group: "work" as const, title: a.name, extra: cname.get(a.courseId) ?? "", run: course(a.courseId, "assignments") })),
+        ...deadlines.filter((d) => d.due * 1000 > Date.now() - 86400e3 * 7).map((d) => ({ id: `d:${d.id}`, icon: "alarm", kind: t("palette.kind.deadline"), group: "work" as const, title: d.name, extra: cname.get(d.courseId) ?? "", run: () => go("calendar") })),
+        ...groups.map((g) => ({ id: `g:${g.id}`, icon: "users", kind: t("palette.kind.group"), group: "messages" as const, title: g.name, run: () => openHash(`#/groups/${g.id}`) })),
+        ...docs.map((d) => ({ id: `f:${d.id}`, icon: "file", kind: t("palette.kind.file"), group: "study" as const, title: d.title, extra: cname.get(d.courseId) ?? "", run: course(d.courseId, "study") })),
+        ...notes.map((n) => ({ id: `n:${n.id}`, icon: "notebook", kind: t("palette.kind.note"), group: "study" as const, title: n.title, extra: `${cname.get(n.courseId) ?? ""} ${n.unit ?? ""} ${n.tags.join(" ")}`.trim(), run: () => openHash(`#/course/${encodeURIComponent(n.courseId)}?tab=notes&note=${n.id}`) })),
+        ...[...deckCount].map(([cid, n]) => ({ id: `k:${cid}`, icon: "layers", kind: t("palette.kind.cards", { count: n }), group: "study" as const, title: `${t("palette.cards")} · ${cname.get(cid) ?? ""}`, run: course(cid, "study") })),
         ...(["", "calendar", "grades", "groups", "settings"] as const).map((p) => ({
-          id: `p:${p}`, icon: { "": "🏠", calendar: "📅", grades: "📊", groups: "👥", settings: "⚙️" }[p], kind: t("palette.kind.page"), group: "pages" as const,
+          id: `p:${p}`, icon: { "": "sun", calendar: "calendar", grades: "chart", groups: "users", settings: "sliders" }[p], kind: t("palette.kind.page"), group: "pages" as const,
           title: t(`nav.${p || "dashboard"}`), run: () => go(p),
         })),
         ...(["profile", "reminders", "cloud", "ai", "checks", "advanced", "data"] as const).map((s) => ({
-          id: `s:${s}`, icon: "⚙️", kind: t("palette.kind.setting"), group: "pages" as const, title: `${t("nav.settings")} · ${t(`settings.sections.${s}`)}`, run: () => toSetting(s),
+          id: `s:${s}`, icon: "sliders", kind: t("palette.kind.setting"), group: "pages" as const, title: `${t("nav.settings")} · ${t(`settings.sections.${s}`)}`, run: () => toSetting(s),
         })),
-        ...tasks.map((p) => ({ id: `t:${p.id}`, icon: p.kind === "exam" ? "🖊️" : "✅", kind: t(p.kind === "exam" ? "palette.kind.exam" : "palette.kind.task"), group: "work" as const, title: p.title, extra: `${p.courseId ? cname.get(p.courseId) ?? "" : ""} ${(p.tags ?? []).join(" ")}`.trim(), run: () => openHash(`#/calendar?item=${encodeURIComponent(p.id)}`) })),
-        ...discussions.map((d) => ({ id: `m:${d.id}`, icon: "📣", kind: t("palette.kind.message"), group: "messages" as const, title: d.subject, extra: cname.get(d.courseId) ?? "", run: () => openHash(`#/course/${encodeURIComponent(d.courseId)}?tab=forums&d=${encodeURIComponent(d.id)}`) })),
-        ...courses.flatMap((c) => findRecordings(bySection.get(c.id) ?? []).map((r) => ({ id: `r:${c.id}:${r.id}`, icon: "🎥", kind: t("palette.kind.recording"), group: "study" as const, title: r.name, extra: `${courseName(c)} ${r.section}`, run: () => openHash(`#/course/${encodeURIComponent(c.id)}?tab=recordings`) }))),
-        ...courses.filter((c) => !c.id.startsWith("local:")).map((c) => ({ id: `e:${c.id}`, icon: "🗂️", kind: t("palette.kind.exams"), group: "study" as const, title: `${t("course.exams")} · ${courseName(c)}`, extra: `past exams מבחני עבר שחזורים ${c.shortname}`, run: course(c.id, "exams") })),
-        ...courses.map((c) => ({ id: `h:${c.id}`, icon: "🖨️", kind: t("palette.kind.sheet"), group: "study" as const, title: `${t("palette.act.sheet")} · ${courseName(c)}`, extra: `cheat sheet formula דף נוסחאות ${c.shortname}`, run: () => openHash(`#/course/${encodeURIComponent(c.id)}?tab=notes&sheet=1`) })),
-        { id: "x:newtask", icon: "➕", kind: t("palette.kind.action"), group: "actions", title: t("palette.act.newTask"), extra: "new task add event משימה חדשה הוספה אירוע", run: () => openHash("#/calendar?quickAdd=1") },
-        { id: "x:focus25", icon: "🍅", kind: t("palette.kind.action"), group: "actions", title: t("palette.act.focus25"), extra: "focus 25 pomodoro פוקוס פומודורו", run: () => openHash("#/focus?preset=25") },
-        ...(isDemo() ? [] : [{ id: "x:sync", icon: "🔄", kind: t("palette.kind.action"), group: "actions" as const, title: t("palette.act.sync"), extra: "sync moodle refresh סנכרון מודל רענון", run: () => openHash("#/?sync=1") }]),
-        { id: "x:schedule", icon: "🗓️", kind: t("palette.kind.action"), group: "actions", title: t("palette.act.importSchedule"), extra: "timetable schedule import מערכת שעות ייבוא", run: () => go("schedule") },
-        { id: "x:focus", icon: "⏱️", kind: t("palette.kind.action"), group: "actions" as const, title: t("focus.title"), extra: "pomodoro timer פומודורו טיימר", run: () => go("focus") },
-        { id: "x:recordings", icon: "🎥", kind: t("palette.kind.action"), group: "actions" as const, title: t("rechub.title"), extra: "panopto video הקלטות וידאו פנופטו", run: () => go("recordings") },
-        { id: "x:courses", icon: "📚", kind: t("palette.kind.action"), group: "actions" as const, title: t("nav.courses"), extra: "courses קורסים", run: () => go("courses") },
-        { id: "x:cards", icon: "🃏", kind: t("palette.kind.action"), group: "actions" as const, title: t("nav.cards"), extra: "flashcards anki כרטיסיות", run: () => go("cards") },
-        { id: "x:notes", icon: "📓", kind: t("palette.kind.action"), group: "actions" as const, title: t("nav.notes"), extra: "notebook notes מחברת פתקים", run: () => go("notes") },
-        { id: "x:planner", icon: "🗓️", kind: t("palette.kind.action"), group: "actions" as const, title: t("planner.view.planner"), extra: "plan schedule תכנון לוז", run: () => openHash("#/calendar?view=planner") },
-        { id: "x:connect", icon: "🏛️", kind: t("palette.kind.action"), group: "actions" as const, title: t("palette.act.connect"), run: () => go("connect") },
-        { id: "x:theme", icon: "🌓", kind: t("palette.kind.action"), group: "actions" as const, title: t(resolvedDark() ? "palette.act.light" : "palette.act.dark"), extra: "theme dark light ערכת", run: () => setTheme(resolvedDark() ? "light" : "dark") },
-        ...LANGUAGES.filter((l) => l.code !== i18n.language).map((l) => ({ id: `x:lang:${l.code}`, icon: "🌐", kind: t("palette.kind.action"), group: "actions" as const, title: `${t("settings.language")}: ${l.label}`, extra: "language שפה", run: () => void setLanguage(l.code) })),
-        ...(isDemo() ? [] : [{ id: "x:lock", icon: "🚪", kind: t("palette.kind.action"), group: "actions" as const, title: t("nav.lock"), extra: "lock logout sign out vault כספת נעילה יציאה", run: () => vault.lock() }]),
+        ...tasks.map((p) => ({ id: `t:${p.id}`, icon: p.kind === "exam" ? "pencil" : "checkCircle", kind: t(p.kind === "exam" ? "palette.kind.exam" : "palette.kind.task"), group: "work" as const, title: p.title, extra: `${p.courseId ? cname.get(p.courseId) ?? "" : ""} ${(p.tags ?? []).join(" ")}`.trim(), run: () => openHash(`#/calendar?item=${encodeURIComponent(p.id)}`) })),
+        ...discussions.map((d) => ({ id: `m:${d.id}`, icon: "megaphone", kind: t("palette.kind.message"), group: "messages" as const, title: d.subject, extra: cname.get(d.courseId) ?? "", run: () => openHash(`#/course/${encodeURIComponent(d.courseId)}?tab=forums&d=${encodeURIComponent(d.id)}`) })),
+        ...courses.flatMap((c) => findRecordings(bySection.get(c.id) ?? []).map((r) => ({ id: `r:${c.id}:${r.id}`, icon: "video", kind: t("palette.kind.recording"), group: "study" as const, title: r.name, extra: `${courseName(c)} ${r.section}`, run: () => openHash(`#/course/${encodeURIComponent(c.id)}?tab=recordings`) }))),
+        ...courses.filter((c) => !c.id.startsWith("local:")).map((c) => ({ id: `e:${c.id}`, icon: "layers", kind: t("palette.kind.exams"), group: "study" as const, title: `${t("course.exams")} · ${courseName(c)}`, extra: `past exams מבחני עבר שחזורים ${c.shortname}`, run: course(c.id, "exams") })),
+        ...courses.map((c) => ({ id: `h:${c.id}`, icon: "printer", kind: t("palette.kind.sheet"), group: "study" as const, title: `${t("palette.act.sheet")} · ${courseName(c)}`, extra: `cheat sheet formula דף נוסחאות ${c.shortname}`, run: () => openHash(`#/course/${encodeURIComponent(c.id)}?tab=notes&sheet=1`) })),
+        { id: "x:newtask", icon: "plus", kind: t("palette.kind.action"), group: "actions", title: t("palette.act.newTask"), extra: "new task add event משימה חדשה הוספה אירוע", run: () => openHash("#/calendar?quickAdd=1") },
+        { id: "x:focus25", icon: "timer", kind: t("palette.kind.action"), group: "actions", title: t("palette.act.focus25"), extra: "focus 25 pomodoro פוקוס פומודורו", run: () => openHash("#/focus?preset=25") },
+        ...(isDemo() ? [] : [{ id: "x:sync", icon: "refresh", kind: t("palette.kind.action"), group: "actions" as const, title: t("palette.act.sync"), extra: "sync moodle refresh סנכרון מודל רענון", run: () => openHash("#/?sync=1") }]),
+        { id: "x:schedule", icon: "grid", kind: t("palette.kind.action"), group: "actions", title: t("palette.act.importSchedule"), extra: "timetable schedule import מערכת שעות ייבוא", run: () => go("schedule") },
+        { id: "x:focus", icon: "timer", kind: t("palette.kind.action"), group: "actions" as const, title: t("focus.title"), extra: "pomodoro timer פומודורו טיימר", run: () => go("focus") },
+        { id: "x:recordings", icon: "video", kind: t("palette.kind.action"), group: "actions" as const, title: t("rechub.title"), extra: "panopto video הקלטות וידאו פנופטו", run: () => go("recordings") },
+        { id: "x:courses", icon: "book", kind: t("palette.kind.action"), group: "actions" as const, title: t("nav.courses"), extra: "courses קורסים", run: () => go("courses") },
+        { id: "x:cards", icon: "layers", kind: t("palette.kind.action"), group: "actions" as const, title: t("nav.cards"), extra: "flashcards anki כרטיסיות", run: () => go("cards") },
+        { id: "x:notes", icon: "notebook", kind: t("palette.kind.action"), group: "actions" as const, title: t("nav.notes"), extra: "notebook notes מחברת פתקים", run: () => go("notes") },
+        { id: "x:planner", icon: "calendar", kind: t("palette.kind.action"), group: "actions" as const, title: t("planner.view.planner"), extra: "plan schedule תכנון לוז", run: () => openHash("#/calendar?view=planner") },
+        { id: "x:connect", icon: "building", kind: t("palette.kind.action"), group: "actions" as const, title: t("palette.act.connect"), run: () => go("connect") },
+        { id: "x:theme", icon: "moon", kind: t("palette.kind.action"), group: "actions" as const, title: t(resolvedDark() ? "palette.act.light" : "palette.act.dark"), extra: "theme dark light ערכת", run: () => setTheme(resolvedDark() ? "light" : "dark") },
+        ...LANGUAGES.filter((l) => l.code !== i18n.language).map((l) => ({ id: `x:lang:${l.code}`, icon: "globe", kind: t("palette.kind.action"), group: "actions" as const, title: `${t("settings.language")}: ${l.label}`, extra: "language שפה", run: () => void setLanguage(l.code) })),
+        ...(isDemo() ? [] : [{ id: "x:lock", icon: "logout", kind: t("palette.kind.action"), group: "actions" as const, title: t("nav.lock"), extra: "lock logout sign out vault כספת נעילה יציאה", run: () => vault.lock() }]),
       ];
       const off = await modulesOff();
       const act = (id: string, icon: string, title: string, extra: string, hash: string): Item => ({ id: `x:${id}`, icon, kind: t("palette.kind.action"), group: "actions", title, extra, run: () => openHash(hash) });
       const at = (id: string) => `#/course/${encodeURIComponent(id)}`;
       items.push(
-        act("generator", "🧩", t("palette.act.generator"), "schedule generator timetable builder מערכת שעות בניית מערכת יוצר מערכות", "#/schedule"),
-        act("tree", "🌳", t("palette.act.tree"), "degree tree prerequisites עץ תואר קדמים קדם מפת קורסים", "#/schedule?tree=1"),
-        act("free", "🤝", t("free.title"), "free windows time together חלונות חופשיים זמן פנוי משותף", "#/free"),
-        act("miluim", "🎖️", t("miluim.title"), "miluim reserve duty dossier 3010 מילואים תיק מילואים", "#/miluim"),
-        ...(off.includes("hours") ? [] : [act("hours", "🤝", t("hours.title"), "volunteering scholarship perach hours פרח פר״ח אימפקט מלגה שעות התנדבות מעורבות", "#/hours")]),
-        ...courses.map((c) => act(`pack:${c.id}`, "📦", `${t("starter.title")} · ${courseName(c)}`, "starter pack share syllabus חבילת פתיחה סמסטר שיתוף", `${at(c.id)}?tab=${c.id.startsWith("local:") ? "notes" : "materials"}&pack=1`)),
-        ...(off.includes("reviews") ? [] : courses.filter((c) => c.courseKey).map((c) => act(`rev:${c.id}`, "⭐", `${t("reviews.tab")} · ${courseName(c)}`, "course reviews rating tips חוות דעת דירוג טיפים", `${at(c.id)}?tab=reviews`))),
+        act("generator", "puzzle", t("palette.act.generator"), "schedule generator timetable builder מערכת שעות בניית מערכת יוצר מערכות", "#/schedule"),
+        act("tree", "nodes", t("palette.act.tree"), "degree tree prerequisites עץ תואר קדמים קדם מפת קורסים", "#/schedule?tree=1"),
+        act("free", "clock", t("free.title"), "free windows time together חלונות חופשיים זמן פנוי משותף", "#/free"),
+        act("miluim", "medal", t("miluim.title"), "miluim reserve duty dossier 3010 מילואים תיק מילואים", "#/miluim"),
+        ...(off.includes("hours") ? [] : [act("hours", "heart", t("hours.title"), "volunteering scholarship perach hours פרח פר״ח אימפקט מלגה שעות התנדבות מעורבות", "#/hours")]),
+        ...courses.map((c) => act(`pack:${c.id}`, "box", `${t("starter.title")} · ${courseName(c)}`, "starter pack share syllabus חבילת פתיחה סמסטר שיתוף", `${at(c.id)}?tab=${c.id.startsWith("local:") ? "notes" : "materials"}&pack=1`)),
+        ...(off.includes("reviews") ? [] : courses.filter((c) => c.courseKey).map((c) => act(`rev:${c.id}`, "star", `${t("reviews.tab")} · ${courseName(c)}`, "course reviews rating tips חוות דעת דירוג טיפים", `${at(c.id)}?tab=reviews`))),
         ...(off.includes("staff") ? [] : courses.filter((c) => c.role === "staff").flatMap((c) => ([
-          ["factor", "📐", "factor.tab", "factor lab curve grades מעבדת פקטור פקטורים ציונים"], ["snippets", "💬", "snippets.tab", "ta rubric comments grading feedback מחוון רובריקה הערות בדיקה"],
-          ["queue", "🙋", "live.queueTab", "office hours queue תור שעת קבלה"], ["pulse", "💓", "live.pulseTab", "classroom pulse poll live דופק כיתה סקר חי"],
-          ["preflight", "🛫", "preflight.tab", "pre-flight preflight audit course check בדיקת קורס לפני פתיחה"], ["faq", "❓", "staffTools.faq.title", "clarifications questions announcement הבהרות שאלות"],
+          ["factor", "ruler", "factor.tab", "factor lab curve grades מעבדת פקטור פקטורים ציונים"], ["snippets", "chat", "snippets.tab", "ta rubric comments grading feedback מחוון רובריקה הערות בדיקה"],
+          ["queue", "hand", "live.queueTab", "office hours queue תור שעת קבלה"], ["pulse", "pulse", "live.pulseTab", "classroom pulse poll live דופק כיתה סקר חי"],
+          ["preflight", "send", "preflight.tab", "pre-flight preflight audit course check בדיקת קורס לפני פתיחה"], ["faq", "help", "staffTools.faq.title", "clarifications questions announcement הבהרות שאלות"],
         ] as const).map(([id, icon, label, words]) => act(`${id}:${c.id}`, icon, `${t(label)} · ${courseName(c)}`, words, `${at(c.id)}?tab=staff&tool=${id}`)))),
       );
       if (live) setData(items);
@@ -165,7 +168,7 @@ export default function CommandPalette({ onClose }: { onClose: () => void }) {
     <div className="fixed inset-0 z-50 flex items-start justify-center bg-slate-900/40 p-4 pt-[12vh] backdrop-blur-sm" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div ref={box} role="dialog" aria-modal="true" aria-label={t("palette.title")} className="w-full max-w-xl animate-pop overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-slate-200 [animation-duration:.2s]" onKeyDown={onKey}>
         <div className="flex items-center gap-2 border-b border-slate-100 px-4">
-          <span aria-hidden className="text-slate-400">🔎</span>
+          <span aria-hidden className="text-slate-400"><AppIcon n="search" /></span>
           <input ref={input} value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("palette.placeholder")}
             role="combobox" aria-expanded="true" aria-controls="palette-list" aria-activedescendant={shown[sel] ? `pal-${sel}` : undefined} aria-autocomplete="list"
             className="min-h-12 flex-1 bg-transparent py-3 text-base outline-none placeholder:text-slate-400" />
@@ -180,7 +183,7 @@ export default function CommandPalette({ onClose }: { onClose: () => void }) {
               {i === recentCount && recentCount > 0 && <div className="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase text-slate-400">{t("palette.suggested")}</div>}
               <div id={`pal-${i}`} data-i={i} role="option" aria-selected={i === sel} onMouseMove={() => setSel(i)} onClick={() => choose(it)}
                 className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-xl px-3 py-2 ${i === sel ? "bg-brand-50 text-brand-800" : "text-slate-700"}`}>
-                <span aria-hidden className="text-lg">{it.icon}</span>
+                <IconBadge n={it.icon} tone={it.tone ?? TONE[it.group]} size={30} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-medium"><Highlight text={it.title} q={q} /></span>
                   {it.extra && !it.id.startsWith("x:") && <span className="block truncate text-xs text-slate-500">{it.extra}</span>}
@@ -192,7 +195,7 @@ export default function CommandPalette({ onClose }: { onClose: () => void }) {
         </ul>
         <div className="flex flex-wrap gap-3 border-t border-slate-100 px-4 py-2 text-[11px] text-slate-500">
           <span><kbd>↑↓</kbd> {t("palette.hint.move")}</span><span><kbd>Enter</kbd> {t("palette.hint.open")}</span><span><kbd>Esc</kbd> {t("palette.hint.close")}</span>
-          <span className="ms-auto">🔒 {t("palette.local")}</span>
+          <span className="ms-auto"><AppIcon n="lock" /> {t("palette.local")}</span>
         </div>
       </div>
     </div>

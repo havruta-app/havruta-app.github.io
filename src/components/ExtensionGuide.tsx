@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { detectExtension } from "../moodle/extension";
+import { AppIcon } from "./ui/AppIcons";
 
 type Browser = "chrome" | "edge" | "brave" | "firefox";
 
@@ -62,18 +63,18 @@ export function ExtensionGuide({ onDetected }: { onDetected?: () => void }) {
     return () => { live = false; clearInterval(id); document.removeEventListener("visibilitychange", vis); window.removeEventListener("focus", vis); };
   }, [onDetected]);
 
-  if (found) return <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm font-medium text-emerald-800">✅ {t("extGuide.found")}</div>;
+  if (found) return <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm font-medium text-emerald-800"><AppIcon n="checkCircle" /> {t("extGuide.found")}</div>;
 
   const ff = browser === "firefox";
   const zip = ff ? "./havruta-extension-firefox.zip" : "./havruta-extension.zip";
   const steps: { n: 1 | 2 | 3; title: string; body: string; action?: React.ReactNode }[] = [
     { n: 1, title: t("extGuide.s1"), body: ff ? t("extGuide.s1ff") : t("extGuide.s1b"),
-      action: <a href={zip} download className="inline-flex min-h-9 items-center rounded-lg bg-brand-700 px-3 text-xs font-semibold text-white hover:bg-brand-800">⬇ {t("extGuide.download")}</a> },
+      action: <a href={zip} download className="inline-flex min-h-9 items-center rounded-lg bg-brand-700 px-3 text-xs font-semibold text-white hover:bg-brand-800"><AppIcon n="download" /> {t("extGuide.download")}</a> },
     { n: 2, title: t("extGuide.s2"), body: ff ? t("extGuide.s2ff") : t("extGuide.s2b"),
       action: (
         <button type="button" className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium hover:bg-slate-50"
           onClick={async () => { await navigator.clipboard.writeText(PAGE[browser]).catch(() => {}); setCopied(true); setTimeout(() => setCopied(false), 2000); }}>
-          {copied ? `✓ ${t("common.copied")}` : <>📋 <bdi dir="ltr">{PAGE[browser]}</bdi></>}
+          {copied ? <><AppIcon n="check" /> {t("common.copied")}</> : <><AppIcon n="copy" /> <bdi dir="ltr">{PAGE[browser]}</bdi></>}
         </button>
       ) },
     { n: 3, title: ff ? t("extGuide.s3ff") : t("extGuide.s3"), body: ff ? t("extGuide.s3ffb") : t("extGuide.s3b") },

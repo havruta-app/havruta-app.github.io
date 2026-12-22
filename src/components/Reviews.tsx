@@ -9,6 +9,7 @@ import { privacyLint } from "../social/moderation";
 import { ReportButton, useModeration } from "./ModerationUI";
 import { toast } from "./fx";
 import { Alert, Button, Card, Textarea } from "./ui";
+import { AppIcon } from "./ui/AppIcons";
 
 function Scale({ label, value, onChange, ends }: { label: string; value: number; onChange: (n: number) => void; ends: [string, string] }) {
   return (
@@ -44,17 +45,17 @@ function Form({ course, mine, onDone }: { course: Course; mine?: Review; onDone:
       <Scale label={t("reviews.fair")} value={fair} onChange={setFair} ends={[t("reviews.low"), t("reviews.high")]} />
       <Scale label={t("reviews.material")} value={material} onChange={setMaterial} ends={[t("reviews.low"), t("reviews.high")]} />
       <fieldset className="text-sm"><legend className="mb-1 font-medium">{t("reviews.recQ")}</legend>
-        <div className="flex gap-2">{([true, false] as const).map((v) => <button key={String(v)} type="button" aria-pressed={rec === v} onClick={() => setRec(v)} className={`min-h-11 flex-1 rounded-lg font-medium ${rec === v ? "bg-brand-700 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"}`}>{v ? "👍" : "👎"} {t(v ? "reviews.yes" : "reviews.no")}</button>)}</div></fieldset>
+        <div className="flex gap-2">{([true, false] as const).map((v) => <button key={String(v)} type="button" aria-pressed={rec === v} onClick={() => setRec(v)} className={`min-h-11 flex-1 rounded-lg font-medium ${rec === v ? "bg-brand-700 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"}`}><AppIcon n="thumb" className={v ? "" : "rotate-180"} /> {t(v ? "reviews.yes" : "reviews.no")}</button>)}</div></fieldset>
       <label className="block text-sm"><span className="font-medium">{t("reviews.tipQ")}</span>
         <Textarea rows={3} maxLength={280} dir="auto" value={tip} onChange={(e) => setTip(e.target.value)} placeholder={t("reviews.tipPh")} className="mt-1" /></label>
       <p className="text-xs text-slate-500">{t("reviews.rules")}</p>
       {lint.length > 0 && <Alert tone="warn">{t("reviews.lint")}</Alert>}
       {err && <Alert tone="error">{err}</Alert>}
-      <p className="text-xs text-slate-500">🌐 {t("reviews.public")}</p>
+      <p className="text-xs text-slate-500"><AppIcon n="globe" /> {t("reviews.public")}</p>
       <div className="flex flex-wrap gap-2">
         <Button disabled={busy || !fair || !material || rec === null || lint.length > 0} onClick={() => void send()}>{t(mine ? "reviews.update" : "reviews.send")}</Button>
         <Button variant="ghost" onClick={onDone}>{t("common.cancel")}</Button>
-        {mine && <Button variant="ghost" disabled={busy} onClick={() => { if (confirm(t("reviews.withdrawQ"))) void send(true); }}>🗑️ {t("reviews.withdraw")}</Button>}
+        {mine && <Button variant="ghost" disabled={busy} onClick={() => { if (confirm(t("reviews.withdrawQ"))) void send(true); }}><AppIcon n="trash" /> {t("reviews.withdraw")}</Button>}
       </div>
     </Card></div>
   );
@@ -77,29 +78,29 @@ export default function Reviews({ course }: { course: Course }) {
   const s = summary(list), mine = (all ?? []).find((r) => r.author === me), tips = list.filter((r) => r.tip);
   const one = (n: number) => n.toFixed(1).replace(/\.0$/, "");
   const stat = (icon: string, label: string, value: string, sub: string, frac: number) => (
-    <div className="rounded-2xl bg-slate-50 p-3 text-center"><div className="text-xs text-slate-600">{icon} {label}</div>
+    <div className="rounded-2xl bg-slate-50 p-3 text-center"><div className="text-xs text-slate-600"><AppIcon n={icon} /> {label}</div>
       <div className="mt-1"><b className="text-2xl tabular-nums">{value}</b> <span className="text-xs text-slate-500">{sub}</span></div>
       <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-200"><div className="h-full rounded-full bg-brand-600" style={{ width: `${Math.min(100, frac * 100)}%` }} /></div></div>
   );
   return (
     <div className="space-y-4">
       <Card className="space-y-3">
-        <div className="flex flex-wrap items-center gap-2"><h2 className="flex-1 font-semibold">⭐ {t("reviews.title")}</h2>
+        <div className="flex flex-wrap items-center gap-2"><h2 className="flex-1 font-semibold"><AppIcon n="star" /> {t("reviews.title")}</h2>
           {s.n > 0 && <span className="text-xs text-slate-500">{t("reviews.count", { count: s.n })}</span>}</div>
         {s.n ? <>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" data-testid="review-stats">
-            {stat("⏳", t("reviews.hours"), one(s.hours), t("reviews.perWeek"), s.hours / 20)}
-            {stat("⚖️", t("reviews.fair"), one(s.fair), "/ 5", s.fair / 5)}
-            {stat("🎥", t("reviews.material"), one(s.material), "/ 5", s.material / 5)}
-            {stat("👍", t("reviews.rec"), `${s.rec}%`, "", s.rec / 100)}
+            {stat("hourglass", t("reviews.hours"), one(s.hours), t("reviews.perWeek"), s.hours / 20)}
+            {stat("scale", t("reviews.fair"), one(s.fair), "/ 5", s.fair / 5)}
+            {stat("video", t("reviews.material"), one(s.material), "/ 5", s.material / 5)}
+            {stat("thumb", t("reviews.rec"), `${s.rec}%`, "", s.rec / 100)}
           </div>
           {s.n < 5 && <p className="text-xs text-slate-500">{t("reviews.few")}</p>}
         </> : <p className="text-sm text-slate-600">{t("reviews.none")}</p>}
-        {myLock || enf.hiddenAuthors.has(me) ? <><Alert tone="error">⛔ {t("mod.composerLocked")}</Alert>{mine && <Button variant="ghost" onClick={() => { if (confirm(t("reviews.withdrawQ"))) void sendReview(key, null).then(() => toast(t("reviews.withdrawn")), () => toast(t("reviews.failed"))); }}>🗑️ {t("reviews.withdraw")}</Button>}</> : course.role === "staff" ? <p className="text-xs text-slate-500">{t("reviews.staff")}</p>
-          : !open && me && <Button variant={s.n ? "subtle" : "primary"} onClick={() => setOpen(true)}>✍️ {t(mine ? "reviews.edit" : "reviews.write")}</Button>}
+        {myLock || enf.hiddenAuthors.has(me) ? <><Alert tone="error"><AppIcon n="ban" /> {t("mod.composerLocked")}</Alert>{mine && <Button variant="ghost" onClick={() => { if (confirm(t("reviews.withdrawQ"))) void sendReview(key, null).then(() => toast(t("reviews.withdrawn")), () => toast(t("reviews.failed"))); }}><AppIcon n="trash" /> {t("reviews.withdraw")}</Button>}</> : course.role === "staff" ? <p className="text-xs text-slate-500">{t("reviews.staff")}</p>
+          : !open && me && <Button variant={s.n ? "subtle" : "primary"} onClick={() => setOpen(true)}><AppIcon n="write" /> {t(mine ? "reviews.edit" : "reviews.write")}</Button>}
       </Card>
       {open && me && <Form course={course} mine={mine} onDone={() => setOpen(false)} />}
-      {tips.length > 0 && <Card><h2 className="mb-2 font-semibold">💡 {t("reviews.tips")}</h2>
+      {tips.length > 0 && <Card><h2 className="mb-2 font-semibold"><AppIcon n="bulb" /> {t("reviews.tips")}</h2>
         <ul className="divide-y divide-slate-100">{tips.map((r) => (
           <li key={r.author} className="flex items-start gap-2 py-3 text-sm"><div className="min-w-0 flex-1"><p className="break-words" dir="auto">{r.tip}</p>
             <p className="mt-1 text-xs text-slate-500">{r.sem ? `${t("reviews.sem")} ` : ""}{r.sem && <bdi dir="ltr">{r.sem}</bdi>}{r.author === me && ` · ${t("reviews.mine")}`}</p></div>

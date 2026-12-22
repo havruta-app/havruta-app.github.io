@@ -9,6 +9,7 @@ import { codeForms, courseCodeOf } from "../mail/match";
 import { track } from "../usageLazy";
 import type { PlanCourse } from "./model";
 import { planRemove, planSync, summarize, timetableItems } from "./toCalendar";
+import { AppIcon } from "../components/ui/AppIcons";
 
 /** "Import to Havruta calendar": weekly classes and exams, between two dates; importing again updates in place. */
 export function ImportToCalendarDialog({ courses, picks, range, onClose }: {
@@ -58,7 +59,7 @@ export function ImportToCalendarDialog({ courses, picks, range, onClose }: {
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center sm:p-4" onClick={onClose}>
       <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="imp-title" onClick={(e) => e.stopPropagation()}
         className="max-h-[90dvh] w-full max-w-md animate-pop space-y-4 overflow-y-auto rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl" style={{ paddingBottom: "max(1.25rem, env(safe-area-inset-bottom))" }}>
-        <h2 id="imp-title" className="text-lg font-bold text-slate-900">📅 {t(already ? "schedule.imp.titleUpdate" : "schedule.imp.title")}</h2>
+        <h2 id="imp-title" className="text-lg font-bold text-slate-900"><AppIcon n="calendar" /> {t(already ? "schedule.imp.titleUpdate" : "schedule.imp.title")}</h2>
         <fieldset className="space-y-2">
           <legend className="mb-1 text-sm font-semibold text-slate-700">{t("schedule.imp.what")}</legend>
           <label className="flex min-h-[40px] items-center gap-3 rounded-xl bg-slate-50 px-3 text-sm"><input type="checkbox" className="h-4 w-4" checked={classes} onChange={(e) => setClasses(e.target.checked)} />{t("schedule.imp.classes")}</label>

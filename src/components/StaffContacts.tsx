@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import { useLiveQuery } from "dexie-react-hooks";
 import { staffOf } from "../courses/staff";
 import { toast } from "./fx";
+import { AppIcon } from "./ui/AppIcons";
 
 export function StaffContacts({ courseId }: { courseId: string }) {
   const { t } = useTranslation();
@@ -50,13 +51,13 @@ export function StaffContacts({ courseId }: { courseId: string }) {
     <div ref={box} className="relative">
       <button ref={btn} type="button" onClick={() => setOpen(!open)} aria-expanded={open}
         className="inline-flex max-w-full items-center gap-1 rounded-full bg-white/70 px-2 py-0.5 text-slate-700 hover:bg-white">
-        <span aria-hidden>🎓</span>
+        <span aria-hidden><AppIcon n="cap" /></span>
         <span className="truncate">{list.length === 1 ? first.name : t("staffc.count", { count: list.length })}</span>
-        {list.some((s) => s.email) && <span aria-hidden>· ✉️</span>}
-        <span aria-hidden className="text-slate-400">▾</span>
+        {list.some((s) => s.email) && <span aria-hidden>· <AppIcon n="mail" /></span>}
+        <span aria-hidden className="text-slate-400"><AppIcon n="chevron" /></span>
       </button>
       {open && (phone || pos) && createPortal(<>
-        {phone && <div aria-hidden className="fixed inset-0 z-40 bg-slate-900/30" />}
+        {phone && <div aria-hidden className="fixed inset-0 z-40 bg-slate-900/40" />}
         <div ref={panel} role="dialog" aria-label={t("staffc.title")}
           className={phone
             ? "fixed inset-x-0 bottom-0 z-50 max-h-[75dvh] animate-fade-up overflow-y-auto rounded-t-3xl bg-white p-3 pb-6 shadow-xl"
@@ -64,7 +65,7 @@ export function StaffContacts({ courseId }: { courseId: string }) {
           style={phone || !pos ? undefined : { top: pos.top, insetInlineStart: pos.start }}>
           <div className="flex items-center px-2 pb-1 pt-1">
             <span className="flex-1 text-xs font-semibold text-slate-500">{t("staffc.title")}</span>
-            {phone && <button type="button" onClick={() => setOpen(false)} className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100" aria-label={t("common.close")}>✕</button>}
+            {phone && <button type="button" onClick={() => setOpen(false)} className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100" aria-label={t("common.close")}><AppIcon n="x" /></button>}
           </div>
           <ul className="space-y-0.5">
             {list.map((s, i) => (
@@ -74,7 +75,7 @@ export function StaffContacts({ courseId }: { courseId: string }) {
                 {s.email ? (
                   <div className="mt-1 flex flex-wrap items-center gap-2">
                     <a href={`mailto:${encodeURIComponent(s.email).replace(/%40/g, "@")}`} className="break-all text-xs text-brand-700 hover:underline" dir="ltr">{s.email}</a>
-                    <button type="button" onClick={() => void copy(s.email!)} className="rounded-md px-1.5 py-0.5 text-[11px] text-slate-500 hover:bg-slate-100">📋 {t("common.copy")}</button>
+                    <button type="button" onClick={() => void copy(s.email!)} className="rounded-md px-1.5 py-0.5 text-[11px] text-slate-500 hover:bg-slate-100"><AppIcon n="copy" /> {t("common.copy")}</button>
                   </div>
                 ) : <div className="mt-0.5 text-[11px] text-slate-400">{t("staffc.noEmail")}</div>}
               </li>

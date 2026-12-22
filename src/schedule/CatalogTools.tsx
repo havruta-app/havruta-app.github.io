@@ -5,6 +5,7 @@ import { Alert, Button, Card, Textarea } from "../components/ui";
 import { isDemo } from "../demo/mode";
 import { REGISTRY, parseCatalogText, withIndex, type CatalogCourse, type CatalogEntry } from "./catalogSchema";
 import { fetchJson, OURS } from "./source";
+import { AppIcon } from "../components/ui/AppIcons";
 
 export default function CatalogTools({ onImport, onClose }: { onImport: (c: CatalogCourse[]) => void; onClose: () => void }) {
   const { t, i18n } = useTranslation();
@@ -16,7 +17,7 @@ export default function CatalogTools({ onImport, onClose }: { onImport: (c: Cata
   const num = new Intl.NumberFormat(i18n.language), day = new Intl.DateTimeFormat(i18n.language, { day: "numeric", month: "short", year: "numeric" });
   return (
     <Card>
-      <div className="mb-2 flex items-center gap-2"><h2 className="flex-1 font-semibold">📥 {t("catalog.title")}</h2><Button variant="subtle" onClick={onClose}>{t("common.close")}</Button></div>
+      <div className="mb-2 flex items-center gap-2"><h2 className="flex-1 font-semibold"><AppIcon n="download" /> {t("catalog.title")}</h2><Button variant="subtle" onClick={onClose}>{t("common.close")}</Button></div>
       <p className="text-sm text-slate-600">{t("catalog.intro")}</p>
       <p className="mt-1 text-xs text-slate-500">{t("catalog.columns")}</p>
       <Textarea aria-label={t("catalog.paste")} placeholder={t("catalog.example")} rows={5} dir="auto" className="mt-2 text-sm" value={text} onChange={(e) => read(e.target.value)} />

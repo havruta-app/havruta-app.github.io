@@ -11,6 +11,7 @@ import ShareDialog from "./ShareDialog";
 import StarterCard, { LinkList } from "./StarterCard";
 import { packUrl, validateShared, type PackLink, type SharedStarter } from "./payload";
 import { addLinks, buildStarter, linksKey } from "./starter";
+import { AppIcon } from "../components/ui/AppIcons";
 
 type Part = "weights" | "quotas" | "exams" | "topics" | "links";
 export default function StarterDialog({ course, onClose }: { course: Course; onClose: () => void }) {
@@ -35,10 +36,10 @@ export default function StarterDialog({ course, onClose }: { course: Course; onC
   if (item) return <ShareDialog item={item} onClose={onClose} />;
   const box = (p: Part, label: string, n: number | boolean) => <label key={p} className={`flex min-h-9 items-center gap-2 text-sm ${n ? "" : "text-slate-400"}`}><input type="checkbox" className="h-4 w-4" disabled={!n} checked={!!n && has(p)} onChange={() => setOff((o) => (o.includes(p) ? o.filter((x) => x !== p) : [...o, p]))} />{label}{typeof n === "number" && n > 0 && <span className="text-xs text-slate-500">({n})</span>}</label>;
   return (
-    <Modal wide title={`📦 ${t("starter.title")}`} onClose={onClose}>
+    <Modal wide title={<><AppIcon n="box" /> {t("starter.title")}</>} onClose={onClose}>
       <p className="text-sm text-slate-600">{t("starter.intro")}</p>
-      <p className="text-xs text-slate-500">🔒 {t("starter.privacy")}</p>
-      <div className="grid gap-x-4 sm:grid-cols-2">
+      <p className="text-xs text-slate-500"><AppIcon n="lock" /> {t("starter.privacy")}</p>
+      <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-2">
         {box("weights", t("scan.weights"), base.weights.length || base.magen || base.minExam !== undefined)}
         {box("quotas", t("starter.rules"), base.quotas.length)}
         {box("exams", t("starter.exams"), base.exams.length)}
@@ -48,17 +49,17 @@ export default function StarterDialog({ course, onClose }: { course: Course; onC
       {!base.weights.length && <Alert tone="info">{t("starter.noWeights")} <button type="button" className="font-semibold underline" onClick={() => { onClose(); go(`course/${encodeURIComponent(course.id)}?tab=notes&view=syllabus&scan=1`); }}>{t("scan.open")}</button></Alert>}
       {has("topics") && <label className="block text-sm">{t("starter.topicsEdit")}<Textarea rows={4} dir="auto" value={topics} onChange={(e) => setTopics(e.target.value)} className="mt-1" /></label>}
       <div className="space-y-2">
-        <h3 className="text-sm font-semibold">🔗 {t("starter.links")}</h3>
+        <h3 className="text-sm font-semibold"><AppIcon n="link" /> {t("starter.links")}</h3>
         <LinkList links={links} onRemove={(u) => void setKV(linksKey(course.id), links.filter((l) => l.url !== u))} />
         <form className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); const u = packUrl(url.trim()); setBad(!u); if (u) { void addLinks(course.id, [{ title: name.trim(), url: u }]); setName(""); setUrl(""); } }}>
           <Input value={name} maxLength={100} onChange={(e) => setName(e.target.value)} placeholder={t("starter.linkName")} aria-label={t("starter.linkName")} className="!w-40 flex-1" />
           <Input value={url} dir="ltr" inputMode="url" onChange={(e) => { setUrl(e.target.value); setBad(false); }} placeholder="https://" aria-label={t("starter.linkUrl")} className="!w-40 flex-1" />
-          <Button type="submit" variant="subtle" disabled={!url.trim()}>＋ {t("starter.addLink")}</Button>
+          <Button type="submit" variant="subtle" disabled={!url.trim()}><AppIcon n="plus" /> {t("starter.addLink")}</Button>
         </form>
         {bad && <p role="alert" className="text-xs text-red-700">{t("starter.badLink")}</p>}
       </div>
       {pack ? <details><summary className="cursor-pointer text-sm font-medium text-brand-700">{t("starter.preview")}</summary><div className="mt-2"><StarterCard item={pack} /></div></details> : <Alert tone="warn">{t("starter.empty")}</Alert>}
-      <Button disabled={!pack} onClick={() => setItem(pack)}>📤 {t("starter.share")}</Button>
+      <Button disabled={!pack} onClick={() => setItem(pack)}><AppIcon n="upload" /> {t("starter.share")}</Button>
     </Modal>
   );
 }

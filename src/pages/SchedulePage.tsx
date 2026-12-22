@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { useFocusTrap } from "../components/useFocusTrap";
 import { useTranslation } from "react-i18next";
 import { useLiveQuery } from "dexie-react-hooks";
-import { Alert, Button, Card, Input, Select } from "../components/ui";
+import { Alert, Button, Card, Input, Select, PageTitle } from "../components/ui";
 import { toast } from "../components/fx";
 import { db, getKV, setKV } from "../db/db";
 import { isDemo } from "../demo/mode";
@@ -21,6 +21,8 @@ import { examItems } from "../schedule/model";
 import { guessSemester } from "../schedule/toCalendar";
 import { useIsAdmin } from "../admin/useIsAdmin";
 import type { Hit } from "../schedule/allCatalogs";
+import { AppIcon } from "../components/ui/AppIcons";
+import { courseBlock, planTones, toneVars, type Tone } from "../components/ui/palette";
 const DegreeTree = lazy(() => import("../schedule/DegreeTree"));
 const CatalogTools = lazy(() => import("../schedule/CatalogTools"));
 const AdminCatalog = lazy(() => import("../schedule/AdminCatalog"));
@@ -39,8 +41,8 @@ const EMPTY: Plan = { source: "manual", sem: "", codes: [], manual: [], prefs: D
 const DAYS = [0, 1, 2, 3, 4, 5];
 const HOURS = Array.from({ length: 17 }, (_, i) => 6 + i); // 06:00 … 22:00
 
-/** Soft, readable color per course (inline, so it adds no CSS). */
-function hue(code: string) { let h = 0; for (const ch of code) h = (h * 31 + ch.charCodeAt(0)) % 360; return h; }
+/** A course's color as a bar at the start of its row. */
+const bar = (tones: Map<string, Tone>, code: string) => ({ ...toneVars(tones.get(code) ?? "slate"), borderInlineStartWidth: 4, borderInlineStartColor: "var(--course-accent)" });
 const norm = (s: string) => s.toLowerCase().replace(/[\u0591-\u05C7"'״׳]/g, "").replace(/\s+/g, " ").trim();
 
 export function SchedulePage() {
@@ -139,6 +141,7 @@ export function SchedulePage() {
     return [...fromCat, ...plan.manual];
   }, [plan, catalog]);
 
+  const tones = useMemo(() => planTones(basket.map((c) => c.code)), [basket]);
   const { result, busy: solving } = useSolve(basket, plan?.prefs, plan?.locked);
   useEffect(() => setIdx(0), [result]);
   const opt: Option | undefined = result?.options[Math.min(idx, (result?.options.length ?? 1) - 1)];
@@ -241,7 +244,7 @@ export function SchedulePage() {
   const lock = (code: string, group: string) => update({ locked: { ...plan.locked, [code]: group } });
   const unlock = (code: string) => { const locked = { ...plan.locked }; delete locked[code]; update({ locked }); };
 
-  const importBtn = <Button onClick={() => setImportOpen(true)}>📅 {t(imported ? "schedule.imp.buttonUpdate" : "schedule.imp.button")}</Button>;
+  const importBtn = <Button onClick={() => setImportOpen(true)}><AppIcon n="calendar" /> {t(imported ? "schedule.imp.buttonUpdate" : "schedule.imp.button")}</Button>;
   const exportIcs = () => {
     if (!picks) return;
     const tsem = plan.source === "tau" ? tauSems.find((s) => s.id === plan.sem) : undefined;
@@ -278,7 +281,7 @@ export function SchedulePage() {
       {admin && (
         <button type="button" aria-pressed={adminAll} onClick={() => setAdminAll((v) => !v)}
           className={`inline-flex min-h-9 items-center gap-1 rounded-full border px-3 text-sm font-medium ${adminAll ? "border-amber-400 bg-amber-100 text-amber-900" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"}`}>
-          🛡️ {t("schedule.admin.toggle")}
+          <AppIcon n="shield" /> {t("schedule.admin.toggle")}
         </button>
       )}
       {admin && adminAll && (
@@ -288,7 +291,7 @@ export function SchedulePage() {
       )}
       {importOpen && picks && <Suspense fallback={null}><ImportToCalendarDialog courses={basket} picks={picks} range={semRange()} onClose={() => setImportOpen(false)} /></Suspense>}
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="text-2xl font-bold text-slate-900">🗓️ {t("schedule.title")}</h1>
+        <PageTitle n="grid" tone="mint">{t("schedule.title")}</PageTitle>
         {/* phone: source and semester side by side on their own row; wider: inline at the end */}
         <div className="grid w-full grid-cols-[repeat(auto-fit,minmax(0,1fr))] gap-2 sm:ms-auto sm:flex sm:w-auto">
         <Select value={plan.source} onChange={(e) => update({ source: e.target.value as Source })} aria-label={t("schedule.source")} className="min-w-0 truncate sm:!w-auto">
@@ -321,27 +324,27 @@ export function SchedulePage() {
       </div>
       <p className="text-sm text-slate-600">{t(plan.source === "manual" ? "schedule.introManual" : "schedule.introTechnion")}</p>
       <div className="flex flex-wrap gap-2">
-        <Button variant="subtle" aria-expanded={treeOpen} onClick={() => setTreeOpen(!treeOpen)}>🌳 {t("tree.title")}</Button>
-        <Button variant="subtle" onClick={() => { location.hash = "#/free"; }}>🤝 {t("free.title")}</Button>
-        <Button variant="subtle" aria-expanded={toolsOpen} onClick={() => setToolsOpen(!toolsOpen)}>📥 {t("catalog.title")}</Button>
+        <Button variant="subtle" aria-expanded={treeOpen} onClick={() => setTreeOpen(!treeOpen)}><AppIcon n="nodes" /> {t("tree.title")}</Button>
+        <Button variant="subtle" onClick={() => { location.hash = "#/free"; }}><AppIcon n="users" /> {t("free.title")}</Button>
+        <Button variant="subtle" aria-expanded={toolsOpen} onClick={() => setToolsOpen(!toolsOpen)}><AppIcon n="download" /> {t("catalog.title")}</Button>
       </div>
       {loadErr && <Alert tone="error">{loadErr}</Alert>}
       {toolsOpen && <Suspense fallback={null}><CatalogTools onClose={() => setToolsOpen(false)} onImport={(cs) => { void setKV(IMPORTED, cs); setCatalog(cs); update({ source: "manual", sem: "", codes: [], locked: {} }); toast(t("catalog.done", { count: cs.length })); }} /></Suspense>}
       {treeOpen && <Suspense fallback={<div className="h-40 animate-pulse rounded-2xl bg-slate-100" />}><DegreeTree basket={treeBasket} catalog={catalog ?? NONE} has={passed} extra={plan.extra ?? NONE_E} onExtra={(extra) => update({ extra })} /></Suspense>}
       {sharedOpen && shared && (
         <Alert tone="info">
-          <span className="flex flex-wrap items-center gap-2">🔗 {t("schedule.sharedIntro", { n: Object.keys(shared.picks).length })}
+          <span className="flex flex-wrap items-center gap-2"><AppIcon n="link" /> {t("schedule.sharedIntro", { n: Object.keys(shared.picks).length })}
             <Button onClick={() => void loadShared()}>{t("schedule.sharedLoad")}</Button>
             <Button variant="subtle" onClick={() => { setSharedOpen(false); history.replaceState(null, "", "#/schedule"); }}>{t("common.cancel")}</Button>
           </span>
         </Alert>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-[22rem_1fr]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[22rem_1fr]">
         {/* Basket, search, preferences */}
         <div className="space-y-4">
           <Card>
-            <h2 className="mb-2 font-semibold">📚 {t("schedule.courses")} {points > 0 && <span className="text-sm font-normal text-slate-500">· {t("schedule.points", { n: points })}</span>}</h2>
+            <h2 className="mb-2 font-semibold"><AppIcon n="book" /> {t("schedule.courses")} {points > 0 && <span className="text-sm font-normal text-slate-500">· {t("schedule.points", { n: points })}</span>}</h2>
             {(plan.source !== "manual" || !!catalog?.length) && (
               <div className="mb-3">
                 <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={catalog ? t("schedule.searchPh") : t("schedule.loading")} disabled={!catalog} aria-label={t("schedule.search")} />
@@ -353,7 +356,7 @@ export function SchedulePage() {
                           <span className="font-mono text-xs text-slate-500" dir="ltr">{c.code}</span>
                           <span className="flex-1 truncate">{c.name}</span>
                           <span className="text-xs text-slate-500">{c.points ?? ""}</span>
-                          <span className="text-brand-700">＋</span>
+                          <span className="text-brand-700"><AppIcon n="plus" /></span>
                         </button>
                       </li>
                     ))}
@@ -365,12 +368,12 @@ export function SchedulePage() {
             {basket.length === 0 ? <p className="text-sm text-slate-500">{t("schedule.emptyBasket")}</p> : (
               <ul className="space-y-2">
                 {basket.map((c) => (
-                  <li key={c.code} className="rounded-lg border border-slate-200 p-2 text-sm" style={{ borderInlineStartWidth: 4, borderInlineStartColor: `hsl(${hue(c.code)} 55% 55%)` }}>
+                  <li key={c.code} className="rounded-lg border border-slate-200 p-2 text-sm" style={bar(tones, c.code)}>
                     <div className="flex items-center gap-2">
                       <span className="flex-1 truncate font-medium">{c.name}</span>
-                      {!c.manual && <button type="button" aria-expanded={info === c.code} className="text-xs text-brand-700 hover:underline" onClick={() => setInfo(info === c.code ? null : c.code)}>ℹ️ {t("schedule.details")}</button>}
+                      {!c.manual && <button type="button" aria-expanded={info === c.code} className="text-xs text-brand-700 hover:underline" onClick={() => setInfo(info === c.code ? null : c.code)}><AppIcon n="info" /> {t("schedule.details")}</button>}
                       {c.manual && <button type="button" className="text-xs text-brand-700 hover:underline" onClick={() => setEditing(c)}>{t("schedule.edit")}</button>}
-                      <button type="button" aria-label={t("schedule.remove")} className="text-slate-400 hover:text-rose-600" onClick={() => remove(c.code)}>✕</button>
+                      <button type="button" aria-label={t("schedule.remove")} className="text-slate-400 hover:text-rose-600" onClick={() => remove(c.code)}><AppIcon n="x" /></button>
                     </div>
                     <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
                       {!c.manual && <span dir="ltr">{c.code}</span>}
@@ -378,7 +381,7 @@ export function SchedulePage() {
                       {c.groups.some((g) => g.lessons.length) ? (
                         <select value={plan.locked[c.code] ?? ""} onChange={(e) => (e.target.value ? lock(c.code, e.target.value) : unlock(c.code))} aria-label={t("schedule.lockGroup")} className="rounded border border-slate-200 bg-white px-1 py-0.5">
                           <option value="">{t("schedule.anyGroup", { n: c.groups.length })}</option>
-                          {c.groups.map((g) => <option key={g.id} value={g.id}>🔒 {t("schedule.group")} {g.id}</option>)}
+                          {c.groups.map((g) => <option key={g.id} value={g.id}>{t("schedule.group")} {g.id}</option>)}
                         </select>
                       ) : <span>{t("schedule.noTimes")}</span>}
                       {c.groups.some((g) => g.lessons.length) && (
@@ -391,21 +394,21 @@ export function SchedulePage() {
                     </div>
                     {info === c.code && (
                       <div className="mt-2 space-y-1.5 border-t border-slate-100 pt-2 text-xs text-slate-600">
-                        {c.faculty && <div>🏛️ {c.faculty}</div>}
-                        {c.staff && <div>👤 {c.staff}</div>}
+                        {c.faculty && <div><AppIcon n="building" /> {c.faculty}</div>}
+                        {c.staff && <div><AppIcon n="user" /> {c.staff}</div>}
                         {c.prereq && (
                           <div>
-                            <div className="mb-1 font-semibold text-slate-700">{t("schedule.prereq")} {prereqCheck(c.prereq, has).ok ? "✅" : "⚠️"}</div>
+                            <div className="mb-1 font-semibold text-slate-700">{t("schedule.prereq")} {prereqCheck(c.prereq, has).ok ? <AppIcon n="checkCircle" /> : <AppIcon n="alert" />}</div>
                             <div className="flex flex-wrap gap-1">
                               {prereqCheck(c.prereq, has).codes.map((x) => (
                                 <button key={x} type="button" onClick={() => toggleDone(x)} title={t("schedule.markDone")}
-                                  className={`rounded-full border px-2 py-0.5 ${has(x) ? "border-emerald-300 bg-emerald-50 text-emerald-800" : "border-slate-200"}`}>{has(x) ? "✓ " : ""}{nameOf(x)}</button>
+                                  className={`rounded-full border px-2 py-0.5 ${has(x) ? "border-emerald-300 bg-emerald-50 text-emerald-800" : "border-slate-200"}`}>{has(x) ? <><AppIcon n="check" />{" "}</> : ""}{nameOf(x)}</button>
                               ))}
                             </div>
                             <div className="mt-1 text-[11px] text-slate-500">{t("schedule.prereqHint")}</div>
                           </div>
                         )}
-                        {c.noCredit?.length ? <div>🔁 {t("schedule.noCredit")}: {c.noCredit.map(nameOf).join(", ")}</div> : null}
+                        {c.noCredit?.length ? <div><AppIcon n="refresh" /> {t("schedule.noCredit")}: {c.noCredit.map(nameOf).join(", ")}</div> : null}
                         {c.syllabus && <p className="leading-relaxed">{c.syllabus}{c.syllabus.length >= 700 ? "…" : ""}</p>}
                       </div>
                     )}
@@ -414,12 +417,12 @@ export function SchedulePage() {
               </ul>
             )}
             <Button variant="subtle" className="mt-3 w-full" onClick={() => setEditing({ code: `m${Date.now().toString(36)}`, name: "", manual: true, groups: [{ id: "1", lessons: [{ type: t("schedule.types.lecture"), day: 0, start: 600, end: 720 }] }] })}>
-              ＋ {t(plan.source === "manual" ? "schedule.addCourse" : "schedule.addOther")}
+              <AppIcon n="plus" /> {t(plan.source === "manual" ? "schedule.addCourse" : "schedule.addOther")}
             </Button>
           </Card>
 
           <Card>
-            <h2 className="mb-2 font-semibold">⚙️ {t("schedule.prefs")}</h2>
+            <h2 className="mb-2 font-semibold"><AppIcon n="sliders" /> {t("schedule.prefs")}</h2>
             <p className="mb-1 text-xs text-slate-500">{t("schedule.freeDays")}</p>
             <div className="mb-3 flex flex-wrap gap-1">
               {DAYS.map((d) => {
@@ -466,8 +469,8 @@ export function SchedulePage() {
           {(missingPre.length > 0 || clashCredit.length > 0) && (
             <Alert tone="warn">
               <ul className="space-y-1">
-                {missingPre.map((c) => <li key={c.code}>📌 {t("schedule.missingPre", { name: c.name })} <button type="button" className="font-semibold underline" onClick={() => setInfo(c.code)}>{t("schedule.details")}</button></li>)}
-                {clashCredit.map(([a, b]) => <li key={a.code + b.code}>🔁 {t("schedule.noCreditPair", { a: a.name, b: b.name })}</li>)}
+                {missingPre.map((c) => <li key={c.code}><AppIcon n="pin" /> {t("schedule.missingPre", { name: c.name })} <button type="button" className="font-semibold underline" onClick={() => setInfo(c.code)}>{t("schedule.details")}</button></li>)}
+                {clashCredit.map(([a, b]) => <li key={a.code + b.code}><AppIcon n="refresh" /> {t("schedule.noCreditPair", { a: a.name, b: b.name })}</li>)}
               </ul>
             </Alert>
           )}
@@ -476,20 +479,20 @@ export function SchedulePage() {
               {(["auto", "self"] as const).map((m) => (
                 <button key={m} type="button" role="radio" aria-checked={(plan.mode ?? "auto") === m} onClick={() => update({ mode: m })}
                   className={`rounded-lg px-3 py-1.5 ${(plan.mode ?? "auto") === m ? "bg-white font-semibold text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"}`}>
-                  {m === "auto" ? `✨ ${t("schedule.modeAuto")}` : `✋ ${t("schedule.modeSelf")}`}
+                  {m === "auto" ? <><AppIcon n="sparkles" /> {t("schedule.modeAuto")}</> : <><AppIcon n="hand" /> {t("schedule.modeSelf")}</>}
                 </button>
               ))}
             </div>
           )}
           {self && basket.length > 0 ? (
-            <SelfBuilder built={built} prefs={plan.prefs} dayName={dayName}
+            <SelfBuilder built={built} tones={tones} prefs={plan.prefs} dayName={dayName}
               onPick={(code, type, key) => { const cur = { ...(plan.build?.[code] ?? {}) }; if (key === null) delete cur[type]; else cur[type] = key; update({ build: { ...(plan.build ?? {}), [code]: cur } }); }}
               onClear={() => update({ build: {} })}
               actions={picks && (<>
                 {importBtn}
-                <Button variant="subtle" onClick={() => void copyGroups()}>📋 {t("schedule.copyGroups")}</Button>
-                {plan.source !== "manual" && plan.sem && <Button variant="subtle" onClick={() => void share()}>🔗 {t("schedule.share")}</Button>}
-                <Button variant="subtle" onClick={exportIcs}>📅 {t("schedule.exportIcs")}</Button>
+                <Button variant="subtle" onClick={() => void copyGroups()}><AppIcon n="copy" /> {t("schedule.copyGroups")}</Button>
+                {plan.source !== "manual" && plan.sem && <Button variant="subtle" onClick={() => void share()}><AppIcon n="link" /> {t("schedule.share")}</Button>}
+                <Button variant="subtle" onClick={exportIcs}><AppIcon n="calendar" /> {t("schedule.exportIcs")}</Button>
               </>)} />
           ) : !result ? <Card><p className="text-sm text-slate-500">{t("schedule.start")}</p></Card>
             : result.stuck ? <Alert tone="warn">{t("schedule.stuck", { name: nameOf(result.stuck) })}</Alert>
@@ -501,10 +504,10 @@ export function SchedulePage() {
                   return (<>
                     {clashes.length > 0 && (
                       <div role="alert" className="mb-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">
-                        ⚠️ {t("schedule.examClashBanner")}: {clashes.map(({ w, r }) => `${t(`schedule.moed${w}`)} · ${r.name}`).join(" · ")}
+                        <AppIcon n="alert" /> {t("schedule.examClashBanner")}: {clashes.map(({ w, r }) => `${t(`schedule.moed${w}`)} · ${r.name}`).join(" · ")}
                       </div>
                     )}
-                    {!!opt.skip?.length && <p className="mb-2 rounded-lg bg-slate-50 px-3 py-1.5 text-xs text-slate-600">➖ {t("schedule.skipped", { names: opt.skip.map(nameOf).join(", ") })}</p>}
+                    {!!opt.skip?.length && <p className="mb-2 rounded-lg bg-slate-50 px-3 py-1.5 text-xs text-slate-600"><AppIcon n="minus" /> {t("schedule.skipped", { names: opt.skip.map(nameOf).join(", ") })}</p>}
                   </>);
                 })()}
                 <div className="mb-3 flex flex-wrap items-center gap-2">
@@ -518,12 +521,12 @@ export function SchedulePage() {
                   {solving && <span className="animate-pulse text-xs text-slate-500" role="status">{t("schedule.solving")}</span>}
                   <fieldset disabled={solving} className="ms-auto flex flex-wrap gap-2">
                     {Object.keys(plan.locked).length > 0
-                      ? <Button variant="subtle" onClick={() => update({ locked: {} })}>🔓 {t("schedule.unlockAll")}</Button>
-                      : <Button variant="subtle" onClick={() => update({ locked: { ...opt.picks } })}>🔒 {t("schedule.lockAll")}</Button>}
+                      ? <Button variant="subtle" onClick={() => update({ locked: {} })}><AppIcon n="unlock" /> {t("schedule.unlockAll")}</Button>
+                      : <Button variant="subtle" onClick={() => update({ locked: { ...opt.picks } })}><AppIcon n="lock" /> {t("schedule.lockAll")}</Button>}
                     {importBtn}
-                    <Button variant="subtle" onClick={() => void copyGroups()}>📋 {t("schedule.copyGroups")}</Button>
-                    {plan.source !== "manual" && plan.sem && <Button variant="subtle" onClick={() => void share()}>🔗 {t("schedule.share")}</Button>}
-                    <Button variant="subtle" onClick={exportIcs}>📅 {t("schedule.exportIcs")}</Button>
+                    <Button variant="subtle" onClick={() => void copyGroups()}><AppIcon n="copy" /> {t("schedule.copyGroups")}</Button>
+                    {plan.source !== "manual" && plan.sem && <Button variant="subtle" onClick={() => void share()}><AppIcon n="link" /> {t("schedule.share")}</Button>}
+                    <Button variant="subtle" onClick={exportIcs}><AppIcon n="calendar" /> {t("schedule.exportIcs")}</Button>
                   </fieldset>
                 </div>
                 <div className="overflow-x-auto">
@@ -534,18 +537,18 @@ export function SchedulePage() {
                       {hours.map((h, i) => <div key={h} className="absolute text-[11px] text-slate-400" style={{ top: i * 48 - 6, insetInlineEnd: 6 }}>{hhmm(h * 60)}</div>)}
                     </div>
                     {days.map((d) => (
-                      <div key={d} className="relative border-s border-slate-100" style={{ height: hours.length * 48, backgroundImage: "repeating-linear-gradient(to bottom, transparent 0 47px, rgb(241 245 249) 47px 48px)" }}>
+                      <div key={d} className="relative border-s border-slate-100" style={{ height: hours.length * 48, backgroundImage: "repeating-linear-gradient(to bottom, transparent 0 47px, var(--color-slate-100) 47px 48px)" }}>
                         {lessons.filter((l) => l.day === d).map((l, i) => {
                           const top = ((l.start - first * 60) / 60) * 48, h = Math.max(22, ((l.end - l.start) / 60) * 48 - 2);
-                          const hu = hue(l.code), locked = plan.locked[l.code] === l.group;
+                          const locked = plan.locked[l.code] === l.group;
                           return (
                             <button key={i} type="button" title={`${l.name} · ${l.type} · ${hhmm(l.start)}–${hhmm(l.end)}${l.where ? ` · ${l.where}` : ""}${l.who ? ` · ${l.who}` : ""}`}
                               onClick={() => (locked ? unlock(l.code) : lock(l.code, l.group))}
                               data-lesson={l.code} className="absolute inset-x-0.5 overflow-hidden rounded-md px-1.5 py-1 text-start text-[11px] leading-tight shadow-sm"
-                              style={{ top, height: h, background: `hsl(${hu} 70% 93%)`, borderInlineStart: `3px solid hsl(${hu} 55% 50%)`, color: `hsl(${hu} 45% 25%)` }}>
-                              <div className="truncate font-semibold">{locked ? "🔒 " : ""}{l.name}</div>
+                              style={{ ...courseBlock(tones.get(l.code) ?? "slate"), top, height: h }}>
+                              <div className="truncate font-semibold">{locked ? <><AppIcon n="lock" />{" "}</> : ""}{l.name}</div>
                               <div className="truncate">{l.type} · <span dir="ltr">{hhmm(l.start)}–{hhmm(l.end)}</span></div>
-                              {l.where && h > 50 && <div className="truncate opacity-80">{l.where}</div>}
+                              {l.where && h > 50 && <div className="truncate">{l.where}</div>}
                             </button>
                           );
                         })}
@@ -560,10 +563,10 @@ export function SchedulePage() {
           {shownCourses.some((c) => c.examA || c.examB) && (
             <Card>
               <div className="mb-2 flex flex-wrap items-center gap-2">
-                <h2 className="flex-1 font-semibold">📝 {t("schedule.exams")}</h2>
-                <Button variant="subtle" onClick={addExamsToCalendar}>📅 {t("schedule.examsToCalendar")}</Button>
+                <h2 className="flex-1 font-semibold"><AppIcon n="clipboard" /> {t("schedule.exams")}</h2>
+                <Button variant="subtle" onClick={addExamsToCalendar}><AppIcon n="calendar" /> {t("schedule.examsToCalendar")}</Button>
               </div>
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 {(["A", "B"] as const).map((w) => {
                   const rows = examTable(shownCourses, w);
                   if (!rows.length) return null;
@@ -637,7 +640,7 @@ function ManualEditor({ course, onClose, onSave }: { course: PlanCourse; onClose
     <div ref={box} role="dialog" aria-modal="true" aria-label={t("schedule.addCourse")} className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center sm:p-4" onClick={onClose}>
       <div className="max-h-[88vh] w-full max-w-2xl space-y-3 overflow-y-auto rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl" onClick={(e) => e.stopPropagation()}>
         <h2 className="text-lg font-semibold">{course.name ? t("schedule.edit") : t("schedule.addCourse")}</h2>
-        <div className="grid gap-2 sm:grid-cols-[1fr_7rem]">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_7rem]">
           <Input value={c.name} onChange={(e) => setC({ ...c, name: e.target.value })} placeholder={t("schedule.namePh")} aria-label={t("schedule.namePh")} />
           <Input type="number" min={0} step={0.5} value={c.points ?? ""} onChange={(e) => setC({ ...c, points: e.target.value ? +e.target.value : undefined })} placeholder={t("schedule.pointsPh")} aria-label={t("schedule.pointsPh")} />
         </div>
@@ -661,14 +664,14 @@ function ManualEditor({ course, onClose, onSave }: { course: PlanCourse; onClose
                 <span>–</span>
                 <input type="time" step={900} value={hhmm(l.end)} onChange={(e) => setLesson(gi, li, { end: toMin(e.target.value) })} className="rounded-lg border border-slate-300 px-2 py-1" aria-label={t("schedule.to")} />
                 <input value={l.where ?? ""} onChange={(e) => setLesson(gi, li, { where: e.target.value || undefined })} placeholder={t("schedule.wherePh")} className="w-28 rounded-lg border border-slate-300 px-2 py-1" aria-label={t("schedule.wherePh")} />
-                {g.lessons.length > 1 && <button type="button" aria-label={t("schedule.remove")} className="text-slate-400 hover:text-rose-600" onClick={() => setC({ ...c, groups: c.groups.map((x, i) => (i === gi ? { ...x, lessons: x.lessons.filter((_, j) => j !== li) } : x)) })}>✕</button>}
+                {g.lessons.length > 1 && <button type="button" aria-label={t("schedule.remove")} className="text-slate-400 hover:text-rose-600" onClick={() => setC({ ...c, groups: c.groups.map((x, i) => (i === gi ? { ...x, lessons: x.lessons.filter((_, j) => j !== li) } : x)) })}><AppIcon n="x" /></button>}
               </div>
             ))}
-            <button type="button" className="text-xs font-medium text-brand-700 hover:underline" onClick={() => setC({ ...c, groups: c.groups.map((x, i) => (i === gi ? { ...x, lessons: [...x.lessons, { type: types[1], day: 1, start: 600, end: 720 }] } : x)) })}>＋ {t("schedule.addLesson")}</button>
+            <button type="button" className="text-xs font-medium text-brand-700 hover:underline" onClick={() => setC({ ...c, groups: c.groups.map((x, i) => (i === gi ? { ...x, lessons: [...x.lessons, { type: types[1], day: 1, start: 600, end: 720 }] } : x)) })}><AppIcon n="plus" /> {t("schedule.addLesson")}</button>
           </div>
         ))}
-        <button type="button" className="text-sm font-medium text-brand-700 hover:underline" onClick={() => setC({ ...c, groups: [...c.groups, { id: String(c.groups.length + 1), lessons: c.groups[c.groups.length - 1].lessons.map((l) => ({ ...l })) }] })}>＋ {t("schedule.addGroup")}</button>
-        <div className="grid gap-2 sm:grid-cols-2">
+        <button type="button" className="text-sm font-medium text-brand-700 hover:underline" onClick={() => setC({ ...c, groups: [...c.groups, { id: String(c.groups.length + 1), lessons: c.groups[c.groups.length - 1].lessons.map((l) => ({ ...l })) }] })}><AppIcon n="plus" /> {t("schedule.addGroup")}</button>
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <label className="space-y-1 text-sm"><span className="text-xs text-slate-500">{t("schedule.moedA")}</span><Input type="date" value={c.examA ?? ""} onChange={(e) => setC({ ...c, examA: e.target.value || undefined })} /></label>
           <label className="space-y-1 text-sm"><span className="text-xs text-slate-500">{t("schedule.moedB")}</span><Input type="date" value={c.examB ?? ""} onChange={(e) => setC({ ...c, examB: e.target.value || undefined })} /></label>
         </div>
@@ -684,8 +687,8 @@ function ManualEditor({ course, onClose, onSave }: { course: PlanCourse; onClose
 
 type Built = { c: PlanCourse; s: ReturnType<typeof buildCourse> }[];
 /** Build it yourself: every part of every course on the grid; pick one of each kind, and what no longer fits goes away. */
-function SelfBuilder({ built, prefs, dayName, onPick, onClear, actions }: {
-  built: Built; prefs: Prefs; dayName: (d: number) => string;
+function SelfBuilder({ built, tones, prefs, dayName, onPick, onClear, actions }: {
+  built: Built; tones: Map<string, Tone>; prefs: Prefs; dayName: (d: number) => string;
   onPick: (code: string, type: string, key: string | null) => void; onClear: () => void; actions?: React.ReactNode;
 }) {
   const { t } = useTranslation();
@@ -706,17 +709,17 @@ function SelfBuilder({ built, prefs, dayName, onPick, onClear, actions }: {
         <span className="text-sm font-semibold">{t("schedule.selfProgress", { done: doneN, n: built.length })}</span>
         {m && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">{t("schedule.daysOn", { n: m.days })}</span>}
         {m && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">{t("schedule.gaps", { h: (m.gaps / 60).toFixed(1).replace(/\.0$/, "") })}</span>}
-        {clashes.size > 0 && <span className="rounded-full bg-rose-50 px-2 py-0.5 text-xs font-medium text-rose-700">⚠️ {t("schedule.selfClash")}</span>}
+        {clashes.size > 0 && <span className="rounded-full bg-rose-50 px-2 py-0.5 text-xs font-medium text-rose-700"><AppIcon n="alert" /> {t("schedule.selfClash")}</span>}
         <div className="ms-auto flex flex-wrap gap-2">
           {actions}
-          {chosen.length > 0 && <Button variant="subtle" onClick={onClear}>🧹 {t("schedule.selfReset")}</Button>}
+          {chosen.length > 0 && <Button variant="subtle" onClick={onClear}><AppIcon n="eraser" /> {t("schedule.selfReset")}</Button>}
         </div>
       </div>
       <div className="mb-3 flex flex-wrap gap-1.5 text-xs">
         {built.map(({ c, s }) => (
           <span key={c.code} className={`rounded-full border px-2 py-0.5 ${s.done ? "border-emerald-300 bg-emerald-50 text-emerald-800" : "border-slate-200 text-slate-600"}`}
-            style={{ borderInlineStartWidth: 4, borderInlineStartColor: `hsl(${hue(c.code)} 55% 55%)` }}>
-            {s.done ? "✓ " : ""}{c.name}{!s.done && s.missing.length ? ` · ${t("schedule.selfMissing", { what: s.missing.join(", ") })}` : ""}
+            style={bar(tones, c.code)}>
+            {s.done ? <><AppIcon n="check" />{" "}</> : ""}{c.name}{!s.done && s.missing.length ? ` · ${t("schedule.selfMissing", { what: s.missing.join(", ") })}` : ""}
           </span>
         ))}
       </div>
@@ -728,21 +731,20 @@ function SelfBuilder({ built, prefs, dayName, onPick, onClear, actions }: {
             {hours.map((h, i) => <div key={h} className="absolute text-[11px] text-slate-400" style={{ top: i * 48 - 6, insetInlineEnd: 6 }}>{hhmm(h * 60)}</div>)}
           </div>
           {days.map((d) => (
-            <div key={d} className="relative border-s border-slate-100" style={{ height: hours.length * 48, backgroundImage: "repeating-linear-gradient(to bottom, transparent 0 47px, rgb(241 245 249) 47px 48px)" }}>
+            <div key={d} className="relative border-s border-slate-100" style={{ height: hours.length * 48, backgroundImage: "repeating-linear-gradient(to bottom, transparent 0 47px, var(--color-slate-100) 47px 48px)" }}>
               {lanes(items.filter((l) => l.day === d)).map((l, i) => {
                 const top = ((l.start - first * 60) / 60) * 48, h = Math.max(22, ((l.end - l.start) / 60) * 48 - 2);
-                const hu = hue(l.code), clash = l.chosen && clashes.has(`${l.code}|${l.type}|${l.day}|${l.start}`);
+                const clash = l.chosen && clashes.has(`${l.code}|${l.type}|${l.day}|${l.start}`);
                 return (
                   <button key={i} type="button" aria-pressed={l.chosen} data-self={l.chosen ? "on" : "off"}
                     title={`${l.name} · ${l.type} · ${hhmm(l.start)}–${hhmm(l.end)}${l.where ? ` · ${l.where}` : ""}${l.who ? ` · ${l.who}` : ""}`}
                     onClick={() => onPick(l.code, l.type, l.chosen ? null : l.key)}
-                    className={`absolute overflow-hidden rounded-md px-1 py-0.5 text-start text-[10px] leading-tight transition ${l.chosen ? "shadow-sm" : "opacity-75 hover:opacity-100"} ${clash ? "ring-2 ring-rose-500" : ""}`}
-                    style={{ top, height: h, insetInlineStart: `calc(${(l.lane / l.of) * 100}% + 1px)`, width: `calc(${100 / l.of}% - 2px)`,
-                      background: l.chosen ? `hsl(${hu} 70% 90%)` : "white", border: l.chosen ? "none" : `1px dashed hsl(${hu} 50% 60%)`,
-                      borderInlineStart: `3px solid hsl(${hu} 55% 50%)`, color: `hsl(${hu} 45% 25%)` }}>
-                    <div className="truncate font-semibold">{l.chosen ? "✓ " : ""}{l.name}</div>
+                    className={`absolute overflow-hidden rounded-md px-1 py-0.5 text-start text-[10px] leading-tight transition ${l.chosen ? "shadow-sm" : "hover:shadow-sm"} ${clash ? "ring-2 ring-rose-500" : ""}`}
+                    style={{ ...courseBlock(tones.get(l.code) ?? "slate"), top, height: h, insetInlineStart: `calc(${(l.lane / l.of) * 100}% + 1px)`, width: `calc(${100 / l.of}% - 2px)`,
+                      ...(l.chosen ? {} : { background: "var(--surface, #fff)", outline: "1px dashed var(--course-border)", outlineOffset: -1 }) }}>
+                    <div className="truncate font-semibold">{l.chosen ? <><AppIcon n="check" />{" "}</> : ""}{l.name}</div>
                     <div className="truncate">{l.type} · <span dir="ltr">{hhmm(l.start)}–{hhmm(l.end)}</span></div>
-                    {l.who && h > 50 && <div className="truncate opacity-80">{l.who}</div>}
+                    {l.who && h > 50 && <div className="truncate">{l.who}</div>}
                   </button>
                 );
               })}

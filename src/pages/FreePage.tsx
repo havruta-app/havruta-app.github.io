@@ -1,3 +1,4 @@
+import { PageTitle } from "../components/ui";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useTranslation } from "react-i18next";
 import { classInWeek, db } from "../db/db";
@@ -16,7 +17,7 @@ export default function FreePage() {
   }, [], [] as Busy[]);
   return (
     <div className="mx-auto max-w-6xl space-y-4">
-      <h1 className="text-2xl font-bold text-slate-900">🤝 {t("free.title")}</h1>
+      <PageTitle n="users" tone="teal">{t("free.title")}</PageTitle>
       <FreeWindows mine={mine} />
     </div>
   );

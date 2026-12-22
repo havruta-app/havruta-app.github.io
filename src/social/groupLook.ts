@@ -4,16 +4,12 @@
  */
 import { useLiveQuery } from "dexie-react-hooks";
 import { getKV, setKV } from "../db/db";
+import { toneVars, type Tone } from "../components/ui/palette";
 
-export const GROUP_COLORS = [
-  { id: "sky", bg: "#eaf3fb", ring: "#c9dff2", ink: "#2f6a9e" },
-  { id: "mint", bg: "#e8f6ee", ring: "#c4e7d2", ink: "#23784a" },
-  { id: "peach", bg: "#fdf0e6", ring: "#f4d5bd", ink: "#9a5a26" },
-  { id: "lavender", bg: "#f1eefb", ring: "#d9d1f3", ink: "#5d4aa8" },
-  { id: "rose", bg: "#fbeef1", ring: "#f1cfd8", ink: "#a23b5a" },
-  { id: "sand", bg: "#f8f3e6", ring: "#e9dcb9", ink: "#7d6420" },
-] as const;
-export const GROUP_ICONS = ["👥", "📚", "🧠", "🧪", "💻", "📐", "🎯", "☕"] as const;
+const of = (id: Tone) => { const v = toneVars(id) as Record<string, string>; return { id, bg: v["--course-bg"], ring: v["--course-border"], ink: v["--course-text"] }; };
+// The order is stored with the group: keep it.
+export const GROUP_COLORS = (["sky", "mint", "amber", "violet", "rose", "teal"] as const).map(of);
+export const GROUP_ICONS = ["users", "book", "bulb", "flask", "monitor", "ruler", "target", "coffee"] as const;
 
 export interface GroupLook { color: number; icon: number }
 const KEY = "groups.looks";

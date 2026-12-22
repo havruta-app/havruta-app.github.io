@@ -67,7 +67,7 @@ test("timetable → calendar twice in a row: no duplicates", async ({ page, erro
   });
   await go(page, "#/schedule");
   for (const round of [1, 2]) {
-    await page.getByRole("button", { name: round === 1 ? "📅 ייבא ליומן חברותא" : "📅 עדכן ביומן חברותא" }).click();
+    await page.getByRole("button", { name: round === 1 ? "ייבא ליומן חברותא" : "עדכן ביומן חברותא" }).click();
     const dlg = page.getByRole("dialog");
     await expect(dlg.getByText(/ייבוא 2 שיעורים שבועיים \+ 2 מבחנים/)).toBeVisible();
     await dlg.getByRole("button", { name: round === 1 ? "ייבא ליומן" : "עדכן ביומן" }).click();

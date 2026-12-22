@@ -21,8 +21,9 @@ import { Alert, Button, Input, Select, Textarea } from "./ui";
 import { toast } from "./fx";
 import { SafeHtml, htmlText } from "./SafeHtml";
 import { RubricEditor } from "./RubricEditor";
+import { AppIcon } from "./ui/AppIcons";
 
-const CAT_ICON: Record<PinCat, string> = { error: "❌", good: "✅", question: "❓", note: "📝" };
+const CAT_ICON: Record<PinCat, string> = { error: "xCircle", good: "checkCircle", question: "help", note: "clipboard" };
 const CAT_CLS: Record<PinCat, string> = { error: "pill-urgent", good: "pill-ok", question: "pill-warn", note: "pill-quiet" };
 const pid = () => Math.random().toString(36).slice(2, 9);
 
@@ -90,26 +91,26 @@ export function StaffGrading({ course, account }: { course: Course; account?: Ac
         <label className="min-w-0 flex-1 text-xs text-slate-600">{t("grading.assignment")}
           <Select value={a.id} onChange={(e) => setAid(e.target.value)} className="mt-0.5">{assignments.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select>
         </label>
-        <Button variant="subtle" onClick={() => setEditRubric((v) => !v)} aria-expanded={editRubric}>📋 {t("grading.rubric")} ({rubricMax(rubric)})</Button>
-        <Button variant="subtle" onClick={exportCsv} disabled={!all.length}>⬇️ CSV</Button>
-        <Button variant="subtle" onClick={() => setImporting((v) => !v)} aria-expanded={importing} disabled={!all.length}>⬆️ {t("gimport.button")}</Button>
+        <Button variant="subtle" onClick={() => setEditRubric((v) => !v)} aria-expanded={editRubric}><AppIcon n="copy" /> {t("grading.rubric")} ({rubricMax(rubric)})</Button>
+        <Button variant="subtle" onClick={exportCsv} disabled={!all.length}><AppIcon n="download" /> CSV</Button>
+        <Button variant="subtle" onClick={() => setImporting((v) => !v)} aria-expanded={importing} disabled={!all.length}><AppIcon n="upload" /> {t("gimport.button")}</Button>
       </div>
       {importing && <Suspense fallback={null}><GradeImport subs={all} rubric={rubric} max={rubricMax(rubric)} grades={grades} by={me}
         onClose={() => setImporting(false)}
         onApply={(next, count) => { void updateWs(course.id, (w) => { w.grades[a.id] = next; }); setImporting(false); toast(t("gimport.done", { count })); }} /></Suspense>}
       {editRubric && <div className="rounded-2xl bg-slate-50 p-3"><RubricEditor rubric={rubric} onChange={(r) => void updateWs(course.id, (w) => { w.rubrics[a.id] = r; })} /></div>}
       {err && <Alert tone="error">{err}</Alert>}
-      {isDemo() && <p className="text-xs text-slate-500">🧪 {t("grading.demoNote")}</p>}
+      {isDemo() && <p className="text-xs text-slate-500"><AppIcon n="flask" /> {t("grading.demoNote")}</p>}
 
       {subs === null && !err ? <div className="h-40 animate-pulse rounded-2xl bg-slate-100" /> : subs && (
         <>
           <section className="rounded-2xl bg-white p-3 ring-1 ring-slate-200" aria-label={t("grading.hub")}>
             <div className="flex flex-wrap items-center gap-3">
-              <h3 className="font-semibold">🎯 {t("grading.hub")}</h3>
+              <h3 className="font-semibold"><AppIcon n="target" /> {t("grading.hub")}</h3>
               <span className="text-sm text-slate-600">{t("grading.progress", { done: prog.done, total: prog.assigned })}</span>
               {st && <span className="text-xs text-slate-500">{t("grading.statsLine", { mean: st.mean, median: st.median, n: st.n })}</span>}
-              {fromMoodle > 0 && <span className="text-xs text-slate-500" title={t("grading.moodleGradesHint")}>🎓 {t("grading.moodleGrades", { count: fromMoodle })}</span>}
-              <Button className="ms-auto" onClick={cont}>▶ {t("grading.continue")}</Button>
+              {fromMoodle > 0 && <span className="text-xs text-slate-500" title={t("grading.moodleGradesHint")}><AppIcon n="cap" /> {t("grading.moodleGrades", { count: fromMoodle })}</span>}
+              <Button className="ms-auto" onClick={cont}><AppIcon n="play" /> {t("grading.continue")}</Button>
             </div>
             <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-valuemin={0} aria-valuemax={prog.assigned} aria-valuenow={prog.done}>
               <div className="h-full rounded-full bg-emerald-500 transition-[width]" style={{ width: `${prog.assigned ? (prog.done / prog.assigned) * 100 : 0}%` }} />
@@ -128,7 +129,7 @@ export function StaffGrading({ course, account }: { course: Course; account?: Ac
             </div>
           </section>
 
-          <div className="grid gap-3 lg:grid-cols-[minmax(0,260px)_minmax(0,1fr)]">
+          <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,260px)_minmax(0,1fr)]">
             <ul className="max-h-[70vh] min-w-0 space-y-1 overflow-y-auto" aria-label={t("grading.list")}>
               {list.map((s, i) => {
                 const local = totalFor(grades[s.userid], rubric);
@@ -136,19 +137,19 @@ export function StaffGrading({ course, account }: { course: Course; account?: Ac
                 const groupStart = order === "group" && s.groupId && s.groupId !== list[i - 1]?.groupId;
                 return (
                   <li key={s.userid}>
-                    {groupStart && <p className="mt-2 px-1 text-xs font-semibold text-slate-500">👥 {s.groupName ?? s.groupId}</p>}
+                    {groupStart && <p className="mt-2 px-1 text-xs font-semibold text-slate-500"><AppIcon n="users" /> {s.groupName ?? s.groupId}</p>}
                     <button type="button" onClick={() => open(s.userid)} aria-current={s.userid === sel ? "true" : undefined}
                       className={`flex w-full items-center gap-2 rounded-xl px-3 py-2 text-start text-sm ${s.userid === sel ? "bg-brand-700 text-white" : "bg-white ring-1 ring-slate-200 hover:bg-slate-50"}`}>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-medium">{s.name}</span>
-                        <span className={`block truncate text-[11px] ${s.userid === sel ? "text-white/80" : "text-slate-500"}`}>{s.groupName ? `👥 ${s.groupName} · ` : ""}{t(`grading.st.${s.status}`)}{s.late ? ` · ⏰ ${t("grading.late")}` : ""}{grades[s.userid]?.recheck ? " · 🔁" : ""}</span>
+                        <span className={`block truncate text-[11px] ${s.userid === sel ? "text-white/80" : "text-slate-500"}`}>{s.groupName ? <><AppIcon n="users" /> {s.groupName} ·{" "}</> : ""}{t(`grading.st.${s.status}`)}{s.late ? <>{" "}· <AppIcon n="alarm" /> {t("grading.late")}</> : ""}{grades[s.userid]?.recheck ? <>{" "}· <AppIcon n="refresh" /></> : ""}</span>
                       </span>
-                      {tot !== null && <span title={local === null ? t("grading.moodleGradesHint") : undefined} className={`rounded-full px-2 text-xs font-semibold ${s.userid === sel ? "bg-white/20" : local === null ? "pill-info" : "pill-ok"}`}>{local === null ? "🎓 " : ""}<bdi dir="ltr">{tot}</bdi></span>}
+                      {tot !== null && <span title={local === null ? t("grading.moodleGradesHint") : undefined} className={`rounded-full px-2 text-xs font-semibold ${s.userid === sel ? "bg-white/20" : local === null ? "pill-info" : "pill-ok"}`}>{local === null ? <><AppIcon n="cap" />{" "}</> : ""}<bdi dir="ltr">{tot}</bdi></span>}
                     </button>
                   </li>
                 );
               })}
-              {!list.length && <li className="rounded-xl bg-slate-50 p-4 text-center text-xs text-slate-500">{filter === "todo" ? `🎉 ${t("grading.nothingLeft")}` : t("grading.emptyFilter")}</li>}
+              {!list.length && <li className="rounded-xl bg-slate-50 p-4 text-center text-xs text-slate-500">{filter === "todo" ? <><AppIcon n="party" /> {t("grading.nothingLeft")}</> : t("grading.emptyFilter")}</li>}
             </ul>
             {current ? (
               <GradePane key={`${a.id}-${current.userid}`} courseId={course.id} account={account} assignId={a.assignId} cmid={a.cmid} aKey={a.id} sub={current} all={all} team={team}
@@ -285,29 +286,29 @@ function GradePane({ courseId, account, assignId, cmid, aKey, sub, all, team, gr
     <section id="grade-pane" className="min-w-0 scroll-mt-20 space-y-3" aria-label={sub.name}>
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="min-w-0 flex-1 truncate text-lg font-bold">{sub.name}</h3>
-        {sub.groupName && <span className="pill pill-quiet">👥 {sub.groupName}</span>}
-        {sub.late && <span className="pill pill-warn">⏰ {t("grading.late")}</span>}
+        {sub.groupName && <span className="pill pill-quiet"><AppIcon n="users" /> {sub.groupName}</span>}
+        {sub.late && <span className="pill pill-warn"><AppIcon n="alarm" /> {t("grading.late")}</span>}
         {g.fromGroup && !g.override && <span className="pill pill-quiet">{t("grading.fromGroup")}</span>}
         {g.override && <span className="pill pill-warn">{t("grading.overridden")}</span>}
-        {typeof sub.moodleGrade === "number" && <span className="pill pill-info" title={t("grading.moodleGradesHint")}>🎓 {t("grading.inMoodle")}: <bdi dir="ltr">{sub.moodleGrade}</bdi></span>}
-        <Button variant="subtle" onClick={onNext}>{t("grading.next")} ◀</Button>
+        {typeof sub.moodleGrade === "number" && <span className="pill pill-info" title={t("grading.moodleGradesHint")}><AppIcon n="cap" /> {t("grading.inMoodle")}: <bdi dir="ltr">{sub.moodleGrade}</bdi></span>}
+        <Button variant="subtle" onClick={onNext}>{t("grading.next")} <AppIcon n="play" /></Button>
       </div>
 
       <div className="rounded-2xl bg-white ring-1 ring-slate-200">
         <div className="flex flex-wrap items-center gap-1 border-b border-slate-100 px-3 py-1.5 text-xs" role="toolbar" aria-label={t("grading.pinBar")}>
           <span className="text-slate-500">{sel ? t("grading.pinSelected") : t("grading.pinHint")}</span>
-          {PIN_CATS.map((c) => <button key={c} type="button" onClick={() => addPin(c)} className={`pill ${CAT_CLS[c]} hover:opacity-80`}>{CAT_ICON[c]} {labels[c]}</button>)}
-          <button type="button" onClick={() => setAi("ask")} disabled={ai === "busy" || !text} className="ms-auto rounded-lg px-2 py-0.5 text-slate-600 hover:bg-slate-100 disabled:opacity-40">{ai === "busy" ? t("grading.aiBusy") : `✨ ${t("grading.aiSuggest")}`}</button>
+          {PIN_CATS.map((c) => <button key={c} type="button" onClick={() => addPin(c)} className={`pill ${CAT_CLS[c]} hover:opacity-80`}><AppIcon n={CAT_ICON[c]} /> {labels[c]}</button>)}
+          <button type="button" onClick={() => setAi("ask")} disabled={ai === "busy" || !text} className="ms-auto rounded-lg px-2 py-0.5 text-slate-600 hover:bg-slate-100 disabled:opacity-40">{ai === "busy" ? t("grading.aiBusy") : <><AppIcon n="sparkles" /> {t("grading.aiSuggest")}</>}</button>
         </div>
         {files.length > 0 && (
           <div className="border-b border-slate-100 px-3 py-2">
-            <p className="mb-1.5 text-xs font-semibold text-slate-600">📎 {t("grading.files", { count: files.length })}</p>
+            <p className="mb-1.5 text-xs font-semibold text-slate-600"><AppIcon n="clip" /> {t("grading.files", { count: files.length })}</p>
             <ul className="space-y-1">
               {files.map((f) => {
-                const icon = { pdf: "📕", image: "🖼️", text: "📄", markdown: "📄", notebook: "📓", zip: "🗜️", docx: "📘", other: "📎" }[kindByName(f.name)];
+                const icon = { pdf: "file", image: "image", text: "file", markdown: "file", notebook: "notebook", zip: "archive", docx: "book", other: "clip" }[kindByName(f.name)];
                 return (
                   <li key={f.url} className="flex flex-wrap items-center gap-2 text-sm">
-                    <span className="min-w-0 flex-1 truncate" dir="auto">{icon} {f.name}</span>
+                    <span className="min-w-0 flex-1 truncate" dir="auto"><AppIcon n={icon} /> {f.name}</span>
                     <button type="button" onClick={() => setPreview(preview === f.url ? null : f.url)} className="min-h-8 rounded-lg bg-brand-700 px-3 py-0.5 text-xs font-medium text-white hover:bg-brand-800" aria-expanded={preview === f.url}>{preview === f.url ? t("grading.hidePreview") : t("grading.preview")}</button>
                     <a href={f.url} target="_blank" rel="noopener noreferrer" className="rounded-lg px-2 py-1 text-xs text-brand-700 hover:bg-brand-50">{t("grading.openFile")}</a>
                   </li>
@@ -331,9 +332,9 @@ function GradePane({ courseId, account, assignId, cmid, aKey, sub, all, team, gr
 
       {!!drafts.length && (
         <div className="rounded-2xl bg-violet-50 p-3 text-sm">
-          <div className="mb-1 flex items-center gap-2"><b>✨ {t("grading.aiDrafts")}</b><span className="text-xs text-slate-600">{t("grading.aiReview")}</span>
+          <div className="mb-1 flex items-center gap-2"><b><AppIcon n="sparkles" /> {t("grading.aiDrafts")}</b><span className="text-xs text-slate-600">{t("grading.aiReview")}</span>
             <button type="button" className="ms-auto text-xs text-brand-700 hover:underline" onClick={() => void save((x) => ({ ...x, pins: x.pins.map((p) => ({ ...p, draft: false })) }))}>{t("grading.acceptAll")}</button></div>
-          <ul className="space-y-1">{drafts.map((p) => <li key={p.id} className="flex items-start gap-2"><span>{CAT_ICON[p.cat]}</span><span className="min-w-0 flex-1">{p.quote && <code className="me-1 rounded bg-white px-1" dir="ltr">{p.quote}</code>}{p.comment}</span>
+          <ul className="space-y-1">{drafts.map((p) => <li key={p.id} className="flex items-start gap-2"><span><AppIcon n={CAT_ICON[p.cat]} /></span><span className="min-w-0 flex-1">{p.quote && <code className="me-1 rounded bg-white px-1" dir="ltr">{p.quote}</code>}{p.comment}</span>
             <button type="button" onClick={() => void setPin(p.id, { draft: false })} className="text-xs text-emerald-700 hover:underline">{t("grading.accept")}</button>
             <button type="button" onClick={() => void delPin(p.id)} className="text-xs text-red-700 hover:underline">{t("grading.reject")}</button></li>)}</ul>
         </div>
@@ -343,18 +344,18 @@ function GradePane({ courseId, account, assignId, cmid, aKey, sub, all, team, gr
         <ul className="space-y-1.5" aria-label={t("grading.pins")}>
           {g.pins.filter((p) => !p.draft).map((p) => (
             <li key={p.id} className="flex items-start gap-2 rounded-xl bg-white p-2 ring-1 ring-slate-200">
-              <span className={`pill ${CAT_CLS[p.cat]} shrink-0`}>{CAT_ICON[p.cat]} {labels[p.cat]}</span>
+              <span className={`pill ${CAT_CLS[p.cat]} shrink-0`}><AppIcon n={CAT_ICON[p.cat]} /> {labels[p.cat]}</span>
               <div className="min-w-0 flex-1 space-y-1">
                 {p.quote && <code className="block truncate rounded bg-slate-50 px-1.5 text-xs" dir="ltr">{p.quote}</code>}
                 <Input defaultValue={p.comment} placeholder={p.cat === "note" ? t("grading.notePh") : t("grading.commentPh")} onBlur={(e) => void setPin(p.id, { comment: e.target.value })} className="!py-1 text-sm" aria-label={t("grading.pinComment")} />
               </div>
-              <button type="button" onClick={() => void delPin(p.id)} aria-label={t("grading.remove")} className="px-1 text-slate-400 hover:text-red-700">✕</button>
+              <button type="button" onClick={() => void delPin(p.id)} aria-label={t("grading.remove")} className="px-1 text-slate-400 hover:text-red-700"><AppIcon n="x" /></button>
             </li>
           ))}
         </ul>
       )}
 
-      <div className="grid gap-3 rounded-2xl bg-slate-50 p-3 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 rounded-2xl bg-slate-50 p-3 md:grid-cols-2">
         <div className="min-w-0 space-y-2">
           <div className="flex flex-wrap gap-2">
             {rubric.questions.map((q) => (
@@ -371,14 +372,14 @@ function GradePane({ courseId, account, assignId, cmid, aKey, sub, all, team, gr
           </div>}
           <div className="text-2xl font-bold">{total ?? "—"} <span className="text-sm font-normal text-slate-500">/ {rubricMax(rubric)}</span></div>
           {team && sub.groupId && <label className="flex items-center gap-1.5 text-xs"><input type="checkbox" checked={toGroup} onChange={(e) => setToGroup(e.target.checked)} />{t("grading.toGroup", { n: members.length })}</label>}
-          <label className="flex items-center gap-1.5 text-xs"><input type="checkbox" checked={!!g.recheck} onChange={(e) => void save((x) => ({ ...x, recheck: e.target.checked }))} />🔁 {t("grading.recheck")}</label>
+          <label className="flex items-center gap-1.5 text-xs"><input type="checkbox" checked={!!g.recheck} onChange={(e) => void save((x) => ({ ...x, recheck: e.target.checked }))} /><AppIcon n="refresh" /> {t("grading.recheck")}</label>
         </div>
         <div className="min-w-0 space-y-2">
           <label className="block text-xs text-slate-600">{t("grading.comment")}<Textarea value={comment} onChange={(e) => setComment(e.target.value)} rows={3} dir="auto" className="mt-0.5" /></label>
-          <label className="block text-xs text-slate-600">🔒 {t("grading.staffNote")}<Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} dir="auto" placeholder={t("grading.staffNotePh")} className="mt-0.5" /></label>
+          <label className="block text-xs text-slate-600"><AppIcon n="lock" /> {t("grading.staffNote")}<Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} dir="auto" placeholder={t("grading.staffNotePh")} className="mt-0.5" /></label>
           <div className="flex flex-wrap items-center gap-2">
-            <Button onClick={() => setConfirm(true)} disabled={total === null || (!isDemo() && !account)}>⬆️ {t("grading.toMoodle")}</Button>
-            {g.savedToMoodle && <span className="text-xs text-emerald-700">✓ {t("grading.savedAt", { at: new Date(g.savedToMoodle).toLocaleString() })}</span>}
+            <Button onClick={() => setConfirm(true)} disabled={total === null || (!isDemo() && !account)}><AppIcon n="upload" /> {t("grading.toMoodle")}</Button>
+            {g.savedToMoodle && <span className="text-xs text-emerald-700"><AppIcon n="check" /> {t("grading.savedAt", { at: new Date(g.savedToMoodle).toLocaleString() })}</span>}
           </div>
         </div>
       </div>
@@ -397,7 +398,7 @@ function GradePane({ courseId, account, assignId, cmid, aKey, sub, all, team, gr
       {ai === "ask" && createPortal(
         <div ref={aiBox} className="fixed inset-0 z-[90] grid place-items-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-label={t("grading.aiTitle")}>
           <div className="w-full max-w-md space-y-3 rounded-2xl bg-white p-4 shadow-xl">
-            <h3 className="font-bold">✨ {t("grading.aiTitle")}</h3>
+            <h3 className="font-bold"><AppIcon n="sparkles" /> {t("grading.aiTitle")}</h3>
             <ul className="list-disc space-y-1 ps-5 text-sm text-slate-700">{(t("grading.aiTerms") as string).split(" | ").map((x) => <li key={x}>{x}</li>)}</ul>
             <Alert tone="warn">{t("grading.aiPolicy")}</Alert>
             <div className="flex justify-end gap-2"><Button variant="subtle" onClick={() => setAi("idle")}>{t("grading.cancel")}</Button><Button onClick={() => void runAi()}>{t("grading.aiGo")}</Button></div>

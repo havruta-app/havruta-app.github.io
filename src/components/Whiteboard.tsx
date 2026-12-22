@@ -8,25 +8,26 @@ import {
 } from "../social/canvas";
 import type { StudyRoom } from "../social/rtc";
 import { toast } from "./fx";
+import { AppIcon } from "./ui/AppIcons";
 
 type Tool = "select" | "hand" | "pen" | "hl" | "eraser" | "rect" | "ellipse" | "diamond" | "line" | "arrow" | "frame" | "text" | "sticky";
 type Bg = "dots" | "grid" | "lines" | "blank";
 type Change = { b: El | null; a: El | null };
 
 const TOOLS: { id: Tool; icon: string; code: string; key: string }[] = [
-  { id: "select", icon: "↖", code: "KeyV", key: "V" },
-  { id: "hand", icon: "✋", code: "KeyH", key: "H" },
-  { id: "pen", icon: "✏️", code: "KeyP", key: "P" },
-  { id: "hl", icon: "🖍️", code: "KeyM", key: "M" },
-  { id: "eraser", icon: "🧽", code: "KeyE", key: "E" },
-  { id: "rect", icon: "▭", code: "KeyR", key: "R" },
-  { id: "ellipse", icon: "◯", code: "KeyO", key: "O" },
-  { id: "diamond", icon: "◇", code: "KeyD", key: "D" },
-  { id: "line", icon: "╱", code: "KeyL", key: "L" },
-  { id: "arrow", icon: "➚", code: "KeyA", key: "A" },
-  { id: "frame", icon: "⬚", code: "KeyF", key: "F" },
-  { id: "text", icon: "T", code: "KeyT", key: "T" },
-  { id: "sticky", icon: "🗒️", code: "KeyS", key: "S" },
+  { id: "select", icon: "pointer", code: "KeyV", key: "V" },
+  { id: "hand", icon: "hand", code: "KeyH", key: "H" },
+  { id: "pen", icon: "pencil", code: "KeyP", key: "P" },
+  { id: "hl", icon: "mark", code: "KeyM", key: "M" },
+  { id: "eraser", icon: "eraser", code: "KeyE", key: "E" },
+  { id: "rect", icon: "rect", code: "KeyR", key: "R" },
+  { id: "ellipse", icon: "circle", code: "KeyO", key: "O" },
+  { id: "diamond", icon: "diamond", code: "KeyD", key: "D" },
+  { id: "line", icon: "line", code: "KeyL", key: "L" },
+  { id: "arrow", icon: "arrow", code: "KeyA", key: "A" },
+  { id: "frame", icon: "frame", code: "KeyF", key: "F" },
+  { id: "text", icon: "text", code: "KeyT", key: "T" },
+  { id: "sticky", icon: "sticky", code: "KeyS", key: "S" },
 ];
 const SHAPES: Tool[] = ["rect", "ellipse", "diamond", "line", "arrow", "frame"];
 const WIDTHS = [2, 4, 8, 16];
@@ -776,7 +777,7 @@ export default function Whiteboard({ room }: { room: StudyRoom }) {
   const cursors = [...room.cursors.entries()].filter(([, c]) => Date.now() - c.at < 8000);
   const dark = isDark();
   const btn = "flex h-8 min-w-8 shrink-0 items-center justify-center rounded-lg px-1.5 text-sm transition-colors duration-150 disabled:opacity-40";
-  const on = "bg-brand-600 text-white shadow-sm";
+  const on = "bg-brand-700 text-white shadow-sm";
   const off = "text-slate-700 hover:bg-slate-100";
   const tagFor = (el: El) => {
     const who = t("board.writtenBy", { name: nameOf(el.by.id, el.by.name), time: hhmm(el.at, lang) });
@@ -803,37 +804,37 @@ export default function Whiteboard({ room }: { room: StudyRoom }) {
       {/* Tools */}
       <div className="flex items-center gap-1 overflow-x-auto rounded-xl border border-slate-200 bg-white p-1 [scrollbar-width:thin]" role="toolbar" aria-label={t("board.tools")} data-tour="board-tools">
         {TOOLS.map((x) => (
-          <button key={x.id} type="button" className={`${btn} ${tool === x.id ? on : off} ${x.id === "text" ? "font-serif font-bold" : ""}`} aria-pressed={tool === x.id}
-            title={`${t(`board.tool.${x.id}`)} (${x.key})`} aria-label={t(`board.tool.${x.id}`)} onClick={() => setTool(x.id)}>{x.icon}</button>
+          <button key={x.id} type="button" className={`${btn} ${tool === x.id ? on : off}`} aria-pressed={tool === x.id}
+            title={`${t(`board.tool.${x.id}`)} (${x.key})`} aria-label={t(`board.tool.${x.id}`)} onClick={() => setTool(x.id)}><AppIcon n={x.icon} /></button>
         ))}
-        <button type="button" className={`${btn} ${off}`} title={t("board.tool.image")} aria-label={t("board.tool.image")} onClick={() => fileRef.current?.click()}>🖼️</button>
+        <button type="button" className={`${btn} ${off}`} title={t("board.tool.image")} aria-label={t("board.tool.image")} onClick={() => fileRef.current?.click()}><AppIcon n="image" /></button>
         <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void addImage(f); e.target.value = ""; }} />
         <span className="mx-1 h-6 w-px shrink-0 bg-slate-200" aria-hidden />
-        <button type="button" className={`${btn} ${off}`} onClick={undo} disabled={!hist.current.undo.length} title={`${t("board.undo")} (Ctrl+Z)`} aria-label={t("board.undo")}>↶</button>
-        <button type="button" className={`${btn} ${off}`} onClick={redo} disabled={!hist.current.redo.length} title={`${t("board.redo")} (Ctrl+Shift+Z)`} aria-label={t("board.redo")}>↷</button>
+        <button type="button" className={`${btn} ${off}`} onClick={undo} disabled={!hist.current.undo.length} title={`${t("board.undo")} (Ctrl+Z)`} aria-label={t("board.undo")}><AppIcon n="undo" /></button>
+        <button type="button" className={`${btn} ${off}`} onClick={redo} disabled={!hist.current.redo.length} title={`${t("board.redo")} (Ctrl+Shift+Z)`} aria-label={t("board.redo")}><AppIcon n="redo" /></button>
         <span className="ms-auto flex shrink-0 items-center gap-1">
-          <button type="button" className={`${btn} ${showAuthors ? on : off} whitespace-nowrap text-xs`} aria-pressed={showAuthors} onClick={() => { setShowAuthors(!showAuthors); setFilter(null); }}>👥 {t("board.authors")}</button>
+          <button type="button" className={`${btn} ${showAuthors ? on : off} whitespace-nowrap text-xs`} aria-pressed={showAuthors} onClick={() => { setShowAuthors(!showAuthors); setFilter(null); }}><AppIcon n="users" /> {t("board.authors")}</button>
           <span className="relative">
-            <button type="button" className={`${btn} ${off}`} aria-expanded={menu === "bg"} aria-haspopup="menu" title={t("board.bg")} aria-label={t("board.bg")} onClick={() => setMenu(menu === "bg" ? null : "bg")}>▦</button>
+            <button type="button" className={`${btn} ${off}`} aria-expanded={menu === "bg"} aria-haspopup="menu" title={t("board.bg")} aria-label={t("board.bg")} onClick={() => setMenu(menu === "bg" ? null : "bg")}><AppIcon n="grid" /></button>
             {menu === "bg" && (
               <div className="fixed z-[80] mt-1 w-40 rounded-xl border border-slate-200 bg-white p-1 shadow-lg" role="menu" style={{ insetInlineEnd: 12 }}>
                 {BGS.map((b) => <button key={b} type="button" role="menuitemradio" aria-checked={bg === b} className={`${menuItem} ${bg === b ? "bg-brand-50 font-medium" : ""}`} onClick={() => { setBg(b); setMenu(null); }}>{t(`board.bg_${b}`)}</button>)}
-                <button type="button" role="menuitemcheckbox" aria-checked={minimap} className={`${menuItem} mt-1 border-t border-slate-100`} onClick={() => { setMinimap(!minimap); setMenu(null); }}>{minimap ? "✓ " : ""}{t("board.minimap")}</button>
+                <button type="button" role="menuitemcheckbox" aria-checked={minimap} className={`${menuItem} mt-1 border-t border-slate-100`} onClick={() => { setMinimap(!minimap); setMenu(null); }}>{minimap ? <><AppIcon n="check" />{" "}</> : ""}{t("board.minimap")}</button>
               </div>
             )}
           </span>
           <span className="relative">
-            <button type="button" className={`${btn} ${off} whitespace-nowrap text-xs`} aria-expanded={menu === "export"} aria-haspopup="menu" onClick={() => setMenu(menu === "export" ? null : "export")}>⬇️ {t("board.export")}</button>
+            <button type="button" className={`${btn} ${off} whitespace-nowrap text-xs`} aria-expanded={menu === "export"} aria-haspopup="menu" onClick={() => setMenu(menu === "export" ? null : "export")}><AppIcon n="download" /> {t("board.export")}</button>
             {menu === "export" && (
               <div className="fixed z-[80] mt-1 w-40 rounded-xl border border-slate-200 bg-white p-1 shadow-lg" role="menu" style={{ insetInlineEnd: 12 }}>
-                <button type="button" role="menuitem" className={menuItem} onClick={() => void exportPng()}>🖼️ PNG</button>
-                <button type="button" role="menuitem" className={menuItem} onClick={exportSvg}>✒️ SVG</button>
-                <button type="button" role="menuitem" className={menuItem} onClick={() => void exportPdf()}>📄 {t("board.pdf")}</button>
+                <button type="button" role="menuitem" className={menuItem} onClick={() => void exportPng()}><AppIcon n="image" /> PNG</button>
+                <button type="button" role="menuitem" className={menuItem} onClick={exportSvg}><AppIcon n="pencil" /> SVG</button>
+                <button type="button" role="menuitem" className={menuItem} onClick={() => void exportPdf()}><AppIcon n="file" /> {t("board.pdf")}</button>
               </div>
             )}
           </span>
-          <button type="button" className={`${btn} ${off}`} onClick={() => { if (confirm(t("board.clearConfirm"))) { room.clearDrawing(); hist.current = { undo: [], redo: [] }; setSel([]); } }} title={t("board.clear")} aria-label={t("board.clear")}>🗑️</button>
-          <button type="button" className={`${btn} ${off}`} onClick={() => setFull(!full)} title={full ? t("board.exitFull") : t("board.full")} aria-label={full ? t("board.exitFull") : t("board.full")}>{full ? "🗗" : "⛶"}</button>
+          <button type="button" className={`${btn} ${off}`} onClick={() => { if (confirm(t("board.clearConfirm"))) { room.clearDrawing(); hist.current = { undo: [], redo: [] }; setSel([]); } }} title={t("board.clear")} aria-label={t("board.clear")}><AppIcon n="trash" /></button>
+          <button type="button" className={`${btn} ${off}`} onClick={() => setFull(!full)} title={full ? t("board.exitFull") : t("board.full")} aria-label={full ? t("board.exitFull") : t("board.full")}>{full ? <AppIcon n="window" /> : <AppIcon n="expand" />}</button>
         </span>
       </div>
       {/* Style */}
@@ -850,15 +851,15 @@ export default function Whiteboard({ room }: { room: StudyRoom }) {
             <span className="rounded-full bg-slate-700" style={{ width: 2 + i * 3, height: 2 + i * 3 }} />
           </button>
         ))}
-        <button type="button" className={`${btn} ${fill ? on : off} whitespace-nowrap text-xs`} aria-pressed={fill} onClick={() => setFill(!fill)}>◧ {t("board.fill")}</button>
+        <button type="button" className={`${btn} ${fill ? on : off} whitespace-nowrap text-xs`} aria-pressed={fill} onClick={() => setFill(!fill)}><AppIcon n="half" /> {t("board.fill")}</button>
         {sel.length > 0 && (
           <span className="ms-auto flex shrink-0 items-center gap-0.5 rounded-lg bg-brand-50 px-1 text-xs">
             <span className="whitespace-nowrap px-1 text-slate-600">{t("board.selected", { n: sel.length })}</span>
-            {one && (one.kind === "text" || one.kind === "sticky" || one.kind === "frame") && <button type="button" className={`${btn} ${off}`} onClick={() => startEdit(one, false)} title={t("board.editText")} aria-label={t("board.editText")}>✎</button>}
+            {one && (one.kind === "text" || one.kind === "sticky" || one.kind === "frame") && <button type="button" className={`${btn} ${off}`} onClick={() => startEdit(one, false)} title={t("board.editText")} aria-label={t("board.editText")}><AppIcon n="pencil" /></button>}
             <button type="button" className={`${btn} ${off}`} onClick={() => duplicate()} title={`${t("board.duplicate")} (Ctrl+D)`} aria-label={t("board.duplicate")}>⧉</button>
             <button type="button" className={`${btn} ${off}`} onClick={() => reorder(true)} title={`${t("board.front")} (])`} aria-label={t("board.front")}>⤒</button>
             <button type="button" className={`${btn} ${off}`} onClick={() => reorder(false)} title={`${t("board.back")} ([)`} aria-label={t("board.back")}>⤓</button>
-            <button type="button" className={`${btn} text-red-700 hover:bg-red-50`} onClick={del} title={`${t("board.delete")} (Delete)`} aria-label={t("board.delete")}>🗑</button>
+            <button type="button" className={`${btn} text-red-700 hover:bg-red-50`} onClick={del} title={`${t("board.delete")} (Delete)`} aria-label={t("board.delete")}><AppIcon n="trash" /></button>
           </span>
         )}
       </div>
@@ -912,7 +913,7 @@ export default function Whiteboard({ room }: { room: StudyRoom }) {
         )}
         {/* Zoom */}
         <div className="absolute bottom-2 start-2 z-10 flex items-center gap-0.5 rounded-xl border border-slate-200 bg-white/95 p-0.5 text-xs shadow-sm" data-tour="board-zoom">
-          <button type="button" className={`${btn} ${off} !h-7`} onClick={() => zoomBy(1 / 1.2)} aria-label={t("board.zoomOut")} title={t("board.zoomOut")}>−</button>
+          <button type="button" className={`${btn} ${off} !h-7`} onClick={() => zoomBy(1 / 1.2)} aria-label={t("board.zoomOut")} title={t("board.zoomOut")}><AppIcon n="minus" /></button>
           <button type="button" className={`${btn} ${off} !h-7 min-w-12 tabular-nums`} onClick={reset100} title={t("board.reset100")} aria-label={t("board.reset100")}>{Math.round(cam.z * 100)}%</button>
           <button type="button" className={`${btn} ${off} !h-7`} onClick={() => zoomBy(1.2)} aria-label={t("board.zoomIn")} title={t("board.zoomIn")}>+</button>
           <button type="button" className={`${btn} ${off} !h-7`} onClick={fit} aria-label={t("board.fit")} title={`${t("board.fit")} (Shift+1)`}>⤢</button>

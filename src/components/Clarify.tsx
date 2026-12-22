@@ -6,6 +6,7 @@ import { collectQA, digest } from "../staff/clarify";
 import { Modal } from "./Modal";
 import { toast } from "./fx";
 import { Alert, Button, Select, Textarea } from "./ui";
+import { AppIcon, StaffSeal } from "./ui/AppIcons";
 
 export default function Clarify({ posts, isVerified, names, onClose }: { posts: Post[]; isVerified: (p: Post) => boolean; names: string[]; onClose: () => void }) {
   const { t, i18n } = useTranslation();
@@ -31,7 +32,7 @@ export default function Clarify({ posts, isVerified, names, onClose }: { posts: 
     } catch { toast(t("factor.copyFailed")); }
   }
   return (
-    <Modal title={`📣 ${t("clarify.title")}`} onClose={onClose} wide>
+    <Modal title={<><AppIcon n="megaphone" /> {t("clarify.title")}</>} onClose={onClose} wide>
       <p className="text-sm text-slate-600">{t("clarify.intro")}</p>
       <div className="flex flex-wrap gap-2">
         <Select value={days} onChange={(e) => { setDays(Number(e.target.value)); fresh(); }} aria-label={t("clarify.period")} className="!w-auto">{[7, 14, 60].map((d) => <option key={d} value={d}>{t("clarify.days", { count: d })}</option>)}</Select>
@@ -41,10 +42,10 @@ export default function Clarify({ posts, isVerified, names, onClose }: { posts: 
       {!shown.length ? <p className="rounded-xl border border-dashed border-slate-300 p-4 text-center text-sm text-slate-500">{t("clarify.none")}</p> : <>
         <ul className="max-h-48 space-y-1 overflow-y-auto">{shown.map((x) => (
           <li key={x.id}><label className="flex min-h-9 items-start gap-2 rounded-lg px-1 py-1.5 text-sm hover:bg-slate-50"><input type="checkbox" className="mt-1" checked={picks[x.id] ?? x.verified} onChange={(e) => { setPicks({ ...picks, [x.id]: e.target.checked }); fresh(); }} />
-            <span className="min-w-0 break-words" dir="auto">{x.q.split("\n")[0].slice(0, 160)} {x.verified ? <span className="text-xs text-emerald-700">🎓 ✓</span> : <span className="text-xs text-amber-800">{t("clarify.unverified")}</span>}</span></label></li>))}</ul>
+            <span className="min-w-0 break-words" dir="auto">{x.q.split("\n")[0].slice(0, 160)} {x.verified ? <span className="text-xs text-emerald-700"><StaffSeal label={t("staffKey.verifiedHint")} /></span> : <span className="text-xs text-amber-800">{t("clarify.unverified")}</span>}</span></label></li>))}</ul>
         {chosen.length > 0 && <><Textarea rows={10} dir="auto" value={edited ?? out.text} onChange={(e) => setEdited(e.target.value)} aria-label={t("clarify.text")} />
           <Alert tone="info">{t("clarify.check")}</Alert>
-          <div className="flex flex-wrap gap-2"><Button onClick={() => void copy()}>📋 {t("clarify.copy")}</Button><Button variant="subtle" onClick={() => void navigator.clipboard.writeText(out.subject).then(() => toast(t("clarify.copied")), () => {})}>{t("clarify.copySubject")}</Button></div></>}
+          <div className="flex flex-wrap gap-2"><Button onClick={() => void copy()}><AppIcon n="copy" /> {t("clarify.copy")}</Button><Button variant="subtle" onClick={() => void navigator.clipboard.writeText(out.subject).then(() => toast(t("clarify.copied")), () => {})}>{t("clarify.copySubject")}</Button></div></>}
       </>}
     </Modal>
   );

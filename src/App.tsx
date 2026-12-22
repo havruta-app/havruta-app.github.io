@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useRef, useState, useMemo } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useCoursePrefs } from "./courses/prefs";
 import { db } from "./db/db";
@@ -59,9 +59,11 @@ const RoomDock = lazy(() => import("./components/RoomDock"));
 import { useActiveRoom } from "./social/activeRoom";
 import { tourDone } from "./tour/state";
 const PairReceive = lazy(() => import("./components/Pairing").then((m) => ({ default: m.PairReceive })));
-import { Alert } from "./components/ui";
+import { Alert, PageTitle } from "./components/ui";
 import { capturePairLink, pendingPair } from "./moodle/pairLink";
 import { pendingPayload } from "./share/pending";
+import { AppIcon, loadIcons } from "./components/ui/AppIcons";
+import { setCourseTones } from "./components/ui/palette";
 
 // A #pair= link from another device's QR code: keep it for this tab and clean the address bar.
 capturePairLink();
@@ -71,6 +73,10 @@ export default function App() {
   const unlocked = useUnlocked();
   const online = useOnline();
   const queued = useLiveQuery(() => db.outbox.count(), []) ?? 0;
+  // Every screen gives a course the same color.
+  const all = useLiveQuery(() => (unlocked ? db.courses.toArray() : []), [unlocked]);
+  useMemo(() => setCourseTones(all ?? []), [all]);
+  useEffect(() => { const id = setTimeout(() => void loadIcons(), 1500); return () => clearTimeout(id); }, []);
   useCoursePrefs(); // keeps course names of your own and hidden courses fresh across the app
   const route = useRoute(true);
   const liveRoom = useActiveRoom();
@@ -172,20 +178,20 @@ export default function App() {
   const hasHours = useLiveQuery(async () => unlocked && !(await modulesOff()).includes("hours") && (await db.kv.where("key").startsWith("private.hours.p.").filter((r) => !!r.value).count()) > 0, [unlocked]) ?? false;
 
   const nav: NavItem[] = [
-    { id: "", label: t("nav.dashboard"), icon: "🏠", group: "main" },
-    { id: "courses", label: t("nav.courses"), icon: "📚", group: "main" },
-    { id: "calendar", label: t("nav.calendar"), icon: "📅", group: "main" },
-    { id: "schedule", label: t("nav.schedule"), icon: "🗓️", group: "main" },
-    { id: "grades", label: t("nav.grades"), icon: "📊", group: "main" },
-    { id: "recordings", label: t("nav.recordings"), icon: "🎥", group: "main" },
-    { id: "groups", label: t("nav.groups"), icon: "👥", group: "main" },
-    { id: "mail", label: t("nav.mail"), icon: "📧", group: "main" },
-    { id: "cards", label: t("nav.cards"), icon: "🃏", group: "tools" },
-    { id: "notes", label: t("nav.notes"), icon: "📓", group: "tools" },
-    { id: "focus", label: t("nav.focus"), icon: "⏱️", group: "tools" },
-    ...(hasHours ? [{ id: "hours", label: t("nav.hours"), icon: "🤝", group: "tools" as const }] : []),
-    ...(ownerDevice ? [{ id: "admin", label: t("nav.admin"), icon: "🛡️", group: "end" as const }] : []),
-    { id: "settings", label: t("nav.settings"), icon: "⚙️", group: "end" },
+    { id: "", label: t("nav.dashboard"), icon: "sun", tone: "amber", group: "main" },
+    { id: "courses", label: t("nav.courses"), icon: "book", tone: "sky", group: "main" },
+    { id: "calendar", label: t("nav.calendar"), icon: "calendar", tone: "violet", group: "main" },
+    { id: "schedule", label: t("nav.schedule"), icon: "grid", tone: "mint", group: "main" },
+    { id: "grades", label: t("nav.grades"), icon: "chart", tone: "amber", group: "main" },
+    { id: "recordings", label: t("nav.recordings"), icon: "video", tone: "rose", group: "main" },
+    { id: "groups", label: t("nav.groups"), icon: "users", tone: "teal", group: "main" },
+    { id: "mail", label: t("nav.mail"), icon: "mail", tone: "sky", group: "main" },
+    { id: "cards", label: t("nav.cards"), icon: "layers", tone: "violet", group: "tools" },
+    { id: "notes", label: t("nav.notes"), icon: "notebook", tone: "mint", group: "tools" },
+    { id: "focus", label: t("nav.focus"), icon: "timer", tone: "slate", group: "tools" },
+    ...(hasHours ? [{ id: "hours", label: t("nav.hours"), icon: "heart" as const, tone: "rose" as const, group: "tools" as const }] : []),
+    ...(ownerDevice ? [{ id: "admin", label: t("nav.admin"), icon: "shield" as const, tone: "slate" as const, group: "end" as const }] : []),
+    { id: "settings", label: t("nav.settings"), icon: "sliders", tone: "slate", group: "end" },
   ];
   // Small counters on the menu: deadlines in the next 24 hours, grades not seen yet.
   const badges = useLiveQuery(async () => {
@@ -202,7 +208,7 @@ export default function App() {
   if (route[0] === "admin" && !ownerEnabled()) page = <AdminSetup />;
   else if (route[0] === "s") page = <GuestView route={route} />;
   else if (route[0] === "about") page = <Welcome started onStart={() => go("")} />;
-  else if (!unlocked) page = <>{pair && <div className="mx-auto mb-4 max-w-md"><Alert tone="info">📲 {t("pair.unlockFirst")}</Alert></div>}<LockScreen /></>;
+  else if (!unlocked) page = <>{pair && <div className="mx-auto mb-4 max-w-md"><Alert tone="info"><AppIcon n="phone" /> {t("pair.unlockFirst")}</Alert></div>}<LockScreen /></>;
   else if (pair) page = <PairReceive blob={pair.blob} onDone={() => setPair(null)} />;
   else if (invite) page = <JoinGroup group={invite} onDone={() => { setInvite(null); go("groups"); }} />;
   else if (route[0] === "connect") page = <Connect />;
@@ -218,12 +224,12 @@ export default function App() {
   else if (route[0] === "miluim") page = <MiluimPage />;
   else if (route[0] === "hours") page = <HoursPage />;
   else if (route[0] === "courses") page = <Dashboard mode="courses" />;
-  else if (route[0] === "messages") page = <div className="mx-auto max-w-4xl space-y-4"><h1 className="text-2xl font-bold text-slate-900">📣 {t("forums.allTitle")}</h1><Announcements initialOpen={new URLSearchParams(location.hash.split("?")[1] ?? "").get("d") ?? undefined} /></div>;
+  else if (route[0] === "messages") page = <div className="mx-auto max-w-4xl space-y-4"><PageTitle n="megaphone" tone="violet">{t("forums.allTitle")}</PageTitle><Announcements initialOpen={new URLSearchParams(location.hash.split("?")[1] ?? "").get("d") ?? undefined} /></div>;
   else if (route[0] === "recordings") page = <RecordingsPage />;
   else if (route[0] === "cards") page = <StudyToolsPage kind="cards" />;
   else if (route[0] === "notes") page = <StudyToolsPage kind="notes" />;
   else if (route[0] === "admin") page = <AdminPage />;
-  else page = <Dashboard />;
+  else page = <Dashboard onSearch={openPalette} />;
 
   const status = (
     <>
@@ -231,22 +237,22 @@ export default function App() {
         <span className={`h-2 w-2 rounded-full ${online ? "bg-emerald-500" : "animate-pulse bg-amber-500"}`} />{online ? t("nav.online") : t("nav.offline")}
       </span>
       {queued > 0 && (
-        <a href="#/settings" onClick={() => sessionStorage.setItem("havruta.scrollTo", "set-outbox")} className="rounded-full bg-amber-100 px-2 py-0.5 font-medium text-amber-900" title={t("outbox.title")}>📤 {queued}</a>
+        <a href="#/settings" onClick={() => sessionStorage.setItem("havruta.scrollTo", "set-outbox")} className="rounded-full bg-amber-100 px-2 py-0.5 font-medium text-amber-900" title={t("outbox.title")}><AppIcon n="upload" /> {queued}</a>
       )}
     </>
   );
   const shell = unlocked && route[0] !== "s" && route[0] !== "about";
   const logout = unlocked && !isDemo() ? () => vault.lock() : undefined;
-  const navProps = { items: nav, active, badge, onSearch: openPalette, onLogout: logout, status };
+  const navProps = { items: nav, active, badge, onSearch: openPalette, onLogout: logout, status, attention: !online || queued > 0 };
 
   return (
     <div className="min-h-dvh md:flex">
       <a href="#main" onClick={(e) => { e.preventDefault(); document.getElementById("main")?.focus(); }} className="sr-only focus:not-sr-only focus:fixed focus:start-2 focus:top-2 focus:z-50 focus:rounded-lg focus:bg-brand-700 focus:px-4 focus:py-2 focus:text-white">{t("a11y.skip")}</a>
       {shell && <Sidebar {...navProps} />}
       <div className="min-w-0 flex-1">
-        <header className={`sticky top-0 z-20 border-b border-slate-200/80 bg-white/85 backdrop-blur-md ${shell ? "md:hidden" : ""}`}>
+        <header className={`sticky top-0 z-20 border-b border-slate-200/80 bg-white/80 backdrop-blur-sm ${shell ? "md:hidden" : ""}`}>
           <div className="mx-auto flex max-w-6xl items-center gap-2 px-4 py-2.5 sm:gap-3">
-            <a href="#/" className="group flex min-h-11 items-center gap-2 font-bold text-brand-700">
+            <a href="#/" className="group flex min-h-11 items-center gap-2 font-extrabold text-slate-900">
               <AnimatedLogo size={30} animate={false} className="transition group-hover:scale-110 group-hover:-rotate-6" />
               <span className="text-lg">{t("app.name")}</span>
             </a>
@@ -258,7 +264,7 @@ export default function App() {
                     {!online && t("nav.offline")}<span className="sr-only">{online ? t("nav.online") : ""}</span>
                   </span>
                   <a href="#/focus" className="no-underline"><FocusPill /></a>
-                  <button onClick={openPalette} className="flex min-h-10 min-w-10 items-center justify-center rounded-lg border border-slate-200 text-sm text-slate-500 transition hover:bg-slate-100" title={t("palette.open")} aria-label={t("palette.open")}>🔎</button>
+                  <button onClick={openPalette} className="flex min-h-10 min-w-10 items-center justify-center rounded-lg border border-slate-200 text-sm text-slate-500 transition hover:bg-slate-100" title={t("palette.open")} aria-label={t("palette.open")}><AppIcon n="search" /></button>
                 </>
               ) : (
                 <>
@@ -308,7 +314,7 @@ function PageSkeleton() {
   return (
     <div className="animate-pulse space-y-4" aria-hidden>
       <div className="h-7 w-48 rounded-lg bg-slate-200" />
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">{[0, 1, 2, 3].map((i) => <div key={i} className="h-24 rounded-2xl bg-slate-200/70" />)}</div>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">{[0, 1, 2, 3].map((i) => <div key={i} className="h-24 rounded-2xl bg-slate-200" />)}</div>
     </div>
   );
 }

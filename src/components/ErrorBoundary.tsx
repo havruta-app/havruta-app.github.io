@@ -1,6 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import i18n from "i18next";
 import { scrub } from "../diag/debugLog";
+import { AppIcon, IconBadge } from "./ui/AppIcons";
 
 interface State { error: Error | null; note: string }
 
@@ -59,15 +60,15 @@ export class ErrorBoundary extends Component<{ children: ReactNode; resetKey?: s
     if (!this.state.error) return this.props.children;
     const btn = "min-h-11 rounded-xl px-4 py-2 text-sm font-medium";
     return (
-      <div role="alert" className="mx-auto max-w-lg space-y-3 rounded-2xl border border-red-200 bg-white p-6 text-center shadow-sm dark:border-red-900 dark:bg-slate-900">
-        <div className="text-4xl" aria-hidden>🧯</div>
+      <div role="alert" className="mx-auto max-w-lg space-y-3 rounded-2xl border border-red-200 bg-white p-6 text-center shadow-sm">
+        <IconBadge n="alert" tone="amber" size={56} />
         <h1 className="text-xl font-bold">{this.t("title")}</h1>
-        <p className="text-sm text-slate-600 dark:text-slate-300">{this.t("body")}</p>
+        <p className="text-sm text-slate-600">{this.t("body")}</p>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          <button className={`${btn} bg-brand-700 text-white hover:bg-brand-800`} onClick={() => location.reload()}>↻ {this.t("reload")}</button>
-          <button className={`${btn} bg-slate-100 hover:bg-slate-200 dark:bg-slate-800`} onClick={() => void this.backup()}>💾 {this.t("backup")}</button>
-          <button className={`${btn} bg-slate-100 hover:bg-slate-200 dark:bg-slate-800`} onClick={() => void this.copy()}>📋 {this.t("copy")}</button>
-          <button className={`${btn} bg-slate-100 hover:bg-slate-200 dark:bg-slate-800`} onClick={() => void this.clearCache()}>🧹 {this.t("clearCache")}</button>
+          <button className={`${btn} bg-brand-700 text-white hover:bg-brand-800`} onClick={() => location.reload()}><AppIcon n="refresh" /> {this.t("reload")}</button>
+          <button className={`${btn} bg-slate-100 hover:bg-slate-200`} onClick={() => void this.backup()}><AppIcon n="save" /> {this.t("backup")}</button>
+          <button className={`${btn} bg-slate-100 hover:bg-slate-200`} onClick={() => void this.copy()}><AppIcon n="copy" /> {this.t("copy")}</button>
+          <button className={`${btn} bg-slate-100 hover:bg-slate-200`} onClick={() => void this.clearCache()}><AppIcon n="eraser" /> {this.t("clearCache")}</button>
         </div>
         {this.state.note && <p className="break-words text-xs text-slate-600" aria-live="polite">{this.state.note}</p>}
         <a href="#/" onClick={() => this.setState({ error: null, note: "" })} className="block text-sm text-brand-700 underline">{this.t("home")}</a>

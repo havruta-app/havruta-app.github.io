@@ -13,6 +13,7 @@ import { Syllabus } from "../components/Syllabus";
 import { SheetPaper, usePrintSheet } from "../components/SheetPaper";
 import { ShareButton } from "../share/ShareButton";
 import { SendToNotes } from "../components/SendToNotes";
+import { AppIcon } from "../components/ui/AppIcons";
 const NoteCards = lazy(() => import("../components/NoteCards").then((m) => ({ default: m.NoteCards })));
 const ConceptMap = lazy(() => import("../components/ConceptMap").then((m) => ({ default: m.ConceptMap })));
 const MyNotes = lazy(() => import("../components/MyNotes").then((m) => ({ default: m.MyNotes })));
@@ -67,7 +68,7 @@ export function NotesTab({ courseId, courseName, open: openId, compact }: { cour
 
   const switcher = (
     <><CourseNotesStatus courseId={courseId} /><div role="tablist" aria-label={t("notes.sections")} className="mb-3 inline-flex rounded-xl bg-slate-100 p-1 text-sm">
-      {(["notes", "map", "mine", "syllabus"] as const).map((v) => <button key={v} role="tab" aria-selected={view === v} onClick={() => setView(v)} data-tour={v === "mine" ? "mynotes" : undefined} className={`rounded-lg px-3 py-1 ${view === v ? "bg-white font-semibold shadow-sm" : "text-slate-600"}`}>{v === "notes" ? `📓 ${t("course.notes")}` : v === "map" ? `🗺️ ${t("conceptMap.tab")}` : v === "mine" ? `📥 ${t("myNotes.title")}` : `✅ ${t("syllabus.title")}`}</button>)}
+      {(["notes", "map", "mine", "syllabus"] as const).map((v) => <button key={v} role="tab" aria-selected={view === v} onClick={() => setView(v)} data-tour={v === "mine" ? "mynotes" : undefined} className={`rounded-lg px-3 py-1 ${view === v ? "bg-white font-semibold shadow-sm" : "text-slate-600"}`}>{v === "notes" ? <><AppIcon n="notebook" /> {t("course.notes")}</> : v === "map" ? <><AppIcon n="map" /> {t("conceptMap.tab")}</> : v === "mine" ? <><AppIcon n="download" /> {t("myNotes.title")}</> : <><AppIcon n="checkCircle" /> {t("syllabus.title")}</>}</button>)}
     </div></>
   );
   if (view === "syllabus") return <div>{switcher}<Syllabus courseId={courseId} /></div>;
@@ -89,18 +90,18 @@ export function NotesTab({ courseId, courseName, open: openId, compact }: { cour
       <div className={`grid gap-4 ${compact ? "" : "lg:grid-cols-[15rem_1fr]"}`}>
         <aside className="space-y-2" aria-label={t("notes.list")}>
           <div className="flex gap-2">
-            <Button className="flex-1" onClick={() => void create()}>＋ {t("notes.new")}</Button>
-            <Button variant="subtle" onClick={() => setSheet(true)} title={t("notes.sheet")}>🖨️</Button>
-            {!compact && <Button variant="subtle" onClick={() => setStudio(true)} title={t("studio.withPdf")} aria-label={t("studio.withPdf")}>📖</Button>}
+            <Button className="flex-1" onClick={() => void create()}><AppIcon n="plus" /> {t("notes.new")}</Button>
+            <Button variant="subtle" onClick={() => setSheet(true)} title={t("notes.sheet")}><AppIcon n="printer" /></Button>
+            {!compact && <Button variant="subtle" onClick={() => setStudio(true)} title={t("studio.withPdf")} aria-label={t("studio.withPdf")}><AppIcon n="book" /></Button>}
           </div>
-          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={`🔎 ${t("notes.search")}`} aria-label={t("notes.search")} />
+          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("notes.search")} aria-label={t("notes.search")} />
           {!notes.length ? <p className="rounded-xl border border-dashed border-slate-300 p-4 text-center text-xs text-slate-500">{t("notes.empty")}</p> : (
             <ul className="max-h-[60vh] space-y-1 overflow-y-auto" style={compact ? { maxHeight: "7.5rem" } : undefined}>
               {shown.map((n) => (
                 <li key={n.id}>
                   <button onClick={() => setSel(n.id)} aria-current={n.id === sel ? "true" : undefined}
                     className={`w-full rounded-xl px-3 py-2 text-start text-sm ${n.id === sel ? "bg-brand-700 text-white" : "bg-white ring-1 ring-slate-200 hover:bg-slate-50"}`}>
-                    <div className="truncate font-medium">{n.pinToCheatSheet ? "📌 " : ""}{n.title}</div>
+                    <div className="truncate font-medium">{n.pinToCheatSheet ? <><AppIcon n="pin" />{" "}</> : ""}{n.title}</div>
                     <div className={`truncate text-[11px] ${n.id === sel ? "text-white/80" : "text-slate-500"}`}>{n.unit ? `${n.unit} · ` : ""}{ago(n.updatedAt, i18n.language)}</div>
                   </button>
                 </li>
@@ -190,7 +191,7 @@ function Editor({ note, all, onOpen, compact }: { note: Note; all: Note[]; onOpe
       <div className="flex flex-wrap items-center gap-3 text-xs">
         <label className="flex items-center gap-1">{t("notes.unit")}<Input defaultValue={note.unit ?? ""} onBlur={(e) => patch({ unit: e.target.value.trim() || undefined })} className="!w-36 !py-1" /></label>
         <label className="flex items-center gap-1">{t("notes.tags")}<Input defaultValue={note.tags.join(", ")} placeholder={t("notes.tagsHint")} onBlur={(e) => patch({ tags: e.target.value.split(/[,،]/).map((x) => x.trim()).filter(Boolean).slice(0, 10) })} className="!w-40 !py-1" /></label>
-        <label className="flex items-center gap-1.5"><input type="checkbox" checked={!!note.pinToCheatSheet} onChange={(e) => patch({ pinToCheatSheet: e.target.checked })} />📌 {t("notes.pin")}</label>
+        <label className="flex items-center gap-1.5"><input type="checkbox" checked={!!note.pinToCheatSheet} onChange={(e) => patch({ pinToCheatSheet: e.target.checked })} /><AppIcon n="pin" /> {t("notes.pin")}</label>
       </div>
 
       <div className={`grid gap-3 ${mode === "split" ? "lg:grid-cols-2" : ""}`}>
@@ -209,8 +210,8 @@ function Editor({ note, all, onOpen, compact }: { note: Note; all: Note[]; onOpe
               className="min-h-[50vh] w-full rounded-xl border border-slate-300 bg-white p-3 font-mono text-sm leading-6 outline-none focus:ring-2 focus:ring-brand-300" />
             {query !== null && (
               <ul role="listbox" aria-label={t("notes.linkTo")} className="absolute inset-x-3 bottom-3 z-10 max-h-48 overflow-y-auto rounded-xl bg-white p-1 text-sm shadow-lg ring-1 ring-slate-200">
-                {suggestions.map((n) => <li key={n.id}><button type="button" role="option" aria-selected={false} onMouseDown={(e) => { e.preventDefault(); pick(n.title); }} className="w-full rounded-lg px-2 py-1 text-start hover:bg-brand-50">📄 {n.title}</button></li>)}
-                {query.trim() && !findByTitle(all, query) && <li><button type="button" onMouseDown={(e) => { e.preventDefault(); pick(query.trim()); }} className="w-full rounded-lg px-2 py-1 text-start text-brand-700 hover:bg-brand-50">＋ {t("notes.newLink", { title: query.trim() })}</button></li>}
+                {suggestions.map((n) => <li key={n.id}><button type="button" role="option" aria-selected={false} onMouseDown={(e) => { e.preventDefault(); pick(n.title); }} className="w-full rounded-lg px-2 py-1 text-start hover:bg-brand-50"><AppIcon n="file" /> {n.title}</button></li>)}
+                {query.trim() && !findByTitle(all, query) && <li><button type="button" onMouseDown={(e) => { e.preventDefault(); pick(query.trim()); }} className="w-full rounded-lg px-2 py-1 text-start text-brand-700 hover:bg-brand-50"><AppIcon n="plus" /> {t("notes.newLink", { title: query.trim() })}</button></li>}
               </ul>
             )}
           </div>
@@ -224,17 +225,17 @@ function Editor({ note, all, onOpen, compact }: { note: Note; all: Note[]; onOpe
 
       <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
         <span>{t("notes.savedAt", { at: ago(note.updatedAt, i18n.language) })}</span>
-        <button type="button" onClick={() => setCards(true)} className="text-brand-700 hover:underline">🃏 {t("noteCards.open")}</button>
-        <button type="button" onClick={() => setHistory((h) => !h)} className="text-brand-700 hover:underline" aria-expanded={history}>🕓 {t("notes.history", { count: note.versions.length })}</button>
+        <button type="button" onClick={() => setCards(true)} className="text-brand-700 hover:underline"><AppIcon n="layers" /> {t("noteCards.open")}</button>
+        <button type="button" onClick={() => setHistory((h) => !h)} className="text-brand-700 hover:underline" aria-expanded={history}><AppIcon n="history" /> {t("notes.history", { count: note.versions.length })}</button>
         <SendToNotes title={title} markdown={body} className="ms-auto text-xs" />
-        <button type="button" onClick={remove} className="text-red-700 hover:underline">🗑 {t("notes.delete")}</button>
+        <button type="button" onClick={remove} className="text-red-700 hover:underline"><AppIcon n="trash" /> {t("notes.delete")}</button>
       </div>
       {history && <History note={note} current={body} onRestore={(b) => setBody(b)} />}
       {cards && <Suspense fallback={null}><NoteCards courseId={note.courseId} title={title} body={body} onClose={() => setCards(false)} /></Suspense>}
 
       <div className="rounded-xl bg-slate-50 p-3 text-sm">
-        <h3 className="text-xs font-semibold text-slate-600">↩ {t("notes.backlinks")}</h3>
-        {links.length ? <ul className="mt-1 flex flex-wrap gap-1.5">{links.map((n) => <li key={n.id}><button onClick={() => onOpen(n.id)} className="rounded-full bg-white px-2.5 py-0.5 text-xs ring-1 ring-slate-200 hover:bg-brand-50">📄 {n.title}</button></li>)}</ul>
+        <h3 className="text-xs font-semibold text-slate-600"><AppIcon n="reply" /> {t("notes.backlinks")}</h3>
+        {links.length ? <ul className="mt-1 flex flex-wrap gap-1.5">{links.map((n) => <li key={n.id}><button onClick={() => onOpen(n.id)} className="rounded-full bg-white px-2.5 py-0.5 text-xs ring-1 ring-slate-200 hover:bg-brand-50"><AppIcon n="file" /> {n.title}</button></li>)}</ul>
           : <p className="mt-1 text-xs text-slate-500">{t("notes.noBacklinks", { title })}</p>}
       </div>
     </section>
@@ -254,7 +255,7 @@ function History({ note, current, onRestore }: { note: Note; current: string; on
           {note.versions.map((x, k) => <option key={k} value={k}>{ago(x.at, i18n.language)}</option>)}
         </select>
         <span className="text-slate-500">{t("notes.diffHint")}</span>
-        <Button variant="subtle" className="ms-auto !py-1 text-xs" onClick={() => { onRestore(v.body); toast(t("notes.restored")); }}>↺ {t("notes.restore")}</Button>
+        <Button variant="subtle" className="ms-auto !py-1 text-xs" onClick={() => { onRestore(v.body); toast(t("notes.restored")); }}><AppIcon n="undo" /> {t("notes.restore")}</Button>
       </div>
       <pre dir="auto" className="max-h-72 overflow-auto rounded-lg bg-white p-2 font-mono text-xs leading-5">
         {diff.map((d, k) => <div key={k} className={d.kind === "add" ? "bg-emerald-50 text-emerald-900" : d.kind === "del" ? "bg-red-50 text-red-900 line-through" : "text-slate-600"}><span aria-hidden className="select-none">{d.kind === "add" ? "+ " : d.kind === "del" ? "− " : "  "}</span><span className="sr-only">{d.kind === "add" ? t("notes.added") : d.kind === "del" ? t("notes.removed") : ""}</span>{d.text || " "}</div>)}
@@ -280,9 +281,9 @@ function CheatSheet({ notes, courseName, onClose }: { notes: Note[]; courseName:
   return (
     <div className="space-y-3">
       <div className="no-print flex flex-wrap items-center gap-2">
-        <h2 className="flex-1 text-lg font-bold">🖨️ {t("notes.sheet")}</h2>
+        <h2 className="flex-1 text-lg font-bold"><AppIcon n="printer" /> {t("notes.sheet")}</h2>
         <Button variant="subtle" onClick={onClose}>{t("notes.backToNotes")}</Button>
-        <Button onClick={() => window.print()} disabled={!groups.length}>🖨️ {t("notes.printSheet")}</Button>
+        <Button onClick={() => window.print()} disabled={!groups.length}><AppIcon n="printer" /> {t("notes.printSheet")}</Button>
         <ShareButton disabled={!groups.length} build={() => ({ v: 1, t: "cheatsheet", title: t("shareItem.sheetTitle", { course: courseName }), course: courseName || undefined,
           cols: cols as 2 | 3 | 4, pt, dir, titles, groups: groups.map((g) => ({ unit: g.unit, notes: g.notes.map((n) => ({ title: n.title, body: n.body })) })) })} />
       </div>

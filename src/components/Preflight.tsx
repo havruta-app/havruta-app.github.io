@@ -7,8 +7,9 @@ import { clientFor } from "../moodle/sync";
 import { audit, type AuditInput, type AuditItem, type Finding, type Severity } from "../moodle/preflightAudit";
 import { safeHref } from "../lib/safe";
 import { Alert, Button, Card, errMsg } from "./ui";
+import { AppIcon } from "./ui/AppIcons";
 
-const LOOK: Record<Severity, [string, string]> = { critical: ["🔴", "bg-red-50"], warning: ["🟠", "bg-amber-50"], info: ["🔵", "bg-slate-50"] };
+const LOOK: Record<Severity, [string, string]> = { critical: ["xCircle", "bg-red-50"], warning: ["alert", "bg-amber-50"], info: ["info", "bg-slate-50"] };
 
 async function gather(course: Course, account: Account, partial: () => void): Promise<AuditInput> {
   const now = Math.floor(Date.now() / 1000);
@@ -50,18 +51,18 @@ export default function Preflight({ course, account }: { course: Course; account
   const n = (s: Severity) => (list ?? []).filter((f) => f.severity === s).length;
   return (
     <Card className="space-y-3">
-      <h3 className="font-bold text-slate-900">🛫 {t("preflight.title")}</h3>
+      <h3 className="font-bold text-slate-900"><AppIcon n="send" /> {t("preflight.title")}</h3>
       <p className="text-sm text-slate-600">{t("preflight.intro")}</p>
-      <Button onClick={() => void run()} disabled={busy || !account}>{busy ? t("common.loading") : list ? `↻ ${t("preflight.again")}` : `▶️ ${t("preflight.run")}`}</Button>
+      <Button onClick={() => void run()} disabled={busy || !account}>{busy ? t("common.loading") : list ? <><AppIcon n="refresh" /> {t("preflight.again")}</> : <><AppIcon n="play" /> {t("preflight.run")}</>}</Button>
       {err && <Alert tone="error">{err}</Alert>}
       {partial && <Alert tone="warn">{t("preflight.partial")}</Alert>}
-      {list && (!list.length ? <Alert tone="success">✅ {t("preflight.clean")}</Alert> : <>
-        <p className="flex flex-wrap gap-2 text-xs" aria-live="polite">{(["critical", "warning", "info"] as const).filter((s) => n(s)).map((s) => <span key={s} className={`rounded-full px-2.5 py-1 text-slate-800 ${LOOK[s][1]}`}>{LOOK[s][0]} {t(`preflight.sev.${s}`)}: {n(s)}</span>)}</p>
+      {list && (!list.length ? <Alert tone="success"><AppIcon n="checkCircle" /> {t("preflight.clean")}</Alert> : <>
+        <p className="flex flex-wrap gap-2 text-xs" aria-live="polite">{(["critical", "warning", "info"] as const).filter((s) => n(s)).map((s) => <span key={s} className={`rounded-full px-2.5 py-1 text-slate-800 ${LOOK[s][1]}`}><AppIcon n={LOOK[s][0]} /> {t(`preflight.sev.${s}`)}: {n(s)}</span>)}</p>
         <ul className="space-y-2">{list.map((f, i) => (
           <li key={i} className={`rounded-xl p-3 ${LOOK[f.severity][1]}`}>
-            <p className="text-sm font-semibold text-slate-900"><span aria-hidden>{LOOK[f.severity][0]}</span> {t(`preflight.check.${f.check}`, { detail: f.detail ?? "" })}</p>
+            <p className="text-sm font-semibold text-slate-900"><span aria-hidden><AppIcon n={LOOK[f.severity][0]} /></span> {t(`preflight.check.${f.check}`, { detail: f.detail ?? "" })}</p>
             <p className="break-words text-sm text-slate-700" dir="auto">{f.name}{f.section && f.section !== f.name && <span className="text-slate-500"> · {f.section}</span>}</p>
-            {f.url && safeHref(f.url, { allowHttp: true }) && <a href={safeHref(f.url, { allowHttp: true })} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-8 items-center text-xs text-brand-700 hover:underline">{t("preflight.fix")} ↗</a>}
+            {f.url && safeHref(f.url, { allowHttp: true }) && <a href={safeHref(f.url, { allowHttp: true })} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-8 items-center text-xs text-brand-700 hover:underline">{t("preflight.fix")} <AppIcon n="external" /></a>}
           </li>))}</ul></>)}
       <p className="text-xs text-slate-500">{t("preflight.note")}</p>
     </Card>

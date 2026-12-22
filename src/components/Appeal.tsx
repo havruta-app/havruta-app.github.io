@@ -9,6 +9,7 @@ import { staffOf } from "../courses/staff";
 import { Modal } from "./Modal";
 import { toast } from "./fx";
 import { Button, Card, Input, Select, Textarea, formatDate } from "./ui";
+import { AppIcon } from "./ui/AppIcons";
 
 const DAY = 86_400_000;
 interface AfterState { sat?: number; hide?: string[] }
@@ -26,20 +27,20 @@ export function PostExam({ courseId }: { courseId: string }) {
     .filter((e) => !st.hide?.includes(e.id)).sort((a, b) => b.at - a.at).slice(0, 2);
   return (
     <Card className="space-y-3">
-      <h2 className="font-semibold">🗓️ {t("appeal.after")}</h2>
+      <h2 className="font-semibold"><AppIcon n="calendar" /> {t("appeal.after")}</h2>
       {!list.length ? <div className="flex flex-wrap items-center gap-2 text-sm text-slate-600"><span className="min-w-0 flex-1">{t("appeal.none")}</span>
-        <Button variant="subtle" onClick={() => void setKV(key, { ...st, sat: Date.now(), hide: (st.hide ?? []).filter((x) => x !== "sat") })}>✋ {t("appeal.sat")}</Button></div>
+        <Button variant="subtle" onClick={() => void setKV(key, { ...st, sat: Date.now(), hide: (st.hide ?? []).filter((x) => x !== "sat") })}><AppIcon n="hand" /> {t("appeal.sat")}</Button></div>
         : list.map((e) => { const x = elapsed(e.at, now, rule); return (
           <div key={e.id} className="space-y-1.5" data-testid="after-exam">
             <p className="text-sm"><b dir="auto">{e.title}</b>: {x.over ? t("appeal.over", { total: x.total }) : t("appeal.passed", { passed: x.passed, total: x.total, date: formatDate(e.at, i18n.language) })}</p>
             <div className="h-1.5 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-brand-600" style={{ width: `${Math.min(100, (x.passed / x.total) * 100)}%` }} /></div>
-            <div className="flex flex-wrap gap-3 text-xs"><button type="button" className="min-h-8 text-brand-700 hover:underline" onClick={() => setAppeal(e.title)}>✍️ {t("appeal.write")}</button>
-              <button type="button" className="min-h-8 text-slate-600 hover:underline" onClick={() => void setKV(key, { ...st, hide: [...(st.hide ?? []), e.id], ...(e.id === "sat" ? { sat: undefined } : {}) })}>✓ {t("appeal.gotGrade")}</button></div>
+            <div className="flex flex-wrap gap-3 text-xs"><button type="button" className="min-h-8 text-brand-700 hover:underline" onClick={() => setAppeal(e.title)}><AppIcon n="write" /> {t("appeal.write")}</button>
+              <button type="button" className="min-h-8 text-slate-600 hover:underline" onClick={() => void setKV(key, { ...st, hide: [...(st.hide ?? []), e.id], ...(e.id === "sat" ? { sat: undefined } : {}) })}><AppIcon n="check" /> {t("appeal.gotGrade")}</button></div>
           </div>); })}
       <details className="text-xs text-slate-600"><summary className="cursor-pointer">{t("appeal.rule")}</summary>
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <Input type="number" min={1} max={120} key={rule.days} defaultValue={rule.days} aria-label={t("appeal.days")} className="!w-20 !py-1 text-center" onBlur={(e) => { const n = Math.min(120, Math.max(1, Math.round(Number(e.target.value)) || 14)); void setKV(RULE_KEY, { ...rule, days: n }); }} />
-          <Select value={rule.mode} aria-label={t("appeal.mode")} className="!w-auto !py-1" onChange={(e) => { const mode = e.target.value as Regulation["mode"]; void setKV(RULE_KEY, { mode, days: mode === "business" ? 10 : 14 }); }}>
+          <Select value={rule.mode} aria-label={t("appeal.mode")} className="!w-auto max-w-full !py-1" onChange={(e) => { const mode = e.target.value as Regulation["mode"]; void setKV(RULE_KEY, { mode, days: mode === "business" ? 10 : 14 }); }}>
             <option value="calendar">{t("appeal.calendar")}</option><option value="business">{t("appeal.business")}</option></Select></div>
         <p className="mt-1">{t("appeal.ruleHint")}</p></details>
       {appeal && <AppealDialog courseId={courseId} item={appeal} onClose={() => setAppeal("")} />}
@@ -63,9 +64,9 @@ export default function AppealDialog({ courseId, item, grade, onClose }: { cours
   const ready = points.some((p) => p.why.trim() || p.q.trim());
   const copy = async () => { try { await navigator.clipboard.writeText(body); toast(t("common.copied")); } catch { toast(t("appeal.copyManual"), 4000); } };
   return (
-    <Modal wide title={`✍️ ${t("appeal.title")}`} onClose={onClose}>
+    <Modal wide title={<><AppIcon n="write" /> {t("appeal.title")}</>} onClose={onClose}>
       <p className="text-xs text-slate-600">{t("appeal.intro")}</p>
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <label className="text-xs font-medium text-slate-600">{t("appeal.item")}<Input value={what} maxLength={120} dir="auto" onChange={(e) => { setEdited(null); setWhat(e.target.value); }} /></label>
         <label className="text-xs font-medium text-slate-600">{t("appeal.name")}<Input value={name} maxLength={80} dir="auto" onChange={(e) => { setEdited(null); setName(e.target.value); }} /></label>
       </div>
@@ -77,17 +78,17 @@ export default function AppealDialog({ courseId, item, grade, onClose }: { cours
           </div>
           <label className="block text-xs text-slate-600">{t("appeal.reason")}<Select value={p.reason} onChange={(e) => set(i, { reason: e.target.value as Reason })} className="!py-1">{(["sum", "solution", "rubric"] as const).map((r) => <option key={r} value={r}>{t(`appeal.reasons.${r}`)}</option>)}</Select></label>
           <label className="block text-xs text-slate-600">{t("appeal.why")}<Textarea rows={2} dir="auto" maxLength={1500} value={p.why} placeholder={t("appeal.whyPh")} onChange={(e) => set(i, { why: e.target.value })} /></label>
-          {points.length > 1 && <button type="button" className="min-h-8 text-xs text-red-700 hover:underline" onClick={() => { setEdited(null); setPoints((l) => l.filter((_, k) => k !== i)); }}>✕ {t("appeal.removePoint")}</button>}
+          {points.length > 1 && <button type="button" className="min-h-8 text-xs text-red-700 hover:underline" onClick={() => { setEdited(null); setPoints((l) => l.filter((_, k) => k !== i)); }}><AppIcon n="x" /> {t("appeal.removePoint")}</button>}
         </fieldset>
       ))}
-      {points.length < 10 && <Button variant="subtle" onClick={() => { setEdited(null); setPoints((l) => [...l, blank()]); }}>＋ {t("appeal.addPoint")}</Button>}
+      {points.length < 10 && <Button variant="subtle" onClick={() => { setEdited(null); setPoints((l) => [...l, blank()]); }}><AppIcon n="plus" /> {t("appeal.addPoint")}</Button>}
       <div className="flex items-center gap-2 text-xs"><span className="text-slate-600">{t("appeal.lang")}</span>
         <Select value={lang} aria-label={t("appeal.lang")} className="!w-auto !py-1" onChange={(e) => { setEdited(null); setLang(e.target.value as "he" | "en"); }}><option value="he">עברית</option><option value="en">English</option></Select></div>
       <label className="block text-xs font-medium text-slate-600">{t("appeal.draft")}<Textarea rows={9} dir={lang === "he" ? "rtl" : "ltr"} value={body} onChange={(e) => setEdited(e.target.value)} /></label>
       <div className="flex flex-wrap items-center gap-2">
-        <Button onClick={() => void copy()} disabled={!ready}>📋 {t("appeal.copy")}</Button>
+        <Button onClick={() => void copy()} disabled={!ready}><AppIcon n="copy" /> {t("appeal.copy")}</Button>
         {!!data?.staff.length && <Select value={to} aria-label={t("appeal.to")} className="!w-auto max-w-full !py-1.5" onChange={(e) => setTo(e.target.value)}><option value="">{t("appeal.to")}</option>{data.staff.map((s) => <option key={s.email} value={s.email}>{s.name}</option>)}</Select>}
-        {ready && <a className="rounded-lg px-3 py-2 text-sm font-medium text-brand-700 hover:bg-brand-50" href={`mailto:${encodeURIComponent(to).replace("%40", "@")}?subject=${encodeURIComponent(made.subject)}&body=${encodeURIComponent(body)}`}>✉️ {t("appeal.mail")}</a>}
+        {ready && <a className="rounded-lg px-3 py-2 text-sm font-medium text-brand-700 hover:bg-brand-50" href={`mailto:${encodeURIComponent(to).replace("%40", "@")}?subject=${encodeURIComponent(made.subject)}&body=${encodeURIComponent(body)}`}><AppIcon n="mail" /> {t("appeal.mail")}</a>}
       </div>
     </Modal>
   );

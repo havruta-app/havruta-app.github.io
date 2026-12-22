@@ -6,8 +6,9 @@ import type { PDFDocumentProxy } from "pdfjs-dist";
 import { PDF_TEXT_CSS, openPdf } from "../study/pdfjs";
 import { fixVisualHebrew, looksVisualHebrew } from "../study/search";
 import { Alert } from "./ui";
+import { AppIcon, type IconName } from "./ui/AppIcons";
 
-export interface PdfAction { id: string; label: string; run: (text: string, page: number) => void }
+export interface PdfAction { icon?: IconName; id: string; label: string; run: (text: string, page: number) => void }
 
 export function PdfPane({ blob, actions }: { blob: Blob; actions: PdfAction[] }) {
   const { t, i18n } = useTranslation();
@@ -96,13 +97,13 @@ export function PdfPane({ blob, actions }: { blob: Blob; actions: PdfAction[] })
     <div className="flex h-full min-h-0 flex-col">
       <style>{PDF_TEXT_CSS}</style>
       <div className="flex flex-wrap items-center gap-1 border-b border-slate-200 bg-white px-2 py-1 text-sm" role="toolbar" aria-label={t("studio.toolbar")}>
-        <button type="button" className={btn} disabled={page <= 1} onClick={() => to(page - 1)} aria-label={t("studio.prev")}><span aria-hidden className="inline-block rtl:rotate-180">‹</span></button>
+        <button type="button" className={btn} disabled={page <= 1} onClick={() => to(page - 1)} aria-label={t("studio.prev")}><AppIcon n="prev" /></button>
         <label className="flex items-center gap-1 text-xs text-slate-600">{t("studio.page")}
           <input key={page} type="number" min={1} max={pages || 1} defaultValue={page} onBlur={(e) => to(Number(e.target.value) || page)} onKeyDown={(e) => { if (e.key === "Enter") to(Number(e.currentTarget.value) || page); }}
             className="w-14 rounded-md border border-slate-300 bg-white px-1 py-1 text-center" /> <span className="tabular-nums">/ {pages || "…"}</span></label>
-        <button type="button" className={btn} disabled={page >= pages} onClick={() => to(page + 1)} aria-label={t("studio.next")}><span aria-hidden className="inline-block rtl:rotate-180">›</span></button>
+        <button type="button" className={btn} disabled={page >= pages} onClick={() => to(page + 1)} aria-label={t("studio.next")}><AppIcon n="next" /></button>
         <span className="ms-auto flex items-center">
-          <button type="button" className={btn} disabled={zoom <= 0.5} onClick={() => setZoom((z) => Math.max(0.5, z - 0.25))} aria-label={t("studio.zoomOut")}>−</button>
+          <button type="button" className={btn} disabled={zoom <= 0.5} onClick={() => setZoom((z) => Math.max(0.5, z - 0.25))} aria-label={t("studio.zoomOut")}><AppIcon n="minus" /></button>
           <button type="button" className={`${btn} text-xs tabular-nums`} onClick={() => setZoom(1)} title={t("studio.fit")}>{Math.round(zoom * 100)}%</button>
           <button type="button" className={btn} disabled={zoom >= 3} onClick={() => setZoom((z) => Math.min(3, z + 0.25))} aria-label={t("studio.zoomIn")}>+</button>
         </span>
@@ -118,7 +119,7 @@ export function PdfPane({ blob, actions }: { blob: Blob; actions: PdfAction[] })
       </div>
       {pick && createPortal(
         <div role="toolbar" aria-label={t("studio.selection")} className="fixed z-[60] flex animate-pop gap-1 rounded-full bg-slate-800 p-1 text-xs text-white shadow-lg" style={{ top: pick.top, insetInlineStart: pick.start }}>
-          {actions.map((a) => <button key={a.id} type="button" className="min-h-9 rounded-full px-3 font-medium hover:bg-white/15" onPointerDown={(e) => e.preventDefault()} onClick={() => { a.run(pick.text, page); getSelection()?.removeAllRanges(); setPick(null); }}>{a.label}</button>)}
+          {actions.map((a) => <button key={a.id} type="button" className="min-h-9 rounded-full px-3 font-medium hover:bg-white/15" onPointerDown={(e) => e.preventDefault()} onClick={() => { a.run(pick.text, page); getSelection()?.removeAllRanges(); setPick(null); }}>{a.icon && <><AppIcon n={a.icon} /> </>}{a.label}</button>)}
         </div>, document.body)}
     </div>
   );

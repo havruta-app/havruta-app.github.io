@@ -9,6 +9,7 @@ import { isDemo } from "../demo/mode";
 import { Markdown } from "./Markdown";
 import { Button } from "./ui";
 import { toast } from "./fx";
+import { AppIcon } from "./ui/AppIcons";
 
 export default function MessageDigest({ msgs }: { msgs: SourceMsg[] }) {
   const { t, i18n } = useTranslation();
@@ -38,8 +39,8 @@ export default function MessageDigest({ msgs }: { msgs: SourceMsg[] }) {
   return (
     <section className="rounded-2xl border border-amber-200 bg-amber-50 p-3">
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex w-full items-center gap-2 text-start">
-        <span className="flex-1 text-sm font-semibold text-slate-800">✨ {t("digest.title")} {points.length > 0 && <span className="text-xs font-normal text-slate-500">· {t("digest.count", { count: points.length })}</span>}</span>
-        <span aria-hidden className={`text-slate-400 transition ${open ? "rotate-180" : ""}`}>⌄</span>
+        <span className="flex-1 text-sm font-semibold text-slate-800"><AppIcon n="sparkles" /> {t("digest.title")} {points.length > 0 && <span className="text-xs font-normal text-slate-600">· {t("digest.count", { count: points.length })}</span>}</span>
+        <span aria-hidden className={`text-slate-400 transition ${open ? "rotate-180" : ""}`}><AppIcon n="chevron" /></span>
       </button>
       {open && (
         <div className="mt-2 space-y-2">
@@ -53,8 +54,8 @@ export default function MessageDigest({ msgs }: { msgs: SourceMsg[] }) {
             </ul>
           ) : <p className="text-sm text-slate-500">{t("digest.none")}</p>}
           <div className="flex flex-wrap items-center gap-2">
-            <Button variant="subtle" className="!py-1 text-xs" disabled={busy || !msgs.length} onClick={() => void summarize()}>{busy ? t("common.loading") : `✨ ${t("digest.ai")}`}</Button>
-            <span className="text-[11px] text-slate-500">🔒 {t("digest.privacy")}</span>
+            <Button variant="subtle" className="!py-1 text-xs" disabled={busy || !msgs.length} onClick={() => void summarize()}>{busy ? t("common.loading") : <><AppIcon n="sparkles" /> {t("digest.ai")}</>}</Button>
+            <span className="text-[11px] text-slate-500"><AppIcon n="lock" /> {t("digest.privacy")}</span>
           </div>
           {ai && <div className="rounded-xl bg-white p-3 text-sm ring-1 ring-amber-200"><Markdown text={ai} /></div>}
         </div>

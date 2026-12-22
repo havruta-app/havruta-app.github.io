@@ -16,6 +16,7 @@ import { SealedAttachment } from "./SealedAttachment";
 import { staffStatus, type StaffStatus } from "../social/staffStatus";
 import { ReportButton, useModeration } from "./ModerationUI";
 import { EXAM_KINDS, MOEDS, SEMESTERS, byQuestion, compareExams, matchesExam, type ExamFilter, type ExamMeta } from "../social/exams";
+import { AppIcon, StaffSeal } from "./ui/AppIcons";
 
 const KINDS: PostKind[] = ["summary", "question", "answer", "solution", "discussion"];
 const AD_EVERY = 8;
@@ -103,14 +104,14 @@ export function Feed({ courseHash, courseKey, context, groupId, showAds = true, 
 
   return (
     <div className="space-y-4">
-      {myLock ? <Alert tone="error">⛔ {t("mod.composerLocked")}</Alert> : <Composer courseHash={courseHash} courseKey={courseKey} groupId={groupId} staffName={staffName} exams={exams} />}
+      {myLock ? <Alert tone="error"><AppIcon n="ban" /> {t("mod.composerLocked")}</Alert> : <Composer courseHash={courseHash} courseKey={courseKey} groupId={groupId} staffName={staffName} exams={exams} />}
       {!groupId && <p className="text-xs text-slate-500">{t("feed.publicNote")}</p>}
-      {staffName && !groupId && !exams && <button type="button" className="min-h-9 text-sm font-medium text-brand-700 hover:underline" onClick={() => setClarify(true)}>📣 {t("clarify.button")}</button>}
+      {staffName && !groupId && !exams && <button type="button" className="min-h-9 text-sm font-medium text-brand-700 hover:underline" onClick={() => setClarify(true)}><AppIcon n="megaphone" /> {t("clarify.button")}</button>}
       {clarify && <Suspense fallback={null}><Clarify posts={visible} names={[...new Set(visible.flatMap((p) => (p.authorName ? [p.authorName] : [])))]} isVerified={(p) => staffOf(p.staffClaim, p.author) === "verified" || trustedVerifiers(p, staffOf).length > 0} onClose={() => setClarify(false)} /></Suspense>}
-      {exams && courseKey && <p className="text-xs text-slate-500">🗓️ {t("semesters.examsNote")}</p>}
+      {exams && courseKey && <p className="text-xs text-slate-500"><AppIcon n="calendar" /> {t("semesters.examsNote")}</p>}
       {!exams && !groupId && courseKey && (earlierCount > 0 || earlier) && (
         <label className="flex w-fit items-center gap-2 rounded-full bg-slate-100 px-3 py-1 text-xs text-slate-700">
-          <input type="checkbox" checked={earlier} onChange={(e) => setEarlier(e.target.checked)} /> 🗓️ {t("semesters.showEarlier", { n: earlierCount })}
+          <input type="checkbox" checked={earlier} onChange={(e) => setEarlier(e.target.checked)} /> <AppIcon n="calendar" /> {t("semesters.showEarlier", { n: earlierCount })}
         </label>
       )}
       <div className="flex flex-wrap items-center gap-1">
@@ -130,17 +131,17 @@ export function Feed({ courseHash, courseKey, context, groupId, showAds = true, 
       )}
       {msg && <Alert tone="info">{msg}</Alert>}
       {top.length === 0 ? (
-        <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-slate-300 bg-white/60 px-6 py-10 text-center">
-          <span className="animate-float text-4xl" aria-hidden>{exams ? "🗂️" : "💬"}</span>
+        <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-slate-300 bg-white/70 px-6 py-10 text-center">
+          <span className="animate-float text-4xl" aria-hidden>{exams ? <AppIcon n="layers" /> : <AppIcon n="chat" />}</span>
           <p className="text-sm text-slate-500">{exams ? t("exams.empty") : t("feed.empty")}</p>
           <div className="mt-1 flex flex-wrap justify-center gap-2">
             <button type="button" className="min-h-9 rounded-lg bg-brand-700 px-3 text-xs font-semibold text-white hover:bg-brand-800"
               onClick={() => { const box = document.querySelector<HTMLTextAreaElement>("form textarea"); box?.scrollIntoView({ behavior: "smooth", block: "center" }); box?.focus(); }}>
-              ✍️ {exams ? t("share.firstExam") : t("share.firstPost")}
+              <AppIcon n="write" /> {exams ? t("share.firstExam") : t("share.firstPost")}
             </button>
             {!groupId && (
               <a href={whatsappUrl(t("share.courseText", { course: context, url: SITE_URL }))} target="_blank" rel="noopener noreferrer"
-                className="inline-flex min-h-9 items-center rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-emerald-800 hover:bg-slate-50">💬 {t("share.inviteClass")}</a>
+                className="inline-flex min-h-9 items-center rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-emerald-800 hover:bg-slate-50"><AppIcon n="chat" /> {t("share.inviteClass")}</a>
             )}
           </div>
         </div>
@@ -208,23 +209,23 @@ function AttachButton({ files, setFiles, groupId }: { files: Attachment[]; setFi
       <div className="flex flex-wrap items-center gap-2">
         <input ref={input} type="file" multiple hidden onChange={(e) => pick(e.target.files)} />
         <Button type="button" variant="subtle" className="!px-2 !py-1 text-xs" disabled={busy || files.length >= 5} onClick={() => input.current?.click()}>
-          📎 {busy ? t("feed.attaching") : t("feed.attach")}
+          <AppIcon n="clip" /> {busy ? t("feed.attaching") : t("feed.attach")}
         </Button>
         {groupId && (
           <label className="flex items-center gap-1 text-xs text-slate-600" title={t("sealed.toggleHint")}>
-            <input type="checkbox" checked={seal} onChange={(e) => setSeal(e.target.checked)} disabled={busy} /> 🔒 {t("sealed.toggle")}
+            <input type="checkbox" checked={seal} onChange={(e) => setSeal(e.target.checked)} disabled={busy} /> <AppIcon n="lock" /> {t("sealed.toggle")}
           </label>
         )}
         {files.map((f) => (
           <span key={f.url} className="flex items-center gap-1 rounded bg-slate-100 px-2 py-0.5 text-xs">
-            {f.sealed ? "🔒 " : ""}{f.name}
-            <button type="button" aria-label={t("feed.removeFile")} onClick={() => setFiles(files.filter((x) => x.url !== f.url))}>×</button>
+            {f.sealed ? <><AppIcon n="lock" />{" "}</> : ""}{f.name}
+            <button type="button" aria-label={t("feed.removeFile")} onClick={() => setFiles(files.filter((x) => x.url !== f.url))}><AppIcon n="x" /></button>
           </span>
         ))}
       </div>
       {pendingFiles && (
         <div role="alertdialog" className="animate-fade-up space-y-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
-          <p>🔗 {groupId ? t("sealed.plainInGroup") : t("feed.linkWarn")}</p>
+          <p><AppIcon n="link" /> {groupId ? t("sealed.plainInGroup") : t("feed.linkWarn")}</p>
           <div className="flex gap-2">
             <Button type="button" className="!py-1 text-xs" onClick={async () => { await setKV("privacy.linkAck", true); const l = pendingFiles; setPendingFiles(null); await upload(l); }}>{t("feed.linkWarnOk")}</Button>
             <Button type="button" variant="ghost" className="!py-1 text-xs" onClick={() => { setPendingFiles(null); if (input.current) input.current.value = ""; }}>{t("common.cancel")}</Button>
@@ -290,7 +291,7 @@ function Composer({ courseHash, courseKey, groupId, staffName, exams = false }: 
       {!exams && (poll ? <PollFields value={poll} onChange={setPoll} /> : null)}
       {!exams && (
         <button type="button" className="text-xs text-brand-700 underline" onClick={() => setPoll(poll ? null : { options: ["", ""], multi: false, closesAt: null })}>
-          📊 {poll ? t("poll.removePoll") : t("poll.addPoll")}
+          <AppIcon n="chart" /> {poll ? t("poll.removePoll") : t("poll.addPoll")}
         </button>
       )}
       <AttachButton key={round} files={files} setFiles={setFiles} groupId={groupId} />
@@ -308,7 +309,7 @@ function Composer({ courseHash, courseKey, groupId, staffName, exams = false }: 
       </div>
       {askPublic && (
         <div role="alertdialog" className="animate-fade-up space-y-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
-          <p className="font-semibold">🌐 {t("feed.publicWarnTitle")}</p>
+          <p className="font-semibold"><AppIcon n="globe" /> {t("feed.publicWarnTitle")}</p>
           <p>{t("feed.publicWarn")}</p>
           <div className="flex flex-wrap gap-2">
             <Button type="button" className="!py-1 text-xs" onClick={async () => { await setKV("privacy.publicAck", true); await submit(undefined, true); }}>{t("feed.publicWarnOk")}</Button>
@@ -358,7 +359,7 @@ function PostCard({ post, replies, ctx, nested = false }: { post: Post; replies:
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const authorStatus = ctx.staffOf(post.staffClaim, post.author);
-  const verifiers = trustedVerifiers(post, ctx.staffOf).map(([pk, n]) => ctx.staffOf(n, pk) === "verified" ? `${n} ✓` : n);
+  const verifiers = trustedVerifiers(post, ctx.staffOf).map(([pk, n]) => ({ n, signed: ctx.staffOf(n, pk) === "verified" }));
   const iVerified = !!ctx.myStaffName && Object.values(post.staffVerifications ?? {}).includes(ctx.myStaffName);
   const answered = replies.some((r) => verifiedCount(r, ctx.staffOf) > 0);
   const sortedReplies = replies.slice().sort((a, b) => verifiedCount(b, ctx.staffOf) - verifiedCount(a, ctx.staffOf) || b.upvotes - a.upvotes || a.createdAt - b.createdAt);
@@ -368,19 +369,19 @@ function PostCard({ post, replies, ctx, nested = false }: { post: Post; replies:
     <article className={`rounded-xl border bg-white ${nested ? "p-3" : "p-4"} ${verifiers.length ? "border-emerald-300" : "border-slate-200"}`}>
       <header className="mb-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
         {!nested && <span className="rounded bg-brand-50 px-1.5 py-0.5 font-medium text-brand-700">{t(`feed.kind.${post.kind}`)}</span>}
-        {!nested && post.courseHash !== ctx.courseHash && <span className="rounded bg-amber-50 px-1.5 py-0.5 text-amber-800" title={t("semesters.earlierHint")}>🗓️ {t("semesters.earlier")}</span>}
+        {!nested && post.courseHash !== ctx.courseHash && <span className="rounded bg-amber-50 px-1.5 py-0.5 text-amber-800" title={t("semesters.earlierHint")}><AppIcon n="calendar" /> {t("semesters.earlier")}</span>}
         <span>{post.authorName || `${t("feed.anonymous")} ${post.author.slice(0, 6)}`}</span>
-        {authorStatus === "verified" && <span className="rounded bg-violet-100 px-1.5 py-0.5 font-medium text-violet-800" title={t("staffKey.verifiedHint")}>🎓 {t("roles.staffBadge")} ✓</span>}
-        {authorStatus === "name" && <span className="rounded bg-violet-100 px-1.5 py-0.5 font-medium text-violet-800" title={t("roles.staffBadgeHint")}>🎓 {t("roles.staffBadge")}</span>}
-        {authorStatus === "impostor" && <span className="rounded bg-amber-100 px-1.5 py-0.5 font-medium text-amber-800" title={t("staffKey.impostorHint")}>⚠️ {t("staffKey.impostor")}</span>}
+        {authorStatus === "verified" && <span className="rounded bg-violet-100 px-1.5 py-0.5 font-medium text-violet-800" title={t("staffKey.verifiedHint")}><StaffSeal /> {t("roles.staffBadge")}<span className="sr-only">, {t("staffKey.verifiedHint")}</span></span>}
+        {authorStatus === "name" && <span className="rounded bg-violet-100 px-1.5 py-0.5 font-medium text-violet-800" title={t("roles.staffBadgeHint")}><AppIcon n="cap" /> {t("roles.staffBadge")}</span>}
+        {authorStatus === "impostor" && <span className="rounded bg-amber-100 px-1.5 py-0.5 font-medium text-amber-800" title={t("staffKey.impostorHint")}><AppIcon n="alert" /> {t("staffKey.impostor")}</span>}
         <span>·</span>
         <time>{formatDate(post.createdAt * 1000, ctx.lang)}</time>
         {!nested && post.tags.map((tag) => <button key={tag} onClick={() => ctx.onTag(tag)} className="rounded bg-slate-100 px-1.5 hover:bg-slate-200">#{tag}</button>)}
         {post.pending && <span className="text-amber-700">{t("feed.pending")}</span>}
-        {!nested && post.kind === "question" && answered && <span className="rounded bg-emerald-100 px-1.5 font-medium text-emerald-800">✓ {t("feed.answered")}</span>}
+        {!nested && post.kind === "question" && answered && <span className="rounded bg-emerald-100 px-1.5 font-medium text-emerald-800"><AppIcon n="check" /> {t("feed.answered")}</span>}
       </header>
-      {ctx.moderated?.(post) && <div className="mb-1 rounded bg-red-50 px-2 py-0.5 text-xs text-red-800">🛡️ {t("mod.removedByOwner")}</div>}
-      {verifiers.length > 0 && <div className="mb-1 text-xs font-medium text-emerald-700">✓ {t("roles.verifiedBy", { names: verifiers.join(", ") })}</div>}
+      {ctx.moderated?.(post) && <div className="mb-1 rounded bg-red-50 px-2 py-0.5 text-xs text-red-800"><AppIcon n="shield" /> {t("mod.removedByOwner")}</div>}
+      {verifiers.length > 0 && <div className="mb-1 text-xs font-medium text-emerald-700"><AppIcon n="check" /> {t("roles.verifiedBy", { names: "" })}{verifiers.map((v, i) => <span key={i}>{i > 0 && ", "}{v.n}{v.signed && <>{" "}<StaffSeal label={t("staffKey.verifiedHint")} /></>}</span>)}</div>}
       {post.exam && <ExamChips exam={post.exam} />}
       {post.title && <h3 className="font-semibold">{post.title}</h3>}
       <Markdown text={post.body} className="text-sm text-slate-800" />
@@ -392,21 +393,21 @@ function PostCard({ post, replies, ctx, nested = false }: { post: Post; replies:
           ) : (
             <li key={a.url}>
               <a href={a.url} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex items-center gap-1 rounded border border-slate-200 px-2 py-1 text-xs text-brand-700 hover:bg-slate-50">
-                📎 <bdi>{a.name}</bdi>{a.size ? <span dir="ltr">· {formatSize(a.size)}</span> : null} <span dir="ltr" className="text-slate-400">({new URL(a.url).hostname})</span>
+                <AppIcon n="clip" /> <bdi>{a.name}</bdi>{a.size ? <span dir="ltr">· {formatSize(a.size)}</span> : null} <span dir="ltr" className="text-slate-400">({new URL(a.url).hostname})</span>
               </a>
             </li>
           ))}
         </ul>
       ) : null}
       <footer className="mt-2 flex flex-wrap gap-1">
-        <Button variant={post.votedByMe ? "primary" : "subtle"} className={small} onClick={() => upvote(post)}>▲ {t("feed.upvote")} {post.upvotes > 0 && post.upvotes}</Button>
+        <Button variant={post.votedByMe ? "primary" : "subtle"} className={small} onClick={() => upvote(post)}><AppIcon n="chevron" className="rotate-180" /> {t("feed.upvote")} {post.upvotes > 0 && post.upvotes}</Button>
         {!nested && (
           <Button variant="subtle" className={small} onClick={() => setOpen(!open)} aria-expanded={open}>
-            💬 {replies.length ? t("feed.replies", { count: replies.length }) : t("feed.reply")}
+            <AppIcon n="chat" /> {replies.length ? t("feed.replies", { count: replies.length }) : t("feed.reply")}
           </Button>
         )}
         {ctx.myStaffName && !iVerified && (nested || post.kind === "answer" || post.kind === "solution" || post.kind === "summary" || post.kind === "past_exam") && (
-          <Button variant="subtle" className={small} onClick={() => verifyAsStaff(post, ctx.myStaffName!)}>✓ {t("roles.markVerified")}</Button>
+          <Button variant="subtle" className={small} onClick={() => verifyAsStaff(post, ctx.myStaffName!)}><AppIcon n="check" /> {t("roles.markVerified")}</Button>
         )}
         {!nested && (
           <Button variant="ghost" className={small} onClick={async () => {
@@ -469,7 +470,7 @@ function MdEditor({ value, onChange, rows, placeholder }: { value: string; onCha
         {!preview && tools.map(([label, title, fn]) => (
           <button key={label} type="button" onClick={fn} title={title} aria-label={title} className="rounded px-1.5 py-0.5 font-mono text-slate-600 hover:bg-slate-100" dir="ltr">{label}</button>
         ))}
-        <button type="button" onClick={() => setPreview(!preview)} aria-pressed={preview} className="ms-auto rounded px-2 py-0.5 text-brand-700 hover:bg-brand-50">{preview ? `✏️ ${t("md.write")}` : `👁 ${t("md.preview")}`}</button>
+        <button type="button" onClick={() => setPreview(!preview)} aria-pressed={preview} className="ms-auto rounded px-2 py-0.5 text-brand-700 hover:bg-brand-50">{preview ? <><AppIcon n="pencil" /> {t("md.write")}</> : <><AppIcon n="eye" /> {t("md.preview")}</>}</button>
       </div>
       {preview
         ? <div className="min-h-16 px-3 py-2">{value.trim() ? <Markdown text={value} /> : <span className="text-sm text-slate-400">{t("md.nothing")}</span>}</div>
@@ -513,7 +514,7 @@ function ExamChips({ exam }: { exam: ExamMeta }) {
       <span className={c}>{t(`exams.semester.${exam.semester}`)}</span>
       <span className={c}>{t(`exams.moed.${exam.moed}`)}</span>
       {exam.lecturer && <span className={c}><bdi>{exam.lecturer}</bdi></span>}
-      {exam.hasOfficialSolution && <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-emerald-800">✓ {t("exams.hasSolution")}</span>}
+      {exam.hasOfficialSolution && <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-emerald-800"><AppIcon n="check" /> {t("exams.hasSolution")}</span>}
     </div>
   );
 }
@@ -539,7 +540,7 @@ function ExamFilters({ value, onChange, years }: { value: ExamFilter; onChange: 
         <option value="">{t("exams.anyKind")}</option>
         {EXAM_KINDS.map((k) => <option key={k} value={k}>{t(`exams.kind.${k}`)}</option>)}
       </Select>
-      <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={!!value.staffVerified} onChange={(e) => onChange({ ...value, staffVerified: e.target.checked || undefined })} />🎓✅ {t("exams.staffVerified")}</label>
+      <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={!!value.staffVerified} onChange={(e) => onChange({ ...value, staffVerified: e.target.checked || undefined })} /><AppIcon n="cap" /><AppIcon n="checkCircle" /> {t("exams.staffVerified")}</label>
     </div>
   );
 }

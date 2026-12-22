@@ -7,7 +7,7 @@ const top = (p) => p.evaluate(() => { document.activeElement?.blur(); scrollTo(0
 /** Park the drawn cursor out of the way. */
 const park = (p, x = 330, y = 420) => p.evaluate(([x, y]) => { const c = document.getElementById("reel-cursor"); if (c) { c.style.left = `${x}px`; c.style.top = `${y}px`; } }, [x, y]);
 const at = async (p, text, off = 30) => { await scrollTo(p, text, off, 1); await sleep(250); };
-const hideNote = (p) => p.evaluate(() => { for (const e of document.querySelectorAll("main *")) if (e.children.length <= 1 && /^🧪 מצב הדגמה|^מצב הדגמה: /.test(e.textContent)) e.style.display = "none"; });
+const hideNote = (p) => p.evaluate(() => { for (const e of document.querySelectorAll("main *")) if (e.children.length <= 1 && /^מצב הדגמה|^מצב הדגמה: /.test(e.textContent)) e.style.display = "none"; });
 
 export const families = {
   async home(b) {
@@ -20,7 +20,7 @@ export const families = {
   },
   async miluim(b) {
     const p = await page(b); await go(p, "#/miluim"); await park(p);
-    await p.getByRole("button", { name: /מחיקה|הסרה/ }).or(p.locator("main button", { hasText: /^[×✕✖]$/ })).first().click(); await sleep(400); await at(p, p.locator("main input[type=date]").first(), 130);
+    await p.getByRole("button", { name: /מחיקה|הסרה/ }).first().click(); await sleep(400); await at(p, p.locator("main input[type=date]").first(), 130);
     await record(p, "mil-add", async () => { const d = p.locator("main input[type=date]"); await sleep(200); await tap(p, d.nth(0), { pause: 150 }); await d.nth(0).fill(day(-9)); await sleep(350); await tap(p, d.nth(1), { pause: 150 }); await d.nth(1).fill(day(-3)); await sleep(350); await tap(p, btn(p, /הוספת תקופה/), { pause: 1300 }); });
     await top(p);
     await record(p, "mil-top", async () => { await sleep(700); await scrollTo(p, "שיעורים שפספסת", 330, 1500); await sleep(500); });
@@ -75,25 +75,25 @@ export const families = {
     await record(p, "syl-paste", async () => { await sleep(300); await tap(p, p.getByText("או הדביקו את הטקסט של הסילבוס"), { pause: 500 }); await tap(p, box, { pause: 200 }); await box.fill("מבחן סופי 70%\nתרגילי בית 30% (מגן)\nיש להגיש 9 מתוך 11 תרגילים\nמועד א׳: 12.2.2027\nשבוע 1: ערימות בינומיות\nשבוע 2: עצי AVL\nשבוע 3: טבלאות ערבול"); await sleep(900); await tap(p, btn(p, "סריקת הטקסט"), { pause: 900 }); });
     await record(p, "syl-found", async () => { await sleep(500); await scrollTo(p, p.getByRole("dialog").getByText("מבחנים").last(), 190, 2000).catch(() => {}); await sleep(900); });
     await record(p, "syl-approve", async () => { await scrollTo(p, p.getByRole("dialog").getByText(/נושאים/).last(), 60, 900).catch(() => {}); await tap(p, p.getByRole("dialog").getByRole("button", { name: /שמירה|אישור|הוספה/ }).last(), { pause: 1200 }); });
-    await go(p, "#/"); await go(p, course(1, "?tab=notes")); await p.getByRole("button", { name: /^📌 עצי AVL/ }).click(); await sleep(400); await at(p, p.locator("main textarea").last(), 80); await park(p);
+    await go(p, "#/"); await go(p, course(1, "?tab=notes")); await p.getByRole("button", { name: /^עצי AVL/ }).click(); await sleep(400); await at(p, p.locator("main textarea").last(), 80); await park(p);
     await record(p, "note", async () => { const t = p.locator("main textarea").last(); await tap(p, t, { pause: 100 }); await p.keyboard.press("Control+End"); await p.keyboard.type("\n\nסיבוב כפול: $O(1)$", { delay: 60 }); await sleep(300); await tap(p, btn(p, /^תצוגה מקדימה$/), { pause: 700 }); await sleep(1300); });
     await go(p, "#/"); await go(p, course(1, "?tab=study")); await sleep(400); await p.getByRole("tab", { name: "כרטיסיות" }).click(); await sleep(400); await at(p, "המבחן מחר", 120); await park(p);
     await record(p, "cram-start", async () => { await sleep(400); await tap(p, btn(p, /^התחלה/), { pause: 250 }); await scrollTo(p, "נשארו", 40, 500); await sleep(900); });
     await at(p, "נשארו", 40);
     await record(p, "cram", async () => { for (const [i, x] of [/ידעתי/, /עוד פעם/, /ידעתי/].entries()) { await tap(p, btn(p, /לחיצה להצגת התשובה|הפיכת הכרטיסייה/), { pause: i ? 750 : 950, ms: 350, scroll: false }); await tap(p, btn(p, x), { pause: 450, ms: 350, scroll: false }); } }, { tail: 700 });
-    await record(p, "cram-end", async () => { for (let i = 0; i < 9 && await p.getByText(/^🔥? ?נשארו/).count(); i++) { await tap(p, btn(p, /לחיצה להצגת התשובה|הפיכת הכרטיסייה/), { pause: 260, ms: 180, scroll: false }); await tap(p, btn(p, /ידעתי/), { pause: 260, ms: 180, scroll: false }); } await sleep(1200); });
+    await record(p, "cram-end", async () => { for (let i = 0; i < 9 && await p.getByText(/^נשארו/).count(); i++) { await tap(p, btn(p, /לחיצה להצגת התשובה|הפיכת הכרטיסייה/), { pause: 260, ms: 180, scroll: false }); await tap(p, btn(p, /ידעתי/), { pause: 260, ms: 180, scroll: false }); } await sleep(1200); });
     await go(p, course(1, "?tab=examhub")); await park(p); await at(p, "כמה זמן נשאר", 40).catch(() => {});
     await record(p, "examhub", async () => { await sleep(900); await p.evaluate(() => new Promise((r) => { const y = scrollY, t0 = performance.now(); const f = (n) => { const k = Math.min(1, (n - t0) / 2600); window.scrollTo(0, y + 520 * k * k * (3 - 2 * k)); k < 1 ? requestAnimationFrame(f) : r(); }; requestAnimationFrame(f); })); await sleep(700); });
   },
   async sheet(b) {
     const p = await page(b, { wide: true, view: { width: 820, height: 988 }, dsf: 1.5 }); await seed(p); await go(p, course(1, "?tab=notes")); await park(p, 600, 900);
-    await record(p, "sheet-open", async () => { await sleep(300); await tap(p, btn(p, /🖨️/), { pause: 900 }); await sleep(900); });
+    await record(p, "sheet-open", async () => { await sleep(300); await tap(p, btn(p, /דף נוסחאות/), { pause: 900 }); await sleep(900); });
     await at(p, p.locator("main button[aria-pressed]", { hasText: /^3$/ }), 60);
     await record(p, "sheet-cols", async () => { await sleep(300); for (const n of ["2", "3", "4"]) await tap(p, p.locator("main button[aria-pressed]", { hasText: new RegExp(`^${n}$`) }), { pause: 950 }); });
   },
   async share(b) {
-    const p = await page(b); await seed(p); await go(p, course(1, "?tab=study")); await sleep(400); await p.getByRole("tab", { name: "כרטיסיות" }).click(); await sleep(400); await at(p, p.getByRole("button", { name: /📤 שיתוף/ }), 240); await park(p);
-    await record(p, "share", async () => { await sleep(300); await tap(p, btn(p, /📤 שיתוף/), { pause: 1500 }); });
+    const p = await page(b); await seed(p); await go(p, course(1, "?tab=study")); await sleep(400); await p.getByRole("tab", { name: "כרטיסיות" }).click(); await sleep(400); await at(p, p.getByRole("button", { name: /שיתוף/ }), 240); await park(p);
+    await record(p, "share", async () => { await sleep(300); await tap(p, btn(p, /שיתוף/), { pause: 1500 }); });
     await record(p, "share-msg", async () => { const d = p.getByRole("dialog"); await sleep(500); await tap(p, d.getByRole("button", { name: /העתקת הקישור/ }), { pause: 1100 }).catch(() => sleep(1200)); });
     await guestLink(p);
     const link = await p.evaluate(async () => { const { encodeItem } = await import("/src/share/codec.ts");
@@ -130,7 +130,7 @@ export const families = {
     const p = await page(b); await go(p, "#/recordings"); await park(p);
     await record(p, "recs", async () => { await sleep(600); await scrollTo(p, p.getByText("הקלטות ההרצאות").first(), 170, 1300); await sleep(900); });
     await go(p, course(1, "?tab=recordings")); await btn(p, /^פרקים וזמנים:/).click(); await sleep(400); await at(p, p.getByLabel("זמן בהקלטה"), 300); await park(p);
-    await record(p, "chapter", async () => { await write(p, p.getByLabel("זמן בהקלטה"), "0:48:10", 45); await write(p, p.getByLabel("שם הפרק"), "סיבוב כפול ב-AVL", 45); await tap(p, btn(p, "＋ הוספה"), { pause: 700 }); await scrollTo(p, "סיבוב כפול ב-AVL", 200, 500); await sleep(900); });
+    await record(p, "chapter", async () => { await write(p, p.getByLabel("זמן בהקלטה"), "0:48:10", 45); await write(p, p.getByLabel("שם הפרק"), "סיבוב כפול ב-AVL", 45); await tap(p, btn(p, /^\s*הוספה$/), { pause: 700 }); await scrollTo(p, "סיבוב כפול ב-AVL", 200, 500); await sleep(900); });
     await p.keyboard.press("Escape"); await go(p, "#/"); await park(p);
     await record(p, "palette", async () => { await p.keyboard.press("Control+k"); await sleep(600); await p.getByRole("dialog").locator("input").first().focus(); await p.keyboard.type("מבני", { delay: 230 }); await sleep(1500); });
     await record(p, "theme", async () => { await p.keyboard.press("Control+a"); await p.keyboard.type("כהה", { delay: 170 }); await sleep(700); await tap(p, p.getByRole("dialog").getByRole("option").first(), { pause: 1600 }); });
@@ -140,13 +140,13 @@ export const families = {
     const p = await page(b); await mk(p); await park(p);
     await record(p, "group", async () => { await sleep(900); await scrollTo(p, "חדר לימוד חי", 160, 900); await sleep(700); });
     await record(p, "room-enter", async () => { await sleep(200); await tap(p, btn(p, /^כניסה לחדר$/), { pause: 1400 }); await sleep(700); });
-    await at(p, btn(p, /▶ התחלה/), 260);
-    await record(p, "room-timer", async () => { await sleep(300); await tap(p, btn(p, /▶ התחלה/), { pause: 300 }); await sleep(2700); });
+    await at(p, btn(p, /^\s*התחלה/), 260);
+    await record(p, "room-timer", async () => { await sleep(300); await tap(p, btn(p, /^\s*התחלה/), { pause: 300 }); await sleep(2700); });
     await tap(p, p.getByRole("tab", { name: /לוח/ })); await at(p, "לוח הכנה למבחן", 70).catch(() => {}); await park(p);
-    for (const x of ["לפתור את מבחן 2025", "לסכם ערמות"]) { await p.getByPlaceholder(/שחזור 2025|למשל/).first().fill(x); await btn(p, /^(＋ )?הוספה$/).click(); await sleep(300); }
-    await record(p, "tasks", async () => { await write(p, p.getByPlaceholder(/שחזור 2025|למשל/), "לכתוב דף נוסחאות", 45); await tap(p, btn(p, /^(＋ )?הוספה$/), { pause: 500 }); await tap(p, p.getByRole("button", { name: /בכתיבה/ }), { pause: 900 }); await tap(p, p.getByRole("button", { name: /^לבדיקה/ }), { pause: 700 }); await tap(p, p.getByRole("button", { name: /^מוכן/ }), { pause: 1100 }); });
-    const w = await page(b, { wide: true, view: { width: 780, height: 940 }, dsf: 1.5 }); await mk(w); await btn(w, /^כניסה לחדר$/).click(); await sleep(1300); await w.locator("summary", { hasText: "🖍️" }).click(); await sleep(1300);
-    const c = w.locator("canvas").first(); await scrollTo(w, c, 170, 1); await sleep(400); await w.locator("main button", { hasText: "✏️" }).first().click(); await sleep(300);
+    for (const x of ["לפתור את מבחן 2025", "לסכם ערמות"]) { await p.getByPlaceholder(/שחזור 2025|למשל/).first().fill(x); await btn(p, /^\s*הוספה$/).click(); await sleep(300); }
+    await record(p, "tasks", async () => { await write(p, p.getByPlaceholder(/שחזור 2025|למשל/), "לכתוב דף נוסחאות", 45); await tap(p, btn(p, /^\s*הוספה$/), { pause: 500 }); await tap(p, p.getByRole("button", { name: /בכתיבה/ }), { pause: 900 }); await tap(p, p.getByRole("button", { name: /^לבדיקה/ }), { pause: 700 }); await tap(p, p.getByRole("button", { name: /^מוכן/ }), { pause: 1100 }); });
+    const w = await page(b, { wide: true, view: { width: 780, height: 940 }, dsf: 1.5 }); await mk(w); await btn(w, /^כניסה לחדר$/).click(); await sleep(1300); await w.locator("summary", { hasText: "לוח משותף" }).click(); await sleep(1300);
+    const c = w.locator("canvas").first(); await scrollTo(w, c, 170, 1); await sleep(400); await w.getByRole("button", { name: "עט", exact: true }).first().click(); await sleep(300);
     const { moveTo } = await import("../reels/lib.mjs"); const m = await c.boundingBox(), X = (x) => m.x + m.width * x, Y = (y) => m.y + m.height * y, cur = (x, y) => w.evaluate(([x, y]) => { const c = document.getElementById("reel-cursor"); c.style.left = `${x}px`; c.style.top = `${y}px`; }, [x, y]);
     const line = async (pts) => { await w.mouse.move(X(pts[0][0]), Y(pts[0][1])); await w.mouse.down(); for (const [x, y] of pts.slice(1)) { await w.mouse.move(X(x), Y(y), { steps: 3 }); await cur(X(x), Y(y)); } await w.mouse.up(); };
     const ring = (x, y, r) => line(Array.from({ length: 20 }, (_, i) => [x + r * Math.cos(i / 3), y + r * (m.width / m.height) * Math.sin(i / 3)]));

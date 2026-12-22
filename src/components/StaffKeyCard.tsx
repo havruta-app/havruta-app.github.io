@@ -4,6 +4,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { getKV } from "../db/db";
 import { Alert, Button, errMsg } from "./ui";
 import { refreshStaffRoster } from "../moodle/sync";
+import { AppIcon } from "./ui/AppIcons";
 
 /**
  * For teaching staff: the personal line to paste once into their Moodle profile, so that students'
@@ -44,9 +45,9 @@ export function StaffKeyCard({ courseId, courseHash, moodleUserId, siteUrl }: { 
   return (
     <section className="rounded-2xl border border-violet-200 bg-violet-50/60 p-4 text-sm">
       <div className="flex flex-wrap items-center gap-2">
-        <h3 className="font-semibold text-violet-900">🎓 {t("staffKey.title")}</h3>
+        <h3 className="font-semibold text-violet-900"><AppIcon n="cap" /> {t("staffKey.title")}</h3>
         {verified
-          ? <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800">✓ {t("staffKey.active")}</span>
+          ? <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800"><AppIcon n="check" /> {t("staffKey.active")}</span>
           : <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">{t("staffKey.inactive")}</span>}
         {!open && <Button variant="ghost" className="ms-auto !px-2 !py-1 text-xs" onClick={show}>{verified ? t("staffKey.showAgain") : t("staffKey.setup")}</Button>}
       </div>

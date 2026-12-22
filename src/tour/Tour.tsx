@@ -6,6 +6,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { TOUR_DONE, TOUR_STEPS, placeCard } from "./steps";
+import { AppIcon } from "../components/ui/AppIcons";
 
 interface Rect { top: number; bottom: number; left: number; width: number; height: number }
 const PAD = 8;
@@ -93,7 +94,7 @@ export default function Tour({ onClose }: { onClose: () => void }) {
         {pos && (pos.side === "below" || pos.side === "above") && <span aria-hidden className="absolute h-0 w-0"
           style={{ left: pos.arrow - 9, borderLeft: "9px solid transparent", borderRight: "9px solid transparent", ...(pos.side === "below" ? { top: -9, borderBottom: "9px solid white" } : { bottom: -9, borderTop: "9px solid white" }) }} />}
         <div className="mb-1 flex items-center gap-2">
-          <span aria-hidden className="text-2xl">{step.icon}</span>
+          <span aria-hidden className="text-2xl"><AppIcon n={step.icon} /></span>
           <h2 id="tour-title" className="min-w-0 flex-1 font-bold text-slate-900">{t(`tour.${step.id}.title`)}</h2>
           <span className="shrink-0 text-xs text-slate-500">{t("tour.counter", { n: i + 1, total: TOUR_STEPS.length })}</span>
         </div>

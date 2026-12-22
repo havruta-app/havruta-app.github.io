@@ -2,6 +2,7 @@ import { Suspense, lazy, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../components/ui";
 import type { SharedItem } from "./payload";
+import { AppIcon } from "../components/ui/AppIcons";
 
 const ShareDialog = lazy(() => import("./ShareDialog"));
 
@@ -11,7 +12,7 @@ export function ShareButton({ build, disabled, variant = "subtle", label }: { bu
   const [item, setItem] = useState<SharedItem | null>(null);
   return (
     <>
-      <Button variant={variant} disabled={disabled} onClick={async () => { const i = await build(); if (i) setItem(i); }}>📤 {label ?? t("shareItem.button")}</Button>
+      <Button variant={variant} disabled={disabled} onClick={async () => { const i = await build(); if (i) setItem(i); }}><AppIcon n="upload" /> {label ?? t("shareItem.button")}</Button>
       {item && <Suspense fallback={null}><ShareDialog item={item} onClose={() => setItem(null)} /></Suspense>}
     </>
   );

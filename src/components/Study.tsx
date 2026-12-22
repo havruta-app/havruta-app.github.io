@@ -21,6 +21,8 @@ import type { FileSource } from "./AiChat";
 import { ShareButton } from "../share/ShareButton";
 import { QuizEditor } from "./QuizEditor";
 import { deleteQuiz, listQuizzes, saveQuiz, type SavedQuiz } from "../study/quizzes";
+import { AppIcon, IconBadge } from "./ui/AppIcons";
+import "./flip.css";
 
 type Sub = "ask" | "cards" | "quiz";
 
@@ -43,7 +45,7 @@ function useCite(courseId: string) {
 function SourceRef({ text, onOpen }: { text: string; onOpen: (ref: string) => void }) {
   const { t } = useTranslation();
   if (!parseSourceRef(text)) return <bdi>{text}</bdi>;
-  return <button type="button" onClick={(e) => { e.stopPropagation(); onOpen(text); }} className="text-brand-700 underline decoration-dotted hover:text-brand-900" title={t("cite.source")}>📄 <bdi>{text}</bdi></button>;
+  return <button type="button" onClick={(e) => { e.stopPropagation(); onOpen(text); }} className="text-brand-700 underline decoration-dotted hover:text-brand-900" title={t("cite.source")}><AppIcon n="file" /> <bdi>{text}</bdi></button>;
 }
 
 const money = (usd: number) => (usd < 0.01 ? "<$0.01" : `~$${usd.toFixed(2)}`);
@@ -57,9 +59,9 @@ export function StudyTab({ courseId, files, courseName = "" }: { courseId: strin
       <Materials courseId={courseId} files={files} docs={docs} />
       {/* Cards and quizzes work without material (import, own, saved); asking and AI generation need indexed files. */}
       <Tabs value={!docs.length && sub === "ask" ? "cards" : sub} onChange={setSub} items={[
-        ...(docs.length ? [{ id: "ask" as const, label: t("study.ask.tab"), icon: "❓" }] : []),
-        { id: "cards", label: t("study.cards.tab"), icon: "🃏" },
-        { id: "quiz" as const, label: t("study.quiz.tab"), icon: "📝" },
+        ...(docs.length ? [{ id: "ask" as const, label: t("study.ask.tab"), icon: "help" }] : []),
+        { id: "cards", label: t("study.cards.tab"), icon: "layers" },
+        { id: "quiz" as const, label: t("study.quiz.tab"), icon: "clipboard" },
       ]} />
       {docs.length > 0 && sub === "ask" && <Ask courseId={courseId} />}
       {(sub === "cards" || (!docs.length && sub === "ask")) && <Cards courseId={courseId} docs={docs} courseName={courseName} />}
@@ -89,7 +91,7 @@ function Materials({ courseId, files, docs }: { courseId: string; files: FileSou
   return (
     <Card className="space-y-3">
       <div>
-        <h2 className="font-semibold">📚 {t("study.materials.title")}</h2>
+        <h2 className="font-semibold"><AppIcon n="book" /> {t("study.materials.title")}</h2>
         <p className="text-sm text-slate-600">{t("study.materials.intro")}</p>
       </div>
       {readable.length > 0 && (
@@ -99,7 +101,7 @@ function Materials({ courseId, files, docs }: { courseId: string; files: FileSou
             {readable.map((f) => (
               <li key={f.name} className="flex items-center gap-2 text-sm">
                 <bdi className="min-w-0 flex-1 truncate">{f.name}</bdi>
-                {have.has(f.name) ? <span className="text-xs text-emerald-700">✓ {t("study.materials.added")}</span>
+                {have.has(f.name) ? <span className="text-xs text-emerald-700"><AppIcon n="check" /> {t("study.materials.added")}</span>
                   : <Button variant="subtle" disabled={!!busy} onClick={() => add(f.name, f.load, "moodle")}>{busy === f.name ? t("study.materials.reading") : t("study.materials.add")}</Button>}
               </li>
             ))}
@@ -107,7 +109,7 @@ function Materials({ courseId, files, docs }: { courseId: string; files: FileSou
         </details>
       )}
       <div className="flex flex-wrap items-center gap-2">
-        <Button variant="ghost" disabled={!!busy} onClick={() => input.current?.click()}>📎 {t("study.materials.upload")}</Button>
+        <Button variant="ghost" disabled={!!busy} onClick={() => input.current?.click()}><AppIcon n="clip" /> {t("study.materials.upload")}</Button>
         <input ref={input} type="file" hidden accept=".pdf,.pptx,.docx,.txt,.md,.py,.c,.h,.cpp,.java,.js,.ts,.json,.csv,.tex,.m,.r,.sql,.ipynb"
           onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void add(f.name, async () => f, "upload"); }} />
         {busy && <span className="flex items-center gap-2 text-sm text-slate-600"><span aria-hidden className="h-4 w-4 animate-spin rounded-full border-2 border-brand-100 border-t-brand-600" />{t("study.materials.readingFile", { name: busy })}</span>}
@@ -134,7 +136,7 @@ function DocRow({ d }: { d: StudyDoc }) {
   return (
     <li className="space-y-1 py-2">
       <div className="flex flex-wrap items-center gap-2 text-sm">
-        <span aria-hidden>{d.kind === "pdf" ? "📄" : d.kind === "pptx" ? "📊" : d.kind === "docx" ? "📝" : "💻"}</span>
+        <span aria-hidden>{d.kind === "pdf" ? <AppIcon n="file" /> : d.kind === "pptx" ? <AppIcon n="chart" /> : d.kind === "docx" ? <AppIcon n="clipboard" /> : <AppIcon n="monitor" />}</span>
         <bdi className="min-w-0 flex-1 truncate font-medium">{d.title}</bdi>
         <span className="text-xs text-slate-500">{t(d.kind === "pptx" ? "study.materials.slides" : "study.materials.pages", { count: d.pages })}</span>
         <button className="text-xs text-red-700 hover:underline" onClick={() => { if (confirm(t("study.materials.removeConfirm", { name: d.title }))) void removeDocument(d.id); }}>{t("study.materials.remove")}</button>
@@ -191,7 +193,7 @@ function Ask({ courseId }: { courseId: string }) {
     <Card className="space-y-3">
       <form onSubmit={find} className="flex gap-2">
         <Input className="flex-1" value={q} onChange={(e) => { setQ(e.target.value); setHits(null); }} placeholder={t("study.ask.placeholder")} aria-label={t("study.ask.placeholder")} />
-        <Button type="submit" variant="subtle" disabled={!q.trim()}>🔎 {t("study.ask.find")}</Button>
+        <Button type="submit" variant="subtle" disabled={!q.trim()}><AppIcon n="search" /> {t("study.ask.find")}</Button>
       </form>
       {hits && !hits.length && <Alert tone="info">{t("study.ask.noHits")}</Alert>}
       {hits && hits.length > 0 && (
@@ -199,13 +201,13 @@ function Ask({ courseId }: { courseId: string }) {
           <p className="text-sm text-slate-600">{t("study.ask.found", { count: hits.length })}</p>
           <SourceList hits={hits} open={open} setOpen={setOpen} onPage={(h) => cite.open({ courseId, docId: h.chunk.docId, title: h.chunk.docTitle, page: h.chunk.page, chunkId: h.chunk.id })} />
           {!answer && !busy && (
-            <Button onClick={ask}>✨ {t("study.ask.send")}{cost !== null && ` (${money(cost)})`}</Button>
+            <Button onClick={ask}><AppIcon n="sparkles" /> {t("study.ask.send")}{cost !== null && ` (${money(cost)})`}</Button>
           )}
           <p className="text-xs text-slate-500">{t("study.ask.privacy")}</p>
         </div>
       )}
       {busy && !answer && <p className="text-sm text-slate-500">{t("common.loading")}</p>}
-      {answer && <div className="rounded-xl bg-brand-50/40 p-3"><CiteContext.Provider value={(n) => { const h = hits?.[n - 1]; if (h) cite.open({ courseId, docId: h.chunk.docId, title: h.chunk.docTitle, page: h.chunk.page, chunkId: h.chunk.id }); }}><Markdown text={answer} /></CiteContext.Provider></div>}
+      {answer && <div className="rounded-xl bg-brand-50/60 p-3"><CiteContext.Provider value={(n) => { const h = hits?.[n - 1]; if (h) cite.open({ courseId, docId: h.chunk.docId, title: h.chunk.docTitle, page: h.chunk.page, chunkId: h.chunk.id }); }}><Markdown text={answer} /></CiteContext.Provider></div>}
       {cite.panel}
       {busy && <Button variant="ghost" onClick={() => abort.current?.abort()}>{t("study.stop")}</Button>}
       {err && <Alert tone="error">{err}</Alert>}
@@ -224,7 +226,7 @@ function SourceList({ hits, open, setOpen, onPage }: { hits: Hit[]; open: number
             <bdi className="min-w-0 flex-1 truncate">{h.chunk.docTitle}</bdi>
             <span className="text-xs text-slate-500">{t("study.page", { n: h.chunk.page })}</span>
           </button>
-          {open === i && <div className="border-t border-slate-100 p-2"><p className="whitespace-pre-wrap text-xs text-slate-700">{h.chunk.text}</p><button type="button" onClick={() => onPage(h)} className="mt-1 text-xs font-medium text-brand-700 hover:underline">📄 {t("study.ask.wholePage")}</button></div>}
+          {open === i && <div className="border-t border-slate-100 p-2"><p className="whitespace-pre-wrap text-xs text-slate-700">{h.chunk.text}</p><button type="button" onClick={() => onPage(h)} className="mt-1 text-xs font-medium text-brand-700 hover:underline"><AppIcon n="file" /> {t("study.ask.wholePage")}</button></div>}
         </li>
       ))}
     </ol>
@@ -325,14 +327,14 @@ function Cards({ courseId, docs, courseName }: { courseId: string; docs: StudyDo
   if (session?.length) return <StudyCards cards={session} onDone={() => setSession(null)} />;
   if (preview) return (
     <Card className="space-y-3">
-      <h3 className="font-semibold">📥 {t("study.cards.previewTitle", { count: preview.length })}</h3>
+      <h3 className="font-semibold"><AppIcon n="download" /> {t("study.cards.previewTitle", { count: preview.length })}</h3>
       <ul className="max-h-80 divide-y divide-slate-100 overflow-y-auto rounded-xl ring-1 ring-slate-200">
         {preview.slice(0, 30).map((c, i) => (
-          <li key={i} className="grid gap-2 p-2 text-sm sm:grid-cols-2"><Markdown text={c.front} /><div className="text-slate-600"><Markdown text={c.back} className="text-xs" />{c.tags?.length ? <div className="mt-1 text-[11px] text-slate-400">🏷 {c.tags.join(", ")}</div> : null}</div></li>
+          <li key={i} className="grid grid-cols-1 gap-2 p-2 text-sm sm:grid-cols-2"><Markdown text={c.front} /><div className="text-slate-600"><Markdown text={c.back} className="text-xs" />{c.tags?.length ? <div className="mt-1 text-[11px] text-slate-400"><AppIcon n="tag" /> {c.tags.join(", ")}</div> : null}</div></li>
         ))}
       </ul>
       {preview.length > 30 && <p className="text-xs text-slate-500">{t("study.cards.andMore", { count: preview.length - 30 })}</p>}
-      <div className="flex gap-2"><Button onClick={() => void confirmImport()}>✓ {t("study.cards.importConfirm", { count: preview.length })}</Button><Button variant="subtle" onClick={() => setPreview(null)}>{t("common.cancel")}</Button></div>
+      <div className="flex gap-2"><Button onClick={() => void confirmImport()}><AppIcon n="check" /> {t("study.cards.importConfirm", { count: preview.length })}</Button><Button variant="subtle" onClick={() => setPreview(null)}>{t("common.cancel")}</Button></div>
     </Card>
   );
   return (
@@ -343,36 +345,36 @@ function Cards({ courseId, docs, courseName }: { courseId: string; docs: StudyDo
           <label className="flex items-center gap-1 text-sm">{t("study.cards.count")}
             <Input type="number" min={4} max={40} value={n} onChange={(e) => setN(Math.max(4, Math.min(40, Number(e.target.value) || 12)))} className="w-20" />
           </label>
-          <Button onClick={generate} disabled={g.busy}>{g.busy ? t("study.making") : `✨ ${t("study.cards.make")}`}{!g.busy && est && ` (${money(est.usd)})`}</Button>
+          <Button onClick={generate} disabled={g.busy}>{g.busy ? t("study.making") : <><AppIcon n="sparkles" /> {t("study.cards.make")}</>}{!g.busy && est && ` (${money(est.usd)})`}</Button>
         </div>
       ) : <p className="text-xs text-slate-500">{t("study.cards.aiNeedsFiles")}</p>}
       {docs.length > 0 && est?.truncated && <p className="text-xs text-amber-700">{t("study.truncated")}</p>}
       {g.err && <Alert tone="error">{g.err}</Alert>}
       <div className="flex flex-wrap items-center gap-2">
         <input ref={fileRef} type="file" accept=".txt,.tsv,.csv,text/plain,text/csv,text/tab-separated-values" className="hidden" onChange={(e) => { void readImport(e.target.files?.[0]); e.target.value = ""; }} />
-        <Button variant="ghost" onClick={() => fileRef.current?.click()}>📥 {t("study.cards.import")}</Button>
+        <Button variant="ghost" onClick={() => fileRef.current?.click()}><AppIcon n="download" /> {t("study.cards.import")}</Button>
         <span className="text-[11px] text-slate-500">{t("study.cards.importHint")}</span>
       </div>
       <details className="rounded-xl bg-slate-50 p-2 text-sm">
-        <summary className="cursor-pointer font-medium">✍️ {t("study.cards.own")}</summary>
+        <summary className="cursor-pointer font-medium"><AppIcon n="write" /> {t("study.cards.own")}</summary>
         <form onSubmit={(e) => void addOwn(e)} className="mt-2 space-y-2">
           <Textarea value={front} onChange={(e) => setFront(e.target.value)} rows={2} dir="auto" placeholder={t("study.cards.frontPh", { ex: i18n.language === "he" ? "{{c1::תשובה}}" : "{{c1::answer}}", interpolation: { escapeValue: false } })} aria-label={t("study.cards.front")} />
           <Textarea value={back} onChange={(e) => setBack(e.target.value)} rows={2} dir="auto" placeholder={t("study.cards.backPh")} aria-label={t("study.cards.back")} />
           <p className="text-[11px] text-slate-500">{t("study.cards.clozeHint", { ex1: "{{c1::…}}", ex2: "{{c1::…::hint}}", interpolation: { escapeValue: false } })}</p>
-          <Button type="submit" disabled={!front.trim() || (!back.trim() && !/\{\{c\d+::/.test(front))}>＋ {t("study.cards.add")}</Button>
+          <Button type="submit" disabled={!front.trim() || (!back.trim() && !/\{\{c\d+::/.test(front))}><AppIcon n="plus" /> {t("study.cards.add")}</Button>
         </form>
       </details>
       {cards.length > 0 && (
         <>
           <div className="flex flex-wrap items-center gap-2">
-            <Button variant={due.length ? "primary" : "subtle"} disabled={!due.length} onClick={() => setSession(due)}>🃏 {t("study.cards.study", { count: due.length })}</Button>
-            <Button variant="ghost" onClick={exportAnki}>⬇️ {t("study.cards.anki")}</Button>
+            <Button variant={due.length ? "primary" : "subtle"} disabled={!due.length} onClick={() => setSession(due)}><AppIcon n="layers" /> {t("study.cards.study", { count: due.length })}</Button>
+            <Button variant="ghost" onClick={exportAnki}><AppIcon n="download" /> {t("study.cards.anki")}</Button>
             {/* Only the card text travels: no review history, ease or due dates. */}
             <ShareButton variant="ghost" build={() => ({ v: 1, t: "deck", title: t("shareItem.deckTitle", { course: courseName }), course: courseName || undefined, cards: cards.slice(0, 500).map((c) => ({ f: c.front, b: c.back, src: c.source })) })} />
             <span className="text-xs text-slate-500">{t("study.cards.total", { count: cards.length })}</span>
           </div>
           <div className="flex flex-wrap items-center gap-2 rounded-xl bg-amber-50 p-2 text-sm">
-            <span className="font-medium">🔥 {t("study.cards.cram")}</span>
+            <span className="font-medium"><AppIcon n="flame" /> {t("study.cards.cram")}</span>
             <select value={cramFilter} onChange={(e) => setCramFilter(e.target.value as CramFilter)} aria-label={t("study.cards.cramWhich")} className="rounded-md border border-slate-300 bg-white px-1.5 py-1 text-xs">
               {(["all", "marked", "hard"] as const).map((f) => <option key={f} value={f}>{t(`study.cards.cramFilter.${f}`)}</option>)}
             </select>
@@ -385,8 +387,8 @@ function Cards({ courseId, docs, courseName }: { courseId: string; docs: StudyDo
               {cardPage.shown.map((c) => (
                 <li key={c.id} className="flex items-start gap-2 py-2 text-sm">
                   <div className="min-w-0 flex-1"><Markdown text={c.front} /><div className="text-slate-500"><Markdown text={c.back} className="text-xs" /></div></div>
-                  <button className={`text-sm ${c.marked ? "" : "opacity-30 grayscale"}`} onClick={() => void db.flashcards.update(c.id, { marked: !c.marked, updatedAt: Date.now() })} aria-pressed={!!c.marked} aria-label={t("study.cards.mark")} title={t("study.cards.mark")}>⭐</button>
-                  <button className="text-xs text-red-700 hover:underline" onClick={() => void db.flashcards.delete(c.id)} aria-label={t("study.materials.remove")}>✕</button>
+                  <button className={`text-sm ${c.marked ? "" : "opacity-30 grayscale"}`} onClick={() => void db.flashcards.update(c.id, { marked: !c.marked, updatedAt: Date.now() })} aria-pressed={!!c.marked} aria-label={t("study.cards.mark")} title={t("study.cards.mark")}><AppIcon n="star" /></button>
+                  <button className="text-xs text-red-700 hover:underline" onClick={() => void db.flashcards.delete(c.id)} aria-label={t("study.materials.remove")}><AppIcon n="x" /></button>
                 </li>
               ))}
             </ul>
@@ -406,7 +408,7 @@ function FlipCard({ front, back, flipped, onFlip, label, tone = "slate" }: { fro
       <div role="button" tabIndex={0} aria-label={label} aria-pressed={flipped} onClick={(e) => { if (!(e.target as HTMLElement).closest("a,button")) onFlip(); }}
         onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onFlip(); } }} className="flip-in cursor-pointer rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-brand-400">
         <div className={face} aria-hidden={flipped}>{front}</div>
-        <div className={`${face} bg-brand-50/30`} aria-hidden={!flipped}>{back}</div>
+        <div className={`${face} bg-brand-50/60`} aria-hidden={!flipped}>{back}</div>
       </div>
     </div>
   );
@@ -457,7 +459,7 @@ function CramCards({ queue: start, onDone }: { queue: FlashCard[]; onDone: () =>
   useEffect(() => { if (finished) void import("./fx").then((m) => m.confetti({ count: 80 })); }, [finished]);
   if (!c) return (
     <Card className="space-y-3 text-center">
-      <p className="text-3xl" aria-hidden>🎉</p>
+      <IconBadge n="party" tone="amber" size={56} />
       <p className="font-semibold">{t("study.cards.cramDone", { count: start.length, tries: t("study.cards.tries", { count: seen }) })}</p>
       <Button onClick={onDone}>{t("study.cards.back")}</Button>
     </Card>
@@ -466,7 +468,7 @@ function CramCards({ queue: start, onDone }: { queue: FlashCard[]; onDone: () =>
   return (
     <Card className="space-y-3">
       <div className="flex items-center justify-between text-sm text-slate-500">
-        <span aria-live="polite">🔥 {t("study.cards.cramLeft", { count: queue.length, total: start.length })}</span>
+        <span aria-live="polite"><AppIcon n="flame" /> {t("study.cards.cramLeft", { count: queue.length, total: start.length })}</span>
         <button className="hover:underline" onClick={onDone}>{t("study.cards.stop")}</button>
       </div>
       <div className="h-1.5 overflow-hidden rounded-full bg-slate-100"><div className="h-full bg-amber-500 transition-all" style={{ width: `${((start.length - queue.length) / start.length) * 100}%` }} /></div>
@@ -475,8 +477,8 @@ function CramCards({ queue: start, onDone }: { queue: FlashCard[]; onDone: () =>
         back={<Markdown text={c.back} className="text-base" />} />
       {flipped && (
         <div className="grid grid-cols-2 gap-2">
-          <Button variant="subtle" onClick={() => answer(false)}>↻ {t("study.cards.cramAgain")}</Button>
-          <Button onClick={() => answer(true)}>✓ {t("study.cards.cramKnew")}</Button>
+          <Button variant="subtle" onClick={() => answer(false)}><AppIcon n="refresh" /> {t("study.cards.cramAgain")}</Button>
+          <Button onClick={() => answer(true)}><AppIcon n="check" /> {t("study.cards.cramKnew")}</Button>
         </div>
       )}
     </Card>
@@ -535,30 +537,30 @@ function Quiz({ courseId, docs, courseName }: { courseId: string; docs: StudyDoc
     <Card className="space-y-3">
       {saved.length > 0 && !run && (
         <div className="space-y-1">
-          <h3 className="text-sm font-semibold">📚 {t("quizSaved.title")}</h3>
+          <h3 className="text-sm font-semibold"><AppIcon n="book" /> {t("quizSaved.title")}</h3>
           <ul className="divide-y divide-slate-100 rounded-xl ring-1 ring-slate-200">
             {saved.map((qz) => (
               <li key={qz.id} className="flex flex-wrap items-center gap-2 p-2 text-sm">
                 <span className="min-w-0 flex-1 truncate font-medium" dir="auto">{qz.title}</span>
                 <span className="text-xs text-slate-500">{t("quizSaved.count", { n: qz.qs.length })}</span>
-                <Button variant="subtle" className="!py-1" onClick={() => start(qz)}>▶ {t("quizSaved.play")}</Button>
+                <Button variant="subtle" className="!py-1" onClick={() => start(qz)}><AppIcon n="play" /> {t("quizSaved.play")}</Button>
                 <ShareButton variant="ghost" build={() => quizItem(qz.title, qz.qs)} />
-                <button type="button" className="min-h-9 px-1 text-xs text-brand-700 hover:underline" onClick={() => setEditing(qz)}>✏️ {t("quizSaved.edit")}</button>
-                <button type="button" className="min-h-9 px-1 text-xs text-red-700 hover:underline" aria-label={t("quizSaved.delete")} onClick={() => { if (confirm(t("quizSaved.deleteConfirm"))) void deleteQuiz(courseId, qz.id); }}>✕</button>
+                <button type="button" className="min-h-9 px-1 text-xs text-brand-700 hover:underline" onClick={() => setEditing(qz)}><AppIcon n="pencil" /> {t("quizSaved.edit")}</button>
+                <button type="button" className="min-h-9 px-1 text-xs text-red-700 hover:underline" aria-label={t("quizSaved.delete")} onClick={() => { if (confirm(t("quizSaved.deleteConfirm"))) void deleteQuiz(courseId, qz.id); }}><AppIcon n="x" /></button>
               </li>
             ))}
           </ul>
         </div>
       )}
-      {!run && <Button variant="subtle" onClick={() => setEditing("new")}>✍️ {t("quizSaved.new")}</Button>}
+      {!run && <Button variant="subtle" onClick={() => setEditing("new")}><AppIcon n="write" /> {t("quizSaved.new")}</Button>}
       {docs.length > 0 ? <div className="flex flex-wrap items-center gap-2">
         <DocPicker docs={docs} value={docId} onChange={setDocId} />
         <label className="flex items-center gap-1 text-sm">{t("study.quiz.count")}
           <Input type="number" min={3} max={20} value={n} onChange={(e) => setN(Math.max(3, Math.min(20, Number(e.target.value) || 8)))} className="w-20" />
         </label>
-        <Button onClick={generate} disabled={g.busy}>{g.busy ? t("study.making") : `✨ ${t("study.quiz.make")}`}{!g.busy && est && ` (${money(est.usd)})`}</Button>
+        <Button onClick={generate} disabled={g.busy}>{g.busy ? t("study.making") : <><AppIcon n="sparkles" /> {t("study.quiz.make")}</>}{!g.busy && est && ` (${money(est.usd)})`}</Button>
       </div> : <p className="text-xs text-slate-500">{t("quizSaved.aiNeedsFiles")}</p>}
-      {playing && run && <p className="text-sm font-semibold" dir="auto">📝 {playing.title}</p>}
+      {playing && run && <p className="text-sm font-semibold" dir="auto"><AppIcon n="clipboard" /> {playing.title}</p>}
       {est?.truncated && <p className="text-xs text-amber-700">{t("study.truncated")}</p>}
       {g.err && <Alert tone="error">{g.err}</Alert>}
       {history.length > 0 && !run && <p className="text-xs text-slate-500">{t("study.quiz.last", { score: history[history.length - 1].score, total: history[history.length - 1].total })}</p>}
@@ -580,8 +582,8 @@ function Quiz({ courseId, docs, courseName }: { courseId: string; docs: StudyDoc
                 <div className="space-y-2 text-sm">
                   <div className="rounded-lg bg-slate-50 p-2"><Markdown text={String(q.answer)} /></div>
                   <div className="flex gap-2">
-                    <Button variant={run.picks[i] === true ? "primary" : "subtle"} onClick={() => setRun({ ...run, picks: run.picks.map((p, j) => (j === i ? true : p)) })}>✓ {t("study.quiz.gotIt")}</Button>
-                    <Button variant={run.picks[i] === false ? "primary" : "subtle"} onClick={() => setRun({ ...run, picks: run.picks.map((p, j) => (j === i ? false : p)) })}>✗ {t("study.quiz.missedIt")}</Button>
+                    <Button variant={run.picks[i] === true ? "primary" : "subtle"} onClick={() => setRun({ ...run, picks: run.picks.map((p, j) => (j === i ? true : p)) })}><AppIcon n="check" /> {t("study.quiz.gotIt")}</Button>
+                    <Button variant={run.picks[i] === false ? "primary" : "subtle"} onClick={() => setRun({ ...run, picks: run.picks.map((p, j) => (j === i ? false : p)) })}><AppIcon n="x" /> {t("study.quiz.missedIt")}</Button>
                   </div>
                 </div>
               )}
@@ -594,8 +596,8 @@ function Quiz({ courseId, docs, courseName }: { courseId: string; docs: StudyDoc
           {!run.checked ? <Button onClick={check}>{t("study.quiz.check")}</Button> : (
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-semibold">{t("study.quiz.score", { score, total: run.questions.length })}</span>
-              {score < run.questions.length && <Button variant="subtle" onClick={retryWrong}>🔁 {t("study.quiz.retryWrong")}</Button>}
-              {!playing && <Button variant="subtle" onClick={async () => { const qz = await saveQuiz(courseId, { title: t("quizSaved.defaultTitle", { course: courseName, date: new Date().toLocaleDateString(i18n.language) }), qs: run.questions }); setPlaying(qz); toast(t("quizEdit.saved")); }}>💾 {t("quizSaved.save")}</Button>}
+              {score < run.questions.length && <Button variant="subtle" onClick={retryWrong}><AppIcon n="refresh" /> {t("study.quiz.retryWrong")}</Button>}
+              {!playing && <Button variant="subtle" onClick={async () => { const qz = await saveQuiz(courseId, { title: t("quizSaved.defaultTitle", { course: courseName, date: new Date().toLocaleDateString(i18n.language) }), qs: run.questions }); setPlaying(qz); toast(t("quizEdit.saved")); }}><AppIcon n="save" /> {t("quizSaved.save")}</Button>}
               <ShareButton variant="ghost" build={() => quizItem(playing?.title ?? t("quizSaved.defaultTitle", { course: courseName, date: new Date().toLocaleDateString(i18n.language) }), run.questions)} />
               <Button variant="ghost" onClick={() => { setRun(null); setPlaying(null); }}>{t("study.quiz.close")}</Button>
             </div>

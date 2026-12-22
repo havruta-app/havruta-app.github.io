@@ -12,6 +12,7 @@ import { SchemeLine } from "./SchemeLine";
 import { MODULE_ICON } from "./look";
 import { syncErrorText } from "./syncErrors";
 import { Alert, Button, Card, Input, Select, formatDate } from "./ui";
+import { AppIcon, IconBadge } from "./ui/AppIcons";
 
 const AppealDialog = lazy(() => import("./Appeal"));
 
@@ -55,16 +56,16 @@ export function CourseGrades({ courseId }: { courseId: string }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <p className="w-full text-xs text-slate-500 sm:w-auto sm:flex-1">🔒 {t("grades.privateNote")}</p>
-        <Button variant="subtle" className="!py-1 text-xs" onClick={() => setKV("grades.hidden", !hidden)}>{hidden ? `👁 ${t("grades.show")}` : `🙈 ${t("grades.hide")}`}</Button>
-        <Button variant="subtle" className="!py-1 text-xs" onClick={refresh} disabled={busy}><span aria-hidden className={busy ? "inline-block animate-spin" : ""}>🔄</span>{t("grades.refresh")}</Button>
+        <p className="w-full text-xs text-slate-500 sm:w-auto sm:flex-1"><AppIcon n="lock" /> {t("grades.privateNote")}</p>
+        <Button variant="subtle" className="!py-1 text-xs" onClick={() => setKV("grades.hidden", !hidden)}>{hidden ? <><AppIcon n="eye" /> {t("grades.show")}</> : <><AppIcon n="eyeOff" /> {t("grades.hide")}</>}</Button>
+        <Button variant="subtle" className="!py-1 text-xs" onClick={refresh} disabled={busy}><span aria-hidden className={busy ? "inline-block animate-spin" : ""}><AppIcon n="refresh" /></span>{t("grades.refresh")}</Button>
       </div>
       {err && <Alert tone="error">{err}</Alert>}
       <SchemeLine courseId={courseId} />
 
       {!leaves.length ? (
-        <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-slate-300 bg-white/60 px-6 py-10 text-center">
-          <span className="animate-float text-4xl" aria-hidden>📊</span>
+        <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-slate-300 bg-white/70 px-6 py-10 text-center">
+          <IconBadge n="chart" tone="mint" size={56} className="animate-float" />
           <p className="max-w-sm text-sm text-slate-500">{t("grades.emptyCourse")}</p>
         </div>
       ) : (
@@ -87,7 +88,7 @@ export function CourseGrades({ courseId }: { courseId: string }) {
                 if (g.itemtype === "category") {
                   return (
                     <li key={g.id} className="bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-600">
-                      📁 {g.name || t("grades.category")} {g.weight !== undefined && <span className="font-normal text-slate-400">· {fmt(g.weight * 100)}%</span>}
+                      <AppIcon n="folder" /> {g.name || t("grades.category")} {g.weight !== undefined && <span className="font-normal text-slate-400">· {fmt(g.weight * 100)}%</span>}
                     </li>
                   );
                 }
@@ -123,7 +124,7 @@ function GradeRow({ g, weight, dropped, inCategory, blur, lang }: { g: Grade; we
   return (
     <li className={`px-4 py-3 ${inCategory ? "ps-8" : ""} ${g.isNew ? "bg-amber-50/60" : ""}`}>
       <div className="flex flex-wrap items-center gap-2">
-        <span aria-hidden className="text-lg">{MODULE_ICON[g.itemmodule ?? ""] ?? "✏️"}</span>
+        <span aria-hidden className="text-lg"><AppIcon n={MODULE_ICON[g.itemmodule ?? ""] ?? "pencil"} /></span>
         <span className="min-w-0 flex-1 font-medium">{g.name || t("grades.item")}</span>
         {dropped && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600" title={t("quota.droppedHint")}>{t("quota.dropped")}</span>}
         {g.isNew && <span className="animate-pop rounded-full bg-amber-400 px-2 py-0.5 text-[11px] font-bold text-[#3d2c05]">{t("grades.new")}</span>}
@@ -138,12 +139,12 @@ function GradeRow({ g, weight, dropped, inCategory, blur, lang }: { g: Grade; we
         <span className={`w-12 text-end text-xs tabular-nums text-slate-500 ${blur}`}>{p === null ? "" : `${fmt(p)}%`}</span>
       </div>
       <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-slate-500">
-        {weight !== undefined && <span>⚖️ {t("grades.weight", { w: fmt(weight * 100, 1) })}</span>}
-        {g.average && <span className={blur}>👥 {t("grades.classAvg", { avg: g.average })}</span>}
-        {g.rank && g.numusers ? <span className={blur}>🏅 {t("grades.rank", { rank: g.rank, of: g.numusers })}</span> : null}
-        {g.graded && <span>🗓️ {formatDate(g.graded * 1000, lang)}</span>}
-        {p !== null && <button type="button" className="text-brand-700 hover:underline" onClick={() => setAppeal(true)}>✍️ {t("appeal.short")}</button>}
-        {fb && <button className="text-brand-700 hover:underline" onClick={() => setOpen(!open)} aria-expanded={open}>💬 {t("grades.feedback")}</button>}
+        {weight !== undefined && <span><AppIcon n="scale" /> {t("grades.weight", { w: fmt(weight * 100, 1) })}</span>}
+        {g.average && <span className={blur}><AppIcon n="users" /> {t("grades.classAvg", { avg: g.average })}</span>}
+        {g.rank && g.numusers ? <span className={blur}><AppIcon n="medal" /> {t("grades.rank", { rank: g.rank, of: g.numusers })}</span> : null}
+        {g.graded && <span><AppIcon n="calendar" /> {formatDate(g.graded * 1000, lang)}</span>}
+        {p !== null && <button type="button" className="text-brand-700 hover:underline" onClick={() => setAppeal(true)}><AppIcon n="write" /> {t("appeal.short")}</button>}
+        {fb && <button className="text-brand-700 hover:underline" onClick={() => setOpen(!open)} aria-expanded={open}><AppIcon n="chat" /> {t("grades.feedback")}</button>}
       </div>
       {appeal && <Suspense fallback={null}><AppealDialog courseId={g.courseId} item={g.name || t("grades.item")} grade={p === null ? undefined : `${fmt(g.raw, 2)}/${fmt(g.max, 2)}`} onClose={() => setAppeal(false)} /></Suspense>}
       {open && fb && <p className={`prose-pre mt-2 animate-fade-up rounded-xl bg-slate-50 p-3 text-sm text-slate-700 ${blur}`}>{fb}</p>}
@@ -183,7 +184,7 @@ function ExamCalculator({ courseId, items, rules }: { courseId: string; items: G
   return (
     <Card className="space-y-4 border-brand-100 bg-gradient-to-b from-brand-50 to-white">
       <div>
-        <h3 className="text-lg font-bold">🎯 {t("grades.calcTitle")}</h3>
+        <h3 className="text-lg font-bold"><AppIcon n="target" /> {t("grades.calcTitle")}</h3>
         <p className="text-sm text-slate-600">{t("grades.calcIntro")}</p>
       </div>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -227,8 +228,8 @@ function ExamCalculator({ courseId, items, rules }: { courseId: string; items: G
       {!r ? <Alert tone="warn">{t("grades.noWeight")}</Alert> : (
         <>
           <div key={`${r.status}-${Math.round(r.required)}`} className={`animate-pop rounded-2xl p-5 text-center ${r.status === "done" ? "bg-emerald-50 text-emerald-900" : r.status === "impossible" ? "bg-red-50 text-red-900" : "bg-white ring-1 ring-brand-100"}`}>
-            {r.status === "done" ? <p className="text-lg font-bold">🎉 {t("grades.alreadyThere", { target })}</p>
-              : r.status === "impossible" ? <p className="text-lg font-bold">😬 {t("grades.impossible", { need: fmt(r.required, 1), target })}</p>
+            {r.status === "done" ? <p className="text-lg font-bold"><AppIcon n="party" /> {t("grades.alreadyThere", { target })}</p>
+              : r.status === "impossible" ? <p className="text-lg font-bold"><AppIcon n="info" /> {t("grades.impossible", { need: fmt(r.required, 1), target })}</p>
               : <>
                   <p className="text-sm text-slate-600">{t("grades.youNeed", { target })}</p>
                   <p className="text-5xl font-extrabold tabular-nums text-brand-800">{fmt(Math.ceil(r.required * 10) / 10, 1)}</p>

@@ -12,6 +12,7 @@ import { whatsappUrl } from "../social/share";
 import { encodeItem, fileName, relayShareUrl, shareUrl, toFile } from "./codec";
 import { LIMITS, type SharedItem } from "./payload";
 import { track } from "../usageLazy";
+import { AppIcon } from "../components/ui/AppIcons";
 
 const MAX_RELAY_CHARS = 48_000; // same limit as relay.ts, kept here so the dialog does not load it early
 
@@ -52,8 +53,8 @@ export default function ShareDialog({ item, onClose }: { item: SharedItem; onClo
       <div ref={box} role="dialog" aria-modal="true" aria-labelledby="share-title" tabIndex={-1}
         className="max-h-[90dvh] w-full max-w-md space-y-3 overflow-y-auto rounded-t-2xl bg-white p-4 shadow-xl sm:rounded-2xl" style={{ paddingBottom: "max(1rem, env(safe-area-inset-bottom))" }}>
         <div className="flex items-center gap-2">
-          <h2 id="share-title" className="flex-1 font-bold">📤 {t("shareItem.title", { kind: t(`shared.kind.${item.t}`) })}</h2>
-          <button type="button" onClick={onClose} className="min-h-9 rounded-lg px-2 text-slate-500 hover:bg-slate-100" aria-label={t("common.close")}>✕</button>
+          <h2 id="share-title" className="flex-1 font-bold"><AppIcon n="upload" /> {t("shareItem.title", { kind: t(`shared.kind.${item.t}`) })}</h2>
+          <button type="button" onClick={onClose} className="min-h-9 rounded-lg px-2 text-slate-500 hover:bg-slate-100" aria-label={t("common.close")}><AppIcon n="x" /></button>
         </div>
         {err && <Alert tone="error">{err}</Alert>}
         {tooBig && !link && (
@@ -67,7 +68,7 @@ export default function ShareDialog({ item, onClose }: { item: SharedItem; onClo
                   try { const { publishShare } = await import("./relay"); setLink(relayShareUrl(await publishShare(tooBig))); }
                   catch (e) { setErr(t((e as Error).message === "NO_RELAYS" ? "shareItem.relayDemo" : "shareItem.relayFailed")); }
                   finally { setBusy(false); }
-                }}>{busy ? t("shareItem.relayBusy") : `🌐 ${t("shareItem.relayMake")}`}</Button>
+                }}>{busy ? t("shareItem.relayBusy") : <><AppIcon n="globe" /> {t("shareItem.relayMake")}</>}</Button>
               </>
             ) : <p className="text-xs text-slate-600">{t("shareItem.fileOnly")}</p>}
           </div>
@@ -77,13 +78,13 @@ export default function ShareDialog({ item, onClose }: { item: SharedItem; onClo
             <label className="block text-xs font-medium text-slate-600" htmlFor="share-msg">{t("shareItem.message")}</label>
             <Textarea id="share-msg" rows={3} dir="auto" value={msg} onChange={(e) => setMsg(e.target.value)} />
             <div className="grid gap-2">
-              <a className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#25D366] px-4 font-semibold text-white" href={whatsappUrl(full)} target="_blank" rel="noopener noreferrer">💬 {t("shareItem.whatsapp")}</a>
+              <a className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#25D366] px-4 font-semibold text-white" href={whatsappUrl(full)} target="_blank" rel="noopener noreferrer"><AppIcon n="chat" /> {t("shareItem.whatsapp")}</a>
               {typeof navigator.share === "function" && (
-                <Button variant="subtle" onClick={() => navigator.share({ title: item.title, text: msg.trim(), url: link }).catch(() => {})}>📲 {t("shareItem.native")}</Button>
+                <Button variant="subtle" onClick={() => navigator.share({ title: item.title, text: msg.trim(), url: link }).catch(() => {})}><AppIcon n="phone" /> {t("shareItem.native")}</Button>
               )}
               <div className="grid grid-cols-2 gap-2">
-                <Button variant="subtle" onClick={() => void doCopy(full)}>📋 {t("shareItem.copyAll")}</Button>
-                <Button variant="subtle" onClick={() => void doCopy(link)}>🔗 {t("shareItem.copyLink")}</Button>
+                <Button variant="subtle" onClick={() => void doCopy(full)}><AppIcon n="copy" /> {t("shareItem.copyAll")}</Button>
+                <Button variant="subtle" onClick={() => void doCopy(link)}><AppIcon n="link" /> {t("shareItem.copyLink")}</Button>
               </div>
             </div>
             {manual && (
@@ -95,7 +96,7 @@ export default function ShareDialog({ item, onClose }: { item: SharedItem; onClo
             <p className="text-xs text-slate-500">{t("shareItem.privacy")}</p>
           </>
         )}
-        <Button variant="ghost" onClick={download}>⬇️ {t("shareItem.file")}</Button>
+        <Button variant="ghost" onClick={download}><AppIcon n="download" /> {t("shareItem.file")}</Button>
       </div>
     </div>,
     document.body,

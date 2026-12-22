@@ -2,17 +2,17 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { vault } from "../crypto/vault";
 import { Alert, Button, Field, Input, errMsg } from "../components/ui";
-import type { CloudProvider, ProviderId } from "../cloud";
+import type { CloudProvider } from "../cloud";
 import { getKV, setKV } from "../db/db";
 import { AnimatedLogo, HeroBackdrop, codeStrength, confetti, toast } from "../components/fx";
 import { Welcome } from "./Welcome";
 const RecoverForm = lazy(() => import("../components/RecoveryKey").then((m) => ({ default: m.RecoverForm })));
 import { ensurePersistentStorage } from "../pwa/install";
+import { AppIcon } from "../components/ui/AppIcons";
 
 const STRENGTH_COLORS = ["bg-slate-200", "bg-red-400", "bg-amber-400", "bg-emerald-400", "bg-emerald-500"];
 
-const ICONS: Record<ProviderId, string> = { gdrive: "🟢", onedrive: "🔷", dropbox: "📦", folder: "📁" };
-const providerLabel = (p: CloudProvider, t: (k: string) => string) => `${ICONS[p.id]} ${p.id === "folder" ? t("cloud.folderName") : p.name}`;
+const providerLabel = (p: CloudProvider, t: (k: string) => string) => p.id === "folder" ? t("cloud.folderName") : p.name;
 
 export function LockScreen() {
   const { t } = useTranslation();
@@ -91,11 +91,11 @@ export function LockScreen() {
     <div className="relative isolate mx-auto max-w-md pt-6">
       <HeroBackdrop />
       <div className="mb-6 text-center">
-        <div className="mx-auto mb-3 w-fit animate-pop"><AnimatedLogo size={64} className="animate-float drop-shadow-lg" /></div>
+        <div className="mx-auto mb-3 w-fit animate-pop"><AnimatedLogo size={64} className="animate-float rounded-2xl shadow-xl" /></div>
         <h1 className="animate-fade-up text-2xl font-extrabold text-brand-700">{exists ? t("lock.welcomeBack") : t("app.name")}</h1>
         <p className="animate-fade-up text-slate-600 [animation-delay:120ms]">{exists ? t("lock.welcomeBackSub") : t("app.tagline")}</p>
       </div>
-      <div key={shake} className={`rounded-3xl bg-white/90 p-6 shadow-xl shadow-brand-700/10 ring-1 ring-slate-200 backdrop-blur ${shake ? "animate-shake" : "animate-pop [animation-delay:150ms]"}`}>
+      <div key={shake} className={`rounded-3xl bg-white/95 p-6 shadow-xl shadow-brand-700/10 ring-1 ring-slate-200 backdrop-blur-sm ${shake ? "animate-shake" : "animate-pop [animation-delay:150ms]"}`}>
         <form onSubmit={submit} className="space-y-4">
           <h2 className="text-lg font-semibold">{exists ? t("lock.unlockTitle") : t("lock.createTitle")}</h2>
           {!exists && <p className="text-sm text-slate-600">{t("lock.createBody")}</p>}
@@ -103,7 +103,7 @@ export function LockScreen() {
             <div className="relative">
               <Input type={pinType} autoComplete={exists ? "current-password" : "new-password"} value={pin} onChange={(e) => { setPin(e.target.value); setErr(""); }} autoFocus className="pe-11" />
               <button type="button" onClick={() => setShow(!show)} className="absolute inset-y-0 end-0 flex w-10 items-center justify-center text-slate-400 transition hover:text-brand-700" aria-label={show ? t("lock.hide") : t("lock.show")} aria-pressed={show}>
-                {show ? "🙈" : "👁️"}
+                {show ? <AppIcon n="eyeOff" /> : <AppIcon n="eye" />}
               </button>
             </div>
           </Field>
@@ -134,8 +134,8 @@ export function LockScreen() {
             {busy ? <span className="inline-flex items-center gap-2"><span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />{t("common.loading")}</span> : exists ? t("lock.unlock") : t("lock.create")}
           </Button>
           {!exists && restorable.length > 0 && (!showRestore
-            ? <Button type="button" variant="subtle" className="w-full" onClick={() => setShowRestore(true)}>☁️ {t("lock.restore")}</Button>
-            : <div className="grid animate-fade-up gap-2 sm:grid-cols-2">{restorable.map((p) => <Button key={p.id} type="button" variant="subtle" onClick={() => restore(p)}>{providerLabel(p, t)}</Button>)}</div>)}
+            ? <Button type="button" variant="subtle" className="w-full" onClick={() => setShowRestore(true)}><AppIcon n="cloud" /> {t("lock.restore")}</Button>
+            : <div className="grid grid-cols-1 animate-fade-up gap-2 sm:grid-cols-2">{restorable.map((p) => <Button key={p.id} type="button" variant="subtle" onClick={() => restore(p)}>{providerLabel(p, t)}</Button>)}</div>)}
           {exists && !forgot && (
             <button type="button" className="w-full text-center text-xs text-slate-500 hover:underline" onClick={() => setForgot(true)}>{t("lock.forgot")}</button>
           )}

@@ -23,8 +23,9 @@ import { openReport, type ReportV1 } from "../social/reports";
 import { getPool, relays } from "../social/nostr";
 import { validateManifest } from "../ads/validate";
 import type { Campaign } from "../ads/manifest";
-import { Alert, Button, Card, Input, Select, Textarea, formatDate } from "../components/ui";
+import { Alert, Button, Card, Input, Select, Textarea, formatDate, PageTitle } from "../components/ui";
 import { downloadJSON } from "../backup/localFile";
+import { AppIcon } from "../components/ui/AppIcons";
 
 const ADMIN_SECRET = "admin-nostr-sk";
 const short = (pk: string) => `${pk.slice(0, 8)}…${pk.slice(-4)}`;
@@ -66,7 +67,7 @@ export function AdminSetup() {
   const copy = async (what: string, text: string) => { await navigator.clipboard.writeText(text); setCopied(what); };
   return (
     <Card className="mx-auto max-w-lg space-y-3">
-      <h1 className="text-xl font-bold">🛡️ {t("admin.setup.title")}</h1>
+      <PageTitle n="shield" tone="slate">{t("admin.setup.title")}</PageTitle>
       <p className="text-sm text-slate-600">{t("admin.setup.intro")}</p>
       {!keys ? (
         <Button onClick={() => { const sk = generateSecretKey(); setKeys({ npub: nip19.npubEncode(getPublicKey(sk)), nsec: nip19.nsecEncode(sk) }); setShown(false); setCopied(""); }}>
@@ -80,14 +81,14 @@ export function AdminSetup() {
             <code dir="ltr" className="block break-all rounded bg-slate-100 p-2 text-xs">{shown ? keys.nsec : "nsec1" + "•".repeat(24)}</code>
             <div className="flex flex-wrap gap-2">
               <Button variant="ghost" onClick={() => setShown(!shown)}>{shown ? t("admin.setup.hide") : t("admin.setup.show")}</Button>
-              <Button variant="ghost" onClick={() => copy("nsec", keys.nsec)}>{copied === "nsec" ? "✓ " + t("admin.setup.copied") : t("admin.setup.copy")}</Button>
+              <Button variant="ghost" onClick={() => copy("nsec", keys.nsec)}>{copied === "nsec" ? <><AppIcon n="check" /> {t("admin.setup.copied")}</> : t("admin.setup.copy")}</Button>
             </div>
           </div>
           <div className="space-y-1">
             <h2 className="font-semibold">2. {t("admin.setup.npubTitle")}</h2>
             <p className="text-sm text-slate-600">{t("admin.setup.npubHint")}</p>
             <code dir="ltr" className="block break-all rounded bg-slate-100 p-2 text-xs">{keys.npub}</code>
-            <Button variant="ghost" onClick={() => copy("npub", keys.npub)}>{copied === "npub" ? "✓ " + t("admin.setup.copied") : t("admin.setup.copy")}</Button>
+            <Button variant="ghost" onClick={() => copy("npub", keys.npub)}>{copied === "npub" ? <><AppIcon n="check" /> {t("admin.setup.copied")}</> : t("admin.setup.copy")}</Button>
           </div>
           <div className="space-y-1">
             <h2 className="font-semibold">3. {t("admin.setup.doneTitle")}</h2>
@@ -116,7 +117,7 @@ export function AdminPage() {
   if (!sk) {
     return (
       <Card className="mx-auto max-w-md space-y-3">
-        <h1 className="text-xl font-bold">🛡️ {t("admin.title")}</h1>
+        <PageTitle n="shield" tone="slate">{t("admin.title")}</PageTitle>
         <p className="text-sm text-slate-600">{t("admin.gate")}</p>
         <form className="space-y-2" onSubmit={async (e) => {
           e.preventDefault();
@@ -140,7 +141,7 @@ export function AdminPage() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="me-auto text-2xl font-bold">🛡️ {t("admin.title")}</h1>
+        <PageTitle n="shield" tone="slate" className="me-auto">{t("admin.title")}</PageTitle>
         <Button variant="ghost" onClick={async () => { await vault.remove(ADMIN_SECRET).catch(() => {}); setSk(null); }}>{t("admin.close")}</Button>
       </div>
       <Alert tone="info">{t("admin.soft")}</Alert>
@@ -210,14 +211,14 @@ function Reports({ sk, draft, save }: { sk: Uint8Array; draft: GlobalModerationL
 
   return (
     <Card className="space-y-3">
-      <div className="flex items-center gap-2"><h2 className="me-auto font-semibold">{t("admin.tab.reports")} ({items.length})</h2><Button variant="subtle" disabled={busy} onClick={load}>🔄</Button></div>
+      <div className="flex items-center gap-2"><h2 className="me-auto font-semibold">{t("admin.tab.reports")} ({items.length})</h2><Button variant="subtle" disabled={busy} onClick={load} aria-label={t("update.reload")}><AppIcon n="refresh" /></Button></div>
       {!items.length && <p className="text-sm text-slate-500">{busy ? "…" : t("admin.noReports")}</p>}
       <ul className="space-y-2">
         {items.map(({ id, report: r, sealedBy, at }) => {
           const st = status[id] ?? "new";
           const reason = (REASON_CODES.includes(r.category as ReasonCode) ? r.category : "other") as ReasonCode;
           return (
-            <li key={id} className={`rounded-lg border p-3 text-sm ${st === "new" ? "border-amber-300 bg-amber-50/40" : "border-slate-200"}`}>
+            <li key={id} className={`rounded-lg border p-3 text-sm ${st === "new" ? "border-amber-300 bg-amber-50/60" : "border-slate-200"}`}>
               <div className="flex flex-wrap gap-2 text-xs text-slate-500">
                 <span className="rounded bg-slate-100 px-1.5">{t(`admin.status.${st}`)}</span>
                 <span>{t(`mod.reason.${reason}`)}</span><span>·</span><span>{r.targetType}</span><span>·</span>
@@ -231,7 +232,7 @@ function Reports({ sk, draft, save }: { sk: Uint8Array; draft: GlobalModerationL
                 {DURATIONS.map(([label, ms]) => (
                   <Button key={label} variant="subtle" className="!px-2 !py-1 text-xs" onClick={async () => { await save(block(draft, r.targetPubkey, "hide_posts", reason, ms), `hide_user_${label}`, r.targetPubkey); await setStatus(id, "actioned"); }}>{t("admin.blockFor", { d: t(`admin.d.${label}`) })}</Button>
                 ))}
-                <Button variant="subtle" className="!px-2 !py-1 text-xs" onClick={async () => { await save(block(draft, r.targetPubkey, "app_lock", reason, null), "app_lock", r.targetPubkey); await setStatus(id, "actioned"); }}>⛔ {t("admin.lock")}</Button>
+                <Button variant="subtle" className="!px-2 !py-1 text-xs" onClick={async () => { await save(block(draft, r.targetPubkey, "app_lock", reason, null), "app_lock", r.targetPubkey); await setStatus(id, "actioned"); }}><AppIcon n="ban" /> {t("admin.lock")}</Button>
                 <Button variant="ghost" className="!px-2 !py-1 text-xs" onClick={() => setStatus(id, "dismissed")}>{t("admin.dismiss")}</Button>
               </div>
             </li>
@@ -308,12 +309,12 @@ function Moderation({ draft, save }: { draft: GlobalModerationListV1; save: Save
             <li key={b.pubkey} className="flex flex-wrap items-center gap-2">
               <span dir="ltr" className="font-mono">{short(b.pubkey)}</span><span>{b.action}</span><span>{t(`mod.reason.${b.reasonCode}`)}</span>
               <span>{b.expiresAt ? formatDate(b.expiresAt, i18n.language) : t("admin.d.forever")}</span>{!isActive(b) && <span className="text-slate-400">({t("admin.state.expired")})</span>}
-              <button type="button" className="text-red-600" onClick={() => save({ ...draft, blockedPubkeys: draft.blockedPubkeys.filter((x) => x.pubkey !== b.pubkey) }, "unblock", b.pubkey)}>✕</button>
+              <button type="button" className="text-red-600" aria-label={t("grades.remove")} onClick={() => save({ ...draft, blockedPubkeys: draft.blockedPubkeys.filter((x) => x.pubkey !== b.pubkey) }, "unblock", b.pubkey)}><AppIcon n="x" /></button>
             </li>
           ))}
           {draft.blockedEventIds.map((b) => (
-            <li key={b.eventId} className="flex items-center gap-2"><span>📝</span><span dir="ltr" className="font-mono">{short(b.eventId)}</span><span>{t(`mod.reason.${b.reasonCode}`)}</span>
-              <button type="button" className="text-red-600" onClick={() => save({ ...draft, blockedEventIds: draft.blockedEventIds.filter((x) => x.eventId !== b.eventId) }, "unhide_event", b.eventId)}>✕</button></li>
+            <li key={b.eventId} className="flex items-center gap-2"><span><AppIcon n="clipboard" /></span><span dir="ltr" className="font-mono">{short(b.eventId)}</span><span>{t(`mod.reason.${b.reasonCode}`)}</span>
+              <button type="button" className="text-red-600" aria-label={t("grades.remove")} onClick={() => save({ ...draft, blockedEventIds: draft.blockedEventIds.filter((x) => x.eventId !== b.eventId) }, "unhide_event", b.eventId)}><AppIcon n="x" /></button></li>
           ))}
         </ul>
         <form className="grid grid-cols-1 gap-2 sm:grid-cols-2" onSubmit={async (e) => {
@@ -383,11 +384,11 @@ function Publish({ sk, draft, save }: { sk: Uint8Array; draft: GlobalModerationL
               try { await p; return { relay: rs[i], ok: true, ms: Math.round(performance.now() - t0) }; }
               catch (e) { return { relay: rs[i], ok: false, ms: Math.round(performance.now() - t0), err: String(e).slice(0, 80) }; }
             })));
-          }}>✍️ {t("admin.signPublish")}</Button>
-          <Button variant="subtle" onClick={async () => downloadJSON("moderation.json", signed ?? (await sign()))}>⬇️ {t("admin.downloadJson")}</Button>
+          }}><AppIcon n="write" /> {t("admin.signPublish")}</Button>
+          <Button variant="subtle" onClick={async () => downloadJSON("moderation.json", signed ?? (await sign()))}><AppIcon n="download" /> {t("admin.downloadJson")}</Button>
         </div>
         <p className="text-xs text-slate-500">{t("admin.jsonHint")}</p>
-        {results.length > 0 && <ul className="text-xs" dir="ltr">{results.map((r) => <li key={r.relay}>{r.ok ? "✅" : "❌"} {r.relay} ({r.ms} ms){r.err ? ` — ${r.err}` : ""}</li>)}</ul>}
+        {results.length > 0 && <ul className="text-xs" dir="ltr">{results.map((r) => <li key={r.relay}>{r.ok ? <AppIcon n="checkCircle" /> : <AppIcon n="xCircle" />} {r.relay} ({r.ms} ms){r.err ? ` — ${r.err}` : ""}</li>)}</ul>}
       </Card>
       <Card className="space-y-2">
         <h2 className="font-semibold">{t("admin.audit")}</h2>
@@ -409,7 +410,7 @@ function Ads() {
     <Card className="space-y-2">
       <h2 className="font-semibold">{t("admin.tab.ads")}</h2>
       <Textarea rows={14} dir="ltr" className="font-mono text-xs" value={text} onChange={(e) => setText(e.target.value)} />
-      {v.ok ? <Alert tone="success">✓ {t("admin.adsOk")}</Alert> : <Alert tone="error"><ul className="text-xs" dir="ltr">{Object.entries(v.errors).map(([k, e]) => <li key={k}>{k}: {e.join(", ")}</li>)}</ul></Alert>}
+      {v.ok ? <Alert tone="success"><AppIcon n="check" /> {t("admin.adsOk")}</Alert> : <Alert tone="error"><ul className="text-xs" dir="ltr">{Object.entries(v.errors).map(([k, e]) => <li key={k}>{k}: {e.join(", ")}</li>)}</ul></Alert>}
       {parsed?.campaigns?.length ? (
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {parsed.campaigns.slice(0, 4).map((c) => (
@@ -420,7 +421,7 @@ function Ads() {
           ))}
         </div>
       ) : null}
-      <Button variant="subtle" disabled={!v.ok} onClick={() => parsed && downloadJSON("manifest.json", parsed)}>⬇️ {t("admin.downloadJson")}</Button>
+      <Button variant="subtle" disabled={!v.ok} onClick={() => parsed && downloadJSON("manifest.json", parsed)}><AppIcon n="download" /> {t("admin.downloadJson")}</Button>
     </Card>
   );
 }
@@ -434,23 +435,23 @@ function Traffic() {
   const [excluded, setExcluded] = useState(notCountedHere());
   return (
     <Card className="space-y-3">
-      <h2 className="font-semibold">📈 {t("admin.traffic.title")}</h2>
+      <h2 className="font-semibold"><AppIcon n="trend" /> {t("admin.traffic.title")}</h2>
       {CF_ANALYTICS_TOKEN
-        ? <Alert tone="success">✓ {t("admin.traffic.on")}</Alert>
+        ? <Alert tone="success"><AppIcon n="check" /> {t("admin.traffic.on")}</Alert>
         : <Alert tone="warn">{t("admin.traffic.off")}</Alert>}
       <p className="text-sm text-slate-600">{t("admin.traffic.how")}</p>
       <a className="inline-flex min-h-10 items-center gap-1 rounded-lg bg-brand-700 px-3.5 py-2 text-sm font-medium text-white hover:bg-brand-800"
-        href="https://dash.cloudflare.com/?to=/:account/web-analytics" target="_blank" rel="noopener noreferrer">📊 {t("admin.traffic.open")}</a>
+        href="https://dash.cloudflare.com/?to=/:account/web-analytics" target="_blank" rel="noopener noreferrer"><AppIcon n="chart" /> {t("admin.traffic.open")}</a>
       <label className="flex items-start gap-2 text-sm">
         <input type="checkbox" className="mt-1" checked={excluded} onChange={(e) => { setCountedHere(!e.target.checked); setExcluded(e.target.checked); }} />
         <span>{t("admin.traffic.excludeMe")}</span>
       </label>
       <p className="text-xs text-slate-500">{t("admin.traffic.privacy")}</p>
       <div className="border-t border-slate-100 pt-3">
-        <h3 className="font-semibold">🧩 {t("admin.traffic.featuresTitle")}</h3>
+        <h3 className="font-semibold"><AppIcon n="puzzle" /> {t("admin.traffic.featuresTitle")}</h3>
         <p className="mt-1 text-sm text-slate-600">{USAGE_SITE ? t("admin.traffic.featuresOn") : t("admin.traffic.featuresOff")}</p>
         {USAGE_SITE && <a className="mt-2 inline-flex min-h-10 items-center gap-1 rounded-lg bg-white px-3.5 py-2 text-sm font-medium text-brand-700 ring-1 ring-slate-200 hover:bg-brand-50"
-          href={`https://${USAGE_SITE}.goatcounter.com`} target="_blank" rel="noopener noreferrer">🧩 {t("admin.traffic.featuresOpen")}</a>}
+          href={`https://${USAGE_SITE}.goatcounter.com`} target="_blank" rel="noopener noreferrer"><AppIcon n="puzzle" /> {t("admin.traffic.featuresOpen")}</a>}
       </div>
     </Card>
   );
@@ -466,29 +467,29 @@ function Community() {
   useEffect(() => { void load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const max = Math.max(1, ...(s?.daily.map((x) => x.posts) ?? [1]));
   const tile = (icon: string, label: string, v: number | undefined) => (
-    <div className="rounded-xl bg-slate-50 p-3"><div className="text-xs text-slate-500">{icon} {label}</div><div className="mt-1 text-2xl font-bold tabular-nums">{v ?? "…"}</div></div>
+    <div className="rounded-xl bg-slate-50 p-3"><div className="text-xs text-slate-500"><AppIcon n={icon} /> {label}</div><div className="mt-1 text-2xl font-bold tabular-nums">{v ?? "…"}</div></div>
   );
   return (
     <Card className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="flex-1 font-semibold">🌐 {t("admin.community.title")}</h2>
+        <h2 className="flex-1 font-semibold"><AppIcon n="globe" /> {t("admin.community.title")}</h2>
         <Select value={String(days)} onChange={(e) => { const d = +e.target.value; setDays(d); void load(d); }} aria-label={t("admin.community.range")}>
           {[1, 7, 30].map((d) => <option key={d} value={d}>{t("admin.community.days", { count: d })}</option>)}
         </Select>
-        <Button variant="subtle" disabled={busy} onClick={() => load()}>🔄</Button>
+        <Button variant="subtle" disabled={busy} onClick={() => load()} aria-label={t("update.reload")}><AppIcon n="refresh" /></Button>
       </div>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {tile("👤", t("admin.community.authors"), s?.authors)}
-        {tile("📝", t("admin.community.posts"), s?.posts)}
-        {tile("💬", t("admin.community.groupMessages"), s?.groupMessages)}
-        {tile("👍", t("admin.community.reactions"), s?.reactions)}
-        {tile("📚", t("admin.community.courses"), s?.courses)}
-        {tile("🌐", t("admin.community.openGroups"), s?.openGroups)}
-        {tile("🔗", t("admin.community.sharedLinks"), s?.sharedLinks)}
+        {tile("user", t("admin.community.authors"), s?.authors)}
+        {tile("clipboard", t("admin.community.posts"), s?.posts)}
+        {tile("chat", t("admin.community.groupMessages"), s?.groupMessages)}
+        {tile("thumb", t("admin.community.reactions"), s?.reactions)}
+        {tile("book", t("admin.community.courses"), s?.courses)}
+        {tile("globe", t("admin.community.openGroups"), s?.openGroups)}
+        {tile("link", t("admin.community.sharedLinks"), s?.sharedLinks)}
       </div>
       {!!s?.daily.length && (
         <div className="flex h-24 items-end gap-0.5" aria-label={t("admin.community.chart")}>
-          {s.daily.map((d) => <div key={d.day} title={`${d.day}: ${d.posts} · ${d.authors}`} className="flex-1 rounded-t bg-brand-500/70" style={{ height: `${Math.max(4, (d.posts / max) * 100)}%` }} />)}
+          {s.daily.map((d) => <div key={d.day} title={`${d.day}: ${d.posts} · ${d.authors}`} className="flex-1 rounded-t bg-brand-500" style={{ height: `${Math.max(4, (d.posts / max) * 100)}%` }} />)}
         </div>
       )}
       <p className="text-xs text-slate-500">{t("admin.community.note")}</p>

@@ -4,6 +4,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { vault } from "../crypto/vault";
 import { db } from "../db/db";
 import { Alert, Button, Card } from "./ui";
+import { AppIcon } from "./ui/AppIcons";
 
 /** Settings card: create a one-time recovery key, shown once, to reset a forgotten code. */
 export function RecoveryKeyCard() {
@@ -28,21 +29,21 @@ export function RecoveryKeyCard() {
 
   return (
     <Card className="space-y-3">
-      <h2 className="font-semibold">🔑 {t("recovery.title")}</h2>
+      <h2 className="font-semibold"><AppIcon n="key" /> {t("recovery.title")}</h2>
       <p className="text-sm text-slate-600">{t("recovery.intro")}</p>
       {code && !saved ? (
         <div className="animate-fade-up space-y-3 rounded-2xl border-2 border-dashed border-brand-600 bg-brand-50 p-4">
           <p className="text-sm font-semibold">{t("recovery.showOnce")}</p>
           <p dir="ltr" className="select-all text-center font-mono text-xl font-bold tracking-wider text-brand-800 sm:text-2xl">{code}</p>
           <div className="flex flex-wrap justify-center gap-2">
-            <Button variant="subtle" onClick={async () => { await navigator.clipboard.writeText(code); setCopied(true); }}>{copied ? `✓ ${t("common.copied")}` : t("common.copy")}</Button>
-            <Button variant="subtle" onClick={download}>📥 {t("recovery.download")}</Button>
+            <Button variant="subtle" onClick={async () => { await navigator.clipboard.writeText(code); setCopied(true); }}>{copied ? <><AppIcon n="check" /> {t("common.copied")}</> : t("common.copy")}</Button>
+            <Button variant="subtle" onClick={download}><AppIcon n="download" /> {t("recovery.download")}</Button>
           </div>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" onChange={(e) => e.target.checked && setTimeout(() => { setSaved(true); setCode(""); }, 300)} />{t("recovery.savedIt")}</label>
         </div>
       ) : (
         <>
-          {has ? <Alert tone="success">✓ {t("recovery.has")}</Alert> : <Alert tone="warn">{t("recovery.none")}</Alert>}
+          {has ? <Alert tone="success"><AppIcon n="check" /> {t("recovery.has")}</Alert> : <Alert tone="warn">{t("recovery.none")}</Alert>}
           <Button variant={has ? "subtle" : "primary"} onClick={create}>{has ? t("recovery.replace") : t("recovery.create")}</Button>
         </>
       )}
@@ -68,7 +69,7 @@ export function RecoverForm({ onDone }: { onDone: () => void }) {
       catch (er) { setErr((er as Error).message === "BAD_RECOVERY" ? t("recovery.bad") : (er as Error).message); }
       finally { setBusy(false); }
     }}>
-      <p className="text-sm font-semibold">🔑 {t("recovery.useTitle")}</p>
+      <p className="text-sm font-semibold"><AppIcon n="key" /> {t("recovery.useTitle")}</p>
       <input dir="ltr" autoComplete="off" spellCheck={false} placeholder="XXXXX-XXXXX-XXXXX-XXXXX-XXXXX" value={key} onChange={(e) => setKey(e.target.value)}
         className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-center font-mono uppercase tracking-wider outline-none focus:border-brand-600" required />
       <input type="password" autoComplete="new-password" placeholder={t("recovery.newPin")} value={pin} onChange={(e) => setPin(e.target.value)} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-brand-600" />

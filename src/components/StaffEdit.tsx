@@ -8,10 +8,11 @@ import type { Question } from "../staff/grading";
 import { Alert, Button, Input, Select, Textarea } from "./ui";
 import { toast } from "./fx";
 import { Markdown } from "./Markdown";
+import { AppIcon } from "./ui/AppIcons";
 
 const rid = () => crypto.randomUUID().slice(0, 8);
 const TYPES: ItemType[] = ["lecture", "homework", "exam", "link", "text"];
-const ICON: Record<ItemType, string> = { lecture: "🎓", homework: "📝", exam: "🧪", link: "🔗", text: "📄" };
+const ICON: Record<ItemType, string> = { lecture: "cap", homework: "clipboard", exam: "flask", link: "link", text: "file" };
 
 /**
  * Staff content editor. Moodle's web services can't create course pages, so these sections live in
@@ -30,10 +31,10 @@ export function StaffEdit({ course, account }: { course: Course; account?: Accou
       <Announce course={course} account={account} />
       <section className="space-y-3">
         <div className="flex flex-wrap items-center gap-2">
-          <h3 className="font-semibold">🧩 {t("staffEdit.sections")}</h3>
+          <h3 className="font-semibold"><AppIcon n="puzzle" /> {t("staffEdit.sections")}</h3>
           <form className="ms-auto flex gap-2" onSubmit={(e) => { e.preventDefault(); const v = title.trim(); if (!v) return; void save((s) => [...s, { id: rid(), title: v.slice(0, 80), items: [] }]); setTitle(""); }}>
             <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t("staffEdit.sectionPh")} aria-label={t("staffEdit.sectionPh")} className="!w-52 !py-1" />
-            <Button type="submit" variant="subtle" className="!py-1">＋ {t("staffEdit.addSection")}</Button>
+            <Button type="submit" variant="subtle" className="!py-1"><AppIcon n="plus" /> {t("staffEdit.addSection")}</Button>
           </form>
         </div>
         <p className="text-xs text-slate-500">{t("staffEdit.honest")}</p>
@@ -58,16 +59,16 @@ function Section({ sec, first, last, onChange, onMove, onDelete, courseId }: { s
     <div className="rounded-2xl bg-white p-3 ring-1 ring-slate-200">
       <div className="flex flex-wrap items-center gap-2">
         <Input defaultValue={sec.title} onBlur={(e) => onChange({ ...sec, title: e.target.value.trim() || sec.title })} aria-label={t("staffEdit.sectionTitle")} className="!w-auto min-w-0 flex-1 !border-transparent !bg-transparent !px-1 !py-0.5 text-base font-semibold" />
-        <button type="button" disabled={first} onClick={() => onMove(-1)} aria-label={t("staffEdit.up")} className="px-1 text-slate-500 disabled:opacity-30">▲</button>
-        <button type="button" disabled={last} onClick={() => onMove(1)} aria-label={t("staffEdit.down")} className="px-1 text-slate-500 disabled:opacity-30">▼</button>
-        <button type="button" onClick={onDelete} aria-label={t("grading.remove")} className="px-1 text-slate-400 hover:text-red-700">✕</button>
+        <button type="button" disabled={first} onClick={() => onMove(-1)} aria-label={t("staffEdit.up")} className="px-1 text-slate-500 disabled:opacity-30"><AppIcon n="chevron" className="rotate-180" /></button>
+        <button type="button" disabled={last} onClick={() => onMove(1)} aria-label={t("staffEdit.down")} className="px-1 text-slate-500 disabled:opacity-30"><AppIcon n="chevron" /></button>
+        <button type="button" onClick={onDelete} aria-label={t("grading.remove")} className="px-1 text-slate-400 hover:text-red-700"><AppIcon n="x" /></button>
       </div>
       <ul className="mt-2 space-y-2">
         {sec.items.map((it) => <Item key={it.id} it={it} courseId={courseId} onChange={(p) => setItem(it.id, p)} onDelete={() => onChange({ ...sec, items: sec.items.filter((x) => x.id !== it.id) })} />)}
       </ul>
       <div className="mt-2 flex flex-wrap gap-1.5">
         {TYPES.map((ty) => <button key={ty} type="button" onClick={() => { setAdding(ty); onChange({ ...sec, items: [...sec.items, { id: rid(), type: ty, title: t(`staffEdit.type.${ty}`), ...(ty === "exam" ? { questions: [{ id: "q1", label: "1", max: 25 }, { id: "q2", label: "2", max: 25 }, { id: "q3", label: "3", max: 25 }, { id: "q4", label: "4", max: 25 }] } : {}) }] }); }}
-          className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs hover:bg-slate-200">＋ {ICON[ty]} {t(`staffEdit.type.${ty}`)}</button>)}
+          className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs hover:bg-slate-200"><AppIcon n="plus" /> <AppIcon n={ICON[ty]} /> {t(`staffEdit.type.${ty}`)}</button>)}
       </div>
       <span className="sr-only" aria-live="polite">{adding ? t("staffEdit.added", { type: t(`staffEdit.type.${adding}`) }) : ""}</span>
     </div>
@@ -88,12 +89,12 @@ function Item({ it, courseId, onChange, onDelete }: { it: StaffItem; courseId: s
   return (
     <li className="rounded-xl bg-slate-50 p-2">
       <div className="flex items-center gap-2">
-        <span aria-hidden>{ICON[it.type]}</span>
+        <span aria-hidden><AppIcon n={ICON[it.type]} /></span>
         <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="min-w-0 flex-1 truncate text-start text-sm font-medium" dir="auto">{it.title}</button>
         {it.due && <span className="text-[11px] text-slate-500">{new Date(it.due).toLocaleDateString()}</span>}
-        {it.type === "homework" && it.group && <span className="pill pill-quiet">👥</span>}
+        {it.type === "homework" && it.group && <span className="pill pill-quiet" role="img" aria-label={t("staffEdit.groupWork")} title={t("staffEdit.groupWork")}><AppIcon n="users" /></span>}
         {it.type === "exam" && <span className="text-[11px] text-slate-500">{t("staffEdit.points", { n: qs.reduce((s, q) => s + q.max, 0) })}</span>}
-        <button type="button" onClick={onDelete} aria-label={t("grading.remove")} className="px-1 text-slate-400 hover:text-red-700">✕</button>
+        <button type="button" onClick={onDelete} aria-label={t("grading.remove")} className="px-1 text-slate-400 hover:text-red-700"><AppIcon n="x" /></button>
       </div>
       {open && (
         <div className="mt-2 space-y-2">
@@ -110,11 +111,11 @@ function Item({ it, courseId, onChange, onDelete }: { it: StaffItem; courseId: s
                 <div key={q.id} className="flex items-center gap-1.5">
                   <Input value={q.label} onChange={(e) => setQ(i, { label: e.target.value })} aria-label={t("grading.qLabel")} className="!py-1 min-w-0 flex-1" />
                   <Input type="number" min={0} value={q.max} onChange={(e) => setQ(i, { max: Math.max(0, Number(e.target.value) || 0) })} aria-label={t("grading.qMax")} className="!w-20 !py-1" />
-                  <button type="button" onClick={() => onChange({ questions: qs.filter((_, j) => j !== i) })} aria-label={t("grading.remove")} className="px-1 text-slate-400 hover:text-red-700">✕</button>
+                  <button type="button" onClick={() => onChange({ questions: qs.filter((_, j) => j !== i) })} aria-label={t("grading.remove")} className="px-1 text-slate-400 hover:text-red-700"><AppIcon n="x" /></button>
                 </div>
               ))}
               <div className="flex flex-wrap items-center gap-2">
-                <Button variant="subtle" className="!py-1 text-xs" onClick={() => onChange({ questions: [...qs, { id: rid(), label: String(qs.length + 1), max: 10 }] })}>＋ {t("grading.addQuestion")}</Button>
+                <Button variant="subtle" className="!py-1 text-xs" onClick={() => onChange({ questions: [...qs, { id: rid(), label: String(qs.length + 1), max: 10 }] })}><AppIcon n="plus" /> {t("grading.addQuestion")}</Button>
                 {!!assignments.length && <label className="flex items-center gap-1 text-xs">{t("staffEdit.useAsRubric")}
                   <Select defaultValue="" onChange={(e) => { void toRubric(e.target.value); e.target.value = ""; }} className="!w-auto !py-0.5 text-xs"><option value="">—</option>{assignments.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</Select></label>}
               </div>
@@ -168,13 +169,13 @@ function Announce({ course, account }: { course: Course; account?: Account }) {
 
   return (
     <section className="rounded-2xl bg-white p-3 ring-1 ring-slate-200">
-      <h3 className="font-semibold">📣 {t("staffEdit.announce")}</h3>
+      <h3 className="font-semibold"><AppIcon n="megaphone" /> {t("staffEdit.announce")}</h3>
       {forums && !forums.length ? <div className="mt-2"><Alert tone="info">{t("staffEdit.noForums")}</Alert></div> : (
         <div className="mt-2 space-y-2">
-          {forums && forums.length > 1 && <Select value={forum} onChange={(e) => setForum(Number(e.target.value))} aria-label={t("staffEdit.forum")} className="!py-1">{forums.map((f) => <option key={f.id} value={f.id}>{f.type === "news" ? "📣 " : "💬 "}{f.name}</option>)}</Select>}
+          {forums && forums.length > 1 && <Select value={forum} onChange={(e) => setForum(Number(e.target.value))} aria-label={t("staffEdit.forum")} className="!py-1">{forums.map((f) => <option key={f.id} value={f.id}>{f.name}{f.type === "news" ? ` (${t("forums.f.announcement")})` : ""}</option>)}</Select>}
           <Input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder={t("staffEdit.subject")} aria-label={t("staffEdit.subject")} dir="auto" />
           <Textarea value={body} onChange={(e) => setBody(e.target.value)} rows={4} placeholder={t("staffEdit.message")} aria-label={t("staffEdit.message")} dir="auto" />
-          <Button onClick={() => setConfirm(true)} disabled={busy || !subject.trim() || !body.trim() || !forum}>{busy ? t("staffEdit.posting") : `📣 ${t("staffEdit.post")}`}</Button>
+          <Button onClick={() => setConfirm(true)} disabled={busy || !subject.trim() || !body.trim() || !forum}>{busy ? t("staffEdit.posting") : <><AppIcon n="megaphone" /> {t("staffEdit.post")}</>}</Button>
           {confirm && (
             <div className="rounded-xl bg-amber-50 p-3 text-sm">
               <p>{t("staffEdit.confirm")}</p>

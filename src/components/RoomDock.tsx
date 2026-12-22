@@ -10,6 +10,7 @@ import { useTranslation } from "react-i18next";
 import { leaveActiveRoom, setFloating, useActiveRoom, useFloating } from "../social/activeRoom";
 import type { StudyRoom } from "../social/rtc";
 import { useRoute } from "./hooks";
+import { AppIcon } from "./ui/AppIcons";
 
 type Size = "pill" | "tile" | "wide";
 const WIDTH: Record<Size, number> = { pill: 280, tile: 300, wide: 460 };
@@ -121,14 +122,14 @@ function Floating({ room, groupId, groupName }: { room: StudyRoom; groupId: stri
   const controls = (
     <div className="flex flex-wrap items-center gap-0.5">
       {room.localStream
-        ? <button type="button" className={`${btn} ${room.muted ? "text-red-600" : ""}`} onClick={() => room.toggleMute()} aria-pressed={room.muted} aria-label={room.muted ? t("room.unmute") : t("room.mute")} title={room.muted ? t("room.unmute") : t("room.mute")}>{room.muted ? "🔇" : "🎙️"}</button>
-        : <button type="button" className={btn} onClick={() => void room.joinVoice().catch(() => {})} aria-label={t("room.joinVoice")} title={t("room.joinVoice")}>🎙️</button>}
+        ? <button type="button" className={`${btn} ${room.muted ? "text-red-600" : ""}`} onClick={() => room.toggleMute()} aria-pressed={room.muted} aria-label={room.muted ? t("room.unmute") : t("room.mute")} title={room.muted ? t("room.unmute") : t("room.mute")}>{room.muted ? <AppIcon n="volumeOff" /> : <AppIcon n="mic" />}</button>
+        : <button type="button" className={btn} onClick={() => void room.joinVoice().catch(() => {})} aria-label={t("room.joinVoice")} title={t("room.joinVoice")}><AppIcon n="mic" /></button>}
       <button type="button" className={`${btn} ${room.videoKind === "camera" ? "bg-brand-50" : ""}`} aria-pressed={room.videoKind === "camera"}
-        onClick={() => (room.videoKind === "camera" ? room.stopVideo() : void room.startCamera().catch(() => {}))} aria-label={room.videoKind === "camera" ? t("room.camOff") : t("room.camOn")} title={room.videoKind === "camera" ? t("room.camOff") : t("room.camOn")}>📷</button>
+        onClick={() => (room.videoKind === "camera" ? room.stopVideo() : void room.startCamera().catch(() => {}))} aria-label={room.videoKind === "camera" ? t("room.camOff") : t("room.camOn")} title={room.videoKind === "camera" ? t("room.camOff") : t("room.camOn")}><AppIcon n="camera" /></button>
       {!pip && <button type="button" className={btn} onClick={() => { setWidth(null); setSize(size === "pill" ? "tile" : size === "tile" ? "wide" : "pill"); }} aria-label={t("room.dock.size")} title={t("room.dock.size")}>⤢</button>}
       {canPip && !pip && <button type="button" className={btn} onClick={() => void popOut()} aria-label={t("room.dock.popOut")} title={t("room.dock.popOut")}>⧉</button>}
-      <button type="button" className={btn} onClick={() => { pip?.close(); setFloating(false); location.hash = `#/groups/${groupId}`; }} aria-label={t("room.dock.back")} title={t("room.dock.back")}>↩</button>
-      <button type="button" className={`${btn} text-red-600 hover:bg-red-50`} onClick={() => { pip?.close(); void leaveActiveRoom(); }} aria-label={t("room.leave")} title={t("room.leave")}>🚪</button>
+      <button type="button" className={btn} onClick={() => { pip?.close(); setFloating(false); location.hash = `#/groups/${groupId}`; }} aria-label={t("room.dock.back")} title={t("room.dock.back")}><AppIcon n="reply" /></button>
+      <button type="button" className={`${btn} text-red-600 hover:bg-red-50`} onClick={() => { pip?.close(); void leaveActiveRoom(); }} aria-label={t("room.leave")} title={t("room.leave")}><AppIcon n="logout" /></button>
     </div>
   );
   const show: Size = pip ? "wide" : size;
@@ -147,7 +148,7 @@ function Floating({ room, groupId, groupName }: { room: StudyRoom; groupId: stri
               <button key={x.id} type="button" onClick={() => setPinned(pinned === x.id ? null : x.id)} aria-pressed={pinned === x.id} title={t("room.dock.pin")}
                 className={`relative aspect-video overflow-hidden rounded-xl bg-slate-900 ${pinned === x.id ? "ring-2 ring-brand-400" : ""}`}>
                 <Video stream={x.stream} mirror={x.mirror} />
-                <span className="absolute bottom-1 start-1 rounded bg-black/55 px-1.5 text-[11px] text-white">{pinned === x.id && "📌 "}{x.name}</span>
+                <span className="absolute bottom-1 start-1 rounded bg-black/55 px-1.5 text-[11px] text-white">{pinned === x.id && <><AppIcon n="pin" />{" "}</>}{x.name}</span>
               </button>
             ))}
           </div>
@@ -168,7 +169,7 @@ function Floating({ room, groupId, groupName }: { room: StudyRoom; groupId: stri
   if (pip) return createPortal(<div className="h-screen p-2" dir={rtl ? "rtl" : "ltr"}>{body}</div>, pip.document.body);
   return createPortal(
     <div ref={box} role="region" aria-label={t("room.dock.label")} onPointerDown={drag}
-      className="fixed z-40 cursor-grab touch-none select-none rounded-2xl bg-white/95 p-2 shadow-2xl ring-1 ring-slate-200 backdrop-blur active:cursor-grabbing print:hidden"
+      className="fixed z-40 cursor-grab touch-none select-none rounded-2xl bg-white/95 p-2 shadow-2xl ring-1 ring-slate-200 backdrop-blur-sm active:cursor-grabbing print:hidden"
       style={{ left: pos.x, top: pos.y, width: w }}>
       {body}
       {/* The box is placed by its left edge, so the width handle sits at the bottom-right in both directions. */}

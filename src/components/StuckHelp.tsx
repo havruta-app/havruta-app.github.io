@@ -11,6 +11,7 @@ import { useTranslation } from "react-i18next";
 import { useFocusTrap } from "./useFocusTrap";
 import { Button, Textarea } from "./ui";
 import { toast } from "./fx";
+import { AppIcon } from "./ui/AppIcons";
 
 export const INSTAGRAM_URL = "https://www.instagram.com/havrutaapp/";
 export const ISSUES_URL = "https://github.com/havruta-app/havruta-app.github.io/issues/new";
@@ -41,7 +42,7 @@ export function StuckHelp({ institution, method, className = "" }: { institution
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className={`text-sm font-medium text-brand-700 underline-offset-2 hover:underline ${className}`}>🆘 {t("stuck.link")}</button>
+      <button type="button" onClick={() => setOpen(true)} className={`text-sm font-medium text-brand-700 underline-offset-2 hover:underline ${className}`}><AppIcon n="help" /> {t("stuck.link")}</button>
       {open && <StuckDialog onClose={() => setOpen(false)} info={debugInfo({ institution, method, lang: i18n.language, standalone: matchMedia?.("(display-mode: standalone)").matches })} />}
     </>
   );
@@ -58,11 +59,11 @@ export function StuckActions({ info }: { info: string }) {
   return (
     <div className="space-y-3">
       <a href={INSTAGRAM_URL} target="_blank" rel="noopener noreferrer"
-        className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-fuchsia-600 to-orange-500 px-4 font-semibold text-white">📸 {t("stuck.instagram")}</a>
-      <Button variant="subtle" className="w-full" onClick={() => void copy()}>📋 {t("stuck.copy")}</Button>
+        className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-fuchsia-600 to-orange-500 px-4 font-semibold text-white"><AppIcon n="camera" /> {t("stuck.instagram")}</a>
+      <Button variant="subtle" className="w-full" onClick={() => void copy()}><AppIcon n="copy" /> {t("stuck.copy")}</Button>
       {manual && <Textarea readOnly rows={6} value={info} dir="ltr" autoFocus onFocus={(e) => e.currentTarget.select()} aria-label={t("stuck.copy")} />}
       <p className="text-xs text-slate-500">{t("stuck.safe")}</p>
-      <a href={issue} target="_blank" rel="noopener noreferrer" className="block text-center text-sm text-slate-600 underline-offset-2 hover:underline">🐙 {t("stuck.github")}</a>
+      <a href={issue} target="_blank" rel="noopener noreferrer" className="block text-center text-sm text-slate-600 underline-offset-2 hover:underline"><AppIcon n="code" /> {t("stuck.github")}</a>
     </div>
   );
 }
@@ -76,8 +77,8 @@ export function StuckDialog({ info, onClose, title, body }: { info: string; onCl
       <div ref={box} role="dialog" aria-modal="true" aria-labelledby="stuck-title" tabIndex={-1}
         className="max-h-[90dvh] w-full max-w-md space-y-3 overflow-y-auto rounded-t-2xl bg-white p-4 shadow-xl sm:rounded-2xl" style={{ paddingBottom: "max(1rem, env(safe-area-inset-bottom))" }}>
         <div className="flex items-center gap-2">
-          <h2 id="stuck-title" className="flex-1 font-bold">{title ?? `🆘 ${t("stuck.title")}`}</h2>
-          <button type="button" onClick={onClose} className="min-h-9 rounded-lg px-2 text-slate-500 hover:bg-slate-100" aria-label={t("common.close")}>✕</button>
+          <h2 id="stuck-title" className="flex-1 font-bold">{title ?? <><AppIcon n="help" /> {t("stuck.title")}</>}</h2>
+          <button type="button" onClick={onClose} className="min-h-9 rounded-lg px-2 text-slate-500 hover:bg-slate-100" aria-label={t("common.close")}><AppIcon n="x" /></button>
         </div>
         <p className="text-sm text-slate-600">{body ?? t("stuck.body")}</p>
         <StuckActions info={info} />

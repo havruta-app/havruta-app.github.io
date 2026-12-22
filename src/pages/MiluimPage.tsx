@@ -7,10 +7,11 @@ import { courseName, useCoursePrefs } from "../courses/prefs";
 import { courseFinal, standing, transcript, type CourseMeta } from "../grades/calc";
 import { dueBetween, OVERRIDES_KEY, type DueItem } from "../reminders";
 import { staffOf } from "../courses/staff";
-import { Alert, Button, Card, Input, Select, Textarea } from "../components/ui";
+import { Alert, Button, Card, Input, Select, Textarea, PageTitle } from "../components/ui";
 import { toast } from "../components/fx";
 import { useAllQuotaRules } from "../components/useQuota";
 import { addCatchUp, addDays, dayStart, daysOf, DOSSIER_KEY, EMPTY, extendAll, impact, loadDossier, mailto, saveDossier, serviceDays, staffMail, validPeriod, type Dossier, type Missed } from "../miluim/dossier";
+import { AppIcon } from "../components/ui/AppIcons";
 
 export default function MiluimPage() {
   const { t, i18n } = useTranslation();
@@ -75,28 +76,28 @@ export default function MiluimPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-5">
       <div>
-        <h1 className="text-2xl font-bold">🎖️ {t("miluim.title")}</h1>
+        <PageTitle n="medal" tone="amber">{t("miluim.title")}</PageTitle>
         <p className="mt-1 text-sm text-slate-600">{t("miluim.intro")}</p>
-        <p className="mt-1 text-xs text-slate-500">🔒 {t("miluim.privacy")}</p>
+        <p className="mt-1 text-xs text-slate-500"><AppIcon n="lock" /> {t("miluim.privacy")}</p>
       </div>
 
       <Card className="space-y-3">
-        <h2 className="font-semibold">📆 {t("miluim.periods")}</h2>
+        <h2 className="font-semibold"><AppIcon n="calendar" /> {t("miluim.periods")}</h2>
         {d.periods.length > 0 && (
           <ul className="space-y-2">
             {d.periods.map((p) => (
               <li key={p.id} className="flex items-center gap-2 rounded-xl bg-slate-50 px-3 py-2 text-sm">
                 <span className="min-w-0 flex-1"><b>{fmt(dayStart(p.from))} – {fmt(dayStart(p.to))}</b> <span className="text-slate-500">· {t("miluim.days", { count: daysOf(p) })}</span>{p.note && <span className="block text-xs text-slate-500">{p.note}</span>}</span>
-                <button type="button" aria-label={t("miluim.remove")} className="rounded-lg px-2 py-1 text-red-700 hover:bg-red-50" onClick={() => save({ periods: d.periods.filter((x) => x.id !== p.id) })}>✕</button>
+                <button type="button" aria-label={t("miluim.remove")} className="rounded-lg px-2 py-1 text-red-700 hover:bg-red-50" onClick={() => save({ periods: d.periods.filter((x) => x.id !== p.id) })}><AppIcon n="x" /></button>
               </li>
             ))}
           </ul>
         )}
-        <form className="grid gap-2 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); if (!validPeriod({ from, to })) return; save({ periods: [...d.periods, { id: crypto.randomUUID(), from, to, note: note.trim().slice(0, 200) || undefined }].sort((a, b) => a.from.localeCompare(b.from)) }); setFrom(""); setTo(""); setNote(""); }}>
+        <form className="grid grid-cols-1 gap-2 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); if (!validPeriod({ from, to })) return; save({ periods: [...d.periods, { id: crypto.randomUUID(), from, to, note: note.trim().slice(0, 200) || undefined }].sort((a, b) => a.from.localeCompare(b.from)) }); setFrom(""); setTo(""); setNote(""); }}>
           <label className="text-sm">{t("miluim.from")}<Input type="date" value={from} onChange={(e) => { setFrom(e.target.value); if (!to) setTo(e.target.value); }} required /></label>
           <label className="text-sm">{t("miluim.to")}<Input type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} required /></label>
           <label className="text-sm sm:col-span-2">{t("miluim.note")}<Input value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} /></label>
-          <Button type="submit" disabled={!validPeriod({ from, to })}>＋ {t("miluim.addPeriod")}</Button>
+          <Button type="submit" disabled={!validPeriod({ from, to })}><AppIcon n="plus" /> {t("miluim.addPeriod")}</Button>
         </form>
         <label className="flex flex-wrap items-center gap-2 text-sm">{t("miluim.buffer")}
           <Input type="number" min={0} max={60} value={d.buffer} onChange={(e) => save({ buffer: Math.max(0, Math.min(60, Math.floor(Number(e.target.value)) || 0)) })} className="!w-20 text-center" />
@@ -106,16 +107,16 @@ export default function MiluimPage() {
       {periods.length > 0 && <>
         <Card className="space-y-3">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="flex-1 font-semibold">🎤 {t("miluim.missed", { count: hit.missed.length })}</h2>
-            {hit.missed.some((m) => !catchup.has(m.id)) && <Button variant="subtle" onClick={() => void add(hit.missed)}>＋ {t("miluim.catchAll")}</Button>}
+            <h2 className="flex-1 font-semibold"><AppIcon n="mic" /> {t("miluim.missed", { count: hit.missed.length })}</h2>
+            {hit.missed.some((m) => !catchup.has(m.id)) && <Button variant="subtle" onClick={() => void add(hit.missed)}><AppIcon n="plus" /> {t("miluim.catchAll")}</Button>}
           </div>
           {!hit.missed.length ? <p className="text-sm text-slate-500">{t("miluim.noMissed")}</p> : (
             <ul className="max-h-80 divide-y divide-slate-100 overflow-y-auto">
               {hit.missed.map((m) => (
                 <li key={m.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm">
                   <span className="min-w-0 flex-1 basis-40">{lessonName(m)}<span className="block text-xs text-slate-500">{fmt(dayStart(m.date))} · <bdi dir="ltr">{m.slot.start}–{m.slot.end}</bdi></span></span>
-                  {m.slot.courseId && mine.has(m.slot.courseId) && <a href={`#/course/${encodeURIComponent(m.slot.courseId)}?tab=recordings`} className="text-xs font-medium text-brand-700 hover:underline">🎥 {t("miluim.recordings")}</a>}
-                  {catchup.has(m.id) ? <span className="text-xs text-emerald-700">✓ {t("miluim.inQueue")}</span> : <Button variant="ghost" className="!px-2 !py-1 text-xs" onClick={() => void add([m])}>＋ {t("miluim.catch")}</Button>}
+                  {m.slot.courseId && mine.has(m.slot.courseId) && <a href={`#/course/${encodeURIComponent(m.slot.courseId)}?tab=recordings`} className="text-xs font-medium text-brand-700 hover:underline"><AppIcon n="video" /> {t("miluim.recordings")}</a>}
+                  {catchup.has(m.id) ? <span className="text-xs text-emerald-700"><AppIcon n="check" /> {t("miluim.inQueue")}</span> : <Button variant="ghost" className="!px-2 !py-1 text-xs" onClick={() => void add([m])}><AppIcon n="plus" /> {t("miluim.catch")}</Button>}
                 </li>
               ))}
             </ul>
@@ -123,7 +124,7 @@ export default function MiluimPage() {
         </Card>
 
         <Card className="space-y-3">
-          <h2 className="font-semibold">📝 {t("miluim.tasks", { count: hit.tasks.length })}</h2>
+          <h2 className="font-semibold"><AppIcon n="clipboard" /> {t("miluim.tasks", { count: hit.tasks.length })}</h2>
           {!hit.tasks.length ? <p className="text-sm text-slate-500">{t("miluim.noTasks")}</p> : <>
             <ul className="divide-y divide-slate-100">
               {hit.tasks.map((x) => (
@@ -139,7 +140,7 @@ export default function MiluimPage() {
         </Card>
 
         <Card className="space-y-3">
-          <h2 className="font-semibold">🖊️ {t("miluim.exams", { count: hit.exams.length })}</h2>
+          <h2 className="font-semibold"><AppIcon n="pencil" /> {t("miluim.exams", { count: hit.exams.length })}</h2>
           {!hit.exams.length ? <p className="text-sm text-slate-500">{t("miluim.noExams")}</p> : (
             <ul className="divide-y divide-slate-100">
               {hit.exams.map((x) => (
@@ -177,7 +178,7 @@ function BinaryPass({ d, courses, onToggle }: { d: Dossier; courses: Course[]; o
   const f = (n: number | null) => (n === null ? "–" : n.toFixed(2));
   return (
     <Card className="space-y-3">
-      <div><h2 className="font-semibold">✅ {t("miluim.binary")}</h2><p className="text-xs text-slate-500">{t("miluim.binaryHint")}</p></div>
+      <div><h2 className="font-semibold"><AppIcon n="checkCircle" /> {t("miluim.binary")}</h2><p className="text-xs text-slate-500">{t("miluim.binaryHint")}</p></div>
       <ul className="space-y-1">
         {rows.map((r) => (
           <li key={r.c.id}><label className="flex items-center gap-2 rounded-lg px-1 py-1.5 text-sm hover:bg-slate-50">
@@ -217,8 +218,8 @@ function StaffMailCard({ courses, d, hit, days, lang }: { courses: Course[]; d: 
   const text = body ?? made.body;
   return (
     <Card className="space-y-3">
-      <h2 className="font-semibold">✉️ {t("miluim.mail")}</h2>
-      <div className="grid gap-2 sm:grid-cols-2">
+      <h2 className="font-semibold"><AppIcon n="mail" /> {t("miluim.mail")}</h2>
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <Select aria-label={t("miluim.course")} value={course.id} onChange={(e) => { setPick(e.target.value); setTo(null); setAsk(null); }}>{courses.map((c) => <option key={c.id} value={c.id}>{courseName(c, prefs)}</option>)}</Select>
         <Select aria-label={t("miluim.mailLang")} value={mailLang} onChange={(e) => setMailLang(e.target.value as "he" | "en")}><option value="he">עברית</option><option value="en">English</option></Select>
       </div>
@@ -231,10 +232,10 @@ function StaffMailCard({ courses, d, hit, days, lang }: { courses: Course[]; d: 
         {(["extension", "moedC", "exemption"] as const).map((k) => <label key={k} className="flex items-center gap-1.5"><input type="checkbox" checked={!!asks[k]} onChange={() => setAsk({ ...asks, [k]: !asks[k] })} />{t(`miluim.ask.${k}`)}</label>)}
       </div>
       <Textarea rows={12} dir={mailLang === "he" ? "rtl" : "ltr"} aria-label={t("miluim.mailBody")} value={text} onChange={(e) => setBody(e.target.value)} />
-      <Alert tone="warn">📎 {t("miluim.form3010")}</Alert>
+      <Alert tone="warn"><AppIcon n="clip" /> {t("miluim.form3010")}</Alert>
       <div className="flex flex-wrap gap-2">
-        <a href={mailto(chosen, made.subject, text)} className="inline-flex min-h-10 items-center rounded-lg bg-brand-700 px-3.5 text-sm font-medium text-white hover:bg-brand-800">✉️ {t("miluim.openMail")}</a>
-        <Button variant="subtle" onClick={async () => { try { await navigator.clipboard.writeText(text); toast(t("miluim.copied")); } catch { toast(t("miluim.copyFailed")); } }}>📋 {t("miluim.copy")}</Button>
+        <a href={mailto(chosen, made.subject, text)} className="inline-flex min-h-10 items-center rounded-lg bg-brand-700 px-3.5 text-sm font-medium text-white hover:bg-brand-800"><AppIcon n="mail" /> {t("miluim.openMail")}</a>
+        <Button variant="subtle" onClick={async () => { try { await navigator.clipboard.writeText(text); toast(t("miluim.copied")); } catch { toast(t("miluim.copyFailed")); } }}><AppIcon n="copy" /> {t("miluim.copy")}</Button>
       </div>
     </Card>
   );

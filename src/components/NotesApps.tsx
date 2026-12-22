@@ -7,6 +7,7 @@ import { LAST_KEY, MAP_KEY, folderLinkSupported, linkFolder, linkedFolderName, l
 import { Alert, Button, Card, Select, formatDate } from "./ui";
 import { toast } from "./fx";
 import { NotesGuides } from "./NotesGuides";
+import { AppIcon } from "./ui/AppIcons";
 
 /** Settings → "Notes apps": a linked summaries folder mapped to courses, and the setup guides. */
 export function NotesAppsCard() {
@@ -63,19 +64,19 @@ export function NotesAppsCard() {
   const cl = courses.map((c) => ({ ...c, alias: courseName(c) }));
   return (
     <Card>
-      <h2 className="text-lg font-bold">📥 {t("notesApps.title")}</h2>
+      <h2 className="text-lg font-bold"><AppIcon n="download" /> {t("notesApps.title")}</h2>
       <p className="mt-1 text-sm text-slate-600">{t("notesApps.intro")}</p>
 
       <div className="mt-3 rounded-2xl bg-slate-50 p-3">
-        <h3 className="text-sm font-semibold">📁 {t("notesApps.folderTitle")}</h3>
+        <h3 className="text-sm font-semibold"><AppIcon n="folder" /> {t("notesApps.folderTitle")}</h3>
         <p className="mt-0.5 text-xs text-slate-600">{t("notesApps.folderText")}</p>
         {!supported && !name ? <div className="mt-2"><Alert tone="info">{t("notesApps.unsupported")}</Alert></div> : !name ? (
-          <Button className="mt-2" onClick={() => void link()}>📁 {t("notesApps.link")}</Button>
+          <Button className="mt-2" onClick={() => void link()}><AppIcon n="folder" /> {t("notesApps.link")}</Button>
         ) : (
           <div className="mt-2 space-y-2">
             <div className="flex flex-wrap items-center gap-2 text-sm">
-              <span className="rounded-full bg-white px-2.5 py-0.5 ring-1 ring-slate-200" dir="auto">📁 {name}</span>
-              <Button variant="subtle" className="!py-1 text-xs" disabled={busy} onClick={() => void scan()}>🔄 {busy ? t("notesApps.scanning") : t("notesApps.scan")}</Button>
+              <span className="rounded-full bg-white px-2.5 py-0.5 ring-1 ring-slate-200" dir="auto"><AppIcon n="folder" /> {name}</span>
+              <Button variant="subtle" className="!py-1 text-xs" disabled={busy} onClick={() => void scan()}><AppIcon n="refresh" /> {busy ? t("notesApps.scanning") : t("notesApps.scan")}</Button>
               <button type="button" onClick={() => void unlink()} className="text-xs text-red-700 hover:underline">{t("notesApps.unlink")}</button>
             </div>
             {last && <p className="text-xs text-slate-500">{t("notesApps.lastScan", { at: formatDate(last.at, i18n.language), n: count })}</p>}
@@ -88,7 +89,7 @@ export function NotesAppsCard() {
                       const auto = matchCourse(s, cl);
                       return (
                         <tr key={s} className="border-t border-slate-200">
-                          <td className="max-w-[12rem] truncate py-1.5 pe-2" dir="auto">📂 {s}</td>
+                          <td className="max-w-[12rem] truncate py-1.5 pe-2" dir="auto"><AppIcon n="folderOpen" /> {s}</td>
                           <td className="py-1.5">
                             <Select value={map[s] ?? ""} onChange={(e) => void setFor(s, e.target.value)} aria-label={t("notesApps.courseFor", { folder: s })} className="!py-1 text-xs">
                               <option value="">{auto ? t("notesApps.auto", { name: cl.find((c) => c.id === auto)?.alias ?? "" }) : t("notesApps.noMatch")}</option>
@@ -111,7 +112,7 @@ export function NotesAppsCard() {
 
       <h3 className="mb-2 mt-4 text-sm font-semibold">{t("notesApps.guides")}</h3>
       <NotesGuides />
-      <p className="mt-2 text-[11px] text-slate-500">🔒 {t("myNotes.privacy")}</p>
+      <p className="mt-2 text-[11px] text-slate-500"><AppIcon n="lock" /> {t("myNotes.privacy")}</p>
     </Card>
   );
 }

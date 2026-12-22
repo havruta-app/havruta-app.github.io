@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from "react";
+import { AppIcon, IconBadge, type IconName } from "./ui/AppIcons";
+import type { Tone } from "./ui/palette";
 
 type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "ghost" | "danger" | "subtle" };
 export function Button({ variant = "primary", className = "", ...p }: BtnProps) {
@@ -10,6 +12,11 @@ export function Button({ variant = "primary", className = "", ...p }: BtnProps) 
     danger: "bg-red-600 text-white hover:bg-red-700",
   }[variant];
   return <button {...p} className={`inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition active:scale-[0.98] disabled:cursor-not-allowed disabled:active:scale-100 ${v} ${className}`} />;
+}
+
+/** The title of a screen, with its icon in the same color as in the menu. */
+export function PageTitle({ n, tone = "sky", children, className = "" }: { n: IconName; tone?: Tone; children: ReactNode; className?: string }) {
+  return <h1 className={`flex min-w-0 items-center gap-3 text-2xl font-extrabold text-slate-900 ${className}`}><IconBadge n={n} tone={tone} size={40} className="text-xl" /><span className="min-w-0">{children}</span></h1>;
 }
 
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
@@ -83,8 +90,8 @@ export function Tabs<T extends string>({ value, onChange, items: all, moreLabel 
   };
   const arrow = (towardEnd: boolean) => (
     <button type="button" tabIndex={-1} aria-hidden onClick={() => step(towardEnd)}
-      className={`absolute inset-y-0 z-10 hidden w-9 items-center justify-center bg-white/90 text-slate-500 hover:text-brand-700 sm:flex ${towardEnd ? "end-0" : "start-0"}`}>
-      {towardEnd !== rtl() ? "›" : "‹"}
+      className={`absolute inset-y-0 z-10 hidden w-9 items-center justify-center bg-white/95 text-slate-500 hover:text-brand-700 sm:flex ${towardEnd ? "end-0" : "start-0"}`}>
+      <AppIcon n={towardEnd ? "next" : "prev"} />
     </button>
   );
   return (
@@ -100,16 +107,16 @@ export function Tabs<T extends string>({ value, onChange, items: all, moreLabel 
         {items.map((it) => (
           <button key={it.id} role="tab" aria-selected={value === it.id} onClick={() => onChange(it.id)} aria-label={it.badge ? `${it.label} (${it.badge})` : it.label}
             className={`relative flex items-center gap-1.5 whitespace-nowrap px-3 py-2.5 text-sm font-medium transition ${value === it.id ? "text-brand-700" : "text-slate-500 hover:text-slate-800"}`}>
-            {it.icon && <span aria-hidden className={`transition ${value === it.id ? "scale-110" : ""}`}>{it.icon}</span>}
+            {it.icon && <span aria-hidden className={`transition ${value === it.id ? "scale-110" : ""}`}><AppIcon n={it.icon} /></span>}
             {it.label}
             {!!it.badge && <span className={`rounded-full px-1.5 text-[11px] font-semibold ${value === it.id ? "bg-brand-700 text-white" : "bg-slate-200 text-slate-600"}`}>{it.badge}</span>}
             <span aria-hidden className={`absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-brand-700 transition-transform duration-300 ${value === it.id ? "scale-x-100" : "scale-x-0"}`} />
           </button>
         ))}
-        {tucked.length > 0 && <button type="button" aria-expanded={menu} onClick={() => setMenu(!menu)} className="flex items-center gap-1.5 whitespace-nowrap px-3 py-2.5 text-sm font-medium text-slate-500">⋯ {moreLabel}{moreBadge > 0 && <span className="rounded-full bg-slate-200 px-1.5 text-[11px] font-semibold text-slate-600">{moreBadge}</span>}</button>}
+        {tucked.length > 0 && <button type="button" aria-expanded={menu} onClick={() => setMenu(!menu)} className="flex items-center gap-1.5 whitespace-nowrap px-3 py-2.5 text-sm font-medium text-slate-500"><AppIcon n="dots" /> {moreLabel}{moreBadge > 0 && <span className="rounded-full bg-slate-200 px-1.5 text-[11px] font-semibold text-slate-600">{moreBadge}</span>}</button>}
       </div>
       {menu && tucked.length > 0 && <div className="mt-2 grid grid-cols-2 gap-2" data-testid="more-tabs">{tucked.map((it) => (
-        <button key={it.id} type="button" onClick={() => { setMenu(false); onChange(it.id); }} className="flex min-h-11 items-center gap-2 rounded-xl bg-white px-3 text-start text-sm text-slate-700 ring-1 ring-slate-200"><span aria-hidden>{it.icon}</span>{it.label}{!!it.badge && <span className="ms-auto rounded-full bg-slate-200 px-1.5 text-[11px] font-semibold text-slate-600">{it.badge}</span>}</button>))}</div>}
+        <button key={it.id} type="button" onClick={() => { setMenu(false); onChange(it.id); }} className="flex min-h-11 items-center gap-2 rounded-xl bg-white px-3 text-start text-sm text-slate-700 ring-1 ring-slate-200">{it.icon && <AppIcon n={it.icon} />}{it.label}{!!it.badge && <span className="ms-auto rounded-full bg-slate-200 px-1.5 text-[11px] font-semibold text-slate-600">{it.badge}</span>}</button>))}</div>}
       {edge.end && arrow(true)}
     </div>
   );

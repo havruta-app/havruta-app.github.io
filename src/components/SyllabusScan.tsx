@@ -8,6 +8,7 @@ import { AI_SYSTEM, cleanDraft, isEmptyDraft, parseAiDraft, parseSyllabus, type 
 import { Modal } from "./Modal";
 import { toast } from "./fx";
 import { Alert, Button, Input, Select, Textarea } from "./ui";
+import { AppIcon } from "./ui/AppIcons";
 
 const KINDS: PartKind[] = ["exam", "homework", "lab", "quiz", "project", "attendance", "other"];
 const AI_CHARS = 40_000;
@@ -75,45 +76,45 @@ export default function SyllabusScan({ courseId, onClose }: { courseId: string; 
   const sum = d ? d.weights.filter((_, i) => has(`w${i}`)).reduce((n, w) => n + w.pct, 0) : 0;
   const row = "flex flex-wrap items-center gap-2 text-sm", h3 = "text-xs font-semibold text-slate-600";
   return (
-    <Modal wide title={`📄 ${t("scan.title")}`} onClose={onClose}>
+    <Modal wide title={<><AppIcon n="file" /> {t("scan.title")}</>} onClose={onClose}>
       {!d ? (
         <>
           <p className="text-sm text-slate-600">{t("scan.intro")}</p>
           <label className="block cursor-pointer rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-sm" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) void read(f); }}>
-            {busy ? t("scan.reading") : `📥 ${t("scan.drop")}`}
+            {busy ? t("scan.reading") : <><AppIcon n="download" /> {t("scan.drop")}</>}
             <input type="file" accept=".pdf,.docx,.txt" disabled={!!busy} className="mx-auto mt-3 block max-w-full text-xs" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void read(f); }} />
           </label>
           <details className="text-sm"><summary className="cursor-pointer text-slate-600">{t("scan.paste")}</summary>
             <Textarea rows={6} dir="auto" value={paste} onChange={(e) => setPaste(e.target.value)} aria-label={t("scan.paste")} className="mt-2" />
             <Button variant="subtle" className="mt-2" disabled={paste.trim().length < 10} onClick={() => show(paste)}>{t("scan.scanText")}</Button>
           </details>
-          <p className="text-xs text-slate-500">🔒 {t("scan.privacy")}</p>
+          <p className="text-xs text-slate-500"><AppIcon n="lock" /> {t("scan.privacy")}</p>
         </>
       ) : (
         <>
           {isEmptyDraft(d) ? <Alert tone="warn">{t("scan.nothing")}</Alert> : <p className="text-sm text-slate-600">{t("scan.review")}</p>}
-          {d.weights.length > 0 && <section className="space-y-1.5"><h3 className={h3}>⚖️ {t("scan.weights")} <span className={sum === 100 ? "text-emerald-700" : "text-amber-800"}>· {t("scan.sum", { sum })}</span></h3>
+          {d.weights.length > 0 && <section className="space-y-1.5"><h3 className={h3}><AppIcon n="scale" /> {t("scan.weights")} <span className={sum === 100 ? "text-emerald-700" : "text-amber-800"}>· {t("scan.sum", { sum })}</span></h3>
             {d.weights.map((w, i) => <div key={i} className={row}>{box(`w${i}`, w.name)}
               <Input value={w.name} maxLength={80} dir="auto" aria-label={t("scan.name")} className="!w-auto min-w-40 flex-1 !py-1" onChange={(e) => set({ weights: at(d.weights, i, { name: e.target.value }) })} />
               <Select value={w.kind} aria-label={t("scan.kind")} className="!w-auto !py-1" onChange={(e) => set({ weights: at(d.weights, i, { kind: e.target.value as PartKind }) })}>{KINDS.map((k) => <option key={k} value={k}>{t(`scan.kinds.${k}`)}</option>)}</Select>
               <label className="flex items-center gap-1"><Input type="number" min={1} max={100} value={w.pct || ""} aria-label={t("scan.pct")} className="!w-20 !py-1 text-center" onChange={(e) => set({ weights: at(d.weights, i, { pct: Number(e.target.value) }) })} />%</label></div>)}</section>}
-          {(d.magen || d.minExam !== undefined || d.quotas.length > 0) && <section className="space-y-1.5"><h3 className={h3}>📏 {t("scan.rules")}</h3>
+          {(d.magen || d.minExam !== undefined || d.quotas.length > 0) && <section className="space-y-1.5"><h3 className={h3}><AppIcon n="ruler" /> {t("scan.rules")}</h3>
             {d.magen && <label className="flex items-center gap-2 text-sm">{box("magen", t("scan.magen"))}{t("scan.magen")}</label>}
             {d.minExam !== undefined && <div className={row}>{box("min", t("scan.min"))}{t("scan.min")} <Input type="number" min={1} max={100} value={d.minExam} aria-label={t("scan.min")} className="!w-20 !py-1 text-center" onChange={(e) => set({ minExam: Number(e.target.value) })} /></div>}
             {d.quotas.map((q, i) => <label key={i} className={row}>{box(`q${i}`, t(`scan.kinds.${q.kind}`))}<span>{t(`scan.kinds.${q.kind}`)}: {q.required ? (q.total ? t("scan.quotaOf", { required: q.required, total: q.total }) : t("scan.quotaBest", { count: q.required })) : t("scan.quotaDrop", { count: q.dropLowest })}</span></label>)}</section>}
-          {d.exams.length > 0 && <section className="space-y-1.5"><h3 className={h3}>📅 {t("scan.exams")}</h3>
+          {d.exams.length > 0 && <section className="space-y-1.5"><h3 className={h3}><AppIcon n="calendar" /> {t("scan.exams")}</h3>
             {d.exams.map((e, i) => <div key={i} className={row}>{box(`e${i}`, t(`scan.moed.${e.term}`))}{t(`scan.moed.${e.term}`)}
               <Input type="date" value={e.date} aria-label={t("scan.date")} className="!w-auto !py-1" onChange={(ev) => set({ exams: at(d.exams, i, { date: ev.target.value }) })} />
               <Input type="time" value={e.time ?? ""} aria-label={t("scan.time")} className="!w-auto !py-1" onChange={(ev) => set({ exams: at(d.exams, i, { time: ev.target.value || undefined }) })} /></div>)}</section>}
-          {d.topics.length > 0 && <section className="space-y-1.5"><h3 className={h3}>🧭 {t("scan.topics", { count: d.topics.length })}</h3>
+          {d.topics.length > 0 && <section className="space-y-1.5"><h3 className={h3}><AppIcon n="compass" /> {t("scan.topics", { count: d.topics.length })}</h3>
             <ul className="max-h-48 space-y-1 overflow-y-auto">{d.topics.map((x, i) => <li key={i} className="flex items-center gap-2 text-sm">{box(`t${i}`, x)}<Input value={x} maxLength={120} dir="auto" aria-label={t("scan.topic")} className="!py-1" onChange={(e) => set({ topics: d.topics.map((y, k) => (k === i ? e.target.value : y)) })} /></li>)}</ul></section>}
-          {d.emails.length > 0 && <section className="space-y-1.5"><h3 className={h3}>✉️ {t("scan.staff")}</h3>
+          {d.emails.length > 0 && <section className="space-y-1.5"><h3 className={h3}><AppIcon n="mail" /> {t("scan.staff")}</h3>
             {d.emails.map((m, i) => <label key={i} className={row}>{box(`m${i}`, m.email)}<span className="min-w-0 break-words">{m.name && <bdi>{m.name} · </bdi>}<bdi dir="ltr">{m.email}</bdi></span></label>)}</section>}
           {cost && <div className="flex flex-wrap items-center gap-2 rounded-xl bg-slate-50 p-3 text-xs text-slate-600">
-            <Button variant="subtle" disabled={!!busy} onClick={() => void refine()}>{busy === "ai" ? t("common.loading") : `✨ ${t("scan.refine")}`}</Button>
+            <Button variant="subtle" disabled={!!busy} onClick={() => void refine()}>{busy === "ai" ? t("common.loading") : <><AppIcon n="sparkles" /> {t("scan.refine")}</>}</Button>
             <span className="min-w-0 flex-1">{cost.known ? t("scan.cost", { usd: cost.usd < 0.01 ? "0.01" : cost.usd.toFixed(2) }) : t("scan.costUnknown")}</span></div>}
           <div className="flex flex-wrap gap-2">
-            <Button disabled={!!busy || isEmptyDraft(d)} onClick={() => void apply()}>✓ {t("scan.apply")}</Button>
+            <Button disabled={!!busy || isEmptyDraft(d)} onClick={() => void apply()}><AppIcon n="check" /> {t("scan.apply")}</Button>
             <Button variant="ghost" onClick={() => { setD(null); setText(""); }}>{t("scan.other")}</Button>
           </div>
         </>

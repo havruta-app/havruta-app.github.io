@@ -13,6 +13,7 @@ import { isLocalCourse } from "../courses/local";
 import { useFocusTrap } from "./useFocusTrap";
 import { toast } from "./fx";
 import { Button, Card } from "./ui";
+import { AppIcon } from "./ui/AppIcons";
 
 const SyllabusScan = lazy(() => import("./SyllabusScan"));
 
@@ -22,7 +23,7 @@ export function CourseNameButton({ course, className = "" }: { course: Course; c
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} title={t("cprefs.edit")} aria-label={t("cprefs.edit")}
-        className={`inline-flex h-8 w-8 items-center justify-center rounded-lg text-base text-slate-500 hover:bg-white/70 hover:text-brand-700 ${className}`}>✏️</button>
+        className={`inline-flex h-8 w-8 items-center justify-center rounded-lg text-base text-slate-500 hover:bg-white/70 hover:text-brand-700 ${className}`}><AppIcon n="pencil" /></button>
       {open && <CourseNameDialog course={course} onClose={() => setOpen(false)} />}
     </>
   );
@@ -51,13 +52,13 @@ export function CourseNameDialog({ course, onClose }: { course: Course; onClose:
           <div className="rounded-xl bg-slate-50 p-3 text-xs text-slate-600">
             <div className="font-medium text-slate-500">{t("cprefs.original")}</div>
             <div className="mt-0.5 break-words text-slate-800"><bdi>{course.fullname}</bdi></div>
-            {name.trim() && <button type="button" className="mt-2 font-medium text-brand-700 hover:underline" onClick={() => setName("")}>↺ {t("cprefs.reset")}</button>}
+            {name.trim() && <button type="button" className="mt-2 font-medium text-brand-700 hover:underline" onClick={() => setName("")}><AppIcon n="undo" /> {t("cprefs.reset")}</button>}
           </div>
-          <Button type="button" variant="subtle" className="w-full" onClick={() => setScan(true)}>📄 {t("scan.open")}</Button>
+          <Button type="button" variant="subtle" className="w-full" onClick={() => setScan(true)}><AppIcon n="file" /> {t("scan.open")}</Button>
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
             <button type="button" className="rounded-lg px-2 py-1.5 text-sm text-slate-600 hover:bg-slate-100"
               onClick={async () => { await setHidden(course.id, !hidden); toast(hidden ? t("cprefs.unhidden") : t("cprefs.hiddenToast")); onClose(); }}>
-              {hidden ? `👁️ ${t("cprefs.unhide")}` : `🙈 ${t("cprefs.hide")}`}
+              {hidden ? <><AppIcon n="eye" /> {t("cprefs.unhide")}</> : <><AppIcon n="eyeOff" /> {t("cprefs.hide")}</>}
             </button>
             {!isLocalCourse(course) && <button type="button" className="rounded-lg px-2 py-1.5 text-sm text-red-600 hover:bg-red-50"
               onClick={async () => {
@@ -67,7 +68,7 @@ export function CourseNameDialog({ course, onClose }: { course: Course; onClose:
                 toast(t("cprefs.removed"));
                 onClose();
                 if (location.hash.startsWith("#/course/")) go("courses");
-              }}>🗑️ {t("cprefs.remove")}</button>}
+              }}><AppIcon n="trash" /> {t("cprefs.remove")}</button>}
             <div className="flex gap-2">
               <Button type="button" variant="subtle" onClick={onClose}>{t("common.cancel")}</Button>
               <Button type="submit">{t("common.save")}</Button>
@@ -87,13 +88,13 @@ export function HiddenCourses({ courses }: { courses: Course[] }) {
   return (
     <details className="group rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
       <summary className="cursor-pointer list-none text-sm font-medium text-slate-600">
-        <span aria-hidden className="me-1 inline-block transition group-open:rotate-90 rtl:group-open:-rotate-90">›</span>🙈 {t("cprefs.hiddenCount", { count: list.length })}
+        <span aria-hidden className="me-1 inline-block transition group-open:rotate-90 rtl:group-open:-rotate-90"><AppIcon n="next" /></span><AppIcon n="eyeOff" /> {t("cprefs.hiddenCount", { count: list.length })}
       </summary>
       <ul className="mt-2 divide-y divide-slate-100">
         {list.map((c) => (
           <li key={c.id} className="flex items-center gap-2 py-2">
             <a href={`#/course/${encodeURIComponent(c.id)}`} className="min-w-0 flex-1 break-words text-sm text-slate-700 hover:text-brand-700">{courseName(c, prefs)}</a>
-            <button className="shrink-0 rounded-lg px-2 py-1 text-xs font-medium text-brand-700 hover:bg-brand-50" onClick={() => setHidden(c.id, false)}>👁️ {t("cprefs.unhide")}</button>
+            <button className="shrink-0 rounded-lg px-2 py-1 text-xs font-medium text-brand-700 hover:bg-brand-50" onClick={() => setHidden(c.id, false)}><AppIcon n="eye" /> {t("cprefs.unhide")}</button>
           </li>
         ))}
       </ul>
@@ -112,9 +113,9 @@ export function CoursePrefsCard({ courses }: { courses: Course[] }) {
     <Card className="space-y-3">
       <button type="button" onClick={() => setOpen((o) => { localStorage.setItem("havruta.cprefs.open", o ? "0" : "1"); return !o; })} aria-expanded={open}
         className="flex w-full items-center gap-2 text-start">
-        <h2 className="font-semibold">📝 {t("cprefs.settingsTitle")}</h2>
+        <h2 className="font-semibold"><AppIcon n="clipboard" /> {t("cprefs.settingsTitle")}</h2>
         <span className="text-xs text-slate-500">{t("cprefs.count", { count: courses.length, hidden: courses.filter((c) => isHidden(c.id, prefs)).length })}</span>
-        <span aria-hidden className={`ms-auto text-slate-500 transition-transform ${open ? "rotate-180" : ""}`}>▾</span>
+        <span aria-hidden className={`ms-auto text-slate-500 transition-transform ${open ? "rotate-180" : ""}`}><AppIcon n="chevron" /></span>
       </button>
       {open && <><p className="text-sm text-slate-600">{t("cprefs.settingsHint")}</p>
       <ul className="divide-y divide-slate-100">
@@ -124,7 +125,7 @@ export function CoursePrefsCard({ courses }: { courses: Course[] }) {
               <div className={`break-words text-sm ${isHidden(c.id, prefs) ? "text-slate-400" : "text-slate-800"}`}>{courseName(c, prefs)}{isHidden(c.id, prefs) && <span className="ms-2 text-xs">· {t("cprefs.hiddenTag")}</span>}</div>
               {prefs[c.id]?.alias && <div className="break-words text-xs text-slate-400"><bdi>{c.fullname}</bdi></div>}
             </div>
-            <button className="shrink-0 rounded-lg px-2 py-1 text-xs font-medium text-brand-700 hover:bg-brand-50" onClick={() => setEditing(c)}>✏️ {t("cprefs.edit")}</button>
+            <button className="shrink-0 rounded-lg px-2 py-1 text-xs font-medium text-brand-700 hover:bg-brand-50" onClick={() => setEditing(c)}><AppIcon n="pencil" /> {t("cprefs.edit")}</button>
           </li>
         ))}
       </ul></>}
@@ -142,7 +143,7 @@ export function RemovedCourses() {
   return (
     <details className="group rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
       <summary className="cursor-pointer list-none text-sm font-medium text-slate-600">
-        <span aria-hidden className="me-1 inline-block transition group-open:rotate-90 rtl:group-open:-rotate-90">›</span>🗑️ {t("cprefs.removedCount", { count: list.length })}
+        <span aria-hidden className="me-1 inline-block transition group-open:rotate-90 rtl:group-open:-rotate-90"><AppIcon n="next" /></span><AppIcon n="trash" /> {t("cprefs.removedCount", { count: list.length })}
       </summary>
       <ul className="mt-2 divide-y divide-slate-100">
         {list.map((c) => (
@@ -153,7 +154,7 @@ export function RemovedCourses() {
               toast(t("cprefs.restored"));
               const acc = await db.accounts.get(c.id.slice(0, c.id.lastIndexOf(":")));
               if (acc) { const { syncAccount } = await import("../moodle/sync"); void syncAccount(acc).catch(() => {}); }
-            }}>↩️ {t("cprefs.restore")}</button>
+            }}><AppIcon n="reply" /> {t("cprefs.restore")}</button>
           </li>
         ))}
       </ul>

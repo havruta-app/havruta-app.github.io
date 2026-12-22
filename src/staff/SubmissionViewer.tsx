@@ -10,9 +10,10 @@ import { PDF_TEXT_CSS, openPdf } from "../study/pdfjs";
 import { detectExtension, requestFileAccess } from "../moodle/extension";
 import { MAX_FILE, SubmissionError, loadSubmission, submissionCache, type Loaded } from "./submissionLoader";
 import { ZipError, decodeText, extOf, imageMime, kindByName, kindOf, listZip, notebookCells, readDocx, readZipEntry, type Block, type Cell, type Kind, type ZipEntry } from "./submissionFormats";
+import { AppIcon } from "../components/ui/AppIcons";
 
 const ExtensionGuide = lazy(() => import("../components/ExtensionGuide").then((m) => ({ default: m.ExtensionGuide })));
-const KIND_ICON: Record<Kind, string> = { pdf: "📕", image: "🖼️", text: "📄", markdown: "📄", notebook: "📓", zip: "🗜️", docx: "📘", other: "📎" };
+const KIND_ICON: Record<Kind, string> = { pdf: "file", image: "image", text: "file", markdown: "file", notebook: "notebook", zip: "archive", docx: "book", other: "clip" };
 const BTN = "inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg px-2 text-slate-700 hover:bg-slate-100 disabled:opacity-40";
 const DESK = "sv-body bg-slate-100", BODY = "sv-body bg-white";
 
@@ -68,9 +69,9 @@ export default function SubmissionViewer({ file, account, onClose }: { file: { n
       <div className="flex items-center gap-1 border-b border-slate-200 px-2 py-1">
         <b className="min-w-0 flex-1 truncate text-sm" dir="auto">{got?.name ?? file.name}</b>
         {got && <span className="shrink-0 text-xs text-slate-500" dir="ltr">{fileSize(got.bytes.length)}</span>}
-        {got && <button type="button" className={BTN} onClick={() => download(got.name, got.bytes)} aria-label={t("viewer.download")} title={t("viewer.download")}><span aria-hidden>⬇</span></button>}
-        {got && document.fullscreenEnabled && <button type="button" className={BTN} onClick={() => void (document.fullscreenElement ? document.exitFullscreen() : frame.current?.requestFullscreen())?.catch(() => {})} aria-label={t("viewer.full")} title={t("viewer.full")}><span aria-hidden>⛶</span></button>}
-        <button type="button" className={BTN} onClick={onClose} aria-label={t("grading.hidePreview")} title={t("grading.hidePreview")}><span aria-hidden>✕</span></button>
+        {got && <button type="button" className={BTN} onClick={() => download(got.name, got.bytes)} aria-label={t("viewer.download")} title={t("viewer.download")}><span aria-hidden><AppIcon n="download" /></span></button>}
+        {got && document.fullscreenEnabled && <button type="button" className={BTN} onClick={() => void (document.fullscreenElement ? document.exitFullscreen() : frame.current?.requestFullscreen())?.catch(() => {})} aria-label={t("viewer.full")} title={t("viewer.full")}><span aria-hidden><AppIcon n="expand" /></span></button>}
+        <button type="button" className={BTN} onClick={onClose} aria-label={t("grading.hidePreview")} title={t("grading.hidePreview")}><span aria-hidden><AppIcon n="x" /></span></button>
       </div>
       {got ? <FileView key={round + got.name} name={got.name} bytes={got.bytes} />
         : err ? <Failed err={err} file={file} siteUrl={account?.siteUrl} onRetry={() => setRound((n) => n + 1)} onLocal={(f) => void local(f)} />
@@ -93,19 +94,19 @@ function Failed({ err, file, siteUrl, onRetry, onLocal }: { err: SubmissionError
   return (
     <div className="space-y-3 p-3" data-testid="viewer-failed">
       <Alert tone={blocked ? "info" : "warn"}>{t(`viewer.err.${blocked && err.ext === "failed" ? "failed" : err.code}`, { max: Math.round(MAX_FILE / 1024 / 1024) })}{err.detail && <> <bdi dir="ltr" className="text-xs">({err.detail})</bdi></>}</Alert>
-      {blocked && err.ext === "noAccess" && siteUrl && <p className="text-sm">{t("viewer.allowText")} <Button className="ms-1" onClick={() => void requestFileAccess(siteUrl).then(onRetry, () => {})}>🧩 {t("viewer.allow")}</Button></p>}
+      {blocked && err.ext === "noAccess" && siteUrl && <p className="text-sm">{t("viewer.allowText")} <Button className="ms-1" onClick={() => void requestFileAccess(siteUrl).then(onRetry, () => {})}><AppIcon n="puzzle" /> {t("viewer.allow")}</Button></p>}
       {blocked && err.ext === "old" && <p className="text-sm">{t("viewer.extOld")} <a href="./havruta-extension.zip" download className="text-brand-700 underline">{t("viewer.extUpdate")}</a></p>}
       {blocked && err.ext === "none" && !phone && (guide
         ? <Suspense fallback={<div className="h-24 animate-pulse rounded-xl bg-slate-100" />}><ExtensionGuide onDetected={onRetry} /></Suspense>
-        : <Button onClick={() => setGuide(true)}>🧩 {t("viewer.extInstall")}</Button>)}
+        : <Button onClick={() => setGuide(true)}><AppIcon n="puzzle" /> {t("viewer.extInstall")}</Button>)}
       <label onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); onLocal(e.dataTransfer.files[0]); }}
         className={`flex cursor-pointer flex-col items-center gap-1 rounded-xl border-2 border-dashed p-5 text-center text-sm ${over ? "border-brand-500 bg-brand-50" : "border-slate-300 bg-slate-50"}`}>
-        <span>📥 {t("viewer.drop")}</span><span className="text-xs text-slate-500">{t("viewer.dropNote")}</span>
+        <span><AppIcon n="download" /> {t("viewer.drop")}</span><span className="text-xs text-slate-500">{t("viewer.dropNote")}</span>
         <input type="file" className="sr-only" onChange={(e) => onLocal(e.target.files?.[0])} />
       </label>
       <div className="flex flex-wrap gap-1">
-        <button type="button" className={link} onClick={onRetry}>↻ {t("viewer.retry")}</button>
-        <a href={file.url} target="_blank" rel="noopener noreferrer" className={link}>↗ {t("viewer.newTab")}</a>
+        <button type="button" className={link} onClick={onRetry}><AppIcon n="refresh" /> {t("viewer.retry")}</button>
+        <a href={file.url} target="_blank" rel="noopener noreferrer" className={link}><AppIcon n="external" /> {t("viewer.newTab")}</a>
       </div>
     </div>
   );
@@ -127,7 +128,7 @@ function FileView({ name, bytes, depth = 0 }: { name: string; bytes: Uint8Array;
 
 function NoView({ name, bytes, text }: { name: string; bytes: Uint8Array; text?: string }) {
   const { t } = useTranslation();
-  return <div className="space-y-3 p-6 text-center text-sm text-slate-600"><p>{text ?? t("viewer.noView")}</p><Button variant="subtle" onClick={() => download(name, bytes)}>⬇ {t("viewer.download")}</Button></div>;
+  return <div className="space-y-3 p-6 text-center text-sm text-slate-600"><p>{text ?? t("viewer.noView")}</p><Button variant="subtle" onClick={() => download(name, bytes)}><AppIcon n="download" /> {t("viewer.download")}</Button></div>;
 }
 
 const Bar = ({ label, children }: { label: string; children: ReactNode }) => <div className="flex flex-wrap items-center gap-1 border-b border-slate-200 bg-white px-2 py-1 text-sm" role="toolbar" aria-label={label}>{children}</div>;
@@ -136,10 +137,10 @@ function ZoomButtons({ zoom, setZoom, onRotate }: { zoom: number; setZoom: (f: (
   const { t } = useTranslation();
   return (
     <span className="ms-auto flex items-center">
-      <button type="button" className={BTN} disabled={zoom <= 0.5} onClick={() => setZoom((z) => Math.max(0.5, z - 0.25))} aria-label={t("studio.zoomOut")}>−</button>
+      <button type="button" className={BTN} disabled={zoom <= 0.5} onClick={() => setZoom((z) => Math.max(0.5, z - 0.25))} aria-label={t("studio.zoomOut")}><AppIcon n="minus" /></button>
       <button type="button" className={`${BTN} text-xs tabular-nums`} onClick={() => setZoom(() => 1)} title={t("studio.fit")} aria-label={t("studio.fit")}>{Math.round(zoom * 100)}%</button>
       <button type="button" className={BTN} disabled={zoom >= 4} onClick={() => setZoom((z) => Math.min(4, z + 0.25))} aria-label={t("studio.zoomIn")}>+</button>
-      <button type="button" className={BTN} onClick={onRotate} aria-label={t("viewer.rotate")} title={t("viewer.rotate")}><span aria-hidden>↻</span></button>
+      <button type="button" className={BTN} onClick={onRotate} aria-label={t("viewer.rotate")} title={t("viewer.rotate")}><span aria-hidden><AppIcon n="refresh" /></span></button>
     </span>
   );
 }
@@ -213,9 +214,9 @@ function PdfView({ bytes }: { bytes: Uint8Array }) {
     <div>
       <style>{PDF_TEXT_CSS}</style>
       <Bar label={t("studio.toolbar")}>
-        <button type="button" className={BTN} disabled={page <= 1} onClick={() => to(page - 1)} aria-label={t("studio.prev")}><span aria-hidden className="inline-block rtl:rotate-180">‹</span></button>
+        <button type="button" className={BTN} disabled={page <= 1} onClick={() => to(page - 1)} aria-label={t("studio.prev")}><AppIcon n="prev" /></button>
         <span className="text-xs tabular-nums text-slate-700" data-testid="viewer-page">{t("viewer.page", { n: page, total: pages || "…" })}</span>
-        <button type="button" className={BTN} disabled={page >= pages} onClick={() => to(page + 1)} aria-label={t("studio.next")}><span aria-hidden className="inline-block rtl:rotate-180">›</span></button>
+        <button type="button" className={BTN} disabled={page >= pages} onClick={() => to(page + 1)} aria-label={t("studio.next")}><AppIcon n="next" /></button>
         <ZoomButtons zoom={zoom} setZoom={setZoom} onRotate={() => setRot((x) => (x + 90) % 360)} />
       </Bar>
       {err ? <div className="p-3"><Alert tone="error">{t(`viewer.${err}`)}</Alert></div> : (
@@ -324,8 +325,8 @@ export function CodeView({ text, prose, flat }: { text: string; prose?: boolean;
     <div>
       {!flat && <Bar label={t("viewer.codeBar")}>
         <span className="text-xs text-slate-500">{t("viewer.lines", { count: lines.length })}</span>
-        <button type="button" className={`${BTN} ms-auto text-xs sv-on`} aria-pressed={wrap} onClick={() => setWrap(!wrap)}>↩ {t("viewer.wrap")}</button>
-        <button type="button" className={`${BTN} text-xs`} onClick={() => void navigator.clipboard?.writeText(text).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }, () => {})}>{copied ? `✓ ${t("md.copied")}` : `📋 ${t("md.copy")}`}</button>
+        <button type="button" className={`${BTN} ms-auto text-xs sv-on`} aria-pressed={wrap} onClick={() => setWrap(!wrap)}><AppIcon n="reply" /> {t("viewer.wrap")}</button>
+        <button type="button" className={`${BTN} text-xs`} onClick={() => void navigator.clipboard?.writeText(text).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }, () => {})}>{copied ? <><AppIcon n="check" /> {t("md.copied")}</> : <><AppIcon n="copy" /> {t("md.copy")}</>}</button>
       </Bar>}
       <div className={flat ? "overflow-x-auto rounded-lg bg-slate-50" : `${BODY}`} dir="ltr" tabIndex={0} role="region" aria-label={t("viewer.codeBar")}>
         <div className={`sv-code py-2 pe-3 text-start font-mono text-slate-800 ${wrap ? "wrap" : ""}`} data-testid="viewer-code">
@@ -391,7 +392,7 @@ function ZipView({ bytes, depth }: { bytes: Uint8Array; depth: number }) {
           {list.map((f) => (
             <li key={f.path}><button type="button" onClick={() => void pick(f)} aria-current={open?.entry.path === f.path ? "true" : undefined}
               className="flex min-h-9 w-full items-center gap-2 rounded-lg px-2 text-start text-sm hover:bg-slate-100 sv-on">
-              <span aria-hidden>{KIND_ICON[kindByName(f.label)]}</span><span className="min-w-0 flex-1 truncate"><bdi dir="ltr">{f.label}</bdi></span><span className="shrink-0 text-xs text-slate-500" dir="ltr">{fileSize(f.size)}</span>
+              <span aria-hidden><AppIcon n={KIND_ICON[kindByName(f.label)]} /></span><span className="min-w-0 flex-1 truncate"><bdi dir="ltr">{f.label}</bdi></span><span className="shrink-0 text-xs text-slate-500" dir="ltr">{fileSize(f.size)}</span>
             </button></li>
           ))}
         </ul>
@@ -420,7 +421,7 @@ function DocxView({ bytes }: { bytes: Uint8Array }) {
     <div>
       <p className="border-b border-slate-200 px-3 py-1.5 text-xs text-slate-600">{t("viewer.docxNote")}</p>
       <div className={`${BODY} space-y-2 p-4 text-sm leading-relaxed`} tabIndex={0} role="region" aria-label={t("viewer.docxNote")}>
-        {blocks.map((b, i) => b.t === "image" ? <p key={i} className="rounded bg-slate-100 px-2 py-1 text-xs text-slate-600">🖼️ {t("viewer.docxImage")}</p>
+        {blocks.map((b, i) => b.t === "image" ? <p key={i} className="rounded bg-slate-100 px-2 py-1 text-xs text-slate-600"><AppIcon n="image" /> {t("viewer.docxImage")}</p>
           : b.t === "table" ? (
             <div key={i} className="overflow-x-auto"><table className="border-collapse text-start"><tbody>{b.rows.map((r, j) => <tr key={j}>{r.map((c, k) => <td key={k} dir="auto" className="whitespace-pre-wrap border border-slate-300 px-2 py-1 align-top">{c}</td>)}</tr>)}</tbody></table></div>
           ) : <p key={i} dir="auto" className={`whitespace-pre-wrap ${size[b.level]} ${b.list ? "ps-4" : ""}`}>{b.list && "• "}{b.runs.map((r, j) => r.b ? <b key={j}>{r.text}</b> : r.i ? <i key={j}>{r.text}</i> : r.text)}</p>)}

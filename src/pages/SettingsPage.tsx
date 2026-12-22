@@ -28,19 +28,20 @@ import { AnimatedLogo } from "../components/fx";
 import { PairPhoneCard } from "../components/Pairing";
 import { LookSettings } from "../components/LookSettings";
 import { DEFAULT_RELAYS, relays } from "../social/nostr";
-import { Alert, Button, Card, Field, Input, Select, Textarea, errMsg } from "../components/ui";
+import { Alert, Button, Card, Field, Input, Select, Textarea, errMsg, PageTitle } from "../components/ui";
+import { AppIcon, IconBadge } from "../components/ui/AppIcons";
 
 /** Settings groups: each opens and closes on its own; `ids` are the anchors other screens jump to. */
 const GROUPS = [
-  { id: "profile", icon: "👤", tint: "bg-brand-50", ids: ["set-profile"] },
-  { id: "courses", icon: "📚", tint: "bg-amber-50", ids: ["set-courses"] },
-  { id: "devices", icon: "📱", tint: "bg-emerald-50", ids: ["set-pair", "set-cloud", "set-localbackup", "set-recovery", "set-storage"] },
-  { id: "reminders", icon: "🔔", tint: "bg-amber-50", ids: ["set-reminders"] },
-  { id: "ai", icon: "✨", tint: "bg-brand-50", ids: ["set-ai"] },
-  { id: "notesapps", icon: "📥", tint: "bg-emerald-50", ids: ["set-notesapps"] },
-  { id: "checks", icon: "🩺", tint: "bg-slate-100", ids: ["set-checks", "set-outbox"] },
-  { id: "advanced", icon: "🛠️", tint: "bg-slate-100", ids: ["set-advanced"] },
-  { id: "data", icon: "💾", tint: "bg-slate-100", ids: ["set-data"] },
+  { id: "profile", icon: "user", tone: "sky", ids: ["set-profile"] },
+  { id: "courses", icon: "book", tone: "amber", ids: ["set-courses"] },
+  { id: "devices", icon: "phone", tone: "mint", ids: ["set-pair", "set-cloud", "set-localbackup", "set-recovery", "set-storage"] },
+  { id: "reminders", icon: "bell", tone: "rose", ids: ["set-reminders"] },
+  { id: "ai", icon: "sparkles", tone: "violet", ids: ["set-ai"] },
+  { id: "notesapps", icon: "download", tone: "teal", ids: ["set-notesapps"] },
+  { id: "checks", icon: "pulse", tone: "slate", ids: ["set-checks", "set-outbox"] },
+  { id: "advanced", icon: "tools", tone: "slate", ids: ["set-advanced"] },
+  { id: "data", icon: "save", tone: "slate", ids: ["set-data"] },
 ] as const;
 type GroupId = (typeof GROUPS)[number]["id"];
 const OPEN_KEY = "havruta.settings.open";
@@ -52,13 +53,13 @@ function SettingsGroup({ id, open, onToggle, children }: { id: GroupId; open: bo
     <section id={`grp-${id}`} className="scroll-mt-28" aria-labelledby={`grp-${id}-h`}>
       <h2 id={`grp-${id}-h`} className="m-0">
         <button type="button" onClick={onToggle} aria-expanded={open} aria-controls={`grp-${id}-body`}
-          className={`flex w-full items-center gap-3 rounded-2xl bg-white p-3.5 text-start shadow-sm ring-1 transition hover:ring-brand-600 ${open ? "ring-brand-600" : "ring-slate-200"}`}>
-          <span aria-hidden className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-xl ${g.tint}`}>{g.icon}</span>
+          className={`card flex w-full items-center gap-3 rounded-2xl bg-white p-3.5 text-start shadow-sm transition hover:border-slate-300 ${open ? "ring-2 ring-brand-200" : ""}`}>
+          <IconBadge n={g.icon} tone={g.tone} size={40} />
           <span className="min-w-0 flex-1">
-            <span className="block font-semibold text-slate-900">{t(`settings.groups.${id}.title`)}</span>
+            <span className="block font-bold text-slate-900">{t(`settings.groups.${id}.title`)}</span>
             <span className="block truncate text-xs font-normal text-slate-500">{t(`settings.groups.${id}.desc`)}</span>
           </span>
-          <span aria-hidden className={`text-slate-400 transition-transform ${open ? "rotate-180" : ""}`}>⌄</span>
+          <span aria-hidden className={`text-slate-400 transition-transform ${open ? "rotate-180" : ""}`}><AppIcon n="chevron" /></span>
         </button>
       </h2>
       {open && <div id={`grp-${id}-body`} className="space-y-4 pt-3">{children}</div>}
@@ -95,7 +96,7 @@ export function SettingsPage() {
   }, []);
   return (
     <div className="mx-auto max-w-2xl space-y-4">
-      <h1 className="text-2xl font-extrabold text-brand-800">⚙️ {t("settings.title")}</h1>
+      <PageTitle n="sliders" tone="slate">{t("settings.title")}</PageTitle>
       <div className="flex items-center gap-3 text-sm">
         <span className="text-slate-500">{t("settings.groupsHint")}</span>
         <button type="button" className="ms-auto font-medium text-brand-700 hover:underline" onClick={() => setAll(openIds.length < GROUPS.length)}>
@@ -118,11 +119,11 @@ export function SettingsPage() {
       <SettingsGroup id="courses" open={isOpen("courses")} onToggle={() => toggle("courses")}>
         <div id="set-courses" className="scroll-mt-28"><CourseSettings /></div>
         <Card className="space-y-2">
-          <h2 className="font-semibold">🧩 {t("modules.title")}</h2><p className="text-xs text-slate-500">{t("modules.hint")}</p>
+          <h2 className="font-semibold"><AppIcon n="puzzle" /> {t("modules.title")}</h2><p className="text-xs text-slate-500">{t("modules.hint")}</p>
           {MODULES.map((m) => <label key={m} className="flex min-h-9 items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4" checked={!modsOff.includes(m)} onChange={(e) => void setModule(m, e.target.checked)} />{t(`modules.${m}`)}</label>)}
         </Card>
-        <a href="#/hours" className="block rounded-2xl border border-slate-200 bg-white p-4 text-sm shadow-sm hover:bg-slate-50"><span className="font-semibold">🤝 {t("hours.title")}</span><span className="block text-xs text-slate-500">{t("hours.setSub")}</span></a>
-        <a href="#/miluim" className="block rounded-2xl border border-slate-200 bg-white p-4 text-sm shadow-sm hover:bg-slate-50"><span className="font-semibold">🎖️ {t("miluim.title")}</span><span className="block text-xs text-slate-500">{t("miluim.setSub")}</span></a>
+        <a href="#/hours" className="block rounded-2xl border border-slate-200 bg-white p-4 text-sm shadow-sm hover:bg-slate-50"><span className="font-semibold"><AppIcon n="users" /> {t("hours.title")}</span><span className="block text-xs text-slate-500">{t("hours.setSub")}</span></a>
+        <a href="#/miluim" className="block rounded-2xl border border-slate-200 bg-white p-4 text-sm shadow-sm hover:bg-slate-50"><span className="font-semibold"><AppIcon n="medal" /> {t("miluim.title")}</span><span className="block text-xs text-slate-500">{t("miluim.setSub")}</span></a>
       </SettingsGroup>
       <SettingsGroup id="devices" open={isOpen("devices")} onToggle={() => toggle("devices")}>
         <div id="set-pair" className="scroll-mt-28"><PairPhoneCard /></div>
@@ -164,7 +165,7 @@ export function SettingsPage() {
         <h2 className="font-semibold">{t("settings.about")}</h2>
         <p className="text-sm text-slate-600">{t("settings.aboutBody")}</p>
         <p className="mt-2 text-xs text-slate-400" dir="ltr">{t("settings.version")}: {__APP_VERSION__}</p>
-        <button type="button" onClick={() => { location.hash = "#/"; setTimeout(startTour, 300); }} className="mt-2 text-sm font-medium text-brand-700 underline-offset-2 hover:underline">🧭 {t("tour.replay")}</button>
+        <button type="button" onClick={() => { location.hash = "#/"; setTimeout(startTour, 300); }} className="mt-2 text-sm font-medium text-brand-700 underline-offset-2 hover:underline"><AppIcon n="compass" /> {t("tour.replay")}</button>
         <StuckHelp className="mt-2" />
         <ShowHelpButton />
       </Card>
@@ -186,11 +187,11 @@ function ProxyInput() {
   const bad = v.trim() !== "" && !/^https:\/\/[^/\s]+/i.test(v.trim());
   return (
     <div className="space-y-1.5">
-      <Field label={t("settings.proxy")} hint={bad ? `⚠ ${t("settings.proxyHttps")}` : t("common.optional")}>
+      <Field label={t("settings.proxy")} hint={bad ? <><AppIcon n="alert" /> {t("settings.proxyHttps")}</> : t("common.optional")}>
         <Input dir="ltr" type="url" placeholder="https://my-proxy.example.workers.dev" value={v} aria-invalid={bad}
           onChange={(e) => setV(e.target.value)} onBlur={() => setKV("settings.proxyUrl", v.trim())} />
       </Field>
-      <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900 ring-1 ring-amber-200">🛡️ {t("settings.proxyWarn")}{" "}
+      <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900 ring-1 ring-amber-200"><AppIcon n="shield" /> {t("settings.proxyWarn")}{" "}
         <a className="font-medium underline" href="https://github.com/havruta-app/havruta-app.github.io/blob/main/tools/moodle-proxy-worker.js" target="_blank" rel="noopener noreferrer">{t("settings.proxyTemplate")}</a>
       </p>
     </div>
@@ -224,7 +225,7 @@ function TurnInput() {
             setTesting(true); setTest(null);
             const { testTurn } = await import("../social/rtc");
             setTest(await testTurn(v)); setTesting(false);
-          }}>🧪 {testing ? t("room.turnTesting") : t("room.turnTest")}</Button>
+          }}><AppIcon n="flask" /> {testing ? t("room.turnTesting") : t("room.turnTest")}</Button>
           {test && <span className={`text-xs ${test.ok ? "text-emerald-700" : "text-red-700"}`}>{test.ok ? t("room.turnOk", { ms: test.ms }) : t("room.turnFail")}</span>}
         </div>
         <p className="text-xs text-slate-500 sm:col-span-3">{t("room.turnGuide")}</p>
@@ -268,7 +269,7 @@ function AiSettings() {
 
   return (
     <Card className="space-y-3">
-      <h2 className="font-semibold">✨ {t("settings.ai")}</h2>
+      <h2 className="font-semibold"><AppIcon n="sparkles" /> {t("settings.ai")}</h2>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Field label={t("settings.provider")}>
           <Select value={s.provider} onChange={(e) => update({ provider: e.target.value as Provider })}>
@@ -306,7 +307,7 @@ function DataSettings() {
   const [msg, setMsg] = useState("");
   return (
     <Card className="space-y-3">
-      <h2 className="font-semibold">💾 {t("settings.data")}</h2>
+      <h2 className="font-semibold"><AppIcon n="save" /> {t("settings.data")}</h2>
       <div className="flex flex-wrap gap-2">
         <Button variant="subtle" onClick={async () => {
           const blob = new Blob([JSON.stringify({ snapshot: await exportSnapshot(), vault: await vault.exportBlob() })], { type: "application/json" });
@@ -336,5 +337,5 @@ function ShowHelpButton() {
   const [hidden, setHidden] = useState(() => localStorage.getItem(HIDE_KEY) === "1");
   useEffect(() => { const on = () => setHidden(false); addEventListener(SHOW_EVENT, on); return () => removeEventListener(SHOW_EVENT, on); }, []);
   if (!hidden) return null;
-  return <button type="button" onClick={() => { showFeedbackBubble(); toast(t("feedback.shown")); }} className="mt-2 block w-full text-sm font-medium text-brand-700 underline-offset-2 hover:underline">💬 {t("feedback.show")}</button>;
+  return <button type="button" onClick={() => { showFeedbackBubble(); toast(t("feedback.shown")); }} className="mt-2 block w-full text-sm font-medium text-brand-700 underline-offset-2 hover:underline"><AppIcon n="chat" /> {t("feedback.show")}</button>;
 }

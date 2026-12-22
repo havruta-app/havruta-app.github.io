@@ -9,7 +9,7 @@ test("timetable: generator, constraints and prerequisites tree", async ({ page, 
   await page.getByText("לאפשר חפיפה בין הרצאות").click();
   await page.getByRole("slider").fill("3");
   await expect(page.getByText("לפחות 3 ימים בין מבחני מועד א׳")).toBeVisible();
-  await page.getByRole("button", { name: "🌳 עץ תואר וקדמים" }).click();
+  await page.getByRole("button", { name: "עץ תואר וקדמים" }).click();
   await page.locator('[data-node="02340218"]').click();
   await page.getByLabel("מה אם אדחה או אכשל בקורס הזה?").check();
   await expect(page.getByText(/דחיית .* חוסמת/)).toBeVisible();
@@ -39,7 +39,7 @@ test("catalog import: a pasted table becomes searchable courses", async ({ page,
   void errors;
   await enterDemo(page);
   await go(page, "#/schedule");
-  await page.getByRole("button", { name: "📥 ייבוא קטלוג" }).click();
+  await page.getByRole("button", { name: "ייבוא קטלוג" }).click();
   await page.getByLabel("טבלת קורסים").fill("10203; סטטיסטיקה למתחילים; 1; הרצאה; א; 10:00-12:00\n10203; סטטיסטיקה למתחילים; 1; תרגול; ג; 14:00-15:00");
   await page.getByRole("button", { name: "ייבוא קורס אחד" }).click();
   await page.getByLabel("חיפוש קורס").fill("סטטיס");
@@ -82,7 +82,7 @@ test("reserve duty dossier: impact, catch-up, extension; stays on the device", a
   await page.getByLabel("עד תאריך").fill(day(12));
   await page.getByRole("button", { name: /הוספת תקופה/ }).click();
   await page.getByRole("button", { name: /הכול לרשימת ההשלמות/ }).click();
-  await expect(page.getByText("✓ ברשימת ההשלמות").first()).toBeVisible();
+  await expect(page.getByText("ברשימת ההשלמות").first()).toBeVisible();
   await page.getByRole("button", { name: "דחיית כל המועדים אצלי" }).click();
   await expect(page.locator("s").first()).toBeVisible();
   await expect(page.getByLabel("תוכן המייל")).toHaveValue(/מילואים/);

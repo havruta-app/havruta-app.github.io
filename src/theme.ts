@@ -28,7 +28,7 @@ export function applyLook(): void {
   const dark = resolvedDark();
   root.classList.toggle("dark", dark);
   root.classList.toggle("compact", getDensity() === "compact");
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#0f141b" : "#f6f7f9");
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#0b1324" : "#f3f5f9");
 }
 
 export function setTheme(choice: ThemeChoice): void {

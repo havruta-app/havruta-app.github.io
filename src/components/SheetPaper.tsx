@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Markdown } from "./Markdown";
+import "./sheet.css";
 
 export interface PaperGroup { unit: string; notes: { id?: string; title: string; body: string }[] }
 

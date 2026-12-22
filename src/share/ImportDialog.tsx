@@ -20,6 +20,7 @@ import { importShared } from "./importItem";
 import { shareCount } from "./ShareDialog";
 import { clearPending, pendingPayload } from "./pending";
 import type { SharedItem } from "./payload";
+import { AppIcon } from "../components/ui/AppIcons";
 
 export default function ImportDialog({ item: given, onDone }: { item?: SharedItem; onDone: () => void }) {
   const { t } = useTranslation();
@@ -73,7 +74,7 @@ export default function ImportDialog({ item: given, onDone }: { item?: SharedIte
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 sm:items-center sm:p-4">
       <div ref={box} role="dialog" aria-modal="true" aria-labelledby="import-title" tabIndex={-1}
         className="max-h-[90dvh] w-full max-w-md space-y-3 overflow-y-auto rounded-t-2xl bg-white p-4 shadow-xl sm:rounded-2xl" style={{ paddingBottom: "max(1rem, env(safe-area-inset-bottom))" }}>
-        <h2 id="import-title" className="font-bold">💾 {t("importItem.title")}</h2>
+        <h2 id="import-title" className="font-bold"><AppIcon n="save" /> {t("importItem.title")}</h2>
         {err && <Alert tone="error">{err}</Alert>}
         {!item && !err && <p className="text-sm text-slate-500">{t("shared.opening")}</p>}
         {item && (
@@ -83,14 +84,14 @@ export default function ImportDialog({ item: given, onDone }: { item?: SharedIte
             {isDemo() && <Alert tone="warn">{t("importItem.demo")}</Alert>}
             <label className="block text-xs font-medium text-slate-600" htmlFor="import-course">{t("importItem.where")}</label>
             <Select id="import-course" value={target} onChange={(e) => setTarget(e.target.value)}>
-              <option value="new">➕ {t("importItem.newCourse")}</option>
-              {mine.map((c) => <option key={c.id} value={c.id}>{isLocalCourse(c) ? "📒 " : ""}{courseName(c)}</option>)}
+              <option value="new">{t("importItem.newCourse")}</option>
+              {mine.map((c) => <option key={c.id} value={c.id}>{isLocalCourse(c) ? "" : ""}{courseName(c)}</option>)}
             </Select>
             {target === "new" && <Input aria-label={t("importItem.newName")} placeholder={t("importItem.newName")} value={newName} onChange={(e) => setNewName(e.target.value)} dir="auto" />}
           </>
         )}
         <div className="flex flex-wrap gap-2">
-          {item && <Button onClick={() => void save()} disabled={busy || !target || (target === "new" && !newName.trim())}>💾 {t("importItem.save")}</Button>}
+          {item && <Button onClick={() => void save()} disabled={busy || !target || (target === "new" && !newName.trim())}><AppIcon n="save" /> {t("importItem.save")}</Button>}
           <Button variant="ghost" onClick={close}>{t("common.cancel")}</Button>
         </div>
       </div>

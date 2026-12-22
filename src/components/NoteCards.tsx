@@ -8,6 +8,7 @@ import { newCard, parseJsonArray, validCards, type ImportedCard } from "../study
 import { isDemo } from "../demo/mode";
 import { Alert, Button } from "./ui";
 import { toast } from "./fx";
+import { AppIcon } from "./ui/AppIcons";
 
 export function NoteCards({ courseId, title, body, onClose }: { courseId: string; title: string; body: string; onClose: () => void }) {
   const box = useRef<HTMLDivElement>(null);
@@ -47,7 +48,7 @@ export function NoteCards({ courseId, title, body, onClose }: { courseId: string
   return (
     <div ref={box} role="dialog" aria-modal="true" aria-label={t("noteCards.title")} className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
       <div className="max-h-[85vh] w-full max-w-xl space-y-3 overflow-y-auto rounded-2xl bg-white p-5 shadow-xl" onClick={(e) => e.stopPropagation()}>
-        <h2 className="text-lg font-semibold">🃏 {t("noteCards.title")}</h2>
+        <h2 className="text-lg font-semibold"><AppIcon n="layers" /> {t("noteCards.title")}</h2>
         <p className="text-sm text-slate-600">{t("noteCards.hint")}</p>
         <pre className="whitespace-pre-wrap rounded-xl bg-slate-50 p-3 text-xs text-slate-600" dir="auto">{t("noteCards.syntax")}</pre>
         {!all.length && <p className="text-sm text-slate-500">{t("noteCards.none")}</p>}
@@ -57,15 +58,15 @@ export function NoteCards({ courseId, title, body, onClose }: { courseId: string
               <li key={i} className="flex items-start gap-2 rounded-xl p-2 ring-1 ring-slate-200">
                 <input type="checkbox" checked={!skip.has(i)} aria-label={c.front} onChange={() => setSkip((s) => { const n = new Set(s); if (n.has(i)) n.delete(i); else n.add(i); return n; })} className="mt-1" />
                 <div className="min-w-0 text-sm" dir="auto"><div className="font-medium">{c.front}</div><div className="text-slate-600">{c.back}</div></div>
-                {i >= local.length && <span className="ms-auto shrink-0 text-xs text-brand-700">✨ AI</span>}
+                {i >= local.length && <span className="ms-auto shrink-0 text-xs text-brand-700"><AppIcon n="sparkles" /> AI</span>}
               </li>
             ))}
           </ul>
         )}
         {err && <Alert tone="error">{err}</Alert>}
         <div className="flex flex-wrap gap-2">
-          <Button onClick={() => void add()} disabled={!all.length || all.length === skip.size}>＋ {t("noteCards.add", { count: all.length - skip.size })}</Button>
-          <Button variant="subtle" onClick={() => void withAi()} disabled={busy || !body.trim()}>{busy ? "…" : `✨ ${t("noteCards.ai")}`}</Button>
+          <Button onClick={() => void add()} disabled={!all.length || all.length === skip.size}><AppIcon n="plus" /> {t("noteCards.add", { count: all.length - skip.size })}</Button>
+          <Button variant="subtle" onClick={() => void withAi()} disabled={busy || !body.trim()}>{busy ? "…" : <><AppIcon n="sparkles" /> {t("noteCards.ai")}</>}</Button>
           <Button variant="subtle" className="ms-auto" onClick={onClose}>{t("common.close")}</Button>
         </div>
       </div>

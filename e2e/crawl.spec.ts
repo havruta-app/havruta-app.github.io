@@ -59,7 +59,7 @@ test("dialogs and views: palette, feedback, compact materials, what-if, extensio
   await expectNoOverflow(page, "materials compact");
   // What-if on grades
   await go(page, "#/grades");
-  await expect(page.getByText(/🔮/).first()).toBeVisible();
+  await expect(page.getByText("מה אם", { exact: false }).first()).toBeVisible();
   await expectNoOverflow(page, "grades what-if");
 });
 
