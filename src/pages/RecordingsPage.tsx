@@ -17,6 +17,8 @@ import { getRecStates, watchProgress } from "../study/chapters";
 import { courseLook } from "../components/look";
 import { Card, PageTitle } from "../components/ui";
 import { AppIcon, IconBadge } from "../components/ui/AppIcons";
+import { arrange } from "../courses/arrange";
+import { semLabel } from "../util/semester";
 import { DegreeSwitch } from "../components/Degrees";
 import { useLens } from "../grades/degreeStore";
 
@@ -28,6 +30,7 @@ export function RecordingsPage() {
   const prefs = useCoursePrefs();
   const [q, setQ] = useState("");
   const [only, setOnly] = useState("");
+  const [sem, setSem] = useState("");
   const lens = useLens(), { sees } = lens;
   const data = useLiveQuery(async () => {
     const [courses, accounts, sections] = await Promise.all([db.courses.toArray(), db.accounts.toArray(), db.sections.toArray()]);
@@ -48,20 +51,54 @@ export function RecordingsPage() {
       if (p && !portals.includes(p)) portals.push(p);
     }
     const needle = fold(q.trim());
-    const groups = courses
-      .filter((c) => !only || !courses.some((x) => x.id === only) || c.id === only)
+    const sems = [...new Set(courses.map((c) => c.semester ?? ""))].sort().reverse();
+    const inSem = sems.includes(sem) ? sem : ""; // a semester left from another degree counts as "all"
+    const picks = courses.filter((c) => !inSem || c.semester === inSem);
+    const groups = picks
+      .filter((c) => !only || !picks.some((x) => x.id === only) || c.id === only)
       .map((c) => {
         const r = recOf.get(c.id)!;
         const items = needle ? r.items.filter((i) => fold(`${i.name} ${i.section}`).includes(needle) || fold(courseName(c, prefs)).includes(needle)) : r.items;
         return { c, r: { ...r, items } as CourseRecordings };
       })
-      .filter(({ r }) => r.items.length || r.blockLinks.length || r.hasBlock || !needle);
-    return { courses, groups, portals };
-  }, [data, prefs, q, only, sees]);
+      .filter(({ r }) => r.items.length || r.blockLinks.length || r.hasBlock || !needle)
+      .sort((a, b) => Number(!(a.r.items.length + a.r.blockLinks.length)) - Number(!(b.r.items.length + b.r.blockLinks.length)));
+    const picked = picks.some((c) => c.id === only) ? only : "";
+    return { courses, picks, picked, sems, inSem, portals, groups, sections: arrange(groups, "semester", (g) => ({ semester: g.c.semester ?? "", institution: "", degree: "" })) };
+  }, [data, prefs, q, only, sem, sees]);
 
   if (!view || !lens.ready) return null;
   const site = (c: Course) => data!.accounts.find((a) => a.id === c.accountId)?.siteUrl;
   const total = view.groups.reduce((n, g) => n + g.r.items.length + g.r.blockLinks.length, 0);
+
+  const course = ({ c, r }: (typeof view.groups)[number]) => {
+              const look = courseLook(c);
+              const s = site(c);
+              const count = r.items.length + r.blockLinks.length;
+              return (
+                <details key={`${c.id}:${!!q.trim() || !!view.picked}`} data-rec-course style={look.vars} open={!!q.trim() || !!view.picked} className="group overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                  <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3 px-4 py-2 [&::-webkit-details-marker]:hidden">
+                    <span className="h-8 w-1.5 shrink-0 rounded-full" style={{ background: "var(--course-accent)" }} aria-hidden />
+                    <span className="min-w-0 flex-1 break-words font-semibold text-slate-800">{courseName(c, prefs)}</span>
+                    <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">{count ? t("rec.progress", { done: watchProgress([...r.items.map((i) => i.id), ...r.blockLinks.map((l) => `b:${l.href}`)], data!.states[c.id] ?? {}).done, count }) : r.hasBlock ? <AppIcon n="play" /> : "0"}</span>
+                    <span aria-hidden className="text-slate-400 transition-transform group-open:rotate-180"><AppIcon n="chevron" /></span>
+                  </summary>
+                  <div className="border-t border-slate-100 px-2 py-2">
+                    <ul className="space-y-0.5">
+                      {r.items.map((i) => <RecordingRow key={i.id} courseId={c.id} id={i.id} href={i.href} name={i.name} sub={i.section} host={i.host} st={data!.states[c.id]?.[i.id]} />)}
+                      {r.blockLinks.map((l) => <RecordingRow key={l.href} courseId={c.id} id={`b:${l.href}`} href={l.href} name={l.title} sub={t("rec.fromBlock")} st={data!.states[c.id]?.[`b:${l.href}`]} />)}
+                    </ul>
+                    {!count && s && (
+                      <p className="px-2 py-2 text-xs text-slate-500">
+                        {r.hasBlock ? t("rec.blockOpen") : t("rec.lookingFor")}{" "}
+                        <a className="text-brand-700 hover:underline" href={coursePageUrl(s, c.moodleId)} target="_blank" rel="noopener noreferrer">{t("rec.coursePage")}</a>{" · "}
+                        <a className="text-brand-700 hover:underline" href={courseToolsUrl(s, c.moodleId)} target="_blank" rel="noopener noreferrer">{t("rec.tools")}</a>
+                      </p>
+                    )}
+                  </div>
+                </details>
+              );
+  };
 
   return (
     <div className="mx-auto max-w-4xl space-y-5">
@@ -86,38 +123,31 @@ export function RecordingsPage() {
           <div className="flex flex-col gap-2 sm:flex-row">
             <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("rechub.search")} aria-label={t("rechub.search")}
               className="min-h-11 flex-1 rounded-xl border border-slate-200 bg-white px-3 text-sm" />
-            <select value={only} onChange={(e) => setOnly(e.target.value)} aria-label={t("rechub.filter")} className="min-h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm sm:w-64">
+            {view.sems.length > 1 && <select value={view.inSem} onChange={(e) => setSem(e.target.value)} aria-label={t("tools.semester")} className="min-h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm">
+              <option value="">{t("tools.allSemesters")}</option>
+              {view.sems.filter(Boolean).map((x) => <option key={x} value={x}>{semLabel(x, t)}</option>)}
+            </select>}
+            <select value={view.picked} onChange={(e) => setOnly(e.target.value)} aria-label={t("rechub.filter")} className="min-h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm sm:w-64">
               <option value="">{t("rechub.all")}</option>
-              {view.courses.map((c) => <option key={c.id} value={c.id}>{courseName(c, prefs)}</option>)}
+              {view.picks.map((c) => <option key={c.id} value={c.id}>{courseName(c, prefs)}</option>)}
             </select>
           </div>
           {q && <p className="text-xs text-slate-500" aria-live="polite">{t("rechub.found", { count: total })}</p>}
-          <div className="space-y-3">
-            {view.groups.map(({ c, r }) => {
-              const look = courseLook(c);
-              const s = site(c);
-              const count = r.items.length + r.blockLinks.length;
+          <div className="space-y-4">
+            {view.sections.map((x, i) => {
+              const n = x.items.reduce((sum, { r }) => sum + r.items.length + r.blockLinks.length, 0);
+              const open = i === 0 || !!q.trim() || !!view.picked;
+              if (view.sections.length === 1) return <div key="one" className="space-y-3">{x.items.map(course)}</div>;
               return (
-                <details key={c.id} style={look.vars} open={count > 0 && count <= 12} className="group overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-                  <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3 px-4 py-2 [&::-webkit-details-marker]:hidden">
-                    <span className="h-8 w-1.5 shrink-0 rounded-full" style={{ background: "var(--course-accent)" }} aria-hidden />
-                    <span className="min-w-0 flex-1 break-words font-semibold text-slate-800">{courseName(c, prefs)}</span>
-                    <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">{count ? t("rec.progress", { done: watchProgress([...r.items.map((i) => i.id), ...r.blockLinks.map((l) => `b:${l.href}`)], data!.states[c.id] ?? {}).done, count }) : r.hasBlock ? <AppIcon n="play" /> : "0"}</span>
-                    <span aria-hidden className="text-slate-400 transition-transform group-open:rotate-180"><AppIcon n="chevron" /></span>
+                // Only the newest semester starts open.
+                <details key={`${x.key}:${open}`} data-rec-semester={x.key} open={open} className="group/sem">
+                  <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-lg [&::-webkit-details-marker]:hidden">
+                    <span aria-hidden className="text-slate-400 transition group-open/sem:rotate-180"><AppIcon n="chevron" /></span>
+                    <h2 className="min-w-0 break-words font-bold text-slate-900">{x.key ? semLabel(x.key, t) : t("degrees.noSemester")}</h2>
+                    <span className="shrink-0 rounded-full bg-slate-100 px-2 text-xs text-slate-600">{t("dash.courseCount", { count: x.items.length })}</span>
+                    {n > 0 && <span className="shrink-0 rounded-full bg-slate-100 px-2 text-xs text-slate-600">{t("rechub.count", { count: n })}</span>}
                   </summary>
-                  <div className="border-t border-slate-100 px-2 py-2">
-                    <ul className="space-y-0.5">
-                      {r.items.map((i) => <RecordingRow key={i.id} courseId={c.id} id={i.id} href={i.href} name={i.name} sub={i.section} host={i.host} st={data!.states[c.id]?.[i.id]} />)}
-                      {r.blockLinks.map((l) => <RecordingRow key={l.href} courseId={c.id} id={`b:${l.href}`} href={l.href} name={l.title} sub={t("rec.fromBlock")} st={data!.states[c.id]?.[`b:${l.href}`]} />)}
-                    </ul>
-                    {!count && s && (
-                      <p className="px-2 py-2 text-xs text-slate-500">
-                        {r.hasBlock ? t("rec.blockOpen") : t("rec.lookingFor")}{" "}
-                        <a className="text-brand-700 hover:underline" href={coursePageUrl(s, c.moodleId)} target="_blank" rel="noopener noreferrer">{t("rec.coursePage")}</a>{" · "}
-                        <a className="text-brand-700 hover:underline" href={courseToolsUrl(s, c.moodleId)} target="_blank" rel="noopener noreferrer">{t("rec.tools")}</a>
-                      </p>
-                    )}
-                  </div>
+                  <div className="mt-2 space-y-3">{x.items.map(course)}</div>
                 </details>
               );
             })}

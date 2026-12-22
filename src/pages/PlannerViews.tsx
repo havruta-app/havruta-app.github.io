@@ -1,3 +1,4 @@
+import { CourseSelect } from "../components/CourseSelect";
 import { DropZone, dragProps, type DragPayload } from "../planner/dnd";
 import { courseName } from "../courses/prefs";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -270,7 +271,7 @@ export function PlannerPanel({ courses, sees }: { courses: Course[]; sees: Sees 
       <Card className="space-y-3">
         <h2 className="font-semibold"><AppIcon n="file" /> {t("planner.external")}</h2>
         <p className="text-xs text-slate-500">{t("planner.externalHint")}</p>
-        <ExternalForm courses={courses} />
+        <ExternalForm />
         <ul className="space-y-2">
           {items.map((p) => <ExternalRow key={p.id} p={p} courses={courses} />)}
         </ul>
@@ -345,7 +346,7 @@ export function PlannerPanel({ courses, sees }: { courses: Course[]; sees: Sees 
   );
 }
 
-function ExternalForm({ courses }: { courses: Course[] }) {
+function ExternalForm() {
   const { t } = useTranslation();
   const [title, setTitle] = useState("");
   const [courseId, setCourseId] = useState("");
@@ -366,10 +367,7 @@ function ExternalForm({ courses }: { courses: Course[] }) {
     }}>
       <Field label={t("planner.title")}><Input required value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t("planner.titlePh")} /></Field>
       <Field label={t("planner.course")}>
-        <Select value={courseId} onChange={(e) => setCourseId(e.target.value)}>
-          <option value="">{t("planner.noCourse")}</option>
-          {courses.map((c) => <option key={c.id} value={c.id}>{courseName(c)}</option>)}
-        </Select>
+        <CourseSelect value={courseId} onPick={setCourseId} none={t("planner.noCourse")} />
       </Field>
       <Field label={t("planner.due")}><Input type="datetime-local" required value={due} onChange={(e) => setDue(e.target.value)} /></Field>
       <Field label={t("planner.hours")}><Input type="number" min={0} max={60} step={0.5} value={hours} onChange={(e) => setHours(e.target.value)} /></Field>

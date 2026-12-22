@@ -2,12 +2,10 @@
  * Add or edit something of your own on the calendar: homework, a task, a meeting or an exam.
  * Opened by "+ Add", by clicking a day or a time slot, and from the dashboard.
  */
+import { CourseSelect } from "./CourseSelect";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
-import { useLiveQuery } from "dexie-react-hooks";
-import { db } from "../db/db";
-import { courseName, isHidden } from "../courses/prefs";
 import { KIND_ICON, PERSONAL_KINDS, removeItem, saveDraft, type PersonalDraft } from "../planner/personal";
 import { useFocusTrap } from "./useFocusTrap";
 import { toast } from "./fx";
@@ -22,7 +20,6 @@ export function PersonalItemDialog({ draft, onClose, onWeeklyClass }: { draft: P
   const box = useRef<HTMLDivElement>(null);
   useFocusTrap(box, true, onClose);
   useEffect(() => { box.current?.querySelector<HTMLInputElement>("input[name=title]")?.focus(); }, []);
-  const courses = (useLiveQuery(() => db.courses.toArray(), []) ?? []).filter((c) => !isHidden(c.id) || c.id === d.courseId);
   const set = (p: Partial<PersonalDraft>) => setD((x) => ({ ...x, ...p }));
   const save = async () => {
     if (!d.title.trim()) return;
@@ -66,10 +63,7 @@ export function PersonalItemDialog({ draft, onClose, onWeeklyClass }: { draft: P
             </div>
           )}
           <label className="block text-sm font-medium text-slate-700">{t("pitem.course")}
-            <select value={d.courseId} onChange={(e) => set({ courseId: e.target.value })} className={field}>
-              <option value="">{t("pitem.general")}</option>
-              {courses.map((c) => <option key={c.id} value={c.id}>{courseName(c)}</option>)}
-            </select>
+            <CourseSelect value={d.courseId} onPick={(courseId) => set({ courseId })} none={t("pitem.general")} className="mt-1" />
           </label>
           <label className="block text-sm font-medium text-slate-700">{t("pitem.notes")}
             <textarea rows={2} maxLength={2000} value={d.notes} onChange={(e) => set({ notes: e.target.value })} className={`${field} py-2`} />

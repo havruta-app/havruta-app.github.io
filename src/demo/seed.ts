@@ -9,7 +9,7 @@ import { db, setKV, type Assignment, type Course, type Grade, type Post } from "
 import { vault } from "../crypto/vault";
 import { newCard } from "../study/srs";
 import { OVERRIDES_KEY } from "../reminders";
-import { demoPin, demoPreset } from "./mode";
+import { DEMO_DB, demoPin, demoPreset, isDemo } from "./mode";
 
 const ACC = "demo-technion:1";
 const DAY = 86400;
@@ -30,7 +30,13 @@ export const DEMO_COURSES = [
 /** Opens the demo vault (creating it and the data the first time). Called before the first render. */
 export async function startDemo(lang: string): Promise<void> {
   const pin = demoPin();
-  if (await vault.exists()) { await vault.unlock(pin); return; }
+  if (await vault.exists()) {
+    try { await vault.unlock(pin); return; } catch {
+      // Left by a demo tab that was closed: its throwaway PIN went with it. Start over instead of asking for a password nobody has.
+      if (!isDemo() || db.name !== DEMO_DB) throw new Error("NOT_DEMO"); // never touch the real database
+      await db.transaction("rw", db.tables, () => Promise.all(db.tables.map((x) => x.clear())));
+    }
+  }
   await vault.create(pin);
   const l = lang === "en" ? "en" : "he";
   const preset = demoPreset();

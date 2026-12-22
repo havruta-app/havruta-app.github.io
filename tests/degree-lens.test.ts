@@ -1,7 +1,7 @@
 import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it } from "vitest";
 import { PRIMARY, degreeHomes, type DegreeTrack } from "../src/grades/degrees";
-import { arrange, matchesCourse } from "../src/courses/arrange";
+import { arrange, currentCourses, matchesCourse } from "../src/courses/arrange";
 import { db, setKV, type Course } from "../src/db/db";
 import { KEEP_OLD, afterItsYear, dueBetween, setOverride } from "../src/reminders";
 import { createLocalCourse } from "../src/courses/local";
@@ -34,6 +34,12 @@ describe("arrange", () => {
     expect(matchesCourse("חדוא 2", 'חדו"א 2מ׳')).toBe(true);
     expect(matchesCourse("algebra", "Calculus")).toBe(false);
   });
+});
+
+it("the course picker starts from this semester; between semesters, from the newest", () => {
+  const cs = ["2025B", "2026A", "2026B", "", "unknown"].map((semester) => ({ semester }));
+  expect(currentCourses(cs, new Date("2026-12-22")).map((c) => c.semester)).toEqual(["2026A", "2026B", "", "unknown"]);
+  expect(currentCourses([{ semester: "2024A" }, { semester: "2025B" }], new Date("2026-12-22")).map((c) => c.semester)).toEqual(["2025B"]);
 });
 
 describe("deadlines of courses from earlier years", () => {

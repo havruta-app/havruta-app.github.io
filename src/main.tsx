@@ -39,7 +39,8 @@ if (isMsalReturn()) {
   startOutbox();
   // Several open tabs act as one: lock together, switch language together.
   void i18nReady.then(() => linkTabs({
-    isUnlocked: vault.isUnlocked, subscribeVault: vault.subscribe, lockVault: vault.lock,
+    isUnlocked: vault.isUnlocked, subscribeVault: vault.subscribe, lockVault: () => { if (!isDemo()) vault.lock(); }, // the demo has no password to come back with
+   
     currentLang: () => i18n.language, onLangChange: (fn) => i18n.on("languageChanged", fn), setLang: setLanguage,
   }));
   setTimeout(() => void import("./fonts-extra.css"), 1500);

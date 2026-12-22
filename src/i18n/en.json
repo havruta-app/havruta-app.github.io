@@ -2706,7 +2706,9 @@
     "filter": "Filter by course",
     "all": "All courses",
     "found_one": "1 recording found",
-    "found_other": "{{count}} recordings found"
+    "found_other": "{{count}} recordings found",
+    "count_one": "One recording",
+    "count_other": "{{count}} recordings"
   },
   "tools": {
     "cardsTitle": "Flashcards",
@@ -4848,5 +4850,10 @@
     "restored": "Calendar restored",
     "hiddenNow": "Moodle deadlines are hidden from the calendar.",
     "showAgain": "Show again"
+  },
+  "coursePick": {
+    "more_one": "One more course (other semesters and degrees)…",
+    "more_other": "{{count}} more courses (other semesters and degrees)…",
+    "nowAll": "All courses are listed, open again to choose"
   }
 }

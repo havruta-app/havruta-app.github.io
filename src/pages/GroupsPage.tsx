@@ -1,3 +1,4 @@
+import { CourseSelect } from "../components/CourseSelect";
 import { courseName } from "../courses/prefs";
 import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -9,7 +10,7 @@ import { db } from "../db/db";
 import { createGroup } from "../social/groups";
 import { OpenChoice } from "../components/CourseGroups";
 import { useModeration } from "../components/ModerationUI";
-import { Alert, Button, Field, Input, Select, PageTitle } from "../components/ui";
+import { Alert, Button, Field, Input, PageTitle } from "../components/ui";
 import { go } from "../components/hooks";
 import { AppIcon, IconBadge } from "../components/ui/AppIcons";
 
@@ -88,9 +89,9 @@ export function GroupsPage({ groupId }: { groupId?: string }) {
   );
 }
 
+const byHash = (c: { courseHash: string }) => c.courseHash;
 function CreateGroupDialog({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
-  const courses = useLiveQuery(() => db.courses.toArray(), []) ?? [];
   const [name, setName] = useState("");
   const [courseHash, setCourseHash] = useState("");
   const [isOpen, setIsOpen] = useState(false);
@@ -123,10 +124,7 @@ function CreateGroupDialog({ onClose }: { onClose: () => void }) {
         }}>
           <Field label={t("groups.name")}><Input required autoFocus maxLength={80} value={name} onChange={(e) => setName(e.target.value)} placeholder={t("groups.namePh")} /></Field>
           <Field label={t("groups.course")}>
-            <Select required value={courseHash} onChange={(e) => setCourseHash(e.target.value)}>
-              <option value="">{t("groups.pickCourse")}</option>
-              {courses.map((x) => <option key={x.id} value={x.courseHash}>{courseName(x)}</option>)}
-            </Select>
+            <CourseSelect required value={courseHash} onPick={setCourseHash} none={t("groups.pickCourse")} idOf={byHash} />
           </Field>
           <fieldset>
             <legend className="mb-1.5 text-sm font-medium text-slate-700">{t("groups.look")}</legend>

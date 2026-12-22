@@ -1,15 +1,16 @@
+import { CourseSelect } from "../components/CourseSelect";
 import { courseName } from "../courses/prefs";
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { useFocusTrap } from "../components/useFocusTrap";
 import { useTranslation } from "react-i18next";
 import { useOverrides } from "../components/Reminders";
 import { useLiveQuery } from "dexie-react-hooks";
-import { classInWeek, db, getKV, setKV, type ClassSlot, type Course } from "../db/db";
+import { classInWeek, db, getKV, setKV, type ClassSlot } from "../db/db";
 import { termAt, termDates } from "../schedule/semesterDates";
 import { KEEP_OLD, dueBetween, type DueItem } from "../reminders";
 import { calStyle, calendarLook, type CalLook } from "../calendar/look";
 import { toneVars } from "../components/ui/palette";
-import { Alert, Button, Card, Field, Input, Select, PageTitle } from "../components/ui";
+import { Alert, Button, Card, Field, Input, PageTitle } from "../components/ui";
 import { addDays, fromMin, hourRange, layoutDay, parseIcs, slotId, toMin, weekStart } from "../calendar/timetable";
 import { celebrateAt, toast } from "../components/fx";
 import { draftFromItem, newDraft as newPersonal, resizeTimes, setDone, type PersonalDraft } from "../planner/personal";
@@ -355,7 +356,7 @@ export function CalendarPage() {
       <p className="hidden text-xs text-slate-500 sm:block">{t("cal.hint")}</p>
       </>}
 
-      {draft && <ClassDialog draft={draft} courses={courses} onClose={() => setDraft(null)} />}
+      {draft && <ClassDialog draft={draft} onClose={() => setDraft(null)} />}
       {pdraft && <Suspense fallback={null}><PersonalItemDialog draft={pdraft} onClose={() => { setPdraft(null); if (location.hash.includes("item=")) history.replaceState(null, "", "#/calendar"); }}
         onWeeklyClass={() => { const d = new Date(pdraft.date); setPdraft(null); setDraft(newDraft(d.getDay(), pdraft.allDay ? undefined : pdraft.start)); }} /></Suspense>}
       <Suspense fallback={null}><FinishedNote sees={sees} /></Suspense>
@@ -365,7 +366,7 @@ export function CalendarPage() {
   );
 }
 
-function ClassDialog({ draft, courses, onClose }: { draft: Draft; courses: Course[]; onClose: () => void }) {
+function ClassDialog({ draft, onClose }: { draft: Draft; onClose: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   useFocusTrap(box, true, onClose);
   const { t, i18n } = useTranslation();
@@ -396,13 +397,7 @@ function ClassDialog({ draft, courses, onClose }: { draft: Draft; courses: Cours
         <h2 className="mb-4 text-lg font-semibold">{editing ? t("cal.edit") : t("cal.add")}</h2>
         <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (valid) void save(); }}>
           <Field label={t("cal.course")}>
-            <Select value={d.courseId ?? ""} onChange={(e) => {
-              const c = courses.find((x) => x.id === e.target.value);
-              set({ courseId: c?.id, title: c ? courseName(c) : d.title });
-            }}>
-              <option value="">{t("cal.noCourse")}</option>
-              {courses.map((c) => <option key={c.id} value={c.id}>{courseName(c)}</option>)}
-            </Select>
+            <CourseSelect value={d.courseId ?? ""} onPick={(_, c) => set({ courseId: c?.id, title: c ? courseName(c) : d.title })} none={t("cal.noCourse")} />
           </Field>
           <Field label={t("cal.name")}><Input required value={d.title} onChange={(e) => set({ title: e.target.value })} placeholder={t("cal.namePh")} /></Field>
           <Field label={t("cal.kind")}>

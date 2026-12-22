@@ -1,3 +1,4 @@
+import { CourseSelect } from "../components/CourseSelect";
 import { useModulesOff } from "../modules";
 import { courseName } from "../courses/prefs";
 import { useEffect, useState } from "react";
@@ -90,10 +91,7 @@ export function FocusPage() {
             </div>
           )}
           <Field label={t("focus.course")}>
-            <Select value={courseId} onChange={(e) => pickCourse(e.target.value)}>
-              <option value="">{t("focus.general")}</option>
-              {courses.map((c) => <option key={c.id} value={c.id}>{courseName(c)}</option>)}
-            </Select>
+            <CourseSelect value={courseId} onPick={pickCourse} none={t("focus.general")} />
           </Field>
         </Card>
       </div>
