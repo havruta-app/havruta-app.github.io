@@ -48,11 +48,17 @@ def clean(x, words):
     x = x[a:b].copy(); f = 480; x[:f] *= np.linspace(0, 1, f); x[-f * 3:] *= np.linspace(1, 0, f * 3)
     return x, a / tts.sr
 
+# Every reel ends with the same words. The recognizer cannot tell "ba-BIYO" from "ba-BAYO" (no vowels in Hebrew text),
+# so this one recording was checked by its vowel formants and is joined to the end of each closing line.
+END, end_wav = unicodedata.normalize("NFD", "הַקִּישּׁוּר בַּבַּאיְוֹ."), sf.read(HERE / "link-in-bio.wav", dtype="float32")[0]
+level = lambda x: np.sqrt(np.mean(x[np.abs(x) > 0.02] ** 2))
+
 lines = json.loads((HERE / "voice-lines.json").read_text()); OUT.mkdir(parents=True, exist_ok=True)
 i, n = map(int, (sys.argv[2] if len(sys.argv) > 2 and "/" in sys.argv[2] else "0/1").split("/"))
 redo = next((a[7:].split(",") for a in sys.argv if a.startswith("--redo=")), [])
 for k, (key, text) in enumerate(lines.items()):
     if redo and key not in redo or not redo and (k % n != i or (OUT / f"{key}.wav").exists()): continue
+    closing = text.endswith(END); text = text.removesuffix(END).strip()
     best = None; want = skeleton(text); words = len(text.split())
     for take in range(6 if redo else 4):
         torch.manual_seed(1000 + 37 * take + (500 if redo else 0) + k)
@@ -67,4 +73,9 @@ for k, (key, text) in enumerate(lines.items()):
             (OUT / f"{key}.json").write_text(json.dumps({"text": text, "heard": heard, "err": round(err, 3), "conf": round(conf, 2), "pace": round(pace, 2), "dur": round(len(y) / tts.sr, 3),
                 "words": [[z.word.strip(), round(z.start - off, 2), round(z.end - off, 2)] for z in w]}, ensure_ascii=False))
         if score < 0.05 or err < 0.02 and conf > 0.88 and gap < 1.0 and pace < 3.8: break
+    if closing:
+        y, j = sf.read(OUT / f"{key}.wav", dtype="float32")[0], json.loads((OUT / f"{key}.json").read_text()); at = len(y) / tts.sr + 0.16
+        y = np.concatenate([y, np.zeros(int(0.16 * tts.sr), np.float32), end_wav * level(y) / level(end_wav)]); sf.write(OUT / f"{key}.wav", y, tts.sr)
+        j.update(text=f"{text} {END}", dur=round(len(y) / tts.sr, 3), words=j["words"] + [["הקישור", round(at + 0.05, 2), round(at + 0.58, 2)], ["בביו.", round(at + 0.6, 2), round(at + 1.2, 2)]])
+        (OUT / f"{key}.json").write_text(json.dumps(j, ensure_ascii=False))
     j = json.loads((OUT / f"{key}.json").read_text()); print(key, j["err"], j["conf"], j["pace"], j["dur"], "takes", take + 1, "|", j["heard"], flush=True)
