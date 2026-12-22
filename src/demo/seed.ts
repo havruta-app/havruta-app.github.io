@@ -193,6 +193,10 @@ async function seed(lang: "he" | "en") {
       : ["Start homework the day it is posted, especially the programming ones.", "Reconstructed exams from the last 3 years are the closest.", "The recorded tutorials are very clear; watch them before the lecture.", "Don't neglect the proofs, they are half the exam.", "", "A tidy formula sheet saves a lot of time in the exam."];
     if (ck) await setKV(reviewsKey(ck), Object.fromEntries(tips.map((tip, i) => { const author = fakeKey(200 + i); return [author, { ...cleanReview({ hours: [8, 10, 7, 12, 9, 8][i], fair: [4, 3, 4, 3, 5, 4][i], material: [5, 4, 5, 4, 4, 5][i], rec: i !== 3, tip, sem: ["2026A", "2025B", "2025A"][i % 3] }), id: `demo-review-${i}`, author, at: t - (i + 1) * 9 * DAY }]; })));
   }
+  // Reserve duty last week: missed classes to catch up on. Sealed like the real one.
+  { const { addDays, EMPTY, saveDossier } = await import("../miluim/dossier"), { vault } = await import("../crypto/vault"), today = new Date().toLocaleDateString("en-CA");
+    if (vault.isUnlocked()) await saveDossier({ ...EMPTY, periods: [{ id: "demo-duty", from: addDays(today, -9), to: addDays(today, -3), note: he ? "אימון (הדגמה)" : "Training (demo)" }] });
+  }
   { const { defaultDue, saveEntry, saveProgram } = await import("../life/hours");
     await saveProgram({ id: "demo-perach", name: he ? "פר״ח" : "Perach mentoring", target: 120, due: defaultDue(), createdAt: Date.now() });
     const what = he ? ["חונכות: שיעורי בית בחשבון", "חונכות: משחק וקריאה", "מפגש צוות חונכים", "חונכות: הכנה למבחן"] : ["Mentoring: math homework", "Mentoring: games and reading", "Mentors' team meeting", "Mentoring: exam prep"];

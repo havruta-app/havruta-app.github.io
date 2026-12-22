@@ -1,3 +1,4 @@
+import { MODULES, setModule, useModulesOff } from "../modules";
 import { useLiveQuery } from "dexie-react-hooks";
 import { CoursePrefsCard, HiddenCourses, RemovedCourses } from "../components/CourseNameEdit";
 import { StuckHelp } from "../components/StuckHelp";
@@ -71,6 +72,7 @@ function CourseSettings() {
 }
 
 export function SettingsPage() {
+  const modsOff = useModulesOff();
   const { t, i18n } = useTranslation();
   const [openIds, setOpenIds] = useState<GroupId[]>(() => { try { return JSON.parse(localStorage.getItem(OPEN_KEY) ?? "[]"); } catch { return []; } });
   const store = (ids: GroupId[]) => { setOpenIds(ids); localStorage.setItem(OPEN_KEY, JSON.stringify(ids)); };
@@ -115,6 +117,10 @@ export function SettingsPage() {
       </SettingsGroup>
       <SettingsGroup id="courses" open={isOpen("courses")} onToggle={() => toggle("courses")}>
         <div id="set-courses" className="scroll-mt-28"><CourseSettings /></div>
+        <Card className="space-y-2">
+          <h2 className="font-semibold">🧩 {t("modules.title")}</h2><p className="text-xs text-slate-500">{t("modules.hint")}</p>
+          {MODULES.map((m) => <label key={m} className="flex min-h-9 items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4" checked={!modsOff.includes(m)} onChange={(e) => void setModule(m, e.target.checked)} />{t(`modules.${m}`)}</label>)}
+        </Card>
         <a href="#/hours" className="block rounded-2xl border border-slate-200 bg-white p-4 text-sm shadow-sm hover:bg-slate-50"><span className="font-semibold">🤝 {t("hours.title")}</span><span className="block text-xs text-slate-500">{t("hours.setSub")}</span></a>
         <a href="#/miluim" className="block rounded-2xl border border-slate-200 bg-white p-4 text-sm shadow-sm hover:bg-slate-50"><span className="font-semibold">🎖️ {t("miluim.title")}</span><span className="block text-xs text-slate-500">{t("miluim.setSub")}</span></a>
       </SettingsGroup>

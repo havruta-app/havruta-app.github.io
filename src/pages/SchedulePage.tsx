@@ -162,6 +162,10 @@ export function SchedulePage() {
 
   const [importOpen, setImportOpen] = useState(false);
   const [treeOpen, setTreeOpen] = useState(() => /[?&]tree=1/.test(location.hash));
+  useEffect(() => {
+    const h = () => { if (/[?&]tree=1/.test(location.hash)) setTreeOpen(true); };
+    window.addEventListener("hashchange", h); return () => window.removeEventListener("hashchange", h);
+  }, []);
   const [toolsOpen, setToolsOpen] = useState(false);
   // The tree shows this semester's courses and the basket; anything older on the list counts as passed.
   const treeBasket = useMemo(() => {
@@ -289,7 +293,7 @@ export function SchedulePage() {
         <div className="grid w-full grid-cols-[repeat(auto-fit,minmax(0,1fr))] gap-2 sm:ms-auto sm:flex sm:w-auto">
         <Select value={plan.source} onChange={(e) => update({ source: e.target.value as Source })} aria-label={t("schedule.source")} className="min-w-0 truncate sm:!w-auto">
           {SOURCES
-            .filter((src) => adminAll || !mine?.length || isDemo() || mine.includes(src) || plan.source === src)
+            .filter((src) => (isDemo() ? src === "technion" : adminAll || !mine?.length || mine.includes(src)) || plan.source === src)
             .map((src) => <option key={src} value={src}>{t(`schedule.src.${src}`)}</option>)}
           <option value="manual">{t("schedule.srcManual")}</option>
         </Select>

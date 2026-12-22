@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import { useOverrides } from "../components/Reminders";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, type Account, type Assignment, type CourseSection } from "../db/db";
+import { useModulesOff } from "../modules";
 import { isDemo } from "../demo/mode";
 import { toast } from "../components/fx";
 import { StaffKeyCard } from "../components/StaffKeyCard";
@@ -48,14 +49,17 @@ export function stripHtml(html: string) {
 export function CoursePage({ courseId }: { courseId: string }) {
   const { t, i18n } = useTranslation();
   const params = new URLSearchParams(location.hash.split("?")[1]);
+  const [pack, setPack] = useState(() => /[?&]pack=1/.test(location.hash));
   const [openMsg, setOpenMsg] = useState<string | null>(null);
   const initialTab = (params.get("tab") as Tab) || (courseId.startsWith("local:") ? "notes" : "materials");
-  const [tab, setTab] = useState<Tab>(initialTab);
+  const [picked, setTab] = useState<Tab>(initialTab);
   // A link to another tab of the same course (help assistant, tour, dashboard) switches tabs in place.
   useEffect(() => {
     const h = () => {
       const q = new URLSearchParams(location.hash.split("?")[1]);
       const t2 = q.get("tab") as Tab | null; if (t2) setTab(t2);
+      if (t2 === "staff" && q.get("tool")) setAsStudentState(false); // a link to a staff tool leaves the student preview
+      if (q.get("pack")) setPack(true);
       const d = q.get("d"); if (d) setOpenMsg(d); // a link to one message while the forums tab is already open
     };
     window.addEventListener("hashchange", h);
@@ -72,7 +76,7 @@ export function CoursePage({ courseId }: { courseId: string }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [verified, setVerified] = useState(false);
-  const [pack, setPack] = useState(false);
+  const off = useModulesOff();
   const account = useLiveQuery(async () => { const c = await db.courses.get(courseId); return c ? db.accounts.get(c.accountId) : undefined; }, [courseId]);
   const questions = useLiveQuery(async () => {
     const c = await db.courses.get(courseId);
@@ -98,7 +102,7 @@ export function CoursePage({ courseId }: { courseId: string }) {
 
   const overrides = useOverrides();
   // Staff can preview the course as a student sees it (this tab only).
-  const [asStudent, setAsStudentState] = useState(() => sessionStorage.getItem(`havruta.asStudent.${courseId}`) === "1");
+  const [asStudent, setAsStudentState] = useState(() => !/[?&]tab=staff&tool=/.test(location.hash) && sessionStorage.getItem(`havruta.asStudent.${courseId}`) === "1");
   const setAsStudent = (v: boolean) => { sessionStorage.setItem(`havruta.asStudent.${courseId}`, v ? "1" : "0"); setAsStudentState(v); if (v && tab === "staff") setTab("materials"); };
   if (!course) return null;
   const look = courseLook(course);
@@ -107,7 +111,9 @@ export function CoursePage({ courseId }: { courseId: string }) {
   const nextDue = course.role !== "staff" ? effective.find((a) => a.duedate > nowSec && !isDone(a.submissionStatus)) : undefined;
   const openAssignments = course.role !== "staff" ? effective.filter((a) => a.duedate > nowSec && !isDone(a.submissionStatus)).length : 0;
   const realStaff = course.role === "staff";
-  const isStaff = realStaff && !asStudent;
+  const isStaff = realStaff && !asStudent, staffTools = isStaff && !off.includes("staff");
+  // A link may ask for a tab that is switched off or not for this user: show the first one instead of an empty page.
+  const tab: Tab = (picked === "staff" && !staffTools) || (picked === "reviews" && off.includes("reviews")) ? (courseId.startsWith("local:") ? "notes" : "materials") : picked;
   const newGrades = grades?.filter((g) => g.isNew && g.itemtype !== "course" && g.itemtype !== "category").length ?? 0;
   const staffName = isStaff ? account?.fullname : undefined;
   const aiFiles = courseFiles(sections ?? [], account);
@@ -123,7 +129,12 @@ export function CoursePage({ courseId }: { courseId: string }) {
           <CourseAvatar course={course} size={48} />
           <div className="min-w-0 flex-1 pe-10 sm:pe-0">
             <h1 className="flex flex-wrap items-center gap-2 text-xl font-extrabold text-slate-900 sm:text-2xl">{courseName(course)} <CourseNameButton course={course} /> {!local && <RoleBadge role={course.role} names={course.roleNames} />}</h1>
-            <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs">
+          </div>
+          {!isLocalCourse(course) && <Button variant="subtle" className="absolute -top-1 -end-1 !bg-white/80 !px-2.5 backdrop-blur sm:static sm:!px-3.5" onClick={refresh} disabled={busy} title={t("course.refresh")}>
+            <span aria-hidden className={busy ? "inline-block animate-spin" : ""}>🔄</span>
+            <span className="sr-only sm:not-sr-only">{busy ? t("common.syncing") : t("course.refresh")}</span>
+          </Button>}
+            <div className="flex w-full flex-wrap items-center gap-1.5 text-xs">
               {!local && <span className="rounded-full bg-white/70 px-2 py-0.5 text-slate-700"><bdi>{course.shortname}</bdi></span>}
               {!local && <StaffContacts courseId={courseId} />}
               {verified && <span className="rounded-full bg-emerald-100 px-2 py-0.5 font-medium text-emerald-800" title={`${t("course.members")}: ${course.courseHash.slice(0, 10)}`}>✓ {t("course.verified")}</span>}
@@ -138,14 +149,9 @@ export function CoursePage({ courseId }: { courseId: string }) {
                 const { deleteLocalCourse } = await import("../courses/local"); await deleteLocalCourse(course.id); go("");
               }}>🗑 {t("local.delete")}</button>}
             </div>
-          </div>
-          {!isLocalCourse(course) && <Button variant="subtle" className="absolute -top-1 -end-1 !bg-white/80 !px-2.5 backdrop-blur sm:static sm:!px-3.5" onClick={refresh} disabled={busy} title={t("course.refresh")}>
-            <span aria-hidden className={busy ? "inline-block animate-spin" : ""}>🔄</span>
-            <span className="sr-only sm:not-sr-only">{busy ? t("common.syncing") : t("course.refresh")}</span>
-          </Button>}
         </div>
       </header>
-      {pack && <Suspense fallback={null}><StarterDialog course={course} onClose={() => setPack(false)} /></Suspense>}
+      {pack && <Suspense fallback={null}><StarterDialog course={course} onClose={() => { setPack(false); if (/[?&]pack=1/.test(location.hash)) history.replaceState(null, "", location.hash.replace(/([?&])pack=1&?/, "$1").replace(/[?&]$/, "")); }} /></Suspense>}
       {err && <Alert tone="error">{err}</Alert>}
       <div className={local ? "" : "grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_17rem] xl:grid-cols-[minmax(0,1fr)_19rem]"}>
       <div className="min-w-0 space-y-4">
@@ -160,31 +166,31 @@ export function CoursePage({ courseId }: { courseId: string }) {
             <button type="button" role="radio" aria-checked className="rounded-lg bg-white px-2.5 py-1 font-semibold shadow-sm">🎓 {t("staffMode.staff")}</button>
             <button type="button" role="radio" aria-checked={false} onClick={() => setAsStudent(true)} className="rounded-lg px-2.5 py-1 text-slate-600 hover:text-slate-900">👁 {t("staffMode.student")}</button>
           </div>
-          <button type="button" onClick={() => setTab("staff")} className="text-brand-700 hover:underline">✏️ {t("staffMode.edit")}</button>
+          {staffTools && <button type="button" onClick={() => setTab("staff")} className="text-brand-700 hover:underline">✏️ {t("staffMode.edit")}</button>}
         </div>
       ))}
       {isLocalCourse(course) ? <Tabs value={tab} onChange={setTab} items={[
         { id: "notes", label: t("course.notes"), icon: "📓" },
         { id: "study", label: t("course.study"), icon: "📚" },
         { id: "ai", label: t("course.ai"), icon: "✨" },
-      ]} /> : <Tabs value={tab} onChange={setTab} items={[
-        ...(isStaff ? [{ id: "staff" as const, label: t("staffTools.tab"), icon: "🎓" }] : []),
+      ]} /> : <Tabs value={tab} onChange={setTab} moreLabel={t("course.more")} items={[
+        ...(staffTools ? [{ id: "staff" as const, label: t("staffTools.tab"), icon: "🎓" }] : []),
         { id: "materials", label: t("course.materials"), icon: "📂" },
-        ...(recCount ? [{ id: "recordings" as const, label: t("rec.tab"), icon: "🎥", badge: recCount }] : []),
+        ...(recCount ? [{ id: "recordings" as const, label: t("rec.tab"), icon: "🎥", badge: recCount, extra: true }] : []),
         { id: "assignments", label: t("course.assignments"), icon: "📝", badge: openAssignments },
         { id: "forums", label: t("forums.tab"), icon: "📣", badge: unreadForums || undefined },
         ...(course.role !== "staff" ? [{ id: "grades" as const, label: t("course.grades"), icon: "📊", badge: newGrades || undefined }] : []),
         { id: "feed", label: t("course.feed"), icon: "💬" },
-        ...(course.role !== "staff" ? [{ id: "examhub" as const, label: t("examHub.tab"), icon: "🎯" }] : []),
-        { id: "exams", label: t("course.exams"), icon: "🗂️" },
-        ...(course.courseKey ? [{ id: "reviews" as const, label: t("reviews.tab"), icon: "⭐" }] : []),
-        { id: "study", label: t("course.study"), icon: "📚" },
-        { id: "notes", label: t("course.notes"), icon: "📓" },
-        { id: "ai", label: t("course.ai"), icon: "✨" },
+        ...(course.role !== "staff" ? [{ id: "examhub" as const, label: t("examHub.tab"), icon: "🎯", extra: true }] : []),
+        { id: "exams", label: t("course.exams"), icon: "🗂️", extra: true },
+        ...(course.courseKey && !off.includes("reviews") ? [{ id: "reviews" as const, label: t("reviews.tab"), icon: "⭐", extra: true }] : []),
+        { id: "study", label: t("course.study"), icon: "📚", extra: true },
+        { id: "notes", label: t("course.notes"), icon: "📓", extra: true },
+        { id: "ai", label: t("course.ai"), icon: "✨", extra: true },
       ]} />}
       {tab === "forums" && <Suspense fallback={<MaterialsSkeleton />}><Announcements key={openMsg ?? ""} courseId={courseId} initialOpen={openMsg ?? params.get("d") ?? undefined} /></Suspense>}
       {tab === "recordings" && sections && <Recordings full courseId={courseId} moodleId={course.moodleId} sections={sections} account={account} />}
-      {tab === "staff" && isStaff && <Suspense fallback={null}><StaffTools course={course} account={account} /></Suspense>}
+      {tab === "staff" && staffTools && <Suspense fallback={null}><StaffTools course={course} account={account} /></Suspense>}
       {tab === "materials" && (
         !sections?.length ? (busy ? <MaterialsSkeleton /> : <EmptyState icon="📂" text={t("course.noMaterials")} />) : (
           <div className="space-y-3">

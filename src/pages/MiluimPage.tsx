@@ -10,7 +10,7 @@ import { staffOf } from "../courses/staff";
 import { Alert, Button, Card, Input, Select, Textarea } from "../components/ui";
 import { toast } from "../components/fx";
 import { useAllQuotaRules } from "../components/useQuota";
-import { addCatchUp, addDays, dayStart, daysOf, EMPTY, extendAll, impact, loadDossier, mailto, saveDossier, serviceDays, staffMail, validPeriod, type Dossier, type Missed } from "../miluim/dossier";
+import { addCatchUp, addDays, dayStart, daysOf, DOSSIER_KEY, EMPTY, extendAll, impact, loadDossier, mailto, saveDossier, serviceDays, staffMail, validPeriod, type Dossier, type Missed } from "../miluim/dossier";
 
 export default function MiluimPage() {
   const { t, i18n } = useTranslation();
@@ -65,7 +65,12 @@ export default function MiluimPage() {
   const toggle = (list: string[], id: string) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
   const affected = [...new Set([...hit.missed.map((m) => m.slot.courseId ?? ""), ...hit.tasks.map((x) => x.courseId), ...hit.exams.map((x) => x.courseId)])].map((id) => mine.get(id)).filter((c): c is Course => !!c);
 
-  if (loadErr) return <Alert tone="error">{t("miluim.loadFailed")}</Alert>;
+  if (loadErr) return (
+    <div className="space-y-3">
+      <Alert tone="error">{t("miluim.loadFailed")}</Alert>
+      <Button variant="ghost" onClick={() => { if (confirm(t("miluim.restartQ"))) void db.kv.delete(DOSSIER_KEY).then(() => { setD(EMPTY); setLoadErr(false); }); }}>{t("miluim.restart")}</Button>
+    </div>
+  );
   if (!d) return null;
   return (
     <div className="mx-auto max-w-3xl space-y-5">

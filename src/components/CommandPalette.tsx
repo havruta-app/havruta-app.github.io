@@ -1,3 +1,4 @@
+import { modulesOff } from "../modules";
 import { courseName } from "../courses/prefs";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFocusTrap } from "./useFocusTrap";
@@ -37,7 +38,10 @@ const RECENT_KEY = "havruta.palette.recent";
 const recent = (): string[] => { try { return JSON.parse(localStorage.getItem(RECENT_KEY) || "[]").filter((x: unknown) => typeof x === "string"); } catch { return []; } };
 const remember = (id: string) => { try { localStorage.setItem(RECENT_KEY, JSON.stringify([id, ...recent().filter((x) => x !== id)].slice(0, 6))); } catch { /* private mode */ } };
 
-const openHash = (h: string) => { location.hash = h; };
+const openHash = (h: string) => {
+  // The same link again: tabs changed inside the page don't change the hash, so tell the page to follow it anyway.
+  if (location.hash === h) window.dispatchEvent(new HashChangeEvent("hashchange")); else location.hash = h;
+};
 const toSetting = (id: string) => {
   go("settings");
   setTimeout(() => document.getElementById(`set-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 350);
@@ -105,6 +109,23 @@ export default function CommandPalette({ onClose }: { onClose: () => void }) {
         ...LANGUAGES.filter((l) => l.code !== i18n.language).map((l) => ({ id: `x:lang:${l.code}`, icon: "🌐", kind: t("palette.kind.action"), group: "actions" as const, title: `${t("settings.language")}: ${l.label}`, extra: "language שפה", run: () => void setLanguage(l.code) })),
         ...(isDemo() ? [] : [{ id: "x:lock", icon: "🚪", kind: t("palette.kind.action"), group: "actions" as const, title: t("nav.lock"), extra: "lock logout sign out vault כספת נעילה יציאה", run: () => vault.lock() }]),
       ];
+      const off = await modulesOff();
+      const act = (id: string, icon: string, title: string, extra: string, hash: string): Item => ({ id: `x:${id}`, icon, kind: t("palette.kind.action"), group: "actions", title, extra, run: () => openHash(hash) });
+      const at = (id: string) => `#/course/${encodeURIComponent(id)}`;
+      items.push(
+        act("generator", "🧩", t("palette.act.generator"), "schedule generator timetable builder מערכת שעות בניית מערכת יוצר מערכות", "#/schedule"),
+        act("tree", "🌳", t("palette.act.tree"), "degree tree prerequisites עץ תואר קדמים קדם מפת קורסים", "#/schedule?tree=1"),
+        act("free", "🤝", t("free.title"), "free windows time together חלונות חופשיים זמן פנוי משותף", "#/free"),
+        act("miluim", "🎖️", t("miluim.title"), "miluim reserve duty dossier 3010 מילואים תיק מילואים", "#/miluim"),
+        ...(off.includes("hours") ? [] : [act("hours", "🤝", t("hours.title"), "volunteering scholarship perach hours פרח פר״ח אימפקט מלגה שעות התנדבות מעורבות", "#/hours")]),
+        ...courses.map((c) => act(`pack:${c.id}`, "📦", `${t("starter.title")} · ${courseName(c)}`, "starter pack share syllabus חבילת פתיחה סמסטר שיתוף", `${at(c.id)}?tab=${c.id.startsWith("local:") ? "notes" : "materials"}&pack=1`)),
+        ...(off.includes("reviews") ? [] : courses.filter((c) => c.courseKey).map((c) => act(`rev:${c.id}`, "⭐", `${t("reviews.tab")} · ${courseName(c)}`, "course reviews rating tips חוות דעת דירוג טיפים", `${at(c.id)}?tab=reviews`))),
+        ...(off.includes("staff") ? [] : courses.filter((c) => c.role === "staff").flatMap((c) => ([
+          ["factor", "📐", "factor.tab", "factor lab curve grades מעבדת פקטור פקטורים ציונים"], ["snippets", "💬", "snippets.tab", "ta rubric comments grading feedback מחוון רובריקה הערות בדיקה"],
+          ["queue", "🙋", "live.queueTab", "office hours queue תור שעת קבלה"], ["pulse", "💓", "live.pulseTab", "classroom pulse poll live דופק כיתה סקר חי"],
+          ["preflight", "🛫", "preflight.tab", "pre-flight preflight audit course check בדיקת קורס לפני פתיחה"], ["faq", "❓", "staffTools.faq.title", "clarifications questions announcement הבהרות שאלות"],
+        ] as const).map(([id, icon, label, words]) => act(`${id}:${c.id}`, icon, `${t(label)} · ${courseName(c)}`, words, `${at(c.id)}?tab=staff&tool=${id}`)))),
+      );
       if (live) setData(items);
     })();
     return () => { live = false; };

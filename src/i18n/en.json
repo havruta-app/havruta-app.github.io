@@ -3839,8 +3839,8 @@
     "open": "Open the reserve duty dossier",
     "setSub": "Service periods, what they affected, extensions and staff emails. This device only.",
     "intro": "Enter your service dates, and Havruta shows what you missed and helps you plan what comes next.",
-    "privacy": "Encrypted and kept on this device only. Not in backups, not synced, not sent to anyone.",
-    "loadFailed": "Couldn't open the dossier. Lock and unlock Havruta, then try again.",
+    "privacy": "Encrypted and kept on this device only. Not in backups, not synced, not sent to anyone. Catch-up tasks created here also stay on this device only.",
+    "loadFailed": "We couldn't open the dossier. Try locking Havruta and unlocking it again. If you reset your PIN or restored a backup from another device, the old dossier can no longer be opened.",
     "periods": "Service periods",
     "from": "From",
     "to": "To",
@@ -3895,7 +3895,9 @@
     "copied": "Text copied",
     "copyFailed": "Couldn't copy. Select the text and copy it",
     "shiftedNone": "All these dates are already moved by at least that much",
-    "saveFailed": "Couldn't save. Lock and unlock Havruta, then try again"
+    "saveFailed": "Couldn't save. Lock and unlock Havruta, then try again",
+    "restart": "Start a new dossier",
+    "restartQ": "The old dossier will be deleted for good. Start a new one?"
   },
   "studio": {
     "title": "Split study mode",

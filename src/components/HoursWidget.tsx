@@ -1,12 +1,14 @@
 import { useTranslation } from "react-i18next";
 import { useLiveQuery } from "dexie-react-hooks";
+import { useModulesOff } from "../modules";
 import { hoursText, listEntries, listPrograms, progress } from "../life/hours";
 
 /** Scholarship hours on the dashboard, once there is a program. */
 export default function HoursWidget() {
   const { t } = useTranslation();
   const programs = useLiveQuery(listPrograms, []) ?? [], entries = useLiveQuery(listEntries, []) ?? [];
-  if (!programs.length) return null;
+  const off = useModulesOff();
+  if (!programs.length || off.includes("hours")) return null;
   return (
     <a href="#/hours" className="block space-y-2 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm hover:bg-slate-50" data-testid="hours-widget">
       <span className="text-sm font-semibold">🤝 {t("hours.title")}</span>

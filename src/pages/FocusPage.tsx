@@ -1,3 +1,4 @@
+import { useModulesOff } from "../modules";
 import { courseName } from "../courses/prefs";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -8,6 +9,7 @@ import { Button, Card, Field, Input, Select } from "../components/ui";
 import { MUTE_KEY, mmss, pauseFocus, resumeFocus, setFocusCourse, startFocus, stopFocus, useFocusRun } from "../planner/focusRun";
 
 export function FocusPage() {
+  const off = useModulesOff();
   const { t, i18n } = useTranslation();
   const blockId = new URLSearchParams(location.hash.split("?")[1]).get("block") ?? undefined;
   const block = useLiveQuery(() => (blockId ? db.studyBlocks.get(blockId) : undefined), [blockId]);
@@ -47,7 +49,7 @@ export function FocusPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-4">
       <h1 className="text-2xl font-bold">⏱️ {t("focus.title")}</h1>
-      <a href="#/hours" className="inline-block text-sm text-brand-700 hover:underline">🤝 {t("hours.focusLink")}</a>
+      {!off.includes("hours") && <a href="#/hours" className="inline-block text-sm text-brand-700 hover:underline">🤝 {t("hours.focusLink")}</a>}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-[1fr_260px]">
         <Card className="flex flex-col items-center gap-4">
           {block && <p className="text-sm text-violet-800">📖 {block.title}</p>}

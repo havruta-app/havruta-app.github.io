@@ -80,3 +80,56 @@ test("hours: progress, log, undo, focus session and CSV", async ({ page, errors 
   await expect(page.getByRole("button", { name: "מחיקה: =1+1" })).toBeVisible();
   await expectNoOverflow(page, "hours");
 });
+
+test("quick search opens the new tools, and optional modules can be switched off", async ({ page, errors }) => {
+  void errors;
+  await enterDemo(page, {}, "staff");
+  const find = async (q: string) => { await page.keyboard.press("Control+k"); await page.getByRole("dialog").locator("input").fill(q); const first = page.getByRole("dialog").getByRole("option").first(); await expect(first).toBeVisible(); return first; };
+  for (const [q, hash] of [["miluim", "#/miluim"], ["perach", "#/hours"], ["חלונות חופשיים", "#/free"], ["degree tree", "tree=1"], ["factor lab", "tool=factor"], ["מחוון", "tool=snippets"], ["office hours queue", "tool=queue"], ["pulse", "tool=pulse"], ["preflight", "tool=preflight"], ["schedule generator", "#/schedule"]]) {
+    await (await find(q)).click(); await settle(page, 200);
+    expect(decodeURIComponent(page.url()), q).toContain(hash);
+  }
+  await (await find("starter pack")).click();
+  await expect(page.getByRole("dialog")).toContainText("חבילת פתיחת קורס");
+  await page.keyboard.press("Escape");
+  await go(page, "#/settings");
+  const box = page.getByLabel("כלי סגל");
+  if (!(await box.isVisible())) await page.getByRole("button", { name: /קורסים/ }).first().click();
+  await box.click(); await expect(box).not.toBeChecked();
+  const id = (await demoTable<{ id: string; role?: string }>(page, "courses")).find((c) => c.role === "staff")!.id;
+  await go(page, `#/course/${encodeURIComponent(id)}`);
+  await expect(page.getByRole("tab", { name: "כלי סגל" })).toHaveCount(0);
+  // A link to a tab that is switched off shows the first tab, not an empty page.
+  await go(page, `#/course/${encodeURIComponent(id)}?tab=staff&tool=factor`);
+  await expect(page.getByRole("tab", { name: /חומרי לימוד/ })).toHaveAttribute("aria-selected", "true");
+});
+
+test("phone: secondary course tabs sit in the Tools menu", async ({ page, errors }) => {
+  void errors;
+  await page.setViewportSize({ width: 360, height: 780 });
+  await enterDemo(page);
+  await course(page, "?tab=materials");
+  await expect(page.getByRole("tab", { name: "דירוג וטיפים" })).toHaveCount(0);
+  await page.getByRole("button", { name: /⋯ כלים/ }).click();
+  await page.getByTestId("more-tabs").getByRole("button", { name: /דירוג וטיפים/ }).click();
+  await expect(page.getByTestId("review-stats")).toBeVisible();
+  await expect(page.getByRole("tab", { name: "דירוג וטיפים" })).toHaveAttribute("aria-selected", "true");
+});
+
+test("a staff tool link leaves the student preview, and the same link works twice", async ({ page, errors }) => {
+  void errors;
+  await enterDemo(page, {}, "staff");
+  const id = (await demoTable<{ id: string; role?: string }>(page, "courses")).find((c) => c.role === "staff")!.id;
+  await go(page, `#/course/${encodeURIComponent(id)}`);
+  await page.getByText("כמו סטודנט").first().click();
+  await expect(page.getByRole("tab", { name: "כלי סגל" })).toHaveCount(0);
+  const factor = async () => {
+    await page.keyboard.press("Control+k");
+    await page.getByRole("dialog").locator("input").fill("factor lab");
+    await page.getByRole("dialog").getByRole("option").first().click();
+    await expect(page.getByRole("tab", { name: /פקטור/ })).toHaveAttribute("aria-selected", "true");
+  };
+  await factor();
+  await page.getByRole("tab", { name: /תור חי/ }).click();
+  await factor();
+});

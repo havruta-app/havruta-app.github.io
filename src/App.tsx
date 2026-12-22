@@ -44,6 +44,7 @@ import { ErrorBoundary } from "./components/ErrorBoundary";
 import { UpdateBanner } from "./components/UpdateBanner";
 const InstallBanner = lazy(() => import("./components/InstallBanner").then((m) => ({ default: m.InstallBanner })));
 import { DemoBanner } from "./components/DemoBanner";
+import { modulesOff } from "./modules";
 import { isDemo } from "./demo/mode";
 const AnnouncementBanner = lazy(() => import("./components/ModerationUI").then((m) => ({ default: m.AnnouncementBanner })));
 const LockNotice = lazy(() => import("./components/ModerationUI").then((m) => ({ default: m.LockNotice })));
@@ -168,7 +169,7 @@ export default function App() {
   }, [unlocked, route[0]]);
 
   // Shown in the menu only for students who track scholarship hours.
-  const hasHours = useLiveQuery(async () => unlocked && (await db.kv.where("key").startsWith("private.hours.p.").filter((r) => !!r.value).count()) > 0, [unlocked]) ?? false;
+  const hasHours = useLiveQuery(async () => unlocked && !(await modulesOff()).includes("hours") && (await db.kv.where("key").startsWith("private.hours.p.").filter((r) => !!r.value).count()) > 0, [unlocked]) ?? false;
 
   const nav: NavItem[] = [
     { id: "", label: t("nav.dashboard"), icon: "🏠", group: "main" },
