@@ -71,10 +71,10 @@ async function main() {
   // The site also blocks for a while after a burst (it answers with a ~100 byte page), so on such an answer wait and try again.
   const gap = Number(process.env.FF_GAP_MS ?? 300);
   let blocks = 0;
-  const get = async (url, init = {}) => {
+  const get = async (url, init = {}, tries = 5) => {
     for (let wait = 20000; ; wait *= 2) {
       await sleep(gap);
-      const html = await (await fetchRetry(url, init)).text();
+      const html = await (await fetchRetry(url, init, tries)).text();
       if (html.length > 1000) return html;
       if (wait > 320000) throw new Error("the site keeps blocking");
       blocks++; await sleep(wait);
@@ -84,22 +84,31 @@ async function main() {
   if (letters.length < 10) throw new Error(`search page changed (${letters.length} letters)`);
   const list = new Map();
   const sems = { 1: [], 2: [], 3: [] };
-  let failed = 0;
+  let missed = []; // courses whose page didn't load; tried again at the end
+  const collect = async (c) => {
+    try {
+      for (const [sem, parts] of parseCourse(await get(q("S_LOOK_FOR_NOSE", `-N${c.code}`), {}, 2))) {
+        sems[sem].push({ code: c.code, name: c.name, groups: combine(parts) });
+      }
+    } catch (e) { missed.push(c); console.warn(`  ! ${c.code}: ${e.message}`); }
+  };
   for (const L of letters) {
     const html = await get(base, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({ ...(app ? { APPNAME: app } : {}), PRGNAME: "S_LOOK_FOR_NOSE_AB", ARGUMENTS: "R1C2", R1C2: L }).toString() });
     const fresh = parseList(html).filter((c) => !list.has(c.code));
     for (const c of fresh) list.set(c.code, c);
     if (process.env.FF_DEBUG) console.warn(`  ${L}: ${fresh.length}`);
-    for (const c of fresh) {
-      try {
-        for (const [sem, parts] of parseCourse(await get(q("S_LOOK_FOR_NOSE", `-N${c.code}`)))) {
-          sems[sem].push({ code: c.code, name: c.name, groups: combine(parts) });
-        }
-      } catch (e) { failed++; console.warn(`  ! ${c.code}: ${e.message}`); }
-    }
+    for (const c of fresh) await collect(c);
     await sleep(150);
   }
+  // The site sometimes drops connections for some minutes: wait, then go over what was missed.
+  for (let round = 1; round <= 3 && missed.length; round++) {
+    const again = missed; missed = [];
+    console.log(`  round ${round}: ${again.length} courses to try again`);
+    await sleep(Number(process.env.FF_REST_MS ?? 180_000) * round);
+    for (const c of again) await collect(c);
+  }
+  const failed = missed.length;
   if (list.size < 50) throw new Error(`only ${list.size} courses`);
   console.log(`${site}: ${list.size} courses (${year})`);
   if (failed > list.size * 0.1) throw new Error(`${failed} of ${list.size} failed`);
