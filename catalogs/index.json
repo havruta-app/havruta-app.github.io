@@ -155,6 +155,82 @@
      "courseCount": 248
     }
    ]
+  },
+  {
+   "id": "afeka",
+   "status": "live",
+   "lastUpdated": "2026-12-22",
+   "semesters": [
+    {
+     "id": "2027.1",
+     "courseCount": 267
+    },
+    {
+     "id": "2027.2",
+     "courseCount": 310
+    },
+    {
+     "id": "2027.3",
+     "courseCount": 70
+    }
+   ]
+  },
+  {
+   "id": "colman",
+   "status": "live",
+   "lastUpdated": "2026-12-22",
+   "semesters": [
+    {
+     "id": "2027.1",
+     "courseCount": 614
+    },
+    {
+     "id": "2027.2",
+     "courseCount": 625
+    },
+    {
+     "id": "2027.3",
+     "courseCount": 140
+    }
+   ]
+  },
+  {
+   "id": "runi",
+   "status": "live",
+   "lastUpdated": "2026-12-22",
+   "semesters": [
+    {
+     "id": "2027.1",
+     "courseCount": 835
+    },
+    {
+     "id": "2027.2",
+     "courseCount": 859
+    },
+    {
+     "id": "2027.3",
+     "courseCount": 64
+    }
+   ]
+  },
+  {
+   "id": "ono",
+   "status": "live",
+   "lastUpdated": "2026-12-22",
+   "semesters": [
+    {
+     "id": "2027.1",
+     "courseCount": 1168
+    },
+    {
+     "id": "2027.2",
+     "courseCount": 1058
+    },
+    {
+     "id": "2027.3",
+     "courseCount": 504
+    }
+   ]
   }
  ]
 }
