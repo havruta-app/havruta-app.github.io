@@ -11,7 +11,7 @@ describe("guided tour", () => {
     }
   });
   it("a new Havruta gets a short tour that ends with connecting courses", () => {
-    expect(stepsFor(false, false).map((s) => s.id)).toEqual(["welcome", "calendar", "schedule", "groups", "tools", "assistant", "doneNew"]);
+    expect(stepsFor(false, false).map((s) => s.id)).toEqual(["welcome", "calendar", "schedule", "scheduleModes", "scheduleResult", "groups", "mail", "mailForward", "tools", "assistant", "doneNew"]);
     expect(stepsFor(true, false).at(-1)!.id).toBe("doneReal");
     expect(stepsFor(true, true)).toEqual(TOUR_STEPS);
   });

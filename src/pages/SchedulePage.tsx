@@ -492,7 +492,7 @@ export function SchedulePage() {
             </Alert>
           )}
           {basket.length > 0 && (
-            <div role="radiogroup" aria-label={t("schedule.modeLabel")} className="inline-flex rounded-xl bg-slate-100 p-1 text-sm">
+            <div data-tour="schedule-modes" role="radiogroup" aria-label={t("schedule.modeLabel")} className="inline-flex rounded-xl bg-slate-100 p-1 text-sm">
               {(["auto", "self"] as const).map((m) => (
                 <button key={m} type="button" role="radio" aria-checked={(plan.mode ?? "auto") === m} onClick={() => update({ mode: m })}
                   className={`rounded-lg px-3 py-1.5 ${(plan.mode ?? "auto") === m ? "bg-white font-semibold text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"}`}>
@@ -528,7 +528,7 @@ export function SchedulePage() {
                     {!!opt.skip?.length && <p className="mb-2 rounded-lg bg-slate-50 px-3 py-1.5 text-xs text-slate-600"><AppIcon n="minus" /> {t("schedule.skipped", { names: opt.skip.map(nameOf).join(", ") })}</p>}
                   </>);
                 })()}
-                <div className="mb-3 flex flex-wrap items-center gap-2">
+                <div data-tour="schedule-result" className="mb-3 flex flex-wrap items-center gap-2">
                   <Button variant="subtle" disabled={idx === 0} onClick={() => setIdx(idx - 1)} aria-label={t("schedule.prev")}>{he ? "→" : "←"}</Button>
                   <span className="text-sm font-semibold">{t("schedule.option", { i: idx + 1, n: result.options.length })}{!result.complete && "+"}</span>
                   <Button variant="subtle" disabled={idx >= result.options.length - 1} onClick={() => setIdx(idx + 1)} aria-label={t("schedule.next")}>{he ? "←" : "→"}</Button>

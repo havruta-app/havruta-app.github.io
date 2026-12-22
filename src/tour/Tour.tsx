@@ -37,14 +37,16 @@ function Stops({ steps, onClose }: { steps: ReturnType<typeof stepsFor>; onClose
   // Go to the step's page, then wait for its target to appear and bring it into view.
   useEffect(() => {
     let live = true, el: Element | null = null;
+    const find = () => [...document.querySelectorAll(`[data-tour="${step.target}"]`)].find((e) => (e as HTMLElement).offsetParent !== null || getComputedStyle(e).position === "fixed") ?? null;
     setReady(false); setRect(null);
     void (async () => {
       const r = typeof step.route === "function" ? await step.route() : step.route;
       if (!live) return;
-      if (r && location.hash !== r) location.hash = r;
+      const moved = !!r && location.hash !== r;
+      if (moved) location.hash = r;
       if (step.target) {
-        for (let n = 0; n < 30 && live; n++) {
-          el = [...document.querySelectorAll(`[data-tour="${step.target}"]`)].find((e) => (e as HTMLElement).offsetParent !== null || getComputedStyle(e).position === "fixed") ?? null;
+        for (let n = 0; n < (moved ? 30 : 10) && live; n++) {
+          el = find();
           if (el) break;
           await new Promise((res) => setTimeout(res, 100));
         }
@@ -59,7 +61,7 @@ function Stops({ steps, onClose }: { steps: ReturnType<typeof stepsFor>; onClose
     })();
     const measureAgain = () => { measure(el); setSize({ w: innerWidth, h: innerHeight }); };
     // The page may still be filling in: follow the target when it moves or grows.
-    const follow = setInterval(() => { if (live && el?.isConnected) measure(el); }, 400);
+    const follow = setInterval(() => { if (!live || !el) return; if (!el.isConnected) el = find() ?? el; if (el.isConnected) measure(el); }, 400);
     addEventListener("resize", measureAgain);
     addEventListener("scroll", measureAgain, true);
     return () => { live = false; clearInterval(follow); removeEventListener("resize", measureAgain); removeEventListener("scroll", measureAgain, true); };

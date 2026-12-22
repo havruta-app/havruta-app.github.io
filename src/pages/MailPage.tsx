@@ -129,7 +129,7 @@ export function MailPage() {
     </div>
   );
   if (state === "signedOut") return (
-    <div className="mx-auto max-w-2xl space-y-3">
+    <div data-tour="mail" className="mx-auto max-w-2xl space-y-3">
       <PageTitle n="mail" tone="sky">{t("mail.title")}</PageTitle>
       <p className="text-slate-700">{t("mail.intro")}</p>
       <p className="text-sm text-slate-500"><AppIcon n="lock" /> {t("mail.privacy")}</p>
@@ -145,7 +145,7 @@ export function MailPage() {
   const name = (f: Folder) => (f.well ? t(`mail.well.${f.well}`) : f.name);
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
+      <div data-tour="mail-tools" className="flex flex-wrap items-center gap-2">
         <PageTitle n="mail" tone="sky">{t("mail.title")}</PageTitle>
         <details className="relative">
           <summary className="cursor-pointer list-none rounded-lg px-2 py-1 text-sm text-slate-600 hover:bg-slate-100" aria-label={t("mail.accountMenu")}><AppIcon n="user" /> {account} <AppIcon n="chevron" /></summary>
@@ -192,7 +192,7 @@ export function MailPage() {
             ))}
           </ul>
         </nav>
-        <section className={`min-w-0 space-y-2 ${open ? "hidden lg:block" : ""}`} aria-label={cur ? name(cur) : t("mail.list")}>
+        <section data-tour="mail" className={`min-w-0 space-y-2 ${open ? "hidden lg:block" : ""}`} aria-label={cur ? name(cur) : t("mail.list")}>
           <form onSubmit={(e) => { e.preventDefault(); void loadList(); }}><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("mail.search")} aria-label={t("mail.search")} /></form>
           {course && <p className="text-xs text-slate-500">{t("mail.filterNote", { n: shown.length, total: list.length })}</p>}
           {!shown.length && !busy && <p className="rounded-xl border border-dashed border-slate-300 p-4 text-center text-sm text-slate-500">{t("mail.empty")}</p>}
@@ -270,7 +270,7 @@ export function MailPage() {
 function UniForward({ open = false }: { open?: boolean }) {
   const { t } = useTranslation();
   return (
-    <details open={open} className="rounded-xl border border-slate-200 bg-white p-3 text-sm">
+    <details open={open} data-tour="mail-forward" className="rounded-xl border border-slate-200 bg-white p-3 text-sm">
       <summary className="cursor-pointer font-medium text-slate-800"><AppIcon n="send" /> {t("mail.fwd.title")}</summary>
       <div className="mt-2 space-y-2 text-slate-700">
         <p>{t("mail.fwd.why")}</p>

@@ -2964,8 +2964,8 @@
       "body": "Connect to Moodle, and your courses, deadlines and grades appear by themselves. You can also add a course by hand. The tour is always in Settings."
     },
     "schedule": {
-      "title": "Build a timetable",
-      "body": "Pick courses from your institution's catalog, and Havruta suggests timetables with no clashes. You can also build one yourself, and send the classes and exams to your calendar in one click."
+      "title": "Timetable: pick courses",
+      "body": "Search your institution's catalog by name or number and add to the list. Times, groups and exams come by themselves."
     },
     "grades": {
       "title": "Grades and average",
@@ -2974,6 +2974,26 @@
     "recordings": {
       "title": "All recordings",
       "body": "The recordings from all your courses in one place, by semester. See what you've watched and what's left."
+    },
+    "scheduleModes": {
+      "title": "Suggested, or your own",
+      "body": "\"Suggested\": Havruta finds the combinations with no clashes, by your preferences, such as a day off. \"Build it yourself\": you choose every lecture and every tutorial separately."
+    },
+    "scheduleResult": {
+      "title": "Choose, then send to the calendar",
+      "body": "Use the arrows to compare timetables. When you find a good one, importing it adds all its classes and exams to your calendar. Registration itself stays on your institution's site."
+    },
+    "mail": {
+      "title": "Mail, by course",
+      "body": "Connect an Outlook or Hotmail account and your mail shows up here. Course mail is marked with the course it belongs to."
+    },
+    "mailTools": {
+      "title": "Filter, dates and new mail",
+      "body": "See the mail of one course only, move dates mentioned in mail to your calendar, and write and reply without leaving Havruta."
+    },
+    "mailForward": {
+      "title": "University mail blocked?",
+      "body": "Many universities block direct connections. Here is a short guide to forwarding your mail automatically to a private account, and connecting that one."
     }
   },
   "help": {

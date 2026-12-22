@@ -10,6 +10,8 @@ export interface TourStep {
   target?: string;
   /** About the student's courses: skipped while there are none. */
   data?: boolean;
+  /** Points at something only a connected account shows: in the demo only. */
+  demo?: boolean;
 }
 
 async function firstCourse(tab: string): Promise<string> {
@@ -25,15 +27,20 @@ export const TOUR_STEPS: TourStep[] = [
   { id: "recordings", icon: "video", route: "#/recordings", target: "recordings", data: true },
   { id: "calendar", icon: "calendar", route: "#/calendar", target: "cal-views" },
   { id: "schedule", icon: "grid", route: "#/schedule", target: "schedule" },
+  { id: "scheduleModes", icon: "sparkles", route: "#/schedule", target: "schedule-modes" },
+  { id: "scheduleResult", icon: "calendar", route: "#/schedule", target: "schedule-result" },
   { id: "grades", icon: "chart", route: "#/grades", target: "grades", data: true },
   { id: "groups", icon: "users", route: "#/groups", target: "groups" },
+  { id: "mail", icon: "mail", route: "#/mail", target: "mail" },
+  { id: "mailTools", icon: "bulb", route: "#/mail", target: "mail-tools", demo: true },
+  { id: "mailForward", icon: "send", route: "#/mail", target: "mail-forward" },
   { id: "tools", icon: "notebook", route: "#/notes", target: "tools" },
   { id: "assistant", icon: "chat", target: "assistant" },
   { id: "done", icon: "party" },
 ];
 
 /** A new Havruta has no courses yet, so its tour is shorter and ends with how to bring them. */
-export const stepsFor = (hasCourses: boolean, demo: boolean): TourStep[] => TOUR_STEPS.filter((s) => hasCourses || !s.data)
+export const stepsFor = (hasCourses: boolean, demo: boolean): TourStep[] => TOUR_STEPS.filter((s) => (hasCourses || !s.data) && (demo || !s.demo))
   .map((s) => (s.id === "done" && !demo ? { ...s, id: hasCourses ? "doneReal" : "doneNew", route: "#/" } : s));
 
 /** Where the card goes: below the target when it fits, else above, else beside it; always on screen. */
