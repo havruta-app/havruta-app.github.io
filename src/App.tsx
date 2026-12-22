@@ -7,7 +7,7 @@ import { BottomNav, FocusPill, LangSelect, Sidebar, type NavItem } from "./compo
 import { useAllTexts } from "./i18n";
 import { setFocusWords } from "./planner/focusRun";
 import { vault } from "./crypto/vault";
-import { go, useOnline, useRoute, useUnlocked, fromUrl } from "./components/hooks";
+import { go, useOnline, useRoute, useUnlocked, fromUrl, usePageTitle } from "./components/hooks";
 import { parseInvite } from "./social/groups";
 import type { Group } from "./db/db";
 import { LockScreen } from "./pages/LockScreen";
@@ -73,6 +73,8 @@ const NO_COLORS: CourseColors = {};
 // A #pair= link from another device's QR code: keep it for this tab and clean the address bar.
 capturePairLink();
 
+const TITLED = ["calendar", "cards", "courses", "focus", "grades", "groups", "hours", "mail", "notes", "recordings", "schedule", "settings"] as const;
+
 export default function App() {
   const { t, i18n } = useTranslation();
   const unlocked = useUnlocked();
@@ -86,6 +88,8 @@ export default function App() {
   useEffect(() => { const id = setTimeout(() => void loadIcons(), 1500); return () => clearTimeout(id); }, []);
   useCoursePrefs(); // keeps course names of your own and hidden courses fresh across the app
   const route = useRoute(true);
+  const pageName = !unlocked || !texts ? "" : t(`nav.${(TITLED as readonly string[]).includes(route[0] ?? "") ? route[0] : route[0] === "course" ? "courses" : route.length ? "main" : "dashboard"}`);
+  usePageTitle(unlocked && route[0] === "course" ? null : route.length && !(TITLED as readonly string[]).includes(route[0]) ? "" : pageName, t("app.name"));
   // For returning to a scroll position (scroll.ts): which page is really on the screen.
   useEffect(() => { document.documentElement.dataset.page = unlocked || route[0] === "s" ? route.join("/") : "locked"; });
   const liveRoom = useActiveRoom();
@@ -302,6 +306,7 @@ export default function App() {
         {unlocked && <Suspense fallback={null}><div className="has-[div]:pt-4"><InstallBanner /></div></Suspense>}
         <UpdateBanner />
         {unlocked && <Suspense fallback={null}><AnnouncementBanner /><LockNotice /></Suspense>}
+        <p className="sr-only" aria-live="polite">{unlocked && (!route.length || route[0] === "course" || (TITLED as readonly string[]).includes(route[0])) ? pageName : ""}</p>
         <main id="main" tabIndex={-1} className="mx-auto max-w-6xl px-4 pt-6 pb-24 outline-none md:px-8">
           <ErrorBoundary resetKey={route.join("/")}>
             <Suspense fallback={<PageSkeleton />}>

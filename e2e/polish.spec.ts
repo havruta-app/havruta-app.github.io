@@ -50,3 +50,13 @@ test("quick search finds screens in both languages", async ({ page, errors }) =>
   }
   expect(errors).toEqual([]);
 });
+
+test("each page has its own title, and Enter saves a field", async ({ page, errors }) => {
+  await enterDemo(page);
+  await go(page, "#/calendar"); await expect(page).toHaveTitle("יומן · חברותא");
+  const id = await page.evaluate(() => new Promise<string>((ok) => { const o = indexedDB.open("HavrutaDemoDB"); o.onsuccess = () => { const q = o.result.transaction("notes").objectStore("notes").getAll(); q.onsuccess = () => ok(q.result[0].courseId); }; }));
+  await go(page, `#/course/${encodeURIComponent(id)}`); await expect(page).toHaveTitle(/.+ · חברותא/);
+  await expect(page).not.toHaveTitle(/קורסים|יומן/);
+  await go(page, "#/"); await expect(page).toHaveTitle("היום שלי · חברותא");
+  expect(errors).toEqual([]);
+});

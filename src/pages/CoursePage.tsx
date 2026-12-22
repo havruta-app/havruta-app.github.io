@@ -33,7 +33,7 @@ import { Recordings, useRecordingCount } from "../components/Recordings";
 import { QuotaPills } from "../components/Quota";
 import { CourseGroups } from "../components/CourseGroups";
 import { isLocalCourse } from "../courses/local";
-import { go, useSticky } from "../components/hooks";
+import { go, useSticky, usePageTitle } from "../components/hooks";
 import { AppIcon, IconBadge } from "../components/ui/AppIcons";
 const NotesTab = lazy(() => import("./NotesTab").then((m) => ({ default: m.NotesTab })));
 const StaffTools = lazy(() => import("../components/StaffTools").then((m) => ({ default: m.StaffTools })));
@@ -64,7 +64,7 @@ export function CoursePage({ courseId }: { courseId: string }) {
   useEffect(() => {
     const h = () => {
       const q = new URLSearchParams(location.hash.split("?")[1]);
-      const t2 = q.get("tab") as Tab | null; if (t2) setTab(t2);
+      const t2 = q.get("tab") as Tab | null; if (t2) { setPicked(t2); keepTab(t2); }
       if (t2 === "staff" && q.get("tool")) setAsStudentState(false); // a link to a staff tool leaves the student preview
       if (q.get("pack")) setPack(true);
       const d = q.get("d"); if (d) setOpenMsg(d); // a link to one message while the forums tab is already open
@@ -136,6 +136,7 @@ export function CoursePage({ courseId }: { courseId: string }) {
   const { tracks: degreeTracks } = useDegrees();
   // Staff can preview the course as a student sees it (this tab only).
   const [asStudent, setAsStudentState] = useState(() => !/[?&]tab=staff&tool=/.test(location.hash) && sessionStorage.getItem(`havruta.asStudent.${courseId}`) === "1");
+  usePageTitle(course ? courseName(course) : "", t("app.name"));
   const setAsStudent = (v: boolean) => { sessionStorage.setItem(`havruta.asStudent.${courseId}`, v ? "1" : "0"); setAsStudentState(v); if (v && tab === "staff") setTab("materials"); };
   if (!course) return null;
   const look = courseLook(course);
