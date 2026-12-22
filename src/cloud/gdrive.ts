@@ -39,17 +39,23 @@ function loadGis(): Promise<void> {
 
 /** Needs a click when no valid token is cached (Google opens a small window). */
 async function requestToken(prompt: "" | "select_account"): Promise<string> {
+  const r = await googleToken(SCOPE, prompt);
+  access = r;
+  return r.token;
+}
+
+/** A Google access token for one scope (Drive backup, Calendar sync…). Opens Google's small window. */
+export async function googleToken(scope: string, prompt: "" | "select_account" = ""): Promise<{ token: string; exp: number }> {
   const clientId = await googleClientId();
   if (!clientId) throw new CloudNotConfigured("gdrive");
   await loadGis();
   return new Promise((resolve, reject) => {
     gis()!.initTokenClient({
       client_id: clientId,
-      scope: SCOPE,
+      scope,
       callback: (r) => {
         if (!r.access_token) return reject(new Error(r.error ?? "GOOGLE_AUTH_FAILED"));
-        access = { token: r.access_token, exp: Date.now() + (r.expires_in ?? 3600) * 1000 };
-        resolve(r.access_token);
+        resolve({ token: r.access_token, exp: Date.now() + (r.expires_in ?? 3600) * 1000 });
       },
       error_callback: (e) => reject(new Error(e.type === "popup_closed" ? "CANCELLED" : e.type)),
     }).requestAccessToken({ prompt });

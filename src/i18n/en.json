@@ -619,7 +619,8 @@
     "exported_other": "Downloaded a calendar file with {{count}} deadlines. Open it to add them to your calendar.",
     "closedNote": "Havruta has no server, so it can only remind you while it's open (in a tab or as an installed app). For reminders that always arrive, even when you're not in Havruta, add the deadlines to your calendar: the file includes alarms at the times you chose, and your calendar (Google, Outlook or iPhone) reminds you.",
     "filterLabel": "Filter by institution",
-    "allInstitutions": "All institutions"
+    "allInstitutions": "All institutions",
+    "badge": "Number on the app icon: items due today that aren't done"
   },
   "diag": {
     "title": "Moodle connection check",
@@ -3516,5 +3517,36 @@
     "has": "Sent: the name of a screen or action (e.g. \"calendar\", \"connecting Technion succeeded\"), and once a day which things are set up",
     "hasNot": "Not sent: names, courses, grades, content, links, tokens or a user ID",
     "toggle": "Send anonymous statistics"
+  },
+  "phonecal": {
+    "button": "Phone & Google",
+    "title": "Calendar on your phone",
+    "gTitle": "Sync to Google Calendar",
+    "gBody": "Havruta creates a separate calendar named \"חברותא (Havruta)\" in your Google Calendar and copies weekly classes, exams, deadlines and tasks for the next 4 months into it. Syncing again updates, never duplicates.",
+    "gGo": "Sync to Google Calendar",
+    "gAgain": "Sync again",
+    "connecting": "Connecting to Google…",
+    "progress": "Copying {{done}}/{{total}}…",
+    "last": "Last synced: {{when}}",
+    "done_one": "Wrote 1 event to \"חברותא (Havruta)\"",
+    "done_other": "Wrote {{count}} events to \"חברותא (Havruta)\"",
+    "gPrivacy": "The permission lets Havruta see and change only calendars it created itself, not your other calendars. Syncing happens only when you click, straight from your browser to Google.",
+    "noClient": "Google sign-in isn't set up on this site yet.",
+    "cancelled": "Google's window was closed. You can try again.",
+    "denied": "Google didn't allow calendar access. Try again and approve \"calendars this app creates\".",
+    "failed": "Sync failed: {{msg}}",
+    "demo": "Demo mode doesn't connect to Google.",
+    "wTitle": "Home-screen widget",
+    "ios1": "Sync to Google Calendar (above).",
+    "ios2": "In iPhone Settings: Calendar → Accounts → add your Google account and turn on Calendars.",
+    "ios3": "Long-press the home screen → + → Calendar → pick a size. \"חברותא (Havruta)\" shows in the widget.",
+    "and1": "Sync to Google Calendar (above).",
+    "and2": "In the Google Calendar app: menu → tick \"חברותא (Havruta)\".",
+    "and3": "Long-press the home screen → Widgets → Google Calendar → drag it onto the screen.",
+    "any1": "Sync to Google Calendar (above), or download an .ics file and open it in your calendar.",
+    "any2": "On your phone: add your calendar app's widget to the home screen.",
+    "ics": "Download .ics file",
+    "live": "Live calendar from Moodle",
+    "shortcuts": "Once installed, long-press the icon for shortcuts to the calendar, quick add, timetable and focus."
   }
 }

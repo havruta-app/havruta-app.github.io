@@ -73,6 +73,13 @@ export default defineConfig({
           { src: "icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
           { src: "icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
         ],
+        // Long-press the home-screen icon (Android, desktop) for these.
+        shortcuts: [
+          { name: "יומן · Calendar", short_name: "יומן", url: "./#/calendar", icons: [{ src: "icon-192.png", sizes: "192x192" }] },
+          { name: "הוספה מהירה · Quick add", short_name: "הוספה", url: "./#/calendar?quickAdd=1", icons: [{ src: "icon-192.png", sizes: "192x192" }] },
+          { name: "מערכת שעות · Timetable", short_name: "מערכת", url: "./#/schedule", icons: [{ src: "icon-192.png", sizes: "192x192" }] },
+          { name: "טיימר פוקוס · Focus", short_name: "פוקוס", url: "./#/focus", icons: [{ src: "icon-192.png", sizes: "192x192" }] },
+        ],
       },
       workbox: {
         globPatterns: ["**/*.{js,css,html,svg,json}", "icon-*.png", "apple-touch-icon.png", "**/rubik-{hebrew,latin}-wght-normal-*.woff2"],

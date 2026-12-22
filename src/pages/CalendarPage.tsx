@@ -13,6 +13,7 @@ import { toast } from "../components/fx";
 import { KIND_CHIP, draftFromItem, newDraft as newPersonal, resizeTimes, setDone, type PersonalDraft } from "../planner/personal";
 import { DropZone, MoodleDropDialog, dragProps, type DragPayload } from "../planner/dnd";
 const PersonalItemDialog = lazy(() => import("../components/PersonalItemDialog"));
+const PhoneCalendarDialog = lazy(() => import("../components/PhoneCalendarDialog"));
 const MessageSuggestions = lazy(() => import("../components/MessageSuggestions"));
 type MoodleDrop = { item: Extract<DragPayload, { moodle: unknown }>["moodle"]; day: Date };
 
@@ -66,7 +67,10 @@ export function CalendarPage() {
   useEffect(() => {
     const id = new URLSearchParams(location.hash.split("?")[1]).get("item");
     if (id) void db.plannerItems.get(id).then((p) => { if (p && !p.deleted) setPdraft(draftFromItem(p)); });
+    // #/calendar?quickAdd=1 (home-screen shortcut): open a new item right away.
+    if (/[?&]quickAdd=1/.test(location.hash)) { setPdraft(newPersonal(new Date())); history.replaceState(null, "", "#/calendar"); }
   }, []);
+  const [phone, setPhone] = useState(false);
   const [due, setDue] = useState<DueItem[]>([]);
   const overrides = useOverrides();
   const weekEnd = addDays(anchor, 7);
@@ -201,6 +205,7 @@ export function CalendarPage() {
         <h1 className="me-auto text-2xl font-bold">📅 {t("cal.title")}</h1>
         <a href="#/focus" className="inline-flex min-h-10 items-center gap-1 rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-medium text-slate-700 hover:bg-slate-50">⏱️ {t("focus.title")}</a>
         <Button variant="subtle" onClick={() => setSuggest((v) => !v)} aria-expanded={suggest}>💡 {t("suggest.button")}</Button>
+        <Button variant="subtle" onClick={() => setPhone(true)}>📲 {t("phonecal.button")}</Button>
         <Button variant="subtle" onClick={() => fileRef.current?.click()}>📥 {t("cal.import")}</Button>
         <Button variant="subtle" onClick={() => setDraft(newDraft())}>🎓 {t("cal.add")}</Button>
         <Button onClick={() => setPdraft(newPersonal(isThisWeek ? now : addDays(anchor, day)))}>＋ {t("pitem.add")}</Button>
@@ -326,6 +331,7 @@ export function CalendarPage() {
       {draft && <ClassDialog draft={draft} courses={courses} onClose={() => setDraft(null)} />}
       {pdraft && <Suspense fallback={null}><PersonalItemDialog draft={pdraft} onClose={() => { setPdraft(null); if (location.hash.includes("item=")) history.replaceState(null, "", "#/calendar"); }}
         onWeeklyClass={() => { const d = new Date(pdraft.date); setPdraft(null); setDraft(newDraft(d.getDay(), pdraft.allDay ? undefined : pdraft.start)); }} /></Suspense>}
+      {phone && <Suspense fallback={null}><PhoneCalendarDialog onClose={() => setPhone(false)} /></Suspense>}
       {mdrop && <MoodleDropDialog item={mdrop.item} day={mdrop.day} onClose={() => setMdrop(null)} />}
     </div>
   );

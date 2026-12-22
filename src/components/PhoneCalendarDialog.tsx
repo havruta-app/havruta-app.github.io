@@ -1,0 +1,93 @@
+import { useEffect, useReducer, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { useTranslation } from "react-i18next";
+import { useLiveQuery } from "dexie-react-hooks";
+import { getKV } from "../db/db";
+import { canPromptInstall, isIOS, isStandalone, onInstallChange, promptInstall } from "../pwa/install";
+import { buildIcs, downloadIcs, reminderSettings, siteUrl, upcoming } from "../reminders";
+import { CloudNotConfigured } from "../cloud/types";
+import { isDemo } from "../demo/mode";
+import { track } from "../usageLazy";
+import { Alert, Button } from "./ui";
+
+type Msg = { tone: "error" | "success" | "info"; text: string } | null;
+
+/** Calendar on the phone: Google Calendar sync, .ics file, home-screen widget steps, install. */
+export default function PhoneCalendarDialog({ onClose }: { onClose: () => void }) {
+  const { t, i18n } = useTranslation();
+  const [busy, setBusy] = useState<string | null>(null);
+  const [msg, setMsg] = useState<Msg>(null);
+  const [, rerender] = useReducer((x: number) => x + 1, 0);
+  useEffect(() => onInstallChange(rerender), []);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => { box.current?.focus(); const k = (e: KeyboardEvent) => e.key === "Escape" && onClose(); addEventListener("keydown", k); return () => removeEventListener("keydown", k); }, [onClose]);
+  const last = useLiveQuery(() => getKV<number>("gcal.lastSync", 0), [], 0);
+  const ios = isIOS();
+  const android = /android/i.test(navigator.userAgent);
+
+  async function google() {
+    setMsg(null);
+    if (isDemo()) { setMsg({ tone: "info", text: t("phonecal.demo") }); return; }
+    setBusy(t("phonecal.connecting"));
+    try {
+      const [{ googleToken }, gcal] = await Promise.all([import("../cloud/gdrive"), import("../calendar/gcal")]);
+      const { token } = await googleToken(gcal.GCAL_SCOPE);
+      const r = await gcal.syncToGoogle(token, { deadlinePrefix: t("remind.calPrefix"), onProgress: (d, n) => setBusy(t("phonecal.progress", { done: d, total: n })) });
+      track("gcal-sync");
+      setMsg({ tone: "success", text: t("phonecal.done", { count: r.written }) });
+    } catch (e) {
+      const m = (e as Error).message;
+      setMsg({ tone: "error", text: e instanceof CloudNotConfigured ? t("phonecal.noClient") : m === "CANCELLED" ? t("phonecal.cancelled")
+        : /GCAL_40[13]|access_denied/.test(m) ? t("phonecal.denied") : t("phonecal.failed", { msg: m }) });
+    } finally { setBusy(null); }
+  }
+  async function ics() {
+    const s = await reminderSettings();
+    downloadIcs(buildIcs(await upcoming(120), s.offsets, siteUrl(), { prefix: t("remind.calPrefix") }));
+  }
+
+  // Portal: the page wrapper animates (transform), which would trap the overlay under the bottom nav.
+  return createPortal(
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center sm:p-4" onClick={onClose}>
+      <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="pc-title" onClick={(e) => e.stopPropagation()}
+        className="max-h-[90dvh] w-full max-w-lg animate-pop space-y-4 overflow-y-auto rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl" style={{ paddingBottom: "max(1.25rem, env(safe-area-inset-bottom))" }}>
+        <div className="flex items-start gap-2">
+          <h2 id="pc-title" className="flex-1 text-lg font-bold text-slate-900">📲 {t("phonecal.title")}</h2>
+          <button type="button" onClick={onClose} aria-label={t("common.close")} className="rounded-lg px-2 text-xl text-slate-500 hover:bg-slate-100">×</button>
+        </div>
+
+        <section className="space-y-2 rounded-xl border border-slate-200 p-3">
+          <h3 className="font-semibold">🗓️ {t("phonecal.gTitle")}</h3>
+          <p className="text-sm text-slate-600">{t("phonecal.gBody")}</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button onClick={() => void google()} disabled={!!busy}>{busy ?? t(last ? "phonecal.gAgain" : "phonecal.gGo")}</Button>
+            {last > 0 && <span className="text-xs text-slate-500">{t("phonecal.last", { when: new Date(last).toLocaleString(i18n.language, { dateStyle: "short", timeStyle: "short" }) })}</span>}
+          </div>
+          {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
+          <p className="text-xs text-slate-500">{t("phonecal.gPrivacy")}</p>
+        </section>
+
+        <section className="space-y-2 rounded-xl border border-slate-200 p-3">
+          <h3 className="font-semibold">🧩 {t("phonecal.wTitle")}</h3>
+          <ol className="list-decimal space-y-1 ps-5 text-sm text-slate-700">
+            {(ios ? ["ios1", "ios2", "ios3"] : android ? ["and1", "and2", "and3"] : ["any1", "any2"]).map((k) => <li key={k}>{t(`phonecal.${k}`)}</li>)}
+          </ol>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="subtle" onClick={() => void ics()}>📥 {t("phonecal.ics")}</Button>
+            <a href="#/settings#set-reminders" onClick={onClose} className="inline-flex min-h-10 items-center rounded-xl px-3 text-sm font-medium text-brand-700 hover:bg-brand-50">🔗 {t("phonecal.live")}</a>
+          </div>
+        </section>
+
+        {!isStandalone() && (ios || canPromptInstall()) && (
+          <section className="space-y-2 rounded-xl border border-slate-200 p-3">
+            <h3 className="font-semibold">📱 {t("pwa.title")}</h3>
+            {ios ? <ol className="list-decimal space-y-1 ps-5 text-sm text-slate-700"><li>{t("pwa.iosStep1")} ⬆︎</li><li>{t("pwa.iosStep2")}</li><li>{t("pwa.iosStep3")}</li></ol>
+              : <Button variant="subtle" onClick={() => void promptInstall()}>{t("pwa.install")}</Button>}
+            <p className="text-xs text-slate-500">{t("phonecal.shortcuts")}</p>
+          </section>
+        )}
+      </div>
+    </div>,
+    document.body,
+  );
+}

@@ -142,6 +142,7 @@ export default function App() {
     void import("./reminders").then(({ startReminders }) => {
       if (!gone) stop = startReminders((k, o) => i18n.t(k, o ?? {}) as string, () => i18n.language);
     });
+    void import("./pwa/badge").then((m) => m.startBadge());
     return () => { gone = true; stop?.(); };
   }, [unlocked, i18n]);
 

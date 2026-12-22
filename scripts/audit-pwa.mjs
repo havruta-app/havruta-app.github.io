@@ -10,7 +10,13 @@ if (!fs.existsSync("dist/index.html")) spawnSync("npx", ["vite", "build"], { std
 
 const PORT = 4179, BASE = `http://localhost:${PORT}/`;
 const srv = spawn("npx", ["vite", "preview", "--port", String(PORT), "--strictPort"], { stdio: "pipe", shell: true });
-await new Promise((ok) => srv.stdout.on("data", (d) => /localhost/.test(String(d)) && ok()));
+let srvLog = ""; srv.stdout.on("data", (d) => (srvLog += d)); srv.stderr.on("data", (d) => (srvLog += d));
+// Wait until the preview server answers (its banner text varies between Vite versions).
+for (let i = 0; ; i++) {
+  if (await fetch(BASE).then((r) => r.ok, () => false)) break;
+  if (i > 60 || srv.exitCode !== null) { console.error("vite preview did not start:\n" + srvLog); process.exit(1); }
+  await new Promise((r) => setTimeout(r, 500));
+}
 const results = [];
 const check = (ok, label, detail = "") => results.push(`${ok ? "✓" : "✗"} ${label}${detail ? ` — ${detail}` : ""}`);
 

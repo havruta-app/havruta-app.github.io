@@ -8,6 +8,7 @@ import {
   reminderSettings, setOverride, siteUrl, timeLeftText, upcoming, OVERRIDES_KEY, type DueItem, type OverrideReason,
 } from "../reminders";
 import { Alert, Button, Card, formatDate } from "./ui";
+import { badgeSupported, updateBadge } from "../pwa/badge";
 
 const KIND_ICON: Record<string, string> = { assign: "📝", quiz: "❓", forum: "💬", groupselect: "👥", scheduler: "🗓️", h5pactivity: "🎯", data: "🗃️", workshop: "🛠️", lesson: "📖", choice: "☑️", feedback: "📋" };
 
@@ -153,6 +154,7 @@ export function ReminderSettings() {
   const s = useSettings();
   const [msg, setMsg] = useState<{ tone: "error" | "info" | "success"; text: string } | null>(null);
   const permission = notificationsSupported() ? Notification.permission : "unsupported";
+  const badge = useLiveQuery(() => getKV<boolean>("settings.appBadge", true), [], true);
 
   return (
     <Card className="space-y-3">
@@ -168,6 +170,12 @@ export function ReminderSettings() {
         }} />
         {t("remind.toggle")}
       </label>
+      {badgeSupported() && (
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={badge} onChange={async (e) => { await setKV("settings.appBadge", e.target.checked); void updateBadge(); }} />
+          {t("remind.badge")}
+        </label>
+      )}
       <fieldset className="space-y-1">
         <legend className="text-sm font-medium">{t("remind.when")}</legend>
         <div className="flex flex-wrap gap-3">

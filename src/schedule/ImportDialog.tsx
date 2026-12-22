@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Button, Input } from "../components/ui";
@@ -52,7 +53,8 @@ export function ImportToCalendarDialog({ courses, picks, range, onClose }: {
     onClose();
   }
 
-  return (
+  // Portal: the page wrapper animates (transform), which would trap the overlay under the bottom nav.
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center sm:p-4" onClick={onClose}>
       <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="imp-title" onClick={(e) => e.stopPropagation()}
         className="max-h-[90dvh] w-full max-w-md animate-pop space-y-4 overflow-y-auto rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl" style={{ paddingBottom: "max(1.25rem, env(safe-area-inset-bottom))" }}>
@@ -78,6 +80,7 @@ export function ImportToCalendarDialog({ courses, picks, range, onClose }: {
           {already > 0 && <button type="button" onClick={() => void remove()} className="ms-auto text-sm font-medium text-rose-700 hover:underline">{t("schedule.imp.remove")}</button>}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
