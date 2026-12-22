@@ -1,0 +1,16 @@
+{
+ "updated": "2026-12-22",
+ "source": "https://sheilta.apps.openu.ac.il",
+ "semesters": [
+  {
+   "id": "2027.2",
+   "label": "אביב תשפ\"ז",
+   "count": 612
+  },
+  {
+   "id": "2027.3",
+   "label": "קיץ תשפ\"ז",
+   "count": 248
+  }
+ ]
+}
