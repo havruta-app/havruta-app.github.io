@@ -16,7 +16,7 @@ import { toast } from "../components/fx";
 import { AuthExpiredError } from "../moodle/client";
 import { startReconnect, syncErrorText } from "../components/syncErrors";
 import { timeLeftText, upcoming, type DueItem } from "../reminders";
-import type { Course } from "../db/db";
+import type { Account, Course } from "../db/db";
 import { isLocalCourse } from "../courses/local";
 import { AddLocalCourse, ImportFileButton } from "../components/PersonalCourses";
 import { track } from "../usageLazy";
@@ -40,7 +40,9 @@ export function Dashboard({ mode = "home", onSearch }: { mode?: "home" | "course
   const recoveryNudge = useLiveQuery(async () => !isDemo() && !(await getKV<boolean>("recovery.nudgeDismissed", false)) && !(await (await import("../crypto/vault")).vault.hasRecovery()), []);
   const toggleCollapsed = (id: string) => setKV("dash.collapsed", collapsed.includes(id) ? collapsed.filter((x) => x !== id) : [...collapsed, id]);
   const [due, setDue] = useState<DueItem[]>([]);
-  const [busy, setBusy] = useState(false);
+  /** "" idle, "all", or the one institution being synced. */
+  const [syncing, setSyncing] = useState("");
+  const busy = !!syncing;
   const [err, setErr] = useState("");
   const overrides = useOverrides();
   const stamp = `${courses?.map((c) => c.lastSync).join()}:${JSON.stringify(overrides)}`;
@@ -48,21 +50,22 @@ export function Dashboard({ mode = "home", onSearch }: { mode?: "home" | "course
 
   useEffect(() => { void dropOrphanCourses(); }, [accounts?.length]);
 
-  async function syncAll(quiet = false) {
-    setBusy(true); setErr("");
+  async function syncAll(quiet = false, only?: Account) {
+    setSyncing(only?.id ?? "all"); setErr("");
     try {
       let n = 0, failed: unknown = null;
       // One account failing (an expired token, say) must not stop the others.
-      for (const a of accounts ?? []) {
+      for (const a of only ? [only] : accounts ?? []) {
         try { n += await syncAccount(a); }
-        catch (e) { if (!(e instanceof AuthExpiredError)) failed = e; }
+        catch (e) { if (only || !(e instanceof AuthExpiredError)) failed = e; }
       }
-      await setKV("app.syncedVersion", __APP_VERSION__);
+      if (!only) await setKV("app.syncedVersion", __APP_VERSION__);
       if (failed) throw failed;
       if (!quiet) track("sync");
-      if (!quiet && n) toast(t("dash.synced", { count: n }));
-    } catch (e) { if (!quiet) setErr(syncErrorText(e, t)); }
-    finally { setBusy(false); }
+      if (only) toast(t("dash.syncedOne", { site: accountLabel(only, lang), count: n }));
+      else if (!quiet && n) toast(t("dash.synced", { count: n }));
+    } catch (e) { if (!quiet) setErr(`${only ? `${accountLabel(only, lang)}: ` : ""}${syncErrorText(e, t)}`); }
+    finally { setSyncing(""); }
   }
 
   // #/?sync=1 (the Ctrl+K "sync with Moodle" action): sync once, then drop the flag from the address.
@@ -122,10 +125,11 @@ export function Dashboard({ mode = "home", onSearch }: { mode?: "home" | "course
   const nextFor = (courseId: string) => due.find((d) => d.courseId === courseId);
 
   const sem = currentSemester(shown);
-  const newest = Math.max(0, ...shown.filter((c) => !isLocalCourse(c)).map((c) => c.lastSync || 0));
-  const mins = Math.round((Date.now() - newest) / 60000);
   const rtf = new Intl.RelativeTimeFormat(lang, { numeric: "auto" });
-  const lastSync = !newest ? "" : mins < 60 ? rtf.format(-mins, "minute") : mins < 48 * 60 ? rtf.format(-Math.round(mins / 60), "hour") : rtf.format(-Math.round(mins / 1440), "day");
+  const ago = (at: number) => { const m = Math.round((Date.now() - at) / 60000); return !at ? "" : m < 60 ? rtf.format(-m, "minute") : m < 48 * 60 ? rtf.format(-Math.round(m / 60), "hour") : rtf.format(-Math.round(m / 1440), "day"); };
+  const newestOf = (list: Course[]) => Math.max(0, ...list.filter((c) => !isLocalCourse(c)).map((c) => c.lastSync || 0));
+  const lastSync = ago(newestOf(shown));
+  const syncedAt = (account: string) => { const w = ago(newestOf(shown.filter((c) => c.accountId === account))); return w ? t("brief.synced", { when: w }) : undefined; };
 
   const hideCourse = (c: Course) => {
     void setHidden(c.id, true);
@@ -194,7 +198,7 @@ export function Dashboard({ mode = "home", onSearch }: { mode?: "home" | "course
         <div className="flex flex-wrap items-center gap-2.5">
           {accounts.length > 0 && <button type="button" onClick={() => syncAll()} disabled={busy} title={t("brief.sync")} aria-label={t("brief.sync")}
             className="flex h-9 items-center gap-2 rounded-full border border-slate-200 bg-white px-3.5 text-xs text-slate-600 transition hover:border-slate-300 hover:text-brand-700 disabled:opacity-70">
-            {busy ? <AppIcon n="refresh" className="animate-spin" /> : <span aria-hidden className={`h-2 w-2 rounded-full ${newest && mins < 24 * 60 ? "bg-emerald-500" : "bg-amber-400"}`} />}
+            {busy ? <AppIcon n="refresh" className="animate-spin" /> : <span aria-hidden className={`h-2 w-2 rounded-full ${Date.now() - newestOf(shown) < 86_400_000 ? "bg-emerald-500" : "bg-amber-400"}`} />}
             {busy ? t("common.syncing") : lastSync ? t("brief.synced", { when: lastSync }) : t("dash.syncAll")}
           </button>}
           {onSearch && <button type="button" onClick={onSearch} aria-label={t("palette.open")} className="hidden h-10 w-56 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-500 shadow-sm transition hover:border-slate-300 lg:flex xl:w-64">
@@ -247,7 +251,10 @@ export function Dashboard({ mode = "home", onSearch }: { mode?: "home" | "course
                     <span className="truncate">{accountLabel(a, lang)} · {a.fullname}</span>
                     <span className="rounded-full bg-slate-100 px-2 text-xs font-normal text-slate-500">{t("dash.courseCount", { count: list.length })}</span>
                   </button>
-                  <button className="rounded-lg px-2 py-1 text-xs text-slate-500 hover:bg-red-50 hover:text-red-700" onClick={async () => {
+                  {a.status !== "expired" && <button type="button" disabled={busy} onClick={() => void syncAll(false, a)} title={syncedAt(a.id)} aria-label={t("dash.syncOne", { site: accountLabel(a, lang) })}
+                    className="flex min-h-9 shrink-0 items-center gap-1 rounded-lg px-2 text-xs font-medium text-brand-700 hover:bg-brand-50 disabled:opacity-60">
+                    <span aria-hidden className={syncing === a.id || syncing === "all" ? "inline-block animate-spin" : ""}><AppIcon n="refresh" /></span>{syncing === a.id ? t("common.syncing") : t("dash.syncShort")}</button>}
+                  <button className="min-h-9 shrink-0 rounded-lg px-2 text-xs text-slate-500 hover:bg-red-50 hover:text-red-700" onClick={async () => {
                     if (confirm(t("dash.disconnectConfirm", { site: accountLabel(a, lang) }))) { await removeAccount(a.id); toast(t("dash.disconnected")); }
                   }}>{t("dash.disconnect")}</button>
                 </div>
