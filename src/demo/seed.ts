@@ -107,8 +107,12 @@ async function seed(lang: "he" | "en") {
       { id: 390, name: he ? "בחינות 2022–2024" : "Exams 2022–2024", modname: "folder", files: examFiles(3, [
         "calc2_final_2024_moed_a.pdf", "calc2_final_2024_moed_a_sol.pdf", "calc2_final_2023_moed_b.pdf", "calc2_final_2022_moed_a.pdf", "calc2_final_2022_moed_a_solution.pdf"]) },
     ] },
+    // What a lecturer already hid in Moodle: one item, and a whole section.
+    { id: `${cid(5)}:92`, courseId: cid(5), name: he ? "טיוטות למבחן" : "Exam drafts", summary: "", hidden: true, modules: [
+      { id: 593, name: he ? "טיוטת מבחן מועד א׳" : "Exam draft, first sitting", modname: "resource" },
+    ] },
     { id: `${cid(5)}:91`, courseId: cid(5), name: he ? "פתרונות וקישורים" : "Solutions and links", summary: "", modules: [
-      { id: 591, name: he ? "פתרון תרגיל בית 4" : "Homework 4 solution", modname: "resource" },
+      { id: 591, name: he ? "פתרון תרגיל בית 4" : "Homework 4 solution", modname: "resource", hidden: true },
       { id: 592, name: he ? "סביבת העבודה" : "Work environment", modname: "url", files: [{ filename: "link", fileurl: "http://localhost:8888/lab" }] },
       { id: 593, name: he ? "דוגמאות קוד" : "Code samples", modname: "folder", files: [] },
     ] },

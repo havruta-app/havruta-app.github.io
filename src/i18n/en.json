@@ -2644,12 +2644,23 @@
     "files": "{{n}} files",
     "openFolder": "Open folder",
     "closeFolder": "Close folder",
-    "hiddenTag": "Hidden from students",
     "hide": "Hide from students in Moodle",
     "show": "Show to students in Moodle",
     "hidden": "Hidden from students in Moodle",
     "shown": "Now visible to students in Moodle",
-    "visFail": "Moodle refused the change. You may not have permission to edit this course."
+    "visFail": "Moodle refused the change. You can change it on the course page in Moodle.",
+    "hiddenShort": "Hidden",
+    "linkShort": "Link only",
+    "changeInMoodle": "Change in Moodle",
+    "sectionHidden": "This section is hidden in Moodle, so students see nothing in it.",
+    "alreadyHidden": "It was already hidden in Moodle",
+    "alreadyShown": "It was already visible in Moodle",
+    "vis": {
+      "shown": "Visible to students",
+      "hidden": "Hidden in Moodle",
+      "section": "Hidden in Moodle, with its whole section",
+      "link": "Not on the course page, opens only from a link"
+    }
   },
   "cprefs": {
     "title": "My name for this course",

@@ -8,6 +8,7 @@ import { Suspense, lazy, useState, useEffect, useMemo, useRef } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useTranslation } from "react-i18next";
 import type { CourseSection } from "../db/db";
+import { visibilityOf, type Visibility } from "../moodle/visibility";
 import { db } from "../db/db";
 import { clientFor } from "../moodle/sync";
 import { safeHref } from "../lib/safe";
@@ -46,10 +47,12 @@ export function ViewToggle({ view, onChange }: { view: MaterialsView; onChange: 
   );
 }
 
-export function Materials({ courseId, sections, view, doneCmids, onVisibility }: {
+/** Staff in staff view: what students see, as Moodle has it. Without `change` (most sites allow no such call) the eye opens the item in Moodle. */
+export interface StaffEyes { change?: (moduleId: number, hide: boolean) => Promise<void>; moodleUrl: (moduleId?: number) => string }
+
+export function Materials({ courseId, sections, view, doneCmids, eyes }: {
   courseId: string; sections: CourseSection[]; view: MaterialsView; doneCmids: Set<number>;
-  /** Staff in staff view: hide/show an activity in Moodle. */
-  onVisibility?: (moduleId: number, hide: boolean) => Promise<void>;
+  eyes?: StaffEyes;
 }) {
   const { t } = useTranslation();
   const compact = view === "compact";
@@ -84,11 +87,13 @@ export function Materials({ courseId, sections, view, doneCmids, onVisibility }:
               <h2 className={`break-words font-semibold ${compact ? "truncate text-sm" : ""}`}>{s.name}</h2>
               {!compact && s.summary && <p className="line-clamp-2 break-words text-xs leading-relaxed text-slate-500 group-open:line-clamp-none">{stripHtml(s.summary)}</p>}
             </div>
+            {eyes && s.hidden && <span className="shrink-0 rounded-full bg-amber-50 px-2 text-xs font-medium text-amber-900 ring-1 ring-amber-200"><AppIcon n="eyeOff" /> {t("materials.hiddenShort")}</span>}
             <span className="shrink-0 rounded-full bg-slate-100 px-2 text-xs text-slate-500">{s.modules.length}</span>
             <span aria-hidden className="shrink-0 text-slate-400 transition group-open:rotate-180"><AppIcon n="chevron" /></span>
           </summary>
+          {eyes && s.hidden && <p className="border-t border-slate-100 px-4 pt-2 text-xs text-amber-900">{t("materials.sectionHidden")} <a href={eyes.moodleUrl()} target="_blank" rel="noopener noreferrer" className="font-medium text-brand-700 underline">{t("materials.changeInMoodle")}</a></p>}
           <ul className={`border-t border-slate-100 ${compact ? "p-1.5" : "space-y-1 p-3"}`}>
-            {s.modules.map((m) => <ModuleRow key={m.id} m={m} courseId={courseId} compact={compact} done={m.modname === "assign" && doneCmids.has(m.id)} onVisibility={onVisibility} onStudio={setStudio} />)}
+            {s.modules.map((m) => <ModuleRow key={m.id} m={m} courseId={courseId} compact={compact} done={m.modname === "assign" && doneCmids.has(m.id)} eyes={eyes} vis={visibilityOf(m, s)} onStudio={setStudio} />)}
           </ul>
         </details>
       ))}
@@ -112,7 +117,7 @@ function StudioButton({ file, onOpen }: { file: File; onOpen: (f: File) => void 
   return <button type="button" onClick={() => onOpen(file)} title={t("studio.open")} aria-label={`${t("studio.open")}: ${file.filename}`} className="min-h-8 shrink-0 rounded-lg px-1.5 text-sm text-slate-600 hover:bg-slate-100"><AppIcon n="book" /></button>;
 }
 
-function ModuleRow({ m, courseId, compact, done, onVisibility, onStudio }: { onStudio: (f: File) => void; m: Mod; courseId: string; compact: boolean; done: boolean; onVisibility?: (id: number, hide: boolean) => Promise<void> }) {
+function ModuleRow({ m, courseId, compact, done, eyes, vis, onStudio }: { onStudio: (f: File) => void; m: Mod; courseId: string; compact: boolean; done: boolean; eyes?: StaffEyes; vis: Visibility }) {
   const { t } = useTranslation();
   const [busy, setBusy] = useState(false);
   const files = m.files ?? [];
@@ -126,8 +131,11 @@ function ModuleRow({ m, courseId, compact, done, onVisibility, onStudio }: { onS
   ) : isFolder ? (
     <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className={`min-w-0 text-start hover:text-brand-700 ${compact ? "flex-1" : ""}`}>{name}</button>
   ) : href ? <a href={href} target="_blank" rel="noopener noreferrer" className={`min-w-0 hover:text-brand-700 hover:underline ${compact ? "flex-1" : ""}`}>{name}</a> : <span className={`min-w-0 ${compact ? "flex-1" : ""}`}>{name}</span>;
+  const tag = eyes && vis !== "shown" ? <span className="shrink-0 rounded-full bg-amber-50 px-2 text-xs font-medium text-amber-900 ring-1 ring-amber-200" title={t(`materials.vis.${vis}`)}><AppIcon n="eyeOff" /> {compact ? t(vis === "link" ? "materials.linkShort" : "materials.hiddenShort") : t(`materials.vis.${vis}`)}</span> : null;
+  const eyeLabel = `${t(`materials.vis.${vis}`)}. ${eyes?.change ? t(vis === "shown" ? "materials.hide" : "materials.show") : t("materials.changeInMoodle")}`;
+  const eyeCls = `flex min-h-8 min-w-8 shrink-0 items-center justify-center rounded-lg text-base hover:bg-slate-100 disabled:opacity-60 ${vis === "shown" ? "text-slate-500" : "text-amber-700"}`;
   return (
-    <li data-mod={m.id} className={`${compact ? "rounded-lg hover:bg-slate-50" : "rounded-xl hover:bg-slate-50"} ${m.hidden ? "opacity-60" : ""}`}>
+    <li data-mod={m.id} className={`${compact ? "rounded-lg hover:bg-slate-50" : "rounded-xl hover:bg-slate-50"} `}>
       <div className={`flex items-start gap-2.5 ${compact ? "px-2 py-1 text-sm" : "px-2 py-2 text-sm"}`}>
         <span aria-hidden className={`shrink-0 ${compact ? "text-base" : "text-lg leading-6"}`}>{isFolder ? (open ? <AppIcon n="folderOpen" /> : <AppIcon n="folder" />) : <AppIcon n={MODULE_ICON[m.modname] ?? "pin"} />}</span>
         <div className={`min-w-0 flex-1 ${compact ? "flex items-center gap-2" : ""}`}>
@@ -139,20 +147,19 @@ function ModuleRow({ m, courseId, compact, done, onVisibility, onStudio }: { onS
               <span>{t(`mod.${m.modname}`, { defaultValue: m.modname })}</span>
               {isFolder && <span>· {t("materials.files", { n: files.length })}</span>}
               {done && <span className="rounded-full bg-emerald-50 px-2 font-medium text-emerald-800 ring-1 ring-emerald-200"><AppIcon n="check" /> {t("assign.statusName.submitted")}</span>}
-              {m.hidden && <span className="rounded-full bg-slate-100 px-2 text-slate-600"><AppIcon n="eyeOff" /> {t("materials.hiddenTag")}</span>}
+              {tag}
             </div>
           )}
           {!compact && m.restriction && <p className="mt-1 break-words text-xs text-amber-800"><AppIcon n="lock" /> {stripHtml(m.restriction)}</p>}
           {!compact && m.description && <p className="mt-1 line-clamp-3 break-words text-xs leading-relaxed text-slate-500">{stripHtml(m.description)}</p>}
         </div>
+        {compact && tag}
         {compact && done && <span className="shrink-0 text-xs font-medium text-emerald-700" title={t("assign.statusName.submitted")}><AppIcon n="check" /></span>}
         {single && <StudioButton file={single} onOpen={onStudio} />}
-        {onVisibility && (
-          <button type="button" disabled={busy} aria-pressed={!!m.hidden}
-            title={m.hidden ? t("materials.show") : t("materials.hide")} aria-label={`${m.hidden ? t("materials.show") : t("materials.hide")}: ${m.name}`}
-            onClick={async () => { setBusy(true); try { await onVisibility(m.id, !m.hidden); } finally { setBusy(false); } }}
-            className="shrink-0 rounded-md px-1.5 py-0.5 text-sm text-slate-500 hover:bg-slate-100 disabled:opacity-50">{busy ? "…" : m.hidden ? <AppIcon n="eyeOff" /> : <AppIcon n="eye" />}</button>
-        )}
+        {eyes && vis !== "section" && (eyes.change ? (
+          <button type="button" disabled={busy} title={eyeLabel} aria-label={`${m.name}: ${eyeLabel}`}
+            onClick={async () => { setBusy(true); try { await eyes.change!(m.id, vis === "shown"); } finally { setBusy(false); } }} className={eyeCls}><AppIcon n={busy ? "refresh" : vis === "shown" ? "eye" : "eyeOff"} className={busy ? "animate-spin" : undefined} /></button>
+        ) : <a href={eyes.moodleUrl(m.id)} target="_blank" rel="noopener noreferrer" title={eyeLabel} aria-label={`${m.name}: ${eyeLabel}`} className={eyeCls}><AppIcon n={vis === "shown" ? "eye" : "eyeOff"} /></a>)}
         {isFolder && (
           <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-label={open ? t("materials.closeFolder") : t("materials.openFolder")}
             className="shrink-0 rounded-md px-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"><span aria-hidden className={`inline-block transition ${open ? "rotate-180" : ""}`}><AppIcon n="chevron" /></span></button>

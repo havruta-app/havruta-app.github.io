@@ -12,12 +12,13 @@ import { useModulesOff } from "../modules";
 import { isDemo } from "../demo/mode";
 import { toast } from "../components/fx";
 import { StaffKeyCard } from "../components/StaffKeyCard";
-import { clientFor, refreshStaffRoster, setCourseCode, syncCourseContents, verifyMembership } from "../moodle/sync";
+import { changeVisibility, forStudents, moodleItemUrl, visibilityWay, type Way } from "../moodle/visibility";
+import { clientFor, freshenContents, refreshStaffRoster, setCourseCode, syncCourseContents, verifyMembership } from "../moodle/sync";
 import { RoleBadge } from "../components/RoleBadge";
 import { Feed } from "../components/Feed";
 import { AiChat, type AiPreset, type FileSource } from "../components/AiChat";
 import { Alert, Button, Card, Field, Input, Tabs, Textarea, errMsg, formatDate } from "../components/ui";
-import { Materials, ViewToggle, savedView, type MaterialsView } from "../components/Materials";
+import { Materials, ViewToggle, savedView, type MaterialsView, type StaffEyes } from "../components/Materials";
 import { CourseAvatar, courseLook } from "../components/look";
 import { timeLeftText } from "../reminders";
 import { CourseGrades } from "../components/CourseGrades";
@@ -101,6 +102,31 @@ export function CoursePage({ courseId }: { courseId: string }) {
     try { await syncCourseContents(courseId); } catch (e) { setErr(syncErrorText(e, t)); } finally { setBusy(false); }
   }
 
+  // Staff see what students see, as Moodle has it: read again when the page opens and on coming back from Moodle.
+  const amStaff = course?.role === "staff", [way, setWay] = useState<Way>("");
+  useEffect(() => {
+    if (!amStaff || !account || local) return;
+    if (isDemo()) { setWay("core_course_edit_module"); return; }
+    void (async () => { setWay(await visibilityWay(account, await clientFor(account)).catch(() => "" as Way)); })();
+    const fresh = () => { if (document.visibilityState === "visible") void freshenContents(courseId); };
+    fresh();
+    document.addEventListener("visibilitychange", fresh);
+    return () => document.removeEventListener("visibilitychange", fresh);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [amStaff, account?.id, courseId]);
+  const setMarks = (id: number, hide: boolean) => db.sections.where("courseId").equals(courseId).modify((x) => { for (const m of x.modules) if (m.id === id) { delete m.unlisted; if (hide) m.hidden = true; else delete m.hidden; } });
+  const eyes: StaffEyes = {
+    moodleUrl: (id) => moodleItemUrl(account!, course!.moodleId, id),
+    ...(way ? { change: async (id: number, hide: boolean) => {
+      try {
+        const r = isDemo() ? "done" : await changeVisibility(await clientFor(account!), way, course!.moodleId, id, hide);
+        if (r === "refused") { toast(t("materials.visFail"), 5000); return; }
+        await setMarks(id, hide);
+        toast(t(r === "already" ? (hide ? "materials.alreadyHidden" : "materials.alreadyShown") : hide ? "materials.hidden" : "materials.shown"));
+      } catch { toast(t("materials.visFail"), 5000); }
+    } } : {}),
+  };
+
   const overrides = useOverrides();
   // Staff can preview the course as a student sees it (this tab only).
   const [asStudent, setAsStudentState] = useState(() => !/[?&]tab=staff&tool=/.test(location.hash) && sessionStorage.getItem(`havruta.asStudent.${courseId}`) === "1");
@@ -118,6 +144,7 @@ export function CoursePage({ courseId }: { courseId: string }) {
   const newGrades = grades?.filter((g) => g.isNew && g.itemtype !== "course" && g.itemtype !== "category").length ?? 0;
   const staffName = isStaff ? account?.fullname : undefined;
   const aiFiles = courseFiles(sections ?? [], account);
+  const hiddenCmids = new Set((sections ?? []).flatMap((x) => x.modules.filter((m) => x.hidden || m.hidden).map((m) => m.id)));
   const studyFiles = courseFiles(sections ?? [], account, (n) => !!kindOf(n));
   const material = (sections ?? []).map((s) => `## ${s.name}\n${stripHtml(s.summary)}\n${s.modules.map((m) => `- ${m.name} (${m.modname})${m.description ? `: ${stripHtml(m.description)}` : ""}`).join("\n")}`).join("\n\n");
 
@@ -198,20 +225,13 @@ export function CoursePage({ courseId }: { courseId: string }) {
             <Recordings courseId={courseId} moodleId={course.moodleId} sections={sections} account={account} onOpenTab={() => setTab("recordings")} />
             <div className="flex justify-end"><ViewToggle view={matView} onChange={setMatView} /></div>
             <Materials courseId={courseId} view={matView} doneCmids={doneCmids}
-              sections={asStudent ? sections.map((x) => ({ ...x, modules: x.modules.filter((m) => !m.hidden) })) : sections}
-              onVisibility={isStaff && account ? async (id, hide) => {
-                try {
-                  if (!isDemo()) await (await clientFor(account)).editModule(hide ? "hide" : "show", id);
-                  await db.sections.where("courseId").equals(courseId).modify((x) => { for (const m of x.modules) if (m.id === id) { if (hide) m.hidden = true; else delete m.hidden; } });
-                  toast(t(hide ? "materials.hidden" : "materials.shown"));
-                } catch { toast(t("materials.visFail"), 5000); }
-              } : undefined} />
+              sections={asStudent ? forStudents(sections) : sections} eyes={isStaff && account ? eyes : undefined} />
           </div>
         )
       )}
       {tab === "assignments" && (
         !assignments?.length ? <EmptyState icon="party" text={t("course.noAssignments")} /> :
-          <div className="space-y-3">{!isStaff && <QuotaPills courseId={courseId} />}{assignments.map((a) => <AssignmentCard key={a.id} a={a} courseHash={course.courseHash} lang={i18n.language} isStaff={isStaff} courseName={courseName(course)} files={aiFiles} />)}</div>
+          <div className="space-y-3">{!isStaff && <QuotaPills courseId={courseId} />}{assignments.map((a) => <AssignmentCard key={a.id} a={a} courseHash={course.courseHash} lang={i18n.language} isStaff={isStaff} courseName={courseName(course)} files={aiFiles} hidden={isStaff && hiddenCmids.has(a.cmid)} />)}</div>
       )}
       {tab === "grades" && course.role !== "staff" && <CourseGrades courseId={courseId} />}
       {tab === "examhub" && <Suspense fallback={<MaterialsSkeleton />}><ExamHub courseId={courseId} onTab={(to, extra) => { history.replaceState(null, "", `#/course/${encodeURIComponent(courseId)}?tab=${to}${extra ? `&${extra}` : ""}`); setTab(to as Tab); }} /></Suspense>}
@@ -244,7 +264,7 @@ export function CoursePage({ courseId }: { courseId: string }) {
   );
 }
 
-function AssignmentCard({ a, courseHash, lang, isStaff, courseName, files }: { a: Assignment; courseHash: string; lang: string; isStaff: boolean; courseName: string; files: FileSource[] }) {
+function AssignmentCard({ a, courseHash, lang, isStaff, courseName, files, hidden }: { hidden: boolean; a: Assignment; courseHash: string; lang: string; isStaff: boolean; courseName: string; files: FileSource[] }) {
   const { t } = useTranslation();
   const [mode, setMode] = useState<"none" | "plan" | "submit" | "pair">(() => (new URLSearchParams(location.hash.split("?")[1]).get("partner") === String(a.assignId) ? "pair" : "none"));
   const ai = (
@@ -261,6 +281,7 @@ function AssignmentCard({ a, courseHash, lang, isStaff, courseName, files }: { a
           <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
             <DueChip due={a.duedate} lang={lang} submitted={isDone(a.submissionStatus)} />
             {a.submissionStatus && <StatusChip status={a.submissionStatus} />}
+            {hidden && <span className="rounded-full bg-amber-50 px-2 py-0.5 font-medium text-amber-900 ring-1 ring-amber-200"><AppIcon n="eyeOff" /> {t("materials.vis.hidden")}</span>}
           </div>
         </div>
         {isStaff ? (

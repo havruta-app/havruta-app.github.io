@@ -103,13 +103,13 @@ export class MoodleClient {
     return this.call<{ id: number; shortname: string; fullname: string; startdate?: number; category?: number }[]>("core_enrol_get_users_courses", { userid });
   }
 
-  /** Staff only: hide or show an activity for students (core_course_edit_module). */
-  editModule(action: "hide" | "show", id: number) {
-    return this.call<string>("core_course_edit_module", { action, id });
+  /** One activity as it is right now, with its visibility for students. */
+  moduleInfo(cmid: number) {
+    return this.call<{ cm: { id: number; visible?: number; visibleoncoursepage?: number } }>("core_course_get_course_module", { cmid });
   }
 
   contents(courseid: number) {
-    return this.call<{ id: number; name: string; summary: string; visible?: number; modules: { id: number; name: string; modname: string; url?: string; description?: string; visible?: number; availabilityinfo?: string; dates?: { label?: string; timestamp: number }[]; contents?: { filename: string; fileurl: string; mimetype?: string; filepath?: string }[] }[] }[]>("core_course_get_contents", { courseid });
+    return this.call<{ id: number; name: string; summary: string; visible?: number; modules: { id: number; name: string; modname: string; url?: string; description?: string; visible?: number; visibleoncoursepage?: number; availabilityinfo?: string; dates?: { label?: string; timestamp: number }[]; contents?: { filename: string; fileurl: string; mimetype?: string; filepath?: string }[] }[] }[]>("core_course_get_contents", { courseid });
   }
 
   /** Blocks on the course page, with their content (used to find the Panopto block). In the mobile service since Moodle 3.6. */

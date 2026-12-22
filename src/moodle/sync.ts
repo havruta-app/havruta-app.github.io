@@ -1,6 +1,7 @@
 import { pool, submissionState, toCheck } from "./submission";
 import { isDemo } from "../demo/mode";
 import { addTombstone, db, type Grade, type Account, type Deadline } from "../db/db";
+import { marksOf, off as isOff } from "./visibility";
 import { diffEvents, dropCourseChanges, gradeChange, recordChanges, trackAssignments, trackSections, type Change } from "./diffEngine";
 import { vault } from "../crypto/vault";
 import { canonicalCode, courseHash, courseKey, semesterFromStart } from "../crypto/hash";
@@ -281,6 +282,14 @@ export async function syncGrades(account: Account) {
   return announced.length;
 }
 
+const contentsAt = new Map<string, number>();
+/** For open staff pages: reads the course again if that wasn't done in the last minute. Quiet when it can't. */
+export async function freshenContents(courseId: string) {
+  if (isDemo() || !navigator.onLine || Date.now() - (contentsAt.get(courseId) ?? 0) < 60_000) return;
+  contentsAt.set(courseId, Date.now());
+  await syncCourseContents(courseId).catch(() => {});
+}
+
 export async function syncCourseContents(courseId: string) {
   if (isDemo()) return;
   const course = await db.courses.get(courseId);
@@ -297,13 +306,17 @@ export async function syncCourseContents(courseId: string) {
   // One transaction: open pages never see the course without materials (that emptied the list, made the
   // page jump and started another sync).
   const rows = sections.map((s) => ({
-    id: `${courseId}:${s.id}`, courseId, name: decodeEntities(s.name), summary: s.summary,
-    modules: s.modules.map((m) => ({ id: m.id, name: decodeEntities(m.name), modname: m.modname, url: m.url, description: m.description, ...(m.visible === 0 ? { hidden: true } : {}), ...(m.availabilityinfo ? { restriction: m.availabilityinfo } : {}), files: m.contents?.map((f) => ({ filename: f.filename, fileurl: f.fileurl, mimetype: f.mimetype, ...(m.modname === "folder" && f.filepath ? { filepath: f.filepath } : {}) })) })),
+    id: `${courseId}:${s.id}`, courseId, name: decodeEntities(s.name), summary: s.summary, ...(isOff(s.visible) ? { hidden: true } : {}),
+    modules: s.modules.map((m) => ({ id: m.id, name: decodeEntities(m.name), modname: m.modname, url: m.url, description: m.description, ...marksOf(m), ...(m.availabilityinfo ? { restriction: m.availabilityinfo } : {}), files: m.contents?.map((f) => ({ filename: f.filename, fileurl: f.fileurl, mimetype: f.mimetype, ...(m.modname === "folder" && f.filepath ? { filepath: f.filepath } : {}) })) })),
   }));
   await db.transaction("rw", db.sections, async () => {
+    // Nothing new: leave the rows alone, so an open page doesn't redraw.
+    const had = await db.sections.where("courseId").equals(courseId).toArray(), by = new Map(had.map((x) => [x.id, JSON.stringify(x)]));
+    if (had.length === rows.length && rows.every((x) => by.get(x.id) === JSON.stringify(x))) return;
     await db.sections.where("courseId").equals(courseId).delete();
     await db.sections.bulkPut(rows);
   });
+  contentsAt.set(courseId, Date.now());
   await trackSections(courseId, rows);
   // The Panopto block, if the course has one. Optional: older sites or a hidden block just give nothing.
   try {
