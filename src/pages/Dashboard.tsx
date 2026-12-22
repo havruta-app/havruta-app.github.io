@@ -78,7 +78,7 @@ export function Dashboard({ mode = "home", onSearch }: { mode?: "home" | "course
   // #/?sync=1 (the Ctrl+K "sync with Moodle" action): sync once, then drop the flag from the address.
   useEffect(() => {
     if (!accounts || !/[?&]sync=1/.test(location.hash)) return;
-    history.replaceState(null, "", "#/");
+    history.replaceState(history.state, "", "#/");
     if (accounts.length && !isDemo()) void syncAll();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [accounts]);

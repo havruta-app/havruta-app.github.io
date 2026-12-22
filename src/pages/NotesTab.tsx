@@ -33,12 +33,12 @@ export function NotesTab({ courseId, courseName, open: openId, compact }: { cour
   const [q, setQ] = useState("");
   const [sheet, setSheet] = useState(() => {
     if (!/[?&]sheet=1/.test(location.hash)) return false;
-    history.replaceState(null, "", location.hash.replace(/[?&]sheet=1/, "").replace(/^([^?]*)&/, "$1?"));
+    history.replaceState(history.state, "", location.hash.replace(/[?&]sheet=1/, "").replace(/^([^?]*)&/, "$1?"));
     return true;
   });
   // A cheat-sheet link while this tab is already open (Ctrl+K): open it in place.
   useEffect(() => {
-    const h = () => { if (/[?&]sheet=1/.test(location.hash)) { history.replaceState(null, "", location.hash.replace(/[?&]sheet=1/, "").replace(/^([^?]*)&/, "$1?")); setSheet(true); } };
+    const h = () => { if (/[?&]sheet=1/.test(location.hash)) { history.replaceState(history.state, "", location.hash.replace(/[?&]sheet=1/, "").replace(/^([^?]*)&/, "$1?")); setSheet(true); } };
     addEventListener("hashchange", h);
     return () => removeEventListener("hashchange", h);
   }, []);
@@ -204,9 +204,9 @@ function Editor({ note, all, onOpen, compact }: { note: Note; all: Note[]; onOpe
     requestAnimationFrame(() => { ta.current?.focus(); ta.current?.setSelectionRange(at, at); setCursor(at); });
   }
   async function remove() {
-    if (!confirm(t("notes.confirmDelete", { title }))) return;
+    if (unsaved.current) await store();
     await patch({ deleted: true });
-    toast(t("notes.deleted"));
+    toast(t("notes.deleted"), 8000, { label: t("dnd.undo"), run: () => void db.notes.update(note.id, { deleted: false, updatedAt: Date.now() }) });
   }
 
   return (

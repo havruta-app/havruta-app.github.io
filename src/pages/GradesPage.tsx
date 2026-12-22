@@ -1,4 +1,5 @@
 import { courseName } from "../courses/prefs";
+import { useSticky } from "../components/hooks";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -35,7 +36,7 @@ export function GradesPage() {
   const rules = useAllQuotaRules();
   const manual = useLiveQuery(() => getKV<ManualCourse[]>("grades.manual", []), []) ?? [];
   const hidden = useLiveQuery(() => getKV<boolean>("grades.hidden", false), []) ?? false;
-  const [picked, setSem] = useState("all");
+  const [picked, setSem] = useSticky("grades.sem", "all");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const blur = hidden ? "blur-sm select-none" : "";

@@ -65,7 +65,7 @@ export function CourseNameDialog({ course, onClose }: { course: Course; onClose:
           <Button type="button" variant="subtle" className="w-full" onClick={() => setScan(true)}><AppIcon n="file" /> {t("scan.open")}</Button>
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
             <button type="button" className="rounded-lg px-2 py-1.5 text-sm text-slate-600 hover:bg-slate-100"
-              onClick={async () => { await setHidden(course.id, !hidden); toast(hidden ? t("cprefs.unhidden") : t("cprefs.hiddenToast")); onClose(); }}>
+              onClick={async () => { await setHidden(course.id, !hidden); toast(hidden ? t("cprefs.unhidden") : t("cprefs.hiddenToast"), 6000, { label: t("dnd.undo"), run: () => void setHidden(course.id, !!hidden) }); onClose(); }}>
               {hidden ? <><AppIcon n="eye" /> {t("cprefs.unhide")}</> : <><AppIcon n="eyeOff" /> {t("cprefs.hide")}</>}
             </button>
             {!isLocalCourse(course) && <button type="button" className="rounded-lg px-2 py-1.5 text-sm text-red-600 hover:bg-red-50"

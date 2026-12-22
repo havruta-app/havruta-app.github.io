@@ -29,7 +29,7 @@ export function Syllabus({ courseId }: { courseId: string }) {
   const [title, setTitle] = useState("");
   // "?scan=1" opens the scanner once; removed from the address after mounting, so a reload doesn't reopen it.
   const [scan, setScan] = useState(() => /[?&]scan=1/.test(location.hash));
-  useEffect(() => { if (/&scan=1/.test(location.hash)) history.replaceState(null, "", location.hash.replace("&scan=1", "")); }, []);
+  useEffect(() => { if (/&scan=1/.test(location.hash)) history.replaceState(history.state, "", location.hash.replace("&scan=1", "")); }, []);
   const topics = topicsFrom(sections, s);
   const r = readiness(topics, s, { examOnly });
 

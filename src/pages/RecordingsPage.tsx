@@ -3,6 +3,7 @@
  * grouped by course, searchable, with a quick button to the university's video portal.
  * Links open in the browser, which signs in through the university (Moodle gives its token to its own app only).
  */
+import { useSticky } from "../components/hooks";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -29,8 +30,8 @@ export function RecordingsPage() {
   const { t } = useTranslation();
   const prefs = useCoursePrefs();
   const [q, setQ] = useState("");
-  const [only, setOnly] = useState("");
-  const [sem, setSem] = useState("");
+  const [only, setOnly] = useSticky("rec.course", "");
+  const [sem, setSem] = useSticky("rec.sem", "");
   const lens = useLens(), { sees } = lens;
   const data = useLiveQuery(async () => {
     const [courses, accounts, sections] = await Promise.all([db.courses.toArray(), db.accounts.toArray(), db.sections.toArray()]);

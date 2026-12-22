@@ -2437,7 +2437,6 @@
     "history_two": "2 גרסאות קודמות",
     "history_many": "{{count}} גרסאות קודמות",
     "delete": "מחיקה",
-    "confirmDelete": "למחוק את \"{{title}}\"?",
     "deleted": "הפתק נמחק",
     "backlinks": "מקושר מ-",
     "noBacklinks": "אף פתק עוד לא מקשר לכאן. כתבו [[{{title}}]] בפתק אחר.",
@@ -3195,7 +3194,8 @@
     "handedIn_many": "הוגשו {{done}} מתוך {{count}} מטלות",
     "handedIn_other": "הוגשו {{done}} מתוך {{count}} מטלות",
     "week": "שבוע {{n}}",
-    "search": "חיפוש קורסים, הגשות..."
+    "search": "חיפוש קורסים, הגשות...",
+    "taskDone": "סומן כבוצע"
   },
   "side": {
     "grades": "ציוני הקורס",

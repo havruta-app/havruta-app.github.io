@@ -8,7 +8,7 @@ import { isDemo } from "../demo/mode";
 
 export function JoinGroup({ group, onDone }: { group: Group; onDone: () => void }) {
   const { t } = useTranslation();
-  const clear = () => history.replaceState(null, "", location.pathname + location.search);
+  const clear = () => history.replaceState(history.state, "", location.pathname + location.search);
   return (
     <Card className="mx-auto max-w-md space-y-4 text-center">
       <h1 className="text-xl font-bold">{t(group.pair ? "partner.joinTitle" : "groups.joinTitle")}</h1>

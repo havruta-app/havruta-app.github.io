@@ -77,7 +77,7 @@ function CourseSettings() {
 export function SettingsPage() {
   const modsOff = useModulesOff();
   const { t, i18n } = useTranslation();
-  const [openIds, setOpenIds] = useState<GroupId[]>(() => { try { return JSON.parse(localStorage.getItem(OPEN_KEY) ?? "[]"); } catch { return []; } });
+  const [openIds, setOpenIds] = useState<GroupId[]>(() => { try { const v: unknown = JSON.parse(localStorage.getItem(OPEN_KEY) ?? "[]"); return Array.isArray(v) ? v as GroupId[] : []; } catch { return []; } });
   const store = (ids: GroupId[]) => { setOpenIds(ids); localStorage.setItem(OPEN_KEY, JSON.stringify(ids)); };
   const isOpen = (id: GroupId) => openIds.includes(id);
   const toggle = (id: GroupId) => store(isOpen(id) ? openIds.filter((x) => x !== id) : [...openIds, id]);

@@ -52,7 +52,7 @@ export function CalendarPage() {
     const v = new URLSearchParams(location.hash.split("?")[1]).get("view") as View;
     return VIEWS.includes(v) ? v : "week";
   });
-  const setView = (v: View) => { setViewState(v); history.replaceState(null, "", `#/calendar${v === "week" ? "" : `?view=${v}`}`); };
+  const setView = (v: View) => { setViewState(v); history.replaceState(history.state, "", `#/calendar${v === "week" ? "" : `?view=${v}`}`); };
   // A link to #/calendar?view=… (help articles, the dashboard) while the calendar is already open.
   useEffect(() => {
     const on = () => { if (!location.hash.startsWith("#/calendar")) return; const v = new URLSearchParams(location.hash.split("?")[1]).get("view") as View; setViewState(VIEWS.includes(v) ? v : "week"); };
@@ -82,7 +82,7 @@ export function CalendarPage() {
       const id = new URLSearchParams(location.hash.split("?")[1]).get("item");
       if (id) void db.plannerItems.get(id).then((p) => { if (p && !p.deleted) keep(draftFromItem(p)); });
       // #/calendar?quickAdd=1 (home-screen shortcut): open a new item right away.
-      if (/[?&]quickAdd=1/.test(location.hash)) { keep(newPersonal(new Date())); history.replaceState(null, "", "#/calendar"); }
+      if (/[?&]quickAdd=1/.test(location.hash)) { keep(newPersonal(new Date())); history.replaceState(history.state, "", "#/calendar"); }
     };
     open();
     addEventListener("hashchange", open);
@@ -370,7 +370,7 @@ export function CalendarPage() {
       </>}
 
       {draft && <ClassDialog draft={draft} onClose={() => setDraft(null)} />}
-      {pdraft && <Suspense fallback={null}><PersonalItemDialog draft={pdraft} onClose={() => { setPdraft(null); if (location.hash.includes("item=")) history.replaceState(null, "", "#/calendar"); }}
+      {pdraft && <Suspense fallback={null}><PersonalItemDialog draft={pdraft} onClose={() => { setPdraft(null); if (location.hash.includes("item=")) history.replaceState(history.state, "", "#/calendar"); }}
         onWeeklyClass={() => { const d = new Date(pdraft.date); setPdraft(null); setDraft(newDraft(d.getDay(), pdraft.allDay ? undefined : pdraft.start)); }} /></Suspense>}
       <Suspense fallback={null}><FinishedNote sees={sees} /></Suspense>
       {phone && <Suspense fallback={null}><PhoneCalendarDialog onClose={() => setPhone(false)} /></Suspense>}

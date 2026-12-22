@@ -33,7 +33,7 @@ import { Recordings, useRecordingCount } from "../components/Recordings";
 import { QuotaPills } from "../components/Quota";
 import { CourseGroups } from "../components/CourseGroups";
 import { isLocalCourse } from "../courses/local";
-import { go } from "../components/hooks";
+import { go, useSticky } from "../components/hooks";
 import { AppIcon, IconBadge } from "../components/ui/AppIcons";
 const NotesTab = lazy(() => import("./NotesTab").then((m) => ({ default: m.NotesTab })));
 const StaffTools = lazy(() => import("../components/StaffTools").then((m) => ({ default: m.StaffTools })));
@@ -54,7 +54,9 @@ export function CoursePage({ courseId }: { courseId: string }) {
   const [pack, setPack] = useState(() => /[?&]pack=1/.test(location.hash));
   const [openMsg, setOpenMsg] = useState<string | null>(null);
   const initialTab = (params.get("tab") as Tab) || (courseId.startsWith("local:") ? "notes" : "materials");
-  const [picked, setTab] = useState<Tab>(initialTab);
+  const [kept, keepTab] = useSticky(`tab.${courseId}`, "");
+  const [picked, setPicked] = useState<Tab>(params.get("tab") ? initialTab : (kept as Tab) || initialTab);
+  const setTab = (x: Tab) => { setPicked(x); keepTab(x); };
   // A link to another tab of the same course (help assistant, tour, dashboard) switches tabs in place.
   useEffect(() => {
     const h = () => {
@@ -179,7 +181,7 @@ export function CoursePage({ courseId }: { courseId: string }) {
             </div>
         </div>
       </header>
-      {pack && <Suspense fallback={null}><StarterDialog course={course} onClose={() => { setPack(false); if (/[?&]pack=1/.test(location.hash)) history.replaceState(null, "", location.hash.replace(/([?&])pack=1&?/, "$1").replace(/[?&]$/, "")); }} /></Suspense>}
+      {pack && <Suspense fallback={null}><StarterDialog course={course} onClose={() => { setPack(false); if (/[?&]pack=1/.test(location.hash)) history.replaceState(history.state, "", location.hash.replace(/([?&])pack=1&?/, "$1").replace(/[?&]$/, "")); }} /></Suspense>}
       {err && <Alert tone="error">{err}</Alert>}
       <div data-course-grid className={local ? "" : "grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_17rem] xl:grid-cols-[minmax(0,1fr)_19rem]"}>
       <div className="min-w-0 space-y-4">
@@ -234,7 +236,7 @@ export function CoursePage({ courseId }: { courseId: string }) {
           <div className="space-y-3">{!isStaff && <QuotaPills courseId={courseId} />}{assignments.map((a) => <AssignmentCard key={a.id} a={a} courseHash={course.courseHash} lang={i18n.language} isStaff={isStaff} courseName={courseName(course)} files={aiFiles} hidden={isStaff && hiddenCmids.has(a.cmid)} />)}</div>
       )}
       {tab === "grades" && course.role !== "staff" && <CourseGrades courseId={courseId} />}
-      {tab === "examhub" && <Suspense fallback={<MaterialsSkeleton />}><ExamHub courseId={courseId} onTab={(to, extra) => { history.replaceState(null, "", `#/course/${encodeURIComponent(courseId)}?tab=${to}${extra ? `&${extra}` : ""}`); setTab(to as Tab); }} /></Suspense>}
+      {tab === "examhub" && <Suspense fallback={<MaterialsSkeleton />}><ExamHub courseId={courseId} onTab={(to, extra) => { history.replaceState(history.state, "", `#/course/${encodeURIComponent(courseId)}?tab=${to}${extra ? `&${extra}` : ""}`); setTab(to as Tab); }} /></Suspense>}
       {tab === "feed" && <CourseGroups course={course} />}
       {tab === "feed" && isStaff && account && <StaffKeyCard courseId={course.id} courseHash={course.courseHash} moodleUserId={account.userId} siteUrl={account.siteUrl} />}
       {tab === "feed" && <Feed courseHash={course.courseHash} courseKey={course.courseKey} context={`${course.fullname} ${course.shortname}`} staffName={staffName} />}

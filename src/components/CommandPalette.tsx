@@ -85,7 +85,7 @@ export default function CommandPalette({ onClose }: { onClose: () => void }) {
         ...[...deckCount].map(([cid, n]) => ({ id: `k:${cid}`, icon: "layers", kind: t("palette.kind.cards", { count: n }), group: "study" as const, title: `${t("palette.cards")} · ${cname.get(cid) ?? ""}`, run: course(cid, "study") })),
         ...(["", "calendar", "grades", "groups", "settings"] as const).map((p) => ({
           id: `p:${p}`, icon: { "": "sun", calendar: "calendar", grades: "chart", groups: "users", settings: "sliders" }[p], kind: t("palette.kind.page"), group: "pages" as const,
-          title: t(`nav.${p || "dashboard"}`), run: () => go(p),
+          title: t(`nav.${p || "dashboard"}`), extra: { "": "home today dashboard my day בית היום שלי לוח בקרה", calendar: "calendar events יומן לוח שנה", grades: "grades average gpa ציונים ממוצע", groups: "groups friends room קבוצות חברים חדר לימוד", settings: "settings preferences הגדרות" }[p], run: () => go(p),
         })),
         ...(["profile", "reminders", "cloud", "ai", "checks", "advanced", "data"] as const).map((s) => ({
           id: `s:${s}`, icon: "sliders", kind: t("palette.kind.setting"), group: "pages" as const, title: `${t("nav.settings")} · ${t(`settings.sections.${s}`)}`, run: () => toSetting(s),
@@ -115,6 +115,8 @@ export default function CommandPalette({ onClose }: { onClose: () => void }) {
       const act = (id: string, icon: string, title: string, extra: string, hash: string): Item => ({ id: `x:${id}`, icon, kind: t("palette.kind.action"), group: "actions", title, extra, run: () => openHash(hash) });
       const at = (id: string) => `#/course/${encodeURIComponent(id)}`;
       items.push(
+        act("timetable", "grid", t("nav.schedule"), "timetable weekly schedule מערכת שעות", "#/schedule"),
+        act("mail", "mail", t("nav.mail"), "mail inbox outlook email דואר מייל תיבת דואר", "#/mail"),
         act("generator", "puzzle", t("palette.act.generator"), "schedule generator timetable builder מערכת שעות בניית מערכת יוצר מערכות", "#/schedule"),
         act("tree", "nodes", t("palette.act.tree"), "degree tree prerequisites עץ תואר קדמים קדם מפת קורסים", "#/schedule?tree=1"),
         act("free", "clock", t("free.title"), "free windows time together חלונות חופשיים זמן פנוי משותף", "#/free"),

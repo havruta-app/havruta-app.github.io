@@ -2,6 +2,7 @@
  * Flashcards and notebooks across all courses, arranged by semester, institution or degree: what is due today and where
  * each course's material lives. The work itself happens inside the course (its Study and Notes tabs); this page is the way in.
  */
+import { useSticky } from "../components/hooks";
 import { useTranslation } from "react-i18next";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, getKV, setKV } from "../db/db";
@@ -30,7 +31,7 @@ export function StudyToolsPage({ kind }: { kind: "cards" | "notes" }) {
   const lens = useLens();
   const [q, setQ] = useState("");
   const [place, setPlace] = useState("");
-  const [sem, setSem] = useState("");
+  const [sem, setSem] = useSticky("tools.sem", "");
   const saved = useLiveQuery(() => getKV<ToolsGroup>("tools.group", "semester"), []) ?? "semester";
   const data = useLiveQuery(async () => {
     const [courses, cards, notes, accounts] = await Promise.all([db.courses.toArray(), db.flashcards.toArray(), db.notes.toArray(), db.accounts.toArray()]);

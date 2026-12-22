@@ -239,7 +239,7 @@ export function SchedulePage() {
       if (st) update({ source: st.src, sem: st.sem, codes: Object.keys(shared.picks), locked: shared.picks });
       else update({ source: isTauSem(shared.sem) ? "tau" : "technion", sem: shared.sem, codes: Object.keys(shared.picks), locked: shared.picks });
     }
-    setSharedOpen(false); history.replaceState(null, "", "#/schedule");
+    setSharedOpen(false); history.replaceState(history.state, "", "#/schedule");
   };
   /** Ben-Gurion: fetch the course's groups, then keep it with the plan (works offline afterwards). */
   const addBgu = async (c: PlanCourse) => {
@@ -351,7 +351,7 @@ export function SchedulePage() {
         <Alert tone="info">
           <span className="flex flex-wrap items-center gap-2"><AppIcon n="link" /> {t("schedule.sharedIntro", { n: Object.keys(shared.picks).length })}
             <Button onClick={() => void loadShared()}>{t("schedule.sharedLoad")}</Button>
-            <Button variant="subtle" onClick={() => { setSharedOpen(false); history.replaceState(null, "", "#/schedule"); }}>{t("common.cancel")}</Button>
+            <Button variant="subtle" onClick={() => { setSharedOpen(false); history.replaceState(history.state, "", "#/schedule"); }}>{t("common.cancel")}</Button>
           </span>
         </Alert>
       )}

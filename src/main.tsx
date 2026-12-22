@@ -6,12 +6,14 @@ import { i18nCore, i18nReady, retryingTexts, setLanguage } from "./i18n";
 import { vault } from "./crypto/vault";
 import { linkTabs } from "./sync/tabs";
 import App from "./App";
+import { ErrorBoundary } from "./components/ErrorBoundary";
 import { startServiceWorker } from "./pwa/update";
 import { startOutbox } from "./sync/outbox";
 import { handleOAuthReturn } from "./cloud/pkce";
 import { isMsalReturn } from "./cloud/msalReturn";
 import { captureConsole } from "./diag/debugLog";
 import { watchLook } from "./theme";
+import { rememberScroll } from "./scroll";
 import { applyDemoParam, isDemo } from "./demo/mode";
 
 // After an update, a tab opened earlier may ask for a file the new version no longer has.
@@ -36,6 +38,7 @@ watchLook();
 if (isMsalReturn()) {
   import("@azure/msal-browser/redirect-bridge").then((m) => m.broadcastResponseToMainFrame()).catch((e) => console.error(e));
 } else if (!applyDemoParam() && !handleOAuthReturn()) {
+  rememberScroll();
   // Mobile debug console, only when the link asks for it (?debug=1): a separate file, never loaded otherwise.
   if (/[?&]debug=1\b/.test(location.search + location.hash)) void import("eruda").then((m) => m.default.init()).catch(() => {});
   startServiceWorker();
@@ -52,7 +55,7 @@ if (isMsalReturn()) {
   const demoReady = isDemo() ? i18nReady.then(() => import("./demo/seed")).then((m) => m.startDemo(localStorage.getItem("havruta.lang") ?? "he")).catch((e) => console.error("demo", e)) : Promise.resolve();
   void Promise.all([i18nCore, demoReady]).then(() => createRoot(document.getElementById("root")!).render(
     <StrictMode>
-      <App />
+      <ErrorBoundary><App /></ErrorBoundary>
     </StrictMode>,
   ));
 }

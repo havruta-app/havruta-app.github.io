@@ -39,3 +39,13 @@ export function useRoute(animate = false): string[] {
 }
 
 export const go = (path: string) => { location.hash = `#/${path}`; };
+
+/** Part of an address back to text. A broken link ("%zz") gives the text as it is instead of a crash. */
+export const fromUrl = (s: string) => { try { return decodeURIComponent(s); } catch { return s; } };
+
+/** State that survives leaving the page and coming back, until the tab is closed (filters, open tabs). */
+export function useSticky(key: string, init: string): [string, (v: string) => void] {
+  const k = `havruta.keep.${key}`;
+  const [v, set] = useState(() => { try { return sessionStorage.getItem(k) ?? init; } catch { return init; } });
+  return [v, (x) => { set(x); try { sessionStorage.setItem(k, x); } catch { /* only for now */ } }];
+}

@@ -157,7 +157,7 @@ function DeadlinesWidget({ lens }: { lens: Lens }) {
               <li key={i.id} style={varsOf(c)} className={`${ROW} group/due flex flex-wrap items-center gap-2.5 px-3 py-2`}>
                 <Stripe />
                 {i.personal ? (
-                  <input type="checkbox" checked={i.personal.done} onChange={(e) => { if (e.target.checked) celebrateAt(e.target); void setDone(i.personal!.id, e.target.checked); }}
+                  <input type="checkbox" checked={i.personal.done} onChange={(e) => { const on = e.target.checked; if (on) celebrateAt(e.target); void setDone(i.personal!.id, on); if (on) toast(t("brief.taskDone"), 5000, { label: t("dnd.undo"), run: () => void setDone(i.personal!.id, false) }); }}
                     aria-label={`${t("pitem.done")}: ${i.name}`} className="tick" />
                 ) : <span aria-hidden className="tick" />}
                 <a href={i.url} className="min-w-0 flex-1">
@@ -302,7 +302,7 @@ function AgendaWidget({ onAdd, sees }: { sees: Lens["sees"]; onAdd: (d: Personal
         <span className="w-11 shrink-0 text-xs tabular-nums text-slate-500"><bdi>{r.start != null ? clock(r.start) : r.time}</bdi></span>
         <div data-live={live || undefined} className={`flex min-w-0 flex-1 items-center gap-2.5 rounded-xl border px-3 py-2 ${live ? "ring-2 ring-[var(--course-accent)]" : ""}`} style={{ borderColor: "var(--course-border)", background: open || r.personal ? "var(--course-bg)" : undefined }}>
           <Stripe dim={past} />
-          {r.personal && <input type="checkbox" checked={r.personal.done} onChange={(e) => { if (e.target.checked) celebrateAt(e.target); void setDone(r.personal!.id, e.target.checked); }}
+          {r.personal && <input type="checkbox" checked={r.personal.done} onChange={(e) => { const on = e.target.checked; if (on) celebrateAt(e.target); void setDone(r.personal!.id, on); if (on) toast(t("brief.taskDone"), 5000, { label: t("dnd.undo"), run: () => void setDone(r.personal!.id, false) }); }}
             aria-label={`${t("pitem.done")}: ${r.title}`} className="tick" />}
           <a href={r.href} className="min-w-0 flex-1">
             <span className={`block truncate text-sm font-semibold ${past || r.personal?.done ? "text-slate-600" : "text-slate-900"} ${r.personal?.done ? "line-through" : ""}`} title={r.title}>{r.title}</span>

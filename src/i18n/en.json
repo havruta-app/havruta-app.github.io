@@ -2381,7 +2381,6 @@
     "history_one": "1 earlier version",
     "history_other": "{{count}} earlier versions",
     "delete": "Delete",
-    "confirmDelete": "Delete \"{{title}}\"?",
     "deleted": "Note deleted",
     "backlinks": "Linked from",
     "noBacklinks": "No note links here yet. Write [[{{title}}]] in another note.",
@@ -3109,7 +3108,8 @@
     "handedIn_one": "{{done}} of {{count}} assignment submitted",
     "handedIn_other": "{{done}} of {{count}} assignments submitted",
     "week": "Week {{n}}",
-    "search": "Search courses, deadlines..."
+    "search": "Search courses, deadlines...",
+    "taskDone": "Marked as done"
   },
   "side": {
     "grades": "Course grades",

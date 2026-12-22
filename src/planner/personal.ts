@@ -83,6 +83,7 @@ export async function saveDraft(d: PersonalDraft) {
 }
 export const setDone = (id: string, done: boolean) => db.plannerItems.update(id, { status: done ? "done" : "todo", updatedAt: Date.now() });
 export const removeItem = (id: string) => db.plannerItems.update(id, { deleted: true, updatedAt: Date.now() });
+export const restoreItem = (id: string) => db.plannerItems.update(id, { deleted: false, updatedAt: Date.now() });
 
 /** Moves an item and returns a function that puts it back (for the "Undo" in the toast). */
 export async function moveItem(id: string, day: Date, time?: string): Promise<(() => Promise<void>) | null> {
