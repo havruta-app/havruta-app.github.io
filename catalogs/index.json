@@ -1,0 +1,145 @@
+{
+ "v": 1,
+ "institutions": [
+  {
+   "id": "technion",
+   "status": "community",
+   "semesters": [
+    {
+     "id": "2026_200",
+     "courseCount": 1279
+    },
+    {
+     "id": "2025_202",
+     "courseCount": 184
+    },
+    {
+     "id": "2025_201",
+     "courseCount": 1355
+    }
+   ],
+   "lastUpdated": "2026-12-20"
+  },
+  {
+   "id": "tau",
+   "status": "community",
+   "semesters": [
+    {
+     "id": "2026a",
+     "courseCount": 3533
+    },
+    {
+     "id": "2026b",
+     "courseCount": 3510
+    },
+    {
+     "id": "2027a",
+     "courseCount": 3316
+    },
+    {
+     "id": "2027b",
+     "courseCount": 3355
+    }
+   ],
+   "lastUpdated": "2026-12-21"
+  },
+  {
+   "id": "bgu",
+   "status": "live",
+   "semesters": [
+    {
+     "id": "2027-2",
+     "courseCount": 2103
+    },
+    {
+     "id": "2027-1",
+     "courseCount": 2515
+    }
+   ],
+   "lastUpdated": "2026-12-21"
+  },
+  {
+   "id": "haifa",
+   "status": "live",
+   "lastUpdated": "2026-12-21",
+   "semesters": [
+    {
+     "id": "2026.1",
+     "courseCount": 2397
+    },
+    {
+     "id": "2026.2",
+     "courseCount": 2188
+    },
+    {
+     "id": "2026.3",
+     "courseCount": 209
+    }
+   ]
+  },
+  {
+   "id": "huji",
+   "status": "live",
+   "lastUpdated": "2026-12-21",
+   "semesters": [
+    {
+     "id": "2027.1",
+     "courseCount": 3751
+    },
+    {
+     "id": "2027.2",
+     "courseCount": 3861
+    },
+    {
+     "id": "2027.3",
+     "courseCount": 134
+    }
+   ]
+  },
+  {
+   "id": "mta",
+   "status": "live",
+   "lastUpdated": "2026-12-21",
+   "semesters": [
+    {
+     "id": "2027.1",
+     "courseCount": 683
+    },
+    {
+     "id": "2027.2",
+     "courseCount": 624
+    }
+   ]
+  },
+  {
+   "id": "braude",
+   "status": "live",
+   "lastUpdated": "2026-12-21",
+   "semesters": [
+    {
+     "id": "2027.1",
+     "courseCount": 402
+    }
+   ]
+  },
+  {
+   "id": "yvc",
+   "status": "live",
+   "lastUpdated": "2026-12-21",
+   "semesters": [
+    {
+     "id": "2027.1",
+     "courseCount": 535
+    },
+    {
+     "id": "2027.2",
+     "courseCount": 450
+    },
+    {
+     "id": "2027.3",
+     "courseCount": 96
+    }
+   ]
+  }
+ ]
+}
