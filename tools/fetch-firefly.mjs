@@ -1,6 +1,6 @@
 /**
  * Havruta's collector for colleges whose public "ידיעון" runs on the Firefly engine (yedion/fireflyweb.aspx):
- * Tel Aviv-Yafo Academic College, Braude, Emek Yezreel… One collector for all: the course list by first
+ * Tel Aviv-Yafo Academic College, Braude, Emek Yezreel, Afeka, Colman… One collector for all: the course list by first
  * letter (S_LOOK_FOR_NOSE_AB), then each course's timetable page (S_LOOK_FOR_NOSE). No login.
  *
  * Usage: node tools/fetch-firefly.mjs <out-dir> <site e.g. https://mtamn.mta.ac.il> [appname]
@@ -36,8 +36,10 @@ export function parseCourse(html) {
   const seen = new Map(); // some colleges repeat one group number for a lecture and its tutorials
   const blocks = html.split(/קורס מסוג/).slice(1);
   for (const b of blocks) {
-    const type = clean(text(b.slice(0, 200)).split(/[/\n]|קבוצה/)[0]) || "שיעור";
-    const num = /קבוצה\s*:\s*(\d+)/.exec(text(b.slice(0, 600)))?.[1];
+    const type = clean(text(b.slice(0, 200)).split(/[/\n]|קבוצה|מרצה הקורס/)[0]).replace(/^סופי\s*-\s*/, "").replace("תירגול", "תרגול").replace("שעור", "שיעור") || "שיעור";
+    // The group number is written out, or (Colman) only inside the "more details" button: -N<course>,-N1,-N1,-N<group>,-N<sub-group>
+    const hidden = /S_CourseDetails"\s+data-arguments="-N\d+,-N\d*,-N\d*,-N(\d+),-N(\d*)/.exec(b);
+    const num = /קבוצה\s*:\s*(\d+)/.exec(text(b.slice(0, 600)))?.[1] ?? (hidden ? hidden[1] + (Number(hidden[2]) ? `.${hidden[2]}` : "") : undefined);
     if (!num) continue;
     const n = (seen.get(num) ?? 0) + 1; seen.set(num, n);
     const id = n === 1 ? num : `${num}-${n}`;

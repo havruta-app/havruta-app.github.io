@@ -12,7 +12,7 @@ import {
   type Lesson, type Option, type PlanCourse, type Prefs,
 } from "../schedule/model";
 import { coursesOf, semesterKey, semesters, SOURCE_URL, type Semester } from "../schedule/technion";
-import { isStaticSem, isStaticSource, parseShareSem, shareSem, STATIC_SOURCES, staticCourses, staticSemesters, type StaticSemester, type StaticSource } from "../schedule/static";
+import { isStaticSem, isStaticSource, parseShareSem, shareSem, STATIC_SOURCES, staticCourses, staticSemesters, staticSourceOfSite, type StaticSemester, type StaticSource } from "../schedule/static";
 import { isTauSem, tauCourses, tauSemesters, TAU_SOURCE_URL, type TauSemester } from "../schedule/tau";
 import { bguCourse, bguIndex, bguSemesters, BGU_SOURCE_URL, type BguSemester } from "../schedule/bgu";
 import { track } from "../usageLazy";
@@ -70,8 +70,8 @@ export function SchedulePage() {
   }, []);
   /** The universities this student is connected to, among those with automatic data (none: show them all). */
   const mine = useLiveQuery(async () => {
-    const ids = new Set((await db.accounts.toArray()).map((a) => a.institutionId));
-    return (Object.entries(INSTITUTION_SOURCE) as [string, Source][]).filter(([inst]) => ids.has(inst)).map(([, src]) => src);
+    const accounts = await db.accounts.toArray(), ids = new Set(accounts.map((a) => a.institutionId)), bySite = new Set<Source | null>(accounts.map((a) => staticSourceOfSite(a.siteUrl)));
+    return (Object.entries(INSTITUTION_SOURCE) as [string, Source][]).filter(([inst, src]) => ids.has(inst) || bySite.has(src)).map(([, src]) => src);
   }, []);
   const home = mine === undefined ? undefined : (mine[0] ?? "manual");
 

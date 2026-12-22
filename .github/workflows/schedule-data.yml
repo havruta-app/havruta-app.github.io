@@ -1,6 +1,6 @@
 # Weekly: Havruta's own copy of the timetable data, on the "data" branch (read from raw.githubusercontent.com).
 # One job per source, in parallel; each publishes its own folder as soon as it is done (tools/publish-data.sh).
-#  - Haifa, Hebrew University, Open University, Ben-Gurion and the Firefly colleges (Tel Aviv-Yafo, Braude, Emek Yezreel): our collectors.
+#  - Haifa, Hebrew University, Open University, Ben-Gurion and the Firefly colleges (Tel Aviv-Yafo, Braude, Emek Yezreel, Afeka, Colman): our collectors.
 #  - Technion: tools/technion (GPL-3.0 copy of technion-sap-info-fetcher), run here.
 #  - Tel Aviv: tools/tau (MIT copy of tau-tools), run here.
 # If our own run of a source fails, the copy from the open project is used where there is one;
@@ -11,7 +11,7 @@ on:
     - cron: "17 2 * * 0" # Sundays 02:17 UTC
   workflow_dispatch:
     inputs:
-      only: { description: "One source only (e.g. openu); empty = all", required: false, default: "" }
+      only: { description: "Only these sources, with commas (e.g. openu,afeka); empty = all", required: false, default: "" }
 permissions:
   contents: write
 concurrency: { group: schedule-data, cancel-in-progress: false }
@@ -29,25 +29,27 @@ jobs:
           - { name: mta, run: "node tools/fetch-firefly.mjs $OUT https://mtamn.mta.ac.il" }
           - { name: braude, run: "node tools/fetch-firefly.mjs $OUT https://info.braude.ac.il" }
           - { name: yvc, run: "node tools/fetch-firefly.mjs $OUT https://yedion.yvc.ac.il BSHITA" }
+          - { name: afeka, run: "node tools/fetch-firefly.mjs $OUT https://yedionpub.afeka.ac.il" }
+          - { name: colman, run: "node tools/fetch-firefly.mjs $OUT https://wwwi.colman.ac.il" }
           - { name: openu, run: "node tools/fetch-openu.mjs $OUT" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - name: Collect
-        if: ${{ !inputs.only || inputs.only == matrix.name }}
+        if: ${{ !inputs.only || contains(format(',{0},', inputs.only), format(',{0},', matrix.name)) }}
         run: |
           OUT="$RUNNER_TEMP/out"; mkdir -p "$OUT"
           ${{ matrix.run }}
           ls "$OUT"/*.json >/dev/null
         env: { OUT: "${{ runner.temp }}/out" }
       - name: Publish
-        if: ${{ !inputs.only || inputs.only == matrix.name }}
+        if: ${{ !inputs.only || contains(format(',{0},', inputs.only), format(',{0},', matrix.name)) }}
         env: { GH_TOKEN: "${{ github.token }}" }
         run: tools/publish-data.sh ${{ matrix.name }} "$RUNNER_TEMP/out"
 
   technion:
-    if: ${{ !inputs.only || inputs.only == 'technion' }}
+    if: ${{ !inputs.only || contains(format(',{0},', inputs.only), ',technion,') }}
     runs-on: ubuntu-latest
     timeout-minutes: 240
     steps:
@@ -79,7 +81,7 @@ jobs:
         run: tools/publish-data.sh technion "$RUNNER_TEMP/out"
 
   tau:
-    if: ${{ !inputs.only || inputs.only == 'tau' }}
+    if: ${{ !inputs.only || contains(format(',{0},', inputs.only), ',tau,') }}
     runs-on: ubuntu-latest
     timeout-minutes: 300
     steps:
@@ -110,7 +112,7 @@ jobs:
         run: tools/publish-data.sh tau "$RUNNER_TEMP/out"
 
   bgu:
-    if: ${{ !inputs.only || inputs.only == 'bgu' }}
+    if: ${{ !inputs.only || contains(format(',{0},', inputs.only), ',bgu,') }}
     runs-on: ubuntu-latest
     timeout-minutes: 240
     steps:

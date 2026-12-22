@@ -5,7 +5,7 @@ import { combine } from "../tools/lib/timetable.mjs";
 import { parseResults, parseSemesters, scrub, toCourses } from "../tools/fetch-openu.mjs";
 // @ts-expect-error plain .mjs tools without types
 import { toPlanCourses } from "../tools/fetch-huji.mjs";
-import { parseShareSem, shareSem } from "../src/schedule/static";
+import { parseShareSem, shareSem, staticSourceOfSite } from "../src/schedule/static";
 import { decodePlan, encodePlan } from "../src/schedule/model";
 
 describe("collector helpers", () => {
@@ -83,4 +83,21 @@ describe("Open University", () => {
     expect(scrub(html)).not.toMatch(/InstructorID|012345678/);
     expect(JSON.stringify(parseResults(html, "2027ב"))).not.toContain("012345678");
   });
+});
+
+describe("Firefly colleges that hide the group number (Colman)", () => {
+  it("takes it from the details button and tidies the type", () => {
+    const block = (type: string, args: string, day: string, from: string, to: string) => `קורס מסוג ${type} &nbsp; מרצה הקורס : כהן <button data-progname="S_CourseDetails" data-arguments="${args}">פרטים נוספים</button>${["סמסטר", "יום בשבוע", "שעת התחלה ", "שעת סיום", "מרצה", "חדר לימוד", "&nbsp;א", `&nbsp;${day}`, from, to, "כהן", "69"].map((x) => `<div class="col">${x}</div>`).join("")}`;
+    const m = parseFirefly(block("שעור", "-N511601,-N1,-N1,-N227105201,-N", "יום שני", "10:00", "12:30") + block("סופי-תירגול", "-N511601,-N1,-N1,-N227105201,-N2", "יום שישי", "09:15", "11:45"));
+    expect(m.get(1).map((p: { id: string; type: string; lessons: { day: number }[] }) => [p.id, p.type, p.lessons[0].day])).toEqual([["227105201", "שיעור", 1], ["227105201.2", "תרגול", 5]]);
+  });
+});
+
+it("finds the catalog of a college added as another Moodle site", () => {
+  expect(staticSourceOfSite("https://moodle.braude.ac.il/")).toBe("braude");
+  expect(staticSourceOfSite("https://opal.openu.ac.il/course")).toBe("openu");
+  expect(staticSourceOfSite("https://moodle.example.ac.il")).toBeNull();
+  expect(staticSourceOfSite("x")).toBeNull();
+  const link = { sem: "colman:2027.1", picks: { "511601": "227181351.2+227105201" } };
+  expect(decodePlan(encodePlan(link))).toEqual(link);
 });

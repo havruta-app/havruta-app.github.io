@@ -16,9 +16,17 @@ export const STATIC_SOURCES = {
   braude: { institution: "il-braude", site: "https://info.braude.ac.il/yedion/fireflyweb.aspx?prgname=Enter_Search" },
   yvc: { institution: "il-yvc", site: "https://yedion.yvc.ac.il/yedion/fireflyweb.aspx?appname=BSHITA&prgname=Enter_Search" },
   openu: { institution: "il-openu", site: "https://sheilta.apps.openu.ac.il/CoursesRegistration/pages/GroupsSearch.aspx" },
+  afeka: { institution: "il-afeka", site: "https://yedionpub.afeka.ac.il/yedion/fireflyweb.aspx?prgname=Enter_Search" },
+  colman: { institution: "il-colman", site: "https://wwwi.colman.ac.il/yedion/fireflyweb.aspx?prgname=Enter_Search" },
 } as const;
 export type StaticSource = keyof typeof STATIC_SOURCES;
 export const isStaticSource = (s: string): s is StaticSource => Object.hasOwn(STATIC_SOURCES, s);
+/** The source for a Moodle account added as "another site": its address is under the same college (moodle.braude.ac.il). */
+export function staticSourceOfSite(siteUrl: string): StaticSource | null {
+  let host = ""; try { host = new URL(siteUrl).hostname; } catch { return null; }
+  const domain = (h: string) => h.split(".").slice(-3).join(".");
+  return (Object.keys(STATIC_SOURCES) as StaticSource[]).find((s) => domain(new URL(STATIC_SOURCES[s].site).hostname) === domain(host)) ?? null;
+}
 export const isStaticSem = (s: string) => /^\d{4}\.\d$/.test(s);
 /** In share links: "2026.1" is Haifa (older links), "huji:2027.1" any other. */
 export const shareSem = (src: StaticSource, sem: string) => (src === "haifa" ? sem : `${src}:${sem}`);

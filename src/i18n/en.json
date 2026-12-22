@@ -3551,14 +3551,20 @@
       "huji": "Hebrew University: courses and times automatically",
       "mta": "Tel Aviv-Yafo Academic College: courses and times automatically",
       "braude": "Braude College: courses and times automatically",
-      "yvc": "Emek Yezreel College: courses and times automatically"
+      "yvc": "Emek Yezreel College: courses and times automatically",
+      "openu": "Open University: study groups and times automatically",
+      "afeka": "Afeka College: courses and times automatically",
+      "colman": "College of Management: courses and times automatically"
     },
     "catalogOf": {
       "haifa": "University of Haifa course catalog",
       "huji": "Hebrew University Shnaton",
       "mta": "Tel Aviv-Yafo Academic College course guide",
       "braude": "Braude College course guide",
-      "yvc": "Emek Yezreel College course guide"
+      "yvc": "Emek Yezreel College course guide",
+      "openu": "Open University course offering",
+      "afeka": "Afeka College course guide",
+      "colman": "College of Management course guide"
     },
     "creditStatic": "Course and time data: a weekly copy of the",
     "examsToCalendar": "Add exams to calendar",
