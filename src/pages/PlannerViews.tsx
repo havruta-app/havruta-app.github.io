@@ -130,7 +130,7 @@ export function AgendaView({ courses }: { courses: Course[] }) {
         const k = dayKey(d);
         const rows = [
           ...cls.filter((x) => dayKey(x.start) === k).map((x) => ({ at: x.start, key: `c${x.c.id}${x.start}`, el: <span>🎓 <bdi dir="ltr">{time(x.start)}–{time(x.end)}</bdi> · {x.c.title}</span> })),
-          ...due.filter((x) => dayKey(x.due * 1000) === k).map((x) => ({ at: x.due * 1000, key: `d${x.id}`, el: <a href={x.url} className="font-medium text-amber-900 hover:underline">{MODULE_ICON[x.kind] ?? "📝"} {time(x.due * 1000)} · {x.name}{x.courseName && <span className="text-slate-500"> · {x.courseName}</span>}</a> })),
+          ...due.filter((x) => dayKey(x.due * 1000) === k).map((x) => ({ at: x.due * 1000, key: `d${x.id}`, el: <a href={x.url} className="font-medium text-amber-900 hover:underline">{MODULE_ICON[x.kind] ?? "📝"} {time(x.due * 1000)} · {x.name}{x.courseName && <span className="text-slate-500"> · {x.courseName}</span>}{x.overrideReason && <span className="ms-1 whitespace-nowrap rounded-full bg-violet-100 px-1.5 text-xs font-normal text-violet-800">{t(`extend.tag.${x.overrideReason}`)}</span>}</a> })),
           ...blocks.filter((b) => dayKey(b.start) === k).map((b) => ({ at: b.start, key: `b${b.id}`, el: <span className="text-violet-800">📖 <bdi dir="ltr">{time(b.start)}–{time(b.end)}</bdi> · {b.title}{b.courseId && <span className="text-slate-500"> · {name(b.courseId)}</span>}</span> })),
         ].sort((a, b) => a.at - b.at);
         if (!rows.length) return null;

@@ -64,11 +64,20 @@ export function CalendarPage() {
   const [mdrop, setMdrop] = useState<MoodleDrop | null>(null);
   const onMoodle = (item: MoodleDrop["item"], d: Date) => setMdrop({ item, day: d });
   // #/calendar?item=<id>: open that item for editing (links from deadlines and the dashboard).
+  // Also while the calendar is already open (search bar, dashboard links), so it listens to hashchange.
   useEffect(() => {
-    const id = new URLSearchParams(location.hash.split("?")[1]).get("item");
-    if (id) void db.plannerItems.get(id).then((p) => { if (p && !p.deleted) setPdraft(draftFromItem(p)); });
-    // #/calendar?quickAdd=1 (home-screen shortcut): open a new item right away.
-    if (/[?&]quickAdd=1/.test(location.hash)) { setPdraft(newPersonal(new Date())); history.replaceState(null, "", "#/calendar"); }
+    // An item already open for editing is never replaced, so unsaved edits are not lost.
+    const keep = (d: PersonalDraft) => setPdraft((cur) => cur ?? d);
+    const open = () => {
+      if (!/^#\/calendar(\?|$)/.test(location.hash)) return;
+      const id = new URLSearchParams(location.hash.split("?")[1]).get("item");
+      if (id) void db.plannerItems.get(id).then((p) => { if (p && !p.deleted) keep(draftFromItem(p)); });
+      // #/calendar?quickAdd=1 (home-screen shortcut): open a new item right away.
+      if (/[?&]quickAdd=1/.test(location.hash)) { keep(newPersonal(new Date())); history.replaceState(null, "", "#/calendar"); }
+    };
+    open();
+    addEventListener("hashchange", open);
+    return () => removeEventListener("hashchange", open);
   }, []);
   const [phone, setPhone] = useState(false);
   const [due, setDue] = useState<DueItem[]>([]);

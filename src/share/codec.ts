@@ -13,7 +13,8 @@ export const b64url = {
   },
   decode(s: string): Uint8Array {
     if (!/^[A-Za-z0-9_-]*$/.test(s)) throw new Error("BAD_CHARS");
-    const b = atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4));
+    let b: string;
+    try { b = atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)); } catch { throw new Error("BAD_CHARS"); } // e.g. a link cut short
     return Uint8Array.from(b, (c) => c.charCodeAt(0));
   },
 };
@@ -56,7 +57,8 @@ export async function decodeItem(payload: string): Promise<SharedItem> {
   let json: Uint8Array;
   if (p[0] === "z") {
     if (!canCompress()) throw new Error("NO_DECOMPRESS");
-    json = await run(bytes, new DecompressionStream("deflate-raw") as unknown as TransformStream<Uint8Array, Uint8Array>, LIMITS.maxJsonBytes);
+    try { json = await run(bytes, new DecompressionStream("deflate-raw") as unknown as TransformStream<Uint8Array, Uint8Array>, LIMITS.maxJsonBytes); }
+    catch (e) { throw new Error((e as Error)?.message === "TOO_LARGE" ? "TOO_LARGE" : "BAD_DATA"); } // corrupt or truncated stream
   } else if (p[0] === "j") {
     if (bytes.length > LIMITS.maxJsonBytes) throw new Error("TOO_LARGE");
     json = bytes;

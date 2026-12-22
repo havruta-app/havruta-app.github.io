@@ -18,7 +18,9 @@
     "verify": "npm test && npm run check:i18n && npm run check:rtl && npm run build && npm run check:bundle && bash .claude/hooks/check-gate.sh record",
     "analyze": "node scripts/analyze.mjs",
     "dev:phone": "node scripts/dev-phone.mjs",
-    "audit:pwa": "node scripts/audit-pwa.mjs"
+    "audit:pwa": "node scripts/audit-pwa.mjs",
+    "e2e": "playwright test",
+    "e2e:full": "npm run build && playwright test"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.21.0",
@@ -38,6 +40,7 @@
     "react-i18next": "^18.0.3"
   },
   "devDependencies": {
+    "@playwright/test": "^1.63.0",
     "@tailwindcss/vite": "^4.3.5",
     "@types/qrcode": "^1.5.6",
     "@types/react": "^19.3.4",
@@ -45,6 +48,7 @@
     "@vitejs/plugin-react": "^6.3.1",
     "eruda": "^3.4.3",
     "fake-indexeddb": "^6.2.9",
+    "happy-dom": "^21.0.4",
     "rollup-plugin-visualizer": "^6.0.11",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",

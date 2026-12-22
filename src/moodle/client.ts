@@ -17,7 +17,10 @@ export class MoodleError extends Error {
 export function isAuthError(e: unknown): boolean {
   if (!(e instanceof MoodleError)) return false;
   if (e.code === "invalidtoken" || e.code === "invalidsesskey") return true;
-  return e.code === "accessexception" && /token/i.test(`${e.message} ${e.debuginfo ?? ""}`);
+  // Only the token itself being bad. "The service linked to the user token does not contain the function…"
+  // also mentions the token but means one function is switched off on this site: not expired.
+  const text = `${e.message} ${e.debuginfo ?? ""}`;
+  return e.code === "accessexception" && /invalid token|token (has )?expired|token not found/i.test(text) && !/does not contain the function/i.test(text);
 }
 
 export class AuthExpiredError extends Error {

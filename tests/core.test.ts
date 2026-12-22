@@ -273,6 +273,8 @@ describe("expired tokens", () => {
     expect(isAuthError(new ME("Invalid token - token not found", "invalidtoken"))).toBe(true);
     expect(isAuthError(new ME("Invalid token - token expired - check validuntil time for the token", "accessexception"))).toBe(true);
     expect(isAuthError(new ME("Access control exception", "accessexception"))).toBe(false);
+    // A function switched off for the mobile service: the debuginfo mentions the token, but it is not expired.
+    expect(isAuthError(new ME("Access control exception", "accessexception", "Access to the function mod_assign_get_assignments() is not allowed. The service linked to the user token does not contain the function."))).toBe(false);
     expect(isAuthError(new ME("CORS_OR_NETWORK", "cors"))).toBe(false);
     expect(isAuthError(new Error("x"))).toBe(false);
   });

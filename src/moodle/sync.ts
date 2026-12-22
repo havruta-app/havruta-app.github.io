@@ -118,6 +118,10 @@ export async function syncAccount(account: Account, onProgress?: (msg: string) =
   const removed = await getKV<CoursePrefs>(PREFS_KEY, {});
   courses = courses.filter((c) => !removed[`${account.id}:${c.id}`]?.removed); // deleted by the student
   const partial: string[] = [];
+  // A token revoked partway through: every later step fails with an auth error. Keep what was read, but
+  // end as "expired" (reconnect prompt) rather than a quiet partial sync.
+  let authLost = false;
+  const lost = (e: unknown) => { if (isAuthError(e)) authLost = true; };
   onProgress?.("roles");
   const roles = await detectRoles(client, account.userId, courses.map((c) => c.id), institutionById(account.institutionId)?.customRoleMap);
   for (const c of courses) {
@@ -162,6 +166,7 @@ export async function syncAccount(account: Account, onProgress?: (msg: string) =
       });
     } catch (e) {
       console.warn("assignments unavailable", e);
+      lost(e);
       partial.push("assignments");
     }
     onProgress?.("forums");
@@ -183,11 +188,13 @@ export async function syncAccount(account: Account, onProgress?: (msg: string) =
       });
     } catch (e) {
       console.warn("calendar unavailable", e);
+      lost(e);
       partial.push("calendar");
     }
   }
   onProgress?.("grades");
-  await syncGrades(account).catch((e) => { console.warn("grades unavailable", e); partial.push("grades"); });
+  await syncGrades(account).catch((e) => { console.warn("grades unavailable", e); lost(e); partial.push("grades"); });
+  if (authLost) { await db.accounts.update(account.id, { status: "expired", partial }); throw new AuthExpiredError(account.id); }
   if (roles.size < courses.length && courses.length) partial.push("roles");
   await db.accounts.update(account.id, { status: "ok", partial, lastSyncOk: Date.now() });
   return courses.length;

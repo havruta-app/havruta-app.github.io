@@ -51,7 +51,8 @@ export async function syncForums(client: MoodleClient, account: Account, moodleI
   try { forums = await client.forumsByCourses(moodleIds); }
   catch { return false; }
   let ok = true;
-  await pool(pickForums(forums ?? []), 4, async (f) => {
+  if (!Array.isArray(forums)) return false; // an odd reply from this site: skip forums, keep syncing the rest
+  await pool(pickForums(forums), 4, async (f) => {
     const courseId = `${account.id}:${f.course}`;
     const kind = forumKind(f);
     try {

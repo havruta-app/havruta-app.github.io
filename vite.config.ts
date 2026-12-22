@@ -52,7 +52,7 @@ export default defineConfig({
     react(),
     csp(),
     // npm run analyze: a map of what is in the bundle (stats.html, not committed).
-    ...(process.env.ANALYZE === "1" ? [visualizer({ filename: "stats.html", gzipSize: true, template: "treemap" }) as PluginOption] : []),
+    ...(process.env.ANALYZE === "1" ? [visualizer(process.env.ANALYZE_JSON ? { filename: process.env.ANALYZE_JSON, template: "raw-data" } : { filename: "stats.html", gzipSize: true, template: "treemap" }) as PluginOption] : []),
     tailwindcss(),
     VitePWA({
       registerType: "prompt", // the app asks before switching to a new version (see src/pwa/update.ts)
@@ -99,5 +99,5 @@ export default defineConfig({
       },
     }),
   ],
-  test: { environment: "node" },
+  test: { environment: "node", exclude: ["e2e/**", "node_modules/**", "dist/**"] },
 } as any);
