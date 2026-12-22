@@ -25,6 +25,7 @@ const StudyToolsPage = lazy(() => import("./pages/StudyToolsPage").then((m) => (
 const FeedbackBubble = lazy(() => import("./components/FeedbackBubble"));
 const SchedulePage = lazy(() => import("./pages/SchedulePage").then((m) => ({ default: m.SchedulePage })));
 const MailPage = lazy(() => import("./pages/MailPage").then((m) => ({ default: m.MailPage })));
+const FreePage = lazy(() => import("./pages/FreePage"));
 const FocusPage = lazy(() => import("./pages/FocusPage").then((m) => ({ default: m.FocusPage })));
 const SettingsPage = lazy(() => import("./pages/SettingsPage").then((m) => ({ default: m.SettingsPage })));
 const JoinGroup = lazy(() => import("./pages/JoinGroup").then((m) => ({ default: m.JoinGroup })));
@@ -206,6 +207,7 @@ export default function App() {
   else if (route[0] === "focus") page = <FocusPage />;
   else if (route[0] === "mail") page = <MailPage />;
   else if (route[0] === "schedule") page = <SchedulePage />;
+  else if (route[0] === "free") page = <FreePage />;
   else if (route[0] === "courses") page = <Dashboard mode="courses" />;
   else if (route[0] === "messages") page = <div className="mx-auto max-w-4xl space-y-4"><h1 className="text-2xl font-bold text-slate-900">📣 {t("forums.allTitle")}</h1><Announcements initialOpen={new URLSearchParams(location.hash.split("?")[1] ?? "").get("d") ?? undefined} /></div>;
   else if (route[0] === "recordings") page = <RecordingsPage />;

@@ -14,6 +14,7 @@ export async function importShared(item: SharedItem, courseId: string, now = Dat
     await saveQuiz(courseId, { title: item.title || item.course || "Quiz", qs: item.qs });
     return { tab: "study", count: item.qs.length };
   }
+  if (item.t !== "cheatsheet") throw new Error("NOT_IMPORTABLE"); // opened in its own viewer, not saved to a course
   const notes = item.groups.flatMap((g) => g.notes.map((n, i) => ({
     id: crypto.randomUUID(), courseId, title: n.title || `${item.title} ${i + 1}`.trim(), body: n.body, tags: [], unit: g.unit || undefined,
     pinToCheatSheet: true, versions: [], createdAt: now, updatedAt: now,

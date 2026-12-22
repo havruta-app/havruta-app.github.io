@@ -5,6 +5,7 @@
  */
 import { fetchJson, OURS } from "./source";
 import { getKV, setKV } from "../db/db";
+import { isDemo } from "../demo/mode";
 import { parseRange, type Lesson, type PlanCourse } from "./model";
 
 const BASE = "https://raw.githubusercontent.com/michael-maltsev/technion-sap-info-fetcher/gh-pages";
@@ -61,7 +62,9 @@ async function cached<T>(key: string, url: string | string[], map: (j: unknown) 
   }
 }
 
-export const semesters = () => cached<Semester[]>("sched.technion.semesters", [`${OURS}/technion/last_semesters.json`, `${BASE}/last_semesters.json`], (j) => j as Semester[]);
-export const coursesOf = (s: Semester) => cached<PlanCourse[]>(`sched.technion.v2.${semesterKey(s)}`, [`${OURS}/technion/courses_${semesterKey(s)}.json`, `${BASE}/courses_${semesterKey(s)}.json`], (j) => normalize(j as Raw[]));
+/** Demo mode reads a small built-in catalog instead of the network. */
+const demo = () => import("../demo/catalog");
+export const semesters = () => isDemo() ? demo().then((m) => [m.DEMO_SEMESTER]) : cached<Semester[]>("sched.technion.semesters", [`${OURS}/technion/last_semesters.json`, `${BASE}/last_semesters.json`], (j) => j as Semester[]);
+export const coursesOf = (s: Semester) => isDemo() ? demo().then((m) => m.demoCatalog()) : cached<PlanCourse[]>(`sched.technion.v2.${semesterKey(s)}`, [`${OURS}/technion/courses_${semesterKey(s)}.json`, `${BASE}/courses_${semesterKey(s)}.json`], (j) => normalize(j as Raw[]));
 
 export const SOURCE_URL = "https://github.com/michael-maltsev/technion-sap-info-fetcher";

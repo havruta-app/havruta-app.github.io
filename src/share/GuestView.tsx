@@ -14,6 +14,8 @@ import { whatsappUrl } from "../social/share";
 import { decodeItem, relayShareUrl, shareUrl } from "./codec";
 import { scoreQuiz, type SharedDeck, type SharedItem, type SharedQuiz, type SharedSheet } from "./payload";
 import { keepPending } from "./pending";
+import { lazy, Suspense } from "react";
+const FreeWindows = lazy(() => import("../schedule/FreeWindows"));
 
 /** Instagram, Facebook and Line open links in their own browser, where printing and saving often don't work. */
 const IN_APP = typeof navigator !== "undefined" && /Instagram|FBAN|FBAV|Line\/|WhatsApp/.test(navigator.userAgent);
@@ -43,6 +45,13 @@ export default function GuestView({ route }: { route: string[] }) {
   );
   if (!item) return <p className="text-center text-sm text-slate-500" aria-live="polite">{t("shared.opening")}</p>;
 
+  if (item.t === "free") return (
+    <div className="mx-auto max-w-6xl space-y-4 pb-10">
+      {IN_APP && <Alert tone="info">{t("shared.inApp")}</Alert>}
+      <h1 className="text-2xl font-extrabold text-brand-800" dir="auto">{t("free.guestTitle", { name: item.name })}</h1>
+      <Suspense fallback={<p className="text-sm text-slate-500">{t("shared.opening")}</p>}><FreeWindows initial={[item]} guest /></Suspense>
+    </div>
+  );
   const link = kind === "n" ? relayShareUrl(ref) : shareUrl(payload);
   return (
     <div className="mx-auto max-w-3xl space-y-4 pb-28">

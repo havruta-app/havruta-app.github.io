@@ -1,0 +1,23 @@
+# After every timetable data run: writes catalogs/index.json on the "data" branch (which institutions have
+# automatic data, how many courses, when it last changed). The collectors themselves are in schedule-data.yml:
+# one isolated job per institution, weekly, and a failed one leaves the last good copy in place.
+name: Catalog index
+on:
+  workflow_run: { workflows: ["Timetable data"], types: [completed] }
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: { group: catalog-index, cancel-in-progress: false }
+jobs:
+  index:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { ref: data, path: data-branch, fetch-depth: 60 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node tools/build-catalog-index.mjs data-branch "$RUNNER_TEMP/index"
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: tools/publish-data.sh catalogs "$RUNNER_TEMP/index"

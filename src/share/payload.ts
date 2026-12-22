@@ -7,14 +7,16 @@
 import type { QuizQ } from "../study/srs";
 
 export const SHARE_VERSION = 1;
-export type ShareKind = "cheatsheet" | "deck" | "quiz";
+export type ShareKind = "cheatsheet" | "deck" | "quiz" | "free";
 
 export interface SheetNote { title: string; body: string }
 export interface SharedSheet { v: 1; t: "cheatsheet"; title: string; course?: string; cols: 2 | 3 | 4; pt: number; dir: "rtl" | "ltr"; titles: boolean; groups: { unit: string; notes: SheetNote[] }[] }
 export interface SharedCard { f: string; b: string; src?: string }
 export interface SharedDeck { v: 1; t: "deck"; title: string; course?: string; cards: SharedCard[] }
 export interface SharedQuiz { v: 1; t: "quiz"; title: string; course?: string; qs: QuizQ[] }
-export type SharedItem = SharedSheet | SharedDeck | SharedQuiz;
+/** A week of busy/free half-hours (see schedule/freeWindows.ts). Labels only if the person chose to add them. */
+export interface SharedFree { v: 1; t: "free"; title: string; course?: undefined; name: string; mask: string }
+export type SharedItem = SharedSheet | SharedDeck | SharedQuiz | SharedFree;
 
 export const LIMITS = {
   /** Decompressed JSON, in bytes: the decompression-bomb guard. */
@@ -61,6 +63,11 @@ export function validateShared(raw: unknown): SharedItem | null {
       return ans ? [{ q: text, answer: ans, explain, source: optStr(x.source, 120) }] : [];
     });
     return qs.length ? { v: 1, t: "quiz", title, course, qs } : null;
+  }
+  if (o.t === "free") {
+    const mask = str(o.mask, 40);
+    if (!/^[\w-]{20,40}$/.test(mask)) return null;
+    return { v: 1, t: "free", title, name: str(o.name, 40) || "?", mask };
   }
   if (o.t === "cheatsheet") {
     if (!Array.isArray(o.groups)) return null;

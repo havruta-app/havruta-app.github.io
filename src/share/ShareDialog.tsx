@@ -16,7 +16,7 @@ import { track } from "../usageLazy";
 const MAX_RELAY_CHARS = 48_000; // same limit as relay.ts, kept here so the dialog does not load it early
 
 export function shareCount(item: SharedItem): number {
-  return item.t === "deck" ? item.cards.length : item.t === "quiz" ? item.qs.length : item.groups.reduce((n, g) => n + g.notes.length, 0);
+  return item.t === "deck" ? item.cards.length : item.t === "quiz" ? item.qs.length : item.t === "cheatsheet" ? item.groups.reduce((n, g) => n + g.notes.length, 0) : 1;
 }
 
 async function copy(text: string): Promise<boolean> {

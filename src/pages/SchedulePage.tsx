@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useFocusTrap } from "../components/useFocusTrap";
 import { useTranslation } from "react-i18next";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -8,7 +8,7 @@ import { db, getKV, setKV } from "../db/db";
 import { isDemo } from "../demo/mode";
 import { codeForms, courseCodeOf } from "../mail/match";
 import {
-  DEFAULT_PREFS, buildCourse, lanes, measure, decodePlan, encodePlan, examTable, hhmm, lessonsOf, noCreditPairs, prereqCheck, solve, timetableIcs,
+  DEFAULT_PREFS, buildCourse, lanes, measure, decodePlan, encodePlan, examTable, hhmm, lessonsOf, noCreditPairs, prereqCheck, timetableIcs,
   type Lesson, type Option, type PlanCourse, type Prefs,
 } from "../schedule/model";
 import { coursesOf, semesterKey, semesters, SOURCE_URL, type Semester } from "../schedule/technion";
@@ -16,10 +16,13 @@ import { isStaticSem, isStaticSource, parseShareSem, shareSem, STATIC_SOURCES, s
 import { isTauSem, tauCourses, tauSemesters, TAU_SOURCE_URL, type TauSemester } from "../schedule/tau";
 import { bguCourse, bguIndex, bguSemesters, BGU_SOURCE_URL, type BguSemester } from "../schedule/bgu";
 import { track } from "../usageLazy";
+import { useSolve } from "../schedule/useSolve";
 import { examItems } from "../schedule/model";
 import { guessSemester } from "../schedule/toCalendar";
 import { useIsAdmin } from "../admin/useIsAdmin";
 import type { Hit } from "../schedule/allCatalogs";
+const DegreeTree = lazy(() => import("../schedule/DegreeTree"));
+const CatalogTools = lazy(() => import("../schedule/CatalogTools"));
 const AdminCatalog = lazy(() => import("../schedule/AdminCatalog"));
 const ImportToCalendarDialog = lazy(() => import("../schedule/ImportDialog").then((m) => ({ default: m.ImportToCalendarDialog })));
 
@@ -28,8 +31,10 @@ const INSTITUTION_SOURCE: Record<string, Source> = { "il-technion": "technion", 
   ...Object.fromEntries(Object.entries(STATIC_SOURCES).map(([src, v]) => [v.institution, src as Source])) };
 const SOURCES: Source[] = ["technion", "tau", "bgu", ...(Object.keys(STATIC_SOURCES) as StaticSource[])];
 const isBguSem = (s: string) => /^\d{4}-\d$/.test(s);
-interface Plan { source: Source; sem: string; codes: string[]; manual: PlanCourse[]; prefs: Prefs; locked: Record<string, string>; done?: string[]; mode?: "auto" | "self"; build?: Record<string, Record<string, string>> }
+interface Plan { source: Source; sem: string; codes: string[]; manual: PlanCourse[]; prefs: Prefs; locked: Record<string, string>; done?: string[]; mode?: "auto" | "self"; build?: Record<string, Record<string, string>>; extra?: { from: string; to: string }[] }
 const KEY = "schedule.plan";
+const IMPORTED = "sched.imported";
+const NONE: PlanCourse[] = [], NONE_E: { from: string; to: string }[] = [];
 const EMPTY: Plan = { source: "manual", sem: "", codes: [], manual: [], prefs: DEFAULT_PREFS, locked: {}, done: [] };
 const DAYS = [0, 1, 2, 3, 4, 5];
 const HOURS = Array.from({ length: 17 }, (_, i) => 6 + i); // 06:00 … 22:00
@@ -57,6 +62,12 @@ export function SchedulePage() {
   const [sharedOpen, setSharedOpen] = useState(!!shared);
   /** Courses already taken, from every Moodle account's course list (8-digit codes). */
   const taken = useLiveQuery(async () => new Set((await db.courses.toArray()).flatMap((c) => codeForms(courseCodeOf(c as { courseCode?: string; shortname?: string })).filter((f) => f.length === 8))), []);
+  /** Courses of the newest semester on the list: taken now, not passed yet. */
+  const enrolled = useLiveQuery(async () => {
+    const cs = (await db.courses.toArray()).filter((c) => c.role !== "staff" && c.semester);
+    const last = cs.map((c) => c.semester!).sort().at(-1);
+    return cs.filter((c) => c.semester === last).map((c) => ({ name: c.fullname, forms: codeForms(courseCodeOf(c as { courseCode?: string; shortname?: string })) }));
+  }, []);
   /** The universities this student is connected to, among those with automatic data (none: show them all). */
   const mine = useLiveQuery(async () => {
     const ids = new Set((await db.accounts.toArray()).map((a) => a.institutionId));
@@ -70,50 +81,56 @@ export function SchedulePage() {
   const update = (p: Partial<Plan>) => setPlan((cur) => { const n = { ...(cur ?? EMPTY), ...p }; void setKV(KEY, n); return n; });
 
   // Technion catalog
+  // Only the latest request may fill the list, and a semester list may only change the source it was asked for.
+  const loadId = useRef(0), srcNow = useRef<string | undefined>(undefined);
+  srcNow.current = plan?.source;
+  const load = (p: Promise<PlanCourse[] | null>) => {
+    const id = ++loadId.current;
+    setCatalog(null);
+    p.then((c) => { if (id === loadId.current) setCatalog(c); }, () => { if (id === loadId.current) setLoadErr(t("schedule.loadFailed")); });
+  };
   useEffect(() => {
     if (plan?.source !== "technion") return;
     setLoadErr("");
-    void semesters().then((s) => { setSems(s); if (!s.some((x) => semesterKey(x) === plan.sem) && s[0]) update({ sem: semesterKey(s[0]), codes: [], locked: {} }); }).catch(() => setLoadErr(t("schedule.loadFailed")));
+    void semesters().then((s) => { if (srcNow.current !== "technion") return; setSems(s); if (!s.some((x) => semesterKey(x) === plan.sem) && s[0]) update({ sem: semesterKey(s[0]), codes: [], locked: {} }); }).catch(() => setLoadErr(t("schedule.loadFailed")));
   }, [plan?.source]); // eslint-disable-line react-hooks/exhaustive-deps
   // Tel Aviv catalog
   useEffect(() => {
     if (plan?.source !== "tau") return;
-    setLoadErr(""); setCatalog(null);
-    void tauSemesters().then((s) => { setTauSems(s); if (!isTauSem(plan.sem) && s[0]) update({ sem: s[0].id, codes: [], locked: {} }); }).catch(() => setLoadErr(t("schedule.loadFailed")));
+    setLoadErr(""); loadId.current++; setCatalog(null);
+    void tauSemesters().then((s) => { if (srcNow.current !== "tau") return; setTauSems(s); if (!isTauSem(plan.sem) && s[0]) update({ sem: s[0].id, codes: [], locked: {} }); }).catch(() => setLoadErr(t("schedule.loadFailed")));
   }, [plan?.source]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (plan?.source !== "tau" || !isTauSem(plan.sem)) return;
-    setCatalog(null);
-    void tauCourses(plan.sem).then(setCatalog).catch(() => setLoadErr(t("schedule.loadFailed")));
+    load(tauCourses(plan.sem));
   }, [plan?.source, plan?.sem]); // eslint-disable-line react-hooks/exhaustive-deps
   // Haifa, Hebrew University… (our weekly copy, one file per semester)
   useEffect(() => {
     if (!plan || !isStaticSource(plan.source)) return;
-    setLoadErr(""); setCatalog(null); setStaticSems([]);
+    setLoadErr(""); loadId.current++; setCatalog(null); setStaticSems([]);
     const src = plan.source;
-    void staticSemesters(src).then((s) => { setStaticSems(s); const first = s.find((x) => !x.id.endsWith(".3")) ?? s[0]; if (!s.some((x) => x.id === plan.sem) && first) update({ sem: first.id, codes: [], locked: {} }); }).catch((e) => setLoadErr(t(String(e).includes("HTTP 404") ? "schedule.notReady" : "schedule.loadFailed")));
+    void staticSemesters(src).then((s) => { if (srcNow.current !== src) return; setStaticSems(s); const first = s.find((x) => !x.id.endsWith(".3")) ?? s[0]; if (!s.some((x) => x.id === plan.sem) && first) update({ sem: first.id, codes: [], locked: {} }); }).catch((e) => setLoadErr(t(String(e).includes("HTTP 404") ? "schedule.notReady" : "schedule.loadFailed")));
   }, [plan?.source]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!plan || !isStaticSource(plan.source) || !isStaticSem(plan.sem) || !staticSems.some((x) => x.id === plan.sem)) return;
-    setCatalog(null);
-    void staticCourses(plan.source, plan.sem).then(setCatalog).catch(() => setLoadErr(t("schedule.loadFailed")));
+    load(staticCourses(plan.source, plan.sem));
   }, [plan?.source, plan?.sem, staticSems]); // eslint-disable-line react-hooks/exhaustive-deps
   // Ben-Gurion catalog (search list; a course's groups load when it is added)
   useEffect(() => {
     if (plan?.source !== "bgu") return;
-    setLoadErr(""); setCatalog(null);
-    void bguSemesters().then((s) => { setBguSems(s); const first = s.find((x) => !x.id.endsWith("-3")) ?? s[0]; if (!isBguSem(plan.sem) && first) update({ sem: first.id, codes: [], locked: {} }); }).catch(() => setLoadErr(t("schedule.loadFailed")));
+    setLoadErr(""); loadId.current++; setCatalog(null);
+    void bguSemesters().then((s) => { if (srcNow.current !== "bgu") return; setBguSems(s); const first = s.find((x) => !x.id.endsWith("-3")) ?? s[0]; if (!isBguSem(plan.sem) && first) update({ sem: first.id, codes: [], locked: {} }); }).catch(() => setLoadErr(t("schedule.loadFailed")));
   }, [plan?.source]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (plan?.source !== "bgu" || !isBguSem(plan.sem)) return;
-    setCatalog(null);
-    void bguIndex(plan.sem).then(setCatalog).catch(() => setLoadErr(t("schedule.loadFailed")));
+    load(bguIndex(plan.sem));
   }, [plan?.source, plan?.sem]); // eslint-disable-line react-hooks/exhaustive-deps
   const sem = sems.find((s) => semesterKey(s) === plan?.sem);
+  // A catalog the student pasted or loaded from a file
+  useEffect(() => { if (plan?.source === "manual") { setLoadErr(""); load(getKV<PlanCourse[] | null>(IMPORTED, null)); } }, [plan?.source]);
   useEffect(() => {
     if (plan?.source !== "technion" || !sem) return;
-    setCatalog(null);
-    void coursesOf(sem).then(setCatalog).catch(() => setLoadErr(t("schedule.loadFailed")));
+    load(coursesOf(sem));
   }, [plan?.source, sem]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const basket: PlanCourse[] = useMemo(() => {
@@ -122,7 +139,7 @@ export function SchedulePage() {
     return [...fromCat, ...plan.manual];
   }, [plan, catalog]);
 
-  const result = useMemo(() => (basket.length ? solve(basket, plan!.prefs, plan!.locked, { cap: 150000 }) : null), [basket, plan]);
+  const { result, busy: solving } = useSolve(basket, plan?.prefs, plan?.locked);
   useEffect(() => setIdx(0), [result]);
   const opt: Option | undefined = result?.options[Math.min(idx, (result?.options.length ?? 1) - 1)];
   const self = plan?.mode === "self";
@@ -131,6 +148,9 @@ export function SchedulePage() {
   const picks: Record<string, string> | undefined = self
     ? (built.some((x) => x.s.done) ? Object.fromEntries(built.filter((x) => x.s.done).map((x) => [x.c.code, x.s.group!])) : undefined)
     : opt?.picks;
+
+  /** Courses in the shown timetable: an elective that was left out has no exam to plan for. */
+  const shownCourses = self ? basket : basket.filter((c) => !opt?.skip?.includes(c.code));
 
   const hits = useMemo(() => {
     if (!catalog || q.trim().length < 2) return [];
@@ -141,6 +161,15 @@ export function SchedulePage() {
   }, [catalog, q, plan?.codes, plan?.manual]);
 
   const [importOpen, setImportOpen] = useState(false);
+  const [treeOpen, setTreeOpen] = useState(() => /[?&]tree=1/.test(location.hash));
+  const [toolsOpen, setToolsOpen] = useState(false);
+  // The tree shows this semester's courses and the basket; anything older on the list counts as passed.
+  const treeBasket = useMemo(() => {
+    const now = (enrolled ?? []).map((e) => catalog?.find((c) => e.forms.includes(c.code)) ?? { code: e.forms.find((f) => f.length === 8) ?? e.forms[0] ?? e.name, name: e.name, groups: [] } as PlanCourse);
+    return [...new Map([...now, ...basket].map((c) => [c.code, c])).values()];
+  }, [enrolled, catalog, basket]);
+  const doneList = plan?.done;
+  const passed = useCallback((code: string) => !!doneList?.includes(code) || (!!taken?.has(code) && !(enrolled ?? []).some((e) => e.forms.includes(code))), [doneList, shownCourses, enrolled]);
   const admin = useIsAdmin();
   const [adminAll, setAdminAll] = useState(false);
   const imported = useLiveQuery(() => db.classes.filter((c) => c.source === "timetable" && !c.deleted).count(), [], 0);
@@ -225,7 +254,7 @@ export function SchedulePage() {
     toast(t("schedule.copied"));
   };
   async function addExamsToCalendar() {
-    const items = examItems(basket, (w) => t(`schedule.moed${w}`));
+    const items = examItems(shownCourses, (w) => t(`schedule.moed${w}`));
     if (!items.length) return;
     const mine = await db.courses.toArray();
     const byCode = new Map<string, string>();
@@ -287,7 +316,14 @@ export function SchedulePage() {
         </div>
       </div>
       <p className="text-sm text-slate-600">{t(plan.source === "manual" ? "schedule.introManual" : "schedule.introTechnion")}</p>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="subtle" aria-expanded={treeOpen} onClick={() => setTreeOpen(!treeOpen)}>🌳 {t("tree.title")}</Button>
+        <Button variant="subtle" onClick={() => { location.hash = "#/free"; }}>🤝 {t("free.title")}</Button>
+        <Button variant="subtle" aria-expanded={toolsOpen} onClick={() => setToolsOpen(!toolsOpen)}>📥 {t("catalog.title")}</Button>
+      </div>
       {loadErr && <Alert tone="error">{loadErr}</Alert>}
+      {toolsOpen && <Suspense fallback={null}><CatalogTools onClose={() => setToolsOpen(false)} onImport={(cs) => { void setKV(IMPORTED, cs); setCatalog(cs); update({ source: "manual", sem: "", codes: [], locked: {} }); toast(t("catalog.done", { count: cs.length })); }} /></Suspense>}
+      {treeOpen && <Suspense fallback={<div className="h-40 animate-pulse rounded-2xl bg-slate-100" />}><DegreeTree basket={treeBasket} catalog={catalog ?? NONE} has={passed} extra={plan.extra ?? NONE_E} onExtra={(extra) => update({ extra })} /></Suspense>}
       {sharedOpen && shared && (
         <Alert tone="info">
           <span className="flex flex-wrap items-center gap-2">🔗 {t("schedule.sharedIntro", { n: Object.keys(shared.picks).length })}
@@ -302,14 +338,14 @@ export function SchedulePage() {
         <div className="space-y-4">
           <Card>
             <h2 className="mb-2 font-semibold">📚 {t("schedule.courses")} {points > 0 && <span className="text-sm font-normal text-slate-500">· {t("schedule.points", { n: points })}</span>}</h2>
-            {plan.source !== "manual" && (
+            {(plan.source !== "manual" || !!catalog?.length) && (
               <div className="mb-3">
                 <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={catalog ? t("schedule.searchPh") : t("schedule.loading")} disabled={!catalog} aria-label={t("schedule.search")} />
                 {hits.length > 0 && (
                   <ul className="mt-1 max-h-64 overflow-y-auto rounded-lg border border-slate-200">
                     {hits.map((c) => (
                       <li key={c.code}>
-                        <button type="button" className="flex w-full items-center gap-2 px-3 py-2 text-start text-sm hover:bg-slate-50" disabled={!!adding} onClick={() => { if (plan.source === "bgu") void addBgu(c); else { update({ codes: [...plan.codes, c.code] }); setQ(""); } }}>
+                        <button type="button" className="flex w-full items-center gap-2 px-3 py-2 text-start text-sm hover:bg-slate-50" disabled={!!adding} onClick={() => { if (plan.source === "bgu") void addBgu(c); else if (plan.source === "manual") { update({ manual: [...plan.manual, c] }); setQ(""); } else { update({ codes: [...plan.codes, c.code] }); setQ(""); } }}>
                           <span className="font-mono text-xs text-slate-500" dir="ltr">{c.code}</span>
                           <span className="flex-1 truncate">{c.name}</span>
                           <span className="text-xs text-slate-500">{c.points ?? ""}</span>
@@ -341,6 +377,13 @@ export function SchedulePage() {
                           {c.groups.map((g) => <option key={g.id} value={g.id}>🔒 {t("schedule.group")} {g.id}</option>)}
                         </select>
                       ) : <span>{t("schedule.noTimes")}</span>}
+                      {c.groups.some((g) => g.lessons.length) && (
+                        <label className="inline-flex items-center gap-1">
+                          <input type="checkbox" checked={!!plan.prefs.optional?.includes(c.code)}
+                            onChange={(e) => update({ prefs: { ...plan.prefs, optional: e.target.checked ? [...(plan.prefs.optional ?? []), c.code] : (plan.prefs.optional ?? []).filter((x) => x !== c.code) } })} />
+                          {t("schedule.optional")}
+                        </label>
+                      )}
                     </div>
                     {info === c.code && (
                       <div className="mt-2 space-y-1.5 border-t border-slate-100 pt-2 text-xs text-slate-600">
@@ -401,6 +444,16 @@ export function SchedulePage() {
               <input type="checkbox" checked={plan.prefs.compact} onChange={(e) => update({ prefs: { ...plan.prefs, compact: e.target.checked } })} />
               {t("schedule.compact")}
             </label>
+            <label className="mt-2 flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={!!plan.prefs.allowOverlap} onChange={(e) => update({ prefs: { ...plan.prefs, allowOverlap: e.target.checked } })} />
+              {t("schedule.allowOverlap")}
+            </label>
+            <label className="mt-3 block text-sm">
+              <span className="text-xs text-slate-500">{t("schedule.examGapPref", { count: plan.prefs.examGap ?? 0 })}</span>
+              <input type="range" min={0} max={7} step={1} value={plan.prefs.examGap ?? 0} className="mt-1 w-full accent-brand-600"
+                aria-valuetext={t("schedule.examGapPref", { count: plan.prefs.examGap ?? 0 })}
+                onChange={(e) => update({ prefs: { ...plan.prefs, examGap: +e.target.value } })} />
+            </label>
           </Card>
         </div>
 
@@ -436,16 +489,30 @@ export function SchedulePage() {
               </>)} />
           ) : !result ? <Card><p className="text-sm text-slate-500">{t("schedule.start")}</p></Card>
             : result.stuck ? <Alert tone="warn">{t("schedule.stuck", { name: nameOf(result.stuck) })}</Alert>
-            : !opt ? <Alert tone="warn">{t("schedule.none")}</Alert>
+            : !opt ? <Alert tone="warn">{t(result.complete ? "schedule.none" : "schedule.gaveUp")}</Alert>
             : (
               <Card>
+                {(() => {
+                  const clashes = (["A", "B"] as const).flatMap((w) => examTable(shownCourses, w).filter((r) => r.clash).map((r) => ({ w, r })));
+                  return (<>
+                    {clashes.length > 0 && (
+                      <div role="alert" className="mb-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">
+                        ⚠️ {t("schedule.examClashBanner")}: {clashes.map(({ w, r }) => `${t(`schedule.moed${w}`)} · ${r.name}`).join(" · ")}
+                      </div>
+                    )}
+                    {!!opt.skip?.length && <p className="mb-2 rounded-lg bg-slate-50 px-3 py-1.5 text-xs text-slate-600">➖ {t("schedule.skipped", { names: opt.skip.map(nameOf).join(", ") })}</p>}
+                  </>);
+                })()}
                 <div className="mb-3 flex flex-wrap items-center gap-2">
                   <Button variant="subtle" disabled={idx === 0} onClick={() => setIdx(idx - 1)} aria-label={t("schedule.prev")}>{he ? "→" : "←"}</Button>
                   <span className="text-sm font-semibold">{t("schedule.option", { i: idx + 1, n: result.options.length })}{!result.complete && "+"}</span>
                   <Button variant="subtle" disabled={idx >= result.options.length - 1} onClick={() => setIdx(idx + 1)} aria-label={t("schedule.next")}>{he ? "←" : "→"}</Button>
                   <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">{t("schedule.daysOn", { n: opt.days })}</span>
                   <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">{t("schedule.gaps", { h: (opt.gaps / 60).toFixed(1).replace(/\.0$/, "") })}</span>
-                  <div className="ms-auto flex flex-wrap gap-2">
+                  {opt.examGapMin != null && <span className={`rounded-full px-2 py-0.5 text-xs ${opt.examGapMin < Math.max(1, plan.prefs.examGap ?? 0) ? "bg-amber-50 text-amber-800" : "bg-slate-100 text-slate-600"}`}>{t("schedule.examGapBadge", { count: opt.examGapMin })}</span>}
+                  {!!opt.overlap && <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs text-amber-800">{t("schedule.overlapBadge", { m: opt.overlap })}</span>}
+                  {solving && <span className="animate-pulse text-xs text-slate-500" role="status">{t("schedule.solving")}</span>}
+                  <fieldset disabled={solving} className="ms-auto flex flex-wrap gap-2">
                     {Object.keys(plan.locked).length > 0
                       ? <Button variant="subtle" onClick={() => update({ locked: {} })}>🔓 {t("schedule.unlockAll")}</Button>
                       : <Button variant="subtle" onClick={() => update({ locked: { ...opt.picks } })}>🔒 {t("schedule.lockAll")}</Button>}
@@ -453,7 +520,7 @@ export function SchedulePage() {
                     <Button variant="subtle" onClick={() => void copyGroups()}>📋 {t("schedule.copyGroups")}</Button>
                     {plan.source !== "manual" && plan.sem && <Button variant="subtle" onClick={() => void share()}>🔗 {t("schedule.share")}</Button>}
                     <Button variant="subtle" onClick={exportIcs}>📅 {t("schedule.exportIcs")}</Button>
-                  </div>
+                  </fieldset>
                 </div>
                 <div className="overflow-x-auto">
                   <div className="grid" style={{ minWidth: days.length * 54 + 36, gridTemplateColumns: `2.25rem repeat(${days.length}, minmax(0, 1fr))` }}>
@@ -486,7 +553,7 @@ export function SchedulePage() {
               </Card>
             )}
 
-          {basket.some((c) => c.examA || c.examB) && (
+          {shownCourses.some((c) => c.examA || c.examB) && (
             <Card>
               <div className="mb-2 flex flex-wrap items-center gap-2">
                 <h2 className="flex-1 font-semibold">📝 {t("schedule.exams")}</h2>
@@ -494,7 +561,7 @@ export function SchedulePage() {
               </div>
               <div className="grid gap-4 sm:grid-cols-2">
                 {(["A", "B"] as const).map((w) => {
-                  const rows = examTable(basket, w);
+                  const rows = examTable(shownCourses, w);
                   if (!rows.length) return null;
                   return (
                     <div key={w}>

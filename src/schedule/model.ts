@@ -10,10 +10,26 @@ export interface PlanCourse {
   /** Registration details (Technion): prerequisite expression, courses that give no extra credit, faculty, syllabus, people in charge. */
   prereq?: string; noCredit?: string[]; faculty?: string; syllabus?: string; staff?: string;
 }
-export interface Prefs { freeDays: number[]; earliest: number; latest: number; compact: boolean }
-export const DEFAULT_PREFS: Prefs = { freeDays: [], earliest: 0, latest: 24 * 60, compact: true };
+export interface Prefs {
+  freeDays: number[]; earliest: number; latest: number; compact: boolean;
+  /** Fewest days wanted between two Moed A exams (0 = don't care). */
+  examGap?: number;
+  /** Lectures may overlap (they are recorded); each overlapping minute costs a little. */
+  allowOverlap?: boolean;
+  /** Elective courses: taken when they fit, left out when they don't. */
+  optional?: string[];
+}
+export const DEFAULT_PREFS: Prefs = { freeDays: [], earliest: 0, latest: 24 * 60, compact: true, examGap: 0, allowOverlap: false, optional: [] };
 
-export interface Option { picks: Record<string, string>; days: number; gaps: number; early: number; score: number }
+export interface Option {
+  picks: Record<string, string>; days: number; gaps: number; early: number; score: number;
+  /** Elective courses left out of this timetable. */
+  skip?: string[];
+  /** Minutes of lectures that overlap (only with allowOverlap). */
+  overlap?: number;
+  /** Shortest gap in days between two Moed A exams of the courses taken (null: fewer than two dated exams). */
+  examGapMin?: number | null;
+}
 
 export const DAY_NAMES_HE = ["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"];
 
@@ -27,6 +43,17 @@ export function parseRange(s: string): [number, number] | null {
 export const hhmm = (min: number) => `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
 
 const overlap = (a: Lesson, b: Lesson) => a.day === b.day && a.start < b.end && b.start < a.end;
+/** Lectures are usually recorded, so a student may choose to let them overlap. */
+export const isLecture = (type: string) => /הרצא|שיעור|lecture/i.test(type) && !/תרגול|מעבד|tutorial|lab|recitation/i.test(type);
+const overlapMin = (a: Lesson, b: Lesson) => (overlap(a, b) ? Math.min(a.end, b.end) - Math.max(a.start, b.start) : 0);
+
+/** Shortest gap in whole days between the Moed A exams of these courses (null: fewer than two). */
+export function minExamGap(courses: PlanCourse[]): number | null {
+  const ds = courses.map((c) => examDate(c.examA)).filter((x): x is number => x !== null).sort((a, b) => a - b);
+  let min: number | null = null;
+  for (let i = 1; i < ds.length; i++) { const g = Math.round((ds[i] - ds[i - 1]) / 86_400_000); min = min === null ? g : Math.min(min, g); }
+  return min;
+}
 
 /** Groups with exactly the same times are interchangeable for the timetable: keep one, remember the rest. */
 function distinct(groups: Group[]): { rep: Group; ids: string[] }[] {
@@ -65,39 +92,53 @@ export function solve(courses: PlanCourse[], prefs: Prefs, locked: Record<string
   const cap = opts.cap ?? 60000, keep = opts.keep ?? 50;
   const free = new Set(prefs.freeDays);
   const withLessons = courses.filter((c) => c.groups.some((g) => g.lessons.length));
+  const optional = new Set(prefs.optional ?? []);
+  const SKIP = { rep: { id: "", lessons: [] as Lesson[] }, ids: [""] };
   const choices = withLessons.map((c) => {
     let gs = c.groups.filter((g) => g.lessons.every((l) => !free.has(l.day)));
     if (locked[c.code]) gs = gs.filter((g) => g.id === locked[c.code]);
-    return { code: c.code, opts: distinct(gs) };
+    const opts = distinct(gs);
+    // An elective can always be left out (tried last, so timetables that include it come first).
+    return { code: c.code, opts: optional.has(c.code) && !locked[c.code] ? [...opts, SKIP] : opts };
   }).sort((a, b) => a.opts.length - b.opts.length); // fewest choices first: dead ends show up early
   const stuck = choices.find((c) => !c.opts.length)?.code;
   if (stuck) return { options: [], complete: true, stuck };
 
   const best: Option[] = [];
-  let seen = 0;
+  let seen = 0, nodes = 0, stopped = false;
+  const maxNodes = cap * 20; // a basket full of clashes may never reach a whole timetable: stop there too
   const chosen: Lesson[] = [];
   const picks: Record<string, string> = {};
   const push = () => {
     const m = measure(chosen, prefs);
-    const o = { picks: { ...picks }, ...m, score: scoreOf(m, prefs) };
+    const skip = Object.keys(picks).filter((k) => picks[k] === "");
+    const taken = courses.filter((c) => !skip.includes(c.code));
+    let ov = 0;
+    if (prefs.allowOverlap) for (let i = 0; i < chosen.length; i++) for (let j = i + 1; j < chosen.length; j++) ov += overlapMin(chosen[i], chosen[j]);
+    const examGapMin = minExamGap(taken);
+    const want = prefs.examGap ?? 0;
+    const score = scoreOf(m, prefs) + skip.length * 100_000 + ov * 4
+      + (want && examGapMin !== null && examGapMin < want ? (want - examGapMin) * 2_000 : 0);
+    const p = { ...picks }; for (const k of skip) delete p[k];
+    const o: Option = { picks: p, ...m, score, skip, overlap: ov, examGapMin };
     best.push(o); best.sort((a, b) => a.score - b.score); if (best.length > keep) best.pop();
   };
   const go = (i: number): boolean => {
-    if (seen >= cap) return false;
+    if (stopped || seen >= cap || ++nodes > maxNodes) { stopped = true; return false; }
     if (i === choices.length) { seen++; push(); return true; }
     for (const o of choices[i].opts) {
-      if (o.rep.lessons.some((l) => chosen.some((c) => overlap(l, c)))) continue;
+      if (o.rep.lessons.some((l) => chosen.some((c) => overlap(l, c) && !(prefs.allowOverlap && isLecture(l.type) && isLecture(c.type))))) continue;
       picks[choices[i].code] = o.ids[0];
       chosen.push(...o.rep.lessons);
       const ok = go(i + 1);
       chosen.length -= o.rep.lessons.length;
-      if (!ok && seen >= cap) return false;
+      if (!ok) return false;
     }
     return true;
   };
   go(0);
   for (const c of courses) if (!withLessons.includes(c)) for (const o of best) o.picks[c.code] = c.groups[0]?.id ?? "";
-  return { options: best, complete: seen < cap };
+  return { options: best, complete: !stopped };
 }
 
 /** Lessons of a timetable, with the course they belong to. */

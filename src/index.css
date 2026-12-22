@@ -1,5 +1,6 @@
-@import "tailwindcss";
-@source not "../scripts";
+/* Only the app itself: classes mentioned in tests, docs or tools must not end up in the first-load CSS. */
+@import "tailwindcss" source("./");
+@source "../index.html";
 @import "@fontsource-variable/rubik/wght.css";
 
 @theme {

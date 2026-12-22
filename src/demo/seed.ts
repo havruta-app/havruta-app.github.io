@@ -210,6 +210,7 @@ async function seed(lang: "he" | "en") {
 
   // Today's schedule: a tutorial on today's weekday, a meeting and a task (one already done).
   const today = new Date(); const at = (dayOff: number, h: number, m = 0) => { const d = new Date(today); d.setDate(d.getDate() + dayOff); d.setHours(h, m, 0, 0); return Math.floor(d.getTime() / 1000); };
+  { const { DEMO_BASKET } = await import("./catalog"); await setKV("schedule.plan", { source: "technion", sem: "2026_201", codes: DEMO_BASKET, manual: [], locked: {}, done: ["01040031", "01040166", "02340129"] }); }
   await db.classes.put(day(today.getDay(), "16:30", "18:30", 2, "tutorial"));
   await db.plannerItems.bulkPut([
     { id: "demo-meet-1", kind: "meeting", title: he ? "שעת קבלה עם המתרגל" : "Office hours with the TA", courseId: cid(1), due: at(0, 13), endAt: at(0, 14), checklist: [], status: "todo", updatedAt: Date.now() },

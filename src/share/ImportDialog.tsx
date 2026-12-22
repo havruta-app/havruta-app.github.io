@@ -37,7 +37,7 @@ export default function ImportDialog({ item: given, onDone }: { item?: SharedIte
     if (given) return;
     const p = pendingPayload();
     if (!p) { onDone(); return; }
-    decodeItem(p).then(setItem, () => { clearPending(); setErr(t("shared.errBad")); });
+    decodeItem(p).then((i) => { if (i.t === "free") { clearPending(); onDone(); } else setItem(i); }, () => { clearPending(); setErr(t("shared.errBad")); });
   }, [given]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Default: the course whose name matches the item's course label, else a new personal course.
