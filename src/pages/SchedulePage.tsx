@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Alert, Button, Card, Input, Select } from "../components/ui";
@@ -16,6 +16,8 @@ import { isTauSem, tauCourses, tauSemesters, TAU_SOURCE_URL, type TauSemester } 
 import { bguCourse, bguIndex, bguSemesters, BGU_SOURCE_URL, type BguSemester } from "../schedule/bgu";
 import { track } from "../usageLazy";
 import { examItems } from "../schedule/model";
+import { guessSemester } from "../schedule/toCalendar";
+const ImportToCalendarDialog = lazy(() => import("../schedule/ImportDialog").then((m) => ({ default: m.ImportToCalendarDialog })));
 
 type Source = "technion" | "tau" | "bgu" | StaticSource | "manual";
 const INSTITUTION_SOURCE: Record<string, Source> = { "il-technion": "technion", "il-tau": "tau", "il-bgu": "bgu",
@@ -134,7 +136,14 @@ export function SchedulePage() {
     return catalog.filter((c) => !inBasket.has(c.code) && (forms.some((f) => c.code.includes(f)) || (digits.length >= 3 && c.code.replace(/\D/g, "").includes(digits)) || norm(c.name).includes(n))).slice(0, 12);
   }, [catalog, q, plan?.codes, plan?.manual]);
 
+  const [importOpen, setImportOpen] = useState(false);
+  const imported = useLiveQuery(() => db.classes.filter((c) => c.source === "timetable" && !c.deleted).count(), [], 0);
   if (!plan) return <div className="h-40 animate-pulse rounded-2xl bg-slate-100" />;
+  const semRange = () => {
+    const tsem = plan?.source === "tau" ? tauSems.find((s) => s.id === plan.sem) : undefined;
+    const g = guessSemester();
+    return { startIso: tsem?.start ?? sem?.start ?? g.startIso, endIso: tsem?.end ?? sem?.end ?? g.endIso };
+  };
 
   const points = basket.reduce((s, c) => s + (c.points ?? 0), 0);
   const lessons = opt ? lessonsOf(basket, opt.picks) : [];
@@ -185,6 +194,7 @@ export function SchedulePage() {
   const lock = (code: string, group: string) => update({ locked: { ...plan.locked, [code]: group } });
   const unlock = (code: string) => { const locked = { ...plan.locked }; delete locked[code]; update({ locked }); };
 
+  const importBtn = <Button onClick={() => setImportOpen(true)}>📅 {t(imported ? "schedule.imp.buttonUpdate" : "schedule.imp.button")}</Button>;
   const exportIcs = () => {
     if (!picks) return;
     const tsem = plan.source === "tau" ? tauSems.find((s) => s.id === plan.sem) : undefined;
@@ -218,6 +228,7 @@ export function SchedulePage() {
 
   return (
     <div className="space-y-4">
+      {importOpen && picks && <Suspense fallback={null}><ImportToCalendarDialog courses={basket} picks={picks} range={semRange()} onClose={() => setImportOpen(false)} /></Suspense>}
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="text-2xl font-bold text-slate-900">🗓️ {t("schedule.title")}</h1>
         {/* phone: source and semester side by side on their own row; wider: inline at the end */}
@@ -393,6 +404,7 @@ export function SchedulePage() {
               onPick={(code, type, key) => { const cur = { ...(plan.build?.[code] ?? {}) }; if (key === null) delete cur[type]; else cur[type] = key; update({ build: { ...(plan.build ?? {}), [code]: cur } }); }}
               onClear={() => update({ build: {} })}
               actions={picks && (<>
+                {importBtn}
                 <Button variant="subtle" onClick={() => void copyGroups()}>📋 {t("schedule.copyGroups")}</Button>
                 {plan.source !== "manual" && plan.sem && <Button variant="subtle" onClick={() => void share()}>🔗 {t("schedule.share")}</Button>}
                 <Button variant="subtle" onClick={exportIcs}>📅 {t("schedule.exportIcs")}</Button>
@@ -412,6 +424,7 @@ export function SchedulePage() {
                     {Object.keys(plan.locked).length > 0
                       ? <Button variant="subtle" onClick={() => update({ locked: {} })}>🔓 {t("schedule.unlockAll")}</Button>
                       : <Button variant="subtle" onClick={() => update({ locked: { ...opt.picks } })}>🔒 {t("schedule.lockAll")}</Button>}
+                    {importBtn}
                     <Button variant="subtle" onClick={() => void copyGroups()}>📋 {t("schedule.copyGroups")}</Button>
                     {plan.source !== "manual" && plan.sem && <Button variant="subtle" onClick={() => void share()}>🔗 {t("schedule.share")}</Button>}
                     <Button variant="subtle" onClick={exportIcs}>📅 {t("schedule.exportIcs")}</Button>

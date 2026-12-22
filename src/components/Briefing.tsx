@@ -7,7 +7,7 @@
 import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useLiveQuery } from "dexie-react-hooks";
-import { db, getKV, setKV, type Account, type ClassSlot, type Course, type Grade } from "../db/db";
+import { classInWeek, db, getKV, setKV, type Account, type ClassSlot, type Course, type Grade } from "../db/db";
 import { courseName, isHidden, setHidden, useCoursePrefs } from "../courses/prefs";
 import { dueBetween, OVERRIDES_KEY, timeLeftText, type DueItem } from "../reminders";
 import { isDone } from "../moodle/submission";
@@ -166,7 +166,7 @@ interface AgendaRow { key: string; time: string; sort: number; icon: string; tit
 export function agendaRows(day: Date, classes: ClassSlot[], due: DueItem[], names: Map<string, string>, hidden: (id: string) => boolean, lang: string, t: (k: string) => string): AgendaRow[] {
   const rows: AgendaRow[] = [];
   for (const c of classes) {
-    if (c.deleted || c.day !== day.getDay() || (c.courseId && hidden(c.courseId))) continue;
+    if (c.deleted || c.day !== day.getDay() || !classInWeek(c, day) || (c.courseId && hidden(c.courseId))) continue;
     const [h, m] = c.start.split(":").map(Number);
     rows.push({ key: `c:${c.id}`, time: `${c.start}–${c.end}`, sort: h * 60 + m, icon: c.kind === "tutorial" ? "✏️" : c.kind === "lab" ? "🧪" : "🎤", title: c.courseId ? names.get(c.courseId) ?? c.title : c.title, sub: c.location ?? "", href: "#/calendar" });
   }

@@ -195,9 +195,19 @@ export interface ClassSlot {
   end: string;
   kind: "lecture" | "tutorial" | "lab" | "other";
   location?: string;
-  source: "manual" | "ics";
+  source: "manual" | "ics" | "timetable";
+  /** Teaching weeks, yyyy-mm-dd (timetable imports): not shown outside them. */
+  from?: string;
+  until?: string;
+  who?: string;
   updatedAt: number;
   deleted?: boolean; // kept as a marker so a cloud backup does not bring it back
+}
+
+/** Whether a weekly class takes place in the week of `day` (always, unless it has teaching dates). */
+export function classInWeek(c: Pick<ClassSlot, "from" | "until">, day: Date): boolean {
+  const iso = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
+  return (!c.from || iso >= c.from) && (!c.until || iso <= c.until);
 }
 
 /** An assignment Moodle does not know about (course website, Git, lab report…), typed by the student. */
@@ -223,6 +233,8 @@ export interface PlannerItem {
   notes?: string;
   /** Remind this many minutes before (instead of the general reminder times). */
   remindMin?: number;
+  /** Made by "import to calendar" in the timetable: replaced as a whole on the next import. */
+  source?: "timetable";
 }
 
 /** A planned study session on the calendar. */

@@ -3487,7 +3487,28 @@
     "examsToCalendar": "Add exams to calendar",
     "examsAdded_one": "1 exam added to the calendar",
     "examsAdded_other": "{{count}} exams added to the calendar",
-    "notReady": "This institution's data isn't ready yet. We're collecting it now; try again in about an hour."
+    "notReady": "This institution's data isn't ready yet. We're collecting it now; try again in about an hour.",
+    "imp": {
+      "title": "Import to Havruta calendar",
+      "titleUpdate": "Sync to Havruta calendar",
+      "what": "What to include",
+      "classes": "Weekly classes: lectures, tutorials, labs (with room and lecturer)",
+      "exams": "Exams (Moed A and Moed B)",
+      "from": "Semester starts",
+      "to": "Semester ends",
+      "preview": "Importing {{classes}} weekly classes + {{exams}} exams ({{weeks}} weeks)",
+      "badDates": "Pick a start date before the end date.",
+      "note": "Importing again updates the last import, never duplicates. Your own tasks and Moodle assignments are not touched. Classes get no reminders.",
+      "go": "Import to calendar",
+      "update": "Update calendar",
+      "remove": "Remove imported timetable from calendar",
+      "removeConfirm": "Remove all classes and exams imported from the timetable?",
+      "removed": "Imported classes removed from the calendar",
+      "done": "Added {{classes}} weekly classes and {{exams}} exams to the calendar",
+      "updated": "Calendar updated: {{classes}} weekly classes and {{exams}} exams",
+      "button": "Import to Havruta calendar",
+      "buttonUpdate": "Sync to Havruta calendar"
+    }
   },
   "usage": {
     "title": "Anonymous statistics",

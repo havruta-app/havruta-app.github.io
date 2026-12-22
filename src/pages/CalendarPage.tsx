@@ -4,7 +4,7 @@ import { useFocusTrap } from "../components/useFocusTrap";
 import { useTranslation } from "react-i18next";
 import { useOverrides } from "../components/Reminders";
 import { useLiveQuery } from "dexie-react-hooks";
-import { db, type ClassSlot, type Course } from "../db/db";
+import { classInWeek, db, type ClassSlot, type Course } from "../db/db";
 import { dueBetween, type DueItem } from "../reminders";
 import { MODULE_ICON, courseLook } from "../components/look";
 import { Alert, Button, Card, Field, Input, Select } from "../components/ui";
@@ -76,7 +76,7 @@ export function CalendarPage() {
   const dueByDay = (d: number) => due.filter((x) => new Date(x.due * 1000).getDay() === d).sort((a, b) => a.due - b.due);
   const chipsByDay = (d: number) => dueByDay(d).filter((x) => !isTimed(x));
   const timedByDay = (d: number) => dueByDay(d).filter(isTimed);
-  const classesByDay = (d: number) => classes.filter((c) => c.day === d);
+  const classesByDay = (d: number) => classes.filter((c) => c.day === d && classInWeek(c, addDays(anchor, (d - anchor.getDay() + 7) % 7)));
   const blocks = (useLiveQuery(() => db.studyBlocks.where("start").between(anchor.getTime(), weekEnd.getTime()).toArray(), [anchor.getTime()]) ?? []).filter((b) => !b.deleted);
   const blocksByDay = (d: number) => blocks.filter((b) => new Date(b.start).getDay() === d);
   const minOf = (ms: number) => { const x = new Date(ms); return x.getHours() * 60 + x.getMinutes(); };
