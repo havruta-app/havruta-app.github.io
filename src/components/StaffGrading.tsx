@@ -2,6 +2,7 @@ import "../staff/styles";
 import { useFocusTrap } from "./useFocusTrap";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 const GradeImport = lazy(() => import("./GradeImport"));
+const SubmissionViewer = lazy(() => import("../staff/SubmissionViewer"));
 import { createPortal } from "react-dom";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useTranslation } from "react-i18next";
@@ -12,6 +13,8 @@ import {
   parseAiPins, progressByTa, rubricMax, shownTotal, sortSubs, stats, totalFor, type Filter, type Grade, type Pin, type PinCat, type SortBy, type Sub,
 } from "../staff/grading";
 import { DEFAULT_RUBRIC, loadOneSubmission, loadSubs, updateWs, useWorkspace } from "../staff/workspace";
+import { kindByName } from "../staff/submissionFormats";
+import { submissionCache } from "../staff/submissionLoader";
 import { scrubPII } from "../staff/pii";
 import { downloadText } from "../lib/csv";
 import { Alert, Button, Input, Select, Textarea } from "./ui";
@@ -32,6 +35,8 @@ export function StaffGrading({ course, account }: { course: Course; account?: Ac
   const a = assignments.find((x) => x.id === aid) ?? assignments[0];
   const [subs, setSubs] = useState<Sub[] | null>(null);
   const [team, setTeam] = useState(false);
+  // Students' files live in memory only while this course's grading screen is open.
+  useEffect(() => () => submissionCache.clear(), [course.id]);
   const [err, setErr] = useState("");
   const [filter, setFilter] = useState<Filter>("todo");
   const [onlyMine, setOnlyMine] = useState(true);
@@ -173,7 +178,7 @@ function GradePane({ courseId, account, assignId, cmid, aKey, sub, all, team, gr
   const closeConfirm = useMemo(() => () => setConfirm(false), []), closeAi = useMemo(() => () => setAi("idle"), []);
   useFocusTrap(confirmBox, confirm, closeConfirm);
   useFocusTrap(aiBox, ai === "ask", closeAi);
-  const box = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDivElement>(null), fileBox = useRef<HTMLDivElement>(null);
   // Some Moodle versions leave files out of the full list: then ask for this one submission.
   const [extra, setExtra] = useState<{ text?: string; files: { name: string; url: string }[] } | null>(null);
   const [fetching, setFetching] = useState(false);
@@ -185,7 +190,7 @@ function GradePane({ courseId, account, assignId, cmid, aKey, sub, all, team, gr
   }, [account, assignId, sub]);
   const text = sub.text ?? extra?.text;
   const files = sub.files?.length ? sub.files : extra?.files ?? [];
-  const kindOf = (n: string) => (/\.pdf$/i.test(n) ? "pdf" : /\.(png|jpe?g|gif|webp)$/i.test(n) ? "image" : /\.(c|h|cpp|py|java|js|ts|txt|md|m|sql|hs|rs|go)$/i.test(n) ? "text" : "other");
+  const shownFile = files.find((f) => f.url === preview);
   const graderUrl = account && cmid ? `${account.siteUrl.replace(/\/$/, "")}/mod/assign/view.php?id=${cmid}&action=grader&userid=${sub.userid}` : "";
   const members = useMemo(() => (sub.groupId ? all.filter((s) => s.groupId === sub.groupId).map((s) => s.userid) : [sub.userid]), [all, sub]);
   const total = totalFor(g, rubric);
@@ -222,7 +227,7 @@ function GradePane({ courseId, account, assignId, cmid, aKey, sub, all, team, gr
 
   function onSelect() {
     const s = getSelection();
-    const txt = s && !s.isCollapsed && box.current?.contains(s.anchorNode) ? s.toString().trim() : "";
+    const txt = s && !s.isCollapsed && [box, fileBox].some((b) => b.current?.contains(s.anchorNode)) ? s.toString().trim() : "";
     setSel(txt.slice(0, 300));
   }
   const addPin = (cat: PinCat) => { const p: Pin = { id: pid(), cat, quote: sel || undefined, comment: "" }; void save((x) => ({ ...x, pins: [...x.pins, p] })); setSel(""); getSelection()?.removeAllRanges(); };
@@ -299,20 +304,21 @@ function GradePane({ courseId, account, assignId, cmid, aKey, sub, all, team, gr
             <p className="mb-1.5 text-xs font-semibold text-slate-600">📎 {t("grading.files", { count: files.length })}</p>
             <ul className="space-y-1">
               {files.map((f) => {
-                const k = kindOf(f.name);
+                const icon = { pdf: "📕", image: "🖼️", text: "📄", markdown: "📄", notebook: "📓", zip: "🗜️", docx: "📘", other: "📎" }[kindByName(f.name)];
                 return (
                   <li key={f.url} className="flex flex-wrap items-center gap-2 text-sm">
-                    <span className="min-w-0 flex-1 truncate" dir="auto">{k === "pdf" ? "📕" : k === "image" ? "🖼️" : k === "text" ? "📄" : "📎"} {f.name}</span>
-                    {(k === "pdf" || k === "image") && <button type="button" onClick={() => setPreview(preview === f.url ? null : f.url)} className="rounded-lg px-2 py-0.5 text-xs text-brand-700 hover:bg-brand-50" aria-expanded={preview === f.url}>{preview === f.url ? t("grading.hidePreview") : t("grading.preview")}</button>}
-                    <a href={f.url} target="_blank" rel="noopener" className="rounded-lg bg-brand-700 px-2.5 py-0.5 text-xs font-medium text-white hover:bg-brand-800">{t("grading.openFile")}</a>
+                    <span className="min-w-0 flex-1 truncate" dir="auto">{icon} {f.name}</span>
+                    <button type="button" onClick={() => setPreview(preview === f.url ? null : f.url)} className="min-h-8 rounded-lg bg-brand-700 px-3 py-0.5 text-xs font-medium text-white hover:bg-brand-800" aria-expanded={preview === f.url}>{preview === f.url ? t("grading.hidePreview") : t("grading.preview")}</button>
+                    <a href={f.url} target="_blank" rel="noopener noreferrer" className="rounded-lg px-2 py-1 text-xs text-brand-700 hover:bg-brand-50">{t("grading.openFile")}</a>
                   </li>
                 );
               })}
             </ul>
-            {preview && (kindOf(files.find((f) => f.url === preview)?.name ?? "") === "image"
-              ? <img src={preview} alt="" className="mt-2 max-h-[70vh] w-full rounded-lg object-contain" />
-              : <iframe src={preview} title={t("grading.preview")} className="mt-2 h-[70vh] w-full rounded-lg border border-slate-200" />)}
-            {preview && <p className="mt-1 text-xs text-slate-500">{t("grading.previewHint")}</p>}
+            {shownFile && (
+              <div ref={fileBox} onMouseUp={onSelect} onTouchEnd={onSelect} onKeyUp={onSelect}>
+                <Suspense fallback={<div className="mt-2 h-48 animate-pulse rounded-xl bg-slate-100" />}><SubmissionViewer key={shownFile.url} file={shownFile} account={account} onClose={() => setPreview(null)} /></Suspense>
+              </div>
+            )}
           </div>
         )}
         <div ref={box} onMouseUp={onSelect} onTouchEnd={onSelect} onKeyUp={onSelect} className="staff-sub max-h-[50vh] overflow-auto p-4" dir="auto">

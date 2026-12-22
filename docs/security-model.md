@@ -134,3 +134,10 @@ A group can be announced to its course (`src/social/openGroups.ts`). The announc
 - **Through the relays (`#/s/n/<event id>~<key>`):** for items too large for a link. The encoded item is encrypted (AES-GCM, a fresh random 256-bit key per item) and posted as a kind-30078 event signed by a throwaway key, so it is not tied to the student's Nostr identity and names no course. The key exists only in the link. Relays may delete the event; the reader then sees "no longer available".
 - **Opening:** every payload is size-capped before and while decompressing (256 KB of JSON at most), parsed in a try/catch, checked against a strict schema (version 1 only, lengths and counts capped), and rendered through the same Markdown sanitizer as the rest of the app. An event from the relays must have exactly the requested id, a valid signature and decrypt with the link's key.
 - **Saving:** "Save to my Havruta" keeps only the encoded payload in `localStorage` for at most a day, until setup or unlock. Saved cards start with a fresh review history; the sender's history is never shared.
+
+## Submitted files on the grading screen
+- A submission is fetched as bytes and drawn by Havruta (`src/staff/submissionLoader.ts`, `SubmissionViewer.tsx`). Moodle is never framed.
+- Order: the browser, then the extension (0.7.0+, only `/webservice/pluginfile.php/` on a site the user allowed, no cookies, nothing stored), then the user's own proxy if set.
+- Files stay in memory only: up to six, cleared when leaving the course's grading screen. Requests use `no-store`, so the browser's disk cache does not keep them either.
+- Submitted HTML is shown as source text; SVG only inside `<img>`; notebooks never render HTML output; downloads use a neutral type so a submitted page cannot open as part of this site.
+- ZIP files are listed from their index without unpacking, with limits on the number of files, total size and ratio.

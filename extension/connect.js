@@ -13,16 +13,30 @@ const T = he ? {
 document.documentElement.lang = he ? "he" : "en";
 document.documentElement.dir = he ? "rtl" : "ltr";
 const $ = (id) => document.getElementById(id);
-$("title").textContent = T.title;
-$("body").textContent = T.body;
-$("allow").textContent = T.allow;
+const F = he ? {
+  title: "הצגת הגשות בתוך חברותא",
+  body: "חברותא מבקשת להביא קבצים שהוגשו באתר ה-Moodle הזה, כדי להציג אותם במסך הבדיקה:",
+  points: ["רק קבצים שפותחים בחברותא, עם ההרשאות שיש לכם ב-Moodle.", "הקובץ עובר רק ללשונית חברותא שביקשה אותו.", "התוסף לא שומר קבצים ולא שולח אותם לשום מקום אחר."],
+  allow: "אישור",
+} : {
+  title: "Show submissions inside Havruta",
+  body: "Havruta is asking to bring submitted files from this Moodle site, to show them on the grading screen:",
+  points: ["Only files you open in Havruta, with the access you already have in Moodle.", "A file goes only to the Havruta tab that asked for it.", "The extension doesn't keep files or send them anywhere else."],
+  allow: "Allow",
+};
+function show(x) {
+  $("title").textContent = x.title;
+  $("body").textContent = x.body;
+  $("allow").textContent = x.allow;
+  $("points").replaceChildren(...x.points.map((p) => { const li = document.createElement("li"); li.textContent = p; return li; }));
+}
 $("cancel").textContent = T.cancel;
-for (const p of T.points) { const li = document.createElement("li"); li.textContent = p; $("points").append(li); }
 
 const id = new URLSearchParams(location.search).get("id");
 const showError = (m) => { $("error").textContent = m; $("error").hidden = false; };
 
 const req = await chrome.runtime.sendMessage({ type: "havruta:get-request", id });
+show(req?.files ? F : T);
 if (!req?.ok) {
   showError(T.expired);
   $("allow").disabled = true;

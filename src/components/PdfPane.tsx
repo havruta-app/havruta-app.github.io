@@ -3,14 +3,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import type { PDFDocumentProxy } from "pdfjs-dist";
+import { PDF_TEXT_CSS, openPdf } from "../study/pdfjs";
 import { fixVisualHebrew, looksVisualHebrew } from "../study/search";
 import { Alert } from "./ui";
-
-/** The rules pdf.js needs to lay its invisible text over the page (from its pdf_viewer.css, Apache-2.0). */
-const CSS = `.pdfText{position:absolute;text-align:initial;inset:0;overflow:clip;line-height:1;letter-spacing:normal;word-spacing:normal;text-size-adjust:none;transform-origin:0 0;z-index:1;--min-font-size:1;--text-scale-factor:calc(var(--total-scale-factor)*var(--min-font-size));--min-font-size-inv:calc(1/var(--min-font-size))}
-.pdfText :is(span,br){color:transparent;position:absolute;white-space:pre;cursor:text;transform-origin:0% 0%;user-select:text;-webkit-user-select:text}
-.pdfText>:not(.markedContent),.pdfText .markedContent span:not(.markedContent){z-index:1;--font-height:0;font-size:calc(var(--text-scale-factor)*var(--font-height));--scale-x:1;--rotate:0deg;transform:rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv))}
-.pdfText .markedContent{display:contents}.pdfText ::selection{background:rgb(90 120 255/.3)}`;
 
 export interface PdfAction { id: string; label: string; run: (text: string, page: number) => void }
 
@@ -29,11 +24,8 @@ export function PdfPane({ blob, actions }: { blob: Blob; actions: PdfAction[] })
     let dead = false, stop: (() => void) | undefined;
     setDoc(null); setErr(false); setPage(1);
     void (async () => {
-      const pdfjs = await import("pdfjs-dist");
-      pdfjs.GlobalWorkerOptions.workerSrc = (await import("pdfjs-dist/build/pdf.worker.min.mjs?url")).default;
-      const data = new Uint8Array(await blob.arrayBuffer());
-      if (dead) return;
-      const task = pdfjs.getDocument({ data });
+      const task = await openPdf(new Uint8Array(await blob.arrayBuffer()));
+      if (dead) return void task.destroy();
       stop = () => void task.destroy();
       const d = await task.promise;
       if (!dead) setDoc(d);
@@ -102,7 +94,7 @@ export function PdfPane({ blob, actions }: { blob: Blob; actions: PdfAction[] })
   const btn = "min-h-9 min-w-9 rounded-lg px-2 text-slate-700 hover:bg-slate-100 disabled:opacity-40";
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <style>{CSS}</style>
+      <style>{PDF_TEXT_CSS}</style>
       <div className="flex flex-wrap items-center gap-1 border-b border-slate-200 bg-white px-2 py-1 text-sm" role="toolbar" aria-label={t("studio.toolbar")}>
         <button type="button" className={btn} disabled={page <= 1} onClick={() => to(page - 1)} aria-label={t("studio.prev")}><span aria-hidden className="inline-block rtl:rotate-180">‹</span></button>
         <label className="flex items-center gap-1 text-xs text-slate-600">{t("studio.page")}

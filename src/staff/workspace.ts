@@ -138,7 +138,8 @@ export async function loadOneSubmission(account: Account, assignId: number, sub:
 const htmlToCode = (h: string) => h.replace(/<\/p>|<br>/g, "\n").replace(/<[^>]+>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
 
 /* Sample submissions for the demo: made-up names, typical first-year answers. */
-function demoSubs(a: Assignment): { subs: Sub[]; team: boolean } {
+async function demoSubs(a: Assignment): Promise<{ subs: Sub[]; team: boolean }> {
+  const { demoFiles } = await import("./demoFiles");
   const he = typeof document === "undefined" || document.documentElement.lang !== "en";
   const names = !he ? ["Noa Levi", "Itai Cohen", "Maya Peretz", "Jonathan Azoulay", "Shira Mizrahi", "Omer Biton", "Tamar Avraham", "Daniel Friedman", "Roni Shapira", "Adam Golan", "Lia Rosen", "Uri Haddad"] : ["נועה לוי", "איתי כהן", "מאיה פרץ", "יונתן אזולאי", "שירה מזרחי", "עומר ביטון", "תמר אברהם", "דניאל פרידמן", "רוני שפירא", "אדם גולן", "ליה רוזן", "אורי חדד"];
   const answers = [
@@ -151,7 +152,7 @@ function demoSubs(a: Assignment): { subs: Sub[]; team: boolean } {
   const subs: Sub[] = names.map((name, i) => {
     const group = i < 6 ? Math.floor(i / 2) + 1 : undefined;
     const status: Sub["status"] = i === 11 ? "new" : i === 10 ? "draft" : "submitted";
-    return { userid: 100 + i, name, status, groupId: group, groupName: group ? (he ? `צוות ${group}` : `Team ${group}`) : undefined, text: status === "new" ? undefined : answers[i % 3], files: status === "submitted" ? [{ name: `hw_${100 + i}.c`, url: URL.createObjectURL(new Blob([htmlToCode(answers[i % 3])], { type: "text/plain;charset=utf-8" })) }] : [], submittedAt: status === "submitted" ? due - (i === 4 || i === 8 ? -3_600_000 : 86_400_000) : undefined, late: i === 4 || i === 8,
+    return { userid: 100 + i, name, status, groupId: group, groupName: group ? (he ? `צוות ${group}` : `Team ${group}`) : undefined, text: status === "new" ? undefined : answers[i % 3], files: status === "submitted" ? demoFiles(i, 100 + i, htmlToCode(answers[i % 3]), he) : [], submittedAt: status === "submitted" ? due - (i === 4 || i === 8 ? -3_600_000 : 86_400_000) : undefined, late: i === 4 || i === 8,
       // Two students already graded in Moodle by another TA.
       moodleGrade: i === 6 ? 88 : i === 7 ? 72 : undefined };
   });

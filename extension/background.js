@@ -18,6 +18,8 @@
  * The login may also end in another tab (some identity providers open one): any tab whose token
  * is signed with a pending request's one-time passport is accepted.
  *
+ * It can also bring a submitted file to the grading screen (see sendFile below).
+ *
  * All state lives in chrome.storage.session so the worker can be suspended mid-login (2FA can take minutes).
  */
 import { decodeTokenUrl, signedFor } from "./token.js";
@@ -43,6 +45,53 @@ export function normaliseSite(siteUrl) {
   if (u.protocol !== "https:" && !(u.protocol === "http:" && isLocal(u))) throw new Error("HTTPS_REQUIRED");
   return `${u.origin}${u.pathname.replace(/\/+$/, "")}`;
 }
+
+/**
+ * A submitted file for the grading screen. Moodle forbids showing its files inside other sites, so the Havruta page
+ * asks for the bytes. Only for Havruta pages, only token-protected file addresses of a Moodle site the user allowed,
+ * without cookies. The bytes go straight back to the tab that asked; nothing is stored or logged.
+ */
+const MAX_FILE = 50 * 1024 * 1024;
+export function fileUrlAllowed(url) {
+  try {
+    const u = new URL(url);
+    return (u.protocol === "https:" || (u.protocol === "http:" && isLocal(u))) && /\/webservice\/pluginfile\.php\//.test(u.pathname);
+  } catch { return false; }
+}
+function toBase64(bytes) {
+  let s = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+async function sendFile(port, url, signal) {
+  if (!port.sender?.tab || !appAllowed(port.sender.url) || !fileUrlAllowed(url)) return port.postMessage({ error: "NOT_ALLOWED" });
+  const origin = new URL(url).origin;
+  if (!(await chrome.permissions.contains({ origins: [`${origin}/*`] }))) return port.postMessage({ error: "NO_PERMISSION" });
+  const res = await fetch(url, { credentials: "omit", cache: "no-store", referrerPolicy: "no-referrer", signal });
+  if (new URL(res.url).origin !== origin) return port.postMessage({ error: "REDIRECTED" });
+  if (!res.ok) return port.postMessage({ error: `HTTP_${res.status}` });
+  const size = Number(res.headers.get("content-length")) || 0;
+  if (size > MAX_FILE) return port.postMessage({ error: "TOO_BIG" });
+  port.postMessage({ head: { type: res.headers.get("content-type") ?? "", size } });
+  const reader = res.body.getReader();
+  for (let got = 0; ;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    got += value.length;
+    if (got > MAX_FILE) { void reader.cancel(); return port.postMessage({ error: "TOO_BIG" }); }
+    port.postMessage({ chunk: toBase64(value) });
+  }
+  port.postMessage({ done: true });
+}
+chrome.runtime.onConnect.addListener((port) => {
+  if (port.name !== "havruta:file") return;
+  const ctl = new AbortController();
+  port.onDisconnect.addListener(() => ctl.abort());
+  port.onMessage.addListener((m) => {
+    // The error never carries the address: it contains the token.
+    sendFile(port, m?.url, ctl.signal).catch(() => { try { port.postMessage({ error: "NETWORK" }); } catch { /* the tab is gone */ } });
+  });
+});
 
 const store = chrome.storage.session;
 const getReq = async (id) => (await store.get(`req:${id}`))[`req:${id}`];
@@ -84,16 +133,18 @@ async function startLaunch(req, tabId) {
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   (async () => {
-    if (msg?.type === "havruta:request-token") {
+    if (msg?.type === "havruta:request-token" || msg?.type === "havruta:request-access") {
+      const files = msg.type === "havruta:request-access";
       if (!sender.tab || !appAllowed(sender.url)) return sendResponse({ ok: false, error: "NOT_ALLOWED" });
       let siteUrl;
       try { siteUrl = normaliseSite(msg.siteUrl); } catch (e) { return sendResponse({ ok: false, error: e.message }); }
       for (const old of await pending()) if (Date.now() - old.created > TIMEOUT_MS) await delReq(old.id);
       const id = crypto.randomUUID();
-      const req = { id, siteUrl, requestId: msg.requestId, replyTabId: sender.tab.id, created: Date.now() };
+      const req = { id, siteUrl, requestId: msg.requestId, replyTabId: sender.tab.id, created: Date.now(), files };
       await setReq(req);
       // Already approved this Moodle site before: skip the approval page and go straight to Moodle.
       if (await chrome.permissions.contains({ origins: [`${new URL(siteUrl).origin}/*`] })) {
+        if (files) { await finish(req, { ok: true }); return sendResponse({ ok: true }); }
         const tab = await chrome.tabs.create({ url: "about:blank", openerTabId: sender.tab.id });
         await startLaunch(req, tab.id);
       } else {
@@ -104,13 +155,15 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
     if (msg?.type === "havruta:get-request") {
       const req = await getReq(msg.id);
-      return sendResponse(req ? { ok: true, siteUrl: req.siteUrl } : { ok: false });
+      return sendResponse(req ? { ok: true, siteUrl: req.siteUrl, files: !!req.files } : { ok: false });
     }
 
     if (msg?.type === "havruta:launch") {
       const req = await getReq(msg.id);
       if (!req || !sender.tab) return sendResponse({ ok: false, error: "EXPIRED" });
-      await startLaunch(req, sender.tab.id);
+      // Access to files only: the permission was just granted, there is nothing to log in to.
+      if (req.files) await finish({ ...req, launchTabId: sender.tab.id }, { ok: true });
+      else await startLaunch(req, sender.tab.id);
       return sendResponse({ ok: true });
     }
 

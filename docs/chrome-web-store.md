@@ -12,9 +12,9 @@ Publishing turns installation into one click on **Add to Chrome**: no zip file a
    - **Permissions justification:**
      - `webRequest`: read Moodle's `moodlemobile://token=` redirect on the user's own Moodle site.
      - `storage`: keep the login request while the user signs in.
-     - Optional host permission: requested per Moodle site, only after the user clicks Allow.
+     - Optional host permission: requested per Moodle site, only after the user clicks Allow. Used to read the login redirect and, for teaching staff, to fetch a submitted file they open on the grading screen (since 0.7.0).
    - **Privacy policy URL:** https://havruta-app.github.io/privacy.html
-   - **Data usage:** collects "Authentication information" (the Moodle token), which is passed only to the user's own Havruta tab and never sold or transferred.
+   - **Data usage:** collects "Authentication information" (the Moodle token), which is passed only to the user's own Havruta tab and never sold or transferred. Since 0.7.0 also "Website content": a submitted file the grader opens, passed only to their own Havruta tab and never stored.
    - **Graphics** (in `docs/store-assets/`): three 1280×800 screenshots and the 440×280 small promo tile. The store icon is `extension/icon128.png`.
 4. Submit for review. The first review usually takes a few days.
 5. After approval, replace the "Download extension" link in `src/pages/Connect.tsx` with the store URL.
