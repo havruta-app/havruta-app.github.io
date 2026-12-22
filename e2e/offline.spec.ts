@@ -30,3 +30,16 @@ test("offline: add a task without network, nothing lost after reconnecting", asy
   await go(page, "#/");
   await expect(page.locator("main")).not.toBeEmpty();
 });
+
+test("offline: a refresh still opens the app with everything in it", async ({ page, context, errors }) => {
+  await enterDemo(page);
+  await page.waitForFunction(async () => !!(await navigator.serviceWorker?.ready), null, { timeout: 30_000 });
+  await page.reload();
+  await page.waitForFunction(() => !!navigator.serviceWorker?.controller, null, { timeout: 30_000 });
+  await settle(page, 1500);
+  await context.setOffline(true);
+  await page.reload(); await settle(page, 800);
+  for (const r of ["#/", "#/courses", "#/notes", "#/grades"]) { await page.evaluate((h) => { location.hash = h; }, r); await settle(page, 400); await expect(page.locator("main")).toBeVisible(); }
+  await context.setOffline(false);
+  expect(errors.filter((e) => !/ERR_INTERNET_DISCONNECTED|Failed to load resource/.test(String(e)))).toEqual([]);
+});

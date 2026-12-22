@@ -152,7 +152,8 @@ export async function folders(): Promise<Folder[]> {
   // Graph does not say which folder is which in the list; ask for the well-known ones by name.
   // Cached per mailbox: these ids never change, and asking for six folders on every refresh hits Outlook's limit.
   const ck = `havruta.mail.well.${localStorage.getItem(ACC_KEY) ?? ""}`;
-  let known = JSON.parse(sessionStorage.getItem(ck) ?? "null") as [string, string][] | null;
+  let known: [string, string][] | null = null;
+  try { const v: unknown = JSON.parse(sessionStorage.getItem(ck) ?? "null"); if (Array.isArray(v)) known = v as [string, string][]; } catch { /* ask again */ }
   if (!known) {
     known = [];
     for (const w of WELL) { const r = await g(`/me/mailFolders/${w}?$select=id`); if (r.ok) known.push([(await r.json()).id as string, w]); }

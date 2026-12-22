@@ -18,7 +18,7 @@ let stop: (() => void) | null = null;
 /** Forgets everything on logout and when another page of the site opens; other tabs of the same course keep it. */
 export function watchGrading(courseId: string) {
   stop?.();
-  const here = () => decodeURIComponent(location.hash.split("?")[0]) === `#/course/${courseId}`;
+  const here = () => location.hash.split("?")[0] === `#/course/${encodeURIComponent(courseId)}`;
   const leave = () => { if (!here()) { endGrading(); stop?.(); } };
   const lock = () => { if (!vault.isUnlocked()) endGrading(); };
   const closing = (e: BeforeUnloadEvent) => { if (unsavedMarks()) e.preventDefault(); };

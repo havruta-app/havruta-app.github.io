@@ -7,7 +7,7 @@ import { BottomNav, FocusPill, LangSelect, Sidebar, type NavItem } from "./compo
 import { useAllTexts } from "./i18n";
 import { setFocusWords } from "./planner/focusRun";
 import { vault } from "./crypto/vault";
-import { go, useOnline, useRoute, useUnlocked } from "./components/hooks";
+import { go, useOnline, useRoute, useUnlocked, fromUrl } from "./components/hooks";
 import { parseInvite } from "./social/groups";
 import type { Group } from "./db/db";
 import { LockScreen } from "./pages/LockScreen";
@@ -228,7 +228,7 @@ export default function App() {
   else if (pair) page = <PairReceive blob={pair.blob} onDone={() => setPair(null)} />;
   else if (invite) page = <JoinGroup group={invite} onDone={() => { setInvite(null); go("groups"); }} />;
   else if (route[0] === "connect") page = <Connect />;
-  else if (route[0] === "course" && route[1]) page = <CoursePage key={route[1]} courseId={decodeURIComponent(route[1])} />;
+  else if (route[0] === "course" && route[1]) page = <CoursePage key={route[1]} courseId={fromUrl(route[1])} />;
   else if (route[0] === "groups") page = <GroupsPage groupId={route[1]} />;
   else if (route[0] === "settings") page = <SettingsPage />;
   else if (route[0] === "grades") page = <GradesPage />;

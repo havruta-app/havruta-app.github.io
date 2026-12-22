@@ -80,10 +80,13 @@ export function officeXmlText(xml: string, para: "a:p" | "w:p", run: "a:t" | "w:
   }).filter((l) => l.trim()).join("\n");
 }
 
+const MAX_UNPACKED = 300 * 1024 * 1024;
+
 async function officePages(blob: Blob, kind: "pptx" | "docx"): Promise<Page[]> {
   const { unzipSync, strFromU8 } = await import("fflate");
+  let size = 0; // a small file can unpack to gigabytes: stop at an amount no real document reaches
   const files = unzipSync(new Uint8Array(await blob.arrayBuffer()), {
-    filter: (f) => (kind === "pptx" ? /^ppt\/(slides|notesSlides)\/\w+\d+\.xml$/.test(f.name) : f.name === "word/document.xml"),
+    filter: (f) => (size += f.originalSize) < MAX_UNPACKED && (kind === "pptx" ? /^ppt\/(slides|notesSlides)\/\w+\d+\.xml$/.test(f.name) : f.name === "word/document.xml"),
   });
   if (kind === "docx") {
     const xml = files["word/document.xml"];

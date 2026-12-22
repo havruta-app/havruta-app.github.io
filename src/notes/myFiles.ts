@@ -118,7 +118,8 @@ export function utf16Runs(b: Uint8Array, min = 4): string[] {
 export async function readSdocx(buf: Uint8Array): Promise<SdocxResult> {
   const { unzipSync } = await import("fflate");
   let entries: Record<string, Uint8Array>;
-  try { entries = unzipSync(buf); } catch { return { images: [], text: "", encrypted: true }; }
+  let size = 0;
+  try { entries = unzipSync(buf, { filter: (f) => (size += f.originalSize) < 300 * 1024 * 1024 }); } catch { return { images: [], text: "", encrypted: true }; }
   const images: Uint8Array[] = [];
   const texts: string[] = [];
   for (const [name, data] of Object.entries(entries)) {

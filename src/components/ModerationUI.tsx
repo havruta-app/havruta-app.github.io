@@ -31,7 +31,7 @@ export function AnnouncementBanner() {
   const { t, i18n } = useTranslation();
   const { list } = useModeration();
   const a = list.announcement;
-  const [dismissed, setDismissed] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem("havruta.dismissedAnnouncementIds") ?? "[]"); } catch { return []; } });
+  const [dismissed, setDismissed] = useState<string[]>(() => { try { const v: unknown = JSON.parse(localStorage.getItem("havruta.dismissedAnnouncementIds") ?? "[]"); return Array.isArray(v) ? v as string[] : []; } catch { return []; } });
   if (!a || dismissed.includes(a.id) || !isActive({ expiresAt: a.expiresAt ?? null })) return null;
   const he = i18n.language === "he";
   return (
