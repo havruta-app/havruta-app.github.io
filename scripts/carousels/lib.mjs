@@ -30,7 +30,7 @@ export async function open(browser, { preset = "student", w = 360, h = 720, dsf 
     for (const [k, v] of Object.entries({ "havruta.lang": "he", "havruta.tour.done": "1", "havruta.theme": "light", "havruta.feedback.hidden": "1" })) localStorage.setItem(k, v);
     addEventListener("DOMContentLoaded", () => { const s = document.createElement("style"); s.textContent = css; document.head.appendChild(s); });
   }, CSS);
-  page.setDefaultTimeout(9000);
+  page.setDefaultTimeout(9000); page.setDefaultNavigationTimeout(45000);
   if (preset) {
     await page.goto(`${BASE}/?demo=${preset}`);
     await page.waitForFunction(() => sessionStorage.getItem("havruta.demo") === "1", null, { timeout: 40000 });

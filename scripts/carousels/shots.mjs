@@ -1,10 +1,10 @@
 // Recipes: how to reach every screen the carousels show. Each family runs in its own fresh demo tab.
 import { SHOTS, btn, card, course, go, open, phone, sleep, step } from "./lib.mjs";
 
-const day = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
-const guestLink = async (page) => decodeURIComponent(await page.getByRole("link", { name: /שליחה בוואטסאפ|WhatsApp/ }).last().getAttribute("href")).match(/#\/s\/\S+/)[0];
+export const day = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+export const guestLink = async (page) => decodeURIComponent(await page.getByRole("link", { name: /שליחה בוואטסאפ|WhatsApp/ }).last().getAttribute("href")).match(/#\/s\/\S+/)[0];
 /** More sample content, in the demo database only. */
-const seed = (page) => page.evaluate(async () => {
+export const seed = (page) => page.evaluate(async () => {
   const { db } = await import("/src/db/db.ts"); const { newCard } = await import("/src/study/srs.ts");
   const cid = "demo-technion:1:1", now = Date.now();
   const pages = {
@@ -32,7 +32,7 @@ const seed = (page) => page.evaluate(async () => {
     ["עצי B", "עצים", "גובה: $h \\le \\log_t \\frac{n+1}{2}$\n\nמפתחות בצומת: $t-1$ עד $2t-1$"],
   ].map(([title, unit, body], i) => ({ ...tpl, id: `car-note-${i}`, title, unit, body, updatedAt: now })));
 });
-const staffPost = (page) => page.evaluate(async () => {
+export const staffPost = (page) => page.evaluate(async () => {
   const { db, setKV } = await import("/src/db/db.ts"); const q = (await db.posts.toArray()).find((p) => p.title?.includes("בשאלה 3 בתרגיל 2")); if (!q) throw new Error("no question");
   const ta = "7a".repeat(32), name = "יואב בר";
   await setKV(`roster.${q.courseHash}`, [name]); await setKV(`roster.keys.${q.courseHash}`, { [ta]: name });
