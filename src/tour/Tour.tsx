@@ -58,13 +58,16 @@ function Stops({ steps, onClose }: { steps: ReturnType<typeof stepsFor>; onClose
       setReady(true);
     })();
     const measureAgain = () => { measure(el); setSize({ w: innerWidth, h: innerHeight }); };
+    // The page may still be filling in: follow the target when it moves or grows.
+    const follow = setInterval(() => { if (live && el?.isConnected) measure(el); }, 400);
     addEventListener("resize", measureAgain);
     addEventListener("scroll", measureAgain, true);
-    return () => { live = false; removeEventListener("resize", measureAgain); removeEventListener("scroll", measureAgain, true); };
+    return () => { live = false; clearInterval(follow); removeEventListener("resize", measureAgain); removeEventListener("scroll", measureAgain, true); };
     function measure(e: Element | null) {
       if (!e) return setRect(null);
       const b = e.getBoundingClientRect();
-      setRect({ top: b.top - PAD, bottom: b.bottom + PAD, left: b.left - PAD, width: b.width + PAD * 2, height: b.height + PAD * 2 });
+      const n = { top: b.top - PAD, bottom: b.bottom + PAD, left: b.left - PAD, width: b.width + PAD * 2, height: b.height + PAD * 2 };
+      setRect((o) => (o && (Object.keys(n) as (keyof Rect)[]).every((k) => Math.abs(o[k] - n[k]) < 1) ? o : n));
     }
   }, [i]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -87,14 +90,14 @@ function Stops({ steps, onClose }: { steps: ReturnType<typeof stepsFor>; onClose
   const pos = rect && !phone ? placeCard(rect, size.w, size.h, cardW, cardH) : null;
   const style: React.CSSProperties = pos
     ? { top: pos.top, left: pos.left, width: cardW }
-    : phone ? { left: 12, right: 12, bottom: `calc(12px + env(safe-area-inset-bottom))` }
+    : phone ? { left: 12, right: 12, ...(rect && rect.top > size.h / 2 ? { top: "calc(12px + env(safe-area-inset-top))" } : { bottom: "calc(12px + env(safe-area-inset-bottom))" }) }
     : { top: "50%", left: "50%", width: cardW, transform: "translate(-50%, -50%)" };
 
   return createPortal(
     <div className="fixed inset-0 z-[70] print:hidden" aria-live="polite">
       {/* The dimmed screen with a lit window around the target. */}
       {rect ? (
-        <div aria-hidden className="pointer-events-none fixed rounded-2xl ring-2 ring-white/70 transition-all duration-300"
+        <div aria-hidden data-tour-light className="pointer-events-none fixed rounded-2xl ring-2 ring-white/70 transition-all duration-300"
           style={{ top: rect.top, left: rect.left, width: rect.width, height: rect.height, boxShadow: "0 0 0 200vmax rgba(15, 23, 42, 0.55)" }} />
       ) : <div aria-hidden className="fixed inset-0 bg-slate-900/55 transition-opacity" />}
       <div className="fixed inset-0" onClick={(e) => e.stopPropagation()} />

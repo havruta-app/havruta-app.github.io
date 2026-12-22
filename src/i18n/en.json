@@ -2921,47 +2921,35 @@
     "replay": "Take the app tour",
     "welcome": {
       "title": "Welcome to Havruta",
-      "body": "A one-minute tour of the places you'll use most. Skip any time, and replay it from Settings or the demo strip."
+      "body": "All your studies in one place. A short tour of the places you'll use most; skip any time. To see it again: Settings."
     },
     "deadlines": {
-      "title": "What's due",
-      "body": "The work you still have to hand in, in order. What you submit gets a green mark, stays crossed out for a short while and then leaves the list."
-    },
-    "agenda": {
-      "title": "Your day",
-      "body": "Today's and tomorrow's classes, tasks and meetings. When the week is empty, the next things on your schedule show up. Tick the circle to mark a task done."
-    },
-    "messages": {
-      "title": "Course messages",
-      "body": "The latest announcements and forum posts from your courses. Tap one to read it in full inside the course."
+      "title": "My day",
+      "body": "The work you still have to hand in, in order. Next to it: today's agenda and the latest messages from your lecturers. A good first screen for the morning."
     },
     "courses": {
       "title": "Your courses",
-      "body": "All your Moodle courses. Give a course your own name, or hide one you don't need with the eye button."
+      "body": "All your Moodle courses show up here by themselves, by semester, even if you study at more than one institution."
     },
     "course": {
       "title": "Inside a course",
-      "body": "Materials, recordings, assignments, messages and grades, each in its own tab. The side shows your course grade and the next submission."
-    },
-    "exams": {
-      "title": "Past exams",
-      "body": "Havruta looks through the course files for exams and solutions and sorts them by year and exam date. You can also share exams with the course."
+      "body": "Materials, assignments, messages and grades, and past exams sorted by year and date. The AI helper summarizes, explains and makes a practice quiz from the course materials, with your own API key."
     },
     "calendar": {
-      "title": "Calendar and planner",
-      "body": "Your timetable, deadlines and tasks in one place. Drag an item to move it, click a day to add something."
+      "title": "Calendar",
+      "body": "Classes, deadlines, exams and tasks together. Drag an item to move it, click a day to add something. You can also see it all on your phone and in Google Calendar."
     },
     "groups": {
       "title": "Study groups",
-      "body": "An encrypted group for friends from a course, or an open one for everyone in it. Inside there's a live room with voice, camera and a shared board."
+      "body": "An encrypted group for friends, or an open one for everyone in the course. Inside: a live study room with voice, camera and screen sharing, and a shared board."
     },
     "tools": {
       "title": "Notebook and flashcards",
-      "body": "Summaries, cheat sheets and review cards for every course. Share them by link, even with people who don't use Havruta."
+      "body": "Summaries, formula sheets and review cards for every course. Inside a course, AI can make flashcards from your notes. Share by link, even with people who don't use Havruta."
     },
     "assistant": {
       "title": "Need help?",
-      "body": "This bubble opens help and feedback: ask how to do something, message us, or report a problem."
+      "body": "This bubble answers how to do things, and passes on a message or a problem report to us."
     },
     "done": {
       "title": "You're all set",
@@ -2974,6 +2962,18 @@
     "doneNew": {
       "title": "Now bring in your courses",
       "body": "Connect to Moodle, and your courses, deadlines and grades appear by themselves. You can also add a course by hand. The tour is always in Settings."
+    },
+    "schedule": {
+      "title": "Build a timetable",
+      "body": "Pick courses from your institution's catalog, and Havruta suggests timetables with no clashes. You can also build one yourself, and send the classes and exams to your calendar in one click."
+    },
+    "grades": {
+      "title": "Grades and average",
+      "body": "Your weighted average follows your grades and credits. See what a certain grade would do to it, and keep your bachelor's and master's apart."
+    },
+    "recordings": {
+      "title": "All recordings",
+      "body": "The recordings from all your courses in one place, by semester. See what you've watched and what's left."
     }
   },
   "help": {

@@ -101,7 +101,7 @@ export function RecordingsPage() {
   };
 
   return (
-    <div className="mx-auto max-w-4xl space-y-5">
+    <div data-tour="recordings" className="mx-auto max-w-4xl space-y-5">
       <header className="flex flex-wrap items-end gap-3">
         <div className="min-w-0 flex-1">
           <PageTitle n="video" tone="rose">{t("rechub.title")}</PageTitle>

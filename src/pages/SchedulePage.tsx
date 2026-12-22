@@ -359,7 +359,7 @@ export function SchedulePage() {
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[22rem_1fr]">
         {/* Basket, search, preferences */}
         <div className="space-y-4">
-          <Card>
+          <div data-tour="schedule"><Card>
             <h2 className="mb-2 font-semibold"><AppIcon n="book" /> {t("schedule.courses")} {points > 0 && <span className="text-sm font-normal text-slate-500">· {t("schedule.points", { n: points })}</span>}</h2>
             {(plan.source !== "manual" || !!catalog?.length) && (
               <div className="mb-3">
@@ -436,7 +436,7 @@ export function SchedulePage() {
             <Button variant="subtle" className="mt-3 w-full" onClick={() => setEditing({ code: `m${Date.now().toString(36)}`, name: "", manual: true, groups: [{ id: "1", lessons: [{ type: t("schedule.types.lecture"), day: 0, start: 600, end: 720 }] }] })}>
               <AppIcon n="plus" /> {t(plan.source === "manual" ? "schedule.addCourse" : "schedule.addOther")}
             </Button>
-          </Card>
+          </Card></div>
 
           <Card>
             <h2 className="mb-2 font-semibold"><AppIcon n="sliders" /> {t("schedule.prefs")}</h2>
