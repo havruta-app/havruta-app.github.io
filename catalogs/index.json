@@ -140,6 +140,21 @@
      "courseCount": 96
     }
    ]
+  },
+  {
+   "id": "openu",
+   "status": "live",
+   "lastUpdated": "2026-12-22",
+   "semesters": [
+    {
+     "id": "2027.2",
+     "courseCount": 612
+    },
+    {
+     "id": "2027.3",
+     "courseCount": 248
+    }
+   ]
   }
  ]
 }
