@@ -86,7 +86,7 @@ export function MoodleDropDialog({ item, day, onClose }: { item: Extract<DragPay
   };
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 sm:items-center sm:p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div ref={box} role="dialog" aria-modal="true" aria-labelledby="dnd-title" tabIndex={-1} className="w-full max-w-sm animate-pop space-y-3 rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl">
+      <div ref={box} role="dialog" aria-modal="true" aria-labelledby="dnd-title" tabIndex={-1} className="max-h-[90dvh] w-full max-w-sm overflow-y-auto animate-pop space-y-3 rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl">
         <h2 id="dnd-title" className="font-bold text-slate-900">{t("dnd.title")}</h2>
         <p className="text-sm text-slate-600">{t("dnd.body", { name: item.name, date: label })}</p>
         <button type="button" onClick={() => void extend()} className="block w-full rounded-xl border border-slate-200 p-3 text-start hover:border-brand-300 hover:bg-brand-50">

@@ -297,7 +297,7 @@ export default function App() {
         {palette && <Suspense fallback={null}><CommandPalette onClose={closePalette} /></Suspense>}
         {importing && unlocked && <Suspense fallback={null}><ImportDialog onDone={() => setImporting(false)} /></Suspense>}
         {unlocked && <Suspense fallback={null}><Shortcuts /></Suspense>}
-        {unlocked && <Suspense fallback={null}><div className="pt-4"><InstallBanner /></div></Suspense>}
+        {unlocked && <Suspense fallback={null}><div className="has-[div]:pt-4"><InstallBanner /></div></Suspense>}
         <UpdateBanner />
         {unlocked && <Suspense fallback={null}><AnnouncementBanner /><LockNotice /></Suspense>}
         <main id="main" tabIndex={-1} className="mx-auto max-w-6xl px-4 pt-6 pb-24 outline-none md:px-8">

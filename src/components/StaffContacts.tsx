@@ -61,7 +61,7 @@ export function StaffContacts({ courseId }: { courseId: string }) {
         <div ref={panel} role="dialog" aria-label={t("staffc.title")}
           className={phone
             ? "fixed inset-x-0 bottom-0 z-50 max-h-[75dvh] animate-fade-up overflow-y-auto rounded-t-3xl bg-white p-3 pb-6 shadow-xl"
-            : "fixed z-50 max-h-[70vh] w-72 animate-pop overflow-y-auto rounded-2xl bg-white p-2 shadow-lg ring-1 ring-slate-200"}
+            : "fixed z-50 max-h-[70dvh] w-72 animate-pop overflow-y-auto rounded-2xl bg-white p-2 shadow-lg ring-1 ring-slate-200"}
           style={phone || !pos ? undefined : { top: pos.top, insetInlineStart: pos.start }}>
           <div className="flex items-center px-2 pb-1 pt-1">
             <span className="flex-1 text-xs font-semibold text-slate-500">{t("staffc.title")}</span>

@@ -242,7 +242,7 @@ export function MailPage() {
 
       {compose && (
         <div ref={composeBox} role="dialog" aria-modal="true" aria-label={t(`mail.mode.${compose.mode}`)} className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-0 sm:items-center sm:p-4" onClick={() => setCompose(null)}>
-          <form className="max-h-[85vh] w-full max-w-xl space-y-2 overflow-y-auto rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl" onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); void submit(); }}>
+          <form className="max-h-[85dvh] w-full max-w-xl space-y-2 overflow-y-auto rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl" onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); void submit(); }}>
             <h2 className="text-lg font-semibold">{t(`mail.mode.${compose.mode}`)}</h2>
             {(compose.mode === "reply" || compose.mode === "replyAll") ? <p className="text-sm text-slate-600">{t("mail.replyTo", { name: compose.ref!.from.name || compose.ref!.from.address })}</p> : (
               <>

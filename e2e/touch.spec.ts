@@ -6,16 +6,16 @@ test.use({ hasTouch: true, isMobile: true, viewport: { width: 360, height: 780 }
 test("small buttons have a finger-sized touch area, and buttons inside cards still get their own taps", async ({ page, errors }) => {
   void errors;
   await enterDemo(page);
-  for (const r of ["", "grades", "calendar", "schedule", "groups", "cards"]) {
+  for (const r of ["", "grades", "calendar", "calendar?view=month", "schedule", "groups", "cards"]) {
     await go(page, `#/${r}`);
     const bad = await page.evaluate(() => {
       const out: string[] = [];
-      for (const b of document.querySelectorAll<HTMLElement>("#main button")) {
+      for (const b of document.querySelectorAll<HTMLElement>("#main button, #main [role=button]")) {
         b.scrollIntoView({ block: "center" });
         const q = b.getBoundingClientRect(), x = q.left + q.width / 2, y = q.top + q.height / 2;
         if (q.width < 5 || q.height < 5 || x < 0 || x > innerWidth || b.matches(":disabled") || b.closest("[inert]")) continue;
         const hit = document.elementFromPoint(x, y);
-        if (hit && hit.closest("button, a, summary") !== b && !b.contains(hit) && !hit.closest(".fixed, .sticky, nav")) out.push(`${(b.innerText || b.ariaLabel || "").slice(0, 30)} is covered by ${hit.tagName} ${String(hit.className).slice(0, 60)}`);
+        if (hit && hit.closest("button, a, summary, [role=button]") !== b && !b.contains(hit) && !hit.closest(".fixed, .sticky, nav")) out.push(`${(b.innerText || b.ariaLabel || "").slice(0, 30)} is covered by ${hit.tagName} ${String(hit.className).slice(0, 60)}`);
       }
       return out;
     });
@@ -24,6 +24,6 @@ test("small buttons have a finger-sized touch area, and buttons inside cards sti
   }
   // The add button of a small chip: 14px above its top edge still counts.
   await go(page, "#/");
-  const grown = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>("#main button")].filter((b) => { const h = b.getBoundingClientRect().height; return h > 0 && h < 30 && !b.closest(".overflow-x-auto") && !b.querySelector("button,a"); }).every((b) => parseFloat(getComputedStyle(b, "::after").height) >= 39.5));
+  const grown = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>("#main button")].filter((b) => { const h = b.getBoundingClientRect().height; return h > 0 && h < 30 && !b.closest(".overflow-x-auto, [data-dense]") && !b.querySelector("button,a"); }).every((b) => parseFloat(getComputedStyle(b, "::after").height) >= 39.5));
   expect(grown).toBe(true);
 });

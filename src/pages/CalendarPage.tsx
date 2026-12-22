@@ -24,6 +24,7 @@ const ClearCalendar = lazy(() => import("../components/ClearCalendar"));
 const FinishedNote = lazy(() => import("../components/FinishedNote"));
 const PersonalItemDialog = lazy(() => import("../components/PersonalItemDialog"));
 const PhoneCalendarDialog = lazy(() => import("../components/PhoneCalendarDialog"));
+import { MoreMenu, type MenuItem } from "../components/MoreMenu";
 const MessageSuggestions = lazy(() => import("../components/MessageSuggestions"));
 type MoodleDrop = { item: Extract<DragPayload, { moodle: unknown }>["moodle"]; day: Date };
 
@@ -222,18 +223,26 @@ export function CalendarPage() {
     );
   };
 
+  const tools: (MenuItem & { expanded?: boolean })[] = [
+    { icon: "timer", label: t("focus.title"), href: "#/focus" },
+    { icon: "bulb", label: t("suggest.button"), onClick: () => setSuggest((v) => !v), expanded: suggest },
+    { icon: "medal", label: t("miluim.short"), href: "#/miluim" },
+    { icon: "phone", label: t("phonecal.button"), onClick: () => setPhone(true) },
+    { icon: "download", label: t("cal.import"), onClick: () => fileRef.current?.click() },
+    { icon: "palette", label: t("color.button"), onClick: () => setColoring(true) },
+    { icon: "cap", label: t("cal.add"), onClick: () => setDraft(newDraft()) },
+    { icon: "trash", label: t("calclear.button"), onClick: () => setClearing(true) },
+  ];
+
   return (
     <div className="space-y-4 pb-4">
       <div className="flex flex-wrap items-center gap-2">
         <PageTitle n="calendar" tone="violet" className="me-auto">{t("cal.title")}</PageTitle>
-        <a href="#/focus" className="inline-flex min-h-10 items-center gap-1 rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-medium text-slate-700 hover:bg-slate-50"><AppIcon n="timer" /> {t("focus.title")}</a>
-        <Button variant="subtle" onClick={() => setSuggest((v) => !v)} aria-expanded={suggest}><AppIcon n="bulb" /> {t("suggest.button")}</Button>
-        <a href="#/miluim" className="inline-flex min-h-10 items-center gap-1 rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-medium text-slate-700 hover:bg-slate-50"><AppIcon n="medal" /> {t("miluim.short")}</a>
-        <Button variant="subtle" onClick={() => setPhone(true)}><AppIcon n="phone" /> {t("phonecal.button")}</Button>
-        <Button variant="subtle" onClick={() => fileRef.current?.click()}><AppIcon n="download" /> {t("cal.import")}</Button>
-        <Button variant="subtle" onClick={() => setColoring(true)}><AppIcon n="palette" /> {t("color.button")}</Button>
-        <Button variant="subtle" onClick={() => setClearing(true)}><AppIcon n="trash" /> {t("calclear.button")}</Button>
-        <Button variant="subtle" onClick={() => setDraft(newDraft())}><AppIcon n="cap" /> {t("cal.add")}</Button>
+        {/* Phones: one button and a menu, so the calendar itself is on the first screen. */}
+        {tools.map((x, i) => x.href
+          ? <a key={i} href={x.href} className="hidden min-h-10 items-center gap-1 rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-medium text-slate-700 hover:bg-slate-50 sm:inline-flex"><AppIcon n={x.icon} /> {x.label}</a>
+          : <Button key={i} variant="subtle" className="max-sm:!hidden" onClick={x.onClick} aria-expanded={x.expanded}><AppIcon n={x.icon} /> {x.label}</Button>)}
+        <MoreMenu className="sm:hidden" items={tools} />
         <Button onClick={() => setPdraft(newPersonal(isThisWeek ? now : addDays(anchor, day)))}><AppIcon n="plus" /> {t("pitem.add")}</Button>
         <input ref={fileRef} type="file" accept=".ics,text/calendar" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void importFile(f); }} />
       </div>
@@ -253,10 +262,10 @@ export function CalendarPage() {
       {coloring && <Suspense fallback={null}><CalendarColors courses={courses.filter((c) => sees(c.id))} classes={classes} onClose={() => setColoring(false)} /></Suspense>}
       {clearing && <Suspense fallback={null}><ClearCalendar onClose={() => setClearing(false)} /></Suspense>}
       <DegreeSwitch tracks={lens.tracks} view={lens.view} onView={(v) => void lens.setView(v)} />
-      <div role="tablist" data-tour="cal-views" aria-label={t("planner.views")} className="flex w-fit flex-wrap gap-1 rounded-xl bg-slate-100 p-1">
+      <div role="tablist" data-tour="cal-views" aria-label={t("planner.views")} className="grid w-full grid-cols-5 gap-1 rounded-xl bg-slate-100 p-1 sm:flex sm:w-fit">
         {VIEWS.map((v) => (
           <button key={v} type="button" role="tab" aria-selected={view === v} onClick={() => setView(v)}
-            className={`min-h-9 rounded-lg px-3 text-sm ${view === v ? "bg-white font-semibold text-brand-700 shadow-sm" : "text-slate-600"}`}>{t(`planner.view.${v}`)}</button>
+            className={`min-h-10 min-w-0 rounded-lg px-0.5 text-xs leading-tight sm:min-h-9 sm:px-3 sm:text-sm ${view === v ? "bg-white font-semibold text-brand-700 shadow-sm" : "text-slate-600"}`}>{t(`planner.view.${v}`)}</button>
         ))}
       </div>
 

@@ -125,14 +125,16 @@ body { font-family: var(--font-sans); line-height: 1.55; -webkit-font-smoothing:
 }
 
 /* Fingers: a small button keeps its look, and its touch area grows to at least 40px high and 36px wide.
-   Zero-specificity, so a button placed with a utility class (absolute, sticky) stays where it is. */
+   In the base layer, so any utility class (absolute, touch-pan-y) wins. Left alone: buttons that hold other
+   controls or a sideways-scrolling part, strips that scroll sideways, and dense lists (data-dense), where
+   neighbours are closer than a finger and a grown area would take the next one's tap. */
 @media (pointer: coarse) {
-  :where(button, summary, [role="button"], a[class*="rounded"]):not(.shine) { touch-action: manipulation; }
-  @layer base { :where(button, summary, [role="button"], a[class*="rounded"]) { position: relative; } }
-  :where(button, summary, [role="button"], a[class*="rounded"]):not(.shine):not(:has(button, a, input, select))::after { content: ""; position: absolute; inset-block: min(0px, (100% - 40px) / 2); inset-inline: min(0px, (100% - 36px) / 2); }
-  /* A sideways-scrolling strip would get a vertical scroll from it. */
-  :where(.overflow-x-auto) :where(button, a)::after { display: none; }
-  select { min-height: 40px; }
+  @layer base {
+    :where(button, summary, [role="button"], a[class*="rounded"]) { position: relative; touch-action: manipulation; }
+    select { min-height: 40px; }
+  }
+  :where(button, summary, [role="button"], a[class*="rounded"]):not(.shine):not(:has(button, a, input, select, .overflow-x-auto))::after { content: ""; position: absolute; inset-block: min(0px, (100% - 40px) / 2); inset-inline: min(0px, (100% - 36px) / 2); }
+  :where(.overflow-x-auto, [data-dense]) :where(button, a, [role="button"])::after { display: none !important; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -2,6 +2,9 @@ import { useEffect, useRef, type RefObject } from "react";
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
+/** Open dialogs, innermost last: only that one answers Tab and Escape. */
+const open: symbol[] = [];
+
 /**
  * Keeps keyboard focus inside a dialog while it is open: Tab and Shift+Tab wrap around,
  * Esc calls onClose, and focus returns to whatever opened the dialog when it closes.
@@ -19,7 +22,11 @@ export function useFocusTrap(ref: RefObject<HTMLElement | null>, active: boolean
       const first = el.querySelector<HTMLElement>("[autofocus]") ?? el.querySelector<HTMLElement>(FOCUSABLE);
       (first ?? el).focus({ preventScroll: true });
     }
+    const me = Symbol("trap"); open.push(me);
     const onKey = (e: KeyboardEvent) => {
+      if (open[open.length - 1] !== me) return;
+      // A menu or an inline field that closes itself on Escape goes first.
+      if (e.key === "Escape" && (e.target as HTMLElement | null)?.closest?.("[data-own-esc]")) return;
       const box = ref.current;
       if (!box) return;
       if (e.key === "Escape" && close.current) { e.preventDefault(); close.current(); return; }
@@ -32,6 +39,7 @@ export function useFocusTrap(ref: RefObject<HTMLElement | null>, active: boolean
     };
     document.addEventListener("keydown", onKey, true);
     return () => {
+      open.splice(open.indexOf(me), 1);
       document.removeEventListener("keydown", onKey, true);
       if (opener && document.contains(opener)) opener.focus({ preventScroll: true });
     };

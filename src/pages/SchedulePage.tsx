@@ -656,7 +656,7 @@ function ManualEditor({ course, onClose, onSave }: { course: PlanCourse; onClose
   };
   return (
     <div ref={box} role="dialog" aria-modal="true" aria-label={t("schedule.addCourse")} className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center sm:p-4" onClick={onClose}>
-      <div className="max-h-[88vh] w-full max-w-2xl space-y-3 overflow-y-auto rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl" onClick={(e) => e.stopPropagation()}>
+      <div className="max-h-[88dvh] w-full max-w-2xl space-y-3 overflow-y-auto rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl" onClick={(e) => e.stopPropagation()}>
         <h2 className="text-lg font-semibold">{course.name ? t("schedule.edit") : t("schedule.addCourse")}</h2>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_7rem]">
           <Input value={c.name} onChange={(e) => setC({ ...c, name: e.target.value })} placeholder={t("schedule.namePh")} aria-label={t("schedule.namePh")} />

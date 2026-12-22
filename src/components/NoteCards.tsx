@@ -47,7 +47,7 @@ export function NoteCards({ courseId, title, body, onClose }: { courseId: string
 
   return (
     <div ref={box} role="dialog" aria-modal="true" aria-label={t("noteCards.title")} className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
-      <div className="max-h-[85vh] w-full max-w-xl space-y-3 overflow-y-auto rounded-2xl bg-white p-5 shadow-xl" onClick={(e) => e.stopPropagation()}>
+      <div className="max-h-[85dvh] w-full max-w-xl space-y-3 overflow-y-auto rounded-2xl bg-white p-5 shadow-xl" onClick={(e) => e.stopPropagation()}>
         <h2 className="text-lg font-semibold"><AppIcon n="layers" /> {t("noteCards.title")}</h2>
         <p className="text-sm text-slate-600">{t("noteCards.hint")}</p>
         <pre className="whitespace-pre-wrap rounded-xl bg-slate-50 p-3 text-xs text-slate-600" dir="auto">{t("noteCards.syntax")}</pre>

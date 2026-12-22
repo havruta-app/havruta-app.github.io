@@ -141,7 +141,7 @@ export function MonthView({ sees, month, onPickDay, onOpenItem, onOpenWeek, onMo
         <div className="grid grid-cols-7 gap-1 text-center text-xs text-slate-500">
           {cells.slice(0, 7).map((d) => <div key={d.getDay()} className="py-1">{d.toLocaleDateString(i18n.language, { weekday: "short" })}</div>)}
         </div>
-        <div className="grid grid-cols-7 gap-1">
+        <div data-dense className="grid grid-cols-7 gap-1">
           {cells.map((d) => {
             const k = dayKey(d.getTime()), rows = rowsOf(d);
             const other = d.getMonth() !== month.getMonth();

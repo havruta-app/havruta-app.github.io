@@ -85,7 +85,7 @@ export function MyNotes({ courseId, onToNote }: { courseId: string; onToNote: (t
         </button>
       ) : (
         <div className={`grid gap-3 lg:grid-cols-[minmax(0,280px)_minmax(0,1fr)] ${drag ? "rounded-2xl ring-2 ring-brand-300" : ""}`}>
-          <ul className="max-h-[65vh] min-w-0 space-y-1 overflow-y-auto" aria-label={t("myNotes.title")}>
+          <ul className="max-h-[65dvh] min-w-0 space-y-1 overflow-y-auto" aria-label={t("myNotes.title")}>
             {base && <li className="truncate px-1 text-xs text-slate-500" dir="auto"><AppIcon n="folder" /> {base}</li>}
             {groups.map(([dir, list]) => (
               <li key={dir}>
@@ -162,9 +162,9 @@ function Viewer({ f, onDelete, onToNote }: { f: MyFile; onDelete: () => void; on
         <button type="button" onClick={onDelete} className="rounded-lg px-2 py-1 text-sm text-red-700 hover:bg-red-50"><AppIcon n="trash" /> {t("myNotes.delete")}</button>
       </div>
       <div className="overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
-        {f.kind === "pdf" && url && <iframe src={url} title={f.name} className="h-[70vh] w-full" />}
-        {f.kind === "image" && url && !imgFailed && <img src={url} alt={f.name} onError={() => setImgFailed(true)} className="mx-auto max-h-[75vh] w-auto max-w-full object-contain" />}
-        {f.kind === "office" && f.text && <pre className="max-h-[70vh] overflow-auto whitespace-pre-wrap p-4 font-sans text-sm" dir="auto"><span className="mb-2 block text-xs text-slate-500">{t("myNotes.officeText")}</span>{f.text}</pre>}
+        {f.kind === "pdf" && url && <iframe src={url} title={f.name} className="h-[70dvh] w-full" />}
+        {f.kind === "image" && url && !imgFailed && <img src={url} alt={f.name} onError={() => setImgFailed(true)} className="mx-auto max-h-[75dvh] w-auto max-w-full object-contain" />}
+        {f.kind === "office" && f.text && <pre className="max-h-[70dvh] overflow-auto whitespace-pre-wrap p-4 font-sans text-sm" dir="auto"><span className="mb-2 block text-xs text-slate-500">{t("myNotes.officeText")}</span>{f.text}</pre>}
         {cannotShow && url && (
           <div className="flex flex-col items-center gap-2 p-8 text-center text-sm">
             <IconBadge n={KIND_ICON[f.kind]} tone="sky" size={56} />
@@ -174,8 +174,8 @@ function Viewer({ f, onDelete, onToNote }: { f: MyFile; onDelete: () => void; on
           </div>
         )}
         {f.kind === "markdown" && raw !== null && <div className="p-4" dir="auto"><Markdown text={raw} /></div>}
-        {f.kind === "text" && raw !== null && <pre className={`max-h-[70vh] overflow-auto whitespace-pre-wrap p-4 text-sm ${code ? "font-mono" : "font-sans"}`} dir={code ? "ltr" : "auto"}>{raw}</pre>}
-        {f.kind === "html" && raw !== null && <div className="max-h-[70vh] overflow-auto p-4" dir="auto"><SafeHtml html={raw} /></div>}
+        {f.kind === "text" && raw !== null && <pre className={`max-h-[70dvh] overflow-auto whitespace-pre-wrap p-4 text-sm ${code ? "font-mono" : "font-sans"}`} dir={code ? "ltr" : "auto"}>{raw}</pre>}
+        {f.kind === "html" && raw !== null && <div className="max-h-[70dvh] overflow-auto p-4" dir="auto"><SafeHtml html={raw} /></div>}
         {f.kind === "sdocx" && <Sdocx f={f} />}
       </div>
     </section>
@@ -196,7 +196,7 @@ function Sdocx({ f }: { f: MyFile }) {
     <div className="space-y-3 p-3">
       <p className="rounded-xl bg-amber-50 p-2 text-xs text-amber-900">{t("myNotes.sdocxPartial")}</p>
       {!!urls.length && <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">{urls.map((u, i) => <img key={u} src={u} alt={t("myNotes.sdocxImage", { n: i + 1 })} className="w-full rounded-lg ring-1 ring-slate-200" loading="lazy" />)}</div>}
-      {f.text && <pre className="max-h-[50vh] overflow-auto whitespace-pre-wrap rounded-xl bg-slate-50 p-3 font-sans text-sm" dir="auto">{f.text}</pre>}
+      {f.text && <pre className="max-h-[50dvh] overflow-auto whitespace-pre-wrap rounded-xl bg-slate-50 p-3 font-sans text-sm" dir="auto">{f.text}</pre>}
     </div>
   );
 }
