@@ -1,0 +1,52 @@
+# Havruta · חברותא
+
+A study app for university students on Moodle: courses, materials, assignments, grades, calendar and timetable, study groups and live rooms, flashcards, notes, mail. Live at https://havruta-app.github.io (repo `havruta-app/havruta-app.github.io`, GitHub Pages, deploy on every push to `main`). License AGPL-3.0; the name and logo are not covered.
+
+The owner writes in Hebrew, sometimes English. Answer in Hebrew unless they write in English. Keep updates short.
+
+## Architecture (do not break)
+- 100% in the browser. No server, no database of ours, no secrets in the bundle. Anything "server-side" is either the user's own cloud, a public Nostr relay, or a static file on the `data` branch.
+- Local-first: Dexie / IndexedDB (`src/db/db.ts`, versioned schema; add a new `version(n)`, never edit an old one). Moodle tokens, AI keys and the admin key live in the encrypted vault (`src/crypto/`, PBKDF2 → AES-GCM-256, PIN never stored).
+- Moodle: multi-institution (`src/moodle/institutions.ts`), Moodle Mobile web service token, via a link, the browser extension (`extension/`) or phone pairing (QR).
+- AI is BYOK only (Claude / OpenAI / Gemini, `src/llm/`), quiet and contextual, never pushy.
+- Cloud backup is the user's choice: Google Drive, Dropbox, OneDrive, local folder (`src/cloud/`). Grades are sealed in backups.
+- Works without Moodle too (personal courses, demo mode).
+- Social: course feed and open groups on Nostr (public), study groups end-to-end encrypted, rooms over WebRTC with Nostr signalling.
+
+## Hard rules
+- Never call `submit_for_grading` automatically. A draft save is fine; final submission is the student's click.
+- Never put tokens, passwords, API keys or the admin nsec in the repo, `.env`, CI, logs or the UI. Never commit `.env*` secrets. Never force-push.
+- Grades stay on the device. Usage counting (GoatCounter `havruta`, Cloudflare) is anonymous: no user id, no grades, no names; off in demo mode and on the owner's devices; users can turn it off.
+- Don't bypass bot protection of university sites; collectors go slowly and wait out blocks.
+- Be honest about what was not tested for real.
+- Respect licenses of third-party code (tools/technion GPL-3.0, tools/tau MIT).
+
+## Budgets and checks
+Before every commit, all must pass:
+```
+npm test            # vitest
+npm run check:i18n  # every string in he.json and en.json
+npm run check:rtl   # logical CSS only: ms-/me-/ps-/pe-/start-/end-/text-start, never left/right, ml-/mr-
+npm run build       # also tsc --noEmit
+npm run check:bundle  # initial JS ≤ 480,000 B raw / 155,000 B gzip; CSS ≤ 104,000 / 19,000
+```
+- Keep heavy code out of the first load: `React.lazy` / dynamic `import()` (see `src/usageLazy.ts`). Prefer browser APIs over new libraries.
+- Every new label in both `src/i18n/he.json` and `en.json` (plural keys `_one` / `_other`).
+- Commit straight to `main`, small commits per milestone, then push. Commit messages end with the session's attribution lines.
+
+## Design
+Calm: soft colors in light and dark, no harsh saturated tones, no pure black/white. Generous spacing, consistent radius (controls 8px, cards 12–16px), clear type. Desktop: vertical sidebar on the start edge. Phone: 375px wide with no horizontal scroll, no clipped menus, no overlapping text. Check both Hebrew (RTL) and English (LTR).
+
+## Sharing
+- Share links `#/s/...` (cheat sheet, flashcards, quiz) open with no PIN and no Moodle, also in WhatsApp's in-app browser.
+- Public course feed vs. encrypted groups: never leak group content to the feed; warn before posting publicly.
+
+## Where things are
+- `src/pages/` screens, `src/components/` shared UI (`ui.tsx`, `fx.tsx` toast), `src/App.tsx` routes (hash routing `#/...`).
+- `src/schedule/` timetable sources; data from the `data` branch via raw.githubusercontent.com, collected weekly by `.github/workflows/schedule-data.yml` (one job per source, each publishes itself with `tools/publish-data.sh`). Collectors in `tools/`.
+- `src/demo/` demo mode (`HavrutaDemoDB`, `isDemo()`); use it for screenshots and tests, never real data.
+- `src/pages/AdminPage.tsx` owner panel (`#/admin`, needs the admin key).
+- `docs/` architecture, security model, launch checklist, social content.
+
+## Testing in the browser
+`npx vite --port 5173`, then Playwright (preinstalled; in this container launch with `executablePath: '/opt/pw-browsers/chromium'` if versions differ). Set localStorage `havruta.lang=he` and `havruta.tour.done=1`, click "נסו עכשיו" for demo mode. Playwright MCP is configured in `.mcp.json`; GitHub MCP is off by default (turn on with `/mcp`).
