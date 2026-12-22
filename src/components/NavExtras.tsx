@@ -64,6 +64,8 @@ function useMe() {
 }
 
 /** The focus session, then who is signed in; the row opens the look, language and sign-out options. */
+const Avatar = ({ me }: { me: ReturnType<typeof useMe> }) => <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-amber-100 text-sm font-bold text-amber-800">{me?.initials || <AppIcon n="user" />}</span>;
+
 export default function SidebarFoot({ rail, status, attention, onLogout }: Pick<NavProps, "status" | "attention" | "onLogout"> & { rail: boolean }) {
   const { t } = useTranslation();
   const [more, setMore] = useState(false);
@@ -87,7 +89,7 @@ export default function SidebarFoot({ rail, status, attention, onLogout }: Pick<
       )}
       <button type="button" onClick={() => setMore(!more)} aria-expanded={more} title={t("nav.profile")} aria-label={`${me?.name ? `${me.name}. ` : ""}${t("nav.profile")}`}
         className={`flex w-full items-center gap-2.5 rounded-xl p-1 text-start transition hover:bg-slate-100 ${rail ? "justify-center" : ""}`}>
-        <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-amber-100 text-sm font-bold text-amber-800">{me?.initials || <AppIcon n="user" />}</span>
+        <Avatar me={me} />
         {!rail && <><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-slate-900">{me?.name || t("app.name")}</span>{me?.place && <span className="block truncate text-xs text-slate-500">{me.place}</span>}</span>
           <AppIcon n="chevron" className={`me-1 text-slate-400 transition ${more ? "" : "rotate-180"}`} /></>}
       </button>
@@ -97,7 +99,7 @@ export default function SidebarFoot({ rail, status, attention, onLogout }: Pick<
 
 export function MoreDrawer({ items, active, badge, onSearch, onLogout, status, onClose }: NavProps & { onClose: () => void }) {
   const { t } = useTranslation();
-  const box = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDivElement>(null), me = useMe();
   useFocusTrap(box, true, onClose);
   useEffect(() => {
     const close = () => onClose();
@@ -109,7 +111,11 @@ export function MoreDrawer({ items, active, badge, onSearch, onLogout, status, o
       <div ref={box} role="dialog" aria-modal="true" aria-label={t("nav.more")} tabIndex={-1}
         className="max-h-[85dvh] w-full animate-fade-up space-y-3 overflow-y-auto rounded-t-3xl bg-white p-4 shadow-xl [animation-duration:.2s]" style={{ paddingBottom: "max(1rem, env(safe-area-inset-bottom))" }}>
         <div className="mx-auto h-1 w-10 rounded-full bg-slate-300" aria-hidden />
-        <button type="button" onClick={() => { onClose(); onSearch(); }} className="flex min-h-11 w-full items-center gap-2 rounded-xl border border-slate-200 px-3 text-sm text-slate-500"><AppIcon n="search" /> {t("nav.search")}</button>
+        <div className="flex items-center gap-2.5">
+          <Avatar me={me} />
+          {me?.name && <span className="min-w-0 max-w-[45%]"><span className="block truncate text-sm font-semibold text-slate-900">{me.name}</span>{me.place && <span className="block truncate text-xs text-slate-500">{me.place}</span>}</span>}
+          <button type="button" onClick={() => { onClose(); onSearch(); }} className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-xl border border-slate-200 px-3 text-sm text-slate-500"><AppIcon n="search" /> <span className="truncate">{t("nav.search")}</span></button>
+        </div>
         <div className="grid grid-cols-3 gap-2">
           {items.map((n) => (
             <a key={n.id} href={`#/${n.id}`} aria-current={active(n.id) ? "page" : undefined}

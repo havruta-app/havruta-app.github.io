@@ -88,7 +88,7 @@ export function GradesPage() {
       )}
 
       <section className="print-plain relative overflow-hidden rounded-3xl p-6 text-white shadow-lg" style={{ background: "linear-gradient(135deg, #132442, #1b3764 50%, #2a5298)" }}>
-        {avg.average != null && <AvgGauge value={avg.average} className={`absolute end-6 top-6 hidden w-36 sm:block ${blur}`} />}
+        {avg.average != null && <AvgGauge value={avg.average} className={`absolute end-5 top-7 w-24 sm:end-6 sm:top-6 sm:w-36 ${blur}`} />}
         <div className="text-sm text-white/80">{t("grades.weightedAvg")}</div>
         <div key={fmt(avg.average, 2)} className={`animate-pop text-6xl font-extrabold tabular-nums ${blur}`}>{fmt(avg.average, 2)}</div>
         <div className="mt-1 text-sm text-white/80">{t("grades.creditsCounted", { credits: fmt(avg.averageCredits) })}</div>

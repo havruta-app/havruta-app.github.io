@@ -7,6 +7,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { classInWeek, db, type ClassSlot, type Course } from "../db/db";
 import { dueBetween, type DueItem } from "../reminders";
 import { calStyle, calendarLook, type CalLook } from "../calendar/look";
+import { toneVars } from "../components/ui/palette";
 import { Alert, Button, Card, Field, Input, Select, PageTitle } from "../components/ui";
 import { addDays, fromMin, hourRange, layoutDay, parseIcs, slotId, toMin, weekStart } from "../calendar/timetable";
 import { celebrateAt, toast } from "../components/fx";
@@ -260,13 +261,14 @@ export function CalendarPage() {
         <div className="mb-3 grid grid-cols-7 gap-1">
           {[0, 1, 2, 3, 4, 5, 6].map((d) => {
             const today = isThisWeek && d === now.getDay();
-            const busy = classesByDay(d).length + dueByDay(d).length;
+            // One dot per course or kind that day, in its own colour, as in the computer's week.
+            const tones = [...new Set([...classesByDay(d).map(look.ofClass), ...dueByDay(d).map(look.ofDue), ...blocksByDay(d).map(look.ofStudy)].map((l) => l.tone))].slice(0, 4);
             return (
               <button key={d} type="button" onClick={() => setDay(d)} aria-pressed={day === d}
                 className={`flex flex-col items-center rounded-xl py-1.5 text-xs transition ${day === d ? "bg-brand-700 text-white shadow" : today ? "bg-brand-50 text-brand-800" : "bg-white text-slate-600"}`}>
                 <span>{dayName(d, "short")}</span>
                 <span className="font-semibold">{addDays(anchor, d).getDate()}</span>
-                <span className={`mt-0.5 h-1.5 w-1.5 rounded-full ${busy ? (day === d ? "bg-white" : "bg-brand-500") : "bg-transparent"}`} aria-hidden />
+                <span className={`mt-0.5 flex h-2 items-center gap-0.5 rounded-full ${tones.length && day === d ? "bg-white px-0.5" : ""}`} aria-hidden>{tones.map((x) => <span key={x} className="h-1.5 w-1.5 rounded-full" style={{ ...toneVars(x), background: "var(--course-accent)" }} />)}</span>
               </button>
             );
           })}

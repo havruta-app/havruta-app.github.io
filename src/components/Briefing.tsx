@@ -318,7 +318,7 @@ function AgendaWidget({ onAdd }: { onAdd: (d: PersonalDraft) => void }) {
     <Widget tour="agenda" icon="calendar" tone="violet" className="lg:col-span-7" title={t("brief.agenda")}
       sub={<>{dayName(today)}{todayRows.length > 0 && <> · {t("brief.planned", { count: todayRows.length })}</>}</>}
       action={<span className="flex shrink-0 items-center gap-2">
-        {timed > 0 && <span aria-hidden className="hidden items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium tabular-nums text-[var(--now-ink)] sm:flex" style={{ background: ld("#fdecea", "#3b82f624") }}><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-current" />{t("brief.now", { time: clock(nowMin) })}</span>}
+        {timed > 0 && <span aria-hidden className="flex items-center gap-1.5 rounded-full px-2 py-1 text-xs font-medium tabular-nums text-[var(--now-ink)] sm:px-3" style={{ background: ld("#fdecea", "#3b82f624") }}><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-current" /><span className="sm:hidden">{clock(nowMin)}</span><span className="max-sm:hidden">{t("brief.now", { time: clock(nowMin) })}</span></span>}
         <button type="button" onClick={() => onAdd(newDraft(new Date(), undefined, "task"))} className={linkCls}><AppIcon n="plus" /> {t("brief.add")}</button>
       </span>}>
       <div className="space-y-4">
@@ -437,7 +437,7 @@ function StudyBars() {
   return (
     <a href="#/focus" className="flex min-w-0 flex-col" aria-label={`${t("brief.studyHours")}: ${t("brief.hoursTotal", { n: n1(total) })}`}>
       <span className="mb-2 flex items-baseline justify-between gap-2 text-xs"><span className="font-medium text-slate-700">{t("brief.studyHours")}</span><span className="tabular-nums text-slate-500">{t("brief.hoursTotal", { n: n1(total) })}</span></span>
-      <span aria-hidden className={`${ROW} flex h-32 flex-1 items-stretch justify-between gap-1.5 px-3 pt-2`}>
+      <span aria-hidden className={`${ROW} flex h-32 flex-none items-stretch justify-between gap-1.5 px-3 pt-2 sm:flex-1`}>
         {hours.map((h, n) => (
           <span key={n} className="flex min-w-0 flex-1 flex-col items-center justify-end gap-1 text-[11px] tabular-nums text-slate-500">
             <span className={n === 6 ? "font-semibold text-slate-900" : ""}>{n1(h)}</span>
@@ -474,18 +474,19 @@ function GradesWidget() {
   }, [raw, rules, prefs]);
   const pill = (p: number) => p >= 85 ? "pill-ok" : p >= 60 ? "pill-info" : p >= 55 ? "pill-warn" : "pill-urgent";
   const change = v?.change != null && Math.abs(v.change) >= 0.05 ? v.change : null;
+  const changePill = (cls: string) => change != null && <span className={`rounded-full px-3 py-1 text-xs font-medium ${change > 0 ? "pill-ok" : "pill-quiet"} ${blur} ${cls}`}><bdi dir="ltr">{change > 0 ? "+" : "−"}{Math.abs(change).toFixed(1)}</bdi> {t("brief.vsLast")}</span>;
   const stat = (n: ReactNode, label: string, dim = "") => <div className="min-w-0 flex-1 px-1"><div className={`font-semibold tabular-nums text-slate-900 ${dim}`}>{n}</div><div className="text-[11px] leading-tight text-slate-500">{label}</div></div>;
   return (
     <Widget icon="trend" tone="mint" className="lg:col-span-7" title={t("brief.progress")} sub={t("brief.progressSub")}
       action={<span className="flex shrink-0 items-center gap-2">
-        {change != null && <span className={`hidden rounded-full px-3 py-1 text-xs font-medium sm:block ${change > 0 ? "pill-ok" : "pill-quiet"} ${blur}`}><bdi dir="ltr">{change > 0 ? "+" : "−"}{Math.abs(change).toFixed(1)}</bdi> {t("brief.vsLast")}</span>}
+        {changePill("hidden sm:block")}
         <a href="#/grades" className={linkCls}>{t("brief.allGrades")}</a>
       </span>}>
       {!v || (!v.latest.length && v.avg.average == null) ? <Empty icon="trend" text={t("brief.noGrades")} /> : (
         <>
           <div className="grid grid-cols-1 flex-1 gap-4 sm:grid-cols-[repeat(auto-fit,minmax(13rem,1fr))]">
             <div className={`${ROW} flex flex-col justify-center gap-3 px-3 py-4 text-center`}>
-              <div><Ring value={v.avg.average} blur={blur} /><div className="mt-1 text-xs text-slate-500">{t("grades.weightedAvg")}</div></div>
+              <div><Ring value={v.avg.average} blur={blur} /><div className="mt-1 text-xs text-slate-500">{t("grades.weightedAvg")}</div>{changePill("mx-auto mt-2 w-fit sm:hidden")}</div>
               <div className="flex">
                 {stat(v.avg.earnedCredits || "–", t("brief.credits"))}
                 {v.rate != null && stat(`${v.rate}%`, t("brief.onTime"))}

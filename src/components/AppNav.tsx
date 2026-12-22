@@ -104,7 +104,7 @@ export function BottomNav({ items, active, badge, onSearch, onLogout, status }: 
   const first = ["", "courses", "calendar", "grades"];
   const main = first.map((id) => items.find((n) => n.id === id)).filter(Boolean) as NavItem[];
   const rest = items.filter((n) => !first.includes(n.id));
-  const moreActive = rest.some((n) => active(n.id));
+  const here = rest.find((n) => active(n.id)), moreActive = !!here; // a screen from the menu shows its own icon there
   const { run } = useFocusRun();
   const tab = "relative flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] transition";
   return (
@@ -113,13 +113,13 @@ export function BottomNav({ items, active, badge, onSearch, onLogout, status }: 
         <div className="mx-auto flex max-w-md justify-around">
           {main.map((n) => (
             <a key={n.id} href={`#/${n.id}`} aria-current={active(n.id) ? "page" : undefined} className={`${tab} ${active(n.id) ? "font-semibold text-brand-700" : "text-slate-500"}`}>
-              <span className={`relative rounded-full px-4 py-0.5 text-xl leading-none transition ${active(n.id) ? "nav-on" : ""}`}><span aria-hidden><AppIcon n={n.icon} /></span>
+              <span className={`relative rounded-xl px-2.5 py-0.5 transition ${active(n.id) ? "nav-on" : ""}`}><IconBadge n={n.icon} tone={n.tone} size={28} />
                 {badge(n.id) ? <span className="absolute end-0 -top-1">{badge(n.id)}</span> : null}</span>
               {n.label}
             </a>
           ))}
           <button type="button" onClick={() => setMore(true)} aria-expanded={more} aria-haspopup="dialog" className={`${tab} ${moreActive ? "font-semibold text-brand-700" : "text-slate-500"}`}>
-            <span className={`relative rounded-full px-4 py-0.5 text-xl leading-none ${moreActive ? "nav-on" : ""}`} aria-hidden><AppIcon n="menu" />{run && <span className="absolute end-0 -top-1 h-2.5 w-2.5 animate-pulse rounded-full bg-brand-600" />}</span>
+            <span className={`relative rounded-xl px-2.5 py-0.5 ${moreActive ? "nav-on" : ""}`} aria-hidden><IconBadge n={here?.icon ?? "menu"} tone={here?.tone ?? "slate"} size={28} />{run && <span className="absolute end-0 -top-1 h-2.5 w-2.5 animate-pulse rounded-full bg-brand-600" />}</span>
             {t("nav.more")}
           </button>
         </div>
