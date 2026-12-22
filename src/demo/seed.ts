@@ -94,6 +94,10 @@ async function seed(lang: "he" | "en") {
       ...(w === 1 ? [{ id: c.n * 100 + 99, name: he ? "הקלטות ההרצאות (Panopto)" : "Lecture recordings (Panopto)", modname: "lti", url: `https://sandbox.moodledemo.net/mod/lti/view.php?id=${c.n * 100 + 99}` }] : []),
     ],
   }))));
+  // Course information written in Moodle, for the syllabus scan to find.
+  await db.sections.put({ id: `${cid(2)}:0`, courseId: cid(2), name: he ? "כללי" : "General", summary: "", modules: [{ id: 290, name: he ? "מידע כללי על הקורס" : "Course information", modname: "page", description: (he
+    ? ["מרצה: ד״ר דוגמה, lecturer@example.org", "הרכב הציון", "מבחן סופי 75%", "גיליונות בית 25% (מגן)", "יש להגיש 8 מתוך 10 גיליונות", "נושאי הקורס", "שבוע 1: אותות בזמן רציף", "שבוע 2: מערכות לינאריות וקונבולוציה", "שבוע 3: התמרת פורייה"]
+    : ["Lecturer: Dr. Example, lecturer@example.org", "Grading", "Final exam 75%", "Homework 25% (magen)", "Best 8 of 10 homework sheets count", "Topics", "Week 1: Continuous-time signals", "Week 2: Linear systems and convolution", "Week 3: The Fourier transform"]).map((x) => `<p>${x}</p>`).join("") }] });
   // Past exams, as courses often keep them: a folder of exams and solutions with years and exam dates in the names.
   const examFiles = (n: number, names: string[]) => names.map((filename, k) => ({ filename, fileurl: `https://sandbox.moodledemo.net/pluginfile.php/${n}/exams/${k}/${encodeURIComponent(filename)}` }));
   await db.sections.bulkPut([

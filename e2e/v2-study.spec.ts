@@ -95,6 +95,23 @@ test("syllabus scan: review, then the course is set up", async ({ page, errors }
   expect(planner.some((p) => p.id === `syl:${id}:a` && p.kind === "exam")).toBe(true);
 });
 
+test("syllabus scan finds the course information by itself", async ({ page, errors }) => {
+  void errors;
+  await enterDemo(page);
+  const id = (await demoTable<{ id: string }>(page, "courses")).map((c) => c.id).sort()[1];
+  await go(page, `#/course/${encodeURIComponent(id)}?tab=notes&view=syllabus`);
+  await page.getByRole("button", { name: "סרוק סילבוס" }).click();
+  await expect(page.getByTestId("scan-from")).toContainText("מידע כללי על הקורס");
+  await expect(page.getByText("סה״כ 100%")).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: "lecturer@example.org" })).toBeChecked();
+  await expectNoOverflow(page, "scan found");
+  await page.getByRole("button", { name: "קובץ אחר" }).click();
+  await expect(page.getByText("נמצא בחומרי הקורס")).toBeVisible();
+  await page.getByRole("button", { name: /מידע כללי על הקורס/ }).click();
+  await page.getByRole("button", { name: "שמירה בקורס" }).click();
+  await expect(page.getByTestId("scheme")).toContainText("75%");
+});
+
 test("partner mode: room, task, link and hand-in", async ({ page, errors }) => {
   void errors;
   await enterDemo(page);

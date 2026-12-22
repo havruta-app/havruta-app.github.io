@@ -4076,7 +4076,7 @@
     "open": "Scan syllabus",
     "create": "Create from a syllabus PDF",
     "title": "Set up the course from its syllabus",
-    "intro": "Choose the syllabus file. We look for the grade breakdown, submission rules, exam dates, topics and staff emails, and you approve before anything is saved.",
+    "intro": "We look for the syllabus in the course materials, and you can also choose a file. We find the grade breakdown, hand-in rules, exam dates, topics and staff emails, and you approve before anything is saved.",
     "drop": "Drop a file here, or choose one",
     "reading": "Reading the file…",
     "paste": "Or paste the syllabus text",
@@ -4131,7 +4131,13 @@
     "other": "Another file",
     "saved": "Course set up from the syllabus",
     "saveFail": "Couldn't save. Try again.",
-    "savedExcept": "Course set up. The submission rules for {{list}} weren't saved, because Moodle has no such grades yet."
+    "savedExcept": "Course set up. The submission rules for {{list}} weren't saved, because Moodle has no such grades yet.",
+    "finding": "Looking for the syllabus in the course materials…",
+    "inCourse": "Found in the course materials",
+    "foundIn": "Found in the course:",
+    "notFound": "No syllabus or course information page in the course materials. Choose a file or paste the text.",
+    "foundFail": "We found a matching file but couldn't download or read it. Sync again, or download it from Moodle and choose it here.",
+    "openIt": "Open"
   },
   "partner": {
     "open": "Partner mode",

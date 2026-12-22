@@ -102,8 +102,8 @@ export function Materials({ courseId, sections, view, doneCmids, eyes }: {
   );
 }
 
-/** The file itself, for the split study screen (a sample PDF in demo mode). */
-async function loadFile(courseId: string, f: Pick<File, "fileurl">): Promise<Blob> {
+/** The file itself, for the split study screen and the syllabus scan (a sample PDF in demo mode). */
+export async function loadFile(courseId: string, f: Pick<File, "fileurl">): Promise<Blob> {
   if (isDemo()) return (await import("../demo/pdf")).demoPdf();
   const course = await db.courses.get(courseId), acc = course && (await db.accounts.get(course.accountId));
   if (!acc) throw new Error("NO_ACCOUNT");

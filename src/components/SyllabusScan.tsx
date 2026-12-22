@@ -1,7 +1,11 @@
-/** "Set up from the syllabus": reads a PDF on the device, shows what was found, and saves only what the student approves. */
-import { useEffect, useState } from "react";
+/** "Set up from the syllabus": finds it in the course's materials (or takes a file), reads it on the device, shows what was found, and saves only what the student approves. */
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { db } from "../db/db";
 import { isDemo } from "../demo/mode";
+import { htmlToText } from "../notes/myFiles";
+import { SURE, findSyllabus, type SyllabusSource } from "../study/findSyllabus";
+import { safeHref } from "../lib/safe";
 import { fixVisualHebrew } from "../study/search";
 import { applySyllabus } from "../study/syllabusApply";
 import { AI_SYSTEM, cleanDraft, isEmptyDraft, parseAiDraft, parseSyllabus, type PartKind, type SyllabusDraft } from "../study/syllabusParse";
@@ -24,14 +28,63 @@ export default function SyllabusScan({ courseId, onClose }: { courseId: string; 
   const [paste, setPaste] = useState("");
 
   const show = (raw: string) => { setText(raw); setOff(new Set()); setD(parseSyllabus(raw)); };
-  async function read(f: File) {
-    setErr(""); setBusy("read");
+  async function textOf(f: Blob, name: string): Promise<string> {
+    if (/\.html?$/i.test(name)) return htmlToText(await f.text());
+    const { extract } = await import("../study/extract");
+    const x = await extract(f, name), raw = x.pages.map((p) => p.text).join("\n");
+    return x.visualHebrew ? fixVisualHebrew(raw) : raw;
+  }
+  const blank = (raw: string) => raw.replace(/\s/g, "").length < 30;
+
+  // What looks like the syllabus among the course's materials; the sure ones are read right away.
+  const [found, setFound] = useState<SyllabusSource[] | null>(null);
+  const [from, setFrom] = useState<SyllabusSource | null>(null);
+  const turn = useRef(0);
+  const load = async (c: SyllabusSource) => {
+    if (c.text) return c.text;
+    const { loadFile } = await import("./Materials");
+    return textOf(await loadFile(courseId, c.file!), c.file!.filename);
+  };
+  useEffect(() => {
+    const my = ++turn.current, live = () => turn.current === my;
+    void (async () => {
+      const list = findSyllabus(await db.sections.where("courseId").equals(courseId).toArray());
+      if (!live()) return;
+      setFound(list);
+      const sure = list.filter((c) => c.score >= SURE && !c.url).slice(0, 4);
+      if (!sure.length) return;
+      setBusy("find");
+      let best: { c: SyllabusSource; raw: string; n: number } | null = null, failed = 0;
+      for (const c of sure) {
+        try {
+          const raw = await load(c), x = parseSyllabus(raw);
+          const n = x.weights.length * 3 + x.exams.length * 2 + x.quotas.length + x.topics.length / 5 + x.emails.length / 2;
+          if (!blank(raw) && !isEmptyDraft(x) && (!best || n > best.n)) best = { c, raw, n };
+          if (x.weights.length) break; // the grade's makeup is what makes it the syllabus
+        } catch { failed++; }
+        if (!live()) return;
+      }
+      if (!live()) return;
+      setBusy("");
+      if (best) { setFrom(best.c); show(best.raw); } else if (failed) setErr(t("scan.foundFail"));
+    })().catch(() => { if (live()) { setFound([]); setBusy(""); } });
+    return () => { turn.current++; };
+  }, [courseId]); // eslint-disable-line react-hooks/exhaustive-deps
+  async function choose(c: SyllabusSource) {
+    turn.current++; setErr(""); setBusy("read");
     try {
-      const { extract } = await import("../study/extract");
-      const x = await extract(f, f.name);
-      const raw = x.pages.map((p) => p.text).join("\n");
-      if (raw.replace(/\s/g, "").length < 30) { setErr(t("scan.noText")); return; }
-      show(x.visualHebrew ? fixVisualHebrew(raw) : raw);
+      const raw = await load(c);
+      if (blank(raw)) { setErr(t("scan.noText")); return; }
+      setFrom(c); show(raw);
+    } catch (e) { setErr(t((e as Error).message === "TOO_BIG" ? "scan.tooBig" : "scan.foundFail")); } finally { setBusy(""); }
+  }
+
+  async function read(f: File) {
+    turn.current++; setErr(""); setBusy("read");
+    try {
+      const raw = await textOf(f, f.name);
+      if (blank(raw)) { setErr(t("scan.noText")); return; }
+      setFrom(null); show(raw);
     } catch (e) { setErr(t((e as Error).message === "TOO_BIG" ? "scan.tooBig" : "scan.fail")); } finally { setBusy(""); }
   }
   // Price of the optional AI pass, shown before anything is sent. Only when a key is set.
@@ -80,18 +133,29 @@ export default function SyllabusScan({ courseId, onClose }: { courseId: string; 
       {!d ? (
         <>
           <p className="text-sm text-slate-600">{t("scan.intro")}</p>
+          {busy === "find" && <p role="status" className="flex items-center gap-2 rounded-xl bg-brand-50 px-3 py-2 text-sm text-brand-800"><span className="animate-pulse"><AppIcon n="search" /></span> {t("scan.finding")}</p>}
+          {found && found.length > 0 && busy !== "find" && <section className="space-y-1.5"><h3 className={h3}><AppIcon n="book" /> {t("scan.inCourse")}</h3>
+            <ul className="space-y-1.5">{found.map((c) => {
+              const body = <><AppIcon n={c.url ? "link" : "file"} /> <span className="min-w-0 flex-1 text-start"><bdi className="block break-words font-medium">{c.title}</bdi>{c.where && <bdi className="block break-words text-xs text-slate-500">{c.where}</bdi>}</span></>;
+              const cls = "flex min-h-11 w-full items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm hover:bg-slate-50 disabled:opacity-60";
+              const href = c.url && safeHref(c.url, { allowHttp: true });
+              return <li key={c.id}>{c.url ? href && <a href={href} target="_blank" rel="noopener noreferrer" className={cls}>{body}<span className="shrink-0 text-xs text-slate-500">{t("scan.openIt")}</span></a>
+                : <button type="button" disabled={!!busy} onClick={() => void choose(c)} className={cls}>{body}</button>}</li>;
+            })}</ul></section>}
+          {found && !found.length && <p className="text-xs text-slate-500">{t("scan.notFound")}</p>}
           <label className="block cursor-pointer rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-sm" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) void read(f); }}>
-            {busy ? t("scan.reading") : <><AppIcon n="download" /> {t("scan.drop")}</>}
-            <input type="file" accept=".pdf,.docx,.txt" disabled={!!busy} className="mx-auto mt-3 block max-w-full text-xs" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void read(f); }} />
+            {busy === "read" ? t("scan.reading") : <><AppIcon n="download" /> {t("scan.drop")}</>}
+            <input type="file" accept=".pdf,.docx,.txt" disabled={busy === "read"} className="mx-auto mt-3 block max-w-full text-xs" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void read(f); }} />
           </label>
           <details className="text-sm"><summary className="cursor-pointer text-slate-600">{t("scan.paste")}</summary>
             <Textarea rows={6} dir="auto" value={paste} onChange={(e) => setPaste(e.target.value)} aria-label={t("scan.paste")} className="mt-2" />
-            <Button variant="subtle" className="mt-2" disabled={paste.trim().length < 10} onClick={() => show(paste)}>{t("scan.scanText")}</Button>
+            <Button variant="subtle" className="mt-2" disabled={paste.trim().length < 10} onClick={() => { turn.current++; setBusy(""); setFrom(null); show(paste); }}>{t("scan.scanText")}</Button>
           </details>
           <p className="text-xs text-slate-500"><AppIcon n="lock" /> {t("scan.privacy")}</p>
         </>
       ) : (
         <>
+          {from && <p data-testid="scan-from" className="flex flex-wrap items-center gap-x-1.5 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-900"><AppIcon n="check" /> {t("scan.foundIn")} <bdi className="min-w-0 break-words font-semibold">{from.title}</bdi>{from.where && <bdi className="text-xs">({from.where})</bdi>}</p>}
           {isEmptyDraft(d) ? <Alert tone="warn">{t("scan.nothing")}</Alert> : <p className="text-sm text-slate-600">{t("scan.review")}</p>}
           {d.weights.length > 0 && <section className="space-y-1.5"><h3 className={h3}><AppIcon n="scale" /> {t("scan.weights")} <span className={sum === 100 ? "text-emerald-700" : "text-amber-800"}>· {t("scan.sum", { sum })}</span></h3>
             {d.weights.map((w, i) => <div key={i} className={row}>{box(`w${i}`, w.name)}
@@ -115,7 +179,7 @@ export default function SyllabusScan({ courseId, onClose }: { courseId: string; 
             <span className="min-w-0 flex-1">{cost.known ? t("scan.cost", { usd: cost.usd < 0.01 ? "0.01" : cost.usd.toFixed(2) }) : t("scan.costUnknown")}</span></div>}
           <div className="flex flex-wrap gap-2">
             <Button disabled={!!busy || isEmptyDraft(d)} onClick={() => void apply()}><AppIcon n="check" /> {t("scan.apply")}</Button>
-            <Button variant="ghost" onClick={() => { setD(null); setText(""); }}>{t("scan.other")}</Button>
+            <Button variant="ghost" onClick={() => { setD(null); setText(""); setFrom(null); }}>{t("scan.other")}</Button>
           </div>
         </>
       )}
