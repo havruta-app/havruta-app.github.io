@@ -3509,6 +3509,20 @@
       "updated": "Calendar updated: {{classes}} weekly classes and {{exams}} exams",
       "button": "Import to Havruta calendar",
       "buttonUpdate": "Sync to Havruta calendar"
+    },
+    "admin": {
+      "toggle": "Admin view · all institutions",
+      "title": "Admin: all institutions",
+      "search": "Search all catalogs",
+      "searchPh": "Course number or name, every institution",
+      "searching": "Searching…",
+      "none": "No such course in the open catalogs.",
+      "failed": "Didn't load: {{list}}",
+      "institutions_one": "1 institution in the registry",
+      "institutions_other": "{{count}} institutions in the registry",
+      "open": "Open catalog ✓",
+      "noApi": "No public browser API",
+      "added": "Added: {{name}}"
     }
   },
   "usage": {

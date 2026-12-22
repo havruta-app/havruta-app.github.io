@@ -17,6 +17,9 @@ import { bguCourse, bguIndex, bguSemesters, BGU_SOURCE_URL, type BguSemester } f
 import { track } from "../usageLazy";
 import { examItems } from "../schedule/model";
 import { guessSemester } from "../schedule/toCalendar";
+import { useIsAdmin } from "../admin/useIsAdmin";
+import type { Hit } from "../schedule/allCatalogs";
+const AdminCatalog = lazy(() => import("../schedule/AdminCatalog"));
 const ImportToCalendarDialog = lazy(() => import("../schedule/ImportDialog").then((m) => ({ default: m.ImportToCalendarDialog })));
 
 type Source = "technion" | "tau" | "bgu" | StaticSource | "manual";
@@ -137,6 +140,8 @@ export function SchedulePage() {
   }, [catalog, q, plan?.codes, plan?.manual]);
 
   const [importOpen, setImportOpen] = useState(false);
+  const admin = useIsAdmin();
+  const [adminAll, setAdminAll] = useState(false);
   const imported = useLiveQuery(() => db.classes.filter((c) => c.source === "timetable" && !c.deleted).count(), [], 0);
   if (!plan) return <div className="h-40 animate-pulse rounded-2xl bg-slate-100" />;
   const semRange = () => {
@@ -187,6 +192,14 @@ export function SchedulePage() {
     catch { toast(t("schedule.loadFailed")); }
     finally { setAdding(""); }
   };
+  /** Admin search result from any institution: switch to it and add the course. */
+  const pickAnywhere = async (h: Hit) => {
+    if (h.source === "bgu") {
+      try { const full = await bguCourse(h.sem, h.code); update({ source: "bgu", sem: h.sem, codes: [], manual: [full], locked: {} }); }
+      catch { toast(t("schedule.loadFailed")); }
+    } else update({ source: h.source as Source, sem: h.sem, codes: [h.code], manual: [], locked: {} });
+    toast(t("schedule.admin.added", { name: h.name }));
+  };
   const remove = (code: string) => {
     const locked = { ...plan.locked }; delete locked[code];
     update({ codes: plan.codes.filter((c) => c !== code), manual: plan.manual.filter((c) => c.code !== code), locked });
@@ -228,6 +241,17 @@ export function SchedulePage() {
 
   return (
     <div className="space-y-4">
+      {admin && (
+        <button type="button" aria-pressed={adminAll} onClick={() => setAdminAll((v) => !v)}
+          className={`inline-flex min-h-9 items-center gap-1 rounded-full border px-3 text-sm font-medium ${adminAll ? "border-amber-400 bg-amber-100 text-amber-900" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"}`}>
+          🛡️ {t("schedule.admin.toggle")}
+        </button>
+      )}
+      {admin && adminAll && (
+        <Suspense fallback={null}>
+          <AdminCatalog sourceOf={INSTITUTION_SOURCE} current={plan.source} onSource={(src) => update({ source: src as Source })} onPick={(h) => void pickAnywhere(h)} />
+        </Suspense>
+      )}
       {importOpen && picks && <Suspense fallback={null}><ImportToCalendarDialog courses={basket} picks={picks} range={semRange()} onClose={() => setImportOpen(false)} /></Suspense>}
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="text-2xl font-bold text-slate-900">🗓️ {t("schedule.title")}</h1>
@@ -235,7 +259,7 @@ export function SchedulePage() {
         <div className="grid w-full grid-cols-[repeat(auto-fit,minmax(0,1fr))] gap-2 sm:ms-auto sm:flex sm:w-auto">
         <Select value={plan.source} onChange={(e) => update({ source: e.target.value as Source })} aria-label={t("schedule.source")} className="min-w-0 truncate sm:!w-auto">
           {SOURCES
-            .filter((src) => !mine?.length || isDemo() || mine.includes(src) || plan.source === src)
+            .filter((src) => adminAll || !mine?.length || isDemo() || mine.includes(src) || plan.source === src)
             .map((src) => <option key={src} value={src}>{t(`schedule.src.${src}`)}</option>)}
           <option value="manual">{t("schedule.srcManual")}</option>
         </Select>
