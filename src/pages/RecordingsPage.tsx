@@ -12,6 +12,8 @@ import { isLocalCourse } from "../courses/local";
 import { courseRecordings, coursePageUrl, courseToolsUrl, panoptoPortals, type CourseRecordings } from "../moodle/recordings";
 import { INSTITUTIONS } from "../moodle/institutions";
 import { safeHref } from "../lib/safe";
+import { RecordingRow } from "../components/RecordingRow";
+import { getRecStates, watchProgress } from "../study/chapters";
 import { courseLook } from "../components/look";
 import { Card } from "../components/ui";
 
@@ -29,7 +31,8 @@ export function RecordingsPage() {
     for (const s of sections) by.set(s.courseId, [...(by.get(s.courseId) ?? []), s]);
     const moodle = courses.filter((c) => !isLocalCourse(c));
     const recs = await Promise.all(moodle.map(async (c) => courseRecordings(c.id, by.get(c.id) ?? [], await getKV<BlockInfo | null>(`recBlocks.${c.id}`, null))));
-    return { courses: moodle, accounts, recs };
+    const states = Object.fromEntries(await Promise.all(moodle.map(async (c) => [c.id, await getRecStates(c.id)] as const)));
+    return { courses: moodle, accounts, recs, states };
   }, []);
   const view = useMemo(() => {
     if (!data) return null;
@@ -94,26 +97,13 @@ export function RecordingsPage() {
                   <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3 px-4 py-2 [&::-webkit-details-marker]:hidden">
                     <span className="h-8 w-1.5 shrink-0 rounded-full" style={{ background: look.gradient }} aria-hidden />
                     <span className="min-w-0 flex-1 break-words font-semibold text-slate-800">{courseName(c, prefs)}</span>
-                    <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">{count || (r.hasBlock ? "▶" : "0")}</span>
+                    <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">{count ? t("rec.progress", { done: watchProgress([...r.items.map((i) => i.id), ...r.blockLinks.map((l) => `b:${l.href}`)], data!.states[c.id] ?? {}).done, count }) : r.hasBlock ? "▶" : "0"}</span>
                     <span aria-hidden className="text-slate-400 transition-transform group-open:rotate-180">▾</span>
                   </summary>
                   <div className="border-t border-slate-100 px-2 py-2">
                     <ul className="space-y-0.5">
-                      {r.items.map((i) => (
-                        <li key={i.id}>
-                          <a href={safeHref(i.href, { allowHttp: true }) ?? "#"} target="_blank" rel="noopener noreferrer" className="flex min-h-11 items-center gap-2 rounded-xl px-2 py-1.5 text-sm hover:bg-slate-50">
-                            <span aria-hidden>▶️</span>
-                            <span className="min-w-0 flex-1"><span className="break-words font-medium text-slate-800">{i.name}</span>
-                              {i.host && <span className="ms-2 rounded-full bg-violet-100 px-1.5 py-0.5 text-[11px] text-violet-800">{i.host === "video" ? t("rec.videoFile") : i.host}</span>}
-                              <span className="block text-xs text-slate-500">{i.section}</span></span>
-                            <span aria-hidden className="text-slate-400">↗</span>
-                          </a>
-                        </li>
-                      ))}
-                      {r.blockLinks.map((l) => (
-                        <li key={l.href}><a href={safeHref(l.href, { allowHttp: true }) ?? "#"} target="_blank" rel="noopener noreferrer" className="flex min-h-11 items-center gap-2 rounded-xl px-2 py-1.5 text-sm hover:bg-slate-50">
-                          <span aria-hidden>▶️</span><span className="min-w-0 flex-1 break-words font-medium text-slate-800">{l.title}</span><span className="text-xs text-slate-500">{t("rec.fromBlock")}</span></a></li>
-                      ))}
+                      {r.items.map((i) => <RecordingRow key={i.id} courseId={c.id} id={i.id} href={i.href} name={i.name} sub={i.section} host={i.host} st={data!.states[c.id]?.[i.id]} />)}
+                      {r.blockLinks.map((l) => <RecordingRow key={l.href} courseId={c.id} id={`b:${l.href}`} href={l.href} name={l.title} sub={t("rec.fromBlock")} st={data!.states[c.id]?.[`b:${l.href}`]} />)}
                     </ul>
                     {!count && s && (
                       <p className="px-2 py-2 text-xs text-slate-500">

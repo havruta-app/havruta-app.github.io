@@ -4,13 +4,18 @@
  * - compact: one line per item, for scanning many at once.
  * Long names never overlap: every text box can shrink (min-w-0) and breaks long words.
  */
-import { useState, useEffect, useRef } from "react";
+import { Suspense, lazy, useState, useEffect, useMemo, useRef } from "react";
+import { useLiveQuery } from "dexie-react-hooks";
 import { useTranslation } from "react-i18next";
 import type { CourseSection } from "../db/db";
 import { db } from "../db/db";
 import { clientFor } from "../moodle/sync";
 import { safeHref } from "../lib/safe";
+import { courseName } from "../courses/prefs";
+import { isDemo } from "../demo/mode";
 import { MODULE_ICON, fileIcon } from "./look";
+
+const StudyStudio = lazy(() => import("./StudyStudio"));
 
 export type MaterialsView = "normal" | "compact";
 const VIEW_KEY = "havruta.materialsView";
@@ -48,6 +53,9 @@ export function Materials({ courseId, sections, view, accent, doneCmids, onVisib
   const { t } = useTranslation();
   const compact = view === "compact";
   const root = useRef<HTMLDivElement>(null);
+  const [studio, setStudio] = useState<File | null>(null);
+  const name = useLiveQuery(async () => courseName(await db.courses.get(courseId)), [courseId]) ?? "";
+  const source = useMemo(() => (studio ? { name: studio.filename, load: () => loadFile(courseId, studio) } : null), [studio, courseId]);
   // A link to one file (…&m=123): open its section, scroll to it and mark it for a moment.
   useEffect(() => {
     let timer = 0;
@@ -66,6 +74,7 @@ export function Materials({ courseId, sections, view, accent, doneCmids, onVisib
   }, []);
   return (
     <div ref={root} className={compact ? "space-y-2" : "space-y-3"}>
+      {source && <Suspense fallback={null}><StudyStudio courseId={courseId} courseName={name} source={source} onClose={() => setStudio(null)} /></Suspense>}
       {sections.map((s, i) => (
         <details key={s.id} open={i < 4} className="group animate-fade-up rounded-2xl border border-slate-200/80 bg-white shadow-sm" style={{ animationDelay: `${Math.min(i, 8) * 50}ms` }}>
           <summary className={`flex cursor-pointer list-none items-center gap-3 [&::-webkit-details-marker]:hidden ${compact ? "px-3 py-2" : "p-4"}`}>
@@ -78,7 +87,7 @@ export function Materials({ courseId, sections, view, accent, doneCmids, onVisib
             <span aria-hidden className="shrink-0 text-slate-400 transition group-open:rotate-180">⌄</span>
           </summary>
           <ul className={`border-t border-slate-100 ${compact ? "p-1.5" : "space-y-1 p-3"}`}>
-            {s.modules.map((m) => <ModuleRow key={m.id} m={m} courseId={courseId} compact={compact} done={m.modname === "assign" && doneCmids.has(m.id)} onVisibility={onVisibility} />)}
+            {s.modules.map((m) => <ModuleRow key={m.id} m={m} courseId={courseId} compact={compact} done={m.modname === "assign" && doneCmids.has(m.id)} onVisibility={onVisibility} onStudio={setStudio} />)}
           </ul>
         </details>
       ))}
@@ -87,7 +96,22 @@ export function Materials({ courseId, sections, view, accent, doneCmids, onVisib
   );
 }
 
-function ModuleRow({ m, courseId, compact, done, onVisibility }: { m: Mod; courseId: string; compact: boolean; done: boolean; onVisibility?: (id: number, hide: boolean) => Promise<void> }) {
+/** The file itself, for the split study screen (a sample PDF in demo mode). */
+async function loadFile(courseId: string, f: Pick<File, "fileurl">): Promise<Blob> {
+  if (isDemo()) return (await import("../demo/pdf")).demoPdf();
+  const course = await db.courses.get(courseId), acc = course && (await db.accounts.get(course.accountId));
+  if (!acc) throw new Error("NO_ACCOUNT");
+  const r = await fetch((await clientFor(acc)).fileUrl(f.fileurl));
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return r.blob();
+}
+function StudioButton({ file, onOpen }: { file: File; onOpen: (f: File) => void }) {
+  const { t } = useTranslation();
+  if (!/\.pdf$/i.test(file.filename)) return null;
+  return <button type="button" onClick={() => onOpen(file)} title={t("studio.open")} aria-label={`${t("studio.open")}: ${file.filename}`} className="min-h-8 shrink-0 rounded-lg px-1.5 text-sm text-slate-600 hover:bg-slate-100">📖</button>;
+}
+
+function ModuleRow({ m, courseId, compact, done, onVisibility, onStudio }: { onStudio: (f: File) => void; m: Mod; courseId: string; compact: boolean; done: boolean; onVisibility?: (id: number, hide: boolean) => Promise<void> }) {
   const { t } = useTranslation();
   const [busy, setBusy] = useState(false);
   const files = m.files ?? [];
@@ -121,6 +145,7 @@ function ModuleRow({ m, courseId, compact, done, onVisibility }: { m: Mod; cours
           {!compact && m.description && <p className="mt-1 line-clamp-3 break-words text-xs leading-relaxed text-slate-500">{stripHtml(m.description)}</p>}
         </div>
         {compact && done && <span className="shrink-0 text-xs font-medium text-emerald-700" title={t("assign.statusName.submitted")}>✓</span>}
+        {single && <StudioButton file={single} onOpen={onStudio} />}
         {onVisibility && (
           <button type="button" disabled={busy} aria-pressed={!!m.hidden}
             title={m.hidden ? t("materials.show") : t("materials.hide")} aria-label={`${m.hidden ? t("materials.show") : t("materials.hide")}: ${m.name}`}
@@ -135,11 +160,12 @@ function ModuleRow({ m, courseId, compact, done, onVisibility }: { m: Mod; cours
       {isFolder && open && (
         <ul className={`mb-1 space-y-0.5 border-s-2 border-slate-100 ${compact ? "ms-5 ps-2" : "ms-6 ps-3"}`}>
           {files.map((f) => (
-            <li key={f.fileurl}>
-              <button type="button" onClick={() => void openFile(courseId, f)} className="flex w-full min-w-0 items-start gap-2 rounded-lg px-2 py-1 text-start text-xs text-slate-700 hover:bg-slate-100 hover:text-brand-700">
+            <li key={f.fileurl} className="flex items-start">
+              <button type="button" onClick={() => void openFile(courseId, f)} className="flex flex-1 min-w-0 items-start gap-2 rounded-lg px-2 py-1 text-start text-xs text-slate-700 hover:bg-slate-100 hover:text-brand-700">
                 <span aria-hidden className="shrink-0">{fileIcon(f.filename)}</span>
                 <bdi className={`min-w-0 ${compact ? "truncate" : "break-all"}`}>{f.filename}</bdi>
               </button>
+              <StudioButton file={f} onOpen={onStudio} />
             </li>
           ))}
         </ul>

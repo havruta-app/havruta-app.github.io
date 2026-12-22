@@ -5,9 +5,10 @@
  * component, which never produces raw HTML).
  */
 import type { QuizQ } from "../study/srs";
+import { publicUrl } from "../study/chapterLinks";
 
 export const SHARE_VERSION = 1;
-export type ShareKind = "cheatsheet" | "deck" | "quiz" | "free";
+export type ShareKind = "cheatsheet" | "deck" | "quiz" | "free" | "chapters";
 
 export interface SheetNote { title: string; body: string }
 export interface SharedSheet { v: 1; t: "cheatsheet"; title: string; course?: string; cols: 2 | 3 | 4; pt: number; dir: "rtl" | "ltr"; titles: boolean; groups: { unit: string; notes: SheetNote[] }[] }
@@ -16,7 +17,10 @@ export interface SharedDeck { v: 1; t: "deck"; title: string; course?: string; c
 export interface SharedQuiz { v: 1; t: "quiz"; title: string; course?: string; qs: QuizQ[] }
 /** A week of busy/free half-hours (see schedule/freeWindows.ts). Labels only if the person chose to add them. */
 export interface SharedFree { v: 1; t: "free"; title: string; course?: undefined; name: string; mask: string }
-export type SharedItem = SharedSheet | SharedDeck | SharedQuiz | SharedFree;
+/** Where each topic was taught: recordings with timestamped titles (notes only when the sender chose to add them). */
+export interface SharedRec { name: string; url?: string; marks: { t: number; title: string; note?: string }[] }
+export interface SharedChapters { v: 1; t: "chapters"; title: string; course?: string; recs: SharedRec[] }
+export type SharedItem = SharedSheet | SharedDeck | SharedQuiz | SharedFree | SharedChapters;
 
 export const LIMITS = {
   /** Decompressed JSON, in bytes: the decompression-bomb guard. */
@@ -68,6 +72,18 @@ export function validateShared(raw: unknown): SharedItem | null {
     const mask = str(o.mask, 40);
     if (!/^[\w-]{20,40}$/.test(mask)) return null;
     return { v: 1, t: "free", title, name: str(o.name, 40) || "?", mask };
+  }
+  if (o.t === "chapters") {
+    if (!Array.isArray(o.recs)) return null;
+    const recs = o.recs.slice(0, 100).flatMap((r): SharedRec[] => {
+      const x = (r ?? {}) as Record<string, unknown>;
+      const marks = (Array.isArray(x.marks) ? x.marks : []).slice(0, 100).flatMap((m) => {
+        const y = (m ?? {}) as Record<string, unknown>, at = Number(y.t), name = str(y.title, 120);
+        return name && Number.isFinite(at) && at >= 0 && at < 360_000 ? [{ t: Math.floor(at), title: name, note: optStr(y.note, 500) }] : [];
+      }).sort((a, b) => a.t - b.t);
+      return marks.length ? [{ name: str(x.name, 200) || "?", url: publicUrl(str(x.url, 1000)), marks }] : [];
+    });
+    return recs.length ? { v: 1, t: "chapters", title, course, recs } : null;
   }
   if (o.t === "cheatsheet") {
     if (!Array.isArray(o.groups)) return null;

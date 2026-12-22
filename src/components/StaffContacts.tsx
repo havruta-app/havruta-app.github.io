@@ -6,13 +6,12 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { useLiveQuery } from "dexie-react-hooks";
-import { getKV } from "../db/db";
-import type { StaffContact } from "../moodle/sync";
+import { staffOf } from "../courses/staff";
 import { toast } from "./fx";
 
 export function StaffContacts({ courseId }: { courseId: string }) {
   const { t } = useTranslation();
-  const list = useLiveQuery(() => getKV<StaffContact[]>(`staff.contacts.${courseId}`, []), [courseId]) ?? [];
+  const list = useLiveQuery(() => staffOf(courseId), [courseId]) ?? [];
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);

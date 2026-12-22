@@ -128,7 +128,7 @@ export default function App() {
   useEffect(() => {
     if (!unlocked) { setPalette(false); return; }
     const k = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "k") { e.preventDefault(); setPalette((p) => !p); }
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "k" && !document.getElementById("root")!.inert) { e.preventDefault(); setPalette((p) => !p); }
     };
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);

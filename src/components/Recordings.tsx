@@ -1,9 +1,12 @@
 import { useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useTranslation } from "react-i18next";
-import { getKV, type Account } from "../db/db";
+import { db, getKV, type Account } from "../db/db";
 import { coursePageUrl, courseToolsUrl, findRecordings, type SectionLike } from "../moodle/recordings";
-import { safeHref } from "../lib/safe";
+import { courseName } from "../courses/prefs";
+import { ShareButton } from "../share/ShareButton";
+import { getRecStates, publicUrl, watchProgress } from "../study/chapters";
+import { RecordingRow } from "./RecordingRow";
 
 interface BlockInfo { hasBlock: boolean; links: { title: string; href: string }[] }
 
@@ -37,19 +40,12 @@ export function Recordings({ courseId, moodleId, sections, account, full, onOpen
   const found = findRecordings(sections);
   const count = found.length + (block?.links.length ?? 0) + (block?.hasBlock && !block.links.length ? 1 : 0);
   const [open, setOpen] = useState(() => readOpen(courseId, count));
+  const [withNotes, setWithNotes] = useState(false);
   const site = account?.siteUrl;
-  const link = (href: string, label: string, sub?: string, key?: string, host?: string) => {
-    const safe = safeHref(href, { allowHttp: true });
-    return safe ? (
-      <li key={key ?? href}>
-        <a href={safe} target="_blank" rel="noopener noreferrer" className="flex min-h-11 items-center gap-2 rounded-xl px-2 py-1.5 text-sm hover:bg-white">
-          <span aria-hidden>▶️</span>
-          <span className="min-w-0 flex-1"><span className="font-medium text-slate-800">{label}</span>{host && <span className="ms-2 rounded-full bg-violet-100 px-1.5 py-0.5 text-[11px] text-violet-800">{host === "video" ? t("rec.videoFile") : host}</span>}{sub && <span className="ms-2 text-xs text-slate-500">{sub}</span>}</span>
-          <span aria-hidden className="text-slate-400">↗</span>
-        </a>
-      </li>
-    ) : null;
-  };
+  const states = useLiveQuery(() => getRecStates(courseId), [courseId]) ?? {};
+  const rows = [...found.map((r) => ({ id: r.id, href: r.href, name: r.name, sub: r.section, host: r.host })), ...(block?.links ?? []).map((l) => ({ id: `b:${l.href}`, href: l.href, name: l.title, sub: t("rec.fromBlock"), host: undefined }))];
+  const prog = watchProgress(rows.map((r) => r.id), states);
+  const chapters = rows.filter((r) => states[r.id]?.marks.length);
 
   if (!found.length && !block?.hasBlock) {
     if (!site) return null;
@@ -64,11 +60,29 @@ export function Recordings({ courseId, moodleId, sections, account, full, onOpen
   }
 
   const list = (
+    <>
+      {rows.length > 0 && (
+        <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-violet-900">
+          <span>{t("rec.progress", { done: prog.done, count: prog.total })}</span>
+          <span className="h-1.5 min-w-20 flex-1 overflow-hidden rounded-full bg-white" role="progressbar" aria-valuenow={prog.pct} aria-valuemin={0} aria-valuemax={100} aria-label={t("rec.progressLabel")}>
+            <span className="block h-full rounded-full bg-emerald-500 transition-all" style={{ width: `${prog.pct}%` }} /></span>
+          {chapters.length > 0 && <>
+            <label className="flex items-center gap-1"><input type="checkbox" checked={withNotes} onChange={(e) => setWithNotes(e.target.checked)} />{t("rec.withNotes")}</label>
+            <ShareButton label={t("rec.shareChapters")} build={async () => {
+              const name = courseName((await db.courses.get(courseId)) ?? undefined);
+              return { v: 1, t: "chapters", title: t("rec.shareTitle", { course: name }), course: name || undefined, recs: chapters.map((r) => ({ name: r.name, url: publicUrl(states[r.id].url ?? r.href),
+                marks: states[r.id].marks.map((m) => ({ t: m.t, title: m.title, ...(withNotes && m.note ? { note: m.note } : {}) })) })) };
+            }} />
+          </>}
+        </div>
+      )}
       <ul className="mt-2 space-y-0.5">
-        {found.map((r) => link(r.href, r.name, r.section, r.id, r.host))}
-        {block?.links.map((l) => link(l.href, l.title, t("rec.fromBlock")))}
-        {block?.hasBlock && !block.links.length && site && link(coursePageUrl(site, moodleId), t("rec.blockOpen"), t("rec.fromBlock"), "block")}
+        {rows.map((r) => <RecordingRow key={r.id} courseId={courseId} {...r} st={states[r.id]} />)}
+        {block?.hasBlock && !block.links.length && site && (
+          <li><a href={coursePageUrl(site, moodleId)} target="_blank" rel="noopener noreferrer" className="flex min-h-11 items-center gap-2 rounded-xl px-2 py-1.5 text-sm font-medium text-slate-800 hover:bg-white"><span aria-hidden>▶️</span>{t("rec.blockOpen")}</a></li>
+        )}
       </ul>
+    </>
   );
   const hint = <p className="mt-2 text-xs text-violet-900/70">{t("rec.hint")}</p>;
 

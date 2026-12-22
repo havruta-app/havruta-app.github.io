@@ -130,6 +130,8 @@ export interface Group {
   createdAt: number;
   /** When this device joined (or re-joined); compared with a "left the group" tombstone. */
   joinedAt?: number;
+  /** A room for two on one assignment (Moodle's assignment id); shown inside that assignment, not in the groups list. */
+  pair?: { a: number };
   /** Announced to everyone in the course (see social/openGroups.ts). Absent = private, invite link only. */
   open?: boolean;
   /** Nostr public key of the member who created it; only they can open or close it to the course. */

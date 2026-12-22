@@ -255,6 +255,10 @@ async function seed(lang: "he" | "en") {
     disc(1, 503, "forum", he ? "שאלה על סיבוב כפול ב-AVL" : "Question about double rotation in AVL", he ? "<p>בתרגיל 2 סעיף ג׳, האם צריך לבצע סיבוב LR גם כשהגורם הוא 0?</p>" : "<p>In homework 2 part c, do we need an LR rotation when the balance factor is 0?</p>", he ? "סטודנט/ית" : "A student", 30, true),
     disc(3, 504, "announcement", he ? "מועד הבוחן נקבע" : "The quiz date is set", he ? "<p>הבוחן יתקיים בעוד שבועיים. החומר: פרקים 1–4.</p>" : "<p>The quiz is in two weeks. Material: chapters 1–4.</p>", he ? "ד״ר רונית שגיא" : "Dr. Ronit Sagi", 52, true),
   ]);
+  // Recording chapters, an exam that already took place, and one assignment done in a pair.
+  await setKV(`rec.s.${cid(1)}|m199`, { s: "mid", at: 24 * 60 + 15, url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ", marks: [
+    { id: "rm1", t: 24 * 60 + 15, title: he ? "הגדרת עץ AVL" : "What an AVL tree is" }, { id: "rm2", t: 51 * 60, title: he ? "דוגמה לסיבוב כפול" : "Double rotation example", note: he ? "לחזור על זה לפני המבחן" : "Go over this before the exam" }] });
+  await db.plannerItems.put({ id: "demo-exam-past", kind: "exam", title: he ? "בוחן אמצע" : "Midterm quiz", courseId: cid(1), due: at(-9, 9), checklist: [], status: "done", updatedAt: Date.now() });
   await setKV(`staff.contacts.${cid(1)}`, [
     { name: he ? "ד״ר מאיה כהן" : "Dr. Maya Cohen", role: he ? "מרצה" : "Lecturer", email: "maya.cohen@demo.invalid" },
     { name: he ? "יואב בר" : "Yoav Bar", role: he ? "מתרגל" : "TA", email: "yoav.bar@demo.invalid" },

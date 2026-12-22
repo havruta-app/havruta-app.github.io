@@ -11,6 +11,7 @@ import { SimplePool, finalizeEvent, generateSecretKey, getPublicKey, verifyEvent
 import { db, getKV, setKV, type Attachment, type Post, type PostKind } from "../db/db";
 import { b64, vault } from "../crypto/vault";
 import { enqueue, registerOutboxHandler } from "../sync/outbox";
+import { partnerKey } from "./partner";
 import { cleanCard, mergeBoard, type KBoard, type KCard } from "./kanban";
 import { applyVote, cleanChoices, cleanPoll, type PollMeta, type PollVote } from "./polls";
 import { track } from "../usageLazy";
@@ -133,6 +134,20 @@ async function saveKanban(groupId: string, cards: KCard[]) {
   });
 }
 
+/** Partner mode: checklist, links and the hand-in mark of one assignment, encrypted with the group's key. */
+export async function publishPartner(groupId: string, assignId: number, cards: KCard[]) {
+  const g = await db.groups.get(groupId);
+  if (!g || !cards.length) return;
+  await savePartner(groupId, assignId, cards);
+  const { sk } = await identity();
+  const content = await encryptForGroup(g.key, JSON.stringify({ a: assignId, cards }));
+  await enqueue("nostr-publish", finalizeEvent({ kind: KIND, created_at: Math.floor(Date.now() / 1000), tags: [["t", APP_TAG], ["r", g.courseHash], ["g", groupId], ["k", "partner"]], content }, sk));
+}
+async function savePartner(groupId: string, assignId: number, cards: KCard[]) {
+  const key = partnerKey(groupId, assignId);
+  await db.transaction("rw", db.kv, async () => { await setKV(key, mergeBoard(await getKV<KBoard>(key, {}), cards)); });
+}
+
 /** Vote in a poll (an empty list withdraws the vote). Signed; inside a group it is also encrypted. */
 export async function castVote(post: Post, choices: number[]) {
   if (!post.poll) return;
@@ -199,6 +214,16 @@ async function ingest(ev: Event, myPk: string) {
       const parsed = JSON.parse(await decryptForGroup(g.key, ev.content)) as { cards?: unknown };
       const cards = Array.isArray(parsed.cards) ? parsed.cards.slice(0, 50).map(cleanCard).filter((c): c is KCard => !!c) : [];
       if (cards.length) await saveKanban(g.id, cards);
+    } catch { /* not readable with this key */ }
+    return;
+  }
+  if (ev.tags.some((t) => t[0] === "k" && t[1] === "partner")) {
+    const gid = ev.tags.find((t) => t[0] === "g")?.[1], g = gid ? await db.groups.get(gid) : undefined;
+    if (!g) return;
+    try {
+      const p = JSON.parse(await decryptForGroup(g.key, ev.content)) as { a?: unknown; cards?: unknown };
+      const cards = Array.isArray(p.cards) ? p.cards.slice(0, 50).map(cleanCard).filter((c): c is KCard => !!c) : [];
+      if (cards.length && Number.isInteger(p.a) && (!g.pair || g.pair.a === p.a)) await savePartner(g.id, p.a as number, cards);
     } catch { /* not readable with this key */ }
     return;
   }

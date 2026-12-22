@@ -148,7 +148,7 @@ html.dark {
   --shadow-lg: 0 12px 28px -8px rgb(0 0 0 / 0.45);
 }
 html.dark body { background-color: var(--color-slate-50); color: var(--color-slate-900); }
-html.dark .bg-white { background-color: var(--surface); }
+html.dark .bg-white, html.dark .hover\:bg-white:hover { background-color: var(--surface); }
 html.dark [class*="bg-white/"]:not([class*="bg-white/1"]):not([class*="bg-white/2"]) {
   background-color: color-mix(in oklab, var(--surface) 88%, transparent);
 }

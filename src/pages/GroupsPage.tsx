@@ -24,7 +24,13 @@ import { isDemo } from "../demo/mode";
 
 export function GroupsPage({ groupId }: { groupId?: string }) {
   const { t } = useTranslation();
-  const groups = useLiveQuery(() => db.groups.toArray(), []);
+  // Rooms for two live inside their assignment; one whose assignment isn't here is listed, so it can be opened or left.
+  const groups = useLiveQuery(async () => {
+    const all = await db.groups.toArray();
+    if (!all.some((g) => g.pair)) return all;
+    const here = new Set((await db.assignments.toArray()).map((a) => a.assignId));
+    return all.filter((g) => !g.pair || !here.has(g.pair.a));
+  }, []);
   const courses = useLiveQuery(() => db.courses.toArray(), []);
   const looks = useGroupLooks();
   const activity = useLiveQuery(async () => {

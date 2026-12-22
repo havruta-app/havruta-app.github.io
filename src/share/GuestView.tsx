@@ -12,7 +12,8 @@ import { go } from "../components/hooks";
 import { cramNext, expandCloze, hasCloze } from "../study/srs";
 import { whatsappUrl } from "../social/share";
 import { decodeItem, relayShareUrl, shareUrl } from "./codec";
-import { scoreQuiz, type SharedDeck, type SharedItem, type SharedQuiz, type SharedSheet } from "./payload";
+import { scoreQuiz, type SharedChapters, type SharedDeck, type SharedItem, type SharedQuiz, type SharedSheet } from "./payload";
+import { formatTime, jumpUrl } from "../study/chapterLinks";
 import { keepPending } from "./pending";
 import { lazy, Suspense } from "react";
 const FreeWindows = lazy(() => import("../schedule/FreeWindows"));
@@ -63,6 +64,7 @@ export default function GuestView({ route }: { route: string[] }) {
       {item.t === "cheatsheet" && <SheetGuest item={item} />}
       {item.t === "deck" && <DeckGuest item={item} />}
       {item.t === "quiz" && <QuizGuest item={item} link={link} />}
+      {item.t === "chapters" && <ChaptersGuest item={item} />}
       {createPortal(
       <div className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur" style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}>
         <div className="mx-auto flex max-w-3xl flex-wrap items-center gap-2">
@@ -72,6 +74,33 @@ export default function GuestView({ route }: { route: string[] }) {
       </div>,
         document.body,
       )}
+    </div>
+  );
+}
+
+/** Recordings with their chapters: a tap opens the video at that moment, or copies the time when the player can't. */
+function ChaptersGuest({ item }: { item: SharedChapters }) {
+  const { t } = useTranslation();
+  const [copied, setCopied] = useState("");
+  return (
+    <div className="space-y-3">
+      <p className="text-sm text-slate-600">{t("rec.guestHint")}</p>
+      {item.recs.map((r, i) => (
+        <Card key={i} className="space-y-2">
+          <h2 className="break-words font-semibold" dir="auto">🎥 {r.url ? <a className="text-brand-700 hover:underline" href={r.url} target="_blank" rel="noopener noreferrer">{r.name}</a> : r.name}</h2>
+          {r.url && <p className="text-xs text-slate-500" dir="ltr">{new URL(r.url).hostname}</p>}
+          <ul className="space-y-1 text-sm">
+            {r.marks.map((m, k) => {
+              const url = r.url && jumpUrl(r.url, m.t), id = `${i}.${k}`;
+              const time = <bdi dir="ltr" className="shrink-0 rounded bg-slate-100 px-1.5 text-xs tabular-nums">{formatTime(m.t)}</bdi>;
+              const text = <span className="min-w-0 break-words" dir="auto">{m.title}{m.note && <span className="block text-xs text-slate-500">{m.note}</span>}</span>;
+              const cls = "flex min-h-11 w-full items-center gap-2 rounded-lg px-1 text-start hover:bg-slate-50";
+              return <li key={id}>{url ? <a className={cls} href={url} target="_blank" rel="noopener noreferrer">{time}{text}</a>
+                : <button type="button" className={cls} onClick={() => { void navigator.clipboard?.writeText(formatTime(m.t)).then(() => setCopied(id), () => {}); }}>{time}{text}{copied === id && <span className="text-xs text-emerald-700">{t("common.copied")}</span>}</button>}</li>;
+            })}
+          </ul>
+        </Card>
+      ))}
     </div>
   );
 }

@@ -1,11 +1,12 @@
 import { CourseNotesStatus } from "../components/NotesFolderStatus";
-import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "../db/db";
 import { Markdown, WikiContext } from "../components/Markdown";
 import { Button, Input } from "../components/ui";
 import { backlinks, cheatSheet, findByTitle, lineDiff, wikiQuery, withVersion, type Note } from "../notes/notes";
+import { joinBlocks, registerEditor } from "../notes/append";
 import { normalize } from "../search/fuzzy";
 import { toast } from "../components/fx";
 import { Syllabus } from "../components/Syllabus";
@@ -16,11 +17,13 @@ const NoteCards = lazy(() => import("../components/NoteCards").then((m) => ({ de
 const ConceptMap = lazy(() => import("../components/ConceptMap").then((m) => ({ default: m.ConceptMap })));
 const MyNotes = lazy(() => import("../components/MyNotes").then((m) => ({ default: m.MyNotes })));
 
+const StudyStudio = lazy(() => import("../components/StudyStudio"));
+
 const uid = () => crypto.randomUUID();
 const ago = (t: number, lang: string) => new Intl.DateTimeFormat(lang, { dateStyle: "short", timeStyle: "short" }).format(t);
 
 /** Private notebook for one course: Markdown with math and code, [[links]], versions, and a printable formula sheet. */
-export function NotesTab({ courseId, courseName, open: openId }: { courseId: string; courseName: string; open?: string }) {
+export function NotesTab({ courseId, courseName, open: openId, compact }: { courseId: string; courseName: string; open?: string; /** Inside the split study screen: one narrow column. */ compact?: boolean }) {
   const { t, i18n } = useTranslation();
   const notes = useLiveQuery(() => db.notes.where("courseId").equals(courseId).filter((n) => !n.deleted).toArray(), [courseId]) ?? [];
   const [sel, setSel] = useState<string | null>(openId ?? null);
@@ -36,6 +39,7 @@ export function NotesTab({ courseId, courseName, open: openId }: { courseId: str
     addEventListener("hashchange", h);
     return () => removeEventListener("hashchange", h);
   }, []);
+  const [studio, setStudio] = useState(false);
   const current = notes.find((n) => n.id === sel) ?? null;
 
   useEffect(() => { if (openId) setSel(openId); }, [openId]);
@@ -80,16 +84,18 @@ export function NotesTab({ courseId, courseName, open: openId }: { courseId: str
 
   return (
     <WikiContext.Provider value={(title) => void openTitle(title)}>
+      {studio && <Suspense fallback={null}><StudyStudio courseId={courseId} courseName={courseName} onClose={() => setStudio(false)} /></Suspense>}
       {switcher}
-      <div className="grid gap-4 lg:grid-cols-[15rem_1fr]">
+      <div className={`grid gap-4 ${compact ? "" : "lg:grid-cols-[15rem_1fr]"}`}>
         <aside className="space-y-2" aria-label={t("notes.list")}>
           <div className="flex gap-2">
             <Button className="flex-1" onClick={() => void create()}>＋ {t("notes.new")}</Button>
             <Button variant="subtle" onClick={() => setSheet(true)} title={t("notes.sheet")}>🖨️</Button>
+            {!compact && <Button variant="subtle" onClick={() => setStudio(true)} title={t("studio.withPdf")} aria-label={t("studio.withPdf")}>📖</Button>}
           </div>
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={`🔎 ${t("notes.search")}`} aria-label={t("notes.search")} />
           {!notes.length ? <p className="rounded-xl border border-dashed border-slate-300 p-4 text-center text-xs text-slate-500">{t("notes.empty")}</p> : (
-            <ul className="max-h-[60vh] space-y-1 overflow-y-auto">
+            <ul className="max-h-[60vh] space-y-1 overflow-y-auto" style={compact ? { maxHeight: "7.5rem" } : undefined}>
               {shown.map((n) => (
                 <li key={n.id}>
                   <button onClick={() => setSel(n.id)} aria-current={n.id === sel ? "true" : undefined}
@@ -102,35 +108,51 @@ export function NotesTab({ courseId, courseName, open: openId }: { courseId: str
             </ul>
           )}
         </aside>
-        {current ? <Editor key={current.id} note={current} all={notes} onOpen={setSel} /> : <div className="hidden lg:block" />}
+        {current && !studio ? <Editor key={current.id} note={current} all={notes} onOpen={setSel} compact={compact} /> : <div className="hidden lg:block" />}
       </div>
     </WikiContext.Provider>
   );
 }
 
-function Editor({ note, all, onOpen }: { note: Note; all: Note[]; onOpen: (id: string) => void }) {
+function Editor({ note, all, onOpen, compact }: { note: Note; all: Note[]; onOpen: (id: string) => void; compact?: boolean }) {
   const { t, i18n } = useTranslation();
   const [body, setBody] = useState(note.body);
   const [title, setTitle] = useState(note.title);
-  const [mode, setMode] = useState<"split" | "edit" | "preview">(() => (matchMedia("(min-width: 1024px)").matches ? "split" : "edit"));
+  const [mode, setMode] = useState<"split" | "edit" | "preview">(() => (!compact && matchMedia("(min-width: 1024px)").matches ? "split" : "edit"));
   const [cursor, setCursor] = useState(0);
   const [history, setHistory] = useState(false);
   const [cards, setCards] = useState(false);
   const ta = useRef<HTMLTextAreaElement>(null);
   const saved = useRef(note.body);
 
-  // Debounced save; a version of the previous text is kept when the change is real.
+  // Debounced save; a version of the previous text is kept when the change is real. Leaving the editor saves at once.
+  const live = useRef({ body, title });
+  live.current = { body, title };
+  const store = useCallback(async () => {
+    const { body, title } = live.current, before = saved.current;
+    const cur = await db.notes.get(note.id);
+    if (!cur || (cur.body === body && cur.title === title)) return;
+    const now = Date.now();
+    await db.notes.put({ ...cur, title: title.trim() || t("notes.untitled"), body, versions: withVersion(cur.versions, before, body, now), updatedAt: now });
+    saved.current = body;
+  }, [note.id, t]);
+  const dirty = body !== saved.current || title !== note.title;
+  const unsaved = useRef(false);
+  unsaved.current = dirty;
   useEffect(() => {
-    if (body === saved.current && title === note.title) return;
-    const h = setTimeout(async () => {
-      const cur = await db.notes.get(note.id);
-      if (!cur) return;
-      const now = Date.now();
-      await db.notes.put({ ...cur, title: title.trim() || t("notes.untitled"), body, versions: withVersion(cur.versions, saved.current, body, now), updatedAt: now });
-      saved.current = body;
-    }, 700);
+    if (!dirty) return;
+    const h = setTimeout(() => void store(), 700);
     return () => clearTimeout(h);
-  }, [body, title, note.id, note.title, t]);
+  }, [body, title, dirty, store]);
+  useEffect(() => () => { if (unsaved.current) void store(); }, [store]);
+  // Changed somewhere else (the split study screen, another tab) while nothing is being typed here: show the new text.
+  useEffect(() => {
+    if (unsaved.current || (note.body === live.current.body && note.title === live.current.title)) return;
+    saved.current = note.body; setBody(note.body); setTitle(note.title);
+  }, [note.updatedAt]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Quotes from the split study screen land in the text being edited, not in the saved copy behind it.
+  useEffect(() => registerEditor(note.courseId, (add) => { live.current.body = joinBlocks(live.current.body, add); setBody(live.current.body); unsaved.current = true; }), [note.courseId, note.id]);
 
   const patch = (p: Partial<Note>) => db.notes.update(note.id, { ...p, updatedAt: Date.now() });
   const query = wikiQuery(body, cursor);

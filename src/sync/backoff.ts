@@ -23,7 +23,7 @@ export function describeItem(item: { kind: string; payload: unknown }): string {
   if (ev.kind === 7) return "reaction";
   if (ev.kind === 1059) return "report";
   if (ev.kind === 30078) return "moderation";
-  if (tag("k") === "kanban") return "kanban";
+  if (tag("k") === "kanban" || tag("k") === "partner") return "kanban";
   if (tag("k") === "poll-vote") return "vote";
   if (ev.kind === 1) return tag("g") ? "groupPost" : "post";
   return "other";

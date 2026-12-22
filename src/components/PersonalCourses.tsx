@@ -12,6 +12,7 @@ export function AddLocalCourse({ primary, onAdded }: { primary?: boolean; onAdde
   const { t } = useTranslation();
   const [open, setOpen] = useState(!!primary);
   const [name, setName] = useState("");
+  const fromPdf = useRef(false);
   if (!open) return <Button variant="subtle" onClick={() => setOpen(true)}>＋ {t("local.add")}</Button>;
   return (
     <form className="flex flex-wrap gap-2" onSubmit={async (e) => {
@@ -19,10 +20,12 @@ export function AddLocalCourse({ primary, onAdded }: { primary?: boolean; onAdde
       if (!name.trim()) return;
       const c = await createLocalCourse(name);
       setName(""); onAdded?.();
-      go(`course/${encodeURIComponent(c.id)}?tab=notes`);
+      go(`course/${encodeURIComponent(c.id)}?tab=notes${fromPdf.current ? "&view=syllabus&scan=1" : ""}`);
+      fromPdf.current = false;
     }}>
       <Input className="min-w-0 flex-1" required autoFocus={!primary} value={name} onChange={(e) => setName(e.target.value)} placeholder={t("local.namePh")} aria-label={t("local.name")} dir="auto" />
-      <Button type="submit" variant={primary ? "primary" : "subtle"}>{t("local.create")}</Button>
+      <Button type="submit" variant={primary ? "primary" : "subtle"} onClick={() => { fromPdf.current = false; }}>{t("local.create")}</Button>
+      <Button type="submit" variant="ghost" onClick={() => { fromPdf.current = true; }}>📄 {t("scan.create")}</Button>
     </form>
   );
 }

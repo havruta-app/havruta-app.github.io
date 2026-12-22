@@ -6,7 +6,7 @@ import { db, getKV, setKV, type Course } from "../db/db";
 import { courseName, useCoursePrefs } from "../courses/prefs";
 import { courseFinal, standing, transcript, type CourseMeta } from "../grades/calc";
 import { dueBetween, OVERRIDES_KEY, type DueItem } from "../reminders";
-import type { StaffContact } from "../moodle/sync";
+import { staffOf } from "../courses/staff";
 import { Alert, Button, Card, Input, Select, Textarea } from "../components/ui";
 import { toast } from "../components/fx";
 import { useAllQuotaRules } from "../components/useQuota";
@@ -197,7 +197,7 @@ function StaffMailCard({ courses, d, hit, days, lang }: { courses: Course[]; d: 
   const [pick, setPick] = useState(courses[0].id);
   const course = courses.find((c) => c.id === pick) ?? courses[0];
   const [mailLang, setMailLang] = useState(lang);
-  const staff = (useLiveQuery(() => getKV<StaffContact[]>(`staff.contacts.${course.id}`, []), [course.id]) ?? []).filter((s) => s.email);
+  const staff = (useLiveQuery(() => staffOf(course.id), [course.id]) ?? []).filter((s) => s.email);
   const [to, setTo] = useState<string[] | null>(null);
   const account = useLiveQuery(() => db.accounts.get(course.accountId), [course.accountId]);
   const tasks = hit.tasks.filter((x) => x.courseId === course.id), exams = hit.exams.filter((x) => x.courseId === course.id);

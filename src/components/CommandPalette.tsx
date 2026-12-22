@@ -60,7 +60,7 @@ export default function CommandPalette({ onClose }: { onClose: () => void }) {
     let live = true;
     void (async () => {
       const [courses, assigns, deadlines, groups, docs, cards, notes, tasks, discussions, sections] = await Promise.all([
-        db.courses.toArray(), db.assignments.toArray(), db.deadlines.toArray(), db.groups.toArray(),
+        db.courses.toArray(), db.assignments.toArray(), db.deadlines.toArray(), db.groups.filter((g) => !g.pair).toArray(),
         db.studyDocs.toArray(), db.flashcards.toArray(), db.notes.filter((n) => !n.deleted).toArray(),
         db.plannerItems.filter((p) => !p.deleted && p.status !== "done").toArray(), db.discussions.toArray(), db.sections.toArray(),
       ]);

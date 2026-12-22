@@ -1,9 +1,12 @@
-import { useState } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, getKV, setKV } from "../db/db";
 import { STATUSES, readiness, topicsFrom, type SyllabusState, type TopicState, type TopicStatus } from "../notes/syllabus";
+import { SchemeLine } from "./SchemeLine";
 import { Button, Input } from "./ui";
+
+const SyllabusScan = lazy(() => import("./SyllabusScan"));
 
 const TONE: Record<TopicStatus, string> = { none: "bg-white text-slate-600 ring-1 ring-slate-300", started: "bg-amber-100 text-amber-900", reviewed: "bg-sky-100 text-sky-900", mastered: "bg-emerald-600 text-white" };
 const ICON: Record<TopicStatus, string> = { none: "○", started: "◔", reviewed: "◑", mastered: "●" };
@@ -19,6 +22,9 @@ export function Syllabus({ courseId }: { courseId: string }) {
   const [examOnly, setExamOnly] = useState(false);
   const [showHidden, setShowHidden] = useState(false);
   const [title, setTitle] = useState("");
+  // "?scan=1" opens the scanner once; removed from the address after mounting, so a reload doesn't reopen it.
+  const [scan, setScan] = useState(() => /[?&]scan=1/.test(location.hash));
+  useEffect(() => { if (/&scan=1/.test(location.hash)) history.replaceState(null, "", location.hash.replace("&scan=1", "")); }, []);
   const topics = topicsFrom(sections, s);
   const r = readiness(topics, s, { examOnly });
 
@@ -33,6 +39,8 @@ export function Syllabus({ courseId }: { courseId: string }) {
 
   return (
     <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-2"><Button variant="subtle" onClick={() => setScan(true)}>📄 {t("scan.open")}</Button><SchemeLine courseId={courseId} /></div>
+      {scan && <Suspense fallback={null}><SyllabusScan courseId={courseId} onClose={() => setScan(false)} /></Suspense>}
       <div className="rounded-2xl border border-slate-200 bg-white p-4">
         <div className="flex flex-wrap items-center gap-4">
           <div className="relative h-20 w-20 shrink-0" role="img" aria-label={t("syllabus.readyAria", { pct: r.pct })}>

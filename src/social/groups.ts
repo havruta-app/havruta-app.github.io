@@ -3,11 +3,11 @@ import { b64 } from "../crypto/vault";
 import { track } from "../usageLazy";
 
 /** Create a study group with a fresh 256-bit shared key. */
-export async function createGroup(name: string, courseHash: string, open = false): Promise<Group> {
+export async function createGroup(name: string, courseHash: string, open = false, pair?: Group["pair"]): Promise<Group> {
   track("group-create");
   const key = b64.encode(crypto.getRandomValues(new Uint8Array(32)));
   const pk = await import("./nostr").then((n) => n.identity()).then((i) => i.pk, () => undefined);
-  const g: Group = { id: crypto.randomUUID(), name, courseHash, key, createdAt: Date.now(), owner: pk };
+  const g: Group = { id: crypto.randomUUID(), name, courseHash, key, createdAt: Date.now(), owner: pk, ...(pair ? { pair } : {}) };
   await db.groups.put(g);
   if (open) { const { setGroupOpen } = await import("./openGroups"); await setGroupOpen(g, true); }
   return { ...g, open };
@@ -21,7 +21,7 @@ export async function leaveGroup(id: string) {
 
 /** The key travels in the URL fragment (#...), which browsers never send to any server. */
 export function inviteLink(g: Group, origin = `${location.origin}${location.pathname}`): string {
-  const payload = b64.encode(new TextEncoder().encode(JSON.stringify({ i: g.id, n: g.name, c: g.courseHash, k: g.key })));
+  const payload = b64.encode(new TextEncoder().encode(JSON.stringify({ i: g.id, n: g.name, c: g.courseHash, k: g.key, ...(g.pair ? { p: g.pair.a } : {}) })));
   return `${origin}#join=${encodeURIComponent(payload)}`;
 }
 
@@ -31,7 +31,7 @@ export function parseInvite(hash: string): Group | null {
   try {
     const j = JSON.parse(new TextDecoder().decode(b64.decode(decodeURIComponent(m[1]))));
     if (!j.i || !j.k || !j.c) return null;
-    return { id: j.i, name: j.n ?? "Group", courseHash: j.c, key: j.k, createdAt: Date.now() };
+    return { id: j.i, name: j.n ?? "Group", courseHash: j.c, key: j.k, createdAt: Date.now(), ...(Number.isInteger(j.p) && j.p > 0 ? { pair: { a: j.p } } : {}) };
   } catch {
     return null;
   }

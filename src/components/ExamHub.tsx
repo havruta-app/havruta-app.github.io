@@ -12,6 +12,7 @@ import { effectiveWeights, isLeaf, needOnExam, pct, standing } from "../grades/c
 import { readiness, topicsFrom, type SyllabusState } from "../notes/syllabus";
 import { findRecordings } from "../moodle/recordings";
 import { useQuotaRules } from "./useQuota";
+import { PostExam } from "./Appeal";
 import { Card } from "./ui";
 
 const HOUR = 3_600_000, DAY = 24 * HOUR;
@@ -90,6 +91,8 @@ export default function ExamHub({ courseId, onTab }: { courseId: string; onTab: 
           </div>
         )}
       </Card>
+
+      <PostExam courseId={courseId} />
 
       <Card className="space-y-2">
         <h2 className="font-semibold">🎯 {t("examHub.need")}</h2>

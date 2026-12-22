@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, getKV, setKV, type Grade } from "../db/db";
@@ -8,9 +8,12 @@ import { effectiveWeights, isLeaf, needOnExam, pct, standing } from "../grades/c
 import { applyQuota, type QuotaRules } from "../grades/quota";
 import { useQuotaRules } from "./useQuota";
 import { QuotaEditor } from "./Quota";
+import { SchemeLine } from "./SchemeLine";
 import { MODULE_ICON } from "./look";
 import { syncErrorText } from "./syncErrors";
 import { Alert, Button, Card, Input, Select, formatDate } from "./ui";
+
+const AppealDialog = lazy(() => import("./Appeal"));
 
 export const gradeColor = (p: number | null) => (p === null ? "bg-slate-300" : p >= 85 ? "bg-emerald-500" : p >= 70 ? "bg-sky-500" : p >= 55 ? "bg-amber-500" : "bg-red-500");
 const fmt = (n: number | null | undefined, digits = 0) => (n === null || n === undefined || Number.isNaN(n) ? "–" : n.toFixed(digits).replace(/\.0+$/, ""));
@@ -19,6 +22,7 @@ const text = (html?: string) => (html ? new DOMParser().parseFromString(html, "t
 /** Students' grade report for one course, with the "what do I need on the exam" calculator. */
 export function CourseGrades({ courseId }: { courseId: string }) {
   const { t, i18n } = useTranslation();
+  const schemeAt = useLiveQuery(async () => (await db.kv.get(`grades.scheme.${courseId}`))?.updatedAt ?? 0, [courseId]) ?? 0; // a scanned syllabus reloads the calculator
   const items = useLiveQuery(() => db.grades.where("courseId").equals(courseId).toArray(), [courseId]);
   const rules = useQuotaRules(courseId);
   const assignments = useLiveQuery(() => db.assignments.where("courseId").equals(courseId).toArray(), [courseId]) ?? [];
@@ -56,6 +60,7 @@ export function CourseGrades({ courseId }: { courseId: string }) {
         <Button variant="subtle" className="!py-1 text-xs" onClick={refresh} disabled={busy}><span aria-hidden className={busy ? "inline-block animate-spin" : ""}>🔄</span>{t("grades.refresh")}</Button>
       </div>
       {err && <Alert tone="error">{err}</Alert>}
+      <SchemeLine courseId={courseId} />
 
       {!leaves.length ? (
         <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-slate-300 bg-white/60 px-6 py-10 text-center">
@@ -92,7 +97,7 @@ export function CourseGrades({ courseId }: { courseId: string }) {
           </Card>
 
           <QuotaEditor courseId={courseId} items={items} assignments={assignments} />
-          <ExamCalculator courseId={courseId} items={items} rules={rules} />
+          <ExamCalculator key={schemeAt} courseId={courseId} items={items} rules={rules} />
         </>
       )}
     </div>
@@ -114,6 +119,7 @@ function GradeRow({ g, weight, dropped, inCategory, blur, lang }: { g: Grade; we
   const [open, setOpen] = useState(false);
   const p = pct(g);
   const fb = text(g.feedback);
+  const [appeal, setAppeal] = useState(false);
   return (
     <li className={`px-4 py-3 ${inCategory ? "ps-8" : ""} ${g.isNew ? "bg-amber-50/60" : ""}`}>
       <div className="flex flex-wrap items-center gap-2">
@@ -136,8 +142,10 @@ function GradeRow({ g, weight, dropped, inCategory, blur, lang }: { g: Grade; we
         {g.average && <span className={blur}>👥 {t("grades.classAvg", { avg: g.average })}</span>}
         {g.rank && g.numusers ? <span className={blur}>🏅 {t("grades.rank", { rank: g.rank, of: g.numusers })}</span> : null}
         {g.graded && <span>🗓️ {formatDate(g.graded * 1000, lang)}</span>}
+        {p !== null && <button type="button" className="text-brand-700 hover:underline" onClick={() => setAppeal(true)}>✍️ {t("appeal.short")}</button>}
         {fb && <button className="text-brand-700 hover:underline" onClick={() => setOpen(!open)} aria-expanded={open}>💬 {t("grades.feedback")}</button>}
       </div>
+      {appeal && <Suspense fallback={null}><AppealDialog courseId={g.courseId} item={g.name || t("grades.item")} grade={p === null ? undefined : `${fmt(g.raw, 2)}/${fmt(g.max, 2)}`} onClose={() => setAppeal(false)} /></Suspense>}
       {open && fb && <p className={`prose-pre mt-2 animate-fade-up rounded-xl bg-slate-50 p-3 text-sm text-slate-700 ${blur}`}>{fb}</p>}
     </li>
   );

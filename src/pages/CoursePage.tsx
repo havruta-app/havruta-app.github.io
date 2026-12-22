@@ -32,6 +32,7 @@ const NotesTab = lazy(() => import("./NotesTab").then((m) => ({ default: m.Notes
 const StaffTools = lazy(() => import("../components/StaffTools").then((m) => ({ default: m.StaffTools })));
 const Announcements = lazy(() => import("../components/Announcements"));
 const PastExams = lazy(() => import("../components/PastExams"));
+const PartnerPanel = lazy(() => import("../components/PartnerPanel"));
 const ExamHub = lazy(() => import("../components/ExamHub"));
 const CourseSidePanel = lazy(() => import("../components/CourseSidePanel"));
 const StudyTab = lazy(() => import("../components/Study").then((m) => ({ default: m.StudyTab })));
@@ -197,7 +198,7 @@ export function CoursePage({ courseId }: { courseId: string }) {
       )}
       {tab === "assignments" && (
         !assignments?.length ? <EmptyState icon="🎉" text={t("course.noAssignments")} /> :
-          <div className="space-y-3">{!isStaff && <QuotaPills courseId={courseId} />}{assignments.map((a) => <AssignmentCard key={a.id} a={a} lang={i18n.language} isStaff={isStaff} courseName={courseName(course)} files={aiFiles} />)}</div>
+          <div className="space-y-3">{!isStaff && <QuotaPills courseId={courseId} />}{assignments.map((a) => <AssignmentCard key={a.id} a={a} courseHash={course.courseHash} lang={i18n.language} isStaff={isStaff} courseName={courseName(course)} files={aiFiles} />)}</div>
       )}
       {tab === "grades" && course.role !== "staff" && <CourseGrades courseId={courseId} />}
       {tab === "examhub" && <Suspense fallback={<MaterialsSkeleton />}><ExamHub courseId={courseId} onTab={(to, extra) => { history.replaceState(null, "", `#/course/${encodeURIComponent(courseId)}?tab=${to}${extra ? `&${extra}` : ""}`); setTab(to as Tab); }} /></Suspense>}
@@ -229,9 +230,9 @@ export function CoursePage({ courseId }: { courseId: string }) {
   );
 }
 
-function AssignmentCard({ a, lang, isStaff, courseName, files }: { a: Assignment; lang: string; isStaff: boolean; courseName: string; files: FileSource[] }) {
+function AssignmentCard({ a, courseHash, lang, isStaff, courseName, files }: { a: Assignment; courseHash: string; lang: string; isStaff: boolean; courseName: string; files: FileSource[] }) {
   const { t } = useTranslation();
-  const [mode, setMode] = useState<"none" | "plan" | "submit">("none");
+  const [mode, setMode] = useState<"none" | "plan" | "submit" | "pair">(() => (new URLSearchParams(location.hash.split("?")[1]).get("partner") === String(a.assignId) ? "pair" : "none"));
   const ai = (
     <AiChat compact scope={`assign:${a.id}`} about={`${courseName} — ${a.name}`} who={isStaff ? "staff" : "student"} contextLabel={t("chat.assignCtx")}
       context={`Assignment: ${a.name}\nDue: ${a.duedate ? new Date(a.duedate * 1000).toLocaleString(lang) : "-"}\n\nInstructions:\n${stripHtml(a.intro) || "(no instructions in Moodle)"}`}
@@ -254,7 +255,8 @@ function AssignmentCard({ a, lang, isStaff, courseName, files }: { a: Assignment
             <Button variant={mode === "plan" ? "subtle" : "ghost"} className="!px-2.5 text-xs text-slate-500" onClick={() => setMode(mode === "plan" ? "none" : "plan")} aria-expanded={mode === "plan"}>✨ {t("chat.assignAi")}</Button>
           </div>
         ) : (
-          <div className="ms-auto flex gap-2">
+          <div className="ms-auto flex flex-wrap gap-2">
+            <Button variant={mode === "pair" ? "subtle" : "ghost"} className="!px-2.5 text-xs text-slate-500" onClick={() => setMode(mode === "pair" ? "none" : "pair")} aria-expanded={mode === "pair"}>👥 {t("partner.open")}</Button>
             <Button variant={mode === "plan" ? "subtle" : "ghost"} className="!px-2.5 text-xs text-slate-500" onClick={() => setMode(mode === "plan" ? "none" : "plan")} aria-expanded={mode === "plan"}>✨ {t("chat.assignAi")}</Button>
             <Button variant={mode === "submit" ? "primary" : "subtle"} onClick={() => setMode(mode === "submit" ? "none" : "submit")}>📤 {t("assign.submit")}</Button>
           </div>
@@ -263,6 +265,7 @@ function AssignmentCard({ a, lang, isStaff, courseName, files }: { a: Assignment
       {a.intro && <p className="prose-pre mt-2 text-sm text-slate-600">{stripHtml(a.intro)}</p>}
       {mode === "plan" && <div className="mt-3">{ai}</div>}
       {mode === "submit" && <GuidedSubmit a={a} />}
+      {mode === "pair" && <Suspense fallback={null}><PartnerPanel a={a} courseHash={courseHash} /></Suspense>}
     </Card>
   );
 }

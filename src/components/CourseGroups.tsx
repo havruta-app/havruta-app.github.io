@@ -11,7 +11,7 @@ import { go } from "./hooks";
 /** Study groups of one course: mine, the course's open groups (join with one tap), and a quick "new group". */
 export function CourseGroups({ course }: { course: Course }) {
   const { t } = useTranslation();
-  const mine = useLiveQuery(() => db.groups.where("courseHash").equals(course.courseHash).toArray(), [course.courseHash]) ?? [];
+  const mine = useLiveQuery(() => db.groups.where("courseHash").equals(course.courseHash).filter((g) => !g.pair).toArray(), [course.courseHash]) ?? [];
   const open = useLiveQuery(() => getKV<OpenGroup[]>(openGroupsKV(course.courseHash), []), [course.courseHash]) ?? [];
   const { myLock } = useModeration();
   const [name, setName] = useState("");

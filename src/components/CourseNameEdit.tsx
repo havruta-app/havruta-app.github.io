@@ -2,7 +2,7 @@
  * Rename a course for yourself, or hide it from everyday views. Moodle is never touched:
  * the original name stays visible here, one click away from coming back.
  */
-import { useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import type { Course } from "../db/db";
@@ -13,6 +13,8 @@ import { isLocalCourse } from "../courses/local";
 import { useFocusTrap } from "./useFocusTrap";
 import { toast } from "./fx";
 import { Button, Card } from "./ui";
+
+const SyllabusScan = lazy(() => import("./SyllabusScan"));
 
 export function CourseNameButton({ course, className = "" }: { course: Course; className?: string }) {
   const { t } = useTranslation();
@@ -34,6 +36,8 @@ export function CourseNameDialog({ course, onClose }: { course: Course; onClose:
   useFocusTrap(ref, true, onClose);
   useEffect(() => { ref.current?.querySelector("input")?.focus(); }, []);
   const hidden = isHidden(course.id, prefs);
+  const [scan, setScan] = useState(false);
+  if (scan) return <Suspense fallback={null}><SyllabusScan courseId={course.id} onClose={onClose} /></Suspense>;
   const save = async () => { await setAlias(course.id, name); toast(t("cprefs.saved")); onClose(); };
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 p-3 sm:items-center" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
@@ -49,6 +53,7 @@ export function CourseNameDialog({ course, onClose }: { course: Course; onClose:
             <div className="mt-0.5 break-words text-slate-800"><bdi>{course.fullname}</bdi></div>
             {name.trim() && <button type="button" className="mt-2 font-medium text-brand-700 hover:underline" onClick={() => setName("")}>↺ {t("cprefs.reset")}</button>}
           </div>
+          <Button type="button" variant="subtle" className="w-full" onClick={() => setScan(true)}>📄 {t("scan.open")}</Button>
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
             <button type="button" className="rounded-lg px-2 py-1.5 text-sm text-slate-600 hover:bg-slate-100"
               onClick={async () => { await setHidden(course.id, !hidden); toast(hidden ? t("cprefs.unhidden") : t("cprefs.hiddenToast")); onClose(); }}>

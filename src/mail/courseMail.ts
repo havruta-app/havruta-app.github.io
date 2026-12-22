@@ -2,6 +2,7 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, getKV, setKV } from "../db/db";
 import { courseName, isHidden, useCoursePrefs } from "../courses/prefs";
+import { staffOf } from "../courses/staff";
 import { courseCodeOf, type CourseSig } from "./match";
 import type { SourceMsg } from "../calendar/extract";
 
@@ -14,7 +15,7 @@ export function useCourseSigs(): CourseSig[] {
     const courses = (await db.courses.toArray()).filter((c) => !isHidden(c.id, prefs));
     return Promise.all(courses.map(async (c) => ({
       id: c.id, name: c.fullname, alias: courseName(c, prefs) !== c.fullname ? courseName(c, prefs) : undefined, code: courseCodeOf(c), shortname: c.shortname,
-      staff: (await getKV<{ email?: string }[]>(`staff.contacts.${c.id}`, [])).map((s) => s.email ?? "").filter(Boolean),
+      staff: (await staffOf(c.id)).map((s) => s.email ?? "").filter(Boolean),
     })));
   }, [prefs]) ?? [];
 }
