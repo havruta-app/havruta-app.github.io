@@ -7,7 +7,7 @@ const DUE = "havruta.tour.due";
 const quiet = <T,>(f: () => T, or: T): T => { try { return f(); } catch { return or; } };
 
 /** Someone just made their Havruta on this device: the tour waits for them on the home screen. */
-export const tourOnFirstEntry = () => quiet(() => { localStorage.setItem(DUE, "1"); sessionStorage.removeItem(TOUR_SEEN); }, undefined);
+export const tourOnFirstEntry = () => quiet(() => localStorage.setItem(DUE, "1"), undefined);
 /** By itself: every time the demo is entered, and once in a new Havruta. */
 export const tourIsDue = () => quiet(() => !sessionStorage.getItem(TOUR_SEEN) && (isDemo() || !!localStorage.getItem(DUE)), false);
 export const tourFinished = () => quiet(() => { sessionStorage.setItem(TOUR_SEEN, "1"); if (!isDemo()) localStorage.removeItem(DUE); }, undefined);

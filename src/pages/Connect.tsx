@@ -144,7 +144,7 @@ export function Connect() {
       track("connect-ok", instId);
       confetti({ y: 0.3 });
       toast(t("connect.found", { count: n }), 3200);
-      go("");
+      if (location.hash.startsWith("#/connect")) go(""); // not if they already went on to a course while it finished
     } catch (e) {
       track("connect-fail", instId);
       setMsg({ tone: "error", text: e instanceof MoodleError && e.code === "cors" ? t("connect.cors") : errMsg(e) });
