@@ -8,10 +8,11 @@ import { ShowMore, usePaged } from "./ShowMore";
 import { useTranslation } from "react-i18next";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, getKV, setKV, type StudyDoc } from "../db/db";
-import { LlmError, estimateChatCost, streamChat } from "../llm/client";
+import { llmErrorText } from "../llm/errorText";
+import { estimateChatCost, streamChat } from "../llm/client";
 import { addDocument, findInCourse, materialFor, removeDocument, sourcesBlock, studyPrompts, toggleHebrewFix, type Hit } from "../study";
 import { kindOf, MAX_FILE_BYTES } from "../study/extract";
-import { ankiTsv, cramNext, cramQueue, newCard, parseAnki, parseJsonArray, review, toCards, validCards, validQuiz, type Card as FlashCard, type CramFilter, type Grade, type ImportedCard, type QuizQ } from "../study/srs";
+import { ankiTsv, cramQueue, newCard, parseAnki, parseJsonArray, toCards, validCards, validQuiz, type Card as FlashCard, type CramFilter, type ImportedCard, type QuizQ } from "../study/srs";
 import { CiteContext, Markdown } from "./Markdown";
 import { CitationPanel, type CiteTarget } from "./CitationPanel";
 import { parseSourceRef } from "../study/cite";
@@ -21,16 +22,16 @@ import type { FileSource } from "./AiChat";
 import { ShareButton } from "../share/ShareButton";
 import { QuizEditor } from "./QuizEditor";
 import { deleteQuiz, listQuizzes, saveQuiz, type SavedQuiz } from "../study/quizzes";
-import { AppIcon, IconBadge } from "./ui/AppIcons";
+import { CardReview } from "./CardReview";
+import { parseBatch } from "../study/batch";
+import { AppIcon } from "./ui/AppIcons";
 import "./flip.css";
 
 type Sub = "ask" | "cards" | "quiz";
 
 function useLlmError() {
   const { t } = useTranslation();
-  return (e: unknown) => (e instanceof LlmError
-    ? e.code === "NO_KEY" ? t("ai.noKey") : e.code === "BUDGET" ? t("ai.budget") : e.code === "REFUSAL" ? t("ai.refusal") : e.message
-    : errMsg(e));
+  return (e: unknown) => llmErrorText(e, t);
 }
 
 /** One citation panel per view; `openRef` opens it from a "file, p. N" reference. */
@@ -53,7 +54,7 @@ const money = (usd: number) => (usd < 0.01 ? "<$0.01" : `~$${usd.toFixed(2)}`);
 export function StudyTab({ courseId, files, courseName = "" }: { courseId: string; files: FileSource[]; courseName?: string }) {
   const { t } = useTranslation();
   const docs = useLiveQuery(() => db.studyDocs.where("courseId").equals(courseId).sortBy("addedAt"), [courseId]) ?? [];
-  const [sub, setSub] = useState<Sub>("ask");
+  const [sub, setSub] = useState<Sub>(() => { const v = new URLSearchParams(location.hash.split("?")[1]).get("view"); return v === "cards" || v === "quiz" ? v : "ask"; });
   return (
     <div className="space-y-4">
       <Materials courseId={courseId} files={files} docs={docs} />
@@ -320,11 +321,24 @@ function Cards({ courseId, docs, courseName }: { courseId: string; docs: StudyDo
     await db.flashcards.bulkPut(made.map((c) => newCard({ courseId, front: c.front, back: c.back })));
     toast(t("study.cards.added", { count: made.length }));
     setFront(""); setBack("");
+    frontRef.current?.focus();
+  }
+  async function addMany(e: FormEvent) {
+    e.preventDefault();
+    if (!parsedMany.length) return;
+    await db.flashcards.bulkPut(parsedMany.map((c) => newCard({ courseId, front: c.front, back: c.back })));
+    toast(t("study.cards.added", { count: parsedMany.length }));
+    setMany("");
   }
   const cramPool = cramQueue(cards, cramFilter);
+  const cite = useCite(courseId);
+  // Several at once: one card per line, "question ; answer", a tab, or a cloze sentence.
+  const [many, setMany] = useState<string | null>(null);
+  const parsedMany = useMemo(() => (many?.trim() ? parseBatch(many) : []), [many]);
+  const frontRef = useRef<HTMLTextAreaElement>(null);
 
-  if (cram) return <CramCards queue={cram} onDone={() => setCram(null)} />;
-  if (session?.length) return <StudyCards cards={session} onDone={() => setSession(null)} />;
+  if (cram) return <CardReview mode="cram" queue={cram} onDone={() => setCram(null)} />;
+  if (session?.length) return <><CardReview mode="srs" queue={session} onDone={() => setSession(null)} source={(x) => <SourceRef text={x} onOpen={cite.openRef} />} />{cite.panel}</>;
   if (preview) return (
     <Card className="space-y-3">
       <h3 className="font-semibold"><AppIcon n="download" /> {t("study.cards.previewTitle", { count: preview.length })}</h3>
@@ -357,17 +371,26 @@ function Cards({ courseId, docs, courseName }: { courseId: string; docs: StudyDo
       </div>
       <details className="rounded-xl bg-slate-50 p-2 text-sm">
         <summary className="cursor-pointer font-medium"><AppIcon n="write" /> {t("study.cards.own")}</summary>
-        <form onSubmit={(e) => void addOwn(e)} className="mt-2 space-y-2">
-          <Textarea value={front} onChange={(e) => setFront(e.target.value)} rows={2} dir="auto" placeholder={t("study.cards.frontPh", { ex: i18n.language === "he" ? "{{c1::תשובה}}" : "{{c1::answer}}", interpolation: { escapeValue: false } })} aria-label={t("study.cards.front")} />
+        <div role="group" aria-label={t("study.cards.own")} className="mt-2 inline-flex rounded-lg bg-white p-0.5 ring-1 ring-slate-200">
+          {([[false, "one"], [true, "many"]] as const).map(([m, k]) => <button key={k} type="button" aria-pressed={(many !== null) === m} onClick={() => setMany(m ? many ?? "" : null)} className={`min-h-9 rounded-md px-3 text-xs font-medium ${(many !== null) === m ? "bg-brand-700 text-white" : "text-slate-600"}`}>{t(`study.cards.${k}`)}</button>)}
+        </div>
+        {many !== null ? (
+          <form onSubmit={(e) => void addMany(e)} className="mt-2 space-y-2">
+            <Textarea value={many} onChange={(e) => setMany(e.target.value)} rows={6} dir="auto" aria-label={t("study.cards.many")} placeholder={t("study.cards.manyPh", { ex: "{{c1::log n}}", interpolation: { escapeValue: false } })} />
+            <p className="text-[11px] text-slate-500">{t("study.cards.manyHint")}</p>
+            <Button type="submit" disabled={!parsedMany.length}><AppIcon n="plus" /> {t("study.cards.addMany", { count: parsedMany.length })}</Button>
+          </form>
+        ) : <form onSubmit={(e) => void addOwn(e)} onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); e.currentTarget.requestSubmit(); } }} className="mt-2 space-y-2">
+          <Textarea ref={frontRef} value={front} onChange={(e) => setFront(e.target.value)} rows={2} dir="auto" placeholder={t("study.cards.frontPh", { ex: i18n.language === "he" ? "{{c1::תשובה}}" : "{{c1::answer}}", interpolation: { escapeValue: false } })} aria-label={t("study.cards.front")} />
           <Textarea value={back} onChange={(e) => setBack(e.target.value)} rows={2} dir="auto" placeholder={t("study.cards.backPh")} aria-label={t("study.cards.back")} />
           <p className="text-[11px] text-slate-500">{t("study.cards.clozeHint", { ex1: "{{c1::…}}", ex2: "{{c1::…::hint}}", interpolation: { escapeValue: false } })}</p>
           <Button type="submit" disabled={!front.trim() || (!back.trim() && !/\{\{c\d+::/.test(front))}><AppIcon n="plus" /> {t("study.cards.add")}</Button>
-        </form>
+        </form>}
       </details>
       {cards.length > 0 && (
         <>
           <div className="flex flex-wrap items-center gap-2">
-            <Button variant={due.length ? "primary" : "subtle"} disabled={!due.length} onClick={() => setSession(due)}><AppIcon n="layers" /> {t("study.cards.study", { count: due.length })}</Button>
+            <Button variant={due.length ? "primary" : "subtle"} disabled={!due.length} onClick={() => setSession([...due].sort((a, b) => a.due - b.due))}><AppIcon n="layers" /> {t("study.cards.study", { count: due.length })}</Button>
             <Button variant="ghost" onClick={exportAnki}><AppIcon n="download" /> {t("study.cards.anki")}</Button>
             {/* Only the card text travels: no review history, ease or due dates. */}
             <ShareButton variant="ghost" build={() => ({ v: 1, t: "deck", title: t("shareItem.deckTitle", { course: courseName }), course: courseName || undefined, cards: cards.slice(0, 500).map((c) => ({ f: c.front, b: c.back, src: c.source })) })} />
@@ -385,11 +408,7 @@ function Cards({ courseId, docs, courseName }: { courseId: string; docs: StudyDo
             <summary className="cursor-pointer text-sm">{t("study.cards.all")}</summary>
             <ul className="mt-2 divide-y divide-slate-100">
               {cardPage.shown.map((c) => (
-                <li key={c.id} className="flex items-start gap-2 py-2 text-sm">
-                  <div className="min-w-0 flex-1"><Markdown text={c.front} /><div className="text-slate-500"><Markdown text={c.back} className="text-xs" /></div></div>
-                  <button className={`text-sm ${c.marked ? "" : "opacity-30 grayscale"}`} onClick={() => void db.flashcards.update(c.id, { marked: !c.marked, updatedAt: Date.now() })} aria-pressed={!!c.marked} aria-label={t("study.cards.mark")} title={t("study.cards.mark")}><AppIcon n="star" /></button>
-                  <button className="text-xs text-red-700 hover:underline" onClick={() => void db.flashcards.delete(c.id)} aria-label={t("study.materials.remove")}><AppIcon n="x" /></button>
-                </li>
+                <CardRow key={c.id} c={c} />
               ))}
             </ul>
             <ShowMore rest={cardPage.rest} onMore={cardPage.more} />
@@ -400,89 +419,28 @@ function Cards({ courseId, docs, courseName }: { courseId: string; docs: StudyDo
   );
 }
 
-/** A card that turns over in 3D (a cross-fade-free instant swap with reduced motion). Only the visible face is read out. */
-function FlipCard({ front, back, flipped, onFlip, label, tone = "slate" }: { front: React.ReactNode; back: React.ReactNode; flipped: boolean; onFlip: () => void; label: string; tone?: "slate" | "amber" }) {
-  const face = `flex min-h-40 flex-col items-center justify-center rounded-2xl border bg-white p-5 text-center shadow-sm ${tone === "amber" ? "border-amber-200" : "border-slate-200"}`;
-  const edge = { borderTop: "4px solid var(--course-accent, var(--color-slate-200))" }; // the course's color, set by the course page
-  return (
-    <div className={`flip ${flipped ? "on" : ""}`}>
-      <div role="button" tabIndex={0} aria-label={label} aria-pressed={flipped} onClick={(e) => { if (!(e.target as HTMLElement).closest("a,button")) onFlip(); }}
-        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onFlip(); } }} className="flip-in cursor-pointer rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-brand-400">
-        <div className={face} style={edge} aria-hidden={flipped}>{front}</div>
-        <div className={`${face} bg-brand-50/60`} style={edge} aria-hidden={!flipped}>{back}</div>
-      </div>
-    </div>
-  );
-}
-
-function StudyCards({ cards, onDone }: { cards: FlashCard[]; onDone: () => void }) {
+/** One saved card: read it, mark it, change it in place, or delete it (with undo). */
+function CardRow({ c }: { c: FlashCard }) {
   const { t } = useTranslation();
-  const cite = useCite(cards[0]?.courseId ?? "");
-  const queue = useMemo(() => [...cards].sort((a, b) => a.due - b.due), [cards]);
-  const [i, setI] = useState(0);
-  const [flipped, setFlipped] = useState(false);
-  const c = queue[i];
-  async function grade(g: Grade) {
-    await db.flashcards.put(review(c, g));
-    setFlipped(false);
-    if (i + 1 >= queue.length) { void import("./fx").then((m) => m.confetti({ count: 60 })); onDone(); } else setI(i + 1);
-  }
-  return (
-    <Card className="space-y-3">
-      <div className="flex items-center justify-between text-sm text-slate-500">
-        <span>{t("study.cards.progress", { i: i + 1, n: queue.length })}</span>
-        <button className="hover:underline" onClick={onDone}>{t("study.cards.stop")}</button>
-      </div>
-      <FlipCard key={c.id} flipped={flipped} onFlip={() => setFlipped(!flipped)} label={t("study.cards.flip")}
-        front={<><Markdown text={c.front} className="text-base" /><p className="mt-3 text-xs text-slate-400">{t("study.cards.tapToFlip")}</p></>}
-        back={<><Markdown text={c.back} className="text-base" />{c.source && <p className="mt-2 text-xs text-slate-500"><SourceRef text={c.source} onOpen={cite.openRef} /></p>}</>} />
-      {flipped && (
-        <div className="grid grid-cols-4 gap-2">
-          {(["again", "hard", "good", "easy"] as Grade[]).map((g) => (
-            <Button key={g} variant={g === "good" ? "primary" : "subtle"} onClick={() => void grade(g)}>{t(`study.cards.grade.${g}`)}</Button>
-          ))}
-        </div>
-      )}
-      {cite.panel}
-    </Card>
+  const [edit, setEdit] = useState<{ front: string; back: string } | null>(null);
+  const btn = "min-h-9 min-w-9 rounded-lg text-sm hover:bg-slate-100";
+  if (edit) return (
+    <li className="py-2">
+      <form className="space-y-2" onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); setEdit(null); } if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); e.currentTarget.requestSubmit(); } }}
+        onSubmit={(e) => { e.preventDefault(); const front = edit.front.trim(), back = edit.back.trim(); if (!front || !back) return; void db.flashcards.update(c.id, { front, back, updatedAt: Date.now() }).then(() => { setEdit(null); toast(t("common.saved")); }); }}>
+        <Textarea autoFocus rows={2} dir="auto" value={edit.front} aria-label={t("study.cards.front")} onChange={(e) => setEdit({ ...edit, front: e.target.value })} />
+        <Textarea rows={2} dir="auto" value={edit.back} aria-label={t("study.cards.back")} onChange={(e) => setEdit({ ...edit, back: e.target.value })} />
+        <div className="flex gap-2"><Button type="submit" disabled={!edit.front.trim() || !edit.back.trim()}>{t("common.save")}</Button><Button type="button" variant="subtle" onClick={() => setEdit(null)}>{t("common.cancel")}</Button></div>
+      </form>
+    </li>
   );
-}
-
-/** "Exam tomorrow": go through cards until each is known once. The long-term schedule is not changed. */
-function CramCards({ queue: start, onDone }: { queue: FlashCard[]; onDone: () => void }) {
-  const { t } = useTranslation();
-  const [queue, setQueue] = useState(start);
-  const [flipped, setFlipped] = useState(false);
-  const [seen, setSeen] = useState(0);
-  const c = queue[0];
-  const finished = !c;
-  // The whole cram deck is known: a short celebration (our own small confetti, skipped with reduced motion).
-  useEffect(() => { if (finished) void import("./fx").then((m) => m.confetti({ count: 80 })); }, [finished]);
-  if (!c) return (
-    <Card className="space-y-3 text-center">
-      <IconBadge n="party" tone="amber" size={56} />
-      <p className="font-semibold">{t("study.cards.cramDone", { count: start.length, tries: t("study.cards.tries", { count: seen }) })}</p>
-      <Button onClick={onDone}>{t("study.cards.back")}</Button>
-    </Card>
-  );
-  const answer = (knew: boolean) => { setSeen((n) => n + 1); setFlipped(false); setQueue((q) => cramNext(q, knew)); };
   return (
-    <Card className="space-y-3">
-      <div className="flex items-center justify-between text-sm text-slate-500">
-        <span aria-live="polite"><AppIcon n="flame" /> {t("study.cards.cramLeft", { count: queue.length, total: start.length })}</span>
-        <button className="hover:underline" onClick={onDone}>{t("study.cards.stop")}</button>
-      </div>
-      <div className="h-1.5 overflow-hidden rounded-full bg-slate-100"><div className="h-full bg-amber-500 transition-all" style={{ width: `${((start.length - queue.length) / start.length) * 100}%` }} /></div>
-      <FlipCard key={c.id} tone="amber" flipped={flipped} onFlip={() => setFlipped(!flipped)} label={t("study.cards.flip")}
-        front={<><Markdown text={c.front} className="text-base" /><p className="mt-3 text-xs text-slate-400">{t("study.cards.tapToFlip")}</p></>}
-        back={<Markdown text={c.back} className="text-base" />} />
-      {flipped && (
-        <div className="grid grid-cols-2 gap-2">
-          <Button variant="subtle" onClick={() => answer(false)}><AppIcon n="refresh" /> {t("study.cards.cramAgain")}</Button>
-          <Button onClick={() => answer(true)}><AppIcon n="check" /> {t("study.cards.cramKnew")}</Button>
-        </div>
-      )}
-    </Card>
+    <li className="flex items-start gap-1 py-2 text-sm">
+      <div className="min-w-0 flex-1"><Markdown text={c.front} /><div className="text-slate-500"><Markdown text={c.back} className="text-xs" /></div></div>
+      <button type="button" className={`${btn} ${c.marked ? "text-amber-600" : "text-slate-400"}`} onClick={() => void db.flashcards.update(c.id, { marked: !c.marked, updatedAt: Date.now() })} aria-pressed={!!c.marked} aria-label={t("study.cards.mark")} title={t("study.cards.mark")}><AppIcon n="star" /></button>
+      <button type="button" className={`${btn} text-slate-500`} onClick={() => setEdit({ front: c.front, back: c.back })} aria-label={t("study.cards.edit")} title={t("study.cards.edit")}><AppIcon n="pencil" /></button>
+      <button type="button" className={`${btn} text-slate-500 hover:text-red-700`} onClick={() => void db.flashcards.delete(c.id).then(() => toast(t("study.cards.deleted"), 6000, { label: t("feedback.undo"), run: () => void db.flashcards.put(c) }))} aria-label={t("common.delete")} title={t("common.delete")}><AppIcon n="trash" /></button>
+    </li>
   );
 }
 

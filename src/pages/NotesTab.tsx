@@ -13,7 +13,9 @@ import { Syllabus } from "../components/Syllabus";
 import { SheetPaper, usePrintSheet } from "../components/SheetPaper";
 import { ShareButton } from "../share/ShareButton";
 import { SendToNotes } from "../components/SendToNotes";
-import { AppIcon } from "../components/ui/AppIcons";
+import { dropAside, putAside, recoverNote } from "../notes/rescue";
+import { applyEdit, blockEdit, enterEdit, lineEdit, wrapEdit, type Edit } from "../notes/edit";
+import { AppIcon, type IconName } from "../components/ui/AppIcons";
 const NoteCards = lazy(() => import("../components/NoteCards").then((m) => ({ default: m.NoteCards })));
 const ConceptMap = lazy(() => import("../components/ConceptMap").then((m) => ({ default: m.ConceptMap })));
 const MyNotes = lazy(() => import("../components/MyNotes").then((m) => ({ default: m.MyNotes })));
@@ -41,6 +43,7 @@ export function NotesTab({ courseId, courseName, open: openId, compact }: { cour
     return () => removeEventListener("hashchange", h);
   }, []);
   const [studio, setStudio] = useState(false);
+  useEffect(() => { void recoverNote().catch(() => false); }, []);
   const current = notes.find((n) => n.id === sel) ?? null;
 
   useEffect(() => { if (openId) setSel(openId); }, [openId]);
@@ -96,7 +99,7 @@ export function NotesTab({ courseId, courseName, open: openId, compact }: { cour
           </div>
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("notes.search")} aria-label={t("notes.search")} />
           {!notes.length ? <p className="rounded-xl border border-dashed border-slate-300 p-4 text-center text-xs text-slate-500">{t("notes.empty")}</p> : (
-            <ul className="max-h-[60vh] space-y-1 overflow-y-auto" style={compact ? { maxHeight: "7.5rem" } : undefined}>
+            <ul className="max-h-[60dvh] space-y-1 overflow-y-auto" style={compact ? { maxHeight: "7.5rem" } : undefined}>
               {shown.map((n) => (
                 <li key={n.id}>
                   <button onClick={() => setSel(n.id)} style={{ borderInlineStart: "4px solid var(--course-accent)" }} aria-current={n.id === sel ? "true" : undefined}
@@ -136,6 +139,7 @@ function Editor({ note, all, onOpen, compact }: { note: Note; all: Note[]; onOpe
     const now = Date.now();
     await db.notes.put({ ...cur, title: title.trim() || t("notes.untitled"), body, versions: withVersion(cur.versions, before, body, now), updatedAt: now });
     saved.current = body;
+    dropAside(note.id);
   }, [note.id, t]);
   const dirty = body !== saved.current || title !== note.title;
   const unsaved = useRef(false);
@@ -146,6 +150,13 @@ function Editor({ note, all, onOpen, compact }: { note: Note; all: Note[]; onOpe
     return () => clearTimeout(h);
   }, [body, title, dirty, store]);
   useEffect(() => () => { if (unsaved.current) void store(); }, [store]);
+  // Closing the tab, refreshing, or switching apps on a phone: save now, not in a moment.
+  useEffect(() => {
+    const now = () => { if (unsaved.current && (document.visibilityState === "hidden" || !document.hasFocus())) void store(); };
+    const leave = () => { if (!unsaved.current) return; putAside({ id: note.id, ...live.current, at: Date.now() }); void store(); };
+    document.addEventListener("visibilitychange", now); addEventListener("pagehide", leave);
+    return () => { document.removeEventListener("visibilitychange", now); removeEventListener("pagehide", leave); };
+  }, [store, note.id]);
   // Changed somewhere else (the split study screen, another tab) while nothing is being typed here: show the new text.
   useEffect(() => {
     if (unsaved.current || (note.body === live.current.body && note.title === live.current.title)) return;
@@ -160,12 +171,30 @@ function Editor({ note, all, onOpen, compact }: { note: Note; all: Note[]; onOpe
   const suggestions = query === null ? [] : all.filter((n) => n.id !== note.id && normalize(n.title).includes(normalize(query))).slice(0, 6);
   const links = backlinks(all, { id: note.id, title });
 
-  function wrap(before: string, after = before) {
-    const el = ta.current; if (!el) return;
-    const { selectionStart: a, selectionEnd: b } = el;
-    const next = body.slice(0, a) + before + body.slice(a, b) + after + body.slice(b);
-    setBody(next);
-    requestAnimationFrame(() => { el.focus(); el.setSelectionRange(a + before.length, b + before.length); setCursor(b + before.length); });
+  /** Every button goes through the text box itself, so undo works for buttons and typing alike. */
+  function edit(make: (s: string, a: number, b: number) => Edit | null) {
+    const el = ta.current; if (!el) return false;
+    const e = make(el.value, el.selectionStart, el.selectionEnd);
+    if (!e) return false;
+    applyEdit(el, e); setCursor(e.b);
+    return true;
+  }
+  const stepHistory = (cmd: "undo" | "redo") => { ta.current?.focus(); document.execCommand(cmd); };
+  const TOOLS: [string, IconName | null, string, () => void][] = [
+    ["undo", "undo", "", () => stepHistory("undo")], ["redo", "redo", "", () => stepHistory("redo")],
+    ["heading", null, "H", () => edit((s, a, b) => lineEdit(s, a, b, "h"))], ["bold", null, "B", () => edit((s, a, b) => wrapEdit(s, a, b, "**"))], ["italic", null, "I", () => edit((s, a, b) => wrapEdit(s, a, b, "*"))],
+    ["bullets", null, "•", () => edit((s, a, b) => lineEdit(s, a, b, "ul"))], ["numbers", null, "1.", () => edit((s, a, b) => lineEdit(s, a, b, "ol"))], ["quote", null, "❯", () => edit((s, a, b) => lineEdit(s, a, b, "quote"))],
+    ["math", null, "∑", () => edit((s, a, b) => wrapEdit(s, a, b, "$"))], ["mathBlock", null, "$$", () => edit((s, a, b) => blockEdit(s, a, b, "$$"))],
+    ["code", null, "</>", () => edit((s, a, b) => wrapEdit(s, a, b, "`"))], ["block", null, "{ }", () => edit((s, a, b) => blockEdit(s, a, b, "```"))], ["link", null, "[[ ]]", () => edit((s, a, b) => wrapEdit(s, a, b, "[[", "]]"))],
+  ];
+  function onKey(e: React.KeyboardEvent<HTMLTextAreaElement>) {
+    if (e.nativeEvent.isComposing) return;
+    if (suggestions.length && e.key === "Enter") { e.preventDefault(); pick(suggestions[0].title); return; }
+    const mod = (e.ctrlKey || e.metaKey) && !e.altKey;
+    if (mod && !e.shiftKey && e.code === "KeyB") { e.preventDefault(); edit((s, a, b) => wrapEdit(s, a, b, "**")); }
+    else if (mod && !e.shiftKey && e.code === "KeyI") { e.preventDefault(); edit((s, a, b) => wrapEdit(s, a, b, "*")); }
+    else if (mod && e.code === "KeyS") { e.preventDefault(); void store(); }
+    else if (e.key === "Enter" && !e.shiftKey && !mod && e.currentTarget.selectionStart === e.currentTarget.selectionEnd && edit((s, a) => enterEdit(s, a))) e.preventDefault();
   }
   function pick(title: string) {
     const start = body.slice(0, cursor).lastIndexOf("[[");
@@ -197,17 +226,18 @@ function Editor({ note, all, onOpen, compact }: { note: Note; all: Note[]; onOpe
       <div className={`grid gap-3 ${mode === "split" ? "lg:grid-cols-2" : ""}`}>
         {mode !== "preview" && (
           <div className="relative">
-            <div className="mb-1 flex flex-wrap gap-1" role="toolbar" aria-label={t("notes.toolbar")}>
-              {[["**", "**", "B", "bold"], ["*", "*", "I", "italic"], ["`", "`", "</>", "code"], ["$", "$", "∑", "math"], ["\n```\n", "\n```\n", "{ }", "block"], ["[[", "]]", "[[ ]]", "link"]].map(([a, b, l, k]) => (
-                <button key={k} type="button" onClick={() => wrap(a, b)} title={t(`notes.tool.${k}`)} aria-label={t(`notes.tool.${k}`)} className="min-h-8 min-w-8 rounded-md bg-white px-2 font-mono text-xs ring-1 ring-slate-200 hover:bg-slate-50">{l}</button>
+            <div className="sticky top-14 z-10 -mx-1 mb-1 flex gap-1 overflow-x-auto bg-slate-50/95 px-1 py-1 lg:top-0 lg:flex-wrap" role="toolbar" aria-label={t("notes.toolbar")}>
+              {TOOLS.map(([k, icon, l, run]) => (
+                <button key={k} type="button" onMouseDown={(e) => e.preventDefault()} onClick={run} title={t(`notes.tool.${k}`)} aria-label={t(`notes.tool.${k}`)}
+                  className={`min-h-10 min-w-10 shrink-0 rounded-lg bg-white px-2 text-sm text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50 lg:min-h-9 lg:min-w-9 ${k === "bold" ? "font-bold" : k === "italic" ? "font-serif italic" : ""}`}>{icon ? <AppIcon n={icon} /> : <bdi dir="ltr">{l}</bdi>}</button>
               ))}
             </div>
             <textarea ref={ta} value={body} dir="auto" spellCheck aria-label={t("notes.body")}
               onChange={(e) => { setBody(e.target.value); setCursor(e.target.selectionStart); }}
               onSelect={(e) => setCursor(e.currentTarget.selectionStart)}
-              onKeyDown={(e) => { if (suggestions.length && e.key === "Enter") { e.preventDefault(); pick(suggestions[0].title); } }}
+              onKeyDown={onKey} onBlur={() => { if (unsaved.current) void store(); }}
               placeholder={t("notes.placeholder")}
-              className="min-h-[50vh] w-full rounded-xl border border-slate-300 bg-white p-3 font-mono text-sm leading-6 outline-none focus:ring-2 focus:ring-brand-300" />
+              className="min-h-[50dvh] w-full rounded-xl border border-slate-300 bg-white p-3 font-mono text-sm leading-6 outline-none focus:ring-2 focus:ring-brand-300" />
             {query !== null && (
               <ul role="listbox" aria-label={t("notes.linkTo")} className="absolute inset-x-3 bottom-3 z-10 max-h-48 overflow-y-auto rounded-xl bg-white p-1 text-sm shadow-lg ring-1 ring-slate-200">
                 {suggestions.map((n) => <li key={n.id}><button type="button" role="option" aria-selected={false} onMouseDown={(e) => { e.preventDefault(); pick(n.title); }} className="w-full rounded-lg px-2 py-1 text-start hover:bg-brand-50"><AppIcon n="file" /> {n.title}</button></li>)}
@@ -217,14 +247,14 @@ function Editor({ note, all, onOpen, compact }: { note: Note; all: Note[]; onOpe
           </div>
         )}
         {mode !== "edit" && (
-          <div className="min-h-[50vh] rounded-xl border border-slate-200 bg-white p-4" dir="auto">
+          <div className="min-h-[50dvh] rounded-xl border border-slate-200 bg-white p-4" dir="auto">
             {body.trim() ? <Markdown text={body} /> : <p className="text-sm text-slate-400">{t("notes.previewEmpty")}</p>}
           </div>
         )}
       </div>
 
       <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-        <span>{t("notes.savedAt", { at: ago(note.updatedAt, i18n.language) })}</span>
+        <span role="status">{dirty ? <><AppIcon n="hourglass" /> {t("notes.saving")}</> : <><AppIcon n="check" /> {t("notes.savedAt", { at: ago(note.updatedAt, i18n.language) })}</>}</span>
         <button type="button" onClick={() => setCards(true)} className="text-brand-700 hover:underline"><AppIcon n="layers" /> {t("noteCards.open")}</button>
         <button type="button" onClick={() => setHistory((h) => !h)} className="text-brand-700 hover:underline" aria-expanded={history}><AppIcon n="history" /> {t("notes.history", { count: note.versions.length })}</button>
         <SendToNotes title={title} markdown={body} className="ms-auto text-xs" />
@@ -267,12 +297,15 @@ function History({ note, current, onRestore }: { note: Note; current: string; on
 /** A dense A4 sheet of pinned notes, set up and previewed here, printed with the browser. */
 function CheatSheet({ notes, courseName, onClose }: { notes: Note[]; courseName: string; onClose: () => void }) {
   const { t, i18n } = useTranslation();
-  const [cols, setCols] = useState(3);
-  const [pt, setPt] = useState(8);
-  const [margin, setMargin] = useState(8);
-  const [dir, setDir] = useState<"rtl" | "ltr">(i18n.dir() as "rtl" | "ltr");
+  const last = useMemo(() => { try { return JSON.parse(localStorage.getItem("havruta.sheet") ?? "{}") as { cols?: number; pt?: number; margin?: number; dir?: string; titles?: boolean }; } catch { return {}; } }, []);
+  const num = (v: unknown, lo: number, hi: number, d: number) => (typeof v === "number" && v >= lo && v <= hi ? v : d);
+  const [cols, setCols] = useState(() => num(last.cols, 2, 4, 3));
+  const [pt, setPt] = useState(() => num(last.pt, 7, 11, 8));
+  const [margin, setMargin] = useState(() => num(last.margin, 4, 20, 8));
+  const [dir, setDir] = useState<"rtl" | "ltr">(last.dir === "rtl" || last.dir === "ltr" ? last.dir : i18n.dir() as "rtl" | "ltr");
   const [unit, setUnit] = useState("");
-  const [titles, setTitles] = useState(true);
+  const [titles, setTitles] = useState(last.titles !== false);
+  useEffect(() => { try { localStorage.setItem("havruta.sheet", JSON.stringify({ cols, pt, margin, dir, titles })); } catch { /* not remembered */ } }, [cols, pt, margin, dir, titles]);
   const units = [...new Set(notes.filter((n) => n.pinToCheatSheet && n.unit).map((n) => n.unit!))];
   const groups = cheatSheet(notes, unit || undefined);
 
