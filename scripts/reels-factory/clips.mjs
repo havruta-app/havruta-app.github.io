@@ -13,14 +13,14 @@ export const families = {
   async home(b) {
     const p = await page(b); await park(p);
     await record(p, "dash", async () => { await sleep(700); await scrollTo(p, "הגשות ומשימות קרובות", 20, 1500); await sleep(700); });
-    await top(p); await at(p, "מה השתנה מאז", 24);
+    await top(p); await btn(p, /^עוד \d+ שינויים/).click(); await at(p, "מה השתנה מאז", 24);
     await record(p, "diff", async () => { await sleep(900); await scrollTo(p, p.getByText("התפרסם ציון").first(), 260, 1300); await sleep(900); });
     await go(p, "#/connect"); await p.locator("main select").first().selectOption({ label: "הטכניון" }); await sleep(500); await at(p, "התחברות בלי תוסף", 30);
     await record(p, "connect", async () => { await sleep(500); await scrollTo(p, p.locator("main ol, main li").first(), 60, 1500).catch(() => scrollTo(p, "מדביקים", 150, 1500)); await sleep(1200); });
   },
   async miluim(b) {
     const p = await page(b); await go(p, "#/miluim"); await park(p);
-    await p.getByRole("button", { name: /מחיקה|הסרה/ }).first().click(); await sleep(400); await at(p, p.locator("main input[type=date]").first(), 130);
+    await p.getByRole("button", { name: "מחיקת התקופה" }).first().click(); await sleep(400); await at(p, p.locator("main input[type=date]").first(), 130);
     await record(p, "mil-add", async () => { const d = p.locator("main input[type=date]"); await sleep(200); await tap(p, d.nth(0), { pause: 150 }); await d.nth(0).fill(day(-9)); await sleep(350); await tap(p, d.nth(1), { pause: 150 }); await d.nth(1).fill(day(-3)); await sleep(350); await tap(p, btn(p, /הוספת תקופה/), { pause: 1300 }); });
     await top(p);
     await record(p, "mil-top", async () => { await sleep(700); await scrollTo(p, "שיעורים שפספסת", 330, 1500); await sleep(500); });
