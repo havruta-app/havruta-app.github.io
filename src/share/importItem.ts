@@ -7,7 +7,7 @@ import { findRecordings } from "../moodle/recordings";
 import { editRec, formatTime, jumpUrl, mergeMarks, publicUrl } from "../study/chapters";
 import type { SharedItem } from "./payload";
 
-export async function importShared(item: SharedItem, courseId: string, now = Date.now()): Promise<{ tab: "notes" | "study" | "recordings"; count: number }> {
+export async function importShared(item: SharedItem, courseId: string, now = Date.now()): Promise<{ tab: "notes" | "study" | "recordings" | "staff&tool=snippets"; count: number }> {
   if (item.t === "deck") {
     const cards = toCards(item.cards.map((c) => ({ front: c.f, back: c.b, source: c.src }))).filter((c) => c.front);
     await db.flashcards.bulkPut(cards.map((c) => newCard({ courseId, front: c.front, back: c.back, source: c.source }, now)));
@@ -16,6 +16,11 @@ export async function importShared(item: SharedItem, courseId: string, now = Dat
   if (item.t === "quiz") {
     await saveQuiz(courseId, { title: item.title || item.course || "Quiz", qs: item.qs });
     return { tab: "study", count: item.qs.length };
+  }
+  if (item.t === "rubric") {
+    const [{ updateWs }, { EMPTY_SET, mergeSet }] = await Promise.all([import("../staff/workspace"), import("../staff/snippets")]);
+    await updateWs(courseId, (w) => ({ ...w, snippets: { ...w.snippets, course: mergeSet(w.snippets?.course ?? EMPTY_SET, item.set) } }));
+    return { tab: "staff&tool=snippets", count: item.set.items.length };
   }
   if (item.t === "chapters") {
     // Match my own recordings by address, then by name; chapters of a recording I don't have become a note.

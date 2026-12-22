@@ -21,7 +21,12 @@ const FreeWindows = lazy(() => import("../schedule/FreeWindows"));
 /** Instagram, Facebook and Line open links in their own browser, where printing and saving often don't work. */
 const IN_APP = typeof navigator !== "undefined" && /Instagram|FBAN|FBAV|Line\/|WhatsApp/.test(navigator.userAgent);
 
+const LiveGuest = lazy(() => import("./LiveGuest"));
 export default function GuestView({ route }: { route: string[] }) {
+  if (route[1] === "q" || route[1] === "p") return <Suspense fallback={null}><LiveGuest key={route[2]} kind={route[1]} refStr={route[2] ?? ""} /></Suspense>;
+  return <ItemView route={route} />;
+}
+function ItemView({ route }: { route: string[] }) {
   const { t } = useTranslation();
   const kind = route[1], ref = route[2] ?? "";
   const [item, setItem] = useState<SharedItem | null>(null);
@@ -65,6 +70,7 @@ export default function GuestView({ route }: { route: string[] }) {
       {item.t === "deck" && <DeckGuest item={item} />}
       {item.t === "quiz" && <QuizGuest item={item} link={link} />}
       {item.t === "chapters" && <ChaptersGuest item={item} />}
+      {item.t === "rubric" && <Card><ul className="divide-y divide-slate-100 text-sm">{item.set.items.map((s, i) => <li key={i} className="flex gap-3 py-2"><span className="min-w-0 flex-1 break-words" dir="auto">{s.text}{s.cat && <span className="block text-xs text-slate-500">{s.cat}</span>}</span><bdi dir="ltr" className="font-semibold tabular-nums">{s.pts > 0 ? `+${s.pts}` : s.pts}</bdi></li>)}</ul></Card>}
       {createPortal(
       <div className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur" style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}>
         <div className="mx-auto flex max-w-3xl flex-wrap items-center gap-2">

@@ -5,10 +5,11 @@
  * component, which never produces raw HTML).
  */
 import type { QuizQ } from "../study/srs";
+import { cleanSet } from "../staff/snippets";
 import { publicUrl } from "../study/chapterLinks";
 
 export const SHARE_VERSION = 1;
-export type ShareKind = "cheatsheet" | "deck" | "quiz" | "free" | "chapters";
+export type ShareKind = "cheatsheet" | "deck" | "quiz" | "free" | "chapters" | "rubric";
 
 export interface SheetNote { title: string; body: string }
 export interface SharedSheet { v: 1; t: "cheatsheet"; title: string; course?: string; cols: 2 | 3 | 4; pt: number; dir: "rtl" | "ltr"; titles: boolean; groups: { unit: string; notes: SheetNote[] }[] }
@@ -20,7 +21,9 @@ export interface SharedFree { v: 1; t: "free"; title: string; course?: undefined
 /** Where each topic was taught: recordings with timestamped titles (notes only when the sender chose to add them). */
 export interface SharedRec { name: string; url?: string; marks: { t: number; title: string; note?: string }[] }
 export interface SharedChapters { v: 1; t: "chapters"; title: string; course?: string; recs: SharedRec[] }
-export type SharedItem = SharedSheet | SharedDeck | SharedQuiz | SharedFree | SharedChapters;
+/** Grading comments between co-TAs: texts and points only. */
+export interface SharedRubric { v: 1; t: "rubric"; title: string; course?: string; set: { max: number; from: "max" | "zero"; items: { text: string; pts: number; cat?: string }[] } }
+export type SharedItem = SharedRubric | SharedSheet | SharedDeck | SharedQuiz | SharedFree | SharedChapters;
 
 export const LIMITS = {
   /** Decompressed JSON, in bytes: the decompression-bomb guard. */
@@ -72,6 +75,10 @@ export function validateShared(raw: unknown): SharedItem | null {
     const mask = str(o.mask, 40);
     if (!/^[\w-]{20,40}$/.test(mask)) return null;
     return { v: 1, t: "free", title, name: str(o.name, 40) || "?", mask };
+  }
+  if (o.t === "rubric") {
+    const set = cleanSet(o.set);
+    return set ? { v: 1, t: "rubric", title, course, set: { max: set.max, from: set.from, items: set.items.map(({ text, pts, cat }) => ({ text, pts, ...(cat ? { cat } : {}) })) } } : null;
   }
   if (o.t === "chapters") {
     if (!Array.isArray(o.recs)) return null;

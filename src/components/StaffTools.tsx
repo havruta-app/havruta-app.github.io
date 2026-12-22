@@ -6,27 +6,48 @@ import { clientFor } from "../moodle/sync";
 import { estimateChatCost, LlmError, streamChat } from "../llm/client";
 import { histogram } from "../grades/calc";
 import { scrubPII, splitQuestions } from "../staff/pii";
-import { parseGradeColumn, summarize, toPercent } from "../staff/stats";
+import { loadClassItems, noPermission, type ItemStats } from "../staff/classGrades";
+import { parseGradeColumn, summarize } from "../staff/stats";
 import { makeSlots, officeHoursIcs, type OfficeHoursPlan } from "../staff/officeHours";
 import { downloadIcs } from "../reminders";
 import { downloadText } from "../lib/csv";
 import { Markdown } from "./Markdown";
 import { Alert, Button, Card, Input, Tabs, Textarea } from "./ui";
 
-type Tool = "grading" | "team" | "edit" | "health" | "faq" | "hours";
+type Tool = "grading" | "team" | "edit" | "health" | "faq" | "hours" | "factor" | "snippets" | "queue" | "pulse" | "preflight";
 const StaffGrading = lazy(() => import("./StaffGrading").then((m) => ({ default: m.StaffGrading })));
 const StaffTeam = lazy(() => import("./StaffTeam").then((m) => ({ default: m.StaffTeam })));
 const StaffEdit = lazy(() => import("./StaffEdit").then((m) => ({ default: m.StaffEdit })));
 
+const FactorLab = lazy(() => import("./FactorLab"));
+const Snippets = lazy(() => import("./Snippets"));
+const QueueHost = lazy(() => import("./LiveHost").then((m) => ({ default: m.QueueHost })));
+const PulseHost = lazy(() => import("./LiveHost").then((m) => ({ default: m.PulseHost })));
+const Preflight = lazy(() => import("./Preflight"));
+
 /** Tools for teaching staff in one course. Shown only when Moodle says you teach it. */
 export function StaffTools({ course, account }: { course: Course; account?: Account }) {
   const { t } = useTranslation();
-  const [tool, setTool] = useState<Tool>(() => (new URLSearchParams(location.hash.split("?")[1]).get("tool") as Tool) || "grading");
+  const asked = () => new URLSearchParams(location.hash.split("?")[1]).get("tool") as Tool | null;
+  const [tool, setTool] = useState<Tool>(() => asked() || "grading");
+  const [opened, setOpened] = useState<{ queue?: boolean; pulse?: boolean }>({});
+  useEffect(() => { if (tool === "queue" || tool === "pulse") setOpened((o) => (o[tool] ? o : { ...o, [tool]: true })); }, [tool]);
+  // A link to another tool while this page is already open.
+  useEffect(() => {
+    const h = () => { const x = asked(); if (x) setTool(x); };
+    addEventListener("hashchange", h);
+    return () => removeEventListener("hashchange", h);
+  }, []);
   return (
     <div className="space-y-4">
       <Alert tone="info">🎓 {t("staffTools.intro")}</Alert>
       <Tabs value={tool} onChange={setTool} items={[
         { id: "grading", icon: "✍️", label: t("grading.tab") },
+        { id: "snippets", icon: "💬", label: t("snippets.tab") },
+        { id: "factor", icon: "📐", label: t("factor.tab") },
+        { id: "queue", icon: "🙋", label: t("live.queueTab") },
+        { id: "pulse", icon: "💓", label: t("live.pulseTab") },
+        { id: "preflight", icon: "🛫", label: t("preflight.tab") },
         { id: "team", icon: "👥", label: t("staffTeam.tab") },
         { id: "edit", icon: "✏️", label: t("staffEdit.tab") },
         { id: "health", icon: "📈", label: t("staffTools.health.title") },
@@ -37,6 +58,12 @@ export function StaffTools({ course, account }: { course: Course; account?: Acco
         {tool === "grading" && <StaffGrading course={course} account={account} />}
         {tool === "team" && <StaffTeam course={course} account={account} />}
         {tool === "edit" && <StaffEdit course={course} account={account} />}
+        {tool === "factor" && <FactorLab course={course} account={account} />}
+        {tool === "snippets" && <Snippets course={course} />}
+        {/* Once opened they stay mounted: the session runs in them while other tools are used. */}
+        {opened.queue && <div hidden={tool !== "queue"}><QueueHost course={course} /></div>}
+        {opened.pulse && <div hidden={tool !== "pulse"}><PulseHost course={course} /></div>}
+        {tool === "preflight" && <Preflight course={course} account={account} />}
       </Suspense>
       {tool === "health" && <CourseHealth course={course} account={account} />}
       {tool === "faq" && <FaqTool course={course} account={account} />}
@@ -46,8 +73,6 @@ export function StaffTools({ course, account }: { course: Course; account?: Acco
 }
 
 // ---------- course health ----------
-
-interface ItemStats { id: number; name: string; values: (number | null)[] }
 
 function CourseHealth({ course, account }: { course: Course; account?: Account }) {
   const { t } = useTranslation();
@@ -61,24 +86,12 @@ function CourseHealth({ course, account }: { course: Course; account?: Account }
     if (!account) return;
     setBusy(true); setErr("");
     try {
-      const c = await clientFor(account);
-      // userid 0 = every student; Moodle allows it only to people who can see all grades in the course.
-      const r = await c.gradeItems(course.moodleId, 0);
-      const byItem = new Map<number, ItemStats>();
-      for (const u of r.usergrades ?? []) {
-        for (const gi of u.gradeitems ?? []) {
-          if (gi.itemtype === "category") continue;
-          const s = byItem.get(gi.id) ?? { id: gi.id, name: gi.itemtype === "course" ? t("staffTools.health.courseTotal") : gi.itemname || `#${gi.id}`, values: [] };
-          s.values.push(typeof gi.graderaw === "number" ? toPercent(gi.graderaw, gi.grademin ?? 0, gi.grademax ?? 100) : null);
-          byItem.set(gi.id, s);
-        }
-      }
-      const list = [...byItem.values()];
+      const list = await loadClassItems(course, account, t("staffTools.health.courseTotal"));
       setItems(list);
       if (list.length) setSel(list[0].id);
       else setErr(t("staffTools.health.none"));
     } catch (e) {
-      setErr(String(e).includes("DEMO_MODE") ? t("staffTools.health.demo") : /nopermission|accessexception|required_capability/i.test(String(e)) ? t("staffTools.health.noPermission") : String(e instanceof Error ? e.message : e));
+      setErr(String(e).includes("DEMO_MODE") ? t("staffTools.health.demo") : noPermission(e) ? t("staffTools.health.noPermission") : String(e instanceof Error ? e.message : e));
     } finally { setBusy(false); }
   }
 

@@ -103,6 +103,11 @@ async function seed(lang: "he" | "en") {
       { id: 390, name: he ? "בחינות 2022–2024" : "Exams 2022–2024", modname: "folder", files: examFiles(3, [
         "calc2_final_2024_moed_a.pdf", "calc2_final_2024_moed_a_sol.pdf", "calc2_final_2023_moed_b.pdf", "calc2_final_2022_moed_a.pdf", "calc2_final_2022_moed_a_solution.pdf"]) },
     ] },
+    { id: `${cid(5)}:91`, courseId: cid(5), name: he ? "פתרונות וקישורים" : "Solutions and links", summary: "", modules: [
+      { id: 591, name: he ? "פתרון תרגיל בית 4" : "Homework 4 solution", modname: "resource" },
+      { id: 592, name: he ? "סביבת העבודה" : "Work environment", modname: "url", files: [{ filename: "link", fileurl: "http://localhost:8888/lab" }] },
+      { id: 593, name: he ? "דוגמאות קוד" : "Code samples", modname: "folder", files: [] },
+    ] },
   ]);
 
   const a = (n: number, id: number, name: string, inDays: number, status?: string): Assignment =>
@@ -132,7 +137,14 @@ async function seed(lang: "he" | "en") {
     rubrics: { [`${cid(5)}:51`]: { questions: [{ id: "q1", label: he ? "שאלה 1 – קוד" : "Q1 – code", max: 60 }, { id: "q2", label: he ? "שאלה 2 – סיבוכיות" : "Q2 – complexity", max: 40 }],
       deductions: [{ id: "d1", label: he ? "גלישה מגבולות המערך" : "Array index out of bounds", points: -10, q: "q1" }, { id: "d2", label: he ? "שכח מקרה קצה n=0" : "Missed edge case n=0", points: -5, q: "q1" }, { id: "d3", label: he ? "סיבוכיות לא נכונה" : "Wrong complexity", points: -15, q: "q2" }] } },
     splits: { [`${cid(5)}:51`]: { mode: "equal", tas: ["ta-me", "ta-yoav", "ta-shira"] } },
-    grades: {}, last: {}, sections: [],
+    grades: {}, last: {}, sections: [], graded: { day: new Date().toLocaleDateString("en-CA"), n: 23 },
+    snippets: { course: { max: 100, from: "max", items: [
+      { id: "s1", cat: he ? "נכונות" : "Correctness", text: he ? "חסר מקרה קצה n=0" : "Missing the edge case n=0", pts: -4 },
+      { id: "s2", cat: he ? "נכונות" : "Correctness", text: he ? "לולאה חורגת מגבולות המערך" : "The loop runs past the end of the array", pts: -10 },
+      { id: "s3", cat: he ? "סיבוכיות" : "Complexity", text: he ? "סיבוכיות לא אופטימלית" : "The running time isn't optimal", pts: -8 },
+      { id: "s4", cat: he ? "סיבוכיות" : "Complexity", text: he ? "חסר נימוק לסיבוכיות המקום" : "The space complexity isn't justified", pts: -3 },
+      { id: "s5", cat: he ? "חיובי" : "Positive", text: he ? "הוכחה נקייה ומדויקת" : "A clean and precise proof", pts: 0 },
+    ] } },
     tasks: [
       { id: "t1", title: he ? "העלאת פתרון תרגול 7" : "Upload tutorial 7 solution", assignee: "ta-me", status: "todo", due: (t + 2 * DAY) * 1000, createdAt: t * 1000 },
       { id: "t2", title: he ? "כתיבת תרגיל בית 5" : "Write homework 5", assignee: "ta-yoav", status: "doing", createdAt: t * 1000 },
@@ -213,6 +225,17 @@ async function seed(lang: "he" | "en") {
     post(1, 3, { kind: "past_exam", authorName: he ? "דנה" : "Dana", upvotes: 9, title: he ? "מבחן 2025 חורף מועד א׳ – שחזור" : "Exam 2025 winter, moed A – reconstruction",
       body: he ? "שחזור של 4 השאלות. שאלה 2 הייתה על ערמות בינומיות." : "Reconstruction of all 4 questions. Question 2 was on binomial heaps.",
       exam: { year: 2025, semester: "a", moed: "a", examKind: "reconstruction", hasOfficialSolution: false, questions: 4 } }),
+  ]);
+
+  // The course taught in the demo: questions the staff answered, for the clarifications announcement.
+  const ta = fakeKey(91), taName = he ? "יואב בר" : "Yoav Bar";
+  await setKV(`roster.${courses[4].courseHash}`, [taName.toLowerCase()]);
+  await setKV(`roster.keys.${courses[4].courseHash}`, { [ta]: taName });
+  await db.posts.bulkPut([
+    post(5, 1, { authorName: he ? "נועם" : "Noam", tags: [he ? "תרגיל 4" : "HW 4"], title: he ? "מותר להשתמש ב-sorted בשאלה 2?" : "May we use sorted in question 2?", body: he ? "או שצריך לממש את המיון לבד?" : "Or do we implement the sort ourselves?" }),
+    post(5, 2, { kind: "answer", parentId: "demo-post-5-1", author: ta, authorName: taName, staffClaim: taName, body: he ? "צריך לממש לבד. מותר להשתמש ב-`sorted` רק כדי לבדוק את התוצאה." : "Implement it yourselves. You may use `sorted` only to check the result.", createdAt: t - 3600 * 4 }),
+    post(5, 3, { authorName: he ? "ליאור" : "Lior", tags: [he ? "תרגיל 4" : "HW 4"], title: he ? "האם להחזיר רשימה חדשה או לשנות במקום?" : "Return a new list or change it in place?", body: "" }),
+    post(5, 4, { kind: "answer", parentId: "demo-post-5-3", author: fakeKey(92), authorName: he ? "עדי" : "Adi", body: he ? "אני שיניתי במקום." : "I changed it in place.", createdAt: t - 3600 * 3 }),
   ]);
 
   await db.flashcards.bulkPut([

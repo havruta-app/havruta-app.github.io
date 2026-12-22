@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, lazy, Suspense, useEffect, useRef, useState } from "react";
 import { ShowMore, usePaged } from "./ShowMore";
 import { PollFields, PollView } from "./Poll";
 import { cleanPoll, type PollMeta } from "../social/polls";
@@ -51,6 +51,7 @@ const verifiedCount = (p: Post, staffOf: StaffOf) => trustedVerifiers(p, staffOf
 
 /** `staffName` is set when I am teaching staff in this course (my Moodle full name). */
 /** With `exams`, the feed shows only past exams and reconstructions, with their own filters and composer. */
+const Clarify = lazy(() => import("./Clarify"));
 /** `courseKey`: the course id shared by every semester (public course feeds only). */
 export function Feed({ courseHash, courseKey, context, groupId, showAds = true, staffName, exams = false }: { courseHash: string; courseKey?: string; context: string; groupId?: string; showAds?: boolean; staffName?: string; exams?: boolean }) {
   const { t, i18n } = useTranslation();
@@ -67,6 +68,7 @@ export function Feed({ courseHash, courseKey, context, groupId, showAds = true, 
   const showModerated = useLiveQuery(() => getKV<boolean>("moderation.showHidden", false), []) ?? false;
   const moderated = (p: Post) => enf.hiddenAuthors.has(p.author) || enf.hiddenEvents.has(p.id);
   const [earlier, setEarlier] = useState(false);
+  const [clarify, setClarify] = useState(false);
   // Past exams always span every semester; the regular feed only when asked.
   const wide = !groupId && !!courseKey && (exams || earlier);
   const all = useLiveQuery(async () => {
@@ -103,6 +105,8 @@ export function Feed({ courseHash, courseKey, context, groupId, showAds = true, 
     <div className="space-y-4">
       {myLock ? <Alert tone="error">⛔ {t("mod.composerLocked")}</Alert> : <Composer courseHash={courseHash} courseKey={courseKey} groupId={groupId} staffName={staffName} exams={exams} />}
       {!groupId && <p className="text-xs text-slate-500">{t("feed.publicNote")}</p>}
+      {staffName && !groupId && !exams && <button type="button" className="min-h-9 text-sm font-medium text-brand-700 hover:underline" onClick={() => setClarify(true)}>📣 {t("clarify.button")}</button>}
+      {clarify && <Suspense fallback={null}><Clarify posts={visible} names={[...new Set(visible.flatMap((p) => (p.authorName ? [p.authorName] : [])))]} isVerified={(p) => staffOf(p.staffClaim, p.author) === "verified" || trustedVerifiers(p, staffOf).length > 0} onClose={() => setClarify(false)} /></Suspense>}
       {exams && courseKey && <p className="text-xs text-slate-500">🗓️ {t("semesters.examsNote")}</p>}
       {!exams && !groupId && courseKey && (earlierCount > 0 || earlier) && (
         <label className="flex w-fit items-center gap-2 rounded-full bg-slate-100 px-3 py-1 text-xs text-slate-700">

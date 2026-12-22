@@ -40,10 +40,12 @@ export default function ImportDialog({ item: given, onDone }: { item?: SharedIte
     decodeItem(p).then((i) => { if (i.t === "free") { clearPending(); onDone(); } else setItem(i); }, () => { clearPending(); setErr(t("shared.errBad")); });
   }, [given]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Grading comments are only shown in courses the user teaches.
+  const fits = (l: NonNullable<typeof courses>) => (item?.t === "rubric" && l.some((c) => c.role === "staff") ? l.filter((c) => c.role === "staff") : l);
   // Default: the course whose name matches the item's course label, else a new personal course.
   useEffect(() => {
     if (!item || !courses || target) return;
-    const match = item.course && courses.find((c) => c.fullname === item.course || c.shortname === item.course);
+    const match = item.course && fits(courses).find((c) => c.fullname === item.course || c.shortname === item.course);
     setTarget(match ? match.id : "new");
     if (!match) setNewName(item.course || item.title);
   }, [item, courses]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -53,6 +55,8 @@ export default function ImportDialog({ item: given, onDone }: { item?: SharedIte
     setBusy(true);
     try {
       const courseId = target === "new" ? (await createLocalCourse(newName || item.title || t(`shared.kind.${item.t}`))).id : target;
+      // A course made for grading comments is one the user teaches, otherwise they would have nowhere to appear.
+      if (target === "new" && item.t === "rubric") await db.courses.update(courseId, { role: "staff" });
       const { tab, count } = await importShared(item, courseId);
       if (!given) clearPending();
       toast(t("importItem.done", { n: count, kind: t(`shared.kind.${item.t}`) }));
@@ -63,7 +67,7 @@ export default function ImportDialog({ item: given, onDone }: { item?: SharedIte
     } finally { setBusy(false); }
   }
 
-  const mine = (courses ?? []).slice().sort((a, b) => Number(isLocalCourse(b)) - Number(isLocalCourse(a)) || a.fullname.localeCompare(b.fullname));
+  const mine = fits(courses ?? []).slice().sort((a, b) => Number(isLocalCourse(b)) - Number(isLocalCourse(a)) || a.fullname.localeCompare(b.fullname));
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 sm:items-center sm:p-4">
       <div ref={box} role="dialog" aria-modal="true" aria-labelledby="import-title" tabIndex={-1}

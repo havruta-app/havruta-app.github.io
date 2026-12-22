@@ -8,6 +8,7 @@ import { db, getKV, setKV } from "../db/db";
 import { isDemo } from "../demo/mode";
 import type { Account, Assignment } from "../db/db";
 import { parseMoodleGrade, type Grade, type Question, type Rubric, type Split, type StaffTask, type Sub, type Ta } from "./grading";
+import type { SnippetSet } from "./snippets";
 import type { RawSubmission } from "../moodle/client";
 
 export type ItemType = "lecture" | "homework" | "exam" | "link" | "text";
@@ -25,6 +26,10 @@ export interface Workspace {
   feed: FeedMsg[];
   last: Record<string, number>;
   sections: StaffSection[];
+  /** Grading comments per assignment id, or "course" for all of them. */
+  snippets?: Record<string, SnippetSet>;
+  /** How many submissions were graded today: a number only. */
+  graded?: { day: string; n: number };
   updatedAt: number;
 }
 
