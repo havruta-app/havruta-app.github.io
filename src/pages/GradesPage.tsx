@@ -106,10 +106,15 @@ export function GradesPage() {
         </div>
       ) : (
       <section data-tour="grades" className="print-plain relative overflow-hidden rounded-3xl p-6 text-white shadow-lg" style={{ background: "linear-gradient(135deg, #132442, #1b3764 50%, #2a5298)" }}>
-        {avg.average != null && <AvgGauge value={avg.average} className={`absolute end-5 top-7 w-24 sm:end-6 sm:top-6 sm:w-36 ${blur}`} />}
         <div className="text-sm text-white/80">{t("grades.weightedAvg")}{track && <span data-hero-degree> · {track.name}</span>}</div>
-        <div key={fmt(avg.average, 2)} className={`animate-pop text-6xl font-extrabold tabular-nums ${blur}`}>{fmt(avg.average, 2)}</div>
-        <div className="mt-1 text-sm text-white/80">{t("grades.creditsCounted", { credits: fmt(avg.averageCredits) })}</div>
+        {/* The gauge has a place of its own beside the number, and moves under it when there is no room (large text). */}
+        <div className="mt-1 flex flex-wrap items-center justify-between gap-x-5 gap-y-3">
+          <div>
+            <div key={fmt(avg.average, 2)} data-hero-avg className={`animate-pop text-5xl font-extrabold tabular-nums sm:text-6xl ${blur}`}>{fmt(avg.average, 2)}</div>
+            <div className="mt-1 text-sm text-white/80">{t("grades.creditsCounted", { credits: fmt(avg.averageCredits) })}</div>
+          </div>
+          {avg.average != null && <AvgGauge value={avg.average} className={`w-24 shrink-0 sm:w-36 ${blur}`} />}
+        </div>
         <div className="mt-3 inline-flex items-baseline gap-2 rounded-xl bg-white/10 px-3 py-1.5 text-sm"><span className="text-white/80">{t("grades.earnedCredits")}</span><span className="text-xl font-bold tabular-nums">{fmt(avg.earnedCredits)}</span></div>
         {missingCredits > 0 && <p className="mt-3 rounded-xl bg-white/10 px-3 py-2 text-xs"><AppIcon n="bulb" /> {t("grades.missingCredits", { count: missingCredits })}</p>}
       </section>
@@ -309,7 +314,7 @@ function AvgGauge({ value, className = "" }: { value: number; className?: string
   useEffect(() => { const id = requestAnimationFrame(() => setShown(Math.max(0, Math.min(100, value)))); return () => cancelAnimationFrame(id); }, [value]);
   const len = Math.PI * 50; // half circumference, r = 50
   return (
-    <svg viewBox="0 0 120 66" className={className} aria-hidden>
+    <svg viewBox="0 0 120 66" data-gauge className={className} aria-hidden>
       <path d="M10 60 A50 50 0 0 1 110 60" fill="none" stroke="rgb(255 255 255 / 0.18)" strokeWidth="10" strokeLinecap="round" />
       <path d="M10 60 A50 50 0 0 1 110 60" fill="none" stroke="rgb(253 230 138)" strokeWidth="10" strokeLinecap="round"
         strokeDasharray={len} strokeDashoffset={len * (1 - shown / 100)} style={{ transition: "stroke-dashoffset 1.1s cubic-bezier(0.2, 0.7, 0.2, 1)" }} />

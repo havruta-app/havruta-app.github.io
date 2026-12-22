@@ -71,3 +71,21 @@ test("the chosen degree filters home, courses, calendar, messages, flashcards an
   await page.getByLabel("סידור").selectOption("degree");
   await expect(page.locator("[data-tools-group]").first()).toContainText("תואר ראשון");
 });
+
+test("phone: the gauge never touches the average, also with a long degree name and large text", async ({ page, errors }) => {
+  void errors;
+  await page.setViewportSize({ width: 360, height: 780 });
+  await enterDemo(page);
+  await go(page, "#/grades");
+  await page.locator("[data-degrees-open]").click();
+  await page.getByRole("dialog").getByRole("button", { name: "יצירת התואר" }).click();
+  await page.keyboard.press("Escape");
+  await page.locator("[data-degree-switch]").first().getByRole("button", { name: "תואר ראשון", exact: true }).click();
+  await page.locator("[data-hero-degree]").evaluate((e) => { e.textContent = " · תואר ראשון בהנדסת חשמל ומחשבים, מסלול מורחב"; });
+  for (const size of ["", "130%"]) {
+    await page.evaluate((v) => { document.documentElement.style.fontSize = v; }, size);
+    await page.waitForTimeout(500);
+    const [g, n, d] = await Promise.all(["[data-gauge]", "[data-hero-avg]", "[data-hero-degree]"].map(async (q) => (await page.locator(q).boundingBox())!));
+    for (const x of [n, d]) expect(g.x + g.width <= x.x || g.x >= x.x + x.width || g.y >= x.y + x.height || g.y + g.height <= x.y, `size ${size || "normal"}`).toBe(true);
+  }
+});
