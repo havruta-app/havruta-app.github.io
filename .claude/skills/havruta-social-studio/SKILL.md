@@ -35,7 +35,7 @@ Shoot from the running app in demo mode with Playwright: width 390, `deviceScale
 - Hebrew, casual and short, student voice; gender-neutral or plural ("אתם", "נסו"). One idea per slide, ≤ 8 words in a headline.
 - Caption: hook line → 3–5 lines with one emoji each → privacy line ("בלי שרת. הכול נשאר אצלכם.") → "הקישור בביו 🔗" → 5–8 hashtags (#סטודנטים #מודל #טכניון #תלאביב #חיפה #בןגוריון #לימודים #חברותא).
 - Alt text for every image: one plain sentence describing what's on it (for screen readers), Hebrew.
-- Reels ≤ 30s; captions burned in; if voice-over is wanted, English TTS sounds better than Hebrew (owner's feedback).
+- Reels ≤ 30s; captions burned in; export silent by default so trending audio is added in Instagram; if voice-over is wanted, English TTS sounds better than Hebrew (owner's feedback).
 
 ## Where things go
 Finished assets in `docs/instagram/<topic>/` with a `README.md` holding the captions and alt texts. Big videos stay out of git unless asked (`reels-output/` is ignored). Send finished files to the owner as they're ready.

@@ -15,7 +15,10 @@
     "check:i18n": "node tools/check-i18n.mjs",
     "check:bundle": "node tools/check-bundle.mjs",
     "check:rtl": "node tools/check-rtl.mjs",
-    "verify": "npm test && npm run check:i18n && npm run check:rtl && npm run build && npm run check:bundle && bash .claude/hooks/check-gate.sh record"
+    "verify": "npm test && npm run check:i18n && npm run check:rtl && npm run build && npm run check:bundle && bash .claude/hooks/check-gate.sh record",
+    "analyze": "node scripts/analyze.mjs",
+    "dev:phone": "node scripts/dev-phone.mjs",
+    "audit:pwa": "node scripts/audit-pwa.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.21.0",
@@ -40,7 +43,9 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "eruda": "^3.4.3",
     "fake-indexeddb": "^6.2.9",
+    "rollup-plugin-visualizer": "^6.0.11",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
     "vite": "^8.4.4",

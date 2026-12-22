@@ -8,7 +8,8 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { VitePWA } from "vite-plugin-pwa";
 import { createHash } from "node:crypto";
-import type { Plugin } from "vite";
+import type { Plugin, PluginOption } from "vite";
+import { visualizer } from "rollup-plugin-visualizer";
 
 /**
  * Content-Security-Policy for the built site (GitHub Pages cannot send headers, so it is a <meta> tag).
@@ -45,9 +46,13 @@ function csp(): Plugin {
 export default defineConfig({
   base: "./",
   define: { __APP_VERSION__: JSON.stringify(APP_VERSION) },
+  // npm run dev:phone opens the dev server through a temporary https://*.trycloudflare.com address.
+  server: { allowedHosts: [".trycloudflare.com"] },
   plugins: [
     react(),
     csp(),
+    // npm run analyze: a map of what is in the bundle (stats.html, not committed).
+    ...(process.env.ANALYZE === "1" ? [visualizer({ filename: "stats.html", gzipSize: true, template: "treemap" }) as PluginOption] : []),
     tailwindcss(),
     VitePWA({
       registerType: "prompt", // the app asks before switching to a new version (see src/pwa/update.ts)
@@ -74,7 +79,7 @@ export default defineConfig({
         // Never cache Moodle / AI / Graph calls in the SW: they carry tokens.
         // Heavy chunks that only some users need are not part of the first
         // download: they are cached the first time a page uses them.
-        globIgnores: ["**/assets/{sdk,dist,Configuration,katex,AdminPage,pdf}-*.js", "**/assets/katex-*.css"],
+        globIgnores: ["**/assets/{sdk,dist,Configuration,katex,AdminPage,pdf,eruda}-*.js", "**/assets/katex-*.css"],
         runtimeCaching: [
           {
             urlPattern: ({ url, sameOrigin }) => sameOrigin && /\/assets\/[^/]+-[A-Za-z0-9_-]{8}\.(m?js|css|woff2)$/.test(url.pathname),

@@ -55,7 +55,7 @@ import { useActiveRoom } from "./social/activeRoom";
 import { tourDone } from "./tour/steps";
 const PairReceive = lazy(() => import("./components/Pairing").then((m) => ({ default: m.PairReceive })));
 import { Alert } from "./components/ui";
-import { capturePairLink, pendingPair } from "./moodle/pairing";
+import { capturePairLink, pendingPair } from "./moodle/pairLink";
 import { pendingPayload } from "./share/pending";
 
 // A #pair= link from another device's QR code: keep it for this tab and clean the address bar.

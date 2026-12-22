@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { vault } from "../crypto/vault";
 import { Alert, Button, Field, Input, errMsg } from "../components/ui";
@@ -6,7 +6,7 @@ import type { CloudProvider, ProviderId } from "../cloud";
 import { getKV, setKV } from "../db/db";
 import { AnimatedLogo, HeroBackdrop, codeStrength, confetti, toast } from "../components/fx";
 import { Welcome } from "./Welcome";
-import { RecoverForm } from "../components/RecoveryKey";
+const RecoverForm = lazy(() => import("../components/RecoveryKey").then((m) => ({ default: m.RecoverForm })));
 import { ensurePersistentStorage } from "../pwa/install";
 
 const STRENGTH_COLORS = ["bg-slate-200", "bg-red-400", "bg-amber-400", "bg-emerald-400", "bg-emerald-500"];
@@ -144,7 +144,7 @@ export function LockScreen() {
         {/* Outside the sign-in form: a form inside a form would submit the outer one. */}
         {exists && forgot && (
             <div className="space-y-2">
-              {hasRecovery && <RecoverForm onDone={() => { toast(t("recovery.recovered")); }} />}
+              {hasRecovery && <Suspense fallback={null}><RecoverForm onDone={() => { toast(t("recovery.recovered")); }} /></Suspense>}
               {!hasRecovery && <p className="text-xs text-slate-500">{t("recovery.noneOnLock")}</p>}
               <button type="button" className="w-full text-center text-xs text-red-600 hover:underline"
                 onClick={async () => { if (confirm(t("lock.wipeConfirm"))) { await vault.wipe(); setExists(false); } }}>

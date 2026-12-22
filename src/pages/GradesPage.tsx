@@ -75,7 +75,7 @@ export function GradesPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-5">
       <div className="flex flex-wrap items-end gap-2">
-        <div className="flex-1">
+        <div className="min-w-[14rem] flex-1">
           <h1 className="text-2xl font-extrabold text-brand-800">📊 {t("grades.title")}</h1>
           <p className="text-xs text-slate-500">🔒 {t("grades.privateNote")}</p>
         </div>

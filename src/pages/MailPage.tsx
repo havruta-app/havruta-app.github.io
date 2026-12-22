@@ -144,7 +144,7 @@ export function MailPage() {
         <h1 className="text-2xl font-bold text-slate-900">📧 {t("mail.title")}</h1>
         <details className="relative">
           <summary className="cursor-pointer list-none rounded-lg px-2 py-1 text-sm text-slate-600 hover:bg-slate-100" aria-label={t("mail.accountMenu")}>👤 {account} ▾</summary>
-          <div className="absolute start-0 z-20 mt-1 w-72 space-y-1 rounded-xl border border-slate-200 bg-white p-2 shadow-lg">
+          <div className="fixed inset-x-4 z-20 mt-1 sm:absolute sm:inset-x-auto sm:start-0 sm:w-72 space-y-1 rounded-xl border border-slate-200 bg-white p-2 shadow-lg">
             {accs.map((x) => (
               <button key={x.id} type="button" className={`block w-full truncate rounded-lg px-2 py-1.5 text-start text-sm hover:bg-slate-100 ${x.label === account ? "font-semibold text-brand-700" : "text-slate-700"}`}
                 onClick={async (e) => { (e.currentTarget.closest("details") as HTMLDetailsElement).open = false; if (x.label !== account) switched(await mailUse(x.id)); }}>
@@ -173,8 +173,8 @@ export function MailPage() {
           </span>
         </Alert>
       )}
-      <div className="grid gap-3 lg:grid-cols-[12rem_20rem_1fr]">
-        <nav aria-label={t("mail.folders")} className="lg:space-y-1">
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-[12rem_20rem_minmax(0,1fr)]">
+        <nav aria-label={t("mail.folders")} className="min-w-0 lg:space-y-1">
           <select className="w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm lg:hidden" value={folder} onChange={(e) => setFolder(e.target.value)} aria-label={t("mail.folders")}>
             {fs.map((f) => <option key={f.id} value={f.id}>{name(f)}{f.unread ? ` (${f.unread})` : ""}</option>)}
           </select>
@@ -187,7 +187,7 @@ export function MailPage() {
             ))}
           </ul>
         </nav>
-        <section className={`space-y-2 ${open ? "hidden lg:block" : ""}`} aria-label={cur ? name(cur) : t("mail.list")}>
+        <section className={`min-w-0 space-y-2 ${open ? "hidden lg:block" : ""}`} aria-label={cur ? name(cur) : t("mail.list")}>
           <form onSubmit={(e) => { e.preventDefault(); void loadList(); }}><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={`🔎 ${t("mail.search")}`} aria-label={t("mail.search")} /></form>
           {course && <p className="text-xs text-slate-500">{t("mail.filterNote", { n: shown.length, total: list.length })}</p>}
           {!shown.length && !busy && <p className="rounded-xl border border-dashed border-slate-300 p-4 text-center text-sm text-slate-500">{t("mail.empty")}</p>}

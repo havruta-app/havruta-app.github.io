@@ -16,7 +16,6 @@ import { getKV, setKV } from "../db/db";
 
 const ITER = 250_000;
 export const PAIR_TTL = 2 * 60 * 1000;
-const PENDING = "havruta.pair";
 const USED = "pair.usedNonces";
 const enc = new TextEncoder();
 
@@ -81,34 +80,7 @@ export async function claimPairNonce(nonce: string, exp: number, now = Date.now(
   await setKV(USED, [...used, { n: nonce, exp }]);
 }
 
-/** Keep a pasted pair link for this tab (same as opening it from the QR). */
-export function storePairLink(text: string): boolean {
-  const m = text.match(/#pair=([\w-]+)/);
-  if (!m) return false;
-  sessionStorage.setItem(PENDING, JSON.stringify({ blob: m[1], tries: 0 }));
-  return true;
-}
-
-/** On load: move a #pair= link into this tab's session and clean the address bar. */
-export function capturePairLink(): boolean {
-  const m = location.hash.match(/^#pair=([\w-]+)/);
-  if (!m) return false;
-  sessionStorage.setItem(PENDING, JSON.stringify({ blob: m[1], tries: 0 }));
-  history.replaceState(null, "", location.pathname + location.search + "#/");
-  return true;
-}
-
-export function pendingPair(): { blob: string; tries: number } | null {
-  try { return JSON.parse(sessionStorage.getItem(PENDING) ?? "null"); } catch { return null; }
-}
-export function notePairTry() {
-  const p = pendingPair();
-  if (!p) return 0;
-  if (p.tries + 1 >= 5) { clearPair(); return 5; }
-  sessionStorage.setItem(PENDING, JSON.stringify({ ...p, tries: p.tries + 1 }));
-  return p.tries + 1;
-}
-export const clearPair = () => sessionStorage.removeItem(PENDING);
+export { capturePairLink, clearPair, notePairTry, pendingPair, storePairLink } from "./pairLink";
 
 /* ---------- what can be sent, and how the phone takes it ---------- */
 

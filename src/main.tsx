@@ -12,7 +12,7 @@ import { handleOAuthReturn } from "./cloud/pkce";
 import { isMsalReturn } from "./cloud/msalReturn";
 import { captureConsole } from "./diag/debugLog";
 import { watchLook } from "./theme";
-import { isDemo } from "./demo/mode";
+import { applyDemoParam, isDemo } from "./demo/mode";
 
 // After an update, a tab opened earlier may ask for a file the new version no longer has.
 // Reload once to pick up the new version instead of showing a misleading error.
@@ -30,7 +30,9 @@ watchLook();
 // An OAuth popup that just came back: hand the result to the main window and close.
 if (isMsalReturn()) {
   import("@azure/msal-browser/redirect-bridge").then((m) => m.broadcastResponseToMainFrame()).catch((e) => console.error(e));
-} else if (!handleOAuthReturn()) {
+} else if (!applyDemoParam() && !handleOAuthReturn()) {
+  // Mobile debug console, only when the link asks for it (?debug=1): a separate file, never loaded otherwise.
+  if (/[?&]debug=1\b/.test(location.search + location.hash)) void import("eruda").then((m) => m.default.init()).catch(() => {});
   startServiceWorker();
   startOutbox();
   // Several open tabs act as one: lock together, switch language together.

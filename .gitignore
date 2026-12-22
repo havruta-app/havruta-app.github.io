@@ -8,3 +8,6 @@ reels-output/
 .playwright-mcp/
 .claude/.verified-hash
 social-output/
+stats.html
+tools/social-studio/output/
+qa-shots/

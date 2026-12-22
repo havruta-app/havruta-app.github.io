@@ -1,7 +1,7 @@
 import { createPortal } from "react-dom";
 import { useFocusTrap } from "../components/useFocusTrap";
 import { ExtensionGuide } from "../components/ExtensionGuide";
-import { storePairLink } from "../moodle/pairing";
+import { storePairLink } from "../moodle/pairLink";
 import { AddressCheck } from "../components/AddressCheck";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";

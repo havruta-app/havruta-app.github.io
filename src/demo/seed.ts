@@ -7,7 +7,7 @@ import { db, setKV, type Assignment, type Course, type Grade, type Post } from "
 import { vault } from "../crypto/vault";
 import { newCard } from "../study/srs";
 import { OVERRIDES_KEY } from "../reminders";
-import { demoPin } from "./mode";
+import { demoPin, demoPreset } from "./mode";
 
 const ACC = "demo-technion:1";
 const DAY = 86400;
@@ -27,7 +27,41 @@ export async function startDemo(lang: string): Promise<void> {
   const pin = demoPin();
   if (await vault.exists()) { await vault.unlock(pin); return; }
   await vault.create(pin);
-  await seed(lang === "en" ? "en" : "he");
+  const l = lang === "en" ? "en" : "he";
+  const preset = demoPreset();
+  if (preset === "empty") { await setKV("settings.displayName", l === "he" ? "נועה (הדגמה)" : "Noa (demo)"); return; }
+  await seed(l);
+  if (preset === "stress") await stress(l);
+}
+
+/** ?demo=stress: long names in both languages, many assignments, partial grades, a crowded week. For layout tests. */
+async function stress(lang: "he" | "en") {
+  const t = now();
+  const he = lang === "he";
+  const long = he
+    ? "מבוא לתורת האותות האקראיים, תהליכים סטוכסטיים ויישומיהם בהנדסת חשמל ומחשבים (מתקדם)"
+    : "Introduction to the Theory of Random Signals, Stochastic Processes and Their Applications in Electrical and Computer Engineering (Advanced)";
+  const id = `${ACC}:9`;
+  await db.courses.put({ id, accountId: ACC, moodleId: 9, shortname: "00460733.200", fullname: long, courseHash: "demo-00460733-2026a", courseKey: "demo-00460733",
+    courseCode: "00460733", role: "student", semester: "2026a", lastSync: Date.now() });
+  const names = he
+    ? ["תרגיל בית מס׳ 7 – פונקציית אוטוקורלציה וצפיפות הספק ספקטרלית של תהליך סטציונרי במובן הרחב", "גיליון", "מעבדה", "בוחן"]
+    : ["Homework No. 7 – autocorrelation function and power spectral density of a wide-sense stationary process", "Sheet", "Lab", "Quiz"];
+  const many: Assignment[] = Array.from({ length: 24 }, (_, k) => ({
+    id: `${id}:${700 + k}`, courseId: id, assignId: 700 + k, cmid: 1700 + k, intro: "",
+    name: k === 0 ? names[0] : `${names[1 + (k % 3)]} ${k}`, duedate: t + Math.round((k - 4) * 0.7 * DAY), submissionStatus: k % 5 === 0 ? "submitted" : undefined,
+  }));
+  await db.assignments.bulkPut(many);
+  await db.deadlines.bulkPut(many.filter((x) => !x.submissionStatus).map((x) => ({ id: `${ACC}:event:${x.assignId}`, courseId: id, name: x.name, due: x.duedate, modulename: "assign", instance: x.assignId })));
+  await db.grades.bulkPut([
+    { id: `${id}:1`, courseId: id, itemId: 1, name: names[0], itemtype: "mod", itemmodule: "assign", weight: 0.5, raw: 100, min: 0, max: 100, graded: t - DAY },
+    { id: `${id}:2`, courseId: id, itemId: 2, name: he ? "מבחן סופי" : "Final exam", itemtype: "mod", itemmodule: "assign", weight: 0.5, raw: null, min: 0, max: 100 },
+  ]);
+  const at = (d: number, h: number) => (Math.floor(t / DAY) * DAY + d * DAY + h * 3600) * 1000;
+  await db.plannerItems.bulkPut(Array.from({ length: 14 }, (_, k) => ({
+    id: `demo-stress-${k}`, kind: k % 3 === 0 ? "meeting" : "task", title: k % 2 ? long : `${names[1]} ${k}`, courseId: id,
+    due: at(k % 4, 8 + (k % 10)), allDay: false, checklist: [], status: "todo", updatedAt: Date.now(),
+  })) as never);
 }
 
 async function seed(lang: "he" | "en") {

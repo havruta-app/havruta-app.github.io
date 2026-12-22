@@ -3,6 +3,7 @@
 A study app for university students on Moodle: courses, materials, assignments, grades, calendar and timetable, study groups and live rooms, flashcards, notes, mail. Live at https://havruta-app.github.io (repo `havruta-app/havruta-app.github.io`, GitHub Pages, deploy on every push to `main`). License AGPL-3.0; the name and logo are not covered.
 
 The owner writes in Hebrew, sometimes English. Answer in Hebrew unless they write in English. Keep updates short.
+When the owner hands over a spec to run autonomously, don't stop for small questions: decide sensibly, commit per milestone after all 5 checks pass, and report what wasn't tested for real.
 
 ## Architecture (do not break)
 - 100% in the browser. No server, no database of ours, no secrets in the bundle. Anything "server-side" is either the user's own cloud, a public Nostr relay, or a static file on the `data` branch.
@@ -35,7 +36,7 @@ npm run check:bundle  # initial JS ≤ 480,000 B raw / 155,000 B gzip; CSS ≤ 1
 - Commit straight to `main`, small commits per milestone, then push. Commit messages end with the session's attribution lines.
 
 ## Design
-Calm: soft colors in light and dark, no harsh saturated tones, no pure black/white. Generous spacing, consistent radius (controls 8px, cards 12–16px), clear type. Desktop: vertical sidebar on the start edge. Phone: 375px wide with no horizontal scroll, no clipped menus, no overlapping text. Check both Hebrew (RTL) and English (LTR).
+Calm: soft colors in light and dark, no harsh saturated tones, no pure black/white. Generous spacing, consistent radius (controls 8px, cards 12–16px), clear type. Desktop: vertical sidebar on the start edge. Phone: 360–430px wide with no horizontal scroll, no clipped menus, no overlapping text. Check both Hebrew (RTL) and English (LTR).
 
 ## Sharing
 - Share links `#/s/...` (cheat sheet, flashcards, quiz) open with no PIN and no Moodle, also in WhatsApp's in-app browser.
@@ -50,3 +51,14 @@ Calm: soft colors in light and dark, no harsh saturated tones, no pure black/whi
 
 ## Testing in the browser
 `npx vite --port 5173`, then Playwright (preinstalled; in this container launch with `executablePath: '/opt/pw-browsers/chromium'` if versions differ). Set localStorage `havruta.lang=he` and `havruta.tour.done=1`, click "נסו עכשיו" for demo mode. Playwright MCP is configured in `.mcp.json`; GitHub MCP is off by default (turn on with `/mcp`).
+
+## Dev scripts
+- `npm run verify` — all 5 checks (the Stop hook asks for it after app code changes).
+- `npm run dev:phone` — dev server + free HTTPS tunnel (cloudflared) + QR code, to open on a real phone.
+- `npm run analyze` — build with a bundle map in `stats.html`.
+- `npm run audit:pwa` — manifest, icons, shortcuts, service worker, offline start, 375px.
+- Demo presets: `?demo=student`, `?demo=staff`, `?demo=empty`, `?demo=stress` (long names, many items). Only the demo DB is touched.
+- `?debug=1` loads the Eruda phone console (separate chunk, not precached, never loaded otherwise).
+- GitHub: use the `gh` CLI (runs, logs, variables are read-only here) rather than the GitHub MCP.
+- Parallel work: `git worktree add ../havruta-wt -b <branch>`.
+- Social content: `tools/social-studio/` (see its README); reels in `scripts/reels/`.

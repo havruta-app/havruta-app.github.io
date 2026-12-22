@@ -8,6 +8,38 @@ export const DEMO_DB = "HavrutaDemoDB";
 export const REAL_DB = "havruta";
 const FLAG = "havruta.demo";
 const PIN = "havruta.demo.pin";
+const PRESET = "havruta.demo.preset";
+export type DemoPreset = "student" | "staff" | "empty" | "stress";
+const PRESETS: DemoPreset[] = ["student", "staff", "empty", "stress"];
+
+/** Which sample data this demo tab was started with (?demo=student|staff|empty|stress). */
+export function demoPreset(): DemoPreset {
+  try { const p = sessionStorage.getItem(PRESET) as DemoPreset | null; return p && PRESETS.includes(p) ? p : "student"; } catch { return "student"; }
+}
+
+/**
+ * Developer and QA shortcut: a link with ?demo=student|staff|empty|stress (in the query or after the #)
+ * starts a fresh demo with that data. Only the demo database is touched. Returns true when the page
+ * is about to reload, so nothing else should start.
+ */
+export function applyDemoParam(): boolean {
+  const fromSearch = new URLSearchParams(location.search).get("demo");
+  const hashQ = location.hash.includes("?") ? new URLSearchParams(location.hash.split("?")[1]).get("demo") : null;
+  const p = (fromSearch ?? hashQ) as DemoPreset | null;
+  if (!p || !PRESETS.includes(p)) return false;
+  sessionStorage.setItem(FLAG, "1");
+  sessionStorage.setItem(PRESET, p);
+  sessionStorage.removeItem(PIN);
+  const url = new URL(location.href);
+  url.searchParams.delete("demo");
+  let hash = url.hash.replace(/([?&])demo=[^&]*&?/, "$1").replace(/[?&]$/, "");
+  if (p === "staff" && (!hash || hash === "#/")) hash = "#/course/demo-technion%3A1%3A5?tab=staff";
+  url.hash = hash;
+  const go = () => { history.replaceState(null, "", url.toString()); location.reload(); };
+  const r = indexedDB.deleteDatabase(DEMO_DB);
+  r.onsuccess = r.onerror = r.onblocked = go;
+  return true;
+}
 
 export function isDemo(): boolean {
   try { return sessionStorage.getItem(FLAG) === "1"; } catch { return false; }
@@ -45,6 +77,7 @@ export async function resetDemo(): Promise<void> {
 /** Leave the demo: the demo database is deleted; the real one is never touched. */
 export async function exitDemo(next = "#/"): Promise<void> {
   sessionStorage.removeItem(FLAG);
+  sessionStorage.removeItem(PRESET);
   sessionStorage.removeItem(PIN);
   await dropDemoDb();
   location.hash = next;
