@@ -5,3 +5,4 @@ dev-dist
 public/havruta-extension.zip
 public/havruta-extension-firefox.zip
 reels-output/
+.playwright-mcp/
