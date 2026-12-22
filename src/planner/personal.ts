@@ -82,6 +82,12 @@ export async function saveDraft(d: PersonalDraft) {
   return item;
 }
 export const setDone = (id: string, done: boolean) => db.plannerItems.update(id, { status: done ? "done" : "todo", updatedAt: Date.now() });
+/** Marks as done and returns how to go back to the exact earlier state ("in progress" stays "in progress"). */
+export async function complete(id: string): Promise<() => void> {
+  const was = (await db.plannerItems.get(id))?.status ?? "todo";
+  await setDone(id, true);
+  return () => void db.plannerItems.update(id, { status: was === "done" ? "todo" : was, updatedAt: Date.now() });
+}
 export const removeItem = (id: string) => db.plannerItems.update(id, { deleted: true, updatedAt: Date.now() });
 export const restoreItem = (id: string) => db.plannerItems.update(id, { deleted: false, updatedAt: Date.now() });
 

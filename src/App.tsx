@@ -86,6 +86,8 @@ export default function App() {
   useEffect(() => { const id = setTimeout(() => void loadIcons(), 1500); return () => clearTimeout(id); }, []);
   useCoursePrefs(); // keeps course names of your own and hidden courses fresh across the app
   const route = useRoute(true);
+  // For returning to a scroll position (scroll.ts): which page is really on the screen.
+  useEffect(() => { document.documentElement.dataset.page = unlocked || route[0] === "s" ? route.join("/") : "locked"; });
   const liveRoom = useActiveRoom();
   // A shared item waiting to be saved ("Save to my Havruta"): offered once the app is unlocked.
   const [importing, setImporting] = useState(false);

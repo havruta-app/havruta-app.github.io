@@ -5,7 +5,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "../db/db";
 import { Markdown, WikiContext } from "../components/Markdown";
 import { Button, Input } from "../components/ui";
-import { backlinks, cheatSheet, findByTitle, lineDiff, wikiQuery, withVersion, type Note } from "../notes/notes";
+import { backlinks, cheatSheet, findByTitle, lineDiff, wikiQuery, type Note } from "../notes/notes";
 import { joinBlocks, registerEditor } from "../notes/append";
 import { normalize } from "../search/fuzzy";
 import { toast } from "../components/fx";
@@ -13,7 +13,8 @@ import { Syllabus } from "../components/Syllabus";
 import { SheetPaper, usePrintSheet } from "../components/SheetPaper";
 import { ShareButton } from "../share/ShareButton";
 import { SendToNotes } from "../components/SendToNotes";
-import { dropAside, putAside, recoverNote } from "../notes/rescue";
+import { saveNote } from "../notes/save";
+import { dropAside, putAside, recoverNotes } from "../notes/rescue";
 import { applyEdit, blockEdit, enterEdit, lineEdit, wrapEdit, type Edit } from "../notes/edit";
 import { AppIcon, type IconName } from "../components/ui/AppIcons";
 const NoteCards = lazy(() => import("../components/NoteCards").then((m) => ({ default: m.NoteCards })));
@@ -43,7 +44,7 @@ export function NotesTab({ courseId, courseName, open: openId, compact }: { cour
     return () => removeEventListener("hashchange", h);
   }, []);
   const [studio, setStudio] = useState(false);
-  useEffect(() => { void recoverNote().catch(() => false); }, []);
+  useEffect(() => { void recoverNotes().catch(() => 0); }, []);
   const current = notes.find((n) => n.id === sel) ?? null;
 
   useEffect(() => { if (openId) setSel(openId); }, [openId]);
@@ -132,16 +133,14 @@ function Editor({ note, all, onOpen, compact }: { note: Note; all: Note[]; onOpe
   // Debounced save; a version of the previous text is kept when the change is real. Leaving the editor saves at once.
   const live = useRef({ body, title });
   live.current = { body, title };
+  const titled = useCallback((x: string) => x.trim() || t("notes.untitled"), [t]);
   const store = useCallback(async () => {
-    const { body, title } = live.current, before = saved.current;
-    const cur = await db.notes.get(note.id);
-    if (!cur || (cur.body === body && cur.title === title)) return;
-    const now = Date.now();
-    await db.notes.put({ ...cur, title: title.trim() || t("notes.untitled"), body, versions: withVersion(cur.versions, before, body, now), updatedAt: now });
-    saved.current = body;
+    const { body, title } = live.current, base = saved.current;
+    const now = await saveNote(note.id, { title: titled(title), body, base });
+    if (body !== base && now !== null) saved.current = body;
     dropAside(note.id);
-  }, [note.id, t]);
-  const dirty = body !== saved.current || title !== note.title;
+  }, [note.id, titled]);
+  const dirty = body !== saved.current || titled(title) !== note.title;
   const unsaved = useRef(false);
   unsaved.current = dirty;
   useEffect(() => {
@@ -159,8 +158,9 @@ function Editor({ note, all, onOpen, compact }: { note: Note; all: Note[]; onOpe
   }, [store, note.id]);
   // Changed somewhere else (the split study screen, another tab) while nothing is being typed here: show the new text.
   useEffect(() => {
-    if (unsaved.current || (note.body === live.current.body && note.title === live.current.title)) return;
-    saved.current = note.body; setBody(note.body); setTitle(note.title);
+    if (unsaved.current) return;
+    if (note.body !== live.current.body) { saved.current = note.body; setBody(note.body); }
+    if (note.title !== titled(live.current.title)) setTitle(note.title);
   }, [note.updatedAt]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Quotes from the split study screen land in the text being edited, not in the saved copy behind it.

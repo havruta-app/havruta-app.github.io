@@ -55,6 +55,10 @@ Havruta has no server. Everything runs in the student's browser, and the only pa
 - Requests go straight from the browser to the provider the student chose, with the student's key.
 - Only the text the student asked to process is sent. Classmates' names are never sent.
 - A monthly budget and a cost estimate are shown before use.
+- The assistant lists every source it may read, and the student switches each one on or off. Own grades start off everywhere. Personal notes start off in groups and in courses the user teaches. Moodle tokens, vault keys, the staff gradebook and reserve-duty details have no path into a request.
+- Of Moodle's forums only staff announcements are offered. Students' forum threads are not.
+- Answers are shown as text built by the app: no raw HTML, `https:` links only, formulas without trusted commands.
+- Conversations are kept on the device under `private.chats.*` keys, which are sealed in backups. Attached files are not kept.
 
 ## 8. Ads
 

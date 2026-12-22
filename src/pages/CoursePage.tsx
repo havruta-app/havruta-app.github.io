@@ -56,7 +56,10 @@ export function CoursePage({ courseId }: { courseId: string }) {
   const initialTab = (params.get("tab") as Tab) || (courseId.startsWith("local:") ? "notes" : "materials");
   const [kept, keepTab] = useSticky(`tab.${courseId}`, "");
   const [picked, setPicked] = useState<Tab>(params.get("tab") ? initialTab : (kept as Tab) || initialTab);
-  const setTab = (x: Tab) => { setPicked(x); keepTab(x); };
+  const setTab = (x: Tab) => {
+    setPicked(x); keepTab(x);
+    if (/[?&]tab=/.test(location.hash)) history.replaceState(history.state, "", `#/course/${encodeURIComponent(courseId)}?tab=${x}`); // a refresh opens this tab, not the one the link named
+  };
   // A link to another tab of the same course (help assistant, tour, dashboard) switches tabs in place.
   useEffect(() => {
     const h = () => {

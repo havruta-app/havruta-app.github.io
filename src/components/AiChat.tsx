@@ -126,6 +126,8 @@ export function AiChat({ scope, about, who = "student", courseId, everything, co
     ...(context?.trim() ? [{ id: "extra", kind: "extra" as const, label: contextLabel ?? about, text: context, size: context.length }] : []),
     ...(extra ?? []), ...(found ?? []),
   ].map((s) => ({ ...s, off: flipped[s.id] ?? s.off })), [context, contextLabel, about, extra, found, flipped]);
+  const ready = useRef({ sources, loaded: false });
+  ready.current = { sources, loaded: found !== undefined };
   const known = new Set((found ?? []).filter((s) => s.kind === "file").map((s) => s.id.split(/:(?:moodle|upload):/)[1]));
   const unread = courseId ? files.filter((f) => READABLE.test(f.name) && !known.has(f.name)) : [];
   const system = `${prompts.system(lang, who, about)} ${CITE_RULES}\nToday is ${new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}.`;
@@ -186,6 +188,9 @@ export function AiChat({ scope, about, who = "student", courseId, everything, co
     const ac = (abort.current = new AbortController());
     let out = "", cites: Passage[] = [], local = false, failed = false;
     try {
+      // A question sent the moment the page opened waits for the material, instead of going out without it.
+      for (let i = 0; i < 80 && !ready.current.loaded && !ac.signal.aborted; i++) await new Promise((r) => setTimeout(r, 100));
+      const sources = ready.current.sources;
       let use = sources;
       if (everything) { // a hidden course joins only when the question names it
         const ids = coursesFor(msg, await db.courses.toArray(), await getKV<CoursePrefs>(PREFS_KEY, {})).filter((x) => !sources.some((s) => s.courseId === x));
@@ -346,7 +351,7 @@ export function AiChat({ scope, about, who = "student", courseId, everything, co
           {busy && (
             <div className="flex justify-end">
               <div className="w-full min-w-0 rounded-2xl rounded-se-sm bg-white px-3.5 py-3 shadow-sm ring-1 ring-slate-200 sm:max-w-[94%] sm:px-4">
-                {streaming ? <Markdown text={dropCites(streaming)} /> : <span className="inline-flex gap-1 text-slate-400"><Dot d="0s" /><Dot d=".15s" /><Dot d=".3s" /></span>}
+                {streaming ? <div data-writing><Markdown text={dropCites(streaming)} /></div> : <span className="inline-flex gap-1 text-slate-400"><Dot d="0s" /><Dot d=".15s" /><Dot d=".3s" /></span>}
               </div>
             </div>
           )}

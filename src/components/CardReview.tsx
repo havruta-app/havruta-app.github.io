@@ -21,6 +21,7 @@ export function CardReview({ mode: startMode, queue: start, onDone, source }: { 
   const [queue, setQueue] = useState(start);
   const [done, setDone] = useState(0);
   const [tries, setTries] = useState(0);
+  const [turn, setTurn] = useState(0);
   const [past, setPast] = useState<Step[]>([]);
   const [flipped, setFlipped] = useState(false);
   const busy = useRef(false);
@@ -35,7 +36,7 @@ export function CardReview({ mode: startMode, queue: start, onDone, source }: { 
       let next = c;
       if (mode === "srs") { next = review(c, g); await db.flashcards.put(next); }
       setPast((p) => [...p.slice(-19), { queue, done, before: c }]);
-      setTries((n) => n + 1); setFlipped(false);
+      setTries((n) => n + 1); setTurn((n) => n + 1); setFlipped(false);
       setQueue(mode === "cram" ? cramNext(queue, !again) : again ? [...queue.slice(1), next] : queue.slice(1));
       if (!again) setDone((n) => n + 1);
     } finally { busy.current = false; }
@@ -43,14 +44,14 @@ export function CardReview({ mode: startMode, queue: start, onDone, source }: { 
   async function back() {
     const p = past[past.length - 1];
     if (!p || busy.current) return;
-    if (mode === "srs") await db.flashcards.put(p.before); // the earlier schedule comes back too
-    setPast(past.slice(0, -1)); setQueue(p.queue); setDone(p.done); setFlipped(true);
+    if (mode === "srs") await db.flashcards.put({ ...p.before, updatedAt: Date.now() }); // the earlier schedule, as the newest edit so a sync keeps it
+    setPast(past.slice(0, -1)); setTries((n) => n - 1); setTurn((n) => n + 1); setQueue(p.queue); setDone(p.done); setFlipped(true);
   }
   function toCram() { const q = cramQueue(queue, "all"); setMode("cram"); setQueue(q); setTotal(q.length); setDone(0); setPast([]); setFlipped(false); }
 
   const keys = useRef<(e: KeyboardEvent) => void>(() => {});
   keys.current = (e) => {
-    if (e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement).closest?.("input,textarea,select,[role=dialog]")) return;
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('[aria-modal="true"]') || (e.target as HTMLElement).closest?.("input,textarea,select,[role=dialog]")) return;
     const onButton = (e.target as HTMLElement).closest?.("button,a,[role=button]");
     if ((e.key === " " || e.key === "Enter") && !onButton) { e.preventDefault(); setFlipped((f) => !f); }
     else if (/^[1-4]$/.test(e.key) && flipped) { e.preventDefault(); if (mode === "srs") void answer(GRADES[Number(e.key) - 1]); else if (e.key < "3") void answer(e.key === "1" ? "again" : "good"); }
@@ -92,7 +93,7 @@ export function CardReview({ mode: startMode, queue: start, onDone, source }: { 
       </div>
       <div className="h-1.5 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={Math.min(done, total)} aria-label={t("study.cards.left", { left: queue.length, done })}><div className={`h-full transition-all ${cram ? "bg-amber-500" : "bg-brand-600"}`} style={{ width: `${Math.min(100, (done / total) * 100)}%` }} /></div>
       <div {...swipe} style={dx ? { transform: `translateX(${dx * 0.6}px) rotate(${dx * 0.02}deg)` } : { transition: "transform .2s" }}>
-        <div key={`${c.id}-${tries}`} className={`flip ${flipped ? "on" : ""}`}>
+        <div key={`${c.id}-${turn}`} className={`flip ${flipped ? "on" : ""}`}>
           <div role="button" tabIndex={0} aria-label={t("study.cards.flip")} aria-pressed={flipped} onClick={(e) => { if (!(e.target as HTMLElement).closest("a,button")) setFlipped(!flipped); }}
             onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); setFlipped(!flipped); } }} className="flip-in cursor-pointer rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-brand-400">
             <div className={face} style={edge} aria-hidden={flipped}><Markdown text={c.front} className="text-base" /><p className="mt-3 text-xs text-slate-500">{t("study.cards.tapToFlip")}</p></div>

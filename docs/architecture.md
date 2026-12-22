@@ -161,3 +161,7 @@ Every one of these is loaded on demand and stays out of the first load.
 - `.github/workflows/schedule-data.yml` collects timetable data weekly, and `update-catalogs.yml` rebuilds the catalog index from it. Both publish to the `data` branch.
 - `e2e/` holds the Playwright suite (`npm run e2e:full`); `v2-matrix.spec.ts` opens every v2 screen in 3 sizes × 2 languages × 2 themes.
 - `tools/` holds the checks: `check-i18n`, `check-rtl`, `check-bundle`, `validate-ads`, and the extension packer that builds the Chromium and Firefox zips.
+
+## 10. The assistant
+
+`src/chat/` holds what the assistant reads and makes. `sources.ts` lists the sources of a course and picks the passages that fit the question (on the device, `study/search.ts`); `actions.ts` turns an answer into a note, cards, a quiz or a task; `history.ts` keeps conversations; `open.ts` opens the side panel (`AskPanel.tsx`) from any screen. `components/AiChat.tsx` is the conversation itself, used in the course tab, in groups and in the panel. Everything here loads on demand. In demo mode `demo/chat.ts` answers without a network.

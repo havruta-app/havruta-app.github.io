@@ -4,25 +4,38 @@
  */
 import { db } from "../db/db";
 import { isDemo } from "../demo/mode";
-import { withVersion } from "./notes";
+import { MAX_VERSIONS, withVersion } from "./notes";
 
-const key = () => (isDemo() ? "havruta.demo.note.rescue" : "havruta.note.rescue");
+const prefix = () => (isDemo() ? "havruta.demo.note.rescue." : "havruta.note.rescue.");
 interface Rescue { id: string; title: string; body: string; at: number }
 
-export function putAside(r: Rescue) { try { localStorage.setItem(key(), JSON.stringify(r)); } catch { /* storage is full: the usual save may still make it */ } }
-export function dropAside(id: string) { try { if (localStorage.getItem(key())?.includes(id)) localStorage.removeItem(key()); } catch { /* nothing to drop */ } }
+export function putAside(r: Rescue) { try { localStorage.setItem(prefix() + r.id, JSON.stringify(r)); } catch { /* storage is full: the usual save may still make it */ } }
+export function dropAside(id: string) { try { localStorage.removeItem(prefix() + id); } catch { /* nothing to drop */ } }
 
-/** Brings the text back unless the note changed since. True when something was recovered. */
-export async function recoverNote(): Promise<boolean> {
-  let r: Rescue | null = null;
-  try { r = JSON.parse(localStorage.getItem(key()) ?? "null") as Rescue | null; } catch { /* broken: dropped below */ }
-  if (!r || typeof r.id !== "string" || typeof r.body !== "string") { try { localStorage.removeItem(key()); } catch { /* blocked storage */ } return false; }
-  const cur = await db.notes.get(r.id), back = r;
-  let done = false;
-  if (cur && !cur.deleted && cur.updatedAt <= r.at && (cur.body !== r.body || cur.title !== r.title)) {
-    await db.notes.put({ ...cur, title: back.title || cur.title, body: back.body, versions: withVersion(cur.versions, cur.body, back.body, back.at), updatedAt: Date.now() });
-    done = true;
+/** Brings back what was put aside. If the note changed since, the text is kept among its earlier versions. Returns how many. */
+export async function recoverNotes(): Promise<number> {
+  let n = 0, keys: string[] = [];
+  try { keys = Object.keys(localStorage).filter((k) => k.startsWith(prefix())); } catch { return 0; }
+  for (const k of keys) {
+    let r: Rescue | null = null;
+    try { r = JSON.parse(localStorage.getItem(k) ?? "null") as Rescue | null; } catch { /* broken: dropped below */ }
+    if (r && typeof r.id === "string" && typeof r.body === "string" && typeof r.at === "number") {
+      const back = r;
+      await db.transaction("rw", db.notes, async () => {
+        const cur = await db.notes.get(back.id);
+        if (!cur || cur.deleted) return;
+        const title = (typeof back.title === "string" && back.title.trim()) || cur.title;
+        if (cur.updatedAt <= back.at) {
+          if (cur.body === back.body && cur.title === title) return;
+          await db.notes.put({ ...cur, title, body: back.body, versions: withVersion(cur.versions, cur.body, back.body, back.at), updatedAt: Date.now() });
+        } else {
+          if (cur.body === back.body || cur.versions.some((v) => v.body === back.body) || !back.body.trim()) return;
+          await db.notes.put({ ...cur, versions: [...cur.versions, { at: back.at, body: back.body }].slice(-MAX_VERSIONS), updatedAt: Date.now() });
+        }
+        n++;
+      });
+    }
+    try { localStorage.removeItem(k); } catch { /* blocked storage */ }
   }
-  dropAside(r.id);
-  return done;
+  return n;
 }

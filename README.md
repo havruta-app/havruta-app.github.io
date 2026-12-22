@@ -43,6 +43,9 @@ Course-centric social learning that runs entirely in the browser. It works with 
 | **Flashcards**: spaced repetition (SM-2), cloze (`{{c1::…}}`), a "the exam is tomorrow" cram mode that leaves the schedule alone, Anki TSV/CSV import and export | ✅ |
 | **Focus timer**: 25/5, 50/10, 90/20 or custom, a soft sound made in the browser, a study log per course and a 90-day heatmap (on the device only) | ✅ |
 | **Course materials with AI**: PDF/TXT/MD indexed on the device; ask with citations ([file, p. X]) that open the source passage; flashcards and practice quizzes from the material; cost shown before sending | ✅ |
+| **AI assistant**: choose what it may read (course files, notes, staff announcements, syllabus, due dates; grades and, in groups or staff courses, personal notes start off), see the size and estimated cost before sending; numbered sources that open the exact page, note or message; turn an answer into a note, a formula sheet, flashcards, a quiz or a calendar task; saved conversations (on the device, sealed in backups); without a key, a search over the same material | ✅ (tested with sample answers; not yet with every provider's real key) |
+| **Notebook editing**: toolbar with undo and redo, lists that continue by themselves, live preview; what was typed right before a refresh is kept | ✅ |
+| **Flashcards**: add many at once, edit in place, keyboard grades and phone swipes, take back a grade, "exam tomorrow" mode | ✅ |
 | **Groups**: an encrypted task board (to do / writing / review / ready) for exam preparation, polls (also in the public feed, one vote per key) and shared room notes that merge line by line | ✅ (tested with 2–3 browsers through a local relay) |
 | **Outbox**: every post, vote and report waiting to be sent, with retry, copy and delete; waits grow between tries | ✅ |
 | **Staff tools** (staff courses only): a course grade snapshot (median, quartiles, spread, missing) kept in memory only, FAQ grouping with names and IDs removed before AI, and office-hour slots with an `.ics` and a bilingual announcement | ✅ (grade snapshot not yet tried with a real staff account) |
@@ -125,7 +128,7 @@ Moodle deliberately gives tokens only to its official app: `launch.php` redirect
 - **Nostr relays** are public. Course rooms are only as private as the course hash. Group posts are encrypted, and public course posts are not.
 - **Owner moderation is soft control:** it applies in the official app only. Relays may keep hidden posts, anyone can read them with another client, and a blocked user can make a new key. A suspended user always keeps access to their own data and exports.
 - Institution URLs marked "not verified" in `src/moodle/institutions.ts` are guesses. Confirm each one before launch.
-- First load is ~460 KB of JavaScript (~144 KB gzipped); `npm run check:bundle` fails the build above 480 KB / 155 KB. Pages, languages, Nostr, cloud, the AI SDKs, MSAL, KaTeX, pdf.js, the planner, notebook, staff tools and admin panel load on demand. React and Dexie alone are about 330 KB, so going much lower would mean replacing them.
+- First load is ~457 KB of JavaScript (~149 KB gzipped), plus ~8 KB of texts for the first screen; `npm run check:bundle` fails the build above 480 KB / 155 KB. Pages, languages, Nostr, cloud, the AI SDKs, MSAL, KaTeX, pdf.js, the planner, notebook, staff tools and admin panel load on demand. React and Dexie alone are about 330 KB, so going much lower would mean replacing them.
 - File attachments in the public feed are view links: anyone with the link can open the file. In study groups files are encrypted by default; when a cloud doesn't allow a direct download from the page, the receiver downloads the `.hvenc` file and picks it.
 - The whiteboard and the room are not stored: when everyone leaves, they are gone (the board can be saved as PNG).
 - Dropbox attachments need the `sharing.write` permission on the Dropbox app (App Console → Permissions); users who connected before it was added reconnect once.
@@ -158,8 +161,8 @@ Included third-party code keeps its own license:
 - בניית מערכת שעות מהקטלוג של הטכניון, תל אביב, בן גוריון, חיפה ומוסדות נוספים (מתעדכן לבד כל שבוע), כולל ייבוא השיעורים ומועדי המבחנים ליומן.
 - דואר Outlook לפי קורס, וגיבוי וסנכרון ל-Google Drive, Dropbox, OneDrive או תיקייה במחשב.
 - מחברת לכל קורס (Markdown, נוסחאות, קוד, קישורי `[[פתק]]`) ובונה דף נוסחאות להדפסה.
-- כרטיסיות זיכרון עם חזרה מרווחת, Cloze, מצב "המבחן מחר" וייבוא/ייצוא Anki.
-- AI במפתח שלכם על חומרי הקורס, עם ציטוטים לעמוד המקור.
+- כרטיסיות זיכרון עם חזרה מרווחת, Cloze, מצב "המבחן מחר", הוספה של כמה בבת אחת, דירוג מהמקלדת או בהחלקה, וייבוא/ייצוא Anki.
+- עוזר AI במפתח שלכם: בוחרים מה הוא קורא (קבצים, פתקים, הודעות סגל, סילבוס, מועדים), רואים עלות משוערת לפני השליחה, ומקבלים מקורות שנפתחים בעמוד המדויק. מכל תשובה אפשר ליצור פתק, דף נוסחאות, כרטיסיות, קוויז או משימה ביומן. בלי מפתח אפשר לחפש באותו חומר.
 - פיד קורס, מבחני עבר ושחזורים, קבוצות מוצפנות עם לוח משימות וסקרים, וחדרי למידה חיים עם קול, וידאו, שיתוף מסך ולוח ציור.
 - **חדש ב-v2.0, לסטודנטים:** יומן שינויים מאז הסנכרון האחרון, מכסות הגשה עם זריקת הציון הנמוך, תיק מילואים מוצפן שלא יוצא מהמכשיר, פרקים בהקלטות, PDF לצד הסיכום, הגדרת קורס מתוך הסילבוס, מצב הגשה בזוג וניסוח ערעור.
 - **חדש ב-v2.0, במערכת השעות:** בנייה אוטומטית לפי העדפות, חלונות זמן משותפים בקישור, עץ קדמים וייבוא קטלוג ידני.
@@ -186,7 +189,7 @@ Included third-party code keeps its own license:
 - חדרי למידה הם רשת מלאה: הכי טוב עד כ-6 אנשים. בלי שרת TURN, חלק מרשתות ה-Wi-Fi באוניברסיטאות חוסמות חיבור ישיר.
 - תזכורות: בלי שרת אין Web Push, אז ההתראות קופצות רק כשחברותא פתוחה. המנוי ליומן מכסה את המצב שהיא סגורה. באייפון צריך להוסיף את האפליקציה למסך הבית (iOS 16.4 ומעלה).
 - חשבונות Microsoft 365 של אוניברסיטה צריכים בדרך כלל אישור של מחלקת המחשוב כדי להתחבר ל-OneDrive ולדואר.
-- הטעינה הראשונה היא כ-464KB של JavaScript (כ-146KB דחוס). כל השאר נטען לפי הצורך.
+- הטעינה הראשונה היא כ-457KB של JavaScript (כ-149KB דחוס), ועוד כ-8KB של טקסטים למסך הראשון. כל השאר נטען לפי הצורך.
 
 **משתנים במאגר (Settings → Secrets and variables → Actions → Variables):**
 - `GOOGLE_CLIENT_ID`, `DROPBOX_APP_KEY`, `MSAL_CLIENT_ID`: חיבורי הענן.

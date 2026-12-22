@@ -23,7 +23,7 @@ import { ShareButton } from "../share/ShareButton";
 import { QuizEditor } from "./QuizEditor";
 import { deleteQuiz, listQuizzes, saveQuiz, type SavedQuiz } from "../study/quizzes";
 import { CardReview } from "./CardReview";
-import { parseBatch } from "../study/batch";
+import { parseBatch, unread } from "../study/batch";
 import { AppIcon } from "./ui/AppIcons";
 import "./flip.css";
 
@@ -328,7 +328,10 @@ function Cards({ courseId, docs, courseName }: { courseId: string; docs: StudyDo
     if (!parsedMany.length) return;
     await db.flashcards.bulkPut(parsedMany.map((c) => newCard({ courseId, front: c.front, back: c.back })));
     toast(t("study.cards.added", { count: parsedMany.length }));
-    setMany("");
+    // Lines that could not be read stay in the box, to be fixed.
+    const left = unread(many ?? "");
+    setMany(left.join("\n"));
+    if (left.length) toast(t("study.cards.linesLeft", { count: left.length }), 6000);
   }
   const cramPool = cramQueue(cards, cramFilter);
   const cite = useCite(courseId);

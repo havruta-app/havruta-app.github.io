@@ -8,6 +8,8 @@ test("small buttons have a finger-sized touch area, and buttons inside cards sti
   await enterDemo(page);
   for (const r of ["", "grades", "calendar", "calendar?view=month", "schedule", "groups", "cards"]) {
     await go(page, `#/${r}`);
+    // While screens cross-fade, the page underneath can't be hit.
+    await expect.poll(() => page.evaluate(() => document.elementFromPoint(innerWidth / 2, innerHeight / 2)?.tagName)).not.toBe("HTML");
     const bad = await page.evaluate(() => {
       const out: string[] = [];
       for (const b of document.querySelectorAll<HTMLElement>("#main button, #main [role=button]")) {

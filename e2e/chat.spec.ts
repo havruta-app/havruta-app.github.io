@@ -76,6 +76,7 @@ test("panel: opens over grades, stops, edits, keeps history and the draft", asyn
   await settle(page, 300);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/panel-grades.png` });
   await askPanel(page, "he");
+  await expect(panel.locator("[data-writing]")).toBeVisible(); // stop in the middle of an answer
   await panel.getByRole("button", { name: T.he.stop }).click();
   await done(page);
   await expect(panel.locator("[data-answer]")).toContainText("נעצרה");

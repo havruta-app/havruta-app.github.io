@@ -93,7 +93,6 @@
     "connect": "Connect an institution",
     "syncAll": "Sync all",
     "upcoming": "Upcoming deadlines",
-    "noUpcoming": "Nothing due in the next 14 days.",
     "lastSync": "Synced {{date}}",
     "noCourses": "No courses yet — press Sync.",
     "greeting": {
@@ -602,12 +601,8 @@
     "title": "{{name}}",
     "body": "{{course}} · due {{when}}",
     "calPrefix": "📌",
-    "on": "Reminders on",
-    "turnOn": "Turn on reminders",
-    "enabled": "Reminders are on. You'll get a notification before each deadline while Havruta is open. To be reminded when it's closed too, add the deadlines to your calendar.",
     "denied": "Your browser blocks notifications from this site. Allow notifications in the site settings (the lock icon next to the address) and try again.",
     "unsupported": "This browser doesn't support notifications. On iPhone, first add Havruta to your Home Screen (Share → Add to Home Screen). You can also add the deadlines to your calendar.",
-    "addGoogle": "Add to Google Calendar",
     "exportAll": "Add all deadlines to calendar (.ics)",
     "settings": "Deadline reminders",
     "intro": "Havruta pulls everything with a due date from Moodle: assignments, quizzes, forums and more. Assignments you've submitted and courses you teach are left out.",
@@ -973,8 +968,7 @@
     "alertsApple": "On iPhone and Mac: in the subscribe window turn off \"Remove alerts\", so alerts come through.",
     "refresh": "The calendar updates by itself: Google checks a few times a day, and on iPhone you choose how often.",
     "privacy": "This link is personal. Anyone who has it can see your deadlines, so don't share it. It stops working when you change your Moodle password.",
-    "disabled": "Your institution turned off calendar export in Moodle, so a live calendar is not possible. You can still download the deadlines as a calendar file (.ics) from the \"Upcoming deadlines\" card.",
-    "cta": "Reminders even when the site is closed: live calendar"
+    "disabled": "Your institution turned off calendar export in Moodle, so a live calendar is not possible. You can still download the deadlines as a calendar file (.ics) from the \"Upcoming deadlines\" card."
   },
   "pwa": {
     "title": "Add Havruta to your Home Screen",
@@ -1882,7 +1876,9 @@
       "manyPh": "What is AVL? ; A balanced search tree\nThe tree height is {{ex}}",
       "manyHint": "One card per line: question ; answer. You can also paste from a table.",
       "addMany_one": "Add 1 card",
-      "addMany_other": "Add {{count}} cards"
+      "addMany_other": "Add {{count}} cards",
+      "linesLeft_one": "1 line could not be read and stayed in the box.",
+      "linesLeft_other": "{{count}} lines could not be read and stayed in the box."
     },
     "quiz": {
       "tab": "Practice quiz",

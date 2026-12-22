@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { blockEdit, enterEdit, lineEdit, wrapEdit, type Edit } from "../src/notes/edit";
-import { parseBatch } from "../src/study/batch";
+import { parseBatch, unread } from "../src/study/batch";
 
 /** "|" marks the selection (one = caret). */
 const run = (src: string, f: (s: string, a: number, b: number) => Edit | null) => {
@@ -43,5 +43,7 @@ describe("several cards at once", () => {
     const got = parseBatch("מה זה AVL? ; עץ מאוזן\nQ\tA\n\nhello\nThe height is {{c1::log n}}\nx - y");
     expect(got.map((c) => c.front.replace(/\[.*?\]/, "[…]"))).toEqual(["מה זה AVL?", "Q", expect.stringContaining("The height is"), "x"]);
     expect(got[0].back).toBe("עץ מאוזן");
+    expect(parseBatch("B-tree - height ; log n\na; b\tc").map((c) => [c.front, c.back])).toEqual([["B-tree - height", "log n"], ["a; b", "c"]]);
+    expect(unread("a ; b\nhello\n")).toEqual(["hello"]);
   });
 });
