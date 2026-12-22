@@ -1,0 +1,38 @@
+/**
+ * Entering a group's live room: one room at a time, and the whiteboard picks up where it was left.
+ * The board is kept on the devices of the people who were in it; merging is safe in any order
+ * (see canvas.ts), so everyone ends up with the same drawing.
+ */
+import { getKV, setKV, type Group } from "../db/db";
+import { identity } from "./nostr";
+import { getActiveRoom, leaveActiveRoom, setActiveRoom } from "./activeRoom";
+import { mergeCanvas, type Canvas, type Snapshot } from "./canvas";
+import { StudyRoom, nostrTransport } from "./rtc";
+import { boardKey } from "./boardKey";
+
+const SAVE_MS = 1500;
+export const toSaved = (b: Canvas): Snapshot => ({ els: Object.values(b.els), clearedAt: b.clearedAt, dead: Object.entries(b.dead) });
+
+/** Load the kept board into the room and keep saving it. Returns a function that saves once more and stops. */
+export async function keepBoard(room: Pick<StudyRoom, "board" | "subscribeBoard">, groupId: string): Promise<() => void> {
+  const saved = await getKV<Snapshot | null>(boardKey(groupId), null);
+  if (saved) room.board = mergeCanvas(room.board, saved);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const save = () => { clearTimeout(timer); timer = undefined; void setKV(boardKey(groupId), toSaved(room.board)); };
+  const off = room.subscribeBoard(() => { timer ??= setTimeout(save, SAVE_MS); });
+  return () => { off(); if (timer) save(); };
+}
+
+export async function joinRoom(group: Group, name: string): Promise<StudyRoom> {
+  if (getActiveRoom()) await leaveActiveRoom();
+  const room = new StudyRoom(await nostrTransport(group), name);
+  const pk = await identity().then((i) => i.pk, () => "");
+  if (pk) {
+    const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${group.id}:${pk}`));
+    room.authorKey = [...new Uint8Array(h).slice(0, 8)].map((x) => x.toString(16).padStart(2, "0")).join("");
+  }
+  const stop = await keepBoard(room, group.id);
+  await room.start();
+  setActiveRoom({ room, groupId: group.id, groupName: group.name, stop });
+  return room;
+}

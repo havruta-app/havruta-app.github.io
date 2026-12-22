@@ -1,6 +1,7 @@
 /* Only the app itself: classes mentioned in tests, docs or tools must not end up in the first-load CSS. */
 @import "tailwindcss" source("./");
 @source "../index.html";
+@source not inline("container");
 
 /* Rubik, Hebrew and Latin. The other alphabets are in fonts-extra.css. */
 @font-face { font-family: 'Rubik Variable'; font-style: normal; font-display: swap; font-weight: 300 900; src: url(@fontsource-variable/rubik/files/rubik-hebrew-wght-normal.woff2) format('woff2-variations'); unicode-range: U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F; }
@@ -155,7 +156,6 @@ html.dark .bg-white, html.dark .hover\:bg-white:hover { background-color: var(--
 html.dark [class*="bg-white/"]:not([class*="bg-white/1"]):not([class*="bg-white/2"]) {
   background-color: color-mix(in oklab, var(--surface) 88%, transparent);
 }
-html.dark .to-white { --tw-gradient-to: var(--surface); }
 html.dark .border-white\/40 { border-color: color-mix(in oklab, var(--color-slate-300) 60%, transparent); }
 /* The main action: navy in light, gold in dark. Other solid brand fills (chosen chips, badges) stay blue in dark. */
 .bg-brand-700 { background-color: var(--color-navy); }
@@ -171,8 +171,6 @@ html.dark .bg-red-700, html.dark .hover\:bg-red-700:hover { background-color: #a
 html.dark .bg-red-600, html.dark .bg-red-500 { background-color: #c22f4e; }
 html.dark .bg-violet-700 { background-color: #5b3bb0; }
 html.dark .bg-emerald-600, html.dark .bg-emerald-700 { background-color: #087f5b; }
-html.dark .from-brand-800 { --tw-gradient-from: #16274a; }
-html.dark .via-brand-700 { --tw-gradient-via: #1f3a6b; }
 html.dark .text-brand-700.bg-white { color: inherit; }
 html.dark img, html.dark video { color-scheme: normal; }
 html.dark .katex { color: var(--color-slate-900); }

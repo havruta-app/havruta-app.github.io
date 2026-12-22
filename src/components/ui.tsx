@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from "react";
 import { AppIcon, IconBadge, type IconName } from "./ui/AppIcons";
 import type { Tone } from "./ui/palette";
@@ -19,8 +19,8 @@ export function PageTitle({ n, tone = "sky", children, className = "" }: { n: Ic
   return <h1 className={`flex min-w-0 items-center gap-3 text-2xl font-extrabold text-slate-900 ${className}`}><IconBadge n={n} tone={tone} size={40} className="text-xl" /><span className="min-w-0">{children}</span></h1>;
 }
 
-export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <section className={`rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm ${className}`}>{children}</section>;
+export function Card({ children, className = "", style }: { children: ReactNode; className?: string; style?: CSSProperties }) {
+  return <section className={`rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm ${className}`} style={style}>{children}</section>;
 }
 
 export function Field({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import {
@@ -30,6 +30,8 @@ const TOOLS: { id: Tool; icon: string; code: string; key: string }[] = [
   { id: "sticky", icon: "sticky", code: "KeyS", key: "S" },
 ];
 const SHAPES: Tool[] = ["rect", "ellipse", "diamond", "line", "arrow", "frame"];
+/** Tools that wait behind the "shapes" button. */
+const EXTRA: Tool[] = ["rect", "ellipse", "diamond", "line", "arrow", "frame", "sticky"];
 const WIDTHS = [2, 4, 8, 16];
 const BGS: Bg[] = ["dots", "grid", "lines", "blank"];
 const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
@@ -177,7 +179,14 @@ const idle = (): Gesture => ({ mode: null, pts: [], start: [0, 0], orig: [], han
  * Shared infinite whiteboard for a study room. Every change goes to everyone in the room over the data
  * channels; late joiners get the board from someone already in the room.
  */
-export default function Whiteboard({ room }: { room: StudyRoom }) {
+/** Whether a phone-sized screen: the board opens over the whole screen there, and the bar holds fewer buttons. */
+const isPhone = () => typeof matchMedia === "function" && matchMedia("(max-width: 639px)").matches;
+
+/**
+ * The shared whiteboard. The drawing area takes everything it is given; one floating bar at the bottom holds the tools,
+ * and what is used less waits behind "shapes", "style" and "⋯".
+ */
+export default function Whiteboard({ room, height, corner }: { room: StudyRoom; height?: number; corner?: ReactNode }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const [tool, setToolState] = useState<Tool>("pen");
@@ -188,9 +197,10 @@ export default function Whiteboard({ room }: { room: StudyRoom }) {
   const [showAuthors, setShowAuthors] = useState(false);
   const [filter, setFilter] = useState<string | null>(null);
   const [sel, setSel] = useState<string[]>([]);
-  const [full, setFull] = useState(false);
-  const [menu, setMenu] = useState<null | "export" | "bg">(null);
-  const [minimap, setMinimap] = useState(() => typeof matchMedia === "function" && matchMedia("(min-width: 768px)").matches);
+  const [phone, setPhone] = useState(isPhone);
+  const [full, setFull] = useState(phone);
+  const [menu, setMenu] = useState<null | "shapes" | "style" | "more">(null);
+  const [minimap, setMinimap] = useState(false);
   const [edit, setEdit] = useState<{ el: El; isNew: boolean; text: string } | null>(null);
   const [hover, setHover] = useState<{ id: string; sx: number; sy: number } | null>(null);
   const [cam, setCamState] = useState<Cam>({ x: 0, y: 0, z: 1 });
@@ -319,6 +329,7 @@ export default function Whiteboard({ room }: { room: StudyRoom }) {
     force((n) => n + 1);
   }), [room]);
   useEffect(() => { localStorage.setItem(BG_KEY, bg); }, [bg]);
+  useEffect(() => { const m = matchMedia("(max-width: 639px)"), h = () => setPhone(m.matches); m.addEventListener("change", h); return () => m.removeEventListener("change", h); }, []);
   useEffect(() => {
     const mo = new MutationObserver(schedule);
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
@@ -332,13 +343,17 @@ export default function Whiteboard({ room }: { room: StudyRoom }) {
     if (!host) return;
     const cv = canvas.current!;
     const ro = new ResizeObserver(() => {
-      const r = host.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+      const r = host.getBoundingClientRect(), dpr = window.devicePixelRatio || 1, was = size.current;
       size.current = { w: r.width, h: r.height };
       cv.width = Math.max(1, Math.round(r.width * dpr)); cv.height = Math.max(1, Math.round(r.height * dpr));
       if (!fitted.current && r.width > 0) {
         fitted.current = true;
         const b = union(Object.values(room.board.els).map(bounds));
         setCam(b ? fitCam(b, r.width, r.height) : { x: 0, y: 0, z: 1 });
+      } else if (r.width > 0 && was.w > 0 && (was.w !== r.width || was.h !== r.height)) {
+        // Full screen on or off, a turned phone: what was in the middle stays in the middle.
+        const c = camRef.current;
+        setCam({ ...c, x: c.x + (was.w - r.width) / 2 / c.z, y: c.y + (was.h - r.height) / 2 / c.z });
       }
       drawRef.current();
     });
@@ -706,7 +721,7 @@ export default function Whiteboard({ room }: { room: StudyRoom }) {
     if (mod && e.key === "0") { e.preventDefault(); reset100(); return; }
     if (mod || e.altKey) return;
     if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); del(); return; }
-    if (e.key === "Escape") { if (opts.current.sel.length) setSel([]); else if (full) setFull(false); return; }
+    if (e.key === "Escape") { if (menu) setMenu(null); else if (opts.current.sel.length) setSel([]); else if (full) setFull(false); return; }
     if (e.key === "]") { reorder(true); return; }
     if (e.key === "[") { reorder(false); return; }
     if (e.shiftKey && e.code === "Digit1") { fit(); return; }
@@ -771,14 +786,15 @@ export default function Whiteboard({ room }: { room: StudyRoom }) {
   // ---------- render ----------
   const count = Object.keys(room.board.els).length;
   const stats = useMemo(() => authors(room.board), [room.board]);
-  const nameOf = (id: string, name: string) => (id && id === room.me.id ? t("board.me") : name || t("board.someone"));
+  const nameOf = (id: string, name: string) => (id && id === room.author.id ? t("board.me") : name || t("board.someone"));
   const hovered = hover ? room.board.els[hover.id] : undefined;
   const one = sel.length === 1 ? room.board.els[sel[0]] : undefined;
   const cursors = [...room.cursors.entries()].filter(([, c]) => Date.now() - c.at < 8000);
   const dark = isDark();
-  const btn = "flex h-8 min-w-8 shrink-0 items-center justify-center rounded-lg px-1.5 text-sm transition-colors duration-150 disabled:opacity-40";
+  const btn = "flex h-10 w-9 min-w-0 items-center justify-center rounded-xl text-base transition-colors duration-150 disabled:opacity-40 sm:w-10 sm:shrink-0";
   const on = "bg-brand-700 text-white shadow-sm";
   const off = "text-slate-700 hover:bg-slate-100";
+  const pill = "rounded-2xl border border-slate-200 bg-white/95 p-1 shadow-lg backdrop-blur-sm";
   const tagFor = (el: El) => {
     const who = t("board.writtenBy", { name: nameOf(el.by.id, el.by.name), time: hhmm(el.at, lang) });
     return el.ed && el.ed !== el.by.name ? `${who} · ${t("board.editedBy", { name: el.ed })}` : who;
@@ -797,81 +813,37 @@ export default function Whiteboard({ room }: { room: StudyRoom }) {
       background: sticky ? STICKY[el.c] ?? STICKY[0] : "transparent", color: sticky ? "#1f2937" : inkOf(el.c, dark), borderRadius: 6,
     } as React.CSSProperties;
   })();
-  const menuItem = "block w-full rounded-lg px-2 py-1.5 text-start text-sm hover:bg-slate-50";
+  const menuItem = "flex min-h-10 w-full items-center gap-2.5 rounded-lg px-2.5 text-start text-sm text-slate-700 hover:bg-slate-50";
+
+  const toolBtn = (id: Tool, cls = "") => {
+    const x = TOOLS.find((q) => q.id === id)!;
+    return <button key={id} type="button" className={`${btn} ${tool === id ? on : off} ${cls}`} aria-pressed={tool === id} title={`${t(`board.tool.${id}`)} (${x.key})`} aria-label={t(`board.tool.${id}`)} onClick={() => setTool(id)}><AppIcon n={x.icon} /></button>;
+  };
+  const act = (icon: string, label: string, run: () => void, extra: { cls?: string; disabled?: boolean; hint?: string; pressed?: boolean } = {}) => (
+    <button type="button" className={`${btn} ${extra.pressed ? on : off} ${extra.cls ?? ""}`} onClick={run} disabled={extra.disabled} aria-pressed={extra.pressed} title={extra.hint ? `${label} (${extra.hint})` : label} aria-label={label}><AppIcon n={icon} /></button>
+  );
+  const shape = TOOLS.find((x) => x.id === tool && EXTRA.includes(x.id));
+  const toggle = (m: "shapes" | "style" | "more") => setMenu(menu === m ? null : m);
+  const ink = (i: number) => (tool === "sticky" || one?.kind === "sticky" ? STICKY[i] : inkOf(i, dark));
+  const swatch = (i: number, cls = "h-9 w-9") => (
+    <button key={i} type="button" aria-label={t("board.color", { n: i + 1 })} aria-pressed={color === i} onClick={() => recolor(i)}
+      className={`flex shrink-0 items-center justify-center rounded-full transition ${cls} ${color === i ? "ring-2 ring-brand-600" : "hover:bg-slate-100"}`}>
+      <span className="h-5 w-5 rounded-full ring-1 ring-black/10" style={{ background: ink(i) }} />
+    </button>
+  );
+  const sep = <span className="mx-0.5 hidden h-6 w-px shrink-0 bg-slate-200 sm:block" aria-hidden />;
+  const redoBtn = act("redo", t("board.redo"), redo, { disabled: !hist.current.redo.length, hint: "Ctrl+Shift+Z" });
 
   const board = (
-    <div className={full ? "fixed inset-0 z-[70] flex flex-col gap-2 bg-slate-50 p-2 sm:p-3" : "space-y-2"} role={full ? "dialog" : undefined} aria-modal={full || undefined} aria-label={full ? t("board.title") : undefined}>
-      {/* Tools */}
-      <div className="flex items-center gap-1 overflow-x-auto rounded-xl border border-slate-200 bg-white p-1 [scrollbar-width:thin]" role="toolbar" aria-label={t("board.tools")} data-tour="board-tools">
-        {TOOLS.map((x) => (
-          <button key={x.id} type="button" className={`${btn} ${tool === x.id ? on : off}`} aria-pressed={tool === x.id}
-            title={`${t(`board.tool.${x.id}`)} (${x.key})`} aria-label={t(`board.tool.${x.id}`)} onClick={() => setTool(x.id)}><AppIcon n={x.icon} /></button>
-        ))}
-        <button type="button" className={`${btn} ${off}`} title={t("board.tool.image")} aria-label={t("board.tool.image")} onClick={() => fileRef.current?.click()}><AppIcon n="image" /></button>
-        <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void addImage(f); e.target.value = ""; }} />
-        <span className="mx-1 h-6 w-px shrink-0 bg-slate-200" aria-hidden />
-        <button type="button" className={`${btn} ${off}`} onClick={undo} disabled={!hist.current.undo.length} title={`${t("board.undo")} (Ctrl+Z)`} aria-label={t("board.undo")}><AppIcon n="undo" /></button>
-        <button type="button" className={`${btn} ${off}`} onClick={redo} disabled={!hist.current.redo.length} title={`${t("board.redo")} (Ctrl+Shift+Z)`} aria-label={t("board.redo")}><AppIcon n="redo" /></button>
-        <span className="ms-auto flex shrink-0 items-center gap-1">
-          <button type="button" className={`${btn} ${showAuthors ? on : off} whitespace-nowrap text-xs`} aria-pressed={showAuthors} onClick={() => { setShowAuthors(!showAuthors); setFilter(null); }}><AppIcon n="users" /> {t("board.authors")}</button>
-          <span className="relative">
-            <button type="button" className={`${btn} ${off}`} aria-expanded={menu === "bg"} aria-haspopup="menu" title={t("board.bg")} aria-label={t("board.bg")} onClick={() => setMenu(menu === "bg" ? null : "bg")}><AppIcon n="grid" /></button>
-            {menu === "bg" && (
-              <div className="fixed z-[80] mt-1 w-40 rounded-xl border border-slate-200 bg-white p-1 shadow-lg" role="menu" style={{ insetInlineEnd: 12 }}>
-                {BGS.map((b) => <button key={b} type="button" role="menuitemradio" aria-checked={bg === b} className={`${menuItem} ${bg === b ? "bg-brand-50 font-medium" : ""}`} onClick={() => { setBg(b); setMenu(null); }}>{t(`board.bg_${b}`)}</button>)}
-                <button type="button" role="menuitemcheckbox" aria-checked={minimap} className={`${menuItem} mt-1 border-t border-slate-100`} onClick={() => { setMinimap(!minimap); setMenu(null); }}>{minimap ? <><AppIcon n="check" />{" "}</> : ""}{t("board.minimap")}</button>
-              </div>
-            )}
-          </span>
-          <span className="relative">
-            <button type="button" className={`${btn} ${off} whitespace-nowrap text-xs`} aria-expanded={menu === "export"} aria-haspopup="menu" onClick={() => setMenu(menu === "export" ? null : "export")}><AppIcon n="download" /> {t("board.export")}</button>
-            {menu === "export" && (
-              <div className="fixed z-[80] mt-1 w-40 rounded-xl border border-slate-200 bg-white p-1 shadow-lg" role="menu" style={{ insetInlineEnd: 12 }}>
-                <button type="button" role="menuitem" className={menuItem} onClick={() => void exportPng()}><AppIcon n="image" /> PNG</button>
-                <button type="button" role="menuitem" className={menuItem} onClick={exportSvg}><AppIcon n="pencil" /> SVG</button>
-                <button type="button" role="menuitem" className={menuItem} onClick={() => void exportPdf()}><AppIcon n="file" /> {t("board.pdf")}</button>
-              </div>
-            )}
-          </span>
-          <button type="button" className={`${btn} ${off}`} onClick={() => { if (confirm(t("board.clearConfirm"))) { room.clearDrawing(); hist.current = { undo: [], redo: [] }; setSel([]); } }} title={t("board.clear")} aria-label={t("board.clear")}><AppIcon n="trash" /></button>
-          <button type="button" className={`${btn} ${off}`} onClick={() => setFull(!full)} title={full ? t("board.exitFull") : t("board.full")} aria-label={full ? t("board.exitFull") : t("board.full")}>{full ? <AppIcon n="window" /> : <AppIcon n="expand" />}</button>
-        </span>
-      </div>
-      {/* Style */}
-      <div className="flex items-center gap-1 overflow-x-auto py-0.5 [scrollbar-width:thin]" role="toolbar" aria-label={t("board.style")}>
-        {INK.map((c, i) => (
-          <button key={c} type="button" aria-label={t("board.color", { n: i + 1 })} aria-pressed={color === i} onClick={() => recolor(i)}
-            className={`h-7 w-7 shrink-0 rounded-full ring-offset-2 transition-shadow duration-150 ${color === i ? "ring-2 ring-brand-600" : "ring-1 ring-slate-300"}`}
-            style={{ background: tool === "sticky" || one?.kind === "sticky" ? STICKY[i] : inkOf(i, dark) }} />
-        ))}
-        <span className="mx-1 h-6 w-px shrink-0 bg-slate-200" aria-hidden />
-        {WIDTHS.map((w, i) => (
-          <button key={w} type="button" aria-label={t("board.width", { n: i + 1 })} aria-pressed={width === i} onClick={() => rewidth(i)}
-            className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${width === i ? "bg-brand-100" : "bg-slate-100"}`}>
-            <span className="rounded-full bg-slate-700" style={{ width: 2 + i * 3, height: 2 + i * 3 }} />
-          </button>
-        ))}
-        <button type="button" className={`${btn} ${fill ? on : off} whitespace-nowrap text-xs`} aria-pressed={fill} onClick={() => setFill(!fill)}><AppIcon n="half" /> {t("board.fill")}</button>
-        {sel.length > 0 && (
-          <span className="ms-auto flex shrink-0 items-center gap-0.5 rounded-lg bg-brand-50 px-1 text-xs">
-            <span className="whitespace-nowrap px-1 text-slate-600">{t("board.selected", { n: sel.length })}</span>
-            {one && (one.kind === "text" || one.kind === "sticky" || one.kind === "frame") && <button type="button" className={`${btn} ${off}`} onClick={() => startEdit(one, false)} title={t("board.editText")} aria-label={t("board.editText")}><AppIcon n="pencil" /></button>}
-            <button type="button" className={`${btn} ${off}`} onClick={() => duplicate()} title={`${t("board.duplicate")} (Ctrl+D)`} aria-label={t("board.duplicate")}>⧉</button>
-            <button type="button" className={`${btn} ${off}`} onClick={() => reorder(true)} title={`${t("board.front")} (])`} aria-label={t("board.front")}>⤒</button>
-            <button type="button" className={`${btn} ${off}`} onClick={() => reorder(false)} title={`${t("board.back")} ([)`} aria-label={t("board.back")}>⤓</button>
-            <button type="button" className={`${btn} text-red-700 hover:bg-red-50`} onClick={del} title={`${t("board.delete")} (Delete)`} aria-label={t("board.delete")}><AppIcon n="trash" /></button>
-          </span>
-        )}
-      </div>
-      {/* Board */}
-      <div ref={setHost} tabIndex={0} onKeyDown={key} onKeyUp={keyUp} data-tour="board"
+    <div className={full ? "fixed inset-0 z-[70] bg-slate-50" : ""} role={full ? "dialog" : undefined} aria-modal={full || undefined} aria-label={full ? t("board.title") : undefined}>
+      <div ref={setHost} data-board tabIndex={0} onKeyDown={key} onKeyUp={keyUp} style={full ? undefined : { height: height ?? 560 }}
         onDragOver={(e) => { if ([...e.dataTransfer.items].some((x) => x.type.startsWith("image/"))) e.preventDefault(); }}
         onDrop={(e) => { const f = [...e.dataTransfer.files].find((x) => x.type.startsWith("image/")); if (!f) return; e.preventDefault(); void addImage(f, toWorld(camRef.current, ...local(e))); }}
-        className={`relative overflow-hidden rounded-xl ring-1 ring-slate-300 outline-none focus-visible:ring-2 focus-visible:ring-brand-600 ${full ? "min-h-0 flex-1" : "h-[min(68vh,620px)] min-h-[340px]"}`}>
+        className={`relative overflow-hidden outline-none ${full ? "h-full" : "rounded-2xl border border-slate-200 shadow-sm"}`}>
         <canvas ref={canvas} role="img" aria-label={t("board.aria", { n: count })} className="absolute inset-0 block h-full w-full touch-none select-none"
           onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onDoubleClick={dbl} onContextMenu={(e) => e.preventDefault()}
           onPointerLeave={() => { setHover(null); if (room.peers.size) room.sendCursor(null); }} />
-        {count === 0 && !edit && <p className="pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 px-6 text-center text-sm text-slate-400">{t("board.emptyHint")}</p>}
+        {count === 0 && !edit && <p className="pointer-events-none absolute inset-x-0 top-1/3 px-6 text-center text-sm text-slate-500">{t("board.emptyHint")}</p>}
         {/* Other people's pointers */}
         {cursors.map(([id, c]) => {
           const [sx, sy] = toScreen(cam, c.x, c.y);
@@ -911,17 +883,91 @@ export default function Whiteboard({ room }: { room: StudyRoom }) {
             }}
             onBlur={finishEdit} />
         )}
-        {/* Zoom */}
-        <div className="absolute bottom-2 start-2 z-10 flex items-center gap-0.5 rounded-xl border border-slate-200 bg-white/95 p-0.5 text-xs shadow-sm" data-tour="board-zoom">
-          <button type="button" className={`${btn} ${off} !h-7`} onClick={() => zoomBy(1 / 1.2)} aria-label={t("board.zoomOut")} title={t("board.zoomOut")}><AppIcon n="minus" /></button>
-          <button type="button" className={`${btn} ${off} !h-7 min-w-12 tabular-nums`} onClick={reset100} title={t("board.reset100")} aria-label={t("board.reset100")}>{Math.round(cam.z * 100)}%</button>
-          <button type="button" className={`${btn} ${off} !h-7`} onClick={() => zoomBy(1.2)} aria-label={t("board.zoomIn")} title={t("board.zoomIn")}>+</button>
-          <button type="button" className={`${btn} ${off} !h-7`} onClick={fit} aria-label={t("board.fit")} title={`${t("board.fit")} (Shift+1)`}>⤢</button>
+        {/* Corners: view on one side, people and full screen on the other */}
+        <div className="absolute start-2 top-2 z-10 hidden items-center sm:flex">
+          <div className={`flex items-center ${pill}`}>
+            {act("minus", t("board.zoomOut"), () => zoomBy(1 / 1.2))}
+            <button type="button" className={`${btn} ${off} !w-10 text-xs tabular-nums`} onClick={reset100} title={t("board.reset100")} aria-label={t("board.reset100")}>{Math.round(cam.z * 100)}%</button>
+            {act("plus", t("board.zoomIn"), () => zoomBy(1.2))}
+            {act("fit", t("board.fit"), fit, { hint: "Shift+1" })}
+          </div>
         </div>
-        {minimap && <canvas ref={mini} className="absolute bottom-2 end-2 z-10 h-[96px] w-[150px] cursor-pointer touch-none rounded-lg border border-slate-200 shadow-sm" aria-label={t("board.minimap")} onPointerDown={miniDown} />}
+        <div className="absolute end-2 top-2 z-20 flex items-center gap-2">
+          {corner}
+          <div className={`flex ${pill}`}>{act(full ? "shrink" : "expand", t(full ? "board.exitFull" : "board.full"), () => setFull(!full))}</div>
+        </div>
+        {minimap && <canvas ref={mini} className="absolute bottom-16 end-2 z-10 h-[96px] w-[150px] cursor-pointer touch-none rounded-lg border border-slate-200 shadow-sm lg:bottom-2" aria-label={t("board.minimap")} onPointerDown={miniDown} />}
+        {/* The bar */}
+        <div className="pointer-events-none absolute inset-x-2 bottom-2 z-20 flex flex-col items-center gap-2 pb-[env(safe-area-inset-bottom)] [&>*]:pointer-events-auto">
+          {menu === "shapes" && (
+            <div role="menu" aria-label={t("board.shapes")} className={`grid animate-pop grid-cols-4 gap-0.5 ${pill}`}>
+              {EXTRA.map((id) => { const x = TOOLS.find((q) => q.id === id)!; return (
+                <button key={id} type="button" role="menuitemradio" aria-checked={tool === id} onClick={() => setTool(id)} title={x.key}
+                  className={`flex min-h-12 w-20 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[11px] ${tool === id ? on : off}`}><span className="text-lg"><AppIcon n={x.icon} /></span>{t(`board.tool.${id}`)}</button>
+              ); })}
+              <button type="button" role="menuitem" onClick={() => { setMenu(null); fileRef.current?.click(); }} className={`flex min-h-12 w-20 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[11px] ${off}`}><span className="text-lg"><AppIcon n="image" /></span>{t("board.picture")}</button>
+            </div>
+          )}
+          {menu === "style" && (
+            <div role="group" aria-label={t("board.style")} className={`animate-pop space-y-2 !p-3 ${pill}`}>
+              <div className="grid grid-cols-4 gap-1.5 sm:flex">{INK.map((_, i) => swatch(i))}</div>
+              <div className="flex items-center gap-1 border-t border-slate-100 pt-2">
+                {WIDTHS.map((w, i) => (
+                  <button key={w} type="button" aria-label={t("board.width", { n: i + 1 })} aria-pressed={width === i} onClick={() => rewidth(i)} className={`flex h-9 flex-1 items-center justify-center rounded-lg ${width === i ? "bg-brand-100" : "hover:bg-slate-100"}`}>
+                    <span className="rounded-full bg-slate-700" style={{ width: 4 + i * 4, height: 4 + i * 4 }} />
+                  </button>
+                ))}
+                <button type="button" className={`flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-xs ${fill ? "bg-brand-100 text-brand-800" : "text-slate-600 hover:bg-slate-100"}`} aria-pressed={fill} onClick={() => setFill(!fill)}><AppIcon n="half" /> {t("board.fill")}</button>
+              </div>
+            </div>
+          )}
+          {menu === "more" && (
+            <div role="menu" aria-label={t("common.more")} className={`max-h-[75dvh] w-64 animate-pop overflow-y-auto ${pill}`}>
+              {phone && <>
+                <button type="button" role="menuitem" className={menuItem} disabled={!hist.current.redo.length} onClick={redo}><AppIcon n="redo" /> {t("board.redo")}</button>
+                <button type="button" role="menuitem" className={menuItem} onClick={() => setTool("hand")}><AppIcon n="hand" /> {t("board.tool.hand")}</button>
+                <button type="button" role="menuitem" className={menuItem} onClick={() => { fit(); setMenu(null); }}><AppIcon n="fit" /> {t("board.fit")}</button>
+              </>}
+              <button type="button" role="menuitem" className={menuItem} onClick={() => void exportPng()}><AppIcon n="image" /> {t("board.savePng")}</button>
+              <button type="button" role="menuitem" className={menuItem} onClick={exportSvg}><AppIcon n="download" /> {t("board.saveSvg")}</button>
+              <button type="button" role="menuitem" className={menuItem} onClick={() => void exportPdf()}><AppIcon n="printer" /> {t("board.pdf")}</button>
+              <button type="button" role="menuitemcheckbox" aria-checked={showAuthors} className={menuItem} onClick={() => { setShowAuthors(!showAuthors); setFilter(null); setMenu(null); }}><AppIcon n="users" /> <span className="flex-1">{t("board.authors")}</span>{showAuthors && <AppIcon n="check" />}</button>
+              {!phone && <button type="button" role="menuitemcheckbox" aria-checked={minimap} className={menuItem} onClick={() => { setMinimap(!minimap); setMenu(null); }}><AppIcon n="map" /> <span className="flex-1">{t("board.minimap")}</span>{minimap && <AppIcon n="check" />}</button>}
+              <div role="group" aria-label={t("board.bg")} className="my-1 flex gap-1 border-y border-slate-100 py-1.5">
+                {BGS.map((x) => <button key={x} type="button" role="menuitemradio" aria-checked={bg === x} className={`min-h-9 flex-1 rounded-lg px-1 text-xs ${bg === x ? "bg-brand-100 font-medium text-brand-800" : "text-slate-600 hover:bg-slate-50"}`} onClick={() => setBg(x)}>{t(`board.bg_${x}`)}</button>)}
+              </div>
+              <button type="button" role="menuitem" className={`${menuItem} !text-red-700 hover:!bg-red-50`} disabled={!count} onClick={() => { setMenu(null); if (confirm(t("board.clearConfirm"))) { room.clearDrawing(); hist.current = { undo: [], redo: [] }; setSel([]); } }}><AppIcon n="trash" /> {t("board.clear")}</button>
+              <p className="px-2.5 pb-1.5 pt-1 text-[11px] leading-snug text-slate-500">{t("board.note")}</p>
+            </div>
+          )}
+          {sel.length > 0 && !menu && (
+            <div role="toolbar" aria-label={t("board.selected", { n: sel.length })} className={`flex animate-pop items-center ${pill}`}>
+              <span className="whitespace-nowrap px-2 text-xs text-slate-600">{t("board.selected", { n: sel.length })}</span>
+              {one && (one.kind === "text" || one.kind === "sticky" || one.kind === "frame") && act("pencil", t("board.editText"), () => startEdit(one, false))}
+              {act("copy", t("board.duplicate"), () => duplicate(), { hint: "Ctrl+D" })}
+              {act("front", t("board.front"), () => reorder(true), { hint: "]" })}
+              {act("back", t("board.back"), () => reorder(false), { hint: "[" })}
+              {act("trash", t("board.delete"), del, { cls: "!text-red-700", hint: "Delete" })}
+            </div>
+          )}
+          <div role="toolbar" aria-label={t("board.tools")} className={`flex max-w-full items-center gap-0.5 ${pill}`}>
+            {toolBtn("select")}{toolBtn("hand", "hidden sm:flex")}{toolBtn("pen")}{toolBtn("hl")}{toolBtn("eraser")}{toolBtn("text")}
+            <button type="button" className={`${btn} ${shape ? on : off}`} aria-haspopup="menu" aria-expanded={menu === "shapes"} title={t("board.shapes")} aria-label={t("board.shapes")} onClick={() => toggle("shapes")}><AppIcon n={shape?.icon ?? "shapes"} /></button>
+            {sep}
+            <span className="hidden items-center lg:flex">{[0, 1, 2, 3, 4].map((i) => swatch(i, "h-8 w-8"))}</span>
+            <button type="button" className={`${btn} ${menu === "style" ? "bg-slate-100" : off}`} aria-expanded={menu === "style"} title={t("board.style")} aria-label={t("board.style")} onClick={() => toggle("style")}>
+              <span className="flex h-6 w-6 items-center justify-center rounded-full ring-1 ring-slate-300"><span className="rounded-full" style={{ width: 8 + width * 3, height: 8 + width * 3, background: ink(color) }} /></span>
+            </button>
+            {sep}
+            {act("undo", t("board.undo"), undo, { disabled: !hist.current.undo.length, hint: "Ctrl+Z" })}
+            <span className="hidden sm:block">{redoBtn}</span>
+            <button type="button" className={`${btn} ${menu === "more" ? "bg-slate-100" : off}`} aria-haspopup="menu" aria-expanded={menu === "more"} title={t("common.more")} aria-label={t("common.more")} onClick={() => toggle("more")}><AppIcon n="dots" /></button>
+          </div>
+        </div>
+        <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void addImage(f); e.target.value = ""; }} />
         {/* Authors legend */}
         {showAuthors && stats.length > 0 && (
-          <div className="absolute end-2 top-2 z-10 max-h-[45%] w-48 overflow-y-auto rounded-xl border border-slate-200 bg-white/95 p-2 text-xs shadow-sm">
+          <div className="absolute end-2 top-16 z-10 max-h-[45%] w-48 overflow-y-auto rounded-xl border border-slate-200 bg-white/95 p-2 text-xs shadow-sm">
             <p className="mb-1 font-medium text-slate-700">{t("board.legend")}</p>
             <button type="button" className={`mb-0.5 flex w-full items-center gap-2 rounded-md px-1.5 py-1 text-start ${!filter ? "bg-brand-50 font-medium" : "hover:bg-slate-50"}`} onClick={() => setFilter(null)}>{t("board.allAuthors")}</button>
             {stats.map((a) => (
@@ -934,7 +980,6 @@ export default function Whiteboard({ room }: { room: StudyRoom }) {
           </div>
         )}
       </div>
-      {!full && <p className="text-xs text-slate-500">{t("board.note")}</p>}
     </div>
   );
 

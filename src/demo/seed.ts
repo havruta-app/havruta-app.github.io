@@ -3,6 +3,7 @@
  * assignments around today, a reserve-duty extension, grades with two exam sittings, feed posts
  * with math and code, a past exam and a few flashcards. The people in it are invented.
  */
+import { boardKey } from "../social/boardKey";
 import { CHANGES_KEY, type Change } from "../moodle/diffEngine";
 import { db, setKV, type Assignment, type Course, type Grade, type Post } from "../db/db";
 import { vault } from "../crypto/vault";
@@ -14,6 +15,9 @@ const ACC = "demo-technion:1";
 const DAY = 86400;
 const now = () => Math.floor(Date.now() / 1000);
 const fakeKey = (n: number) => n.toString(16).padStart(2, "0").repeat(32);
+
+/** The study group that waits in demo mode. */
+export const DEMO_GROUP = "demo-group-ds";
 
 export const DEMO_COURSES = [
   { n: 1, code: "02340218", he: "מבני נתונים 1", en: "Data Structures 1", icon: "💻" },
@@ -254,6 +258,33 @@ async function seed(lang: "he" | "en") {
     post(5, 3, { authorName: he ? "ליאור" : "Lior", tags: [he ? "תרגיל 4" : "HW 4"], title: he ? "האם להחזיר רשימה חדשה או לשנות במקום?" : "Return a new list or change it in place?", body: "" }),
     post(5, 4, { kind: "answer", parentId: "demo-post-5-3", author: fakeKey(92), authorName: he ? "עדי" : "Adi", body: he ? "אני שיניתי במקום." : "I changed it in place.", createdAt: t - 3600 * 3 }),
   ]);
+
+  // A study group with a conversation, shared tasks and a whiteboard someone already drew on.
+  const gid = DEMO_GROUP;
+  await db.groups.put({ id: gid, name: he ? "חברותא למבחן במבני נתונים" : "Data Structures exam group", courseHash: courses[0].courseHash, key: btoa("havruta-demo-key-havruta-demo-key".slice(0, 32)), createdAt: Date.now() - 6 * DAY * 1000 });
+  const talk = (n: number, author: string, x: Partial<Post>) => post(1, n, { id: `demo-gpost-${n}`, groupId: gid, kind: "discussion", authorName: author, upvotes: 0, ...x });
+  await db.posts.bulkPut([
+    talk(41, he ? "מאיה" : "Maya", { title: he ? "נפגשים ביום חמישי ב-18:00 בספרייה?" : "Meet on Thursday at 18:00 in the library?", body: he ? "אפשר גם בחדר החי למי שבבית." : "Or in the live room for whoever is at home.", createdAt: t - 3600 * 5 }),
+    talk(42, he ? "עומר" : "Omer", { kind: "answer", parentId: "demo-gpost-41", body: he ? "מתאים לי. אני מביא את הפתרונות של 2025." : "Works for me. I'll bring the 2025 solutions.", createdAt: t - 3600 * 4 }),
+    talk(43, he ? "דנה" : "Dana", { kind: "summary", title: he ? "סיכום סיבוכיות של עצי חיפוש" : "Search tree complexity, summed up", body: "| | AVL | B-Tree |\n|---|---|---|\n| find | $O(\\log n)$ | $O(\\log n)$ |\n| insert | $O(\\log n)$ | $O(\\log n)$ |", upvotes: 4, createdAt: t - 3600 * 28 }),
+  ]);
+  { const { newCard: card, setField } = await import("../social/kanban"); const now = Date.now(), by = "demo";
+    const c = (n: number, title: string, col: "todo" | "writing" | "review" | "done", who = "", days = 0) => { let k = card(`demo-task-g${n}`, title, by, now - 1000, col, n); if (who) k = setField(k, "assignee", who, by, now); if (days) k = setField(k, "due", t + days * DAY, by, now); return k; };
+    const cards = [
+      c(1, he ? "לפתור את מבחן 2025 מועד ב׳" : "Solve the 2025 moed B exam", "todo", he ? "עומר" : "Omer", 4), c(2, he ? "10 שאלות על ערמות" : "10 questions on heaps", "todo"),
+      c(3, he ? "דף נוסחאות משותף" : "Shared formula sheet", "writing", he ? "דנה" : "Dana", 6), c(4, he ? "הוכחת הגובה של עץ AVL" : "Proof of the AVL tree height", "review", he ? "מאיה" : "Maya", 2),
+      c(5, he ? "סיכום הרצאות 1–4" : "Summary of lectures 1–4", "done", he ? "דנה" : "Dana")];
+    await setKV(`kanban.${gid}`, Object.fromEntries(cards.map((x) => [x.id, x])));
+    const maya = { id: "demo-maya", name: he ? "מאיה" : "Maya", color: "#7c3aed" }, at = now - 3600_000; let z = 0;
+    const el = (kind: string, x: number, y: number, w: number, h: number, more: object = {}) => ({ id: `demo-el-${++z}`, kind, x, y, w, h, c: 2, sw: 3, z, by: maya, at, up: at, ...more });
+    const node = (x: number, y: number, v: string, col = 2) => [el("ellipse", x, y, 56, 56, { c: col }), el("text", x + 12, y + 14, 40, 30, { text: v, fs: 20, c: 0 })];
+    await setKV(boardKey(gid), { clearedAt: 0, dead: [], els: [
+      el("text", 40, -20, 420, 40, { text: he ? "סיבוב ימינה בעץ AVL" : "Right rotation in an AVL tree", fs: 26, c: 0 }),
+      el("line", 178, 114, -52, 62), el("line", 98, 214, -44, 56), ...node(170, 60, "30", 1), ...node(90, 160, "20"), ...node(20, 256, "10"),
+      el("arrow", 270, 180, 110, 0, { c: 3 }), el("line", 530, 134, -56, 70), el("line", 560, 134, 58, 70), ...node(518, 80, "20"), ...node(438, 196, "10"), ...node(598, 196, "30"),
+      el("sticky", 700, 60, 190, 130, { text: he ? "אחרי הסיבוב כל גורמי האיזון חוזרים ל-0" : "After the rotation every balance factor is 0 again", fs: 18, c: 0 }),
+    ] });
+  }
 
   await db.flashcards.bulkPut([
     newCard({ courseId: cid(1), front: he ? "מה הגובה המקסימלי של עץ AVL עם n צמתים?" : "Max height of an AVL tree with n nodes?", back: "$\\approx 1.44\\log_2 n$", difficulty: "medium" }),

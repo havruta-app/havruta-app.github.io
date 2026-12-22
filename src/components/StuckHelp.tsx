@@ -6,6 +6,7 @@
  * address, name, course or grade.
  */
 import { useRef, useState } from "react";
+import { grad } from "./ui/palette";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { useFocusTrap } from "./useFocusTrap";
@@ -59,7 +60,7 @@ export function StuckActions({ info }: { info: string }) {
   return (
     <div className="space-y-3">
       <a href={INSTAGRAM_URL} target="_blank" rel="noopener noreferrer"
-        className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-fuchsia-600 to-orange-500 px-4 font-semibold text-white"><AppIcon n="camera" /> {t("stuck.instagram")}</a>
+        className="flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 font-semibold text-white" style={grad("right", "#c026d3", "#c2410c")}><AppIcon n="camera" /> {t("stuck.instagram")}</a>
       <Button variant="subtle" className="w-full" onClick={() => void copy()}><AppIcon n="copy" /> {t("stuck.copy")}</Button>
       {manual && <Textarea readOnly rows={6} value={info} dir="ltr" autoFocus onFocus={(e) => e.currentTarget.select()} aria-label={t("stuck.copy")} />}
       <p className="text-xs text-slate-500">{t("stuck.safe")}</p>

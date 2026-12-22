@@ -1,6 +1,7 @@
 import { addTombstone, db, type Group } from "../db/db";
 import { b64 } from "../crypto/vault";
 import { track } from "../usageLazy";
+import { boardKey } from "./boardKey";
 
 /** Create a study group with a fresh 256-bit shared key. */
 export async function createGroup(name: string, courseHash: string, open = false, pair?: Group["pair"]): Promise<Group> {
@@ -16,6 +17,7 @@ export async function createGroup(name: string, courseHash: string, open = false
 /** Leave: delete locally and record a tombstone so cloud backups from other devices do not bring it back. */
 export async function leaveGroup(id: string) {
   await db.groups.delete(id);
+  await db.kv.delete(boardKey(id));
   await addTombstone("groups", id);
 }
 

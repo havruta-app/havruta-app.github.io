@@ -1,7 +1,7 @@
 /** Accessibility basics on every screen: icon-only buttons and links have a name, images have alt, inputs have labels. */
 import { demoTable, enterDemo, go, test, expect } from "./fixtures";
 
-const ROUTES = ["#/", "#/courses", "#/calendar?view=week", "#/calendar?view=board", "#/schedule", "#/grades", "#/recordings", "#/groups", "#/mail", "#/cards", "#/notes", "#/focus", "#/messages", "#/settings"];
+const ROUTES = ["#/", "#/courses", "#/calendar?view=week", "#/calendar?view=board", "#/schedule", "#/grades", "#/recordings", "#/groups", "#/groups/demo-group-ds", "#/groups/demo-group-ds?tab=tasks", "#/mail", "#/cards", "#/notes", "#/focus", "#/messages", "#/settings"];
 
 async function problems(page: import("@playwright/test").Page) {
   return page.evaluate(() => {

@@ -1,4 +1,5 @@
 import { useEffect, useReducer } from "react";
+import { grad } from "./ui/palette";
 import { useTranslation } from "react-i18next";
 import { useLiveQuery } from "dexie-react-hooks";
 import { getKV, setKV } from "../db/db";
@@ -22,7 +23,7 @@ export function InstallBanner() {
 
   return (
     <div role="region" aria-label={t("pwa.title")} className="mx-auto -mb-2 max-w-6xl animate-fade-up px-4">
-      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-brand-100 bg-gradient-to-l from-brand-50 to-white p-4 shadow-sm">
+      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-brand-100 p-4 shadow-sm" style={grad("left", "brand-50", "white")}>
         <IconBadge n="phone" tone="sky" size={56} />
         <div className="min-w-0 flex-1">
           <div className="font-semibold">{t("pwa.title")}</div>

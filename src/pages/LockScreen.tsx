@@ -95,7 +95,7 @@ export function LockScreen() {
         <h1 className="animate-fade-up text-2xl font-extrabold text-brand-700">{exists ? t("lock.welcomeBack") : t("app.name")}</h1>
         <p className="animate-fade-up text-slate-600 [animation-delay:120ms]">{exists ? t("lock.welcomeBackSub") : t("app.tagline")}</p>
       </div>
-      <div key={shake} className={`rounded-3xl bg-white/95 p-6 shadow-xl shadow-brand-700/10 ring-1 ring-slate-200 backdrop-blur-sm ${shake ? "animate-shake" : "animate-pop [animation-delay:150ms]"}`}>
+      <div key={shake} className={`rounded-3xl bg-white/95 p-6 shadow-xl ring-1 ring-slate-200 backdrop-blur-sm ${shake ? "animate-shake" : "animate-pop [animation-delay:150ms]"}`}>
         <form onSubmit={submit} className="space-y-4">
           <h2 className="text-lg font-semibold">{exists ? t("lock.unlockTitle") : t("lock.createTitle")}</h2>
           {!exists && <p className="text-sm text-slate-600">{t("lock.createBody")}</p>}

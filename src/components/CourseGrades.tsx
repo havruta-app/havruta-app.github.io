@@ -1,4 +1,5 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
+import { grad } from "./ui/palette";
 import { useTranslation } from "react-i18next";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, getKV, setKV, type Grade } from "../db/db";
@@ -182,7 +183,7 @@ function ExamCalculator({ courseId, items, rules }: { courseId: string; items: G
   const otherPending = items.some((g) => isLeaf(g) && pct(g) === null && String(g.itemId) !== exam && (w.get(g.itemId) ?? 0) > 0);
 
   return (
-    <Card className="space-y-4 border-brand-100 bg-gradient-to-b from-brand-50 to-white">
+    <Card className="space-y-4 border-brand-100" style={grad("bottom", "brand-50", "white")}>
       <div>
         <h3 className="text-lg font-bold"><AppIcon n="target" /> {t("grades.calcTitle")}</h3>
         <p className="text-sm text-slate-600">{t("grades.calcIntro")}</p>

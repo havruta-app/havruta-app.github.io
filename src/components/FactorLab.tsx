@@ -63,7 +63,7 @@ export default function FactorLab({ course, account }: { course: Course; account
         <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-800"><AppIcon n="lock" /> {t("factor.ram")}</span>
         <span className="flex w-full flex-wrap gap-2">
           {!isDemo() && <Button onClick={() => void load()} disabled={busy || !account}>{busy ? t("common.loading") : <><AppIcon n="download" /> {t("staffTools.health.load")}</>}</Button>}
-          <label className="inline-flex min-h-10 cursor-pointer items-center rounded-lg border border-slate-300 px-3 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-within:ring-2 focus-within:ring-brand-500"><AppIcon n="file" /> {t("factor.file")}
+          <label className="inline-flex min-h-10 cursor-pointer items-center rounded-lg border border-slate-300 px-3 text-sm font-medium text-slate-700 hover:bg-slate-50"><AppIcon n="file" /> {t("factor.file")}
             <input type="file" accept=".csv,.tsv,.txt,text/csv" className="sr-only" onChange={(e) => { void file(e.target.files?.[0]); e.target.value = ""; }} /></label>
           {sets.length > 0 && <Button variant="ghost" onClick={() => { setSets([]); setSel(0); }}><AppIcon n="trash" /> {t("factor.clear")}</Button>}
         </span>

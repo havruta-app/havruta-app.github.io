@@ -103,7 +103,7 @@ type DataMsg =
   | { t: "wb2"; up?: El[]; del?: [string, number][]; clear?: number }
   | { t: "wb2snap"; els?: El[]; clearedAt?: number; dead?: [string, number][] }
   /** Where my pointer is on the board (world coordinates), or that it left. */
-  | { t: "cur"; x?: number; y?: number; off?: boolean };
+  | { t: "cur"; x?: number; y?: number; off?: boolean; /** their author key, so pointer and drawing share a color */ k?: string };
 
 export interface BoardCursor { x: number; y: number; name: string; color: string; at: number }
 
@@ -434,7 +434,7 @@ export class StudyRoom {
       this.emitBoard();
     } else if (m.t === "cur") {
       if (m.off || typeof m.x !== "number" || typeof m.y !== "number" || !Number.isFinite(m.x) || !Number.isFinite(m.y)) this.cursors.delete(p.id);
-      else this.cursors.set(p.id, { x: m.x, y: m.y, name: p.name, color: authorColor(p.id), at: Date.now() });
+      else this.cursors.set(p.id, { x: m.x, y: m.y, name: p.name, color: authorColor(typeof m.k === "string" && m.k ? m.k.slice(0, 40) : p.id), at: Date.now() });
       this.emitBoard();
       return; // pointers move often: do not re-render the whole room
     }
@@ -442,7 +442,9 @@ export class StudyRoom {
   }
 
   // ---------- whiteboard ----------
-  get author() { return { id: this.me.id, name: this.me.name.slice(0, 40), color: authorColor(this.me.id) }; }
+  /** Who I am on the board. Set to the same value every time I join this group, so a kept board still knows what is mine. */
+  authorKey = "";
+  get author() { const id = this.authorKey || this.me.id; return { id, name: this.me.name.slice(0, 40), color: authorColor(id) }; }
   private authorOf(p: PeerConn) { return { id: p.id, name: p.name.slice(0, 40), color: authorColor(p.id) }; }
   subscribeBoard(fn: () => void) { this.boardListeners.add(fn); return () => { this.boardListeners.delete(fn); }; }
   private emitBoard() { for (const fn of this.boardListeners) fn(); }
@@ -472,7 +474,7 @@ export class StudyRoom {
     this.emitBoard(); this.emit();
   }
   clearDrawing() { const ts = Date.now(); this.board = clearCanvas(this.board, ts); this.broadcast({ t: "wb2", clear: ts }); this.emitBoard(); this.emit(); }
-  sendCursor(x: number | null, y = 0) { this.broadcast(x === null ? { t: "cur", off: true } : { t: "cur", x: Math.round(x), y: Math.round(y) }); }
+  sendCursor(x: number | null, y = 0) { this.broadcast(x === null ? { t: "cur", off: true } : { t: "cur", x: Math.round(x), y: Math.round(y), k: this.authorKey }); }
   /** Big elements (images) go one per message. */
   private broadcastBoard(msg: { t: "wb2"; up: El[] }) {
     if (JSON.stringify(msg).length < 200_000) { this.broadcast(msg); return; }

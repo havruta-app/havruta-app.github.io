@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import { grad, ld } from "../components/ui/palette";
 import { enterDemo } from "../demo/mode";
 import { useTranslation } from "react-i18next";
 import { AnimatedLogo, HeroBackdrop, RotatingWord, useReveal } from "../components/fx";
@@ -7,7 +8,7 @@ import { AppIcon } from "../components/ui/AppIcons";
 const FEATURES = ["courses", "reminders", "feed", "rooms", "cloud", "ai"] as const;
 const ICONS: Record<(typeof FEATURES)[number], string> = { courses: "book", reminders: "alarm", feed: "chat", rooms: "headphones", ai: "sparkles", cloud: "cloud" };
 const TINTS: Record<(typeof FEATURES)[number], string> = {
-  courses: "from-sky-100", reminders: "from-amber-100", feed: "from-emerald-100", rooms: "from-violet-100", ai: "from-rose-50", cloud: "from-brand-50",
+  courses: "sky-100", reminders: "amber-100", feed: "emerald-100", rooms: "violet-100", ai: "rose-50", cloud: "brand-50",
 };
 const delay = (ms: number) => ({ "--d": `${ms}ms` }) as CSSProperties;
 
@@ -17,12 +18,12 @@ export function Welcome({ onStart, started }: { onStart: () => void; started?: b
   const ref = useReveal<HTMLDivElement>();
   const words = t("welcome.heroWords", { returnObjects: true }) as string[];
   const cta = (
-    <button onClick={onStart} className="shine rounded-full bg-brand-700 px-7 py-3.5 text-base font-semibold text-white shadow-lg shadow-brand-700/25 transition hover:-translate-y-0.5 hover:bg-brand-800 hover:shadow-xl active:scale-95">
+    <button onClick={onStart} className="shine rounded-full bg-brand-700 px-7 py-3.5 text-base font-semibold text-white shadow-lg transition hover:-translate-y-0.5 hover:bg-brand-800 active:scale-95">
       {started ? t("welcome.back") : t("welcome.cta")} <span aria-hidden className="ltr:hidden">←</span><span aria-hidden className="rtl:hidden">→</span>
     </button>
   );
   return (
-    <div ref={ref} className="mx-auto max-w-4xl space-y-16 pb-6">
+    <div ref={ref} className="mx-auto flex max-w-4xl flex-col gap-16 pb-6">
       <section className="relative isolate pt-8 pb-4 text-center">
         <HeroBackdrop />
         <div className="mx-auto mb-5 w-fit animate-pop">
@@ -30,7 +31,7 @@ export function Welcome({ onStart, started }: { onStart: () => void; started?: b
         </div>
         <h1 className="animate-fade-up text-4xl font-extrabold leading-tight tracking-tight text-brand-800 sm:text-5xl">
           {t("welcome.heroPre")}{" "}
-          <RotatingWord words={words} wordClassName="bg-gradient-to-l from-brand-600 via-sky-500 to-violet-500 bg-clip-text text-transparent pb-1" />{" "}
+          <RotatingWord words={words} wordClassName="pb-1" wordStyle={{ ...grad("left", "brand-600", "sky-500", "violet-500"), backgroundClip: "text", WebkitBackgroundClip: "text", color: "transparent" }} />{" "}
           {t("welcome.heroPost")}
           <br />
           <span className="relative inline-block">
@@ -59,7 +60,7 @@ export function Welcome({ onStart, started }: { onStart: () => void; started?: b
         <h2 id="features" className="sr-only">{t("welcome.featuresTitle")}</h2>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {FEATURES.map((f, i) => (
-            <article key={f} className={`reveal lift rounded-2xl bg-gradient-to-b ${TINTS[f]} to-white to-60% p-5 shadow-sm ring-1 ring-slate-200`} style={delay((i % 3) * 110)}>
+            <article key={f} className="reveal lift rounded-2xl p-5 shadow-sm ring-1 ring-slate-200" style={{ ...delay((i % 3) * 110), ...grad("bottom", TINTS[f], "white 60%") }}>
               <div className="wiggle-on-hover mb-3 inline-flex h-12 w-12 items-center justify-center rounded-xl bg-white text-2xl shadow-sm" aria-hidden><AppIcon n={ICONS[f]} /></div>
               <h3 className="font-bold">{t(`welcome.features.${f}.title`)}</h3>
               <p className="mt-1 text-sm text-slate-600">{t(`welcome.features.${f}.body`)}</p>
@@ -68,7 +69,7 @@ export function Welcome({ onStart, started }: { onStart: () => void; started?: b
         </div>
       </section>
 
-      <section className="reveal relative overflow-hidden rounded-3xl bg-gradient-to-br from-brand-800 via-brand-700 to-brand-600 p-6 text-white shadow-xl sm:p-9">
+      <section className="reveal relative overflow-hidden rounded-3xl p-6 text-white shadow-xl sm:p-9" style={grad("bottom right", ld("#1c3f7c", "#16274a"), ld("#22509f", "#1f3a6b"), ld("#2f66d0", "#2a4d8f"))}>
         <div className="pointer-events-none absolute -top-16 -end-16 h-56 w-56 rounded-full bg-sky/20 blur-2xl" aria-hidden />
         <h2 className="relative text-2xl font-bold"><span className="me-2 inline-block animate-float" aria-hidden><AppIcon n="lock" /></span>{t("welcome.privacyTitle")}</h2>
         <p className="relative mt-2 text-white">{t("welcome.privacyBody")}</p>
@@ -85,10 +86,10 @@ export function Welcome({ onStart, started }: { onStart: () => void; started?: b
       <section id="how" className="scroll-mt-20">
         <h2 className="reveal mb-5 text-center text-2xl font-bold">{t("welcome.howTitle")}</h2>
         <ol className="relative grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <div className="pointer-events-none absolute top-9 hidden h-0.5 w-full bg-gradient-to-l from-brand-100 via-sky-200 to-brand-100 sm:block" aria-hidden />
+          <div className="pointer-events-none absolute top-9 hidden h-0.5 w-full sm:block" style={grad("left", "brand-100", "sky-200", "brand-100")} aria-hidden />
           {(["s1", "s2", "s3"] as const).map((k, i) => (
             <li key={k} className="reveal lift relative rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200" style={delay(i * 160)}>
-              <div className="mb-3 flex h-9 w-9 items-center justify-center rounded-full bg-brand-700 font-bold text-white shadow-md ring-4 ring-brand-50">{i + 1}</div>
+              <div className="mb-3 flex h-9 w-9 items-center justify-center rounded-full bg-brand-700 font-bold text-white shadow-sm">{i + 1}</div>
               <h3 className="font-bold">{t(`welcome.steps.${k}.title`)}</h3>
               <p className="mt-1 text-sm text-slate-600">{t(`welcome.steps.${k}.body`)}</p>
             </li>
@@ -96,7 +97,7 @@ export function Welcome({ onStart, started }: { onStart: () => void; started?: b
         </ol>
       </section>
 
-      <section className="reveal lift rounded-2xl bg-gradient-to-l from-violet-50 to-white p-6 ring-1 ring-violet-200">
+      <section className="reveal lift rounded-2xl p-6 ring-1 ring-violet-200" style={grad("left", "violet-50", "white")}>
         <h2 className="font-bold text-violet-900"><span className="wiggle-on-hover me-1 inline-block" aria-hidden><AppIcon n="cap" /></span>{t("welcome.staffTitle")}</h2>
         <p className="mt-1 text-sm text-violet-900">{t("welcome.staffBody")}</p>
       </section>

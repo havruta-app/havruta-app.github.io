@@ -1,5 +1,5 @@
 /** Small, dependency-free motion helpers. All of them respect "reduce motion" (see index.css and reducedMotion()). */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { IconBadge } from "./ui/AppIcons";
 
 export const reducedMotion = () => typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -17,7 +17,7 @@ export function AnimatedLogo({ size = 64, animate = true, className = "" }: { si
 }
 
 /** Cycles through words with a soft flip-in. Width follows the current word. */
-export function RotatingWord({ words, every = 2200, className = "", wordClassName = "" }: { words: string[]; every?: number; className?: string; wordClassName?: string }) {
+export function RotatingWord({ words, every = 2200, className = "", wordClassName = "", wordStyle }: { words: string[]; every?: number; className?: string; wordClassName?: string; wordStyle?: CSSProperties }) {
   const [i, setI] = useState(0);
   useEffect(() => {
     if (words.length < 2 || reducedMotion()) return;
@@ -27,7 +27,7 @@ export function RotatingWord({ words, every = 2200, className = "", wordClassNam
   return (
     <span className={`relative inline-block [perspective:400px] ${className}`} aria-live="off">
       {/* The gradient sits on the moving element itself: background-clip text does not reach into transformed children. */}
-      <span key={i} className={`inline-block animate-word-in ${wordClassName}`}>{words[i]}</span>
+      <span key={i} className={`inline-block animate-word-in ${wordClassName}`} style={wordStyle}>{words[i]}</span>
       <span className="sr-only">{words.join(", ")}</span>
     </span>
   );

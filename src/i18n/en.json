@@ -50,7 +50,8 @@
     "close": "Close",
     "saved": "Saved",
     "showMore_one": "1 more",
-    "showMore_other": "{{count}} more"
+    "showMore_other": "{{count}} more",
+    "more": "More"
   },
   "lock": {
     "createTitle": "Create your vault",
@@ -555,7 +556,7 @@
     },
     "failedHint": "The direct connection was blocked, probably by the network (common on university networks). Try another network or a phone hotspot, or set a TURN server under Settings → Network.",
     "timer": "Pomodoro timer",
-    "focus": "Enlarge",
+    "focus": "Focus · {{min}} minutes",
     "break": "Break · {{min}} min",
     "start": "Start",
     "pause": "Pause",
@@ -617,7 +618,11 @@
     },
     "muted": "Muted",
     "micOn": "On voice",
-    "presenting": "sharing screen"
+    "presenting": "sharing screen",
+    "enlarge": "Enlarge",
+    "controls": "Room controls",
+    "inRoom_one": "1 in the room",
+    "inRoom_other": "{{count}} in the room"
   },
   "remind": {
     "title": "{{name}}",
@@ -1776,7 +1781,7 @@
     "clear": "Clear board",
     "clearConfirm": "Clear the board for everyone in the room?",
     "count": "{{n}} items",
-    "note": "Every change reaches everyone in the room right away, and late joiners get the board from someone already here. The board isn’t kept after everyone leaves, so export it as an image or PDF.",
+    "note": "Every change reaches everyone in the room right away. The board is kept on the devices of the people who were in it, not on any server.",
     "tool": {
       "select": "Select and move",
       "hand": "Pan",
@@ -1823,7 +1828,7 @@
     "back": "Send to back",
     "delete": "Delete",
     "imageTooBig": "That image is too big for the shared board. Try a smaller image or a screenshot of part of it.",
-    "emptyHint": "Pick a tool and start. Ctrl+wheel or pinch to zoom; Space+drag or two fingers to pan.",
+    "emptyHint": "Pick a tool and start drawing.",
     "textPlaceholder": "Type here…",
     "frameName": "Frame",
     "aria": "Shared whiteboard, {{n}} items",
@@ -1850,7 +1855,11 @@
     "tagsPh": "lab, exam prep",
     "save": "Save",
     "editTags": "Tags",
-    "moveTo": "Move to {{col}}"
+    "moveTo": "Move to {{col}}",
+    "shapes": "Shapes",
+    "picture": "Picture",
+    "savePng": "Save as image (PNG)",
+    "saveSvg": "Save as SVG"
   },
   "semesters": {
     "examsNote": "Exams from every year of the course appear here, not only this semester.",
@@ -2252,7 +2261,12 @@
     "back": "Previous column",
     "up": "Move up",
     "down": "Move down",
-    "emptyCol": "No tasks here"
+    "emptyCol": "No tasks here",
+    "empty": "Split the work: who does what, and by when.",
+    "addFirst": "First task",
+    "addHere": "Add a task",
+    "moveTo": "Move to {{col}}",
+    "status": "Stage"
   },
   "poll": {
     "label": "Poll",
@@ -4599,5 +4613,21 @@
     "lines_one": "1 line",
     "lines_other": "{{count}} lines",
     "full": "Full screen"
+  },
+  "group": {
+    "tab": {
+      "chat": "Chat",
+      "board": "Whiteboard",
+      "tasks": "Tasks",
+      "room": "Live room",
+      "ai": "AI helper"
+    },
+    "invite": "Invite",
+    "settings": "Name and look",
+    "nameHint": "Changes only on your side.",
+    "shareOther": "Share",
+    "roomEmpty": "Talk, video, shared notes and a timer. Your microphone stays off until you turn it on.",
+    "boardEmpty": "Draw and write together in real time. The board is still here next time.",
+    "openBoard": "Open the board"
   }
 }

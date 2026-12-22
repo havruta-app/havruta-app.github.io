@@ -155,7 +155,7 @@ function Floating({ room, groupId, groupName }: { room: StudyRoom; groupId: stri
         )
       ) : <p className="rounded-xl bg-slate-100 px-3 py-4 text-center text-xs text-slate-500">{t("room.dock.noVideo")}</p>)}
       <div className="mt-1.5 flex items-center gap-2">
-        <div className="flex -space-x-1.5 rtl:space-x-reverse" aria-label={t("room.participants")}>
+        <div className="flex gap-0.5" aria-label={t("room.participants")}>
           {[{ id: "me", name: room.me.name }, ...peers].slice(0, 4).map((p) => (
             <span key={p.id} title={p.name} className="flex h-7 w-7 items-center justify-center rounded-full bg-brand-100 text-[11px] font-bold text-brand-800 ring-2 ring-white">{p.name.slice(0, 1)}</span>
           ))}

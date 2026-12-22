@@ -5,7 +5,7 @@
 import { useSyncExternalStore } from "react";
 import type { StudyRoom } from "./rtc";
 
-export interface ActiveRoom { room: StudyRoom; groupId: string; groupName: string }
+export interface ActiveRoom { room: StudyRoom; groupId: string; groupName: string; /** saves the board and stops watching it */ stop?: () => void }
 let current: ActiveRoom | null = null;
 let floating = false;
 const subs = new Set<() => void>();
@@ -14,7 +14,7 @@ const subscribe = (f: () => void) => { subs.add(f); return () => { subs.delete(f
 
 export const getActiveRoom = () => current;
 export function setActiveRoom(a: ActiveRoom | null) { current = a; if (!a) floating = false; emit(); }
-export async function leaveActiveRoom() { const a = current; setActiveRoom(null); await a?.room.leave(); }
+export async function leaveActiveRoom() { const a = current; a?.stop?.(); setActiveRoom(null); await a?.room.leave(); }
 export const isFloating = () => floating;
 export function setFloating(on: boolean) { floating = on; emit(); }
 

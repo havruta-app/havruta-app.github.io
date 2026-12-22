@@ -18,6 +18,10 @@ const C: Record<Tone, [string, string, string, string, string]> = {
 };
 /** One value for light and one for dark, for inline styles (index.css switches --L and --D). Unlike light-dark(), older Safari has it too. */
 export const ld = (light: string, dark: string) => `var(--L,${light})var(--D,${dark})`;
+/** A gradient as an inline style: theme colors ("sky-100"), or any CSS color. "white" follows the card surface in dark mode. */
+export const grad = (to: string, ...stops: string[]): CSSProperties => ({
+  backgroundImage: `linear-gradient(to ${to}, ${stops.map((s) => (s.startsWith("white") ? s.replace("white", ld("#fff", "#131e33")) : /^[a-z]+-\d+$/.test(s) ? `var(--color-${s})` : s)).join(", ")})`,
+});
 export function toneVars(tone: Tone): CSSProperties {
   const [bg, accent, text, accentDark, textDark] = C[tone];
   return {

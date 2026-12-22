@@ -129,7 +129,7 @@ export function StaffGrading({ course, account }: { course: Course; account?: Ac
             </div>
           </section>
 
-          <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,260px)_minmax(0,1fr)]">
+          <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,280px)_minmax(0,1fr)]">
             <ul className="max-h-[70vh] min-w-0 space-y-1 overflow-y-auto" aria-label={t("grading.list")}>
               {list.map((s, i) => {
                 const local = totalFor(grades[s.userid], rubric);
