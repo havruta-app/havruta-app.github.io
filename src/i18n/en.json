@@ -707,41 +707,53 @@
   },
   "welcome": {
     "title": "Havruta: your whole course in one place, and you learn together",
-    "subtitle": "Your Moodle courses, materials and deadlines, your calendar and grades, a Q&A feed with everyone in the course, and live study rooms. Free, no server, and your data stays with you.",
+    "subtitle": "Courses, deadlines and recordings from Moodle, a timetable builder, calendar and grades, exam prep and live study rooms with friends. Free, with no server, and your data stays with you.",
     "cta": "Get started free",
     "back": "Back to Havruta",
     "how": "How does it work?",
     "badges": {
       "free": "100% free",
-      "noServer": "No server, no tracking",
+      "noServer": "No server, no sign-up",
       "languages": "Hebrew and English",
       "moodle": "Technion, Haifa, Tel Aviv and more"
     },
     "featuresTitle": "What's in Havruta",
     "features": {
       "courses": {
-        "title": "Every course in one place",
-        "body": "Connect once to your institution's Moodle and see every course, material, assignment and grade, earlier years too. Works offline as well."
+        "title": "All your courses in one place",
+        "body": "Connect to your institution's Moodle and see materials, recordings, assignments and messages from every course, past years too. What's already loaded opens offline."
       },
       "reminders": {
         "title": "Never miss a deadline",
-        "body": "Assignments, quizzes and forums from the Moodle calendar, with notifications before each one and one tap to add them to your phone calendar."
+        "body": "Deadlines, classes, exams and tasks in one calendar, with reminders before each one. See it all in Google Calendar and on your phone too."
+      },
+      "schedule": {
+        "title": "A timetable with no clashes",
+        "body": "Pick courses from your institution's catalog and Havruta suggests timetables by your preferences. Or build one yourself, and send it to your calendar in one click."
+      },
+      "exams": {
+        "title": "Ready for the exam",
+        "body": "The course's past exams by year and date, flashcards, formula sheets, and the exam grade you need to reach your target."
+      },
+      "ai": {
+        "title": "An AI helper that knows the course",
+        "body": "Claude, ChatGPT or Gemini summarize, explain and quiz you from the course materials, with your own key. Only if you want it."
+      },
+      "rooms": {
+        "title": "Study together, live",
+        "body": "An encrypted group with a live room: voice, camera and screen sharing, plus a shared board and tasks everyone updates."
       },
       "feed": {
         "title": "A feed for every course",
-        "body": "Ask, answer and share summaries with everyone in the course. Answers your TA approved are marked in green."
+        "body": "Ask, answer and share summaries with everyone in the course. Answers a TA approved are marked in green."
       },
-      "rooms": {
-        "title": "Live study rooms",
-        "body": "Meet your group on a voice call, with chat, shared notes you write together and a Pomodoro timer."
-      },
-      "ai": {
-        "title": "A study helper, only if you want it",
-        "body": "Claude, ChatGPT or Gemini summarize course material and help you plan an assignment, with your own key. No subscription."
+      "mail": {
+        "title": "Mail, by course",
+        "body": "Connect Outlook or Hotmail and your mail is sorted by course. Dates mentioned in mail go to your calendar."
       },
       "cloud": {
         "title": "Backup to your own cloud",
-        "body": "Everything syncs to your Google Drive or Dropbox. And you connect your phone from your computer with one QR scan."
+        "body": "Everything syncs to your own Google Drive or Dropbox. Connect your phone from the computer by scanning one QR code."
       }
     },
     "privacyTitle": "Privacy isn't a clause in the terms. It's how it's built.",
@@ -760,7 +772,7 @@
       },
       "s2": {
         "title": "Connect Moodle",
-        "body": "Pick your institution and sign in as usual, university sign-in included. Copy one link, nothing to install."
+        "body": "Choose your institution and sign in as usual, with your university's own login. At most institutions you copy one link, with nothing to install."
       },
       "s3": {
         "title": "Learn together",
@@ -768,7 +780,7 @@
       }
     },
     "staffTitle": "TAs and lecturers?",
-    "staffBody": "Havruta sees in Moodle that you're teaching staff and adds tools for you: a staff badge in the feed, marking correct answers, AI-prepared recitations and a digest of students' common questions.",
+    "staffBody": "Havruta sees in Moodle that you're on the teaching staff and adds tools of your own: grading with notes on the PDF, showing and hiding materials, a staff badge in the feed, marking correct answers and preparing exercises with AI.",
     "finalTitle": "Ready? It takes three minutes.",
     "install": "On your phone, add Havruta to the Home Screen and use it like an app: on iPhone Share → Add to Home Screen, on Android ⋮ → Install app.",
     "heroPre": "All your",
@@ -2913,7 +2925,6 @@
     "recordings_other": "{{count}} recordings"
   },
   "tour": {
-    "counter": "Step {{n}} of {{total}}",
     "next": "Next",
     "back": "Back",
     "skip": "Skip",
@@ -2921,7 +2932,7 @@
     "replay": "Take the app tour",
     "welcome": {
       "title": "Welcome to Havruta",
-      "body": "All your studies in one place. A short tour of the places you'll use most; skip any time. To see it again: Settings."
+      "body": "All your studies in one place. Here's a tour of the main places, by topic. Skip any time; it's in Settings when you want it back."
     },
     "deadlines": {
       "title": "My day",
@@ -2933,7 +2944,7 @@
     },
     "course": {
       "title": "Inside a course",
-      "body": "Materials, assignments, messages and grades, and past exams sorted by year and date. The AI helper summarizes, explains and makes a practice quiz from the course materials, with your own API key."
+      "body": "Materials, recordings, assignments, messages and grades, each in its own tab. You can also prepare assignments here and upload them to Moodle."
     },
     "calendar": {
       "title": "Calendar",
@@ -2941,11 +2952,11 @@
     },
     "groups": {
       "title": "Study groups",
-      "body": "An encrypted group for friends, or an open one for everyone in the course. Inside: a live study room with voice, camera and screen sharing, and a shared board."
+      "body": "Open an encrypted group for friends and invite them by link or QR, or a group open to everyone in the course."
     },
     "tools": {
-      "title": "Notebook and flashcards",
-      "body": "Summaries, formula sheets and review cards for every course. Inside a course, AI can make flashcards from your notes. Share by link, even with people who don't use Havruta."
+      "title": "The notebook",
+      "body": "Summaries and formula sheets for every course, by semester. Share by link, even with people who don't use Havruta."
     },
     "assistant": {
       "title": "Need help?",
@@ -2994,7 +3005,37 @@
     "mailForward": {
       "title": "University mail blocked?",
       "body": "Many universities block direct connections. Here is a short guide to forwarding your mail automatically to a private account, and connecting that one."
-    }
+    },
+    "courseAi": {
+      "title": "An AI helper that knows the course",
+      "body": "Ask a question, or ask for a summary, a quiz or an exam review plan, and it answers from the course materials. It needs your own API key, entered once in Settings."
+    },
+    "examHub": {
+      "title": "Exam hub",
+      "body": "Everything before an exam on one screen: how long is left, the grade you need to reach your target, a formula sheet, flashcards and how much of the material you've covered."
+    },
+    "pastExams": {
+      "title": "Past exams",
+      "body": "Exams and solutions found in the course materials, sorted by year and exam date, so you don't dig through folders."
+    },
+    "groupInside": {
+      "title": "Inside a group",
+      "body": "A discussion, a shared board, tasks towards the exam, an AI helper, and a live room with voice, camera and screen sharing. Each has its own tab."
+    },
+    "cards": {
+      "title": "Flashcards",
+      "body": "Havruta reminds you what to review today, based on what you already remembered. Make cards yourself, from your notes or with the AI."
+    },
+    "topic": {
+      "courses": "Courses",
+      "exams": "Exams and grades",
+      "time": "Calendar and timetable",
+      "together": "Studying together",
+      "mail": "Mail",
+      "study": "Cards and notebook"
+    },
+    "pick": "Or start from a topic:",
+    "nextTopic": "Next topic"
   },
   "help": {
     "title": "Havruta helper",

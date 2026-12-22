@@ -67,7 +67,7 @@ export default function ExamHub({ courseId, onTab }: { courseId: string; onTab: 
   const tile = "flex min-h-24 flex-col items-start gap-1 rounded-2xl border border-slate-200 bg-white p-4 text-start shadow-sm transition hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-md active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-brand-600";
 
   return (
-    <div className="space-y-4">
+    <div data-tour="exam-hub" className="space-y-4">
       <Card className="space-y-3">
         <h2 className="font-semibold"><AppIcon n="hourglass" /> {t("examHub.countdown")}</h2>
         {upcoming.length === 0 ? (

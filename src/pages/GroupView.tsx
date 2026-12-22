@@ -50,7 +50,7 @@ export function GroupView({ g, courseName }: { g: Group; courseName: string }) {
   const here = room ? room.view().length + 1 : present.length;
 
   const tabs = (
-    <div role="tablist" aria-label={g.name} className="flex w-full gap-0.5 rounded-2xl bg-slate-100 p-1 xl:w-auto">
+    <div role="tablist" data-tour="group-tabs" aria-label={g.name} className="flex w-full gap-0.5 rounded-2xl bg-slate-100 p-1 xl:w-auto">
       {TABS.map(([id, icon]) => (
         <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
           className={`relative flex min-h-11 flex-1 flex-col items-center justify-center gap-0.5 whitespace-nowrap rounded-xl px-1 text-[11px] font-medium transition sm:flex-row sm:gap-1.5 sm:px-3 sm:text-sm xl:min-h-9 ${tab === id ? "bg-white text-brand-800 shadow-sm" : "text-slate-600 hover:text-slate-900"}`}>

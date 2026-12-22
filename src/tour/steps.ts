@@ -4,6 +4,8 @@ import { db } from "../db/db";
 export interface TourStep {
   id: string;
   icon: string;
+  /** The subject it belongs to; the opening and closing cards have none. */
+  topic?: Topic;
   /** Where to go first: a hash route, or a function that finds one (e.g. the first course). */
   route?: string | (() => Promise<string>);
   /** A data-tour="…" anchor to light up; no target means a centred card. */
@@ -19,22 +21,35 @@ async function firstCourse(tab: string): Promise<string> {
   return c ? `#/course/${encodeURIComponent(c.id)}?tab=${tab}` : "#/courses";
 }
 
+async function firstGroup(): Promise<string> {
+  const g = (await db.groups.toArray()).find((x) => !x.pair);
+  return g ? `#/groups/${g.id}` : "#/groups";
+}
+
+/** The tour's subjects, in order: the welcome card offers them, and "next topic" jumps between them. */
+export type Topic = "courses" | "exams" | "time" | "together" | "mail" | "study";
+
 export const TOUR_STEPS: TourStep[] = [
   { id: "welcome", icon: "party", route: "#/" },
-  { id: "deadlines", icon: "clipboard", route: "#/", target: "deadlines", data: true },
-  { id: "courses", icon: "book", route: "#/courses", target: "course-list", data: true },
-  { id: "course", icon: "folderOpen", route: () => firstCourse("materials"), target: "tabs", data: true },
-  { id: "recordings", icon: "video", route: "#/recordings", target: "recordings", data: true },
-  { id: "calendar", icon: "calendar", route: "#/calendar", target: "cal-views" },
-  { id: "schedule", icon: "grid", route: "#/schedule", target: "schedule" },
-  { id: "scheduleModes", icon: "sparkles", route: "#/schedule", target: "schedule-modes" },
-  { id: "scheduleResult", icon: "calendar", route: "#/schedule", target: "schedule-result" },
-  { id: "grades", icon: "chart", route: "#/grades", target: "grades", data: true },
-  { id: "groups", icon: "users", route: "#/groups", target: "groups" },
-  { id: "mail", icon: "mail", route: "#/mail", target: "mail" },
-  { id: "mailTools", icon: "bulb", route: "#/mail", target: "mail-tools", demo: true },
-  { id: "mailForward", icon: "send", route: "#/mail", target: "mail-forward" },
-  { id: "tools", icon: "notebook", route: "#/notes", target: "tools" },
+  { id: "deadlines", topic: "courses", icon: "clipboard", route: "#/", target: "deadlines", data: true },
+  { id: "courses", topic: "courses", icon: "book", route: "#/courses", target: "course-list", data: true },
+  { id: "course", topic: "courses", icon: "folderOpen", route: () => firstCourse("materials"), target: "tabs", data: true },
+  { id: "courseAi", topic: "courses", icon: "sparkles", route: () => firstCourse("ai"), target: "course-ai", data: true },
+  { id: "recordings", topic: "courses", icon: "video", route: "#/recordings", target: "recordings", data: true },
+  { id: "examHub", topic: "exams", icon: "target", route: () => firstCourse("examhub"), target: "exam-hub", data: true },
+  { id: "pastExams", topic: "exams", icon: "layers", route: () => firstCourse("exams"), target: "exams", data: true },
+  { id: "grades", topic: "exams", icon: "chart", route: "#/grades", target: "grades", data: true },
+  { id: "calendar", topic: "time", icon: "calendar", route: "#/calendar", target: "cal-views" },
+  { id: "schedule", topic: "time", icon: "grid", route: "#/schedule", target: "schedule" },
+  { id: "scheduleModes", topic: "time", icon: "sparkles", route: "#/schedule", target: "schedule-modes" },
+  { id: "scheduleResult", topic: "time", icon: "calendar", route: "#/schedule", target: "schedule-result" },
+  { id: "groups", topic: "together", icon: "users", route: "#/groups", target: "groups" },
+  { id: "groupInside", topic: "together", icon: "chat", route: firstGroup, target: "group-tabs" },
+  { id: "mail", topic: "mail", icon: "mail", route: "#/mail", target: "mail" },
+  { id: "mailTools", topic: "mail", icon: "bulb", route: "#/mail", target: "mail-tools", demo: true },
+  { id: "mailForward", topic: "mail", icon: "send", route: "#/mail", target: "mail-forward" },
+  { id: "cards", topic: "study", icon: "layers", route: "#/cards", target: "tools" },
+  { id: "tools", topic: "study", icon: "notebook", route: "#/notes", target: "tools" },
   { id: "assistant", icon: "chat", target: "assistant" },
   { id: "done", icon: "party" },
 ];
@@ -42,6 +57,13 @@ export const TOUR_STEPS: TourStep[] = [
 /** A new Havruta has no courses yet, so its tour is shorter and ends with how to bring them. */
 export const stepsFor = (hasCourses: boolean, demo: boolean): TourStep[] => TOUR_STEPS.filter((s) => (hasCourses || !s.data) && (demo || !s.demo))
   .map((s) => (s.id === "done" && !demo ? { ...s, id: hasCourses ? "doneReal" : "doneNew", route: "#/" } : s));
+
+/** The subjects of a tour, each with its place in the list of stops. */
+export function topicsOf(steps: TourStep[]) {
+  const out: { id: Topic; start: number; count: number }[] = [];
+  steps.forEach((s, i) => { if (!s.topic) return; const last = out.at(-1); if (last?.id === s.topic) last.count++; else out.push({ id: s.topic, start: i, count: 1 }); });
+  return out;
+}
 
 /** Where the card goes: below the target when it fits, else above, else beside it; always on screen. */
 export function placeCard(r: { top: number; bottom: number; left: number; width: number }, vw: number, vh: number, cardW: number, cardH: number) {

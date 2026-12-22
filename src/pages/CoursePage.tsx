@@ -249,11 +249,11 @@ export function CoursePage({ courseId }: { courseId: string }) {
       {tab === "notes" && <Suspense fallback={<MaterialsSkeleton />}><NotesTab courseId={courseId} courseName={courseName(course)} open={params.get("note") ?? undefined} /></Suspense>}
       {tab === "study" && <Suspense fallback={<MaterialsSkeleton />}><StudyTab courseId={courseId} files={studyFiles} courseName={courseName(course)} /></Suspense>}
       {tab === "ai" && (
-        <AiChat key={`${courseId}:${isStaff}`} scope={`course:${courseId}`} about={`${course.fullname} (${course.shortname})`} who={isStaff ? "staff" : "student"}
+        <div data-tour="course-ai"><AiChat key={`${courseId}:${isStaff}`} scope={`course:${courseId}`} about={`${course.fullname} (${course.shortname})`} who={isStaff ? "staff" : "student"}
           contextLabel={isStaff ? t("chat.courseCtxStaff") : t("chat.courseCtx", { n: sections?.length ?? 0 })}
           context={courseContext(material, assignments ?? [], isStaff ? questions ?? [] : [], i18n.language)}
           presets={t(`chatPresets.course.${isStaff ? "staff" : "student"}`, { returnObjects: true }) as AiPreset[]}
-          courseHash={course.courseHash} shareTitle={`${course.fullname} — AI`} files={aiFiles} />
+          courseHash={course.courseHash} shareTitle={`${course.fullname} — AI`} files={aiFiles} /></div>
       )}
       </div>
       {!local && (

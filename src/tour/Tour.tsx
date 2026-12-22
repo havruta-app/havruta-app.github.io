@@ -5,7 +5,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
-import { stepsFor, placeCard } from "./steps";
+import { stepsFor, placeCard, topicsOf } from "./steps";
 import { tourFinished } from "./state";
 import { isDemo } from "../demo/mode";
 import { db } from "../db/db";
@@ -31,6 +31,8 @@ function Stops({ steps, onClose }: { steps: ReturnType<typeof stepsFor>; onClose
   const [cardH, setCardH] = useState(220);
   const step = steps[i];
   const last = i === steps.length - 1;
+  const topics = topicsOf(steps), at = topics.findIndex((x) => x.id === step.topic), topic = topics[at];
+  const leave = topic && i < topic.start + topic.count - 1 ? topic.start + topic.count : null; // where "next topic" goes
 
   const finish = () => { tourFinished(); onClose(); };
 
@@ -101,23 +103,33 @@ function Stops({ steps, onClose }: { steps: ReturnType<typeof stepsFor>; onClose
       {rect ? (
         <div aria-hidden data-tour-light className="pointer-events-none fixed rounded-2xl ring-2 ring-white/70 transition-all duration-300"
           style={{ top: rect.top, left: rect.left, width: rect.width, height: rect.height, boxShadow: "0 0 0 200vmax rgba(15, 23, 42, 0.55)" }} />
-      ) : <div aria-hidden className="fixed inset-0 bg-slate-900/55 transition-opacity" />}
+      ) : <div aria-hidden className="fixed inset-0" style={{ background: "rgba(15, 23, 42, 0.55)" }} />}
       <div className="fixed inset-0" onClick={(e) => e.stopPropagation()} />
-      <div ref={card} role="dialog" aria-modal="true" aria-labelledby="tour-title" dir={rtl ? "rtl" : "ltr"}
+      <div ref={card} role="dialog" aria-modal="true" aria-labelledby="tour-title" data-tour-step={`${i + 1}/${steps.length}`} dir={rtl ? "rtl" : "ltr"}
         className={`fixed rounded-2xl bg-white p-5 shadow-2xl ring-1 ring-slate-200 transition-opacity duration-200 ${ready ? "opacity-100" : "opacity-0"}`} style={style}>
         {pos && (pos.side === "below" || pos.side === "above") && <span aria-hidden className="absolute h-0 w-0"
-          style={{ left: pos.arrow - 9, borderLeft: "9px solid transparent", borderRight: "9px solid transparent", ...(pos.side === "below" ? { top: -9, borderBottom: "9px solid white" } : { bottom: -9, borderTop: "9px solid white" }) }} />}
+          style={{ left: pos.arrow - 9, borderLeft: "9px solid transparent", borderRight: "9px solid transparent", ...(pos.side === "below" ? { top: -9, borderBottom: "9px solid var(--color-white)" } : { bottom: -9, borderTop: "9px solid var(--color-white)" }) }} />}
+        {topic && <p className="mb-1 text-xs font-semibold text-brand-700">{t(`tour.topic.${topic.id}`)}</p>}
         <div className="mb-1 flex items-center gap-2">
           <span aria-hidden className="text-2xl"><AppIcon n={step.icon} /></span>
           <h2 id="tour-title" className="min-w-0 flex-1 font-bold text-slate-900">{t(`tour.${step.id}.title`)}</h2>
-          <span className="shrink-0 text-xs text-slate-500">{t("tour.counter", { n: i + 1, total: steps.length })}</span>
+          {topic && <span className="shrink-0 text-xs text-slate-500" dir="ltr">{i - topic.start + 1}/{topic.count}</span>}
         </div>
         <p className="text-sm leading-relaxed text-slate-600">{t(`tour.${step.id}.body`)}</p>
         <div className="mt-3 flex gap-1" aria-hidden>
-          {steps.map((s, n) => <span key={s.id} className={`h-1 flex-1 rounded-full ${n <= i ? "bg-brand-600" : "bg-slate-200"}`} />)}
+          {topics.map((x) => <span key={x.id} className="h-1 flex-1 overflow-hidden rounded-full bg-slate-200"><span className="block h-full rounded-full bg-brand-600" style={{ width: `${Math.max(0, Math.min(1, (i - x.start + 1) / x.count)) * 100}%` }} /></span>)}
         </div>
+        {i === 0 && (
+          <div className="mt-3">
+            <p className="mb-1.5 text-xs text-slate-500">{t("tour.pick")}</p>
+            <div className="flex flex-wrap gap-1.5">
+              {topics.map((x) => <button key={x.id} type="button" onClick={() => setI(x.start)} className="min-h-9 rounded-full border border-slate-200 px-3 text-xs font-medium text-slate-700 hover:bg-slate-50">{t(`tour.topic.${x.id}`)}</button>)}
+            </div>
+          </div>
+        )}
         <div className="mt-4 flex items-center gap-2">
-          {!last && <button type="button" onClick={finish} className="min-h-10 rounded-lg px-2 text-sm text-slate-500 hover:text-slate-800">{t("tour.skip")}</button>}
+          {!last && <button type="button" onClick={finish} className="min-h-10 rounded-lg px-1.5 text-sm text-slate-500 hover:text-slate-800">{t("tour.skip")}</button>}
+          {leave != null && <button type="button" onClick={() => setI(leave)} className="min-h-10 rounded-lg px-1.5 text-sm font-medium text-brand-700 hover:underline">{t("tour.nextTopic")}</button>}
           <span className="ms-auto flex gap-2">
             {i > 0 && <button type="button" onClick={() => setI(i - 1)} className="min-h-10 rounded-lg border border-slate-200 px-3 text-sm font-medium text-slate-700 hover:bg-slate-50">{t("tour.back")}</button>}
             <button type="button" data-primary onClick={() => (last ? finish() : setI(i + 1))} className="min-h-10 rounded-lg bg-brand-700 px-4 text-sm font-semibold text-white hover:bg-brand-800">

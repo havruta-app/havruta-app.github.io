@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import he from "../src/i18n/he.json";
 import en from "../src/i18n/en.json";
-import { TOUR_STEPS, placeCard, stepsFor } from "../src/tour/steps";
+import { TOUR_STEPS, placeCard, stepsFor, topicsOf } from "../src/tour/steps";
 
 describe("guided tour", () => {
   it("every stop has a title and body in both languages", () => {
@@ -11,7 +11,7 @@ describe("guided tour", () => {
     }
   });
   it("a new Havruta gets a short tour that ends with connecting courses", () => {
-    expect(stepsFor(false, false).map((s) => s.id)).toEqual(["welcome", "calendar", "schedule", "scheduleModes", "scheduleResult", "groups", "mail", "mailForward", "tools", "assistant", "doneNew"]);
+    expect(stepsFor(false, false).map((s) => s.id)).toEqual(["welcome", "calendar", "schedule", "scheduleModes", "scheduleResult", "groups", "groupInside", "mail", "mailForward", "cards", "tools", "assistant", "doneNew"]);
     expect(stepsFor(true, false).at(-1)!.id).toBe("doneReal");
     expect(stepsFor(true, true)).toEqual(TOUR_STEPS);
   });
@@ -26,5 +26,14 @@ describe("guided tour", () => {
     const p = placeCard({ top: 10, bottom: 40, left: 1250, width: 30 }, 1280, 860, 350, 220);
     expect(p.left).toBeGreaterThanOrEqual(12);
     expect(p.left + 350).toBeLessThanOrEqual(1268);
+  });
+
+  it("keeps the stops of a topic together, and every topic has a name", () => {
+    for (const steps of [stepsFor(true, true), stepsFor(true, false), stepsFor(false, false)]) {
+      const topics = topicsOf(steps);
+      expect(new Set(topics.map((x) => x.id)).size).toBe(topics.length);
+      expect(topics.reduce((n, x) => n + x.count, 0)).toBe(steps.filter((x) => x.topic).length);
+      for (const x of topics) for (const d of [he, en]) expect((d.tour.topic as Record<string, string>)[x.id]).toBeTruthy();
+    }
   });
 });

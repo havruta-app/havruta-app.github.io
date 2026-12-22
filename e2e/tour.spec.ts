@@ -24,8 +24,8 @@ test("a new Havruta starts with a short tour, once", async ({ page, errors }) =>
   for (const i of [0, 1]) await page.locator('input[autocomplete="new-password"]').nth(i).fill("sod-1234-x");
   await page.locator("form button:not([type=button])").first().click();
   const card = page.locator("[aria-labelledby=tour-title]");
-  await expect(card).toContainText("שלב 1 מתוך 11", { timeout: 20_000 });
-  for (let i = 0; i < 10; i++) await card.getByRole("button", { name: "הבא" }).click();
+  await expect(card).toHaveAttribute("data-tour-step", "1/13", { timeout: 20_000 });
+  for (let i = 0; i < 12; i++) await card.getByRole("button", { name: "הבא", exact: true }).click();
   await expect(card).toContainText("עכשיו מביאים את הקורסים");
   await card.getByRole("button", { name: "סיום" }).click();
   await expect(card).toHaveCount(0);
@@ -38,18 +38,31 @@ for (const [name, size] of [["computer", { width: 1280, height: 800 }], ["phone"
   await page.addInitScript(() => localStorage.setItem("havruta.lang", "he"));
   await page.goto("./?demo=student");
   const card = page.locator("[aria-labelledby=tour-title]");
-  await expect(card).toContainText("שלב 1 מתוך 17", { timeout: 20_000 });
-  for (let n = 2; n <= 17; n++) {
-    await card.getByRole("button", { name: "הבא" }).click();
-    await expect(card).toContainText(`שלב ${n} מתוך 17`);
+  await expect(card).toHaveAttribute("data-tour-step", "1/22", { timeout: 20_000 });
+  for (let n = 2; n <= 22; n++) {
+    await card.getByRole("button", { name: "הבא", exact: true }).click();
+    await expect(card).toHaveAttribute("data-tour-step", `${n}/22`);
     await expect(card).toHaveCSS("opacity", "1");
-    await expect(page.locator("[data-tour-light]"), `stop ${n}`).toHaveCount(n === 17 ? 0 : 1);
+    await expect(page.locator("[data-tour-light]"), `stop ${n}`).toHaveCount(n === 22 ? 0 : 1);
     // The light sits on something the tour marks (8 px around it), also after the page scrolled there.
-    if (n < 17) await expect.poll(() => page.evaluate(() => { const l = document.querySelector("[data-tour-light]")!.getBoundingClientRect();
+    if (n < 22) await expect.poll(() => page.evaluate(() => { const l = document.querySelector("[data-tour-light]")!.getBoundingClientRect();
       return Math.min(...[...document.querySelectorAll("[data-tour]")].map((e) => { const b = e.getBoundingClientRect(); return Math.abs(b.top - 8 - l.top) + Math.abs(b.left - 8 - l.left); })); }), { message: `the light of stop ${n}` }).toBeLessThan(3);
     const box = (await card.boundingBox())!;
     expect(box.y).toBeGreaterThanOrEqual(0); expect(box.y + box.height).toBeLessThanOrEqual(size.height);
-    if (n === 16) { const lit = (await page.locator("[data-tour-light]").boundingBox())!; expect(lit.y >= box.y + box.height || lit.y + lit.height <= box.y || lit.x + lit.width <= box.x || lit.x >= box.x + box.width, "the card doesn't cover the help bubble").toBe(true); }
+    if (n === 21) { const lit = (await page.locator("[data-tour-light]").boundingBox())!; expect(lit.y >= box.y + box.height || lit.y + lit.height <= box.y || lit.x + lit.width <= box.x || lit.x >= box.x + box.width, "the card doesn't cover the help bubble").toBe(true); }
     if (process.env.TOUR_SHOTS) { await page.waitForTimeout(700); await page.screenshot({ path: `${process.env.TOUR_SHOTS}/tour-${name}-${String(n).padStart(2, "0")}.png` }); }
   }
+});
+
+test("topics: start from one, and jump to the next", async ({ page, errors }) => {
+  void errors;
+  await page.addInitScript(() => localStorage.setItem("havruta.lang", "he"));
+  await page.goto("./?demo=student");
+  const card = page.locator("[aria-labelledby=tour-title]");
+  await card.getByRole("button", { name: "יומן ומערכת שעות" }).click({ timeout: 20_000 });
+  await expect(card).toContainText("1/4");
+  await card.getByRole("button", { name: "לנושא הבא" }).click();
+  await expect(card).toContainText("לומדים יחד");
+  await card.getByRole("button", { name: "הבא", exact: true }).click(); // the last stop of a topic offers only "next"
+  await expect(card.getByRole("button", { name: "לנושא הבא" })).toHaveCount(0);
 });
