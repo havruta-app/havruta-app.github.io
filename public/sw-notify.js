@@ -36,3 +36,10 @@ self.addEventListener("install", (event) => {
     if (!answered) await self.skipWaiting();
   })());
 });
+
+// A page that just opened found this version already waiting. Take over at once if it is the only
+// Havruta window; with more windows open, wait for the banner so no other tab reloads mid-work.
+self.addEventListener("message", (event) => {
+  if (!event.data || event.data.type !== "HAVRUTA_FRESH") return;
+  event.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((wins) => (wins.length <= 1 ? self.skipWaiting() : undefined)));
+});
