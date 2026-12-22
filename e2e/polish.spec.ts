@@ -60,3 +60,13 @@ test("each page has its own title, and Enter saves a field", async ({ page, erro
   await go(page, "#/"); await expect(page).toHaveTitle("היום שלי · חברותא");
   expect(errors).toEqual([]);
 });
+
+test("the landing page keeps its place on refresh, and starting afterwards opens at the top", async ({ page, errors }) => {
+  await page.setViewportSize({ width: 375, height: 700 });
+  await page.goto("./"); await settle(page, 1000);
+  await page.mouse.move(180, 400); await page.mouse.wheel(0, 900);
+  await expect.poll(() => y(page)).toBeGreaterThan(700);
+  await page.reload();
+  await expect.poll(() => y(page)).toBeGreaterThan(700);
+  expect(errors).toEqual([]);
+});

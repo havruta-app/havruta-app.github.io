@@ -25,9 +25,12 @@ it("keeps a newer note and files the rescued text as an earlier version; junk is
 });
 it("an editor that is behind never loses text that arrived meanwhile", async () => {
   await db.notes.put({ ...note(10), body: "from the cloud" });
-  expect(await saveNote("n", { title: "renamed", body: "old", base: "old" })).toBe("from the cloud"); // only the title was edited
+  expect(await saveNote("n", { title: "renamed", body: "old", base: "old", baseTitle: "t" })).toBe("from the cloud"); // only the title was edited
   expect(await bodies()).toEqual(["from the cloud"]);
-  await saveNote("n", { title: "renamed", body: "old and typed", base: "old" });
+  await saveNote("n", { title: "renamed", body: "old and typed", base: "old", baseTitle: "t" });
   expect(await bodies()).toEqual(["old and typed", "from the cloud"]);
-  expect(await saveNote("n", { title: "renamed", body: "old and typed", base: "old and typed" })).toBeNull();
+  await db.notes.update("n", { title: "named elsewhere" });
+  await saveNote("n", { title: "t", body: "old and typed!", base: "old and typed", baseTitle: "t" });
+  expect((await db.notes.get("n"))!.title).toBe("named elsewhere");
+  expect(await saveNote("n", { title: "named elsewhere", body: "old and typed!", base: "old and typed!", baseTitle: "named elsewhere" })).toBeNull();
 });

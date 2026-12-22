@@ -14,8 +14,8 @@ export function rememberScroll() {
   const mark = () => { const y = Math.random().toString(36).slice(2, 10); try { history.replaceState({ ...(history.state as object | null), y }, ""); } catch { /* too many changes in a row (Safari) */ } return y; };
   let at = mine() ?? mark(), was = page(), waiting = 0;
 
-  /** The page now on the screen (App writes it after drawing, once unlocked). */
-  const drawn = () => document.documentElement.dataset.page === page();
+  /** The page now on the screen (App writes it after drawing, once unlocked), or the landing page, which says so itself. */
+  const drawn = () => document.documentElement.dataset.page === page() || document.documentElement.dataset.landing === "1";
   let held = false; // positions the page was pushed to while loading are not where the person was
   const stop = () => { clearInterval(waiting); waiting = 0; };
   for (const e of ["wheel", "touchstart", "keydown", "pointerdown"]) addEventListener(e, () => { if (waiting && !drawn()) return; stop(); held = false; }, { passive: true, capture: true });

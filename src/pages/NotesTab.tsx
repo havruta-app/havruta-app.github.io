@@ -128,7 +128,7 @@ function Editor({ note, all, onOpen, compact }: { note: Note; all: Note[]; onOpe
   const [history, setHistory] = useState(false);
   const [cards, setCards] = useState(false);
   const ta = useRef<HTMLTextAreaElement>(null);
-  const saved = useRef(note.body);
+  const saved = useRef(note.body), savedTitle = useRef(note.title);
 
   // Debounced save; a version of the previous text is kept when the change is real. Leaving the editor saves at once.
   const live = useRef({ body, title });
@@ -136,11 +136,12 @@ function Editor({ note, all, onOpen, compact }: { note: Note; all: Note[]; onOpe
   const titled = useCallback((x: string) => x.trim() || t("notes.untitled"), [t]);
   const store = useCallback(async () => {
     const { body, title } = live.current, base = saved.current;
-    const now = await saveNote(note.id, { title: titled(title), body, base });
+    const now = await saveNote(note.id, { title: titled(title), body, base, baseTitle: savedTitle.current });
+    if (titled(title) !== savedTitle.current) savedTitle.current = titled(title);
     if (body !== base && now !== null) saved.current = body;
     dropAside(note.id);
   }, [note.id, titled]);
-  const dirty = body !== saved.current || titled(title) !== note.title;
+  const dirty = body !== saved.current || titled(title) !== savedTitle.current;
   const unsaved = useRef(false);
   unsaved.current = dirty;
   useEffect(() => {
@@ -161,6 +162,7 @@ function Editor({ note, all, onOpen, compact }: { note: Note; all: Note[]; onOpe
     if (unsaved.current) return;
     if (note.body !== live.current.body) { saved.current = note.body; setBody(note.body); }
     if (note.title !== titled(live.current.title)) setTitle(note.title);
+    savedTitle.current = note.title;
   }, [note.updatedAt]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Quotes from the split study screen land in the text being edited, not in the saved copy behind it.

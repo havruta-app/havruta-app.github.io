@@ -1,4 +1,4 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { grad } from "../components/ui/palette";
 import { enterDemo } from "../demo/mode";
 import { useTranslation } from "react-i18next";
@@ -9,6 +9,7 @@ const WelcomeMore = lazy(() => import("./WelcomeMore"));
 
 /** First thing a new visitor sees: what Havruta is, why it is private, and one way in. */
 export function Welcome({ onStart, started }: { onStart: () => void; started?: boolean }) {
+  useEffect(() => { const d = document.documentElement.dataset; d.landing = "1"; return () => { delete d.landing; }; }, []);
   const { t } = useTranslation();
   const words = t("welcome.heroWords", { returnObjects: true }) as string[];
   const cta = (
