@@ -47,6 +47,7 @@ export function FocusPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-4">
       <h1 className="text-2xl font-bold">⏱️ {t("focus.title")}</h1>
+      <a href="#/hours" className="inline-block text-sm text-brand-700 hover:underline">🤝 {t("hours.focusLink")}</a>
       <div className="grid grid-cols-1 gap-4 md:grid-cols-[1fr_260px]">
         <Card className="flex flex-col items-center gap-4">
           {block && <p className="text-sm text-violet-800">📖 {block.title}</p>}

@@ -3,10 +3,12 @@ import { useTranslation } from "react-i18next";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, getKV, setKV } from "../db/db";
 import { STATUSES, readiness, topicsFrom, type SyllabusState, type TopicState, type TopicStatus } from "../notes/syllabus";
+import type { PackLink } from "../share/payload";
 import { SchemeLine } from "./SchemeLine";
 import { Button, Input } from "./ui";
 
 const SyllabusScan = lazy(() => import("./SyllabusScan"));
+const LinkList = lazy(() => import("../share/StarterCard").then((m) => ({ default: m.LinkList })));
 
 const TONE: Record<TopicStatus, string> = { none: "bg-white text-slate-600 ring-1 ring-slate-300", started: "bg-amber-100 text-amber-900", reviewed: "bg-sky-100 text-sky-900", mastered: "bg-emerald-600 text-white" };
 const ICON: Record<TopicStatus, string> = { none: "○", started: "◔", reviewed: "◑", mastered: "●" };
@@ -19,6 +21,8 @@ export function Syllabus({ courseId }: { courseId: string }) {
   const key = `syllabus.${courseId}`;
   const sections = useLiveQuery(() => db.sections.where("courseId").equals(courseId).toArray(), [courseId]) ?? [];
   const s = useLiveQuery(() => getKV<SyllabusState>(key, empty), [key]) ?? empty;
+  const linksKey = `course.links.${courseId}`;
+  const links = useLiveQuery(() => getKV<PackLink[]>(linksKey, []), [linksKey]) ?? [];
   const [examOnly, setExamOnly] = useState(false);
   const [showHidden, setShowHidden] = useState(false);
   const [title, setTitle] = useState("");
@@ -40,6 +44,7 @@ export function Syllabus({ courseId }: { courseId: string }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2"><Button variant="subtle" onClick={() => setScan(true)}>📄 {t("scan.open")}</Button><SchemeLine courseId={courseId} /></div>
+      {links.length > 0 && <div className="rounded-2xl border border-slate-200 bg-white p-4"><h3 className="mb-2 text-sm font-semibold">🔗 {t("starter.links")}</h3><Suspense fallback={null}><LinkList links={links} onRemove={(u) => void setKV(linksKey, links.filter((l) => l.url !== u))} /></Suspense></div>}
       {scan && <Suspense fallback={null}><SyllabusScan courseId={courseId} onClose={() => setScan(false)} /></Suspense>}
       <div className="rounded-2xl border border-slate-200 bg-white p-4">
         <div className="flex flex-wrap items-center gap-4">

@@ -185,6 +185,19 @@ async function seed(lang: "he" | "en") {
       ch(2, "old", "announcement", he ? "פורסמו פתרונות לגיליון 2" : "Sheet 2 solutions are up", "forums", { at: at - 2 * DAY * 1000, read: true }),
     ]);
   }
+  // Set up from a syllabus, so there is something to share as a starter pack.
+  await setKV(`grades.scheme.${cid(1)}`, { weights: [{ name: he ? "תרגילי בית" : "Homework", kind: "homework", pct: 20 }, { name: he ? "מבחן" : "Exam", kind: "exam", pct: 80 }], magen: true, minExam: 55 });
+  await setKV(`course.links.${cid(1)}`, [{ title: he ? "ויזואליזציה של מבני נתונים" : "Data structure visualizations", url: "https://visualgo.net/en" }, { title: he ? "הקורס של MIT" : "The MIT course", url: "https://ocw.mit.edu/courses/6-006-introduction-to-algorithms-spring-2020/" }]);
+  { const { cleanReview, reviewsKey } = await import("../social/reviews"), ck = courses[0].courseKey;
+    const tips = he ? ["להתחיל את תרגילי הבית ביום שהם עולים, במיוחד הרטובים.", "המבחנים משחזורים של 3 השנים האחרונות הכי דומים.", "התרגולים מוקלטים וברורים מאוד, שווה לראות לפני ההרצאה.", "לא להזניח את ההוכחות, הן חצי מהמבחן.", "", "דף נוסחאות מסודר חוסך המון זמן במבחן."]
+      : ["Start homework the day it is posted, especially the programming ones.", "Reconstructed exams from the last 3 years are the closest.", "The recorded tutorials are very clear; watch them before the lecture.", "Don't neglect the proofs, they are half the exam.", "", "A tidy formula sheet saves a lot of time in the exam."];
+    if (ck) await setKV(reviewsKey(ck), Object.fromEntries(tips.map((tip, i) => { const author = fakeKey(200 + i); return [author, { ...cleanReview({ hours: [8, 10, 7, 12, 9, 8][i], fair: [4, 3, 4, 3, 5, 4][i], material: [5, 4, 5, 4, 4, 5][i], rec: i !== 3, tip, sem: ["2026A", "2025B", "2025A"][i % 3] }), id: `demo-review-${i}`, author, at: t - (i + 1) * 9 * DAY }]; })));
+  }
+  { const { defaultDue, saveEntry, saveProgram } = await import("../life/hours");
+    await saveProgram({ id: "demo-perach", name: he ? "פר״ח" : "Perach mentoring", target: 120, due: defaultDue(), createdAt: Date.now() });
+    const what = he ? ["חונכות: שיעורי בית בחשבון", "חונכות: משחק וקריאה", "מפגש צוות חונכים", "חונכות: הכנה למבחן"] : ["Mentoring: math homework", "Mentoring: games and reading", "Mentors' team meeting", "Mentoring: exam prep"];
+    for (let i = 0; i < 20; i++) await saveEntry({ id: `demo-h-${i}`, p: "demo-perach", date: new Date((t - (i * 4 + 1) * DAY) * 1000).toLocaleDateString("en-CA"), min: i % 4 === 2 ? 180 : 240, from: "16:00", to: i % 4 === 2 ? "19:00" : "20:00", what: what[i % 4], who: he ? "רכזת: מיכל" : "Coordinator: Michal" });
+  }
   await setKV("grades.meta", {
     [cid(1)]: { credits: 3, include: true, category: "required" },
     [cid(2)]: { credits: 4, include: true },

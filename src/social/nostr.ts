@@ -27,6 +27,9 @@ const KIND = 1; // text note; app + room tags keep it scoped
 const APP_TAG = "havruta-v1";
 
 let pool: SimplePool | null = null;
+/** Course reviews use their own connections, so a relay doesn't see them next to posts signed with the main key. */
+let reviewPool: SimplePool | undefined;
+export const getReviewPool = () => (reviewPool ??= new SimplePool());
 export const getPool = () => (pool ??= new SimplePool());
 
 /** The user's own relay list if they changed it, else the current defaults. */
@@ -92,7 +95,7 @@ export async function createPost(d: Draft): Promise<Post> {
 }
 
 registerOutboxHandler("nostr-publish", async (ev: Event) => {
-  const results = await Promise.allSettled(getPool().publish(await relays(), ev));
+  const results = await Promise.allSettled((ev.tags.some((t) => t[1] === "havruta-review") ? getReviewPool() : getPool()).publish(await relays(), ev));
   if (!results.some((r) => r.status === "fulfilled")) throw new Error("No relay accepted the event");
   if (ev.kind === KIND) await db.posts.update(ev.id, { pending: false });
 });

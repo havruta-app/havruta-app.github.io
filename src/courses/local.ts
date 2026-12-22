@@ -31,6 +31,7 @@ export async function deleteLocalCourse(id: string, now = Date.now()) {
     await db.notes.where("courseId").equals(id).modify({ deleted: true, updatedAt: now });
     await db.flashcards.where("courseId").equals(id).delete();
     await setKV(`study.savedQuizzes.${id}`, []);
+    await setKV(`course.links.${id}`, []);
     await addTombstone("courses", id, now);
   });
 }

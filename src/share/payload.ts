@@ -6,10 +6,11 @@
  */
 import type { QuizQ } from "../study/srs";
 import { cleanSet } from "../staff/snippets";
+import { cleanDraft, isEmptyDraft, type SyllabusDraft } from "../study/syllabusParse";
 import { publicUrl } from "../study/chapterLinks";
 
 export const SHARE_VERSION = 1;
-export type ShareKind = "cheatsheet" | "deck" | "quiz" | "free" | "chapters" | "rubric";
+export type ShareKind = "cheatsheet" | "deck" | "quiz" | "free" | "chapters" | "rubric" | "starter";
 
 export interface SheetNote { title: string; body: string }
 export interface SharedSheet { v: 1; t: "cheatsheet"; title: string; course?: string; cols: 2 | 3 | 4; pt: number; dir: "rtl" | "ltr"; titles: boolean; groups: { unit: string; notes: SheetNote[] }[] }
@@ -23,7 +24,10 @@ export interface SharedRec { name: string; url?: string; marks: { t: number; tit
 export interface SharedChapters { v: 1; t: "chapters"; title: string; course?: string; recs: SharedRec[] }
 /** Grading comments between co-TAs: texts and points only. */
 export interface SharedRubric { v: 1; t: "rubric"; title: string; course?: string; set: { max: number; from: "max" | "zero"; items: { text: string; pts: number; cat?: string }[] } }
-export type SharedItem = SharedRubric | SharedSheet | SharedDeck | SharedQuiz | SharedFree | SharedChapters;
+export interface PackLink { title: string; url: string }
+/** The setup of a course for classmates: weights, rules, exam dates, topics and links. Nothing personal (see starter.ts). */
+export interface SharedStarter extends Omit<SyllabusDraft, "emails"> { v: 1; t: "starter"; title: string; course?: string; code?: string; inst?: string; credits?: number; links: PackLink[] }
+export type SharedItem = SharedStarter | SharedRubric | SharedSheet | SharedDeck | SharedQuiz | SharedFree | SharedChapters;
 
 export const LIMITS = {
   /** Decompressed JSON, in bytes: the decompression-bomb guard. */
@@ -37,6 +41,24 @@ export const LIMITS = {
 
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\u0000/g, "").trim().slice(0, max) : "");
 const optStr = (v: unknown, max: number) => str(v, max) || undefined;
+
+/** https links only, without passwords or sign-in tokens; Dropbox and Drive keep the key that makes the link work. */
+export function packUrl(raw: unknown): string | undefined {
+  const clean = publicUrl(typeof raw === "string" ? raw.slice(0, 1000) : undefined);
+  if (!clean) return undefined;
+  const u = new URL(clean), from = new URL((raw as string).trim());
+  if (/(^|\.)(dropbox\.com|google\.com)$/.test(u.hostname)) for (const k of ["rlkey", "resourcekey"]) { const v = from.searchParams.get(k); if (v) u.searchParams.set(k, v); }
+  return u.toString();
+}
+export function cleanLinks(raw: unknown): PackLink[] {
+  const seen = new Set<string>();
+  return (Array.isArray(raw) ? raw : []).slice(0, 60).flatMap((l): PackLink[] => {
+    const x = (l ?? {}) as Record<string, unknown>, url = packUrl(x.url);
+    if (!url || seen.has(url)) return [];
+    seen.add(url);
+    return [{ title: str(x.title, 100) || new URL(url).hostname, url }];
+  }).slice(0, 20);
+}
 
 /** Check and trim an item from outside. null when it is not a valid share of a known kind and version. */
 export function validateShared(raw: unknown): SharedItem | null {
@@ -79,6 +101,12 @@ export function validateShared(raw: unknown): SharedItem | null {
   if (o.t === "rubric") {
     const set = cleanSet(o.set);
     return set ? { v: 1, t: "rubric", title, course, set: { max: set.max, from: set.from, items: set.items.map(({ text, pts, cat }) => ({ text, pts, ...(cat ? { cat } : {}) })) } } : null;
+  }
+  if (o.t === "starter") {
+    const d = cleanDraft({ ...o, emails: [] }), links = cleanLinks(o.links), credits = Number(o.credits);
+    if (isEmptyDraft(d) && !links.length) return null;
+    const { emails: _none, ...rest } = d;
+    return { v: 1, t: "starter", title, course, code: optStr(o.code, 40), inst: optStr(o.inst, 80), credits: credits >= 0.5 && credits <= 40 ? Math.round(credits * 4) / 4 : undefined, ...rest, links };
   }
   if (o.t === "chapters") {
     if (!Array.isArray(o.recs)) return null;

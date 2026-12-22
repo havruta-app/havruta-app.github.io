@@ -34,10 +34,12 @@ const Announcements = lazy(() => import("../components/Announcements"));
 const PastExams = lazy(() => import("../components/PastExams"));
 const PartnerPanel = lazy(() => import("../components/PartnerPanel"));
 const ExamHub = lazy(() => import("../components/ExamHub"));
+const Reviews = lazy(() => import("../components/Reviews"));
+const StarterDialog = lazy(() => import("../share/StarterDialog"));
 const CourseSidePanel = lazy(() => import("../components/CourseSidePanel"));
 const StudyTab = lazy(() => import("../components/Study").then((m) => ({ default: m.StudyTab })));
 
-type Tab = "materials" | "recordings" | "assignments" | "forums" | "grades" | "feed" | "exams" | "examhub" | "study" | "notes" | "ai" | "staff";
+type Tab = "materials" | "recordings" | "assignments" | "forums" | "grades" | "feed" | "exams" | "examhub" | "study" | "notes" | "ai" | "staff" | "reviews";
 
 export function stripHtml(html: string) {
   return new DOMParser().parseFromString(html || "", "text/html").body.textContent?.replace(/\s+\n/g, "\n").trim() ?? "";
@@ -70,6 +72,7 @@ export function CoursePage({ courseId }: { courseId: string }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [verified, setVerified] = useState(false);
+  const [pack, setPack] = useState(false);
   const account = useLiveQuery(async () => { const c = await db.courses.get(courseId); return c ? db.accounts.get(c.accountId) : undefined; }, [courseId]);
   const questions = useLiveQuery(async () => {
     const c = await db.courses.get(courseId);
@@ -128,6 +131,7 @@ export function CoursePage({ courseId }: { courseId: string }) {
               {!local && <a href={whatsappUrl(t("share.courseText", { course: courseName(course), url: SITE_URL }))} target="_blank" rel="noopener noreferrer"
                 className="rounded-full bg-white/70 px-2 py-0.5 font-medium text-emerald-800 hover:bg-white">💬 {t("share.whatsappCourse")}</a>}
               {!local && (isDemo() || localStorage.getItem("havruta.mail.used") === "1") && <a href={`#/mail?course=${encodeURIComponent(courseId)}`} className="rounded-full bg-white/70 px-2 py-0.5 font-medium text-brand-700 hover:bg-white">📧 {t("mail.courseLink")}</a>}
+              <button type="button" onClick={() => setPack(true)} className="rounded-full bg-white/70 px-2 py-0.5 font-medium text-brand-700 hover:bg-white">📦 {t("starter.button")}</button>
               {isLocalCourse(course) && <span className="rounded-full bg-white/70 px-2 py-0.5 text-slate-700">📒 {t("local.badge")}</span>}
               {isLocalCourse(course) && <button type="button" className="rounded-full bg-white/70 px-2 py-0.5 text-red-700 hover:bg-white" onClick={async () => {
                 if (!confirm(t("local.deleteConfirm", { name: courseName(course) }))) return;
@@ -141,6 +145,7 @@ export function CoursePage({ courseId }: { courseId: string }) {
           </Button>}
         </div>
       </header>
+      {pack && <Suspense fallback={null}><StarterDialog course={course} onClose={() => setPack(false)} /></Suspense>}
       {err && <Alert tone="error">{err}</Alert>}
       <div className={local ? "" : "grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_17rem] xl:grid-cols-[minmax(0,1fr)_19rem]"}>
       <div className="min-w-0 space-y-4">
@@ -172,6 +177,7 @@ export function CoursePage({ courseId }: { courseId: string }) {
         { id: "feed", label: t("course.feed"), icon: "💬" },
         ...(course.role !== "staff" ? [{ id: "examhub" as const, label: t("examHub.tab"), icon: "🎯" }] : []),
         { id: "exams", label: t("course.exams"), icon: "🗂️" },
+        ...(course.courseKey ? [{ id: "reviews" as const, label: t("reviews.tab"), icon: "⭐" }] : []),
         { id: "study", label: t("course.study"), icon: "📚" },
         { id: "notes", label: t("course.notes"), icon: "📓" },
         { id: "ai", label: t("course.ai"), icon: "✨" },
@@ -208,6 +214,7 @@ export function CoursePage({ courseId }: { courseId: string }) {
       {tab === "exams" && !isLocalCourse(course) && <Suspense fallback={null}><PastExams courseId={course.id} /></Suspense>}
       {tab === "exams" && <CourseCode courseId={course.id} code={course.courseCode} />}
       {tab === "exams" && <Feed key="exams" exams courseHash={course.courseHash} courseKey={course.courseKey} context={`${course.fullname} ${course.shortname}`} staffName={staffName} showAds={false} />}
+      {tab === "reviews" && course.courseKey && <Suspense fallback={<MaterialsSkeleton />}><Reviews key={course.courseKey} course={course} /></Suspense>}
       {tab === "notes" && <Suspense fallback={<MaterialsSkeleton />}><NotesTab courseId={courseId} courseName={courseName(course)} open={params.get("note") ?? undefined} /></Suspense>}
       {tab === "study" && <Suspense fallback={<MaterialsSkeleton />}><StudyTab courseId={courseId} files={studyFiles} courseName={courseName(course)} /></Suspense>}
       {tab === "ai" && (

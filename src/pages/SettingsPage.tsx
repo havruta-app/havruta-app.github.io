@@ -115,6 +115,7 @@ export function SettingsPage() {
       </SettingsGroup>
       <SettingsGroup id="courses" open={isOpen("courses")} onToggle={() => toggle("courses")}>
         <div id="set-courses" className="scroll-mt-28"><CourseSettings /></div>
+        <a href="#/hours" className="block rounded-2xl border border-slate-200 bg-white p-4 text-sm shadow-sm hover:bg-slate-50"><span className="font-semibold">🤝 {t("hours.title")}</span><span className="block text-xs text-slate-500">{t("hours.setSub")}</span></a>
         <a href="#/miluim" className="block rounded-2xl border border-slate-200 bg-white p-4 text-sm shadow-sm hover:bg-slate-50"><span className="font-semibold">🎖️ {t("miluim.title")}</span><span className="block text-xs text-slate-500">{t("miluim.setSub")}</span></a>
       </SettingsGroup>
       <SettingsGroup id="devices" open={isOpen("devices")} onToggle={() => toggle("devices")}>

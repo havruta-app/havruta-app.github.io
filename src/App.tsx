@@ -27,6 +27,7 @@ const SchedulePage = lazy(() => import("./pages/SchedulePage").then((m) => ({ de
 const MailPage = lazy(() => import("./pages/MailPage").then((m) => ({ default: m.MailPage })));
 const FreePage = lazy(() => import("./pages/FreePage"));
 const MiluimPage = lazy(() => import("./pages/MiluimPage"));
+const HoursPage = lazy(() => import("./pages/HoursPage"));
 const FocusPage = lazy(() => import("./pages/FocusPage").then((m) => ({ default: m.FocusPage })));
 const SettingsPage = lazy(() => import("./pages/SettingsPage").then((m) => ({ default: m.SettingsPage })));
 const JoinGroup = lazy(() => import("./pages/JoinGroup").then((m) => ({ default: m.JoinGroup })));
@@ -166,6 +167,9 @@ export default function App() {
     return () => { live = false; };
   }, [unlocked, route[0]]);
 
+  // Shown in the menu only for students who track scholarship hours.
+  const hasHours = useLiveQuery(async () => unlocked && (await db.kv.where("key").startsWith("private.hours.p.").filter((r) => !!r.value).count()) > 0, [unlocked]) ?? false;
+
   const nav: NavItem[] = [
     { id: "", label: t("nav.dashboard"), icon: "🏠", group: "main" },
     { id: "courses", label: t("nav.courses"), icon: "📚", group: "main" },
@@ -178,6 +182,7 @@ export default function App() {
     { id: "cards", label: t("nav.cards"), icon: "🃏", group: "tools" },
     { id: "notes", label: t("nav.notes"), icon: "📓", group: "tools" },
     { id: "focus", label: t("nav.focus"), icon: "⏱️", group: "tools" },
+    ...(hasHours ? [{ id: "hours", label: t("nav.hours"), icon: "🤝", group: "tools" as const }] : []),
     ...(ownerDevice ? [{ id: "admin", label: t("nav.admin"), icon: "🛡️", group: "end" as const }] : []),
     { id: "settings", label: t("nav.settings"), icon: "⚙️", group: "end" },
   ];
@@ -210,6 +215,7 @@ export default function App() {
   else if (route[0] === "schedule") page = <SchedulePage />;
   else if (route[0] === "free") page = <FreePage />;
   else if (route[0] === "miluim") page = <MiluimPage />;
+  else if (route[0] === "hours") page = <HoursPage />;
   else if (route[0] === "courses") page = <Dashboard mode="courses" />;
   else if (route[0] === "messages") page = <div className="mx-auto max-w-4xl space-y-4"><h1 className="text-2xl font-bold text-slate-900">📣 {t("forums.allTitle")}</h1><Announcements initialOpen={new URLSearchParams(location.hash.split("?")[1] ?? "").get("d") ?? undefined} /></div>;
   else if (route[0] === "recordings") page = <RecordingsPage />;

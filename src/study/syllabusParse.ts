@@ -20,6 +20,12 @@ const KINDS: [PartKind, RegExp][] = [
 ];
 export const kindOfPart = (s: string): PartKind | null => KINDS.find(([, re]) => re.test(s))?.[0] ?? null;
 
+/** Which sitting an exam in the calendar is, from its title. */
+export function termOf(title: string): ExamFound["term"] | null {
+  const m = title.match(/(?:מועד|moed|term|sitting)\s*["'׳]?\s*([אבגabc])(?![א-תa-z])/i)?.[1].toLowerCase();
+  return m ? (({ א: "a", ב: "b", ג: "c" } as Record<string, ExamFound["term"]>)[m] ?? (m as ExamFound["term"])) : null;
+}
+
 const tidy = (s: string) => s.replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, "").replace(/[ \t\u00a0]+/g, " ").trim();
 const label = (s: string) => tidy(s.replace(/^[\s\-–—•*·.:;,()0-9%+]+/, "").replace(/[\s\-–—:;,.(=+]+$/, "").replace(/^(ו|וכן|and|the)\s+/i, "")).slice(0, 80);
 const pad = (n: number) => String(n).padStart(2, "0");

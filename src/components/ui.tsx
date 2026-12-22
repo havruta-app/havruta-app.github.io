@@ -40,7 +40,13 @@ export function Alert({ tone = "info", children }: { tone?: "info" | "error" | "
  * A tab row. When the tabs are wider than the page (course tabs on a narrow window) the row scrolls:
  * arrows appear at the ends, a mouse can drag it or use the wheel, and the selected tab is kept in view.
  */
-export function Tabs<T extends string>({ value, onChange, items }: { value: T; onChange: (v: T) => void; items: { id: T; label: string; icon?: string; badge?: number }[] }) {
+/** On a phone, tabs marked `extra` sit in a "More" menu at the end of the row; the open one stays visible. */
+export function Tabs<T extends string>({ value, onChange, items: all, moreLabel }: { value: T; onChange: (v: T) => void; items: { id: T; label: string; icon?: string; badge?: number; extra?: boolean }[]; moreLabel?: string }) {
+  const [narrow, setNarrow] = useState(() => matchMedia("(max-width: 639px)").matches);
+  const [menu, setMenu] = useState(false);
+  useEffect(() => { const m = matchMedia("(max-width: 639px)"), h = () => setNarrow(m.matches); m.addEventListener("change", h); return () => m.removeEventListener("change", h); }, []);
+  const tucked = moreLabel && narrow ? all.filter((i) => i.extra && i.id !== value) : [];
+  const items = all.filter((i) => !tucked.includes(i)), moreBadge = tucked.reduce((n, i) => n + (i.badge ?? 0), 0);
   const row = useRef<HTMLDivElement>(null);
   const [edge, setEdge] = useState({ start: false, end: false });
   const drag = useRef<{ x: number; left: number; moved: boolean } | null>(null);
@@ -94,13 +100,16 @@ export function Tabs<T extends string>({ value, onChange, items }: { value: T; o
         {items.map((it) => (
           <button key={it.id} role="tab" aria-selected={value === it.id} onClick={() => onChange(it.id)} aria-label={it.badge ? `${it.label} (${it.badge})` : it.label}
             className={`relative flex items-center gap-1.5 whitespace-nowrap px-3 py-2.5 text-sm font-medium transition ${value === it.id ? "text-brand-700" : "text-slate-500 hover:text-slate-800"}`}>
-            {it.icon && <span aria-hidden className={`transition ${value === it.id ? "scale-110" : "grayscale-[50%]"}`}>{it.icon}</span>}
+            {it.icon && <span aria-hidden className={`transition ${value === it.id ? "scale-110" : ""}`}>{it.icon}</span>}
             {it.label}
             {!!it.badge && <span className={`rounded-full px-1.5 text-[11px] font-semibold ${value === it.id ? "bg-brand-700 text-white" : "bg-slate-200 text-slate-600"}`}>{it.badge}</span>}
             <span aria-hidden className={`absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-brand-700 transition-transform duration-300 ${value === it.id ? "scale-x-100" : "scale-x-0"}`} />
           </button>
         ))}
+        {tucked.length > 0 && <button type="button" aria-expanded={menu} onClick={() => setMenu(!menu)} className="flex items-center gap-1.5 whitespace-nowrap px-3 py-2.5 text-sm font-medium text-slate-500">⋯ {moreLabel}{moreBadge > 0 && <span className="rounded-full bg-slate-200 px-1.5 text-[11px] font-semibold text-slate-600">{moreBadge}</span>}</button>}
       </div>
+      {menu && tucked.length > 0 && <div className="mt-2 grid grid-cols-2 gap-2" data-testid="more-tabs">{tucked.map((it) => (
+        <button key={it.id} type="button" onClick={() => { setMenu(false); onChange(it.id); }} className="flex min-h-11 items-center gap-2 rounded-xl bg-white px-3 text-start text-sm text-slate-700 ring-1 ring-slate-200"><span aria-hidden>{it.icon}</span>{it.label}{!!it.badge && <span className="ms-auto rounded-full bg-slate-200 px-1.5 text-[11px] font-semibold text-slate-600">{it.badge}</span>}</button>))}</div>}
       {edge.end && arrow(true)}
     </div>
   );

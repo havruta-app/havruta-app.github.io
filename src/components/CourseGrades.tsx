@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useMemo, useState } from "react";
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, getKV, setKV, type Grade } from "../db/db";
@@ -173,7 +173,9 @@ function ExamCalculator({ courseId, items, rules }: { courseId: string; items: G
       if (s.minExam !== undefined) setMinExam(s.minExam);
     });
   }, [courseId]);
-  useEffect(() => { void setKV(`grades.calc.${courseId}`, { target, magen, manualWeight, minExam }); }, [courseId, target, magen, manualWeight, minExam]);
+  // Saved only once something changed, so opening the page doesn't count as an answer.
+  const written = useRef(JSON.stringify({ target, magen, manualWeight, minExam }));
+  useEffect(() => { const v = { target, magen, manualWeight, minExam }, j = JSON.stringify(v); if (j === written.current) return; written.current = j; void setKV(`grades.calc.${courseId}`, v); }, [courseId, target, magen, manualWeight, minExam]);
 
   const r = needOnExam({ items, examItemId: exam === "manual" ? undefined : Number(exam), examWeight: exam === "manual" ? manualWeight / 100 : undefined, target, assumeOthers: assume, magen, minExam, rules });
   const otherPending = items.some((g) => isLeaf(g) && pct(g) === null && String(g.itemId) !== exam && (w.get(g.itemId) ?? 0) > 0);

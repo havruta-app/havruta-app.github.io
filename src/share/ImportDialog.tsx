@@ -45,7 +45,8 @@ export default function ImportDialog({ item: given, onDone }: { item?: SharedIte
   // Default: the course whose name matches the item's course label, else a new personal course.
   useEffect(() => {
     if (!item || !courses || target) return;
-    const match = item.course && fits(courses).find((c) => c.fullname === item.course || c.shortname === item.course);
+    const code = item.t === "starter" ? item.code : undefined;
+    const match = fits(courses).find((c) => !!item.course && (c.fullname === item.course || c.shortname === item.course)) ?? (code ? courses.filter((c) => c.courseCode === code).sort((a, b) => (b.semester ?? "").localeCompare(a.semester ?? ""))[0] : undefined);
     setTarget(match ? match.id : "new");
     if (!match) setNewName(item.course || item.title);
   }, [item, courses]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -57,9 +58,9 @@ export default function ImportDialog({ item: given, onDone }: { item?: SharedIte
       const courseId = target === "new" ? (await createLocalCourse(newName || item.title || t(`shared.kind.${item.t}`))).id : target;
       // A course made for grading comments is one the user teaches, otherwise they would have nowhere to appear.
       if (target === "new" && item.t === "rubric") await db.courses.update(courseId, { role: "staff" });
-      const { tab, count } = await importShared(item, courseId);
+      const { tab, count, skipped } = await importShared(item, courseId, undefined, (term) => t(`scan.moed.${term}`));
       if (!given) clearPending();
-      toast(t("importItem.done", { n: count, kind: t(`shared.kind.${item.t}`) }));
+      toast(item.t === "starter" ? (skipped?.length ? t("scan.savedExcept", { list: skipped.map((k) => t(`scan.kinds.${k}`)).join(", ") }) : t("starter.done")) : t("importItem.done", { n: count, kind: t(`shared.kind.${item.t}`) }));
       onDone();
       go(`course/${encodeURIComponent(courseId)}?tab=${tab}`);
     } catch {
@@ -78,6 +79,7 @@ export default function ImportDialog({ item: given, onDone }: { item?: SharedIte
         {item && (
           <>
             <p className="text-sm text-slate-700"><span className="font-semibold" dir="auto">{item.title || t(`shared.kind.${item.t}`)}</span> · {t(`shared.kind.${item.t}`)} · {t("importItem.items", { n: shareCount(item) })}</p>
+            {item.t === "starter" && <p className="text-xs text-slate-600">{t("starter.merge")}</p>}
             {isDemo() && <Alert tone="warn">{t("importItem.demo")}</Alert>}
             <label className="block text-xs font-medium text-slate-600" htmlFor="import-course">{t("importItem.where")}</label>
             <Select id="import-course" value={target} onChange={(e) => setTarget(e.target.value)}>

@@ -23,6 +23,7 @@ import { ExtendDeadline } from "./Reminders";
 import { QuotaPills } from "./Quota";
 import Changes from "./Changes";
 
+const HoursWidget = lazy(() => import("./HoursWidget"));
 const PersonalItemDialog = lazy(() => import("./PersonalItemDialog"));
 
 const DAY = 86400;
@@ -438,6 +439,7 @@ export default function Briefing({ courses }: { courses: Course[] }) {
         <AgendaWidget onAdd={setDraft} />
         <MessagesWidget />
         <GradesWidget />
+        <Suspense fallback={null}><HoursWidget /></Suspense>
       </div>
       <CoursesStrip courses={courses} />
       {draft && <Suspense fallback={null}><PersonalItemDialog draft={draft} onClose={() => setDraft(null)} /></Suspense>}

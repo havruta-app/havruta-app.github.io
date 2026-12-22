@@ -16,6 +16,7 @@ import { scoreQuiz, type SharedChapters, type SharedDeck, type SharedItem, type 
 import { formatTime, jumpUrl } from "../study/chapterLinks";
 import { keepPending } from "./pending";
 import { lazy, Suspense } from "react";
+const StarterCard = lazy(() => import("./StarterCard"));
 const FreeWindows = lazy(() => import("../schedule/FreeWindows"));
 
 /** Instagram, Facebook and Line open links in their own browser, where printing and saving often don't work. */
@@ -70,6 +71,7 @@ function ItemView({ route }: { route: string[] }) {
       {item.t === "deck" && <DeckGuest item={item} />}
       {item.t === "quiz" && <QuizGuest item={item} link={link} />}
       {item.t === "chapters" && <ChaptersGuest item={item} />}
+      {item.t === "starter" && <Suspense fallback={null}><StarterCard item={item} /></Suspense>}
       {item.t === "rubric" && <Card><ul className="divide-y divide-slate-100 text-sm">{item.set.items.map((s, i) => <li key={i} className="flex gap-3 py-2"><span className="min-w-0 flex-1 break-words" dir="auto">{s.text}{s.cat && <span className="block text-xs text-slate-500">{s.cat}</span>}</span><bdi dir="ltr" className="font-semibold tabular-nums">{s.pts > 0 ? `+${s.pts}` : s.pts}</bdi></li>)}</ul></Card>}
       {createPortal(
       <div className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur" style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}>
