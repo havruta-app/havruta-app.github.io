@@ -14,6 +14,7 @@ import { findRecordings } from "../moodle/recordings";
 import { useQuotaRules } from "./useQuota";
 import { PostExam } from "./Appeal";
 import { Card } from "./ui";
+import { AskButton } from "../chat/AskButton";
 import { AppIcon } from "./ui/AppIcons";
 
 const HOUR = 3_600_000, DAY = 24 * HOUR;
@@ -69,7 +70,7 @@ export default function ExamHub({ courseId, onTab }: { courseId: string; onTab: 
   return (
     <div data-tour="exam-hub" className="space-y-4">
       <Card className="space-y-3">
-        <h2 className="font-semibold"><AppIcon n="hourglass" /> {t("examHub.countdown")}</h2>
+        <div className="flex items-center gap-2"><h2 className="min-w-0 flex-1 font-semibold"><AppIcon n="hourglass" /> {t("examHub.countdown")}</h2><AskButton place="exam" courseId={courseId} /></div>
         {upcoming.length === 0 ? (
           <p className="text-sm text-slate-600">{t("examHub.noExam")}{" "}
             <a className="text-brand-700 underline" href="#/schedule">{t("examHub.importExams")}</a>{" · "}

@@ -2,6 +2,7 @@
  * Split study: a course PDF next to the notebook or the flashcards. On a phone the panes are tabs.
  * The file is read in the browser; nothing is uploaded.
  */
+import { askAi } from "../chat/open";
 import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
@@ -58,6 +59,7 @@ export default function StudyStudio({ courseId, courseName, source, onClose }: {
   const tab = (on: boolean) => `min-h-9 rounded-lg px-3 text-sm font-medium ${on ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"}`;
   const pdf = file ? <PdfPane blob={file.blob} actions={[
     { id: "quote", icon: "quote", label: t("studio.quote"), run: (x, p) => void quote(x, p) },
+    { id: "ask", icon: "sparkles", label: t("studio.ask"), run: (x, p) => askAi({ place: "pdf", courseId, quote: { label: cite(p), text: x } }) },
     { id: "card", icon: "layers", label: t("studio.toCard"), run: (x, p) => setCard({ text: x.replace(/\s+/g, " "), source: cite(p) }) },
   ]} /> : (
     <div className="grid h-full place-items-center p-4 text-center text-sm text-slate-600">

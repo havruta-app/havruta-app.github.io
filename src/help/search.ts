@@ -18,6 +18,7 @@ const SYNONYMS: string[][] = [
   ["קבוצה", "קבוצות", "group"], ["חדר", "שיחה", "room", "call"], ["מצלמה", "וידאו", "camera"],
   ["השתקה", "להשתיק", "שקט", "mute", "deafen"], ["לוח", "וויטבורד", "ציור", "board", "whiteboard", "draw"],
   ["יומן", "לוח", "לוז", "calendar", "schedule"], ["משימה", "משימות", "task", "todo"], ["גיבוי", "ענן", "backup", "cloud"],
+  ["ai", "בינה", "קלוד", "claude", "gpt", "gemini", "צאט"], ["קוויז", "חידון", "quiz"], ["צבע", "צבעים", "color", "colour"], ["תואר", "degree"],
   ["קוד", "סיסמה", "pin", "password"], ["שכחתי", "forgot"], ["הסתרה", "להסתיר", "מוסתר", "hide", "hidden"],
   ["סיכום", "סיכומים", "מחברת", "notes", "notebook", "summary"], ["כרטיסיות", "כרטיסים", "flashcards", "cards", "anki", "אנקי"],
   ["שיתוף", "לשתף", "share", "וואטסאפ", "whatsapp"], ["התראה", "תזכורת", "התראות", "notification", "reminder"],

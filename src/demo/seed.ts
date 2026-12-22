@@ -236,6 +236,13 @@ async function seed(lang: "he" | "en") {
     note("demo-note-2", 1, "BFS", he ? "מרחקים בגרף לא ממושקל: $O(V+E)$.\n\n```python\nq = deque([s]); dist[s] = 0\n```" : "Distances in an unweighted graph: $O(V+E)$.\n\n```python\nq = deque([s]); dist[s] = 0\n```", { unit: he ? "גרפים" : "Graphs", pinToCheatSheet: true }),
     note("demo-note-3", 1, he ? "משפט המאסטר" : "Master theorem", "$T(n)=aT(n/b)+f(n)$\n\n$$T(n)=\\Theta(n^{\\log_b a})\\text{ if } f(n)=O(n^{\\log_b a-\\epsilon})$$", { unit: he ? "רקורסיה" : "Recursion", pinToCheatSheet: true }),
   ]);
+  { const { demoDocs } = await import("./chat");
+    for (const d of demoDocs(he)) {
+      const id = `${cid(1)}:moodle:${d.title}`, meta = { docId: id, courseId: cid(1), docTitle: d.title };
+      await db.studyDocs.put({ id, courseId: cid(1), title: d.title, kind: "pdf", pages: d.pages.length, emptyPages: 0, chars: d.pages.reduce((n, [, x]) => n + x.length, 0), visualHebrew: false, fixedHebrew: false, source: "moodle", addedAt: Date.now() });
+      await db.studyChunks.bulkPut(d.pages.map(([page, text], index) => ({ ...meta, id: `${id}:${page}:${index}`, page, index, text })));
+    }
+  }
   await setKV("grades.manual", [
     { id: "d1", name: he ? "מבוא למדעי המחשב" : "Intro to CS", credits: 4, grade: 86, semester: "2024a", category: "required" },
     { id: "d2", name: he ? "חדו״א 1מ׳" : "Calculus 1", credits: 5, grade: 71, semester: "2024a", category: "science" },

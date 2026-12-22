@@ -67,7 +67,7 @@ export function CitationPanel({ target, onClose }: { target: CiteTarget; onClose
     <div className="fixed inset-0 z-50" role="presentation">
       <button type="button" aria-label={t("cite.close")} onClick={onClose} className="absolute inset-0 bg-slate-900/40" />
       <aside ref={panel} tabIndex={-1} role="dialog" aria-modal="true" aria-label={t("cite.title", { title: target.title, page: pageLabel })}
-        className="absolute inset-x-0 bottom-0 flex max-h-[85vh] flex-col rounded-t-3xl bg-white shadow-2xl outline-none sm:inset-y-0 sm:end-0 sm:start-auto sm:max-h-none sm:w-[28rem] sm:rounded-none sm:rounded-s-3xl">
+        className="absolute inset-x-0 bottom-0 flex max-h-[85dvh] flex-col rounded-t-3xl bg-white shadow-2xl outline-none sm:inset-y-0 sm:end-0 sm:start-auto sm:max-h-none sm:w-[28rem] sm:rounded-none sm:rounded-s-3xl">
         <header className="flex items-start gap-2 border-b border-slate-100 p-4">
           <div className="min-w-0 flex-1">
             <p className="text-xs text-slate-500"><AppIcon n="file" /> {t("cite.source")}</p>

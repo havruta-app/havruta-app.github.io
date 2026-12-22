@@ -223,10 +223,11 @@ function OpenToggle({ g }: { g: Group }) {
 function GroupAi({ g, courseName }: { g: Group; courseName: string }) {
   const { t } = useTranslation();
   const posts = useLiveQuery(() => db.posts.where("groupId").equals(g.id).filter((p) => !p.hidden).sortBy("createdAt"), [g.id]) ?? [];
+  const mine = useLiveQuery(async () => (await db.courses.where("courseHash").equals(g.courseHash).first())?.id, [g.courseHash]);
   return (
     <Card className="space-y-3">
       <p className="text-sm text-slate-600">{posts.length ? t("chat.aiSub") : t("chat.groupEmpty")}</p>
-      <AiChat scope={`group:${g.id}`} about={`${t("chat.aiTitle")}: ${g.name} · ${courseName}`} contextLabel={t("chat.groupCtx", { n: posts.length })}
+      <AiChat scope={`group:${g.id}`} courseId={mine} about={`${t("chat.aiTitle")}: ${g.name} · ${courseName}`} contextLabel={t("chat.groupCtx", { n: posts.length })}
         context={groupContext(posts)} presets={t("chatPresets.group", { returnObjects: true }) as AiPreset[]}
         courseHash={g.courseHash} groupId={g.id} shareTitle={`${g.name} — AI`} />
     </Card>

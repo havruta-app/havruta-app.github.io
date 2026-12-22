@@ -7,6 +7,7 @@ import { parseJson } from "../lib/safe";
 import { vault } from "../crypto/vault";
 import { getKV, setKV } from "../db/db";
 import { track } from "../usageLazy";
+import { isDemo } from "../demo/mode";
 
 export type Provider = "anthropic" | "openai" | "gemini";
 
@@ -74,14 +75,29 @@ export function attachmentTokens(a: ChatAttachment) {
 }
 
 /** What the next message will roughly cost (input, and a typical answer), in USD. 0 when the price is unknown. */
-export async function estimateChatCost(o: Pick<ChatOptions, "system" | "context" | "turns">, expectedOutput = 1500) {
+export async function estimateChatCost(o: Pick<ChatOptions, "system" | "context" | "turns">, expectedOutput = 1500, extraTokens = 0) {
   const s = await getLlmSettings();
-  const input = roughTokens(o.system) + roughTokens(o.context ?? "") + o.turns.reduce((n, t) => n + roughTokens(t.text) + (t.attachments ?? []).reduce((k, a) => k + attachmentTokens(a), 0), 0);
+  const input = extraTokens + roughTokens(o.system) + roughTokens(o.context ?? "") + o.turns.reduce((n, t) => n + roughTokens(t.text) + (t.attachments ?? []).reduce((k, a) => k + attachmentTokens(a), 0), 0);
   return { input, usd: estimate(s.model, s.provider, input, expectedOutput), known: MODELS[s.provider].some((m) => m.id === s.model && m.inPerM > 0) };
 }
 
 export class LlmError extends Error {
-  constructor(message: string, public code: "NO_KEY" | "BUDGET" | "REFUSAL" | "API" | "FILE_UNSUPPORTED") { super(message); }
+  constructor(message: string, public code: "NO_KEY" | "BUDGET" | "REFUSAL" | "API" | "FILE_UNSUPPORTED" | "BAD_KEY" | "RATE" | "BUSY" | "MODEL" | "TOO_LONG" | "NETWORK") { super(message); }
+}
+
+/** What a provider's HTTP status means for the student. The body is read only to tell "too long" apart; it is never logged. */
+export function httpError(status: number, body = ""): LlmError {
+  const code = status === 401 || status === 403 || (status === 400 && /api.?key/i.test(body)) ? "BAD_KEY" : status === 429 ? "RATE" : status === 404 ? "MODEL"
+    : status === 413 || /context.{0,12}length|too long|too large|maximum context/i.test(body) ? "TOO_LONG" : status >= 500 ? "BUSY" : "API";
+  return new LlmError(`HTTP ${status}`, code);
+}
+/** fetch that turns "no connection" and blocked requests into one clear error. */
+async function call(url: string, init: RequestInit): Promise<Response> {
+  let res: Response;
+  try { res = await fetch(url, init); }
+  catch (e) { if ((e as Error)?.name === "AbortError") throw e; throw new LlmError("Network", "NETWORK"); }
+  if (!res.ok) throw httpError(res.status, (await res.text().catch(() => "")).slice(0, 2000));
+  return res;
 }
 
 /** One-shot request (kept for simple callers). */
@@ -91,6 +107,7 @@ export function streamCompletion(o: StreamOptions): Promise<Usage> {
 
 /** A multi-turn conversation, streamed. History is sent each time; stable parts are cached where the provider supports it. */
 export async function streamChat(o: ChatOptions): Promise<Usage> {
+  if (isDemo()) return (await import("../demo/chat")).demoStream(o); // sample answers: no key, no cost, no network
   const s = await getLlmSettings();
   const key = await vault.get(keyName(s.provider));
   if (!key) throw new LlmError("No API key", "NO_KEY");
@@ -151,9 +168,9 @@ async function streamAnthropic(apiKey: string, model: string, o: ChatOptions): P
     return { input, output, costUsd: estimate(model, "anthropic", input - cached * 0.9, output) };
   } catch (e) {
     if (e instanceof LlmError) throw e;
-    if (e instanceof Anthropic.AuthenticationError) throw new LlmError("Invalid Anthropic API key", "API");
-    if (e instanceof Anthropic.RateLimitError) throw new LlmError("Rate limited — try again shortly", "API");
-    if (e instanceof Anthropic.APIError) throw new LlmError(e.message, "API");
+    if (e instanceof Anthropic.APIUserAbortError) throw new DOMException("Stopped", "AbortError");
+    if (e instanceof Anthropic.APIConnectionError) throw new LlmError("Network", "NETWORK");
+    if (e instanceof Anthropic.APIError) { const x = httpError(e.status ?? 500, e.message); throw x.code === "API" ? new LlmError(e.message, "API") : x; }
     throw e;
   }
 }
@@ -183,18 +200,24 @@ async function streamOpenAI(apiKey: string, model: string, o: ChatOptions): Prom
     for (const a of t.attachments) {
       if (a.text !== undefined) parts.push({ type: "text", text: `<file name="${a.name}">\n${a.text}\n</file>` });
       else if (a.mime.startsWith("image/")) parts.push({ type: "image_url", image_url: { url: `data:${a.mime};base64,${a.data}` } });
-      else throw new LlmError(a.name, "FILE_UNSUPPORTED");
+      else {
+        // OpenAI's chat endpoint takes no PDF here: read its text on the device and send that. A scan has none.
+        const { extract } = await import("../study/extract");
+        const pages = (await extract(new Blob([Uint8Array.from(atob(a.data ?? ""), (c) => c.charCodeAt(0))], { type: a.mime }), a.name).catch(() => null))?.pages ?? [];
+        const text = pages.map((p) => `[p. ${p.n}]\n${p.text}`).join("\n\n").slice(0, 200_000);
+        if (pages.reduce((n, p) => n + p.text.trim().length, 0) < 40) throw new LlmError(a.name, "FILE_UNSUPPORTED");
+        parts.push({ type: "text", text: `<file name="${a.name}">\n${text}\n</file>` });
+      }
     }
     parts.push({ type: "text", text: t.text });
     messages.push({ role: "user", content: parts });
   }
-  const res = await fetch("https://api.openai.com/v1/chat/completions", {
+  const res = await call("https://api.openai.com/v1/chat/completions", {
     method: "POST",
     signal: o.signal,
     headers: { "content-type": "application/json", authorization: `Bearer ${apiKey}` },
     body: JSON.stringify({ model, stream: true, stream_options: { include_usage: true }, messages }),
   });
-  if (!res.ok) throw new LlmError(`OpenAI HTTP ${res.status}`, "API");
   let input = 0, output = 0;
   for await (const data of sseLines(res)) {
     if (data === "[DONE]") break;
@@ -216,13 +239,12 @@ async function streamGemini(apiKey: string, model: string, o: ChatOptions): Prom
       { text: t.text },
     ],
   }));
-  const res = await fetch(url, {
+  const res = await call(url, {
     method: "POST",
     signal: o.signal,
     headers: { "content-type": "application/json", "x-goog-api-key": apiKey },
     body: JSON.stringify({ systemInstruction: { parts: [{ text: fullSystem(o) }] }, contents }),
   });
-  if (!res.ok) throw new LlmError(`Gemini HTTP ${res.status}`, "API");
   let input = 0, output = 0;
   for await (const data of sseLines(res)) {
     const j = parseJson<Record<string, any> | null>(data, null);
@@ -237,7 +259,7 @@ async function streamGemini(apiKey: string, model: string, o: ChatOptions): Prom
 export const prompts = {
   system(lang: string, who: "student" | "staff" = "student", where = "") {
     const language = `Answer in ${lang === "he" ? "Hebrew" : "English"} unless the user writes in another language.`;
-    const style = "This is a conversation: keep answers focused and readable (short paragraphs, headings and lists where they help, Markdown). Ask a short clarifying question when the request is ambiguous. When the material in <material> is the source of a point, say which section it comes from; say plainly when the material is not enough, and mark general knowledge as such.";
+    const style = "This is a conversation: keep answers focused and readable (short paragraphs, headings and lists where they help, Markdown). Ask a short clarifying question when the request is ambiguous. When the material in <material> is the source of a point, say which section it comes from; say plainly when the material is not enough, and mark general knowledge as such. Write formulas as $...$ or $$...$$, and code in fenced blocks with the language. Courses may have a name the student chose; use that name.";
     const ctx = where ? ` The conversation is about: ${where}.` : "";
     if (who === "staff") return `You are a teaching assistant inside Havruta, helping a member of a course's teaching staff (TA or lecturer).${ctx} ${language} ${style} You may write exercises, full solutions, rubrics and announcements for them.`;
     return `You are a study partner inside Havruta, a learning app for university students.${ctx} ${language} ${style} Help the student learn: explain, give hints, quiz them, check their reasoning and point to mistakes. Do not write graded work (homework answers, code or text to hand in) for them to submit as their own; when asked, offer a guided path or a similar worked example instead.`;

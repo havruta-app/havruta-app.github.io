@@ -185,7 +185,7 @@ function DeckGuest({ item }: { item: SharedDeck }) {
 }
 
 /** One question at a time with instant feedback, then the score and a WhatsApp challenge. */
-function QuizGuest({ item, link }: { item: SharedQuiz; link: string }) {
+export function QuizGuest({ item, link }: { item: SharedQuiz; link: string }) {
   const { t } = useTranslation();
   const qs = item.qs;
   const [i, setI] = useState(0);
@@ -201,7 +201,7 @@ function QuizGuest({ item, link }: { item: SharedQuiz; link: string }) {
         <p className="text-4xl" aria-hidden>{s.correct === s.total ? <AppIcon n="medal" /> : s.correct >= s.total * 0.7 ? <AppIcon n="thumb" /> : <AppIcon n="book" />}</p>
         <p className="text-xl font-bold" aria-live="polite">{t("study.quiz.score", { score: s.correct, total: s.total })}</p>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          <a className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#25D366] px-4 font-semibold text-white" href={whatsappUrl(`${msg} ${link}`)} target="_blank" rel="noopener noreferrer"><AppIcon n="chat" /> {t("shared.challenge")}</a>
+          {link && <a className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#25D366] px-4 font-semibold text-white" href={whatsappUrl(`${msg} ${link}`)} target="_blank" rel="noopener noreferrer"><AppIcon n="chat" /> {t("shared.challenge")}</a>}
           <Button variant="subtle" onClick={() => { setI(0); setPicks(qs.map(() => null)); setShown(false); }}><AppIcon n="refresh" /> {t("shared.again")}</Button>
         </div>
         <ol className="space-y-1 text-start text-sm">

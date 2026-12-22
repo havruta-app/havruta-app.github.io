@@ -11,6 +11,7 @@ import { HelpIndex, type Answer } from "./search";
 import { StuckActions } from "../components/StuckHelp";
 import { useFocusTrap } from "../components/useFocusTrap";
 import { Input } from "../components/ui";
+import { askAi } from "../chat/open";
 import { AppIcon } from "../components/ui/AppIcons";
 
 type Turn = { id: number; q: string; a: Answer } | { id: number; cat: KbCat } | { id: number; article: KbArticle };
@@ -76,6 +77,7 @@ export default function Assistant({ info, onClose }: { info: string; onClose: ()
         {a.tier === "medium" && <><p className="text-sm text-slate-600">{t("help.maybe")}</p>
           <div className="flex flex-col gap-1.5">{a.hits.slice(0, 3).map((h) => <Chip key={h.a.id} onClick={() => open(h.a)}><AppIcon n={h.a.icon} /> {L(h.a).t}</Chip>)}</div></>}
         {a.tier === "low" && <><p className="text-sm text-slate-600">{t("help.notSure")}</p><Cats /></>}
+        {a.tier !== "high" && <button type="button" onClick={() => { onClose(); askAi({ place: "help", seed: turn.q }); }} className="me-1.5 min-h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50"><AppIcon n="sparkles" /> {t("chat.askAi")}</button>}
         {(a.contact || a.tier === "low") && (
           <button type="button" onClick={() => setTab("contact")} className="min-h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50"><AppIcon n="chat" /> {t("help.toContact")}</button>
         )}

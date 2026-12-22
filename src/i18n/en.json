@@ -297,7 +297,14 @@
     "noKey": "Add an AI API key in Settings first.",
     "budget": "Monthly AI budget reached. Change it in Settings.",
     "refusal": "The model declined this request.",
-    "share": "Share to course feed"
+    "share": "Share to course feed",
+    "badKey": "The provider rejected the key. Check it in Settings.",
+    "rate": "You reached the provider's rate limit. Wait a minute and try again.",
+    "busy": "The provider is busy right now. Try again in a moment.",
+    "badModel": "This key can't use the chosen model. Pick another one in Settings.",
+    "tooLong": "This chat is too long for the model. Start a new one or turn some sources off.",
+    "network": "Couldn't reach the AI provider. Check your connection or ad blocker and try again.",
+    "failed": "The AI request failed: {{msg}}"
   },
   "groups": {
     "title": "Study groups",
@@ -1138,7 +1145,6 @@
     "copied": "Copied",
     "thinking": "Thinking…",
     "toSettings": "Settings",
-    "contextHint": "This is what the AI sees in this chat. It goes only to the AI provider you chose, with your own key.",
     "estimate": "The next message will cost about ${{cost}}",
     "estimateUnknown": "Model price unknown, so no cost estimate",
     "spent": "This chat so far: ${{cost}}",
@@ -1158,12 +1164,86 @@
     "roomInsert": "Add to notes",
     "roomEmpty": "Write something in the shared notes or the chat first.",
     "assignAi": "AI help",
-    "courseCtx": "Course material ({{n}} units)",
-    "courseCtxStaff": "Course material and feed questions",
     "assignCtx": "Assignment instructions",
     "groupCtx": "{{n}} group messages",
     "roomCtx": "The session's notes and chat",
-    "groupEmpty": "No messages in the group yet. You can still ask about the course material."
+    "groupEmpty": "No messages in the group yet. You can still ask about the course material.",
+    "history": "Past chats",
+    "backToChat": "Back to chat",
+    "noHistory": "No past chats yet.",
+    "searchHistory": "Search chats",
+    "rename": "Rename",
+    "noMatch": "No chats found.",
+    "clearAll": "Delete all chats",
+    "clearConfirm": "Delete all the chats here? This can't be undone.",
+    "deleted": "Chat deleted",
+    "readsFrom": "Answers from:",
+    "readsNothing": "Answers without your material",
+    "allSrc": "All",
+    "noneSrc": "None",
+    "personal": "Personal",
+    "unread": "Files not read yet. Tap one to read it on this device, so answers can point to its pages:",
+    "sourcesHint": "Only the passages that match your question are sent, and only to the AI provider you chose, with your own key.",
+    "sourcesHintStaff": "Only course material is sent. Students' grades, submissions and names are never included.",
+    "setupTitle": "The assistant runs on your own AI key",
+    "setup1": "Paste a Claude, OpenAI or Gemini key once. It is stored encrypted on this device and never passes through us.",
+    "setup2": "You pay the provider directly for what you use, up to a monthly cap you set.",
+    "setup3": "You can ask without a key too: it searches the material on this device and shows where it is written.",
+    "addKey": "Add a key",
+    "sources": "Sources",
+    "copyFailed": "The browser blocked copying. Select the text and copy it instead.",
+    "toNote": "To notebook",
+    "noteSaved": "Saved in the course notebook",
+    "openNote": "Open",
+    "toSheet": "To formula sheet",
+    "sheetSaved": "Added to the formula sheet",
+    "toCards": "Flashcards",
+    "toQuiz": "Quiz from this answer",
+    "toTask": "Calendar task",
+    "again": "Another answer",
+    "edit": "Edit the question",
+    "editing": "Editing your last question. The old answer will be replaced.",
+    "cardsTitle": "Flashcards from this answer",
+    "quizTitle": "Quiz from this answer",
+    "dropCard": "Remove card {{n}}",
+    "keepCards_one": "Save 1 card",
+    "keepCards_other": "Save {{count}} cards",
+    "keepQuiz": "Save in the course",
+    "retry": "Try again",
+    "saveFailed": "The chat wasn't saved on this device. Copy the answer to keep it.",
+    "ready": "The answer is ready",
+    "stopped": "The answer was stopped midway.",
+    "offline": "You're offline. You can search the material on this device, and your chats are kept.",
+    "localPlaceholder": "Search the material on this device…",
+    "localSend": "Search",
+    "localBadge": "Found on this device, no AI",
+    "localFound": "The places in the material closest to your question:",
+    "localNone": "Nothing on this device matches. Try other words, or add files under \"Answers from\".",
+    "demoCost": "Demo mode: sample answers, nothing is sent",
+    "tokens": "About {{n}} tokens",
+    "askAi": "Ask AI",
+    "allCourses": "All courses",
+    "helpTitle": "Help with Havruta",
+    "srcHelp": "Havruta's guide",
+    "feedCtx": "Questions from the course feed",
+    "src": {
+      "staff": "Staff message",
+      "note": "Note",
+      "recording": "Recording",
+      "outline": "Course contents",
+      "deadlines": "Open deadlines",
+      "grading": "Grade breakdown",
+      "grades": "My grades"
+    },
+    "place": {
+      "general": "Questions about all your courses and the app",
+      "exam": "Exam preparation from the course material",
+      "grades": "Your grades are off. You can turn them on under \"Answers from\"",
+      "pdf": "A question about the passage you selected",
+      "staff": "Help for teaching staff, from course material only",
+      "help": "How to do things in Havruta"
+    },
+    "reattach": "The file isn't kept on this device. Attach it again and send: {{names}}"
   },
   "chatPresets": {
     "course": {
@@ -1343,6 +1423,146 @@
         "icon": "target",
         "label": "Check questions",
         "prompt": "Write 5 short self-check questions on what we covered in the session."
+      }
+    ],
+    "general": [
+      {
+        "id": "week",
+        "icon": "calendar",
+        "label": "What should I do this week?",
+        "prompt": "Going by my open deadlines, what should I do this week and in what order?"
+      },
+      {
+        "id": "where",
+        "icon": "search",
+        "label": "Where is this in my material?",
+        "prompt": "Where in my material is this explained: ",
+        "draft": true
+      },
+      {
+        "id": "explain",
+        "icon": "bulb",
+        "label": "Explain a concept",
+        "prompt": "Explain simply, with an example: ",
+        "draft": true
+      },
+      {
+        "id": "app",
+        "icon": "help",
+        "label": "How do I do this in Havruta?",
+        "prompt": "In Havruta, how do I ",
+        "draft": true
+      }
+    ],
+    "exam": [
+      {
+        "id": "plan",
+        "icon": "calendar",
+        "label": "Exam review plan",
+        "prompt": "Build me an exam review plan from the material: what to study each day, where to start and what matters most."
+      },
+      {
+        "id": "quiz",
+        "icon": "target",
+        "label": "Quiz me",
+        "prompt": "Quiz me for the exam: ask one question at a time, wait for my answer and give short feedback."
+      },
+      {
+        "id": "hard",
+        "icon": "alert",
+        "label": "The hard topics",
+        "prompt": "Which topics in the material are hardest, and what are the common mistakes in each?"
+      },
+      {
+        "id": "sheet",
+        "icon": "printer",
+        "label": "Start a formula sheet",
+        "prompt": "Collect the important formulas and definitions from the material, short and organized by topic."
+      }
+    ],
+    "grades": [
+      {
+        "id": "need",
+        "icon": "target",
+        "label": "What do I need on the exam?",
+        "prompt": "From the grade breakdown and my grades, what do I need on the exam to finish with 85? Show the calculation."
+      },
+      {
+        "id": "focus",
+        "icon": "trend",
+        "label": "Where should I put effort?",
+        "prompt": "From my grades and the grade breakdown, which course or assignment would extra effort change most?"
+      },
+      {
+        "id": "rules",
+        "icon": "file",
+        "label": "Understand the grade breakdown",
+        "prompt": "Explain how the grade is made in this course, including magen, exam sittings and dropped lowest grades if any: ",
+        "draft": true
+      }
+    ],
+    "pdf": [
+      {
+        "id": "explain",
+        "icon": "bulb",
+        "label": "Explain the passage",
+        "prompt": "Explain the passage I selected, step by step and simply."
+      },
+      {
+        "id": "example",
+        "icon": "write",
+        "label": "An example",
+        "prompt": "Give one worked example of the passage I selected."
+      },
+      {
+        "id": "ask",
+        "icon": "target",
+        "label": "Check questions",
+        "prompt": "Ask me three short questions about the passage I selected."
+      }
+    ],
+    "staff": [
+      {
+        "id": "rubric",
+        "icon": "checkCircle",
+        "label": "Grading rubric",
+        "prompt": "Build a detailed grading rubric (points per part, common mistakes and deductions) for: ",
+        "draft": true
+      },
+      {
+        "id": "comment",
+        "icon": "write",
+        "label": "Word a feedback comment",
+        "prompt": "Word short, clear and respectful feedback for a student about this mistake (no identifying details): ",
+        "draft": true
+      },
+      {
+        "id": "recitation",
+        "icon": "cap",
+        "label": "Prepare a recitation",
+        "prompt": "Help me prepare a recitation on the current topics: goals, outline, worked examples of rising difficulty and common mistakes."
+      },
+      {
+        "id": "announce",
+        "icon": "megaphone",
+        "label": "Announcement to students",
+        "prompt": "Draft a short, clear announcement to the course students about: ",
+        "draft": true
+      }
+    ],
+    "help": [
+      {
+        "id": "start",
+        "icon": "sparkles",
+        "label": "What should I know first?",
+        "prompt": "What are the five things most worth knowing in Havruta, and how do I get to each?"
+      },
+      {
+        "id": "how",
+        "icon": "help",
+        "label": "How do I…",
+        "prompt": "In Havruta, how do I ",
+        "draft": true
       }
     ]
   },
@@ -1648,7 +1868,21 @@
       "cramDone_one": "You went through the card ({{tries}}).",
       "cramDone_other": "You went through all {{count}} cards ({{tries}}).",
       "tries_one": "1 try",
-      "tries_other": "{{count}} tries"
+      "tries_other": "{{count}} tries",
+      "left": "{{left}} left · {{done}} done",
+      "undoGrade": "Back to previous",
+      "srsDone_one": "1 card done, in {{tries}}",
+      "srsDone_other": "{{count}} cards done, in {{tries}}",
+      "keys": "Space: flip · 1–4: grade · Z: previous",
+      "swipe": "Swipe right: knew it · left: again",
+      "edit": "Edit card",
+      "deleted": "Card deleted",
+      "one": "One card",
+      "many": "Several at once",
+      "manyPh": "What is AVL? ; A balanced search tree\nThe tree height is {{ex}}",
+      "manyHint": "One card per line: question ; answer. You can also paste from a table.",
+      "addMany_one": "Add 1 card",
+      "addMany_other": "Add {{count}} cards"
     },
     "quiz": {
       "tab": "Practice quiz",
@@ -2129,7 +2363,14 @@
       "code": "Inline code",
       "math": "Formula",
       "block": "Code block",
-      "link": "Link to a note"
+      "link": "Link to a note",
+      "undo": "Undo",
+      "redo": "Redo",
+      "heading": "Heading",
+      "bullets": "List",
+      "numbers": "Numbered list",
+      "quote": "Quote",
+      "mathBlock": "Formula on its own line"
     },
     "body": "Note text",
     "placeholder": "Write here. **bold**, $formula$, ```code```, and [[another note]] to link.",
@@ -2162,7 +2403,8 @@
     "allUnits": "All units",
     "showTitles": "Titles",
     "sheetEmpty": "Mark notes \"On the formula sheet\" and they show here, grouped by unit.",
-    "sections": "Notes and syllabus"
+    "sections": "Notes and syllabus",
+    "saving": "Saving…"
   },
   "syllabus": {
     "title": "Syllabus",
@@ -4114,7 +4356,8 @@
     "pickWord": "Select a word in the sentence first",
     "saveCard": "Save flashcard",
     "cardSaved_one": "Flashcard saved",
-    "cardSaved_other": "{{count}} flashcards saved"
+    "cardSaved_other": "{{count}} flashcards saved",
+    "ask": "Ask AI"
   },
   "scan": {
     "open": "Scan syllabus",

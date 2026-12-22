@@ -1,4 +1,5 @@
 import { createContext, Fragment, useContext, useEffect, useState, type ReactNode } from "react";
+import "./code.css";
 import { useTranslation } from "react-i18next";
 import { AppIcon } from "./ui/AppIcons";
 
@@ -42,20 +43,38 @@ export function safeHref(href: string): string | null {
   } catch { return null; }
 }
 
+const WORDS = /^(?:and|as|async|await|begin|bool|boolean|break|case|catch|char|class|const|continue|def|default|del|do|double|elif|else|end|enum|except|export|extends|false|False|finally|float|for|from|function|if|import|in|int|interface|is|lambda|let|long|new|None|not|null|nullptr|or|pass|private|public|raise|return|select|SELECT|FROM|WHERE|JOIN|GROUP|ORDER|BY|INSERT|UPDATE|self|static|struct|switch|template|this|throw|true|True|try|type|typedef|using|var|void|while|with|yield)$/;
+/** Light colouring for code: comments, strings, numbers and keywords. Text nodes only, never HTML. */
+function highlight(code: string, lang: string): ReactNode {
+  if (code.length > 20_000) return code;
+  const hash = /^(py|python|r|sh|bash|yaml|rb|ruby|matlab|m)$/i.test(lang) || (!lang && /^\s*#/m.test(code));
+  const re = new RegExp(`(${hash ? "#[^\\n]*|" : ""}${/^(sql|matlab|m)$/i.test(lang) ? "(?:--|%)[^\\n]*" : hash ? "(?!)" : "\\/\\/[^\\n]*"}|\\/\\*[\\s\\S]*?\\*\\/)|("(?:[^"\\\\\\n]|\\\\.)*"|'(?:[^'\\\\\\n]|\\\\.)*')|(\\b\\d[\\w.]*)|([A-Za-z_]\\w*)`, "g");
+  const out: ReactNode[] = []; let last = 0, m: RegExpExecArray | null;
+  while ((m = re.exec(code))) {
+    const cls = m[1] ? "code-note" : m[2] ? "code-str" : m[3] ? "code-num" : WORDS.test(m[0]) ? "code-key" : "";
+    if (!cls) continue;
+    if (m.index > last) out.push(code.slice(last, m.index));
+    out.push(<span key={m.index} className={cls}>{m[0]}</span>);
+    last = m.index + m[0].length;
+  }
+  out.push(code.slice(last));
+  return out;
+}
+
 function CodeBlock({ code, lang }: { code: string; lang: string }) {
   const { t } = useTranslation();
   const [copied, setCopied] = useState(false);
   return (
-    <div className="md-code overflow-hidden rounded-lg bg-slate-900" dir="ltr" style={ISOLATE}>
-      <div className="md-code-bar flex items-center justify-between bg-slate-800 px-3 py-1 text-[11px] text-slate-300">
+    <div className="md-code overflow-hidden rounded-lg code-box" dir="ltr" style={ISOLATE}>
+      <div className="md-code-bar flex items-center justify-between px-3 py-1 text-[11px]">
         <span>{lang || "code"}</span>
-        <button type="button" className="rounded px-1.5 hover:bg-slate-700" onClick={() => {
+        <button type="button" className="rounded px-1.5 hover:bg-white/10" onClick={() => {
           void navigator.clipboard?.writeText(code).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); });
         }}>
           {copied ? <><AppIcon n="check" /> {t("md.copied")}</> : <><AppIcon n="copy" /> {t("md.copy")}</>}
         </button>
       </div>
-      <pre className="overflow-x-auto p-3 text-start text-xs leading-relaxed text-slate-100"><code>{code}</code></pre>
+      <pre className="overflow-x-auto p-3 text-start text-xs leading-relaxed"><code>{highlight(code, lang)}</code></pre>
     </div>
   );
 }
@@ -68,10 +87,14 @@ const INLINE = /(`[^`]+`)|(\*\*[^*]+\*\*)|(__[^_]+__)|(\*[^*\s][^*]*\*)|(\[[^\]]
 export const WikiContext = createContext<((title: string) => void) | null>(null);
 /** AI answers pass a handler so a source number like [2] opens that source. Elsewhere it stays text. */
 export const CiteContext = createContext<((n: number) => void) | null>(null);
+/** With names for the sources, a number shows as a small label ("Lecture 4 · p. 17"); a number without a source stays text. */
+export const CiteNames = createContext<((n: number) => string | undefined) | null>(null);
 function CiteLink({ n }: { n: number }) {
-  const open = useContext(CiteContext);
+  const open = useContext(CiteContext), names = useContext(CiteNames);
   const { t } = useTranslation();
-  if (!open) return <>{`[${n}]`}</>;
+  const name = names?.(n);
+  if (!open || (names && !name)) return <>{`[${n}]`}</>;
+  if (name) return <button type="button" onClick={() => open(n)} title={t("cite.open", { n })} className="mx-0.5 inline-block max-w-full truncate rounded-full bg-brand-50 px-2 align-baseline text-[0.78em] font-medium leading-5 text-brand-800 ring-1 ring-brand-100 hover:bg-brand-100"><bdi>{name}</bdi></button>;
   return <button type="button" onClick={() => open(n)} aria-label={t("cite.open", { n })} className="mx-0.5 rounded bg-brand-100 px-1 align-super text-[0.7em] font-semibold text-brand-800 hover:bg-brand-200">{n}</button>;
 }
 function WikiLink({ title }: { title: string }) {
@@ -104,10 +127,14 @@ function inline(text: string, key = ""): ReactNode[] {
   return out;
 }
 
+/** Some models write \\( … \\) and \\[ … \\] instead of dollars. Code is left as it is. */
+export const texDelims = (s: string) => (/\\[([]/.test(s) ? s.split(/(```[\s\S]*?(?:```|$)|`[^`\n]*`)/).map((x, i) => (i % 2 ? x
+  : x.replace(/\\\[([\s\S]*?)\\\]/g, (_, m: string) => `\n$$${m.trim().replace(/\s*\n\s*/g, " ")}$$\n`).replace(/\\\(([^\n]*?)\\\)/g, (_, m: string) => `$${m.trim()}$`))).join("") : s);
+
 const BLOCK_START = /^(```|#{1,4}\s|\s*([-*•]|\d+[.)])\s+|>|\||\s*\$\$)/;
 
 export function Markdown({ text, className = "text-sm" }: { text: string; className?: string }) {
-  const lines = text.replace(/\r\n/g, "\n").split("\n");
+  const lines = texDelims(text.replace(/\r\n/g, "\n")).split("\n");
   const blocks: ReactNode[] = [];
   let i = 0;
   while (i < lines.length) {
@@ -154,7 +181,7 @@ export function Markdown({ text, className = "text-sm" }: { text: string; classN
         i++;
       }
       blocks.push(
-        <div key={k} className="overflow-x-auto"><table className="min-w-full border-collapse text-xs">
+        <div key={k} className="max-w-full overflow-x-auto"><table className="min-w-full border-collapse text-xs">
           <tbody>{rows.map((r, ri) => <tr key={ri} className={ri === 0 ? "bg-slate-50 font-semibold" : ""}>{r.map((c, ci) => <td key={ci} className="border border-slate-200 px-2 py-1">{inline(c, `${k}-${ri}-${ci}`)}</td>)}</tr>)}</tbody>
         </table></div>,
       );

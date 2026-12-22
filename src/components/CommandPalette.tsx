@@ -9,6 +9,7 @@ import { LANGUAGES, setLanguage } from "../i18n";
 import { resolvedDark, setTheme } from "../theme";
 import { go } from "./hooks";
 import { isDemo } from "../demo/mode";
+import { askAi } from "../chat/open";
 import { normalize, rank, type Searchable } from "../search/fuzzy";
 import { findRecordings } from "../moodle/recordings";
 import { toSetting } from "./toSetting";
@@ -97,6 +98,7 @@ export default function CommandPalette({ onClose }: { onClose: () => void }) {
         { id: "x:newtask", icon: "plus", kind: t("palette.kind.action"), group: "actions", title: t("palette.act.newTask"), extra: "new task add event משימה חדשה הוספה אירוע", run: () => openHash("#/calendar?quickAdd=1") },
         { id: "x:focus25", icon: "timer", kind: t("palette.kind.action"), group: "actions", title: t("palette.act.focus25"), extra: "focus 25 pomodoro פוקוס פומודורו", run: () => openHash("#/focus?preset=25") },
         ...(isDemo() ? [] : [{ id: "x:sync", icon: "refresh", kind: t("palette.kind.action"), group: "actions" as const, title: t("palette.act.sync"), extra: "sync moodle refresh סנכרון מודל רענון", run: () => openHash("#/?sync=1") }]),
+        { id: "x:ask", icon: "sparkles", kind: t("palette.kind.action"), group: "actions", title: t("chat.askAi"), extra: "ai assistant chat claude gpt gemini עוזר בינה מלאכותית צ׳אט שאלה", run: () => askAi({ place: "general" }) },
         { id: "x:schedule", icon: "grid", kind: t("palette.kind.action"), group: "actions", title: t("palette.act.importSchedule"), extra: "timetable schedule import מערכת שעות ייבוא", run: () => go("schedule") },
         { id: "x:focus", icon: "timer", kind: t("palette.kind.action"), group: "actions" as const, title: t("focus.title"), extra: "pomodoro timer פומודורו טיימר", run: () => go("focus") },
         { id: "x:recordings", icon: "video", kind: t("palette.kind.action"), group: "actions" as const, title: t("rechub.title"), extra: "panopto video הקלטות וידאו פנופטו", run: () => go("recordings") },
@@ -171,7 +173,7 @@ export default function CommandPalette({ onClose }: { onClose: () => void }) {
             className="min-h-12 flex-1 bg-transparent py-3 text-base outline-none placeholder:text-slate-400" />
           <kbd className="hidden rounded border border-slate-200 px-1.5 text-[10px] text-slate-500 sm:inline">Esc</kbd>
         </div>
-        <ul id="palette-list" ref={list} role="listbox" className="max-h-[55vh] overflow-y-auto p-2">
+        <ul id="palette-list" ref={list} role="listbox" className="max-h-[55dvh] overflow-y-auto p-2">
           {shown.length === 0 && <li className="p-6 text-center text-sm text-slate-500">{data.length ? t("palette.none") : t("palette.loading")}</li>}
           {shown.map((it, i) => (
             <li key={it.id}>

@@ -1,6 +1,7 @@
 /* Formula sheet: dense, black on white, no app chrome inside notes. */
 #cheat-sheet .sheet-md p { margin: 0; font-size: inherit; }
-#cheat-sheet .sheet-md .md-code { background: #fff; border: 0.5px solid #999; border-radius: 2px; margin: 0.5mm 0; }
+#cheat-sheet .sheet-md .md-code { background: #fff; color: #000; border: 0.5px solid #999; border-radius: 2px; margin: 0.5mm 0; }
+#cheat-sheet .sheet-md .md-code span { color: #000; }
 #cheat-sheet .sheet-md .md-code-bar { display: none; }
 #cheat-sheet .sheet-md pre { padding: 0.5mm 1mm; color: #000; font-size: 0.9em; line-height: 1.2; }
 #cheat-sheet .sheet-md ul, #cheat-sheet .sheet-md ol { padding-inline-start: 3mm; }

@@ -1,0 +1,4 @@
+/* The assistant panel slides in from its side. */
+.ask-panel { animation: ask-in .22s cubic-bezier(.2, .8, .2, 1); }
+@keyframes ask-in { from { opacity: 0; transform: translateX(var(--ask-from, 2rem)); } }
+[dir="rtl"] .ask-panel { --ask-from: -2rem; }

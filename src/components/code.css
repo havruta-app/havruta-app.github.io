@@ -1,0 +1,4 @@
+/* Code colours. The block is dark in both themes, so its colours are fixed, not theme tokens. */
+.code-box { background: #0f172a; color: #e2e8f0; }
+.code-box .md-code-bar { background: #1e293b; color: #cbd5e1; }
+.code-note { color: #94a3b8; } .code-str { color: #86efac; } .code-num { color: #fdba74; } .code-key { color: #93c5fd; }

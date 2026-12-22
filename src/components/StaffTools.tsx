@@ -1,9 +1,10 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
+import { llmErrorText } from "../llm/errorText";
 import { loadAllLanguages } from "../i18n";
 import { useTranslation } from "react-i18next";
 import { db, type Account, type Course } from "../db/db";
 import { clientFor } from "../moodle/sync";
-import { estimateChatCost, LlmError, streamChat } from "../llm/client";
+import { estimateChatCost, streamChat } from "../llm/client";
 import { histogram } from "../grades/calc";
 import { scrubPII, splitQuestions } from "../staff/pii";
 import { loadClassItems, noPermission, type ItemStats } from "../staff/classGrades";
@@ -188,8 +189,7 @@ function FaqTool({ course, account }: { course: Course; account?: Account }) {
     try {
       await streamChat({ system, turns: [{ role: "user", text: `Questions:\n${text}` }], onText: (d) => setOut((o) => o + d), signal: abort.current.signal });
     } catch (e) {
-      if (e instanceof LlmError) setErr(e.code === "NO_KEY" ? t("ai.noKey") : e.code === "BUDGET" ? t("ai.budget") : e.message);
-      else if ((e as Error).name !== "AbortError") setErr(String(e));
+      if ((e as Error).name !== "AbortError") setErr(llmErrorText(e, t));
     } finally { setBusy(false); }
   }
 

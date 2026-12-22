@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (k: string) => k }) }));
 import { renderToStaticMarkup } from "react-dom/server";
 import katex from "katex";
-import { Markdown, safeHref } from "../src/components/Markdown";
+import { Markdown, safeHref, texDelims } from "../src/components/Markdown";
 
 const html = (s: string) => renderToStaticMarkup(<Markdown text={s} />);
 
@@ -42,7 +42,16 @@ describe("Markdown: math, code and right-to-left", () => {
   it("code blocks keep their text, show the language and a copy button", () => {
     const out = html("```python\nprint('<b>')\n```");
     expect(out).toContain("python");
-    expect(out).toContain("print(&#x27;&lt;b&gt;&#x27;)");
+    expect(out.replace(/<\/?span[^>]*>/g, "")).toContain("print(&#x27;&lt;b&gt;&#x27;)"); // colours are spans around the same text
     expect(out).toContain("md.copy");
+  });
+  it("understands \\( \\) and \\[ \\], but not inside code", () => {
+    expect(texDelims("a \\(x^2\\) b")).toBe("a $x^2$ b");
+    expect(texDelims("\\[\nx+y\n\\]").trim()).toBe("$$x+y$$");
+    expect(texDelims("`\\(x\\)` and ```\n\\[z\\]\n```")).toBe("`\\(x\\)` and ```\n\\[z\\]\n```");
+  });
+  it("answers cannot run anything", () => {
+    const out = html("[a](javascript:alert(1)) ![x](javascript:alert(2)) <img src=x onerror=alert(1)> <svg onload=alert(1)>\n[b](data:text/html,x)");
+    expect(out).not.toMatch(/href="(javascript|data):|<img|<svg|src="javascript/i);
   });
 });

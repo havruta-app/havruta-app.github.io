@@ -1,3 +1,4 @@
+import { stripHtml } from "../util/html";
 import { courseName } from "../courses/prefs";
 import { CourseNameButton } from "../components/CourseNameEdit";
 import { StaffContacts } from "../components/StaffContacts";
@@ -46,10 +47,6 @@ const CourseSidePanel = lazy(() => import("../components/CourseSidePanel"));
 const StudyTab = lazy(() => import("../components/Study").then((m) => ({ default: m.StudyTab })));
 
 type Tab = "materials" | "recordings" | "assignments" | "forums" | "grades" | "feed" | "exams" | "examhub" | "study" | "notes" | "ai" | "staff" | "reviews";
-
-export function stripHtml(html: string) {
-  return new DOMParser().parseFromString(html || "", "text/html").body.textContent?.replace(/\s+\n/g, "\n").trim() ?? "";
-}
 
 export function CoursePage({ courseId }: { courseId: string }) {
   const { t, i18n } = useTranslation();
@@ -150,7 +147,6 @@ export function CoursePage({ courseId }: { courseId: string }) {
   const aiFiles = courseFiles(sections ?? [], account);
   const hiddenCmids = new Set((sections ?? []).flatMap((x) => x.modules.filter((m) => x.hidden || m.hidden).map((m) => m.id)));
   const studyFiles = courseFiles(sections ?? [], account, (n) => !!kindOf(n));
-  const material = (sections ?? []).map((s) => `## ${s.name}\n${stripHtml(s.summary)}\n${s.modules.map((m) => `- ${m.name} (${m.modname})${m.description ? `: ${stripHtml(m.description)}` : ""}`).join("\n")}`).join("\n\n");
 
   return (
     <div className="space-y-4" style={look.vars}>
@@ -249,11 +245,10 @@ export function CoursePage({ courseId }: { courseId: string }) {
       {tab === "notes" && <Suspense fallback={<MaterialsSkeleton />}><NotesTab courseId={courseId} courseName={courseName(course)} open={params.get("note") ?? undefined} /></Suspense>}
       {tab === "study" && <Suspense fallback={<MaterialsSkeleton />}><StudyTab courseId={courseId} files={studyFiles} courseName={courseName(course)} /></Suspense>}
       {tab === "ai" && (
-        <div data-tour="course-ai"><AiChat key={`${courseId}:${isStaff}`} scope={`course:${courseId}`} about={`${course.fullname} (${course.shortname})`} who={isStaff ? "staff" : "student"}
-          contextLabel={isStaff ? t("chat.courseCtxStaff") : t("chat.courseCtx", { n: sections?.length ?? 0 })}
-          context={courseContext(material, assignments ?? [], isStaff ? questions ?? [] : [], i18n.language)}
+        <div data-tour="course-ai"><AiChat key={`${courseId}:${isStaff}`} scope={`course:${courseId}`} about={`${courseName(course)} (${course.shortname})`} who={isStaff ? "staff" : "student"}
+          courseId={courseId} context={isStaff ? feedQuestions(questions ?? []) : undefined} contextLabel={t("chat.feedCtx")}
           presets={t(`chatPresets.course.${isStaff ? "staff" : "student"}`, { returnObjects: true }) as AiPreset[]}
-          courseHash={course.courseHash} shareTitle={`${course.fullname} — AI`} files={aiFiles} /></div>
+          courseHash={course.courseHash} shareTitle={`${courseName(course)} — AI`} files={aiFiles} /></div>
       )}
       </div>
       {!local && (
@@ -272,7 +267,7 @@ function AssignmentCard({ a, courseHash, lang, isStaff, courseName, files, hidde
   const { t } = useTranslation();
   const [mode, setMode] = useState<"none" | "plan" | "submit" | "pair">(() => (new URLSearchParams(location.hash.split("?")[1]).get("partner") === String(a.assignId) ? "pair" : "none"));
   const ai = (
-    <AiChat compact scope={`assign:${a.id}`} about={`${courseName} — ${a.name}`} who={isStaff ? "staff" : "student"} contextLabel={t("chat.assignCtx")}
+    <AiChat compact scope={`assign:${a.id}`} courseId={a.courseId} about={`${courseName} — ${a.name}`} who={isStaff ? "staff" : "student"} contextLabel={t("chat.assignCtx")}
       context={`Assignment: ${a.name}\nDue: ${a.duedate ? new Date(a.duedate * 1000).toLocaleString(lang) : "-"}\n\nInstructions:\n${stripHtml(a.intro) || "(no instructions in Moodle)"}`}
       presets={t(`chatPresets.assign.${isStaff ? "staff" : "student"}`, { returnObjects: true }) as AiPreset[]} shareTitle={`${a.name} — AI`} files={files} />
   );
@@ -420,16 +415,11 @@ function courseFiles(sections: CourseSection[], account?: Account, accept: (name
   }))));
 }
 
-const MAX_MATERIAL = 150_000;
 
 /** What the course chat sees: the syllabus from Moodle, what is due, and (for staff) recent questions. */
-function courseContext(material: string, assignments: Assignment[], questions: { title?: string; body: string }[], lang: string) {
-  const now = Date.now() / 1000;
-  const open = assignments.filter((a) => a.duedate > now).map((a) => `- ${a.name}: ${new Date(a.duedate * 1000).toLocaleDateString(lang)}`).join("\n");
-  const parts = [`Today: ${new Date().toLocaleDateString(lang)}`, `# Course content from Moodle\n${material.slice(0, MAX_MATERIAL) || "(not synced yet)"}`];
-  if (open) parts.push(`# Upcoming deadlines\n${open}`);
-  if (questions.length) parts.push(`# Recent student questions in the course feed\n${questions.slice(-60).map((q) => `- ${q.title ? q.title + ": " : ""}${q.body.slice(0, 600)}`).join("\n")}`);
-  return parts.join("\n\n");
+/** Recent questions from the open course feed, without who asked them: for the teaching staff's assistant. */
+function feedQuestions(questions: { title?: string; body: string }[]) {
+  return questions.length ? `# Recent student questions in the course feed\n${questions.slice(-60).map((q) => `- ${q.title ? q.title + ": " : ""}${q.body.slice(0, 600)}`).join("\n")}` : "";
 }
 
 /** The code that links this course across semesters, with a way to fix it. */

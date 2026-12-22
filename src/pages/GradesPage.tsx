@@ -11,6 +11,7 @@ import { gradeColor } from "../components/CourseGrades";
 import { syncErrorText } from "../components/syncErrors";
 import { Alert, Button, Card, Input, PageTitle } from "../components/ui";
 import { toast } from "../components/fx";
+import { AskButton } from "../chat/AskButton";
 import { GradeInsights } from "../components/GradeInsights";
 import { averageOf, gradeRows, type ManualCourse } from "../grades/overview";
 import { semLabel } from "../util/semester";
@@ -83,6 +84,7 @@ export function GradesPage() {
           <PageTitle n="chart" tone="amber">{t("grades.title")}</PageTitle>
           <p className="text-xs text-slate-500"><AppIcon n="lock" /> {t("grades.privateNote")}</p>
         </div>
+        <AskButton place="grades" />
         <Button variant="subtle" onClick={() => setKV("grades.hidden", !hidden)}>{hidden ? <><AppIcon n="eye" /> {t("grades.show")}</> : <><AppIcon n="eyeOff" /> {t("grades.hide")}</>}</Button>
         <Button onClick={refresh} disabled={busy}><span aria-hidden className={busy ? "inline-block animate-spin" : ""}><AppIcon n="refresh" /></span>{t("grades.refresh")}</Button>
       </div>

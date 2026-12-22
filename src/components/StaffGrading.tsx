@@ -1,4 +1,5 @@
 import "../staff/styles";
+import { AskButton } from "../chat/AskButton";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useTranslation } from "react-i18next";
@@ -92,6 +93,7 @@ export function StaffGrading({ course, account }: { course: Course; account?: Ac
           <Select value={a.id} onChange={(e) => setAid(e.target.value)} className="mt-0.5">{assignments.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select>
         </label>
         <Button variant="subtle" onClick={() => setEditRubric((v) => !v)} aria-expanded={editRubric}><AppIcon n="copy" /> {t("grading.rubric")} ({rubricMax(rubric)})</Button>
+        <AskButton place="staff" courseId={course.id} />
         <Button variant="subtle" onClick={exportCsv} disabled={!all.length}><AppIcon n="download" /> CSV</Button>
         <Button variant="subtle" onClick={() => setImporting((v) => !v)} aria-expanded={importing} disabled={!all.length}><AppIcon n="upload" /> {t("gimport.button")}</Button>
       </div>
