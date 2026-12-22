@@ -124,9 +124,11 @@ export async function syncAccount(account: Account, onProgress?: (msg: string) =
   const lost = (e: unknown) => { if (isAuthError(e)) authLost = true; };
   onProgress?.("roles");
   const roles = await detectRoles(client, account.userId, courses.map((c) => c.id), institutionById(account.institutionId)?.customRoleMap);
+  // One read for every course instead of one per course.
+  const prevs = new Map((await db.courses.bulkGet(courses.map((c) => `${account.id}:${c.id}`))).filter((x) => !!x).map((x) => [x!.id, x!]));
   for (const c of courses) {
     const id = `${account.id}:${c.id}`;
-    const prev = await db.courses.get(id);
+    const prev = prevs.get(id);
     const r = roles.get(c.id);
     const hash = await courseHash(account.institutionId, c.shortname, semesterFromStart(c.startdate));
     const code = (await getKV<string>(`course.code.${id}`, "")) || canonicalCode(decodeEntities(c.shortname), institutionById(account.institutionId)?.canonicalCodeRules);

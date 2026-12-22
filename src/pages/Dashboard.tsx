@@ -137,7 +137,7 @@ export function Dashboard({ mode = "home" }: { mode?: "home" | "courses" }) {
                   <div className="font-semibold leading-snug group-hover:text-brand-700">{courseName(c)}</div>
                   {!isLocalCourse(c) && <RoleBadge role={c.role} names={c.roleNames} />}
                 </div>
-                {newGradeCourses.has(c.id) && <div className="mt-1 inline-flex animate-pop items-center gap-1 rounded-full bg-amber-400 px-2 py-0.5 text-[11px] font-bold text-brand-800">📊 {t("grades.newOnCard")}</div>}
+                {newGradeCourses.has(c.id) && <div className="mt-1 inline-flex animate-pop items-center gap-1 rounded-full bg-amber-400 px-2 py-0.5 text-[11px] font-bold text-[#3d2c05]">📊 {t("grades.newOnCard")}</div>}
                 {!isLocalCourse(c) && <div className="mt-0.5 text-xs text-slate-500"><bdi>{c.shortname}</bdi></div>}
                 {next ? (
                   <div className={`mt-2 inline-flex max-w-full items-center gap-1 rounded-full px-2 py-0.5 text-xs ${next.due - nowSec < 86400 ? "bg-red-50 text-red-700" : next.due - nowSec < 3 * 86400 ? "bg-amber-50 text-amber-800" : "bg-slate-100 text-slate-600"}`}>

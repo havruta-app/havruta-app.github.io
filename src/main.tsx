@@ -17,6 +17,8 @@ import { applyDemoParam, isDemo } from "./demo/mode";
 // After an update, a tab opened earlier may ask for a file the new version no longer has.
 // Reload once to pick up the new version instead of showing a misleading error.
 window.addEventListener("vite:preloadError", (e) => {
+  // Offline, a reload would land on the browser's "no internet" page: keep the app and let the error card show.
+  if (!navigator.onLine) return;
   const last = +(sessionStorage.getItem("havruta.reloadedForUpdate") ?? 0);
   if (Date.now() - last < 60_000) return; // reloaded a moment ago: let the error show instead of looping
   sessionStorage.setItem("havruta.reloadedForUpdate", String(Date.now()));

@@ -17,7 +17,7 @@
   --color-sky: #a9cbe9;
 
   --color-slate-50: #f6f7f9; --color-slate-100: #eef1f4; --color-slate-200: #e3e7ed; --color-slate-300: #c9d0d9;
-  --color-slate-400: #95a0ad; --color-slate-500: #66727f; --color-slate-600: #526071; --color-slate-700: #3c4a5c;
+  --color-slate-400: #6a7582; --color-slate-500: #5b6774; --color-slate-600: #526071; --color-slate-700: #3c4a5c;
   --color-slate-800: #273449; --color-slate-900: #1e293b; --color-slate-950: #172030;
 
   --color-red-50: #fdf0f0; --color-red-100: #fae2e2; --color-red-200: #f5cece; --color-red-300: #ecb0b0; --color-red-400: #dd8585;
@@ -126,7 +126,7 @@ html.dark {
   /* Calm deep slate, low glare: canvas, card surface, elevated surface. */
   --surface: #161d27;
   --color-slate-50: #0f141b; --color-slate-100: #1d2633; --color-slate-200: #263142; --color-slate-300: #344154;
-  --color-slate-400: #6e7d8f; --color-slate-500: #8a99aa; --color-slate-600: #9aa8b8; --color-slate-700: #bcc7d3;
+  --color-slate-400: #7c8b9d; --color-slate-500: #8a99aa; --color-slate-600: #9aa8b8; --color-slate-700: #bcc7d3;
   --color-slate-800: #d6dee7; --color-slate-900: #e6ecf2; --color-slate-950: #f0f4f8;
   --color-brand-50: rgb(110 140 220 / 0.14); --color-brand-100: rgb(110 140 220 / 0.22); --color-brand-200: rgb(110 140 220 / 0.32);
   --color-brand-600: #8fa8e6; --color-brand-700: #a9bff0; --color-brand-800: #c8d6f6; --color-brand-900: #dfe7fa;
@@ -134,7 +134,7 @@ html.dark {
   --color-amber-600: #e6b45a; --color-amber-700: #ebc274; --color-amber-800: #f0cf86; --color-amber-900: #f6e2b5;
   --color-red-50: rgb(240 120 120 / 0.12); --color-red-100: rgb(240 120 120 / 0.18); --color-red-200: rgb(240 120 120 / 0.28); --color-red-300: rgb(240 120 120 / 0.4);
   --color-red-600: #e88d8d; --color-red-700: #f2a0a0; --color-red-800: #f6b8b8; --color-red-900: #fad4d4;
-  --color-rose-50: rgb(240 120 120 / 0.12); --color-rose-200: rgb(240 120 120 / 0.28); --color-rose-700: #f2a0a0; --color-rose-800: #f6b8b8;
+  --color-rose-50: rgb(240 120 120 / 0.12); --color-rose-200: rgb(240 120 120 / 0.28); --color-rose-700: #f2a0a0; --color-rose-800: #f6b8b8; --color-rose-900: #fad4d4;
   --color-emerald-50: rgb(52 211 153 / 0.12); --color-emerald-100: rgb(52 211 153 / 0.18); --color-emerald-200: rgb(52 211 153 / 0.26); --color-emerald-300: rgb(52 211 153 / 0.38);
   --color-emerald-600: #5fd29d; --color-emerald-700: #6fd9a7; --color-emerald-800: #7ce0b0; --color-emerald-900: #b5f0d2;
   --color-violet-50: rgb(160 140 240 / 0.12); --color-violet-100: rgb(160 140 240 / 0.18); --color-violet-200: rgb(160 140 240 / 0.28);

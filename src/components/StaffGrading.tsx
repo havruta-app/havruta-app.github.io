@@ -1,4 +1,5 @@
 import "../staff/styles";
+import { useFocusTrap } from "./useFocusTrap";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 const GradeImport = lazy(() => import("./GradeImport"));
 import { createPortal } from "react-dom";
@@ -168,6 +169,10 @@ function GradePane({ courseId, account, assignId, cmid, aKey, sub, all, team, gr
   const [sel, setSel] = useState("");
   const [confirm, setConfirm] = useState(false);
   const [ai, setAi] = useState<"idle" | "ask" | "busy">("idle");
+  const confirmBox = useRef<HTMLDivElement>(null), aiBox = useRef<HTMLDivElement>(null);
+  const closeConfirm = useMemo(() => () => setConfirm(false), []), closeAi = useMemo(() => () => setAi("idle"), []);
+  useFocusTrap(confirmBox, confirm, closeConfirm);
+  useFocusTrap(aiBox, ai === "ask", closeAi);
   const box = useRef<HTMLDivElement>(null);
   // Some Moodle versions leave files out of the full list: then ask for this one submission.
   const [extra, setExtra] = useState<{ text?: string; files: { name: string; url: string }[] } | null>(null);
@@ -373,7 +378,7 @@ function GradePane({ courseId, account, assignId, cmid, aKey, sub, all, team, gr
       </div>
 
       {confirm && createPortal(
-        <div className="fixed inset-0 z-[90] grid place-items-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-label={t("grading.confirmTitle")}>
+        <div ref={confirmBox} className="fixed inset-0 z-[90] grid place-items-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-label={t("grading.confirmTitle")}>
           <div className="w-full max-w-md space-y-3 rounded-2xl bg-white p-4 shadow-xl">
             <h3 className="font-bold">{t("grading.confirmTitle")}</h3>
             <p className="text-sm">{t("grading.confirmText", { name: sub.name, total, max: rubricMax(rubric) })}{toGroup && sub.groupId ? ` ${t("grading.confirmGroup", { n: members.length })}` : ""}</p>
@@ -384,7 +389,7 @@ function GradePane({ courseId, account, assignId, cmid, aKey, sub, all, team, gr
         </div>, document.body)}
 
       {ai === "ask" && createPortal(
-        <div className="fixed inset-0 z-[90] grid place-items-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-label={t("grading.aiTitle")}>
+        <div ref={aiBox} className="fixed inset-0 z-[90] grid place-items-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-label={t("grading.aiTitle")}>
           <div className="w-full max-w-md space-y-3 rounded-2xl bg-white p-4 shadow-xl">
             <h3 className="font-bold">✨ {t("grading.aiTitle")}</h3>
             <ul className="list-disc space-y-1 ps-5 text-sm text-slate-700">{(t("grading.aiTerms") as string).split(" | ").map((x) => <li key={x}>{x}</li>)}</ul>

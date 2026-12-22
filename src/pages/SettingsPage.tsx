@@ -3,7 +3,7 @@ import { CoursePrefsCard, HiddenCourses, RemovedCourses } from "../components/Co
 import { StuckHelp } from "../components/StuckHelp";
 import { toast } from "../components/fx";
 import { HIDE_KEY, SHOW_EVENT, showFeedbackBubble } from "../components/FeedbackBubble";
-import { startTour } from "../tour/steps";
+import { startTour } from "../tour/state";
 import { LocalBackupCard } from "../components/LocalBackup";
 import { OutboxCard } from "../components/OutboxCard";
 import { StorageCard } from "../components/StorageCard";

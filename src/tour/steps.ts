@@ -30,9 +30,7 @@ export const TOUR_STEPS: TourStep[] = [
   { id: "done", icon: "🎉" },
 ];
 
-export const TOUR_DONE = "havruta.tour.done";
-export const tourDone = () => { try { return localStorage.getItem(TOUR_DONE) === "1"; } catch { return true; } };
-export const startTour = () => window.dispatchEvent(new Event("havruta:tour"));
+export { TOUR_DONE, tourDone, startTour } from "./state";
 
 /** Where the card goes: below the target when it fits, else above, else beside it; always on screen. */
 export function placeCard(r: { top: number; bottom: number; left: number; width: number }, vw: number, vh: number, cardW: number, cardH: number) {

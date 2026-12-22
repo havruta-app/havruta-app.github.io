@@ -19,7 +19,7 @@ export function courseLook(c: Pick<Course, "fullname" | "shortname" | "courseHas
     // Soft, desaturated course colors, with a low-glare version for the dark theme (light-dark follows color-scheme).
     soft: `light-dark(hsl(${hue} 55% 95%), hsl(${hue} 28% 20%))`,
     ring: `light-dark(hsl(${hue} 35% 87%), hsl(${hue} 22% 28%))`,
-    strong: `light-dark(hsl(${hue} 40% 36%), hsl(${hue} 45% 76%))`,
+    strong: `light-dark(hsl(${hue} 40% 32%), hsl(${hue} 45% 76%))`,
     gradient: `linear-gradient(135deg, light-dark(hsl(${hue} 50% 94%), hsl(${hue} 24% 17%)), light-dark(hsl(${(hue + 40) % 360} 55% 97%), hsl(${(hue + 40) % 360} 18% 14%)))`,
   };
 }

@@ -1,4 +1,5 @@
 /** Outlook mail inside Havruta: folders, list, reading, compose, reply, forward, flag, archive and delete. */
+import { useFocusTrap } from "../components/useFocusTrap";
 import type { MailAcc } from "../mail/outlook";
 import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import { useTranslation } from "react-i18next";
@@ -41,6 +42,9 @@ export function MailPage() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [compose, setCompose] = useState<Compose | null>(null);
+  const composeBox = useRef<HTMLDivElement>(null);
+  const closeCompose = useCallback(() => setCompose(null), []);
+  useFocusTrap(composeBox, !!compose, closeCompose);
   const params = new URLSearchParams(location.hash.split("?")[1] ?? "");
   const [course, setCourse] = useState(params.get("course") ?? "");
   const sigs = useCourseSigs();
@@ -236,7 +240,7 @@ export function MailPage() {
       </div>
 
       {compose && (
-        <div role="dialog" aria-modal="true" aria-label={t(`mail.mode.${compose.mode}`)} className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-0 sm:items-center sm:p-4" onClick={() => setCompose(null)}>
+        <div ref={composeBox} role="dialog" aria-modal="true" aria-label={t(`mail.mode.${compose.mode}`)} className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-0 sm:items-center sm:p-4" onClick={() => setCompose(null)}>
           <form className="max-h-[85vh] w-full max-w-xl space-y-2 overflow-y-auto rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl" onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); void submit(); }}>
             <h2 className="text-lg font-semibold">{t(`mail.mode.${compose.mode}`)}</h2>
             {(compose.mode === "reply" || compose.mode === "replyAll") ? <p className="text-sm text-slate-600">{t("mail.replyTo", { name: compose.ref!.from.name || compose.ref!.from.address })}</p> : (

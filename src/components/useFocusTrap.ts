@@ -1,4 +1,4 @@
-import { useEffect, type RefObject } from "react";
+import { useEffect, useRef, type RefObject } from "react";
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -7,6 +7,10 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([t
  * Esc calls onClose, and focus returns to whatever opened the dialog when it closes.
  */
 export function useFocusTrap(ref: RefObject<HTMLElement | null>, active: boolean, onClose?: () => void) {
+  // onClose is often an inline arrow; keeping it in a ref means a parent re-render (a live query, a sync)
+  // does not re-run the effect, which would pull the caret out of the field being typed in.
+  const close = useRef(onClose);
+  close.current = onClose;
   useEffect(() => {
     if (!active) return;
     const opener = document.activeElement as HTMLElement | null;
@@ -18,7 +22,7 @@ export function useFocusTrap(ref: RefObject<HTMLElement | null>, active: boolean
     const onKey = (e: KeyboardEvent) => {
       const box = ref.current;
       if (!box) return;
-      if (e.key === "Escape" && onClose) { e.preventDefault(); onClose(); return; }
+      if (e.key === "Escape" && close.current) { e.preventDefault(); close.current(); return; }
       if (e.key !== "Tab") return;
       const items = [...box.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((x) => x.offsetParent !== null || x === document.activeElement);
       if (!items.length) { e.preventDefault(); return; }
@@ -31,5 +35,5 @@ export function useFocusTrap(ref: RefObject<HTMLElement | null>, active: boolean
       document.removeEventListener("keydown", onKey, true);
       if (opener && document.contains(opener)) opener.focus({ preventScroll: true });
     };
-  }, [active, ref, onClose]);
+  }, [active, ref]);
 }

@@ -1,4 +1,5 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { useFocusTrap } from "../components/useFocusTrap";
 import { useTranslation } from "react-i18next";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Alert, Button, Card, Input, Select } from "../components/ui";
@@ -547,6 +548,8 @@ export function SchedulePage() {
 
 /** Any institution: type the course and its groups (e.g. lecture + one of several tutorials). */
 function ManualEditor({ course, onClose, onSave }: { course: PlanCourse; onClose: () => void; onSave: (c: PlanCourse) => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  useFocusTrap(box, true, onClose);
   const { t, i18n } = useTranslation();
   const [c, setC] = useState<PlanCourse>(course);
   const [err, setErr] = useState("");
@@ -560,7 +563,7 @@ function ManualEditor({ course, onClose, onSave }: { course: PlanCourse; onClose
     onSave({ ...c, name: c.name.trim() });
   };
   return (
-    <div role="dialog" aria-modal="true" aria-label={t("schedule.addCourse")} className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center sm:p-4" onClick={onClose}>
+    <div ref={box} role="dialog" aria-modal="true" aria-label={t("schedule.addCourse")} className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center sm:p-4" onClick={onClose}>
       <div className="max-h-[88vh] w-full max-w-2xl space-y-3 overflow-y-auto rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl" onClick={(e) => e.stopPropagation()}>
         <h2 className="text-lg font-semibold">{course.name ? t("schedule.edit") : t("schedule.addCourse")}</h2>
         <div className="grid gap-2 sm:grid-cols-[1fr_7rem]">

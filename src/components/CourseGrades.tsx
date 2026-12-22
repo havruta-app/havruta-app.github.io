@@ -113,7 +113,7 @@ function GradeRow({ g, weight, inCategory, blur, lang }: { g: Grade; weight?: nu
       <div className="flex flex-wrap items-center gap-2">
         <span aria-hidden className="text-lg">{MODULE_ICON[g.itemmodule ?? ""] ?? "✏️"}</span>
         <span className="min-w-0 flex-1 font-medium">{g.name || t("grades.item")}</span>
-        {g.isNew && <span className="animate-pop rounded-full bg-amber-400 px-2 py-0.5 text-[11px] font-bold text-brand-800">{t("grades.new")}</span>}
+        {g.isNew && <span className="animate-pop rounded-full bg-amber-400 px-2 py-0.5 text-[11px] font-bold text-[#3d2c05]">{t("grades.new")}</span>}
         <span className={`tabular-nums font-bold ${p === null ? "text-slate-400" : "text-slate-900"} ${blur}`}>
           {p === null ? (g.hidden ? t("grades.hiddenByTeacher") : "–") : `${fmt(g.raw, 2)}/${fmt(g.max, 2)}`}
         </span>

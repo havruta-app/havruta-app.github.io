@@ -1,5 +1,6 @@
 /** Flashcards from one note: cards written in the note (no AI), or cards the AI writes from it. Preview, then add. */
-import { useMemo, useState } from "react";
+import { useFocusTrap } from "./useFocusTrap";
+import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { db } from "../db/db";
 import { localCards } from "../notes/concepts";
@@ -9,6 +10,8 @@ import { Alert, Button } from "./ui";
 import { toast } from "./fx";
 
 export function NoteCards({ courseId, title, body, onClose }: { courseId: string; title: string; body: string; onClose: () => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  useFocusTrap(box, true, onClose);
   const { t, i18n } = useTranslation();
   const local = useMemo(() => localCards(body, title), [body, title]);
   const [ai, setAi] = useState<ImportedCard[]>([]);
@@ -42,7 +45,7 @@ export function NoteCards({ courseId, title, body, onClose }: { courseId: string
   }
 
   return (
-    <div role="dialog" aria-modal="true" aria-label={t("noteCards.title")} className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
+    <div ref={box} role="dialog" aria-modal="true" aria-label={t("noteCards.title")} className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
       <div className="max-h-[85vh] w-full max-w-xl space-y-3 overflow-y-auto rounded-2xl bg-white p-5 shadow-xl" onClick={(e) => e.stopPropagation()}>
         <h2 className="text-lg font-semibold">🃏 {t("noteCards.title")}</h2>
         <p className="text-sm text-slate-600">{t("noteCards.hint")}</p>

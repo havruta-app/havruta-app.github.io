@@ -34,7 +34,8 @@ const AdminPage = lazy(() => import("./pages/AdminPage").then((m) => ({ default:
 const GuestView = lazy(() => import("./share/GuestView"));
 const ImportDialog = lazy(() => import("./share/ImportDialog"));
 const AdminSetup = lazy(() => import("./pages/AdminPage").then((m) => ({ default: m.AdminSetup })));
-import { AdSlot } from "./ads/AdSlot";
+// The footer ad loads after unlock, never with the first screen.
+const AdSlot = lazy(() => import("./ads/AdSlot").then((m) => ({ default: m.AdSlot })));
 import { AnimatedLogo } from "./components/fx";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { UpdateBanner } from "./components/UpdateBanner";
@@ -52,7 +53,7 @@ const CommandPalette = lazy(() => import("./components/CommandPalette"));
 const Tour = lazy(() => import("./tour/Tour"));
 const RoomDock = lazy(() => import("./components/RoomDock"));
 import { useActiveRoom } from "./social/activeRoom";
-import { tourDone } from "./tour/steps";
+import { tourDone } from "./tour/state";
 const PairReceive = lazy(() => import("./components/Pairing").then((m) => ({ default: m.PairReceive })));
 import { Alert } from "./components/ui";
 import { capturePairLink, pendingPair } from "./moodle/pairLink";
@@ -274,7 +275,7 @@ export default function App() {
           </ErrorBoundary>
         </main>
         <footer className={`mx-auto max-w-6xl space-y-4 px-4 md:px-8 ${shell ? "pb-24 md:pb-8" : "pb-8"}`}>
-          {unlocked && <AdSlot variant="banner" context="general" seed={new Date().getDate()} />}
+          {unlocked && <Suspense fallback={null}><AdSlot variant="banner" context="general" seed={new Date().getDate()} /></Suspense>}
           <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 border-t border-slate-200 pt-4 text-xs text-slate-500">
             <a href="#/about" className="hover:underline">{t("footer.about")}</a>
             <a href={`./privacy.html${i18n.language === "en" ? "#en" : ""}`} className="hover:underline">{t("footer.privacy")}</a>

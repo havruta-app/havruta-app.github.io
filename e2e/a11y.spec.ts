@@ -39,3 +39,51 @@ test("every control on every screen has an accessible name", async ({ page, erro
   }
   expect([...new Set(found)]).toEqual([]);
 });
+
+/** WCAG AA text contrast (4.5:1, 3:1 for large text) on the main screens, light and dark. Gradients are judged by their first color. */
+test.describe("contrast", () => {
+test.use({ contextOptions: { reducedMotion: "reduce" } }); // no mid-animation colors
+for (const dark of [false, true]) test(`text contrast AA (${dark ? "dark" : "light"})`, async ({ page, errors }) => {
+  void errors;
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await enterDemo(page, { dark });
+  const bad: string[] = [];
+  for (const r of ["#/", "#/courses", "#/calendar?view=week", "#/grades", "#/cards", "#/settings", "#/schedule", "#/focus", "#/messages"]) {
+    await go(page, r);
+    bad.push(...(await page.evaluate(() => {
+      const cv = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
+      const rgb = (c: string) => { cv.clearRect(0, 0, 1, 1); cv.fillStyle = "#000"; cv.fillStyle = c; cv.fillRect(0, 0, 1, 1); const d = cv.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3] / 255]; };
+      const lum = (c: number[]) => { const f = (v: number) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+      const bgOf = (el: Element | null): number[] | null => {
+        const layers: number[][] = [];
+        for (let e = el; e; e = e.parentElement) {
+          const st = getComputedStyle(e);
+          if (st.backgroundImage.startsWith("url(")) return null; // a picture: can't judge
+          const g = st.backgroundImage.match(/(?:rgba?|hsla?|oklch|oklab|lab|lch|color)\([^()]*(?:\([^()]*\)[^()]*)*\)/);
+          if (g) { const c = rgb(g[0]); if (c[3] > 0) { layers.push(c); if (c[3] >= 0.99) break; } }
+          const c = rgb(st.backgroundColor); if (c[3] > 0) { layers.push(c); if (c[3] >= 0.99) break; }
+        }
+        let base = layers.length && layers[layers.length - 1][3] >= 0.99 ? layers.pop()! : rgb(getComputedStyle(document.body).backgroundColor);
+        for (const c of layers.reverse()) base = [0, 1, 2].map((i) => c[i] * c[3] + base[i] * (1 - c[3]));
+        return base;
+      };
+      const out: string[] = []; const seen = new Set<Element>();
+      const w = document.createTreeWalker(document.querySelector("#main") ?? document.body, NodeFilter.SHOW_TEXT);
+      while (w.nextNode()) {
+        const n = w.currentNode, el = n.parentElement;
+        if (!el || seen.has(el) || !/[\p{L}\p{N}]/u.test(n.textContent ?? "")) continue; seen.add(el);
+        const st = getComputedStyle(el); const r = el.getBoundingClientRect();
+        let op = 1; for (let e: Element | null = el; e; e = e.parentElement) op *= +getComputedStyle(e).opacity;
+        if (!r.width || st.visibility === "hidden" || op < 0.5 || el.closest("[aria-hidden=true], s, del, [disabled], .line-through")) continue;
+        const bg = bgOf(el); if (!bg) continue;
+        const a = lum(rgb(st.color)), b = lum(bg), ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+        const large = parseFloat(st.fontSize) >= 24 || (parseFloat(st.fontSize) >= 18.66 && +st.fontWeight >= 700);
+        if (ratio < (large ? 3 : 4.5)) out.push(`${location.hash} ${ratio.toFixed(2)} "${(n.textContent ?? "").trim().slice(0, 30)}"`);
+      }
+      return out;
+    })));
+  }
+  expect(bad).toEqual([]);
+});
+});

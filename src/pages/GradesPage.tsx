@@ -121,7 +121,7 @@ export function GradesPage() {
                     {r.c.semester && <span>{semLabel(r.c.semester, t)}</span>}
                     {r.m.outcome && r.m.outcome !== "numeric" && <span className="rounded-full bg-emerald-50 px-2 text-emerald-800">{t(`grades.outcome.${r.m.outcome}`)}</span>}
                     {r.res.attemptId && <span className="rounded-full bg-amber-50 px-2 text-amber-800">{t("grades.countsTag", { term: t(`grades.term.${r.m.attempts?.find((a) => a.id === r.res.attemptId)?.term ?? "a"}`) })}</span>}
-                    {r.isNew && <span className="animate-pop rounded-full bg-amber-400 px-2 font-bold text-brand-800">{t("grades.new")}</span>}
+                    {r.isNew && <span className="animate-pop rounded-full bg-amber-400 px-2 font-bold text-[#3d2c05]">{t("grades.new")}</span>}
                     {r.res.attemptId ? null : r.m.manual != null ? <span className="rounded-full bg-violet-50 px-2 text-violet-800">✍️ {t("grades.manualTag")}</span>
                       : r.moodle !== null ? <span className="rounded-full bg-sky-50 px-2 text-sky-800">{r.st.graded < r.st.items ? t("grades.basedOn", { x: r.st.graded, y: r.st.items, z: r.st.items - r.st.graded }) : t("grades.fromMoodle")}</span>
                       : r.st.soFar !== null ? <span className={blur}>{t("grades.soFarShort", { v: fmt(r.st.soFar), share: fmt(r.st.gradedShare * 100, 0) })}</span>
