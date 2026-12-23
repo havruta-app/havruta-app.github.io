@@ -37,3 +37,17 @@ test("a computer gets the page itself", async ({ page, errors }) => {
   expect(page.url()).toContain("tau.html");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("תל אביב");
 });
+
+/** The pages count only on the live address, so it is played by the local copy and the counter is caught. */
+for (const [name, off, want] of [["counted once, with nothing personal", null, 1], ["not counted when statistics are off", "havruta.usage.off", 0], ["not counted on the owner's device", "havruta.noCount", 0]] as const)
+  test(`an opened link is ${name}`, async ({ page, baseURL }) => {
+    const hits: string[] = [];
+    await page.route("https://havruta.goatcounter.com/**", (r) => { hits.push(r.request().url()); expect(r.request().headers().referer).toBeUndefined(); return r.fulfill({ status: 200, body: "" }); });
+    await page.route("https://havruta-app.github.io/**", async (r) => { const u = new URL(r.request().url()); await r.fulfill({ response: await page.request.get(new URL(u.pathname, baseURL).href) }); });
+    if (off) await page.addInitScript((k) => localStorage.setItem(k, "1"), off);
+    await page.goto("https://havruta-app.github.io/tau.html");
+    await page.reload();
+    await page.waitForTimeout(400);
+    expect(hits).toHaveLength(want);
+    if (want) expect(hits[0]).toMatch(/^https:\/\/havruta\.goatcounter\.com\/count\?p=link\/tau\/computer&t=link\/tau\/computer&e=true&rnd=\d+$/);
+  });

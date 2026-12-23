@@ -79,9 +79,17 @@ const html = (p) => `<!doctype html>
 /* The extension can't be installed on a phone, so a phone opens the demo right away; the link to continue on a computer is there. */
 (function () {
   try {
+    var phone = matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) < 600;
+    /* Anonymous count, as in src/usage.ts: only "this link was opened, on a phone or a computer". Once per tab;
+       never where statistics are turned off, on the owner's devices or outside the live site. */
+    if (location.hostname === "havruta-app.github.io" && localStorage.getItem("havruta.usage.off") !== "1" && localStorage.getItem("havruta.noCount") !== "1" && !sessionStorage.getItem("havruta.counted.${p.id}")) {
+      sessionStorage.setItem("havruta.counted.${p.id}", "1");
+      var n = "link/${p.id}/" + (phone ? "phone" : "computer");
+      fetch("https://havruta.goatcounter.com/count?p=" + n + "&t=" + n + "&e=true&rnd=" + String(Math.random()).slice(2, 10), { mode: "no-cors", keepalive: true, credentials: "omit", referrerPolicy: "no-referrer" }).catch(function () {});
+    }
     sessionStorage.setItem("havruta.from", "${p.id}");
     if (!localStorage.getItem("havruta.lang")) localStorage.setItem("havruta.lang", "he");
-    if (location.search.indexOf("page") < 0 && matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) < 600) location.replace("./?demo=student");
+    if (location.search.indexOf("page") < 0 && phone) location.replace("./?demo=student");
   } catch (e) { /* no storage: the page itself is shown */ }
 })();
 </script>
