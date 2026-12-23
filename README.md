@@ -146,7 +146,7 @@ Moodle deliberately gives tokens only to its official app: `launch.php` redirect
 - Taking a member out of a group (its creator only) stops new messages from reaching them; what they already received stays with them.
 - Dropbox attachments need the `sharing.write` permission on the Dropbox app (App Console → Permissions); users who connected before it was added get a "Reconnect Dropbox" button when they attach a file.
 - Large share links live on public relays. Whoever opens one puts it back on the relays that dropped it, so a link nobody opens for a long time may still disappear.
-- Study rooms are a full mesh: best up to about 6 people. Without a TURN server, some networks (often university Wi-Fi) block direct connections.
+- Study rooms are a full mesh: best up to about 6 people. Without a TURN server, some networks (often university Wi-Fi) block direct connections: then the board, timer, notes and chat go through the relays, encrypted, and voice, camera and screen sharing don't work.
 - Demo mode is sample data only: it never connects to Moodle, relays or clouds.
 - Reminders: Havruta has no server, so while it is closed notifications come from what the student connects: Google Calendar (deadlines, on any phone), and the extension on a computer with the browser open (0.10.0+: deadlines, new grades and assignments, also sent encrypted to the phone). With the computer off, a new grade is seen only when Havruta is opened. The background check does not cover a Moodle that gives no key (session mode). On iPhone, notifications need the app on the Home Screen (iOS 16.4+).
 - OneDrive and Outlook mail work with personal Microsoft accounts. University Microsoft 365 accounts usually need the institution's IT to approve the app (admin consent); until then, a folder inside the OneDrive desktop folder works for backup.
@@ -204,7 +204,7 @@ Included third-party code keeps its own license:
 - הפוסטים הציבוריים בפיד לא מוצפנים. הפוסטים והקבצים בקבוצות כן מוצפנים. קובץ מוצפן מ-Dropbox נפתח בלחיצה; מ-Google Drive בלחיצה רק במחשב עם התוסף (מגרסה 0.10.0), ובלעדיו מורידים את הקובץ ובוחרים אותו.
 - קישורי שיתוף גדולים נשמרים בשרתי Nostr ציבוריים. מי שפותח קישור מחזיר אותו לשרתים שמחקו אותו, אבל קישור שאף אחד לא פותח זמן רב עלול להיעלם.
 - המודרציה של בעל הפרויקט פועלת רק באפליקציה הרשמית. שרתי Nostr ציבוריים עשויים לשמור פוסטים מוסתרים. משתמש מושעה תמיד יכול לגשת לנתונים שלו ולייצא אותם.
-- חדרי למידה הם רשת מלאה: הכי טוב עד כ-6 אנשים. בלי שרת TURN, חלק מרשתות ה-Wi-Fi באוניברסיטאות חוסמות חיבור ישיר.
+- חדרי למידה הם רשת מלאה: הכי טוב עד כ-6 אנשים. בלי שרת TURN, חלק מהרשתות (הרבה פעמים Wi-Fi של אוניברסיטאות) חוסמות חיבור ישיר: אז הלוח, הטיימר, הסיכום והצ'אט עוברים מוצפנים דרך שרתי ההודעות, וקול, מצלמה ושיתוף מסך לא עובדים.
 - תזכורות: לחברותא אין שרת, אז כשהיא סגורה ההתראות מגיעות ממה שהסטודנט חיבר: יומן Google (הגשות ומבחנים, בכל טלפון), והתוסף במחשב עם דפדפן פתוח (מגרסה 0.10.0: הגשות, ציונים ומטלות חדשים, גם בהתראה מוצפנת לטלפון). כשהמחשב כבוי, ציון חדש מתגלה רק בפתיחת חברותא. הבדיקה ברקע לא מכסה Moodle שלא נותן מפתח (חיבור דרך הדפדפן). באייפון צריך להוסיף את האפליקציה למסך הבית (iOS 16.4 ומעלה).
 - חשבונות Microsoft 365 של אוניברסיטה צריכים בדרך כלל אישור של מחלקת המחשוב כדי להתחבר ל-OneDrive ולדואר.
 - הטעינה הראשונה היא כ-457KB של JavaScript (כ-149KB דחוס), ועוד כ-8KB של טקסטים למסך הראשון. כל השאר נטען לפי הצורך.

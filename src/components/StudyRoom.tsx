@@ -167,7 +167,7 @@ function MutedByNotice({ room }: { room: StudyRoom }) {
 function Participants({ room, peers }: { room: StudyRoom; peers: PeerView[] }) {
   const { t } = useTranslation();
   const me = room.me.name, muted = room.muted, voice = !!room.localStream;
-  const dot = (s: PeerView["status"]) => (s === "connected" ? "bg-emerald-500" : s === "failed" ? "bg-red-500" : "bg-amber-400");
+  const dot = (s: PeerView["status"]) => (s === "connected" || s === "relay" ? "bg-emerald-500" : s === "failed" ? "bg-red-500" : "bg-amber-400");
   return (
     <div className="min-w-0 flex-1">
       <ul className="flex flex-wrap gap-2 text-sm" aria-label={t("room.participants")}>
@@ -189,6 +189,7 @@ function Participants({ room, peers }: { room: StudyRoom; peers: PeerView[] }) {
       </ul>
       {peers.some((p) => p.card?.status) && <ul data-room-status className="mt-2 space-y-0.5 text-xs text-slate-600">{peers.filter((p) => p.card?.status).map((p) => <li key={p.id} className="break-words"><b>{p.name}:</b> <bdi>{p.card!.status}</bdi></li>)}</ul>}
       {peers.length === 0 && <p className="mt-2 text-xs text-slate-500">{t("room.waiting")}</p>}
+      {peers.some((p) => p.status === "relay") && <p data-room-relay className="mt-2 text-xs text-slate-600"><AppIcon n="info" /> {t("room.relayHint")}</p>}
       {peers.some((p) => p.status === "failed") && <p className="mt-2 text-xs text-red-700">{t("room.failedHint")}</p>}
     </div>
   );

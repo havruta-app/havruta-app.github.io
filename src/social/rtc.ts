@@ -3,22 +3,32 @@
  * Signaling travels as ephemeral Nostr events whose content is encrypted with the group key,
  * so only people holding the invite link can find or join the room. Media and data go
  * peer to peer (DTLS-SRTP); nothing passes through a Havruta server.
+ * Where the network blocks a direct connection, everything but sound and picture (board, timer, notes, chat) goes through
+ * the relays instead, encrypted with the group key like the signaling.
  */
 import { cleanCard, type ProfileCard } from "../profile";
-import { finalizeEvent, generateSecretKey, verifyEvent, type Event } from "nostr-tools";
+import { SimplePool, finalizeEvent, generateSecretKey, getPublicKey, verifyEvent, type Event } from "nostr-tools";
 import type { Group } from "../db/db";
 import { edit, emptyDoc, merge, sanitizeDoc, toText, type BlockDoc } from "./blockdoc";
 import { cleanStroke, type Stroke } from "./board";
 import { authorColor, cleanEl, clearCanvas, emptyCanvas, fromStroke, mergeCanvas, remove, snapshotParts, upsert, type Canvas, type El } from "./canvas";
 import { vault } from "../crypto/vault";
 import { sha256Hex } from "../crypto/hash";
-import { decryptForGroup, encryptForGroup, getPool, relays } from "./nostr";
+import { decryptForGroup, encryptForGroup, relays } from "./nostr";
 import { track } from "../usageLazy";
+import { deflate, inflate } from "../share/codec";
 
 const SIGNAL_KIND = 25050; // ephemeral range: relays forward it but do not store it
 const HELLO_EVERY = 8_000;
 const PEER_TIMEOUT = 25_000;
 const MAX_AGE = 60_000;
+const ECHO_TIMEOUT = 20_000;
+/** No direct connection by then: use the relays until there is one. */
+const RELAY_AFTER = 4_000;
+const RELAY_FLUSH = 1_000;
+const GATHER_MS = 1_200, RESEND_OFFER = 10_000, REBUILD_AFTER = 40_000;
+/** Characters of one relayed message: before compressing, and after. Common relays refuse more than 64 KB, and encryption adds a third. */
+const PART = 48_000, MAX_RELAYED = 40_000;
 export const FOCUS_MIN = 25;
 export const BREAK_MIN = 5;
 export const MESH_LIMIT = 6;
@@ -28,38 +38,64 @@ export const MESH_LIMIT = 6;
 export type SignalMsg =
   | { type: "hello"; from: string; name: string; ts: number }
   | { type: "bye"; from: string; ts: number }
-  | { type: "signal"; from: string; name: string; to: string; ts: number; description?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit | null };
+  | { type: "signal"; from: string; name: string; to: string; ts: number; description?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit | null }
+  /** Room messages for people without a direct connection to me: deflated JSON of DataMsg[]. */
+  | { type: "data"; from: string; name: string; to: string[]; ts: number; z: string };
 
 export interface SignalTransport {
   send(msg: SignalMsg): Promise<void>;
   /** Returns an unsubscribe function. */
-  listen(onMsg: (m: SignalMsg) => void): () => void;
+  listen(onMsg: (m: SignalMsg) => void, /** the connections were replaced: something may have been missed */ onRenew?: () => void): () => void;
 }
 
 export async function roomTag(groupId: string) { return (await sha256Hex(`havruta-rtc:${groupId}`)).slice(0, 32); }
 
-/** Signaling over public Nostr relays. A throwaway key signs the events, so presence is not tied to the user's feed identity. */
+/**
+ * Signaling over public Nostr relays. A throwaway key signs the events, so presence is not tied to the user's feed identity.
+ * It has its own connections: a phone that went to another app comes back with dead ones that still look open, and then
+ * hears nobody. So they are replaced on return, when the network changes, and when my own messages stop coming back.
+ */
 export async function nostrTransport(group: Group): Promise<SignalTransport> {
   const tag = await roomTag(group.id);
-  const sk = generateSecretKey();
+  const sk = generateSecretKey(), mine = getPublicKey(sk);
   const urls = await relays();
-  const pool = getPool();
+  let pool = new SimplePool(), sentAt = 0, echoAt = 0, openedAt = 0;
   return {
     async send(msg) {
       const content = await encryptForGroup(group.key, JSON.stringify(msg));
       const ev = finalizeEvent({ kind: SIGNAL_KIND, created_at: Math.floor(Date.now() / 1000), tags: [["t", "havruta-rtc"], ["g", tag]], content }, sk);
+      sentAt = Date.now();
       await Promise.allSettled(pool.publish(urls, ev));
     },
-    listen(onMsg) {
+    listen(onMsg, onRenew) {
       const seen = new Set<string>();
-      const sub = pool.subscribeMany(urls, { kinds: [SIGNAL_KIND], "#g": [tag], since: Math.floor(Date.now() / 1000) - 30 }, {
-        onevent: async (ev: Event) => {
-          if (seen.has(ev.id) || !verifyEvent(ev)) return;
-          seen.add(ev.id);
-          try { onMsg(JSON.parse(await decryptForGroup(group.key, ev.content))); } catch { /* not for this group */ }
-        },
-      });
-      return () => sub.close();
+      let sub: { close(): void } | undefined, hiddenAt = 0;
+      const open = () => {
+        let live = false; // events after the stored ones are happening now, whatever the sender's clock says
+        openedAt = Date.now();
+        sub = pool.subscribeMany(urls, { kinds: [SIGNAL_KIND], "#g": [tag], limit: 20 }, {
+          onevent: async (ev: Event) => {
+            if (seen.has(ev.id) || !verifyEvent(ev)) return;
+            seen.add(ev.id);
+            if (ev.pubkey === mine) { echoAt = Date.now(); return; }
+            if (!live && Date.now() / 1000 - ev.created_at > MAX_AGE / 1000) return;
+            try { onMsg(JSON.parse(await decryptForGroup(group.key, ev.content))); } catch { /* not for this group */ }
+          },
+          oneose: () => { live = true; },
+        });
+      };
+      const renew = () => { sub?.close(); pool.destroy(); pool = new SimplePool(); open(); onRenew?.(); };
+      const onVisible = () => { if (document.hidden) hiddenAt = Date.now(); else if (hiddenAt && Date.now() - hiddenAt > 3000) { hiddenAt = 0; renew(); } };
+      const dog = setInterval(() => { if (sentAt > echoAt && Date.now() - Math.max(echoAt, openedAt) > ECHO_TIMEOUT) renew(); }, 5000);
+      open();
+      if (typeof document !== "undefined") document.addEventListener("visibilitychange", onVisible);
+      globalThis.addEventListener?.("online", renew);
+      return () => {
+        clearInterval(dog); sub?.close();
+        if (typeof document !== "undefined") document.removeEventListener("visibilitychange", onVisible);
+        globalThis.removeEventListener?.("online", renew);
+        const old = pool; setTimeout(() => old.destroy(), 3000); // let a last "bye" out
+      };
     },
   };
 }
@@ -74,7 +110,6 @@ export async function watchPresence(group: Group, onCount: (names: string[]) => 
     onCount([...seen.values()].map((p) => p.name));
   };
   const stop = t.listen((m) => {
-    if (Date.now() - m.ts > MAX_AGE) return;
     if (m.type === "hello") seen.set(m.from, { name: m.name, at: Date.now() });
     if (m.type === "bye") seen.delete(m.from);
     report();
@@ -91,6 +126,8 @@ export interface ChatLine { id: string; from: string; name: string; text: string
 
 type DataMsg =
   | { t: "state"; notes: NotesState; timer: WireTimer; doc?: BlockDoc }
+  /** Through the relays only: please send me everything the room has. */
+  | { t: "sync" }
   | { t: "chat"; id: string; name: string; text: string; ts: number }
   /** `doc` is the per-line merge state; `notes` keeps whole text for peers on an older version. */
   | { t: "notes"; notes: NotesState; doc?: BlockDoc }
@@ -118,7 +155,7 @@ const fromWire = (w: WireTimer): TimerState => ({ phase: w.phase, running: w.run
 export const timeLeft = (s: TimerState) => Math.max(0, s.running ? s.endsAt - Date.now() : s.remainingMs);
 export const freshTimer = (phase: "focus" | "break" = "focus", ts = 0): TimerState => ({ phase, running: false, remainingMs: (phase === "focus" ? FOCUS_MIN : BREAK_MIN) * 60_000, endsAt: 0, ts });
 
-export interface PeerView { id: string; name: string; card?: ProfileCard; status: "connecting" | "connected" | "failed"; stream?: MediaStream; /** sending live video now */ video: boolean; /** direct, or relayed through TURN */ path?: "p2p" | "turn" }
+export interface PeerView { id: string; name: string; card?: ProfileCard; /** relay: no direct connection, so everything but sound and picture goes through the message relays */ status: "connecting" | "connected" | "failed" | "relay"; stream?: MediaStream; /** sending live video now */ video: boolean; /** direct, or relayed through TURN */ path?: "p2p" | "turn" }
 
 export type VideoKind = "camera" | "screen";
 /** Mesh rooms send one copy per participant, so video stays light. */
@@ -178,17 +215,32 @@ async function iceServers(): Promise<RTCIceServer[]> {
   return servers;
 }
 
+const sidOf = (d: RTCSessionDescriptionInit) => /^o=\S+ (\d+)/m.exec(d.sdp ?? "")?.[1] ?? "";
+
 class PeerConn {
   pc: RTCPeerConnection;
   dc?: RTCDataChannel;
   stream?: MediaStream;
-  status: PeerView["status"] = "connecting";
+  status: "connecting" | "connected" | "failed" = "connecting";
+  /** Using the message relays instead of a direct connection. */
+  relay = false;
+  /** Their room state reached me since I turned to the relays. */
+  synced = false;
+  answeredAt = 0;
+  readonly born = Date.now();
+  tries = 0;
+  offeredAt = 0;
+  /** Which connection of theirs I am talking to; a new number means they started over. */
+  remoteSid = "";
+  private waiting: (RTCIceCandidateInit | null)[] = [];
+  private line: Promise<unknown> = Promise.resolve();
+  get direct() { return this.dc?.readyState === "open" && this.pc.connectionState !== "failed"; }
   path: PeerView["path"];
   async readPath() { try { this.path = pathFromStats(await this.pc.getStats()); } catch { /* stats unsupported */ } }
   lastSeen = Date.now();
   private makingOffer = false;
   private ignoreOffer = false;
-  private polite: boolean;
+  readonly polite: boolean;
   card?: ProfileCard;
 
   constructor(private room: StudyRoom, public id: string, public name: string, ice: RTCIceServer[]) {
@@ -198,15 +250,17 @@ class PeerConn {
       try {
         this.makingOffer = true;
         await this.pc.setLocalDescription();
-        await room.signal({ to: id, description: this.pc.localDescription!.toJSON() });
+        await this.gathered();
+        if (this.pc.localDescription?.type === "offer") await this.sendOffer();
       } catch (e) { console.warn("negotiation", e); } finally { this.makingOffer = false; }
     };
-    this.pc.onicecandidate = ({ candidate }) => { void room.signal({ to: id, candidate: candidate?.toJSON() ?? null }); };
+    // Routes found in the first second travel inside the description: relays limit how many messages one may send, and may reorder them.
+    this.pc.onicecandidate = ({ candidate }) => { if (candidate && !this.holding) void room.signal({ to: id, candidate: candidate.toJSON() }); };
     this.pc.onconnectionstatechange = () => {
       const s = this.pc.connectionState;
       this.status = s === "connected" ? "connected" : s === "failed" ? "failed" : this.status;
       if (s === "connected") { room.capVideo(this); void this.readPath().then(() => room.emit()); }
-      if (s === "failed") this.pc.restartIce();
+      if (s === "failed") { this.pc.restartIce(); room.watchDirect(this, 0); }
       // A short drop (Wi-Fi to mobile data, for example): give it a moment, then ask for new routes.
       if (s === "disconnected") setTimeout(() => { if (this.pc.connectionState === "disconnected") this.pc.restartIce(); }, 4000);
       room.emit();
@@ -224,25 +278,45 @@ class PeerConn {
     if (!this.polite) this.useChannel(this.pc.createDataChannel("room"));
   }
 
+  private holding = false;
+  private async gathered() {
+    if (this.pc.iceGatheringState === "complete") return;
+    this.holding = true;
+    await new Promise<void>((done) => {
+      const timer = setTimeout(done, GATHER_MS);
+      this.pc.addEventListener("icegatheringstatechange", () => { if (this.pc.iceGatheringState === "complete") { clearTimeout(timer); done(); } });
+    });
+    this.holding = false;
+  }
+  sendOffer() { this.offeredAt = Date.now(); return this.room.signal({ to: this.id, description: this.pc.localDescription!.toJSON() }); }
+
   private useChannel(dc: RTCDataChannel) {
     this.dc = dc;
-    dc.onopen = () => { this.room.greet(this); this.room.emit(); };
+    dc.onopen = () => { this.relay = false; this.tries = 0; this.room.greet(this); this.room.emit(); };
     dc.onmessage = (e) => { try { this.room.onData(this, JSON.parse(e.data)); } catch { /* ignore malformed */ } };
-    dc.onclose = () => this.room.emit();
+    dc.onclose = () => { this.room.watchDirect(this); this.room.emit(); };
   }
 
-  async onSignal(m: Extract<SignalMsg, { type: "signal" }>) {
+  /** One at a time and in order: an answer must not overtake the offer it belongs to. */
+  onSignal(m: Extract<SignalMsg, { type: "signal" }>) { return (this.line = this.line.then(() => this.take(m))); }
+  private async take(m: Extract<SignalMsg, { type: "signal" }>) {
+    if (this.pc.signalingState === "closed") return;
     try {
       if (m.description) {
         const collision = m.description.type === "offer" && (this.makingOffer || this.pc.signalingState !== "stable");
         this.ignoreOffer = !this.polite && collision;
         if (this.ignoreOffer) return;
+        if (m.description.type === "answer" && this.pc.signalingState !== "have-local-offer") return; // a second copy
         await this.pc.setRemoteDescription(m.description);
+        this.remoteSid = sidOf(m.description) || this.remoteSid;
+        for (const c of this.waiting.splice(0)) await this.pc.addIceCandidate(c ?? undefined).catch(() => {});
         if (m.description.type === "offer") {
           await this.pc.setLocalDescription();
+          await this.gathered();
           await this.room.signal({ to: this.id, description: this.pc.localDescription!.toJSON() });
         }
       } else if (m.candidate !== undefined) {
+        if (!this.pc.remoteDescription) { if (this.waiting.length < 100) this.waiting.push(m.candidate); return; }
         try { await this.pc.addIceCandidate(m.candidate ?? undefined); } catch (e) { if (!this.ignoreOffer) throw e; }
       }
     } catch (e) { console.warn("signal", e); }
@@ -290,7 +364,7 @@ export class StudyRoom {
 
   async start() {
     this.ice = await iceServers();
-    this.stop = this.transport.listen((m) => this.onSignal(m));
+    this.stop = this.transport.listen((m) => this.onSignal(m), () => { void this.hello(); for (const p of this.peers.values()) if (p.relay) this.askSync(p); });
     await this.hello();
     this.tick = setInterval(() => { void this.hello(); this.prune(); }, HELLO_EVERY);
     addEventListener("online", this.onNetChange);
@@ -301,11 +375,13 @@ export class StudyRoom {
   private onNetChange = () => { for (const p of this.peers.values()) { try { p.pc.restartIce(); } catch { /* closed */ } } };
 
   /** First message on a new data channel: what a late joiner needs to catch up. */
+  private stateMsg(): DataMsg { return { t: "state", notes: this.notes, timer: toWire(this.timer), doc: this.doc }; }
+  private hasBoard() { return !!(Object.keys(this.board.els).length || this.board.clearedAt || Object.keys(this.board.dead).length); }
   greet(p: PeerConn) {
-    this.sendTo(p, { t: "state", notes: this.notes, timer: toWire(this.timer), doc: this.doc });
+    this.sendTo(p, this.stateMsg());
     if (this.card) this.sendTo(p, { t: "card", card: this.card });
     if (this.presenter?.id === this.me.id) this.sendTo(p, { t: "present", on: true, ts: this.presenter.ts });
-    if (Object.keys(this.board.els).length || this.board.clearedAt || Object.keys(this.board.dead).length) {
+    if (this.hasBoard()) {
       // In parts, so no single message gets too big for a data channel.
       for (const part of snapshotParts(this.board)) this.sendTo(p, { t: "wb2snap", ...(part as { els: El[] }) });
     }
@@ -313,6 +389,7 @@ export class StudyRoom {
 
   async leave() {
     clearInterval(this.tick);
+    if (this.outTimer) { clearTimeout(this.outTimer); this.flush(); }
     removeEventListener("online", this.onNetChange);
     (navigator as Navigator & { connection?: EventTarget }).connection?.removeEventListener?.("change", this.onNetChange);
     if (this.presenter?.id === this.me.id) this.broadcast({ t: "present", on: false, ts: Date.now() });
@@ -332,7 +409,7 @@ export class StudyRoom {
 
   view(): PeerView[] {
     return [...this.peers.values()].map((p) => ({
-      id: p.id, name: p.name, card: p.card, status: p.status, stream: p.stream, path: p.path,
+      id: p.id, name: p.name, card: p.card, status: p.relay ? "relay" : p.status, stream: p.stream, path: p.path,
       video: !!p.stream?.getVideoTracks().some((t) => t.readyState === "live" && !t.muted),
     }));
   }
@@ -348,6 +425,7 @@ export class StudyRoom {
     if (!p) {
       p = new PeerConn(this, id, name.slice(0, 60) || "?", this.ice);
       this.peers.set(id, p);
+      this.watchDirect(p);
       void this.hello(); // let the newcomer see us without waiting for the next round
       this.emit();
     }
@@ -356,10 +434,86 @@ export class StudyRoom {
   }
 
   private onSignal(m: SignalMsg) {
-    if (!m || m.from === this.me.id || Date.now() - m.ts > MAX_AGE) return;
+    if (!m || m.from === this.me.id) return;
     if (m.type === "hello") this.peer(m.from, m.name);
     else if (m.type === "bye") this.drop(m.from);
-    else if (m.type === "signal" && m.to === this.me.id) void this.peer(m.from, m.name).onSignal(m);
+    else if (m.type === "signal" && m.to === this.me.id) {
+      let p = this.peer(m.from, m.name);
+      const sid = m.description ? sidOf(m.description) : "";
+      if (sid && p.remoteSid && sid !== p.remoteSid) { // they started a new connection: the old one is no use
+        p = this.rebuild(p);
+        if (m.description!.type === "answer") return;
+      }
+      if (sid) p.remoteSid = sid;
+      void p.onSignal(m);
+    } else if (m.type === "data" && Array.isArray(m.to) && m.to.includes(this.me.id) && typeof m.z === "string") void this.onRelayed(m);
+  }
+
+  /** A fresh connection to the same person. */
+  private rebuild(old: PeerConn) {
+    old.close();
+    const p = new PeerConn(this, old.id, old.name, this.ice);
+    Object.assign(p, { card: old.card, relay: old.relay, synced: old.synced, lastSeen: old.lastSeen, tries: old.tries + 1 });
+    this.peers.set(p.id, p);
+    this.watchDirect(p);
+    this.emit();
+    return p;
+  }
+
+  // ---------- without a direct connection: through the relays ----------
+  watchDirect(p: PeerConn, after = RELAY_AFTER) {
+    setTimeout(() => {
+      if (this.peers.get(p.id) !== p || p.direct || p.relay) return;
+      p.relay = true; p.synced = false;
+      this.askSync(p);
+      this.emit();
+    }, after);
+  }
+  private askSync(p: PeerConn) { this.relayTo([p.id], [{ t: "sync" }]); }
+  private relayTo(to: string[], msgs: DataMsg[]) {
+    void deflate(JSON.stringify(msgs)).then((z) => {
+      if (z.length > MAX_RELAYED) return; // a picture on the board: only over a direct connection
+      return this.transport.send({ type: "data", from: this.me.id, name: this.me.name, to, ts: Date.now(), z });
+    }).catch(() => {});
+  }
+  private out: DataMsg[] = [];
+  private outTimer?: ReturnType<typeof setTimeout>;
+  /** Gathers a second of changes into one message. Later timers and notes replace earlier ones; the board merges in any order. */
+  private queue(msg: DataMsg) {
+    if (msg.t === "cur" || msg.t === "present") return;
+    if (msg.t === "timer" || msg.t === "notes") this.out = this.out.filter((m) => m.t !== msg.t);
+    if (msg.t === "wb2" && msg.up) { const ids = new Set(msg.up.map((e) => e.id)); this.out = this.out.map((m) => (m.t === "wb2" && m.up ? { ...m, up: m.up.filter((e) => !ids.has(e.id)) } : m)); }
+    this.out.push(msg);
+    this.outTimer ??= setTimeout(() => this.flush(), RELAY_FLUSH);
+  }
+  private flush() {
+    this.outTimer = undefined;
+    const to = [...this.peers.values()].filter((p) => !p.direct).map((p) => p.id), all = this.out.splice(0);
+    if (!to.length) return;
+    let part: DataMsg[] = [], size = 0;
+    for (const m of all) {
+      const n = JSON.stringify(m).length;
+      if (part.length && size + n > PART) { this.relayTo(to, part); part = []; size = 0; }
+      part.push(m); size += n;
+    }
+    if (part.length) this.relayTo(to, part);
+  }
+  private async onRelayed(m: Extract<SignalMsg, { type: "data" }>) {
+    let msgs: unknown;
+    try { msgs = JSON.parse(await inflate(m.z, 2_000_000)); } catch { return; }
+    if (!Array.isArray(msgs)) return;
+    const p = this.peer(m.from, m.name);
+    for (const d of msgs.slice(0, 500) as DataMsg[]) {
+      if (d?.t === "sync") {
+        if (Date.now() - p.answeredAt < 3000) continue;
+        p.answeredAt = Date.now();
+        this.relayTo([p.id], [this.stateMsg(), ...(this.card ? [{ t: "card", card: this.card } as const] : [])]);
+        if (this.hasBoard()) for (const part of snapshotParts({ ...this.board, els: Object.fromEntries(Object.entries(this.board.els).filter(([, e]) => e.kind !== "image")) }, PART)) this.relayTo([p.id], [{ t: "wb2snap", ...(part as { els: El[] }) }]);
+      } else if (d && d.t !== "cur" && d.t !== "present") {
+        if (d.t === "state") p.synced = true;
+        try { this.onData(p, d); } catch { /* ignore malformed */ }
+      }
+    }
   }
 
   private drop(id: string) {
@@ -371,14 +525,21 @@ export class StudyRoom {
   private prune() {
     const now = Date.now();
     for (const p of this.peers.values()) {
-      const open = p.dc?.readyState === "open";
-      if (!open && now - p.lastSeen > PEER_TIMEOUT) this.drop(p.id);
-      if (p.pc.connectionState === "closed") this.drop(p.id);
+      if (p.direct) continue;
+      if (now - p.lastSeen > PEER_TIMEOUT) { this.drop(p.id); continue; }
+      if (p.relay && !p.synced) this.askSync(p);
+      if (p.polite) continue; // the other side starts, and starts over
+      if (now - p.born > REBUILD_AFTER * Math.min(8, 2 ** p.tries)) this.rebuild(p);
+      else if (p.pc.signalingState === "have-local-offer" && p.offeredAt && now - p.offeredAt > RESEND_OFFER) void p.sendOffer(); // it may have been lost on the way
     }
   }
 
   sendTo(p: PeerConn, msg: DataMsg) { if (p.dc?.readyState === "open") p.dc.send(JSON.stringify(msg)); }
-  private broadcast(msg: DataMsg) { for (const p of this.peers.values()) this.sendTo(p, msg); }
+  private broadcast(msg: DataMsg) {
+    let others = false;
+    for (const p of this.peers.values()) if (p.direct) this.sendTo(p, msg); else others = true;
+    if (others) this.queue(msg);
+  }
 
   onData(p: PeerConn, m: DataMsg) {
     p.lastSeen = Date.now();
@@ -507,13 +668,13 @@ export class StudyRoom {
   setNotes(text: string, base: BlockDoc = this.doc) {
     const mine = edit({ ...base, clock: Math.max(base.clock, this.doc.clock) }, text.slice(0, 100_000), this.me.id);
     this.doc = merge(this.doc, mine);
-    this.notes = { text: toText(this.doc), ts: Date.now(), by: this.me.name };
+    this.notes = { text: toText(this.doc), ts: Math.max(Date.now(), this.notes.ts + 1), by: this.me.name };
     this.broadcast({ t: "notes", notes: this.notes, doc: this.doc });
     this.emit();
   }
 
   setTimer(next: Omit<TimerState, "ts">) {
-    this.timer = { ...next, ts: Date.now() };
+    this.timer = { ...next, ts: Math.max(Date.now(), this.timer.ts + 1) }; // wins also when my clock is behind
     this.broadcast({ t: "timer", timer: toWire(this.timer) });
     this.emit();
   }

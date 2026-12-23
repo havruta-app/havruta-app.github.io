@@ -4,7 +4,7 @@
  * Links open in the browser, which signs in through the university (Moodle gives its token to its own app only).
  */
 import { useSticky } from "../components/hooks";
-import { useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, getKV, type Course } from "../db/db";
@@ -24,6 +24,7 @@ import { semLabel } from "../util/semester";
 import { DegreeSwitch } from "../components/Degrees";
 import { useLens } from "../grades/degreeStore";
 
+const MarkRecording = lazy(() => import("../components/MarkRecording"));
 type BlockInfo = { hasBlock: boolean; links: { title: string; href: string }[] };
 const fold = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[\u0591-\u05C7]/g, "").replace(/["'׳״]/g, "");
 
@@ -42,7 +43,7 @@ export function RecordingsPage() {
     const moodle = courses.filter((c) => !isLocalCourse(c));
     const recs = await Promise.all(moodle.map(async (c) => courseRecordings(c.id, by.get(c.id) ?? [], await getKV<BlockInfo | null>(`recBlocks.${c.id}`, null))));
     const states = Object.fromEntries(await Promise.all(moodle.map(async (c) => [c.id, await getRecStates(c.id)] as const)));
-    return { courses: moodle, accounts, recs, states };
+    return { courses: moodle, accounts, recs, states, by };
   }, [learned]);
   const view = useMemo(() => {
     if (!data) return null;
@@ -69,6 +70,14 @@ export function RecordingsPage() {
     const picked = picks.some((c) => c.id === only) ? only : "";
     return { courses, picks, picked, sems, inSem, portals, groups, sections: arrange(groups, "semester", (g) => ({ semester: g.c.semester ?? "", institution: "", degree: "" })) };
   }, [data, prefs, q, only, sem, sees]);
+
+  // Courses that were never opened on this device have no materials here yet: read them now, the shown semester first.
+  const [left, setLeft] = useState(0);
+  const ids = view && lens.ready ? [...view.picks, ...view.courses].map((c) => c.id) : [], key = [...new Set(ids)].sort().join();
+  useEffect(() => {
+    if (!key) return;
+    void import("../moodle/sync").then((m) => m.readMissingContents([...new Set(ids)], setLeft));
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!view || !lens.ready) return null;
   const site = (c: Course) => data!.accounts.find((a) => a.id === c.accountId)?.siteUrl;
@@ -98,6 +107,7 @@ export function RecordingsPage() {
                         <a className="text-brand-700 hover:underline" href={courseToolsUrl(s, c.moodleId)} target="_blank" rel="noopener noreferrer">{t("rec.tools")}</a>
                       </p>
                     )}
+                    <div className="px-2"><Suspense fallback={null}><MarkRecording sections={data!.by.get(c.id) ?? []} /></Suspense></div>
                   </div>
                 </details>
               );
@@ -135,6 +145,7 @@ export function RecordingsPage() {
               {view.picks.map((c) => <option key={c.id} value={c.id}>{courseName(c, prefs)}</option>)}
             </select>
           </div>
+          {left > 0 && <p role="status" data-rec-left className="flex items-center gap-2 text-sm text-slate-600"><span aria-hidden className="h-3 w-3 shrink-0 animate-spin rounded-full border-2 border-slate-300 border-t-brand-600" /> {t("rechub.reading", { count: left })}</p>}
           {q && <p className="text-xs text-slate-500" aria-live="polite">{t("rechub.found", { count: total })}</p>}
           <div className="space-y-4">
             {view.sections.map((x, i) => {

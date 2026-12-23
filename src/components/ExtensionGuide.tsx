@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { detectExtension, extensionOutdated, extensionVersion } from "../moodle/extension";
-import { browserFamily, MANUAL_ZIP, STORE_VERSION, storeFor, storeHas } from "../moodle/extensionLinks";
+import { browserFamily, isTestSite, manualZip, STORE_VERSION, storeFor, storeHas } from "../moodle/extensionLinks";
 import { AppIcon } from "./ui/AppIcons";
 
 type Browser = "chrome" | "edge" | "brave" | "firefox";
@@ -49,7 +49,7 @@ function ManualInstall({ onInstall }: { onInstall?: () => void }) {
   const ff = browser === "firefox";
   const steps: { n: 1 | 2 | 3; title: string; body: string; action?: React.ReactNode }[] = [
     { n: 1, title: t("extGuide.s1"), body: ff ? t("extGuide.s1ff") : t("extGuide.s1b"),
-      action: <a href={ff ? MANUAL_ZIP.firefox : MANUAL_ZIP.chromium} download onClick={onInstall} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium hover:bg-slate-50"><AppIcon n="download" /> {t("extGuide.download")}</a> },
+      action: <a href={manualZip(ff)} download onClick={onInstall} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium hover:bg-slate-50"><AppIcon n="download" /> {t("extGuide.download")}</a> },
     { n: 2, title: t("extGuide.s2"), body: ff ? t("extGuide.s2ff") : t("extGuide.s2b"),
       action: (
         <button type="button" className="inline-flex min-h-9 max-w-full items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium [overflow-wrap:anywhere] hover:bg-slate-50"
@@ -60,7 +60,7 @@ function ManualInstall({ onInstall }: { onInstall?: () => void }) {
     { n: 3, title: ff ? t("extGuide.s3ff") : t("extGuide.s3"), body: ff ? t("extGuide.s3ffb") : t("extGuide.s3b") },
   ];
   return (
-    <details data-testid="ext-manual">
+    <details data-testid="ext-manual" open={isTestSite() || undefined}>
       <summary className="cursor-pointer py-1 text-xs font-medium text-slate-600">{t("extGuide.manual")}</summary>
       <div className="mt-2 space-y-2">
         <div role="radiogroup" aria-label={t("extGuide.browser")} className="flex w-fit gap-1 rounded-lg bg-white p-0.5 ring-1 ring-slate-200">
@@ -69,7 +69,7 @@ function ManualInstall({ onInstall }: { onInstall?: () => void }) {
               className={`rounded-md px-2 py-1 text-xs ${browser === b ? "bg-brand-50 font-semibold text-brand-700" : "text-slate-600"}`}>{t(`extGuide.b.${b}`)}</button>
           ))}
         </div>
-        <p className="text-xs text-slate-600">{t("extGuide.manualNote")}</p>
+        {!isTestSite() && <p className="text-xs text-slate-600">{t("extGuide.manualNote")}</p>}
         <ol className="space-y-2">
           {steps.map((s) => (
             <li key={s.n} className="flex items-center gap-3 rounded-lg bg-white p-2.5 ring-1 ring-slate-200">
@@ -123,7 +123,7 @@ export function ExtensionGuide({ onDetected, onInstall, needs = "0.1.0" }: { onD
         {!(old && !inStore) && <a href={store.url} target="_blank" rel="noopener noreferrer" onClick={() => { setClicked(true); onInstall?.(); }}
           className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-brand-700 px-4 py-2 text-center text-sm font-semibold text-white hover:bg-brand-800"><AppIcon n="puzzle" /> {t(`extGuide.install.${store.id}`)}</a>}
         {!old && <p className="text-xs text-slate-600">{t(store.id === "chrome" ? "extGuide.works" : "extGuide.worksOther")}</p>}
-      </>) : <p className="text-sm text-slate-700">{t("extGuide.ffSoon")}</p>}
+      </>) : <p className="text-sm text-slate-700">{t(isTestSite() ? "extGuide.testSite" : "extGuide.ffSoon")}</p>}
       {old && inStore && <p className="text-xs text-slate-600">{t("extGuide.updateReady")}</p>}
       {store && !inStore && <p className="text-xs text-amber-800">{t("extGuide.notInStore", { needs, store: STORE_VERSION })}</p>}
       {!old && <p aria-live="polite" className="flex items-center gap-2 text-xs text-slate-500">

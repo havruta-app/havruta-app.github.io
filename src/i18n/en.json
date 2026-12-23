@@ -82,7 +82,6 @@
     "matches": "Codes match",
     "backToAbout": "← Back to what Havruta is",
     "strength": {
-      "0": "",
       "1": "Works, but easy to guess. Try a longer code",
       "2": "Not bad",
       "3": "Strong code",
@@ -563,7 +562,8 @@
     "status": {
       "connecting": "Connecting…",
       "connected": "Connected",
-      "failed": "Connection failed"
+      "failed": "Connection failed",
+      "relay": "Connected, no voice or video"
     },
     "failedHint": "The direct connection was blocked, probably by the network (common on university networks). Try another network or a phone hotspot, or set a TURN server under Settings → Network.",
     "timer": "Pomodoro timer",
@@ -581,7 +581,7 @@
     "chatPh": "Message the room…",
     "send": "Send",
     "chatEmpty": "Messages go directly between participants and are not stored on any server.",
-    "privacy": "The room is open only to people with the group's invite link. Voice, video, chat and notes go directly between devices, encrypted, and are not stored on any server. Anything you don't save is gone when you leave.",
+    "privacy": "The room is open only to people with the group's invite link. Voice, video, chat and notes go encrypted, directly between devices. When the network blocks a direct connection, the chat, notes, timer and board go encrypted through the message relays. Anything you don't save is gone when you leave.",
     "turnTitle": "TURN server for study rooms (advanced)",
     "turnHint": "Some networks block direct connections between devices. A TURN server relays the encrypted traffic in that case. The password is kept in the encrypted vault.",
     "turnUser": "Username",
@@ -631,7 +631,8 @@
     "enlarge": "Enlarge",
     "controls": "Room controls",
     "inRoom_one": "1 in the room",
-    "inRoom_other": "{{count}} in the room"
+    "inRoom_other": "{{count}} in the room",
+    "relayHint": "This network blocks a direct connection between the devices. The board, timer, notes and chat still work, encrypted, a second or two behind. Voice, camera and screen sharing need a direct connection: try putting the devices on the same Wi-Fi, or set up a TURN server in Settings → Network."
   },
   "remind": {
     "title": "{{name}}",
@@ -2265,7 +2266,8 @@
     "manual": "Manual / Developer install (ZIP)",
     "manualNote": "If you installed the extension from the store, remove it before installing by hand, so that two copies do not run together.",
     "notInStore": "This needs version {{needs}} of the extension. The store has {{store}} for now, and the extension will update by itself once the new one is approved. Until then you can install it by hand.",
-    "updateReady": "Your version is old. The browser updates store extensions by itself within a few hours. If you installed it by hand, remove it and install it from the store."
+    "updateReady": "Your version is old. The browser updates store extensions by itself within a few hours. If you installed it by hand, remove it and install it from the store.",
+    "testSite": "This is the test site. The store extension works only on the regular site, so here you install a separate test version. Both can be installed together."
   },
   "planner": {
     "views": "Views",
@@ -2794,12 +2796,15 @@
     "full": "Up to {{max}} chapters per recording",
     "demo": "This is a sample recording, so there is no video. Once your Moodle is connected, your own courses' recordings open here.",
     "mark": {
-      "open": "Missing a recording? Mark it",
-      "how": "Pick a link that is a recording. Other links to the same site are recognised from now on, in every course.",
+      "open": "A recording is missing here? Add it",
+      "how": "These are links the lecturer put in the course that we did not recognise as recordings. Press \"This is a recording\" next to the right one and it moves to the recordings list. Other links to the same site move with it, in other courses too.",
       "do": "It is a recording",
       "undo": "Undo",
-      "learnedSite": "Links to {{host}} now appear in recordings",
-      "learnedLink": "The link was added to recordings"
+      "learnedLink": "The link was added to recordings",
+      "learnedSite_one": "Recording added. New links to {{host}} will join the list too",
+      "learnedSite_other": "{{count}} recordings from {{host}} added. New links there will join the list too",
+      "more_one": "(and one more from this site)",
+      "more_other": "(and {{count}} more from this site)"
     }
   },
   "courseGroups": {
@@ -3021,7 +3026,9 @@
     "found_one": "1 recording found",
     "found_other": "{{count}} recordings found",
     "count_one": "One recording",
-    "count_other": "{{count}} recordings"
+    "count_other": "{{count}} recordings",
+    "reading_one": "Looking for recordings in one more course…",
+    "reading_other": "Looking for recordings in {{count}} more courses…"
   },
   "tools": {
     "cardsTitle": "Flashcards",

@@ -289,14 +289,14 @@ async function readAccount(account: Account, onProgress?: (msg: string) => void,
   }
   onProgress?.("grades");
   await syncGrades(account, account.authMode ? new Set(dueIds) : undefined).catch((e) => { console.warn("grades unavailable", e); lost(e); partial.push("grades"); });
-  // New files are only visible in each course's contents. The first sync skips this to stay quick; after that,
-  // refresh the courses whose materials are already here, a few at a time: this semester's, the one that just
-  // ended (its exams are still ahead) and courses with no date.
+  // New files and recordings are only visible in each course's contents. The first sync skips this to stay quick; after that,
+  // read a few at a time: this semester's and the one that just ended (its exams are still ahead), opened before or not,
+  // and courses with no date whose materials are already here.
   if (account.lastSyncOk && !authLost) {
     const have = new Set(await db.sections.orderBy("courseId").uniqueKeys() as string[]);
-    const list = (await db.courses.where("accountId").equals(account.id).toArray()).filter((c) => have.has(c.id));
     const sec = Math.floor(Date.now() / 1000), current = [semesterFromStart(sec), semesterFromStart(sec - 45 * 86400)];
     const rank = (s?: string) => (s && current.includes(s) ? 0 : !s || s === "unknown" ? 1 : 2);
+    const list = (await db.courses.where("accountId").equals(account.id).toArray()).filter((c) => have.has(c.id) || (rank(c.semester) === 0 && !account.authMode));
     await pool(list.filter((c) => c.role !== "staff" && rank(c.semester) < 2).sort((a, b) => rank(a.semester) - rank(b.semester)).slice(0, 15), 3, async (c) => {
       if (!authLost) await syncCourseContents(c.id).catch((e) => { if (e instanceof AuthExpiredError) authLost = true; });
     });
@@ -372,6 +372,23 @@ export async function freshenContents(courseId: string) {
   contentsAt.set(courseId, Date.now());
   const { quietly } = await import("./extensionBridge");
   await quietly(() => syncCourseContents(courseId)).catch(() => {});
+}
+
+const tried = new Set<string>();
+/** Materials (and so the recordings) of courses never opened here. Each is tried once per visit; quiet when it can't. */
+export async function readMissingContents(courseIds: string[], onLeft: (left: number) => void): Promise<void> {
+  if (isDemo() || navigator.onLine === false) return;
+  const have = new Set(await db.sections.orderBy("courseId").uniqueKeys() as string[]), ok = new Set((await db.accounts.toArray()).filter((a) => a.status === "ok").map((a) => a.id));
+  const rows = (await db.courses.bulkGet(courseIds)).filter((c) => c && ok.has(c.accountId) && !have.has(c.id) && !tried.has(c.id));
+  if (!rows.length) return;
+  let left = rows.length;
+  onLeft(left);
+  const { quietly } = await import("./extensionBridge");
+  await pool(rows, 3, async (c) => {
+    tried.add(c!.id);
+    await quietly(() => syncCourseContents(c!.id)).catch(() => {});
+    onLeft(--left);
+  });
 }
 
 export async function syncCourseContents(courseId: string) {

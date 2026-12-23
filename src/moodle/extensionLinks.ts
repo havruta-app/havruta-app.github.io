@@ -12,7 +12,9 @@ export const FIREFOX_ADDONS_URL: string = "";
 /** The version live in the stores. Raise it once an update is approved: features that need a newer one say so until then. */
 export const STORE_VERSION = "0.6.0";
 
-export const MANUAL_ZIP = { chromium: "./havruta-extension.zip", firefox: "./havruta-extension-firefox.zip" };
+/** The test copy of the site. The stores' extension answers only the live site, so here a test version is offered instead. */
+export const isTestSite = (host = typeof location === "undefined" ? "" : location.hostname) => host === "havruta-dev.pages.dev";
+export const manualZip = (firefox: boolean, test = isTestSite()) => `./havruta-extension${test ? "-test" : ""}${firefox ? "-firefox" : ""}.zip`;
 
 /** "other": Safari and phones, where the extension can't be installed. */
 export type BrowserFamily = "chromium" | "edge" | "firefox" | "other";
@@ -28,10 +30,11 @@ export type Store = { id: "chrome" | "edge" | "firefox"; url: string };
 
 /** The one-click store for this browser, or null when there is none yet. */
 export function storeFor(family: BrowserFamily, urls = { chrome: CHROME_WEB_STORE_URL, edge: EDGE_ADDONS_URL, firefox: FIREFOX_ADDONS_URL }): Store | null {
+  if (isTestSite()) return null;
   if (family === "firefox") return urls.firefox ? { id: "firefox", url: urls.firefox } : null;
   if (family === "edge" && urls.edge) return { id: "edge", url: urls.edge };
   return family === "other" ? null : { id: "chrome", url: urls.chrome };
 }
 
 /** Does the version in the store have what this feature needs? */
-export const storeHas = (needs: string, store = STORE_VERSION) => !extensionOutdated(store, needs);
+export const storeHas = (needs: string, store = STORE_VERSION) => isTestSite() || !extensionOutdated(store, needs);

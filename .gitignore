@@ -4,6 +4,7 @@ dev-dist
 .env.local
 public/havruta-extension.zip
 public/havruta-extension-firefox.zip
+public/havruta-extension-test*.zip
 reels-output/
 carousels-output/
 .playwright-mcp/

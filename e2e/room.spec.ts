@@ -1,0 +1,122 @@
+import { expect, test, type Browser, type BrowserContext, type Page, type WebSocketRoute } from "@playwright/test";
+
+/** A tiny message relay shared by everyone in the test, in place of the public ones. */
+type Ev = { id: string; kind: number; created_at: number; tags: string[][]; pubkey: string };
+class Relay {
+  stored: Ev[] = []; subs = new Map<WebSocketRoute, Map<string, Record<string, unknown>[]>>();
+  match(e: Ev, f: Record<string, unknown>) {
+    return (!f.kinds || (f.kinds as number[]).includes(e.kind)) && (!f.since || e.created_at >= (f.since as number))
+      && Object.entries(f).every(([k, v]) => k[0] !== "#" || e.tags.some((t) => t[0] === k[1] && (v as string[]).includes(t[1])));
+  }
+  attach(ws: WebSocketRoute) {
+    const mine = new Map<string, Record<string, unknown>[]>(); this.subs.set(ws, mine);
+    ws.onClose(() => { this.subs.delete(ws); });
+    ws.onMessage((raw) => {
+      const m = JSON.parse(String(raw));
+      if (m[0] === "REQ") {
+        mine.set(m[1], m.slice(2));
+        for (const e of this.stored) if (m.slice(2).some((f: Record<string, unknown>) => this.match(e, f))) ws.send(JSON.stringify(["EVENT", m[1], e]));
+        ws.send(JSON.stringify(["EOSE", m[1]]));
+      } else if (m[0] === "CLOSE") mine.delete(m[1]);
+      else if (m[0] === "EVENT") {
+        const e = m[1] as Ev;
+        if (e.kind < 20000 || e.kind >= 30000) this.stored.push(e);
+        ws.send(JSON.stringify(["OK", e.id, true, ""]));
+        for (const [other, subs] of this.subs) for (const [id, fs] of subs) if (fs.some((f) => this.match(e, f))) other.send(JSON.stringify(["EVENT", id, e]));
+      }
+    });
+  }
+}
+
+const group = { i: "g-room-test", n: "קבוצת בדיקה", c: "c".repeat(64), k: Buffer.alloc(32, 7).toString("base64") };
+const join = `./#join=${encodeURIComponent(Buffer.from(JSON.stringify(group)).toString("base64"))}`;
+
+async function person(browser: Browser, relay: Relay, opts: { phone?: boolean; blocked?: boolean; clock?: number }) {
+  const ctx = await browser.newContext({ viewport: opts.phone ? { width: 375, height: 760 } : { width: 1280, height: 900 }, serviceWorkers: "block", locale: "he-IL" });
+  await ctx.routeWebSocket(/^wss?:/, (ws) => relay.attach(ws));
+  await ctx.addInitScript((o) => {
+    localStorage.setItem("havruta.lang", "he"); sessionStorage.setItem("havruta.tour.seen", "1");
+    if (o.clock) { const now = Date.now.bind(Date); Date.now = () => now() + o.clock!; }
+    if (o.blocked) { // a network with no route between the two devices
+      const set = RTCPeerConnection.prototype.setRemoteDescription;
+      RTCPeerConnection.prototype.setRemoteDescription = function (d: RTCSessionDescriptionInit) { return set.call(this, { type: d.type, sdp: d.sdp?.replace(/a=candidate.*\r\n/g, "") }); } as typeof set;
+      RTCPeerConnection.prototype.addIceCandidate = async () => {};
+    }
+    const cam = async () => { const c = document.createElement("canvas"); c.width = 320; c.height = 180; const g = c.getContext("2d")!; setInterval(() => { g.fillStyle = `hsl(${Date.now() / 20 % 360} 80% 50%)`; g.fillRect(0, 0, 320, 180); }, 50); return c.captureStream(15); };
+    navigator.mediaDevices.getUserMedia = cam; navigator.mediaDevices.getDisplayMedia = cam;
+  }, opts);
+  const page = await ctx.newPage(), errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto(join);
+  const pins = page.locator('input[type="password"]'), begin = page.getByRole("button", { name: /מתחילים|התחל/ }).first();
+  await expect(pins.first().or(begin)).toBeVisible();
+  if (!(await pins.first().isVisible())) await begin.click();
+  await pins.first().fill("abc");
+  await expect(page.getByText("לפחות 6 תווים")).toBeVisible();
+  await expect(page.getByText(/lock\.strength/)).toHaveCount(0);
+  await pins.first().fill("test-pin-1"); await pins.nth(1).fill("test-pin-1"); await pins.nth(1).press("Enter");
+  await expect(pins).toHaveCount(0);
+  await page.getByRole("main").getByRole("button", { name: /הצטרפות ל/ }).click();
+  await expect(page.getByText("הצטרפות לקבוצת לימוד")).toHaveCount(0);
+  await expect(async () => {
+    await page.evaluate((id) => { location.hash = `#/groups/${id}?tab=room`; }, group.i);
+    await expect(page.getByRole("main").getByRole("button", { name: "כניסה לחדר" })).toBeVisible({ timeout: 1500 });
+  }).toPass({ timeout: 10_000 });
+  return { ctx, page, errors };
+}
+const enter = async (page: Page) => { await page.getByRole("main").getByRole("button", { name: "כניסה לחדר" }).click({ timeout: 8000 }); await expect(page.getByRole("timer").first()).toBeVisible(); };
+const tab = async (page: Page, t: "board" | "room") => {
+  const out = page.getByRole("button", { name: "יציאה ממסך מלא" }); // on a phone the board fills the screen
+  if (await out.isVisible()) await out.click();
+  await page.getByRole("main").getByRole("tab", { name: t === "board" ? "לוח משותף" : "חדר חי" }).click();
+};
+const people = (page: Page) => page.getByRole("list", { name: /משתתפים|בחדר/ }).getByRole("listitem");
+const inkIds = (page: Page) => page.evaluate(async (id) => {
+  const db = await new Promise<IDBDatabase>((r) => { const q = indexedDB.open("havruta"); q.onsuccess = () => r(q.result); });
+  const all = await new Promise<{ key: string; value: unknown }[]>((r) => { const q = db.transaction("kv").objectStore("kv").getAll(); q.onsuccess = () => r(q.result); });
+  db.close();
+  const row = all.find((x) => x.key.includes("board") && x.key.includes(id));
+  return ((row?.value as { els?: { id: string }[] })?.els ?? []).map((e) => e.id).sort();
+}, group.i);
+async function draw(page: Page) {
+  const c = page.locator("canvas").first(); await expect(c).toBeVisible();
+  const b = (await c.boundingBox())!;
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down();
+  await page.mouse.move(b.x + b.width / 2 + 40, b.y + b.height / 2 + 30, { steps: 5 }); await page.mouse.up();
+}
+const close = (...c: BrowserContext[]) => Promise.all(c.map((x) => x.close()));
+
+for (const blocked of [false, true]) {
+  test(`phone and computer in one room: people, timer and board, ${blocked ? "without a direct connection" : "connected directly"}`, async ({ browser }) => {
+    test.setTimeout(50_000);
+    const relay = new Relay();
+    // The phone's clock is three minutes off: it must not make the others invisible.
+    const [phone, pc] = await Promise.all([person(browser, relay, { phone: true, blocked, clock: -180_000 }), person(browser, relay, { blocked })]);
+    await enter(phone.page);
+    await tab(phone.page, "board"); await draw(phone.page);
+    await tab(phone.page, "room");
+    await enter(pc.page);
+    for (const x of [phone, pc]) {
+      await expect(people(x.page)).toHaveCount(2, { timeout: 15_000 });
+      await expect(people(x.page).and(x.page.getByTitle(blocked ? "מחובר, בלי קול ווידאו" : "מחובר", { exact: true }))).toBeVisible({ timeout: 20_000 });
+      await expect(x.page.locator("[data-room-relay]")).toHaveCount(blocked ? 1 : 0);
+    }
+    await pc.page.getByRole("region", { name: "טיימר פומודורו" }).getByRole("button", { name: "התחלה", exact: true }).click();
+    await expect(phone.page.getByRole("region", { name: "טיימר פומודורו" }).getByRole("button", { name: "עצירה" }).first()).toBeVisible({ timeout: 6000 });
+    // What the phone drew before the computer came, and what the computer draws now.
+    await expect.poll(async () => (await inkIds(pc.page)).length, { timeout: 10_000 }).toBe(1);
+    await tab(pc.page, "board"); await draw(pc.page);
+    await expect.poll(async () => (await inkIds(phone.page)).length, { timeout: 10_000 }).toBe(2);
+    if (!blocked) {
+      await tab(pc.page, "room");
+      await pc.page.getByRole("button", { name: "הפעלת מצלמה" }).click();
+      const video = phone.page.locator("video");
+      await expect(video).toHaveCount(1, { timeout: 15_000 });
+      await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.videoWidth), { timeout: 15_000 }).toBeGreaterThan(0);
+    }
+    expect([...phone.errors, ...pc.errors]).toEqual([]);
+    if (process.env.ROOM_SHOTS) { await phone.page.screenshot({ path: `${process.env.ROOM_SHOTS}/room-phone-${blocked}.png` }); await pc.page.screenshot({ path: `${process.env.ROOM_SHOTS}/room-pc-${blocked}.png` }); }
+    expect(await phone.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await close(phone.ctx, pc.ctx);
+  });
+}

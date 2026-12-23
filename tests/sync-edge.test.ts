@@ -6,7 +6,7 @@ import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("../src/crypto/vault", () => ({ vault: { get: async () => "tok", set: async () => {}, del: async () => {} } }));
 import { db, type Account } from "../src/db/db";
-import { syncAccount } from "../src/moodle/sync";
+import { readMissingContents, syncAccount } from "../src/moodle/sync";
 import { AuthExpiredError } from "../src/moodle/client";
 
 const store = new Map<string, string>();
@@ -123,5 +123,30 @@ describe("Moodle sync edge cases", () => {
     await expect(syncAccount(account)).rejects.toThrow();
     expect(await db.courses.get("acc:1")).toBeDefined();
     expect((await db.accounts.get("acc"))?.status).not.toBe("expired");
+  });
+});
+
+describe("materials of courses never opened (their recordings)", () => {
+  const course = (n: number, semester: string) => ({ id: `acc:${n}`, accountId: "acc", moodleId: n, shortname: "x", fullname: "x", courseHash: "h", role: "student", semester, lastSync: 1 }) as never;
+  const contents: Handler = (fn, body) => (fn === "core_course_get_contents" ? [{ id: 5, name: "וידאו", summary: "", modules: [{ id: 50, name: "הרצאה 1", modname: "url", url: `https://moodle.example/${body.get("courseid")}` }] }] : []);
+  it("reads only the ones missing here, counts down, and asks once", async () => {
+    await db.accounts.update("acc", { status: "ok" } as never);
+    await db.courses.bulkPut([course(21, "2026a"), course(22, "2026a")]);
+    await db.sections.put({ id: "acc:21:1", courseId: "acc:21", name: "here", summary: "", modules: [] } as never);
+    const calls = fakeMoodle(contents), left: number[] = [];
+    await readMissingContents(["acc:21", "acc:22"], (n) => left.push(n));
+    expect(left).toEqual([1, 0]);
+    expect((await db.sections.where("courseId").equals("acc:22").toArray())[0].modules[0].name).toBe("הרצאה 1");
+    expect((await db.sections.where("courseId").equals("acc:21").toArray())[0].name).toBe("here");
+    await db.sections.clear();
+    await readMissingContents(["acc:22"], () => {});
+    expect(calls.filter((c) => c === "core_course_get_contents")).toHaveLength(1);
+  });
+  it("leaves a disconnected institution alone", async () => {
+    await db.accounts.update("acc", { status: "expired" } as never);
+    await db.courses.put(course(23, "2026a"));
+    const calls = fakeMoodle(contents);
+    await readMissingContents(["acc:23"], () => {});
+    expect(calls).toEqual([]);
   });
 });

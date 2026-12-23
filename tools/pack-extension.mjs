@@ -1,6 +1,8 @@
 // Packs extension/ into two store-ready zips from the same source files:
 //   public/havruta-extension.zip          Chrome, Edge, Brave (load unpacked, Edge Add-ons)
 //   public/havruta-extension-firefox.zip  Firefox (AMO), desktop and Android
+// With CF_PAGES=1 (the test site's build) or EXT_TEST=1 also public/havruta-extension-test.zip and -test-firefox.zip:
+// the same extension for https://havruta-dev.pages.dev only, so it can sit next to the store version. Never sent to a store.
 // Localhost entries (used only for local development and tests) are removed from both.
 import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -29,6 +31,21 @@ export function manifestFor(src, target) {
   return mf;
 }
 
+const LIVE = "https://havruta-app.github.io", TEST = "https://havruta-dev.pages.dev";
+/** Turns a packed folder into the test site's extension: another name, and that site in place of the live one. */
+function forTestSite(dir, mf) {
+  const swap = (p) => p.replace(LIVE, TEST);
+  mf.name = "Havruta TEST (havruta-dev)";
+  mf.host_permissions = mf.host_permissions?.map(swap);
+  for (const cs of mf.content_scripts) cs.matches = cs.matches.map(swap);
+  if (mf.browser_specific_settings) mf.browser_specific_settings.gecko.id = "havruta-test@havruta-app.github.io";
+  const f = join(dir, "background.js"), js = readFileSync(f, "utf8"), next = js.replace(`APP_ORIGINS = ["${LIVE}"]`, `APP_ORIGINS = ["${TEST}"]`);
+  if (next === js) throw new Error("APP_ORIGINS not found in background.js");
+  writeFileSync(f, next);
+  const popup = join(dir, "popup.js");
+  writeFileSync(popup, readFileSync(popup, "utf8").replaceAll(LIVE, TEST));
+}
+
 /** The same zip without the `zip` program, which some build servers (Cloudflare Pages) lack. */
 export function writeZip(dir, out) {
   const files = readdirSync(dir, { recursive: true, withFileTypes: true }).filter((f) => f.isFile() && f.name !== ".DS_Store")
@@ -51,10 +68,11 @@ export function writeZip(dir, out) {
   writeFileSync(out, Buffer.concat([...body, dirs, Buffer.from("PK\x05\x06"), end]));
 }
 
-function pack(target, out) {
+function pack(target, out, test = false) {
   const dir = mkdtempSync(join(tmpdir(), `havruta-ext-${target}-`));
   cpSync(resolve("extension"), dir, { recursive: true });
   const mf = manifestFor(JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8")), target);
+  if (test) forTestSite(dir, mf);
   writeFileSync(join(dir, "manifest.json"), JSON.stringify(mf, null, 2) + "\n");
   rmSync(out, { force: true });
   try { execFileSync("zip", ["-qr", out, ".", "-x", "*.DS_Store"], { cwd: dir }); }
@@ -66,4 +84,9 @@ function pack(target, out) {
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   pack("chromium", resolve("public/havruta-extension.zip"));
   pack("firefox", resolve("public/havruta-extension-firefox.zip"));
+  const test = process.env.CF_PAGES === "1" || process.env.EXT_TEST === "1";
+  for (const [target, name] of [["chromium", "test"], ["firefox", "test-firefox"]]) {
+    const out = resolve(`public/havruta-extension-${name}.zip`);
+    if (test) pack(target, out, true); else rmSync(out, { force: true });
+  }
 }

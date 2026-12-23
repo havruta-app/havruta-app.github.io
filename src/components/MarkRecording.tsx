@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { findRecordings, linkOf, type ModuleLike, type SectionLike } from "../moodle/recordings";
-import { markRecording, useLearned } from "../moodle/recordingHosts";
+import { lessonOf, markRecording, useLearned } from "../moodle/recordingHosts";
 import { toast } from "./fx";
 import { AppIcon } from "./ui/AppIcons";
 
@@ -16,9 +16,11 @@ export default function MarkRecording({ sections }: { sections: SectionLike[] })
   const byMe = (m: ModuleLike) => !!learned && (learned.links.includes(linkOf(m)!) || learned.hosts.includes(hostOf(m).toLowerCase()));
   const shown = links.filter((m) => !known.has(`m${m.id}`) || byMe(m));
   if (!shown.length) return null;
+  /** How many links of this course marking this one brings along. */
+  const others = (m: ModuleLike) => (lessonOf(m, [])?.host ? shown.filter((x) => x !== m && hostOf(x) === hostOf(m)).length : 0);
   const pick = async (m: ModuleLike, on: boolean) => {
-    const r = await markRecording(m, on);
-    if (r && on) toast(r.host ? t("rec.mark.learnedSite", { host: r.host }) : t("rec.mark.learnedLink"), 5000);
+    const more = others(m), r = await markRecording(m, on);
+    if (r && on) toast(r.host ? t("rec.mark.learnedSite", { host: r.host, count: more + 1 }) : t("rec.mark.learnedLink"), 6000);
   };
   return (
     <div className="mt-1" data-mark-recording>
@@ -31,7 +33,7 @@ export default function MarkRecording({ sections }: { sections: SectionLike[] })
               <li key={m.id} className="flex min-h-11 items-center gap-2 text-sm text-slate-800">
                 <span className="min-w-0 flex-1"><span className="block truncate" dir="auto">{m.name}</span><span className="block truncate text-xs text-slate-500" dir="ltr">{hostOf(m)}</span></span>
                 <button type="button" onClick={() => void pick(m, !byMe(m))} className="min-h-9 shrink-0 rounded-lg px-2 text-xs font-medium text-brand-700 hover:bg-slate-100">
-                  {byMe(m) ? <><AppIcon n="undo" /> {t("rec.mark.undo")}</> : <><AppIcon n="video" /> {t("rec.mark.do")}</>}</button>
+                  {byMe(m) ? <><AppIcon n="undo" /> {t("rec.mark.undo")}</> : <><AppIcon n="video" /> {t("rec.mark.do")}{others(m) > 0 && ` ${t("rec.mark.more", { count: others(m) })}`}</>}</button>
               </li>
             ))}
           </ul>

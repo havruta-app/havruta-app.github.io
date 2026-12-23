@@ -30,7 +30,7 @@ let pool: SimplePool | null = null;
 /** Course reviews use their own connections, so a relay doesn't see them next to posts signed with the main key. */
 let reviewPool: SimplePool | undefined;
 export const getReviewPool = () => (reviewPool ??= new SimplePool());
-export const getPool = () => (pool ??= new SimplePool());
+export const getPool = () => (pool ??= new SimplePool({ enablePing: true, enableReconnect: true })); // a phone that comes back from another app hears new messages again
 
 /** The user's own relay list if they changed it, else the current defaults. */
 export async function relays(): Promise<string[]> {
