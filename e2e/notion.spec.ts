@@ -69,6 +69,7 @@ for (const [width, lang, dark] of [[375, "he", true], [1440, "en", false]] as co
   await page.keyboard.press("Escape");
   const course = encodeURIComponent((await demoTable<{ courseId: string }>(page, "notes"))[0].courseId);
   await go(page, `#/course/${course}?tab=notes`);
+  if (width < 1024) await page.getByRole("complementary", { name: he ? "הפתקים בקורס" : "Notes in this course" }).locator("li button").first().click();
   await page.getByRole("button", { name: he ? "העתקה ל-Notion" : "Copy for Notion" }).click();
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toMatch(/^# /);
   await page.getByRole("button", { name: he ? /^(שינוי שם|עריכת שם)/ : /^(Rename|Edit name)/ }).first().click();

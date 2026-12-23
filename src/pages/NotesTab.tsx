@@ -16,7 +16,8 @@ import { ShareButton } from "../share/ShareButton";
 import { SendToNotes } from "../components/SendToNotes";
 import { saveNote } from "../notes/save";
 import { dropAside, putAside, recoverNotes } from "../notes/rescue";
-import { applyEdit, blockEdit, enterEdit, lineEdit, wrapEdit, type Edit } from "../notes/edit";
+import { OverflowMenu } from "../components/OverflowMenu";
+import { applyEdit, blockEdit, boxEdit, enterEdit, lineEdit, wrapEdit, type Edit } from "../notes/edit";
 import { AppIcon, type IconName } from "../components/ui/AppIcons";
 const NoteCards = lazy(() => import("../components/NoteCards").then((m) => ({ default: m.NoteCards })));
 const ConceptMap = lazy(() => import("../components/ConceptMap").then((m) => ({ default: m.ConceptMap })));
@@ -50,25 +51,55 @@ export function NotesTab({ courseId, courseName, open: openId, compact }: { cour
   useEffect(() => { void recoverNotes().catch(() => 0); }, []);
   const current = notes.find((n) => n.id === sel) ?? null;
 
-  useEffect(() => { if (openId) setSel(openId); }, [openId]);
+  useEffect(() => { if (openId) { setSel(openId); setReading(true); } }, [openId]);
+  // Phones show one thing at a time: the list, or the note with a way back (the phone's own back button too).
+  const [opened, setReading] = useState(!!openId);
+  const reading = opened && !!current; // a deleted note, or a link to one, falls back to the list
+  const [foldedPref, setFolded] = useState(() => localStorage.getItem("havruta.notes.list") === "0");
+  const folded = foldedPref && !!current; // the button that brings the list back sits in the note
+  const fold = (x: boolean) => { setFolded(x); localStorage.setItem("havruta.notes.list", x ? "0" : "1"); };
+  const [pinOnly, setPinned] = useState(false);
+  const pinned = pinOnly && notes.some((n) => n.pinToCheatSheet);
+  const inNote = () => !!(history.state as { note?: boolean } | null)?.note;
+  const leaving = useRef(false);
+  const show = (id: string) => {
+    setSel(id);
+    if (reading || compact) return;
+    setReading(true);
+    if (!matchMedia("(min-width: 1024px)").matches && !inNote()) history.pushState({ note: true }, "");
+  };
+  const toList = () => { if (leaving.current) return; if (inNote()) { leaving.current = true; history.back(); } else setReading(false); };
+  const sheetOpen = useRef(false); sheetOpen.current = sheet;
+  useEffect(() => {
+    if (compact) return;
+    if (inNote()) history.replaceState(null, ""); // left from before a refresh or another tab
+    const h = () => {
+      leaving.current = false;
+      if (inNote()) return;
+      if (sheetOpen.current) { setSheet(false); history.pushState({ note: true }, ""); } // back from the sheet returns to the note
+      else setReading(false);
+    };
+    addEventListener("popstate", h);
+    return () => removeEventListener("popstate", h);
+  }, [compact]);
   useEffect(() => { if (!sel && notes.length) setSel([...notes].sort((a, b) => b.updatedAt - a.updatedAt)[0].id); }, [sel, notes]);
 
   async function create(title = t("notes.untitled"), body = "") {
     const now = Date.now();
     const n: Note = { id: uid(), courseId, title, body, tags: [], versions: [], createdAt: now, updatedAt: now };
     await db.notes.put(n);
-    setSel(n.id);
+    setPinned(false); show(n.id);
     return n;
   }
   async function openTitle(title: string) {
     const hit = findByTitle(notes, title);
-    if (hit) setSel(hit.id); else await create(title);
+    if (hit) show(hit.id); else await create(title);
   }
 
   const shown = useMemo(() => {
     const nq = normalize(q);
-    return [...notes].filter((n) => !nq || normalize(`${n.title} ${n.tags.join(" ")} ${n.unit ?? ""} ${n.body}`).includes(nq)).sort((a, b) => b.updatedAt - a.updatedAt);
-  }, [notes, q]);
+    return [...notes].filter((n) => (!pinned || n.pinToCheatSheet) && (!nq || normalize(`${n.title} ${n.tags.join(" ")} ${n.unit ?? ""} ${n.body}`).includes(nq))).sort((a, b) => b.updatedAt - a.updatedAt);
+  }, [notes, q, pinned]);
 
   const [view, setView] = useState<"notes" | "mine" | "syllabus" | "map">(() => { const v = new URLSearchParams(location.hash.split("?")[1]).get("view"); return v === "syllabus" || v === "mine" || v === "map" ? v : "notes"; });
   if (sheet) return <CheatSheet notes={notes} courseName={courseName} onClose={() => setSheet(false)} />;
@@ -81,7 +112,7 @@ export function NotesTab({ courseId, courseName, open: openId, compact }: { cour
   if (view === "syllabus") return <div>{switcher}<Syllabus courseId={courseId} /></div>;
   if (view === "map") return (
     <div>{switcher}<Suspense fallback={<div className="h-40 animate-pulse rounded-2xl bg-slate-100" />}>
-      <ConceptMap courseId={courseId} notes={notes} onOpen={(id) => { setSel(id); setView("notes"); }} />
+      <ConceptMap courseId={courseId} notes={notes} onOpen={(id) => { show(id); setView("notes"); }} />
     </Suspense></div>
   );
   if (view === "mine") return (
@@ -93,24 +124,28 @@ export function NotesTab({ courseId, courseName, open: openId, compact }: { cour
   return (
     <WikiContext.Provider value={(title) => void openTitle(title)}>
       {notion && <Suspense fallback={null}><NotionImport courseId={courseId} onClose={() => setNotion(false)}
-        onNotes={(id, c) => { setNotion(false); if (c === courseId) setSel(id); else go(`course/${encodeURIComponent(c)}?tab=notes`); }}
+        onNotes={(id, c) => { setNotion(false); if (c === courseId) show(id); else go(`course/${encodeURIComponent(c)}?tab=notes`); }}
         onSheet={(c) => { setNotion(false); if (c === courseId) setSheet(true); else go(`course/${encodeURIComponent(c)}?tab=notes&sheet=1`); }} /></Suspense>}
       {studio && <Suspense fallback={null}><StudyStudio courseId={courseId} courseName={courseName} onClose={() => setStudio(false)} /></Suspense>}
-      {switcher}
-      <div className={`grid gap-4 ${compact ? "" : "lg:grid-cols-[15rem_1fr]"}`}>
-        <aside className="space-y-2" aria-label={t("notes.list")}>
+      <div className={reading && !compact ? "hidden lg:block" : ""}>{switcher}</div>
+      <div className={`grid gap-4 ${compact || folded ? "" : "lg:grid-cols-[15rem_1fr]"}`}>
+        <aside className={`space-y-2 ${compact ? "" : folded ? (reading ? "hidden" : "lg:hidden") : reading ? "hidden lg:block" : ""}`} aria-label={t("notes.list")}>
           <div className="flex gap-2">
             <Button className="flex-1" onClick={() => void create()}><AppIcon n="plus" /> {t("notes.new")}</Button>
             <Button variant="subtle" onClick={() => setSheet(true)} title={t("notes.sheet")}><AppIcon n="printer" /></Button>
             {!compact && <Button variant="subtle" onClick={() => setStudio(true)} title={t("studio.withPdf")} aria-label={t("studio.withPdf")}><AppIcon n="book" /></Button>}
           </div>
-          <button type="button" onClick={() => setNotion(true)} className="min-h-9 w-full rounded-lg px-2 text-start text-sm text-brand-700 hover:bg-brand-50"><AppIcon n="download" /> {t("notion.button")}</button>
+          <div className="flex items-center gap-1">
+            <button type="button" onClick={() => setNotion(true)} className="min-h-9 flex-1 rounded-lg px-2 text-start text-sm text-brand-700 hover:bg-brand-50"><AppIcon n="download" /> {t("notion.button")}</button>
+            {!compact && <button type="button" onClick={() => fold(true)} aria-label={t("notes.hideList")} title={t("notes.hideList")} className="hidden min-h-9 min-w-9 rounded-lg text-slate-500 hover:bg-slate-100 lg:block"><AppIcon n="panel" /></button>}
+          </div>
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("notes.search")} aria-label={t("notes.search")} />
-          {!notes.length ? <p className="rounded-xl border border-dashed border-slate-300 p-4 text-center text-xs text-slate-500">{t("notes.empty")}</p> : (
+          {notes.some((n) => n.pinToCheatSheet) && <button type="button" aria-pressed={pinned} onClick={() => setPinned(!pinOnly)} className={`min-h-9 rounded-full px-3 text-xs ring-1 ${pinned ? "bg-brand-700 text-white ring-brand-700" : "bg-white ring-slate-200"}`}><AppIcon n="pin" /> {t("notes.pinnedOnly")}</button>}
+          {!notes.length ? <p className="rounded-xl border border-dashed border-slate-300 p-4 text-center text-xs text-slate-500">{t("notes.empty")}</p> : !shown.length ? <p className="p-3 text-center text-xs text-slate-500">{t("notes.noneFound")}</p> : (
             <ul className="max-h-[60dvh] space-y-1 overflow-y-auto" style={compact ? { maxHeight: "7.5rem" } : undefined}>
               {shown.map((n) => (
                 <li key={n.id}>
-                  <button onClick={() => setSel(n.id)} style={{ borderInlineStart: "4px solid var(--course-accent)" }} aria-current={n.id === sel ? "true" : undefined}
+                  <button onClick={() => show(n.id)} style={{ borderInlineStart: "4px solid var(--course-accent)" }} aria-current={n.id === sel ? "true" : undefined}
                     className={`w-full rounded-xl px-3 py-2 text-start text-sm ${n.id === sel ? "bg-brand-700 text-white" : "bg-white ring-1 ring-slate-200 hover:bg-slate-50"}`}>
                     <div className="truncate font-medium">{n.pinToCheatSheet ? <><AppIcon n="pin" />{" "}</> : ""}{n.title}</div>
                     <div className={`truncate text-[11px] ${n.id === sel ? "text-white/80" : "text-slate-500"}`}>{n.unit ? `${n.unit} · ` : ""}{ago(n.updatedAt, i18n.language)}</div>
@@ -120,13 +155,19 @@ export function NotesTab({ courseId, courseName, open: openId, compact }: { cour
             </ul>
           )}
         </aside>
-        {current && !studio ? <Editor key={current.id} note={current} all={notes} onOpen={setSel} compact={compact} /> : <div className="hidden lg:block" />}
+        {current && !studio ? <div className={`min-w-0 ${reading || compact ? "" : "hidden lg:block"}`}><Editor key={current.id} note={current} all={notes} onOpen={show} compact={compact} onSheet={() => setSheet(true)} courseName={courseName} onList={toList} onUnfold={folded ? () => fold(false) : undefined} /></div> : <div className="hidden lg:block" />}
       </div>
     </WikiContext.Provider>
   );
 }
 
-function Editor({ note, all, onOpen, compact }: { note: Note; all: Note[]; onOpen: (id: string) => void; compact?: boolean }) {
+/** Inside a code block, `code` or a formula, where [[ is just brackets. */
+function inCode(s: string, at: number): boolean {
+  const before = s.slice(0, at), line = before.slice(before.lastIndexOf("\n") + 1);
+  return (before.match(/^\s*(?:```|~~~)/gm)?.length ?? 0) % 2 === 1 || (before.match(/\$\$/g)?.length ?? 0) % 2 === 1 || (line.replace(/\$\$/g, "").match(/`/g)?.length ?? 0) % 2 === 1;
+}
+
+function Editor({ note, all, onOpen, compact, onSheet, onList, onUnfold, courseName }: { note: Note; all: Note[]; onOpen: (id: string) => void; compact?: boolean; onSheet: () => void; onList: () => void; /** Set when the list is folded away. */ onUnfold?: () => void; courseName: string }) {
   const { t, i18n } = useTranslation();
   const [body, setBody] = useState(note.body);
   const [title, setTitle] = useState(note.title);
@@ -178,6 +219,14 @@ function Editor({ note, all, onOpen, compact }: { note: Note; all: Note[]; onOpe
   const patch = (p: Partial<Note>) => db.notes.update(note.id, { ...p, updatedAt: Date.now() });
   const query = wikiQuery(body, cursor);
   const suggestions = query === null ? [] : all.filter((n) => n.id !== note.id && normalize(n.title).includes(normalize(query))).slice(0, 6);
+  const options = query === null ? [] : [...suggestions.map((n) => ({ title: n.title, fresh: false })), ...(query.trim() && !findByTitle(all, query) ? [{ title: query.trim(), fresh: true }] : [])];
+  // An existing note is chosen from the start; making a new one takes an arrow or a tap, so "[[1, 2" stays text.
+  const first = suggestions.length ? 0 : -1;
+  const [hot, setHot] = useState(first), [shut, setShut] = useState(false);
+  useEffect(() => { setHot(first); if (query === null) setShut(false); }, [query, first]);
+  const linking = query !== null && !shut && !/^[^[\]\n]*\]\]/.test(body.slice(cursor)) && !inCode(body, cursor);
+  const listRef = useRef<HTMLUListElement>(null);
+  useEffect(() => { const el = listRef.current?.children[hot] as HTMLElement | undefined, box = listRef.current; if (el && box) box.scrollTop = Math.max(0, el.offsetTop - box.clientHeight / 2); }, [hot]);
   const links = backlinks(all, { id: note.id, title });
 
   /** Every button goes through the text box itself, so undo works for buttons and typing alike. */
@@ -191,14 +240,25 @@ function Editor({ note, all, onOpen, compact }: { note: Note; all: Note[]; onOpe
   const stepHistory = (cmd: "undo" | "redo") => { ta.current?.focus(); document.execCommand(cmd); };
   const TOOLS: [string, IconName | null, string, () => void][] = [
     ["undo", "undo", "", () => stepHistory("undo")], ["redo", "redo", "", () => stepHistory("redo")],
-    ["heading", null, "H", () => edit((s, a, b) => lineEdit(s, a, b, "h"))], ["bold", null, "B", () => edit((s, a, b) => wrapEdit(s, a, b, "**"))], ["italic", null, "I", () => edit((s, a, b) => wrapEdit(s, a, b, "*"))],
-    ["bullets", null, "•", () => edit((s, a, b) => lineEdit(s, a, b, "ul"))], ["numbers", null, "1.", () => edit((s, a, b) => lineEdit(s, a, b, "ol"))], ["quote", null, "❯", () => edit((s, a, b) => lineEdit(s, a, b, "quote"))],
+    ["heading", null, "H", () => edit((s, a, b) => lineEdit(s, a, b, "h"))], ["bold", null, "B", () => edit((s, a, b) => wrapEdit(s, a, b, "**"))],
+    ["bullets", null, "•", () => edit((s, a, b) => lineEdit(s, a, b, "ul"))], ["check", "checkSquare", "", () => edit((s, a, b) => lineEdit(s, a, b, "check"))],
     ["math", null, "∑", () => edit((s, a, b) => wrapEdit(s, a, b, "$"))], ["mathBlock", null, "$$", () => edit((s, a, b) => blockEdit(s, a, b, "$$"))],
-    ["code", null, "</>", () => edit((s, a, b) => wrapEdit(s, a, b, "`"))], ["block", null, "{ }", () => edit((s, a, b) => blockEdit(s, a, b, "```"))], ["link", null, "[[ ]]", () => edit((s, a, b) => wrapEdit(s, a, b, "[[", "]]"))],
+    ["block", "code", "", () => edit((s, a, b) => blockEdit(s, a, b, "```"))], ["toggle", "chevron", "", () => edit((s, a, b) => boxEdit(s, a, b, "[!toggle]-", t("notes.toggleTitle")))], ["link", null, "[[ ]]", () => edit((s, a, b) => wrapEdit(s, a, b, "[[", "]]"))],
   ];
+  const MORE: { k: string; icon: IconName; run: () => void }[] = [
+    { k: "callout", icon: "bulb", run: () => edit((s, a, b) => boxEdit(s, a, b, "[!note]", t("notes.calloutTitle"))) },
+    { k: "italic", icon: "write", run: () => edit((s, a, b) => wrapEdit(s, a, b, "*")) }, { k: "numbers", icon: "rows", run: () => edit((s, a, b) => lineEdit(s, a, b, "ol")) },
+    { k: "quote", icon: "quote", run: () => edit((s, a, b) => lineEdit(s, a, b, "quote")) }, { k: "code", icon: "code", run: () => edit((s, a, b) => wrapEdit(s, a, b, "`")) },
+  ];
+  /** Straight to the printed sheet, with this note on it. */
+  async function toSheet() { await store(); if (!note.pinToCheatSheet) { await patch({ pinToCheatSheet: true }); toast(t("notes.pinnedNow")); } onSheet(); }
   function onKey(e: React.KeyboardEvent<HTMLTextAreaElement>) {
     if (e.nativeEvent.isComposing) return;
-    if (suggestions.length && e.key === "Enter") { e.preventDefault(); pick(suggestions[0].title); return; }
+    if (linking && options.length) {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); setHot(e.key === "ArrowDown" ? (hot + 1) % options.length : (hot <= 0 ? options.length : hot) - 1); return; }
+      if (options[hot] && (e.key === "Enter" || (e.key === "Tab" && !e.shiftKey))) { e.preventDefault(); pick(options[hot].title); return; }
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setShut(true); return; }
+    }
     const mod = (e.ctrlKey || e.metaKey) && !e.altKey;
     if (mod && !e.shiftKey && e.code === "KeyB") { e.preventDefault(); edit((s, a, b) => wrapEdit(s, a, b, "**")); }
     else if (mod && !e.shiftKey && e.code === "KeyI") { e.preventDefault(); edit((s, a, b) => wrapEdit(s, a, b, "*")); }
@@ -206,14 +266,11 @@ function Editor({ note, all, onOpen, compact }: { note: Note; all: Note[]; onOpe
     else if (e.key === "Enter" && !e.shiftKey && !mod && e.currentTarget.selectionStart === e.currentTarget.selectionEnd && edit((s, a) => enterEdit(s, a))) e.preventDefault();
   }
   function pick(title: string) {
-    const start = body.slice(0, cursor).lastIndexOf("[[");
-    const next = `${body.slice(0, start)}[[${title}]]${body.slice(cursor)}`;
-    setBody(next);
-    const at = start + title.length + 4;
-    requestAnimationFrame(() => { ta.current?.focus(); ta.current?.setSelectionRange(at, at); setCursor(at); });
+    edit((s) => { const from = s.slice(0, cursor).lastIndexOf("[["), at = from + title.length + 4; return { from, to: cursor, text: `[[${title}]]`, a: at, b: at }; });
   }
   async function remove() {
     if (unsaved.current) await store();
+    onList();
     await patch({ deleted: true });
     toast(t("notes.deleted"), 8000, { label: t("dnd.undo"), run: () => void db.notes.update(note.id, { deleted: false, updatedAt: Date.now() }) });
   }
@@ -221,6 +278,8 @@ function Editor({ note, all, onOpen, compact }: { note: Note; all: Note[]; onOpe
   return (
     <section className="min-w-0 space-y-3" aria-label={title}>
       <div className="flex flex-wrap items-center gap-2">
+        {!compact && <button type="button" onClick={onList} className="min-h-10 rounded-lg px-2 text-sm text-brand-700 hover:bg-brand-50 lg:hidden"><AppIcon n="prev" /> {t("notes.toList")}</button>}
+        {!compact && onUnfold && <button type="button" onClick={onUnfold} aria-label={t("notes.showList")} title={t("notes.showList")} className="hidden min-h-9 min-w-9 rounded-lg text-slate-500 hover:bg-slate-100 lg:block"><AppIcon n="panel" /></button>}
         <input value={title} onChange={(e) => setTitle(e.target.value)} aria-label={t("notes.title")} className="min-w-0 flex-1 rounded-lg bg-transparent px-1 text-xl font-bold outline-none focus:ring-2 focus:ring-brand-300" />
         <div role="group" aria-label={t("notes.view")} className="flex rounded-lg ring-1 ring-slate-200">
           {(["edit", "split", "preview"] as const).map((m) => <button key={m} onClick={() => setMode(m)} aria-pressed={mode === m} className={`px-2.5 py-1 text-xs ${m === "split" ? "hidden lg:block" : ""} ${mode === m ? "bg-brand-700 text-white" : "bg-white"} first:rounded-s-lg last:rounded-e-lg`}>{t(`notes.mode.${m}`)}</button>)}
@@ -232,25 +291,37 @@ function Editor({ note, all, onOpen, compact }: { note: Note; all: Note[]; onOpe
         <label className="flex items-center gap-1.5"><input type="checkbox" checked={!!note.pinToCheatSheet} onChange={(e) => patch({ pinToCheatSheet: e.target.checked })} /><AppIcon n="pin" /> {t("notes.pin")}</label>
       </div>
 
+      {/* What a summary is for: the exam. */}
+      <div role="group" aria-label={t("notes.examTools")} className="flex flex-wrap items-center gap-2">
+        <Button variant="subtle" disabled={!body.trim()} onClick={() => void toSheet()}><AppIcon n="printer" /> {t("notes.sheetShort")}</Button>
+        <Button variant="subtle" disabled={!body.trim()} onClick={() => setCards([{ title, body }])}><AppIcon n="layers" /> {t("noteCards.open")}</Button>
+        <CopyForNotion title={title} body={body} />
+        <ShareButton disabled={!body.trim()} label={t("notes.share")} build={() => ({ v: 1, t: "cheatsheet", title, course: courseName || undefined, cols: 2, pt: 9, dir: i18n.dir() as "rtl" | "ltr", titles: true, groups: [{ unit: note.unit ?? "", notes: [{ title, body }] }] })} />
+      </div>
+
       <div className={`grid gap-3 ${mode === "split" ? "lg:grid-cols-2" : ""}`}>
         {mode !== "preview" && (
-          <div className="relative">
-            <div className="sticky top-14 z-10 -mx-1 mb-1 flex gap-1 overflow-x-auto bg-slate-50/95 px-1 py-1 lg:top-0 lg:flex-wrap" role="toolbar" aria-label={t("notes.toolbar")}>
+          <div className="relative min-w-0">
+            <div className="sticky top-14 z-10 -mx-1 mb-1 flex bg-slate-50/95 px-1 py-1 lg:top-0" role="toolbar" aria-label={t("notes.toolbar")}>
+              <div className="flex min-w-0 flex-1 gap-1 overflow-x-auto p-0.5 lg:flex-wrap">
               {TOOLS.map(([k, icon, l, run]) => (
                 <button key={k} type="button" onMouseDown={(e) => e.preventDefault()} onClick={run} title={t(`notes.tool.${k}`)} aria-label={t(`notes.tool.${k}`)}
                   className={`min-h-10 min-w-10 shrink-0 rounded-lg bg-white px-2 text-sm text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50 lg:min-h-9 lg:min-w-9 ${k === "bold" ? "font-bold" : k === "italic" ? "font-serif italic" : ""}`}>{icon ? <AppIcon n={icon} /> : <bdi dir="ltr">{l}</bdi>}</button>
               ))}
+              </div>
+              <OverflowMenu label={t("notes.moreTools")} items={MORE.map((x) => ({ icon: x.icon, label: t(`notes.tool.${x.k}`), run: x.run }))} />
             </div>
-            <textarea ref={ta} value={body} dir="auto" spellCheck aria-label={t("notes.body")}
+            <textarea ref={ta} value={body} aria-controls={linking && options.length ? "wiki-options" : undefined} aria-autocomplete="list" aria-activedescendant={linking && options[hot] ? `wiki-${hot}` : undefined} dir="auto" spellCheck aria-label={t("notes.body")}
               onChange={(e) => { setBody(e.target.value); setCursor(e.target.selectionStart); }}
               onSelect={(e) => setCursor(e.currentTarget.selectionStart)}
               onKeyDown={onKey} onBlur={() => { if (unsaved.current) void store(); }}
               placeholder={t("notes.placeholder")}
               className="min-h-[50dvh] w-full rounded-xl border border-slate-300 bg-white p-3 font-mono text-sm leading-6 outline-none focus:ring-2 focus:ring-brand-300" />
-            {query !== null && (
-              <ul role="listbox" aria-label={t("notes.linkTo")} className="absolute inset-x-3 bottom-3 z-10 max-h-48 overflow-y-auto rounded-xl bg-white p-1 text-sm shadow-lg ring-1 ring-slate-200">
-                {suggestions.map((n) => <li key={n.id}><button type="button" role="option" aria-selected={false} onMouseDown={(e) => { e.preventDefault(); pick(n.title); }} className="w-full rounded-lg px-2 py-1 text-start hover:bg-brand-50"><AppIcon n="file" /> {n.title}</button></li>)}
-                {query.trim() && !findByTitle(all, query) && <li><button type="button" onMouseDown={(e) => { e.preventDefault(); pick(query.trim()); }} className="w-full rounded-lg px-2 py-1 text-start text-brand-700 hover:bg-brand-50"><AppIcon n="plus" /> {t("notes.newLink", { title: query.trim() })}</button></li>}
+            {linking && options.length > 0 && (
+              <ul id="wiki-options" ref={listRef} role="listbox" aria-label={t("notes.linkTo")} className="absolute inset-x-3 bottom-3 z-10 max-h-48 overflow-y-auto rounded-xl bg-white p-1 text-sm shadow-lg ring-1 ring-slate-200">
+                {options.map((o, i) => <li key={i} id={`wiki-${i}`} role="option" aria-selected={i === hot}
+                  onMouseDown={(e) => { e.preventDefault(); pick(o.title); }} className={`flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg px-2 lg:min-h-9 ${i === hot ? "bg-brand-100" : "hover:bg-brand-50"} ${o.fresh ? "text-brand-700" : ""}`}>
+                  <AppIcon n={o.fresh ? "plus" : "file"} /> <bdi className="min-w-0 truncate">{o.fresh ? t("notes.newLink", { title: o.title }) : o.title}</bdi></li>)}
               </ul>
             )}
           </div>
@@ -264,10 +335,8 @@ function Editor({ note, all, onOpen, compact }: { note: Note; all: Note[]; onOpe
 
       <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
         <span role="status">{dirty ? <><AppIcon n="hourglass" /> {t("notes.saving")}</> : <><AppIcon n="check" /> {t("notes.savedAt", { at: ago(note.updatedAt, i18n.language) })}</>}</span>
-        <button type="button" onClick={() => setCards([{ title, body }])} className="text-brand-700 hover:underline"><AppIcon n="layers" /> {t("noteCards.open")}</button>
         <button type="button" onClick={() => setHistory((h) => !h)} className="text-brand-700 hover:underline" aria-expanded={history}><AppIcon n="history" /> {t("notes.history", { count: note.versions.length })}</button>
-        <CopyForNotion title={title} body={body} className="ms-auto" />
-        <SendToNotes title={title} markdown={body} className="text-xs" />
+        <SendToNotes title={title} markdown={body} className="ms-auto text-xs" />
         <button type="button" onClick={remove} className="text-red-700 hover:underline"><AppIcon n="trash" /> {t("notes.delete")}</button>
       </div>
       {history && <History note={note} current={body} onRestore={(b) => setBody(b)} />}
@@ -283,12 +352,10 @@ function Editor({ note, all, onOpen, compact }: { note: Note; all: Note[]; onOpe
 }
 
 /** The note as Markdown that pastes well into Notion. */
-function CopyForNotion({ title, body, button, className = "" }: { title: string; body: string; button?: boolean; className?: string }) {
+function CopyForNotion({ title, body }: { title: string; body: string }) {
   const { t } = useTranslation();
   const copy = async () => { const m = await import("../utils/notionExport"); toast(t(await m.copyForNotion(title, body) ? "notionOut.copied" : "notionOut.copyFailed")); };
-  const label = <><AppIcon n="copy" /> {t("notionOut.copy")}</>;
-  return button ? <Button variant="subtle" disabled={!body.trim()} onClick={() => void copy()}>{label}</Button>
-    : <button type="button" disabled={!body.trim()} onClick={() => void copy()} className={`rounded-lg px-2 py-1 text-brand-700 hover:bg-brand-50 disabled:opacity-40 ${className}`}>{label}</button>;
+  return <Button variant="subtle" disabled={!body.trim()} onClick={() => void copy()}><AppIcon n="copy" /> {t("notionOut.copy")}</Button>;
 }
 
 function History({ note, current, onRestore }: { note: Note; current: string; onRestore: (body: string) => void }) {
@@ -336,7 +403,7 @@ function CheatSheet({ notes, courseName, onClose }: { notes: Note[]; courseName:
         <h2 className="flex-1 text-lg font-bold"><AppIcon n="printer" /> {t("notes.sheet")}</h2>
         <Button variant="subtle" onClick={onClose}>{t("notes.backToNotes")}</Button>
         <Button onClick={() => window.print()} disabled={!groups.length}><AppIcon n="printer" /> {t("notes.printSheet")}</Button>
-        <CopyForNotion button title={t("shareItem.sheetTitle", { course: courseName })} body={groups.flatMap((g) => [...(g.unit ? [`## ${g.unit}`] : []), ...g.notes.map((n) => `### ${n.title}\n\n${n.body}`)]).join("\n\n")} />
+        <CopyForNotion title={t("shareItem.sheetTitle", { course: courseName })} body={groups.flatMap((g) => [...(g.unit ? [`## ${g.unit}`] : []), ...g.notes.map((n) => `### ${n.title}\n\n${n.body}`)]).join("\n\n")} />
         <ShareButton disabled={!groups.length} build={() => ({ v: 1, t: "cheatsheet", title: t("shareItem.sheetTitle", { course: courseName }), course: courseName || undefined,
           cols: cols as 2 | 3 | 4, pt, dir, titles, groups: groups.map((g) => ({ unit: g.unit, notes: g.notes.map((n) => ({ title: n.title, body: n.body })) })) })} />
       </div>

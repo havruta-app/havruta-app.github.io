@@ -47,3 +47,10 @@ describe("several cards at once", () => {
     expect(unread("a ; b\nhello\n")).toEqual(["hello"]);
   });
 });
+
+describe("pasted cards with ::", () => {
+  it("wins over ; and leaves C++ names alone", () => {
+    expect(parseBatch("What does int x = 5; do? :: declares x")[0]).toMatchObject({ front: "What does int x = 5; do?", back: "declares x" });
+    expect(parseBatch("std::vector ; a dynamic array")[0]).toMatchObject({ front: "std::vector", back: "a dynamic array" });
+  });
+});

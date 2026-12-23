@@ -3,7 +3,7 @@
  * page citations, make flashcards (spaced repetition) and practice quizzes with the student's own AI key.
  * Files are read in the browser; only the passages a question needs are sent to the AI provider.
  */
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ShowMore, usePaged } from "./ShowMore";
 import { useTranslation } from "react-i18next";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -23,7 +23,7 @@ import { ShareButton } from "../share/ShareButton";
 import { QuizEditor } from "./QuizEditor";
 import { deleteQuiz, listQuizzes, saveQuiz, type SavedQuiz } from "../study/quizzes";
 import { CardReview } from "./CardReview";
-import { parseBatch, unread } from "../study/batch";
+import { CardAdd } from "./CardAdd";
 import { AppIcon } from "./ui/AppIcons";
 import "./flip.css";
 
@@ -297,8 +297,7 @@ function Cards({ courseId, docs, courseName }: { courseId: string; docs: StudyDo
   const [cram, setCram] = useState<FlashCard[] | null>(null);
   const [cramFilter, setCramFilter] = useState<CramFilter>("all");
   const [preview, setPreview] = useState<ImportedCard[] | null>(null);
-  const [front, setFront] = useState("");
-  const [back, setBack] = useState("");
+  const [smart, setSmart] = useState(true);
   const fileRef = useRef<HTMLInputElement>(null);
 
   async function readImport(f: File | undefined) {
@@ -314,32 +313,8 @@ function Cards({ courseId, docs, courseName }: { courseId: string; docs: StudyDo
     toast(t("study.cards.imported", { count: preview.length }));
     setPreview(null);
   }
-  async function addOwn(e: FormEvent) {
-    e.preventDefault();
-    const made = toCards([{ front: front.trim(), back: back.trim() }]).filter((c) => c.front && c.back);
-    if (!made.length) return;
-    await db.flashcards.bulkPut(made.map((c) => newCard({ courseId, front: c.front, back: c.back })));
-    toast(t("study.cards.added", { count: made.length }));
-    setFront(""); setBack("");
-    frontRef.current?.focus();
-  }
-  async function addMany(e: FormEvent) {
-    e.preventDefault();
-    if (!parsedMany.length) return;
-    await db.flashcards.bulkPut(parsedMany.map((c) => newCard({ courseId, front: c.front, back: c.back })));
-    toast(t("study.cards.added", { count: parsedMany.length }));
-    // Lines that could not be read stay in the box, to be fixed.
-    const left = unread(many ?? "");
-    setMany(left.join("\n"));
-    if (left.length) toast(t("study.cards.linesLeft", { count: left.length }), 6000);
-  }
   const cramPool = cramQueue(cards, cramFilter);
   const cite = useCite(courseId);
-  // Several at once: one card per line, "question ; answer", a tab, or a cloze sentence.
-  const [many, setMany] = useState<string | null>(null);
-  const parsedMany = useMemo(() => (many?.trim() ? parseBatch(many) : []), [many]);
-  const frontRef = useRef<HTMLTextAreaElement>(null);
-
   if (cram) return <CardReview mode="cram" queue={cram} onDone={() => setCram(null)} />;
   if (session?.length) return <><CardReview mode="srs" queue={session} onDone={() => setSession(null)} source={(x) => <SourceRef text={x} onOpen={cite.openRef} />} />{cite.panel}</>;
   if (preview) return (
@@ -355,70 +330,50 @@ function Cards({ courseId, docs, courseName }: { courseId: string; docs: StudyDo
     </Card>
   );
   return (
-    <Card className="space-y-3">
+    <div className="space-y-3">
+      {cards.length > 0 && <Card className="space-y-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <div role="group" aria-label={t("cardAdd.way")} className="inline-flex rounded-xl bg-slate-100 p-1 text-sm">
+            {([[true, "layers", "cardAdd.smart"], [false, "flame", "study.cards.cram"]] as const).map(([m, icon, k]) => <button key={k} type="button" aria-pressed={smart === m} onClick={() => setSmart(m)} className={`min-h-9 rounded-lg px-3 ${smart === m ? "bg-white font-semibold shadow-sm" : "text-slate-600"}`}><AppIcon n={icon} /> {t(k)}</button>)}
+          </div>
+          {smart ? <Button variant={due.length ? "primary" : "subtle"} disabled={!due.length} onClick={() => setSession([...due].sort((a, b) => a.due - b.due))}><AppIcon n="play" /> {t("study.cards.study", { count: due.length })}</Button> : <>
+            <select value={cramFilter} onChange={(e) => setCramFilter(e.target.value as CramFilter)} aria-label={t("study.cards.cramWhich")} className="min-h-10 rounded-lg border border-slate-300 bg-white px-2 text-sm">
+              {(["all", "marked", "hard"] as const).map((f) => <option key={f} value={f}>{t(`study.cards.cramFilter.${f}`)}</option>)}
+            </select>
+            <Button disabled={!cramPool.length} onClick={() => setCram(cramPool)}><AppIcon n="play" /> {t("study.cards.cramStart", { count: cramPool.length })}</Button></>}
+          <span className="ms-auto text-xs text-slate-500">{t("study.cards.total", { count: cards.length })}</span>
+        </div>
+        <p className="text-xs text-slate-500">{t(smart ? "cardAdd.smartHint" : "study.cards.cramHint")}</p>
+      </Card>}
+      <CardAdd courseId={courseId} />
+      <Card className="space-y-3">
       {docs.length > 0 ? (
         <div className="flex flex-wrap items-center gap-2">
           <DocPicker docs={docs} value={docId} onChange={setDocId} />
           <label className="flex items-center gap-1 text-sm">{t("study.cards.count")}
             <Input type="number" min={4} max={40} value={n} onChange={(e) => setN(Math.max(4, Math.min(40, Number(e.target.value) || 12)))} className="w-20" />
           </label>
-          <Button onClick={generate} disabled={g.busy}>{g.busy ? t("study.making") : <><AppIcon n="sparkles" /> {t("study.cards.make")}</>}{!g.busy && est && ` (${money(est.usd)})`}</Button>
+          <Button variant="subtle" onClick={generate} disabled={g.busy}>{g.busy ? t("study.making") : <><AppIcon n="sparkles" /> {t("study.cards.make")}</>}{!g.busy && est && ` (${money(est.usd)})`}</Button>
         </div>
       ) : <p className="text-xs text-slate-500">{t("study.cards.aiNeedsFiles")}</p>}
       {docs.length > 0 && est?.truncated && <p className="text-xs text-amber-700">{t("study.truncated")}</p>}
       {g.err && <Alert tone="error">{g.err}</Alert>}
       <div className="flex flex-wrap items-center gap-2">
         <input ref={fileRef} type="file" accept=".txt,.tsv,.csv,text/plain,text/csv,text/tab-separated-values" className="hidden" onChange={(e) => { void readImport(e.target.files?.[0]); e.target.value = ""; }} />
-        <Button variant="ghost" onClick={() => fileRef.current?.click()}><AppIcon n="download" /> {t("study.cards.import")}</Button>
-        <span className="text-[11px] text-slate-500">{t("study.cards.importHint")}</span>
+        <Button variant="ghost" onClick={() => fileRef.current?.click()} title={t("study.cards.importHint")}><AppIcon n="download" /> {t("study.cards.import")}</Button>
+        {cards.length > 0 && <><Button variant="ghost" onClick={exportAnki}><AppIcon n="upload" /> {t("study.cards.anki")}</Button>
+        {/* Only the card text travels: no review history, ease or due dates. */}
+        <ShareButton variant="ghost" build={() => ({ v: 1, t: "deck", title: t("shareItem.deckTitle", { course: courseName }), course: courseName || undefined, cards: cards.slice(0, 500).map((c) => ({ f: c.front, b: c.back, src: c.source })) })} /></>}
       </div>
-      <details className="rounded-xl bg-slate-50 p-2 text-sm">
-        <summary className="cursor-pointer font-medium"><AppIcon n="write" /> {t("study.cards.own")}</summary>
-        <div role="group" aria-label={t("study.cards.own")} className="mt-2 inline-flex rounded-lg bg-white p-0.5 ring-1 ring-slate-200">
-          {([[false, "one"], [true, "many"]] as const).map(([m, k]) => <button key={k} type="button" aria-pressed={(many !== null) === m} onClick={() => setMany(m ? many ?? "" : null)} className={`min-h-9 rounded-md px-3 text-xs font-medium ${(many !== null) === m ? "bg-brand-700 text-white" : "text-slate-600"}`}>{t(`study.cards.${k}`)}</button>)}
-        </div>
-        {many !== null ? (
-          <form onSubmit={(e) => void addMany(e)} className="mt-2 space-y-2">
-            <Textarea value={many} onChange={(e) => setMany(e.target.value)} rows={6} dir="auto" aria-label={t("study.cards.many")} placeholder={t("study.cards.manyPh", { ex: "{{c1::log n}}", interpolation: { escapeValue: false } })} />
-            <p className="text-[11px] text-slate-500">{t("study.cards.manyHint")}</p>
-            <Button type="submit" disabled={!parsedMany.length}><AppIcon n="plus" /> {t("study.cards.addMany", { count: parsedMany.length })}</Button>
-          </form>
-        ) : <form onSubmit={(e) => void addOwn(e)} onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); e.currentTarget.requestSubmit(); } }} className="mt-2 space-y-2">
-          <Textarea ref={frontRef} value={front} onChange={(e) => setFront(e.target.value)} rows={2} dir="auto" placeholder={t("study.cards.frontPh", { ex: i18n.language === "he" ? "{{c1::תשובה}}" : "{{c1::answer}}", interpolation: { escapeValue: false } })} aria-label={t("study.cards.front")} />
-          <Textarea value={back} onChange={(e) => setBack(e.target.value)} rows={2} dir="auto" placeholder={t("study.cards.backPh")} aria-label={t("study.cards.back")} />
-          <p className="text-[11px] text-slate-500">{t("study.cards.clozeHint", { ex1: "{{c1::…}}", ex2: "{{c1::…::hint}}", interpolation: { escapeValue: false } })}</p>
-          <Button type="submit" disabled={!front.trim() || (!back.trim() && !/\{\{c\d+::/.test(front))}><AppIcon n="plus" /> {t("study.cards.add")}</Button>
-        </form>}
-      </details>
-      {cards.length > 0 && (
-        <>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button variant={due.length ? "primary" : "subtle"} disabled={!due.length} onClick={() => setSession([...due].sort((a, b) => a.due - b.due))}><AppIcon n="layers" /> {t("study.cards.study", { count: due.length })}</Button>
-            <Button variant="ghost" onClick={exportAnki}><AppIcon n="download" /> {t("study.cards.anki")}</Button>
-            {/* Only the card text travels: no review history, ease or due dates. */}
-            <ShareButton variant="ghost" build={() => ({ v: 1, t: "deck", title: t("shareItem.deckTitle", { course: courseName }), course: courseName || undefined, cards: cards.slice(0, 500).map((c) => ({ f: c.front, b: c.back, src: c.source })) })} />
-            <span className="text-xs text-slate-500">{t("study.cards.total", { count: cards.length })}</span>
-          </div>
-          <div className="flex flex-wrap items-center gap-2 rounded-xl bg-amber-50 p-2 text-sm">
-            <span className="font-medium"><AppIcon n="flame" /> {t("study.cards.cram")}</span>
-            <select value={cramFilter} onChange={(e) => setCramFilter(e.target.value as CramFilter)} aria-label={t("study.cards.cramWhich")} className="rounded-md border border-slate-300 bg-white px-1.5 py-1 text-xs">
-              {(["all", "marked", "hard"] as const).map((f) => <option key={f} value={f}>{t(`study.cards.cramFilter.${f}`)}</option>)}
-            </select>
-            <Button variant="subtle" disabled={!cramPool.length} onClick={() => setCram(cramPool)}>{t("study.cards.cramStart", { count: cramPool.length })}</Button>
-            <span className="text-[11px] text-slate-500">{t("study.cards.cramHint")}</span>
-          </div>
-          <details>
-            <summary className="cursor-pointer text-sm">{t("study.cards.all")}</summary>
-            <ul className="mt-2 divide-y divide-slate-100">
-              {cardPage.shown.map((c) => (
-                <CardRow key={c.id} c={c} />
-              ))}
-            </ul>
-            <ShowMore rest={cardPage.rest} onMore={cardPage.more} />
-          </details>
-        </>
-      )}
-    </Card>
+      {cards.length > 0 && <details>
+        <summary className="min-h-9 cursor-pointer text-sm">{t("study.cards.all")}</summary>
+        <ul className="mt-2 divide-y divide-slate-100">
+          {cardPage.shown.map((c) => <CardRow key={c.id} c={c} />)}
+        </ul>
+        <ShowMore rest={cardPage.rest} onMore={cardPage.more} />
+      </details>}
+      </Card>
+    </div>
   );
 }
 

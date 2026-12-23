@@ -2366,7 +2366,10 @@
       "bullets": "List",
       "numbers": "Numbered list",
       "quote": "Quote",
-      "mathBlock": "Formula on its own line"
+      "mathBlock": "Formula on its own line",
+      "check": "Checklist",
+      "toggle": "Toggle",
+      "callout": "Callout"
     },
     "body": "Note text",
     "placeholder": "Write here. **bold**, $formula$, ```code```, and [[another note]] to link.",
@@ -2399,7 +2402,19 @@
     "showTitles": "Titles",
     "sheetEmpty": "Mark notes \"On the formula sheet\" and they show here, grouped by unit.",
     "sections": "Notes and syllabus",
-    "saving": "Saving…"
+    "saving": "Saving…",
+    "hideList": "Hide the list",
+    "showList": "Show the list",
+    "pinnedOnly": "Formula sheet only",
+    "noneFound": "No notes found.",
+    "toList": "All notes",
+    "examTools": "Exam preparation",
+    "sheetShort": "Formula sheet",
+    "share": "Share by link",
+    "pinnedNow": "The note was added to the formula sheet",
+    "moreTools": "More formatting",
+    "toggleTitle": "Question or title",
+    "calloutTitle": "Important"
   },
   "syllabus": {
     "title": "Syllabus",
@@ -3714,7 +3729,9 @@
     "added_one": "1 card added to the course flashcards",
     "added_other": "{{count}} cards added to the course flashcards",
     "demoFront": "What is the Nyquist rate?",
-    "demoBack": "Twice the highest frequency in the signal"
+    "demoBack": "Twice the highest frequency in the signal",
+    "more_one": "Show {{count}} more card",
+    "more_other": "Show {{count}} more cards"
   },
   "conceptMap": {
     "tab": "Map",
@@ -5396,5 +5413,24 @@
     "name": "Button name",
     "other": "external notebook",
     "open": "Open in {{name}}"
+  },
+  "cardAdd": {
+    "back": "Back",
+    "clozeNote": "Note (optional)",
+    "cloze": "Hide words",
+    "clozeHint": "Select words on the front and press: they are hidden and become the question",
+    "paste": "Quick paste",
+    "pasteHint": "One card per line: question :: answer, or paste from a table (Excel, Sheets, Quizlet).",
+    "pastePh": "What is an AVL tree? :: A balanced search tree\nThe height is {{ex}}",
+    "unread_one": "1 line could not be read. It will stay here to be fixed.",
+    "unread_other": "{{count}} lines could not be read. They will stay here to be fixed.",
+    "fromNote": "Make cards from a note",
+    "noNotes": "There are no notes in this course yet.",
+    "allNotes_one": "From all notes (1 card)",
+    "allNotes_other": "From all notes ({{count}} cards)",
+    "way": "How to study",
+    "smart": "Smart review",
+    "smartHint": "Each card comes back just when you start to forget it.",
+    "failed": "Saving failed. Your text is still here."
   }
 }

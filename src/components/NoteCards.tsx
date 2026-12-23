@@ -22,7 +22,8 @@ export function NoteCards({ courseId, notes, onAdded, onClose }: { courseId: str
   })().catch(() => {}); }, []);
   const title = notes.map((n) => n.title).join(", ").slice(0, 200), body = notes.length === 1 ? notes[0].body : notes.map((n) => `## ${n.title}\n${n.body}`).join("\n\n");
   const { t, i18n } = useTranslation();
-  const local = useMemo(() => notes.flatMap((n) => localCards(n.body, n.title)).slice(0, 500), [notes]);
+  const local = useMemo(() => notes.flatMap((n) => localCards(n.body, n.title)), [notes]);
+  const [shown, setShown] = useState(40);
   const [ai, setAi] = useState<ImportedCard[]>([]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -40,7 +41,7 @@ export function NoteCards({ courseId, notes, onAdded, onClose }: { courseId: str
         await streamChat({ system, context: `# ${title}\n\n${body.slice(0, 40000)}`, turns: [{ role: "user", text: "Go." }], onText: (d) => { out += d; } });
       }
       const v = validCards(parseJsonArray(out)).map((c) => ({ front: c.front, back: c.back, source: title }));
-      if (!v.length) setErr(t("study.badJson")); else setAi(v);
+      if (!v.length) setErr(t("study.badJson")); else { setAi(v); setShown((x) => Math.max(x, local.length + v.length)); }
     } catch (e) {
       setErr((e as { code?: string }).code === "NO_KEY" ? t("noteCards.noKey") : t("noteCards.aiFail"));
     } finally { setBusy(false); }
@@ -64,7 +65,7 @@ export function NoteCards({ courseId, notes, onAdded, onClose }: { courseId: str
         {!all.length && <p className="text-sm text-slate-500">{t("noteCards.none")}</p>}
         {!!all.length && (
           <ul className="space-y-2">
-            {all.map((c, i) => (
+            {all.slice(0, shown).map((c, i) => (
               <li key={i} className="flex items-start gap-2 rounded-xl p-2 ring-1 ring-slate-200">
                 <input type="checkbox" checked={!skip.has(i)} aria-label={c.front} onChange={() => setSkip((s) => { const n = new Set(s); if (n.has(i)) n.delete(i); else n.add(i); return n; })} className="mt-1" />
                 <div className="min-w-0 flex-1 text-sm"><div className="font-medium"><Markdown text={c.front} /></div><div className="max-h-40 overflow-y-auto text-slate-600"><Markdown text={c.back} className="text-xs" /></div></div>
@@ -73,6 +74,7 @@ export function NoteCards({ courseId, notes, onAdded, onClose }: { courseId: str
             ))}
           </ul>
         )}
+        {all.length > shown && <button type="button" onClick={() => setShown(shown + 100)} className="min-h-9 rounded-lg px-1 text-sm text-brand-700 hover:underline">{t("noteCards.more", { count: all.length - shown })}</button>}
         {err && <Alert tone="error">{err}</Alert>}
         {canAi && <button type="button" onClick={() => void withAi()} disabled={busy || !body.trim()} className="min-h-9 rounded-lg px-1 text-sm text-brand-700 hover:underline disabled:opacity-50"><AppIcon n="sparkles" /> {busy ? t("study.making") : t("noteCards.ai")}</button>}
         <div className="flex flex-wrap gap-2">
