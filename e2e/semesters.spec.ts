@@ -39,5 +39,15 @@ test("courses move between semesters: one, several, and back to automatic", asyn
   await page.reload();
   await go(page, "courses");
   await expect(head).toHaveAttribute("aria-expanded", before === "true" ? "false" : "true");
+  // "My courses" on the Today screen has the same folds.
+  await go(page, "");
+  const today = page.locator('section [data-course-sem="2022S"]');
+  await expect(today).toBeVisible();
+  await expect(today.locator("li")).toHaveCount(0);
+  await today.getByRole("button").first().click();
+  await expect(today.locator("li")).toHaveCount(n);
+  await today.scrollIntoViewIfNeeded();
+  await expectNoOverflow(page, "today by semester");
+  if (process.env.SEM_SHOTS) await page.screenshot({ path: `${process.env.SEM_SHOTS}/semtoday-${page.viewportSize()!.width}.png` });
   expect(errors).toEqual([]);
 });

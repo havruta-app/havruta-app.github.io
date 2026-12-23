@@ -2,7 +2,7 @@ import { courseName, isHidden, setHidden, useCoursePrefs } from "../courses/pref
 import { HiddenCourses } from "../components/HiddenCourses";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { isDemo } from "../demo/mode";
-import { arrange, currentCourses, semKey } from "../courses/arrange";
+import { SemesterFolds } from "../components/SemesterFolds";
 import { useTranslation } from "react-i18next";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, dropOrphanCourses, getKV, setKV } from "../db/db";
@@ -47,7 +47,6 @@ export function Dashboard({ mode = "home", onSearch }: { mode?: "home" | "course
   const name = useLiveQuery(async () => (await getProfile()).nick || getKV<string>("settings.displayName", ""), []);
   const collapsed = useLiveQuery(() => getKV<string[]>("dash.collapsed", []), []) ?? [];
   const recoveryNudge = useLiveQuery(async () => !isDemo() && !(await getKV<boolean>("recovery.nudgeDismissed", false)) && !(await (await import("../crypto/vault")).vault.hasRecovery()), []);
-  const semOpen = useLiveQuery(() => getKV<Record<string, boolean>>("dash.semOpen", {}), []) ?? {};
   const toggleCollapsed = (id: string) => setKV("dash.collapsed", collapsed.includes(id) ? collapsed.filter((x) => x !== id) : [...collapsed, id]);
   const [due, setDue] = useState<DueItem[]>([]);
   /** "" idle, "all", or the one institution being synced. */
@@ -188,27 +187,6 @@ export function Dashboard({ mode = "home", onSearch }: { mode?: "home" | "course
     </div>
   );
 
-  /** An institution's courses by semester. The current one is open, earlier ones folded, until the student chooses otherwise. */
-  const bySemester = (place: string, items: Course[]) => {
-    const groups = arrange(items, "semester", (c) => ({ semester: semKey(c), institution: "", degree: "" }));
-    if (groups.length < 2) return grid(items);
-    const now = new Set(currentCourses(items).map((c) => c.id));
-    return groups.map((g) => {
-      const id = `${place}|${g.key}`, open = semOpen[id] ?? g.items.some((c) => now.has(c.id));
-      return (
-        <div key={g.key || "-"} data-course-sem={g.key || "none"} className="space-y-2">
-          <button type="button" aria-expanded={open} onClick={() => void setKV("dash.semOpen", { ...semOpen, [id]: !open })}
-            className="flex min-h-9 w-full items-center gap-2 rounded-lg text-start text-sm font-medium text-slate-700 hover:text-brand-700">
-            <span aria-hidden className={`inline-block text-slate-400 transition ${open ? "" : "ltr:-rotate-90 rtl:rotate-90"}`}><AppIcon n="chevron" /></span>
-            {semLabel(g.key || "unknown", t)}
-            <span className="rounded-full bg-slate-100 px-2 text-xs font-normal text-slate-500">{t("dash.courseCount", { count: g.items.length })}</span>
-          </button>
-          {open && grid(g.items)}
-        </div>
-      );
-    });
-  };
-
   return (
     <div className="space-y-6">
       <section className="flex flex-col gap-3 sm:flex-row sm:items-end">
@@ -299,8 +277,8 @@ export function Dashboard({ mode = "home", onSearch }: { mode?: "home" | "course
                 {a.status !== "expired" && !!a.partial?.length && <p className="text-xs text-slate-500"><AppIcon n="alert" /> {t("sync.partial", { parts: a.partial.map((p) => t(`sync.parts.${p}`)).join(", ") })}</p>}
                 {collapsed.includes(a.id) ? null : list.length === 0 ? <p className="text-sm text-slate-500">{t("dash.noCourses")}</p> : (
                   <>
-                    {teaching.length > 0 && <div className="space-y-2"><h3 className="text-sm font-medium text-violet-800"><AppIcon n="cap" /> {t("roles.teaching")}</h3>{bySemester(`${a.id}|t`, teaching)}</div>}
-                    {learning.length > 0 && <div className="space-y-2">{teaching.length > 0 && <h3 className="text-sm font-medium text-slate-700"><AppIcon n="book" /> {t("roles.learning")}</h3>}{bySemester(a.id, learning)}</div>}
+                    {teaching.length > 0 && <div className="space-y-2"><h3 className="text-sm font-medium text-violet-800"><AppIcon n="cap" /> {t("roles.teaching")}</h3><SemesterFolds place={`${a.id}|t`} courses={teaching}>{grid}</SemesterFolds></div>}
+                    {learning.length > 0 && <div className="space-y-2">{teaching.length > 0 && <h3 className="text-sm font-medium text-slate-700"><AppIcon n="book" /> {t("roles.learning")}</h3>}<SemesterFolds place={a.id} courses={learning}>{grid}</SemesterFolds></div>}
                   </>
                 )}
               </section>

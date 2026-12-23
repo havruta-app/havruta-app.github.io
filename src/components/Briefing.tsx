@@ -22,6 +22,7 @@ import { celebrateAt, toast } from "./fx";
 import { ExtendDeadline } from "./Reminders";
 import { QuotaPills } from "./Quota";
 import Changes from "./Changes";
+import { SemesterFolds } from "./SemesterFolds";
 import { AppIcon, IconBadge } from "./ui/AppIcons";
 import { ld, toneVars, type Tone } from "./ui/palette";
 import { averageChange, averageOf, gradeRows, type ManualCourse } from "../grades/overview";
@@ -565,8 +566,8 @@ function CoursesStrip({ courses }: { courses: Course[] }) {
         <h2 className="flex-1 text-lg font-bold text-slate-900">{t("brief.myCourses")}</h2>
         <a href="#/courses" className={linkCls}>{t("brief.allCourses")}</a>
       </div>
-      <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {courses.map((c) => {
+      <SemesterFolds place="today" courses={courses}>{(list) => <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        {list.map((c) => {
           const base = `#/course/${encodeURIComponent(c.id)}`, x = info[c.id];
           return (
             <li key={c.id} style={courseLook(c).vars} className="card lift group/c flex flex-col rounded-2xl bg-white p-4 shadow-sm">
@@ -590,7 +591,7 @@ function CoursesStrip({ courses }: { courses: Course[] }) {
             </li>
           );
         })}
-      </ul>
+      </ul>}</SemesterFolds>
     </section>
   );
 }
