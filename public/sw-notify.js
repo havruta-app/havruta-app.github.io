@@ -16,6 +16,32 @@ self.addEventListener("notificationclick", (event) => {
   })());
 });
 
+// Versions before 23 December 2026 had an outside video link in the demo data. A device that still keeps
+// such a copy is moved to this version at once and its open pages reload, one time: the old copy is then gone.
+let replaceNow = false;
+async function hasBadDemo() {
+  try {
+    for (const name of await caches.keys()) {
+      const cache = await caches.open(name);
+      for (const req of await cache.keys()) {
+        if (!/\/assets\/[^/]*\.js/.test(req.url)) continue;
+        const res = await cache.match(req);
+        if (res && /HavrutaDemo|demo\.invalid/.test(await res.clone().text()) && /youtube\.com\/watch\?v=/.test(await res.text())) return true;
+      }
+    }
+  } catch { /* can't read the old copy: update the usual way */ }
+  return false;
+}
+self.addEventListener("activate", (event) => {
+  if (!replaceNow) return;
+  event.waitUntil((async () => {
+    await self.clients.claim();
+    const wins = await self.clients.matchAll({ type: "window" });
+    // Not awaited: a page can only load once this version has finished activating.
+    for (const w of wins) if (w.navigate) w.navigate(w.url).catch(() => {});
+  })());
+});
+
 // Updating without stranding anyone. A new version normally waits until the person presses
 // "Refresh" in the app. But pages from before that banner existed (and any page that can't show it)
 // never ask, so the new version would wait forever. On install, ask every open page whether it can
@@ -23,6 +49,7 @@ self.addEventListener("notificationclick", (event) => {
 // as the old version did (old pages reload themselves when the new version takes control).
 self.addEventListener("install", (event) => {
   event.waitUntil((async () => {
+    if (await hasBadDemo()) { replaceNow = true; await self.skipWaiting(); return; }
     const wins = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     if (!wins.length) { await self.skipWaiting(); return; }
     const answered = await new Promise((resolve) => {
