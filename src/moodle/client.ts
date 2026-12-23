@@ -220,6 +220,13 @@ export class MoodleClient {
     return u.toString();
   }
 
+  /** The file itself, read into memory. */
+  async file(fileurl: string): Promise<Blob> {
+    const r = await (this.o.fetchImpl ?? fetch)(this.fileUrl(fileurl));
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    return r.blob();
+  }
+
   /** Upload a file into the user's draft area. Returns the draft itemid. */
   async uploadDraft(file: File, itemid = 0): Promise<number> {
     const f = this.o.fetchImpl ?? fetch;

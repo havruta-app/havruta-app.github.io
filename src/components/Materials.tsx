@@ -16,6 +16,8 @@ import { courseName } from "../courses/prefs";
 import { isDemo } from "../demo/mode";
 import { MODULE_ICON, fileIcon } from "./look";
 import { AppIcon } from "./ui/AppIcons";
+import { toast } from "./fx";
+import { errMsg } from "./ui";
 import { browserDownload, withDownload } from "../moodle/fileLinks";
 
 const StudyStudio = lazy(() => import("./StudyStudio"));
@@ -52,16 +54,22 @@ export async function openFile(courseId: string, f: Pick<File, "fileurl"> & { fi
   else if (tab) tab.location.replace(withDownload(url, false));
   else window.open(withDownload(url, false), "_blank", "noopener");
 }
+async function accountOf(courseId: string) {
+  const course = await db.courses.get(courseId);
+  return course && db.accounts.get(course.accountId);
+}
+function saveBlob(b: Blob, name: string) {
+  const url = URL.createObjectURL(b), a = document.createElement("a");
+  a.href = url; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
 async function addressOf(courseId: string, fileurl: string) {
-  const course = await db.courses.get(courseId), acc = course && (await db.accounts.get(course.accountId));
+  const acc = await accountOf(courseId);
   return acc && !isDemo() ? (await clientFor(acc)).fileUrl(fileurl) : null;
 }
 async function downloadFile(courseId: string, f: File) {
-  if (isDemo()) {
-    const url = URL.createObjectURL(await loadFile(courseId, f)), a = document.createElement("a");
-    a.href = url; a.download = f.filename; a.click(); setTimeout(() => URL.revokeObjectURL(url), 60_000);
-    return;
-  }
+  if (isDemo()) return saveBlob(await loadFile(courseId, f), f.filename);
+  const acc = await accountOf(courseId);
+  if (acc?.authMode) return void saveBlob(await loadFile(courseId, f), f.filename); // the page's address opens the file, only its bytes can be saved
   const url = await addressOf(courseId, f.fileurl);
   if (url) browserDownload(withDownload(url, true));
 }
@@ -141,16 +149,14 @@ export function Materials({ courseId, sections, view, doneCmids, eyes, onBulk }:
 /** The file itself, for the split study screen and the syllabus scan (a sample PDF in demo mode). */
 export async function loadFile(courseId: string, f: Pick<File, "fileurl">): Promise<Blob> {
   if (isDemo()) return (await import("../demo/pdf")).demoPdf();
-  const course = await db.courses.get(courseId), acc = course && (await db.accounts.get(course.accountId));
+  const acc = await accountOf(courseId);
   if (!acc) throw new Error("NO_ACCOUNT");
-  const r = await fetch((await clientFor(acc)).fileUrl(f.fileurl));
-  if (!r.ok) throw new Error(`HTTP ${r.status}`);
-  return r.blob();
+  return (await clientFor(acc)).file(f.fileurl);
 }
 function DownloadButton({ courseId, file }: { courseId: string; file: File }) {
   const { t } = useTranslation();
   const label = `${t("materials.download")}: ${file.filename}`;
-  return <button type="button" onClick={() => void downloadFile(courseId, file)} title={t("materials.download")} aria-label={label} className="min-h-8 shrink-0 rounded-lg px-1.5 text-sm text-slate-600 hover:bg-slate-100"><AppIcon n="download" /></button>;
+  return <button type="button" onClick={() => void downloadFile(courseId, file).catch((e) => toast(errMsg(e), 5000))} title={t("materials.download")} aria-label={label} className="min-h-8 shrink-0 rounded-lg px-1.5 text-sm text-slate-600 hover:bg-slate-100"><AppIcon n="download" /></button>;
 }
 function StudioButton({ file, onOpen }: { file: File; onOpen: (f: File) => void }) {
   const { t } = useTranslation();

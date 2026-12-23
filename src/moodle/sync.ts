@@ -6,7 +6,7 @@ import { degreeForNew, liveTracks } from "../grades/degrees";
 import { diffEvents, dropCourseChanges, gradeChange, recordChanges, trackAssignments, trackSections, type Change } from "./diffEngine";
 import { vault } from "../crypto/vault";
 import { canonicalCode, courseHash, courseKey, semesterFromStart } from "../crypto/hash";
-import { AuthExpiredError, MoodleClient, isAuthError, requestToken } from "./client";
+import { AuthExpiredError, MoodleClient, MoodleError, isAuthError, requestToken } from "./client";
 import { getKV, setKV } from "../db/db";
 import { decodeEntities } from "../util/text";
 import { classifyRoles, normaliseName, roleFromAdminOptions, type CourseRole, type RoleMap } from "./roles";
@@ -22,6 +22,10 @@ export async function proxyUrl(): Promise<string | undefined> {
 
 export async function clientFor(account: Account): Promise<MoodleClient> {
   if (isDemo()) throw new Error("DEMO_MODE");
+  if (account.authMode === "extension-session") {
+    const { SessionClient } = await import("./sessionAdapter");
+    return new SessionClient(account.siteUrl, account);
+  }
   const token = await vault.get(account.tokenRef);
   if (!token) {
     // The account came back from a backup but its key is not on this device: needs connecting again, nothing failed.
@@ -75,6 +79,25 @@ export async function connectAccount(institutionId: string, siteUrl: string, cre
   return account;
 }
 
+/** A site that gives no token (moodle/sessionAdapter.ts). If the extension found a normal token after all, that is used instead. */
+export async function connectSession(institutionId: string, login: import("./extensionBridge").SessionLogin): Promise<Account> {
+  if (login.token) {
+    try {
+      const account = await connectAccount(institutionId, login.siteUrl, { token: login.token });
+      await (await import("./extensionBridge")).forgetSession(login.siteUrl, true);
+      return account;
+    } catch (e) { console.warn("token found but not accepted", e instanceof MoodleError ? e.code : ""); }
+  }
+  const id = await accountIdFor(institutionId, login.user.id, login.siteUrl), old = await db.accounts.get(id);
+  const account: Account = {
+    ...(old?.authMode ? old : {}), id, institutionId, userId: login.user.id, fullname: login.user.fullname || old?.fullname || "", siteUrl: login.siteUrl,
+    tokenRef: "", authMode: "extension-session", status: "ok", createdAt: old?.createdAt ?? Date.now(),
+  };
+  if (old?.tokenRef) await vault.remove(old.tokenRef).catch(() => {});
+  await db.accounts.put(account);
+  return account;
+}
+
 /**
  * Disconnect an institution: remove its courses, materials, deadlines and grades from this device and delete
  * its Moodle token. Posts and study groups stay (they belong to course rooms, not to the account).
@@ -89,7 +112,8 @@ export async function removeAccount(accountId: string) {
     await db.accounts.delete(accountId);
   });
   await dropCourseChanges((id) => id.startsWith(prefix));
-  await vault.remove(account.tokenRef).catch(() => {});
+  if (account.authMode) await import("./extensionBridge").then((b) => b.forgetSession(account.siteUrl)).catch(() => {});
+  else await vault.remove(account.tokenRef).catch(() => {});
   await addTombstone("accounts", accountId);
 }
 
@@ -293,7 +317,8 @@ const contentsAt = new Map<string, number>();
 export async function freshenContents(courseId: string) {
   if (isDemo() || !navigator.onLine || Date.now() - (contentsAt.get(courseId) ?? 0) < 60_000) return;
   contentsAt.set(courseId, Date.now());
-  await syncCourseContents(courseId).catch(() => {});
+  const { quietly } = await import("./extensionBridge");
+  await quietly(() => syncCourseContents(courseId)).catch(() => {});
 }
 
 export async function syncCourseContents(courseId: string) {

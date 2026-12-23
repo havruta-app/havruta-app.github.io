@@ -5,6 +5,7 @@ import { errMsg } from "./ui";
 /** A sentence a student understands, for any error a Moodle sync can throw. */
 export function syncErrorText(e: unknown, t: TFunction): string {
   if (e instanceof AuthExpiredError || isAuthError(e)) return t("sync.expired");
+  if (e instanceof MoodleError && e.code === "no_extension") return t("session.away");
   if ((e instanceof MoodleError && e.code === "cors") || (typeof navigator !== "undefined" && !navigator.onLine)) return t("sync.offline");
   return t("sync.failed", { msg: errMsg(e) });
 }

@@ -14,6 +14,8 @@ export interface Account {
   createdAt: number;
   /** "expired": Moodle rejected the token; local data is kept until the user reconnects. */
   status?: "ok" | "expired";
+  /** Set when this site gives no token: read through the browser's own login by the extension (moodle/sessionAdapter.ts). No tokenRef then. */
+  authMode?: "extension-session";
   /** Parts that failed on the last sync (roles, assignments, calendar, grades), shown to the user. */
   partial?: string[];
   lastSyncOk?: number;

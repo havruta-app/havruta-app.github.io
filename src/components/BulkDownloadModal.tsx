@@ -53,7 +53,7 @@ export default function BulkDownloadModal({ course, sections, only, onClose }: {
         load = async (f) => { await wait(120); return f.kind === "pdf" ? new Uint8Array(await demoPdf().arrayBuffer()) : new TextEncoder().encode(`${t("bulk.demoFile")}\n${f.name}\n`); };
       } else {
         const { acc, c: cl } = await client();
-        load = moodleLoader(cl, { siteUrl: acc.siteUrl, proxyUrl: await proxyUrl() });
+        load = acc.authMode ? (await import("../moodle/sessionAdapter")).sessionLoader(cl) : moodleLoader(cl, { siteUrl: acc.siteUrl, proxyUrl: await proxyUrl() });
       }
       const r = await bulkZip(list, courseName(course), { load, signal: c.signal, onProgress: (p) => { if (!c.signal.aborted) setProg(p); } });
       if (r.zip) save(r.zip, `${safePart(courseName(course), 80)}.zip`);

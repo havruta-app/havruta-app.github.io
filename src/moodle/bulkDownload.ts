@@ -34,7 +34,7 @@ export function safePart(s: string, max = 120): string {
 export function collectFiles(sections: CourseSection[]): BulkFile[] {
   const seen = new Set<string>();
   return sections.flatMap((s) => s.modules.flatMap((m) => (m.files ?? []).flatMap((f): BulkFile[] => {
-    if (m.modname === "url" || seen.has(f.fileurl) || !/^https?:\/\/[^/]+\/.*pluginfile\.php\//i.test(f.fileurl)) return [];
+    if (m.modname === "url" || seen.has(f.fileurl) || !/^https?:\/\/[^/]+\/.*(pluginfile\.php\/|\/mod\/resource\/view\.php\?)/i.test(f.fileurl)) return [];
     seen.add(f.fileurl);
     // Folders (and pages, whose file is always "index.html") keep their own name around their files.
     const inside = m.modname === "folder" || (m.files!.length > 1 || /^index\.html?$/i.test(f.filename));

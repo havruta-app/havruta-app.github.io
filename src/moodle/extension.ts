@@ -1,7 +1,7 @@
 /** Talks to the Havruta browser extension (see /extension) through window.postMessage. */
 
 /** Version of the extension zip this build of the site ships (kept in step with extension/manifest.json by a test). */
-export const LATEST_EXTENSION = "0.8.0";
+export const LATEST_EXTENSION = "0.9.0";
 
 /** true when the installed extension is older than the one this site ships. */
 export function extensionOutdated(installed: string | null, latest = LATEST_EXTENSION): boolean {
@@ -74,11 +74,13 @@ export function requestFileAccess(siteUrl: string, timeoutMs = 3 * 60 * 1000, po
 export class ExtensionFileError extends Error { constructor(public code: string) { super(code); } }
 
 /** Fetches a Moodle file through the extension, which is not bound by the site's framing and cross-site rules. In parts, kept only in memory. */
-export function fetchFileViaExtension(url: string, o: { maxBytes: number; signal?: AbortSignal; onProgress?: (got: number, total: number) => void; idleMs?: number }): Promise<{ bytes: Uint8Array; type: string }> {
+export const fetchFileViaExtension = (url: string, o: ReceiveOptions): Promise<{ bytes: Uint8Array; type: string }> => receiveFile({ type: "havruta:fetch-file", url }, o);
+interface ReceiveOptions { maxBytes: number; signal?: AbortSignal; onProgress?: (got: number, total: number) => void; idleMs?: number }
+export function receiveFile(message: Record<string, unknown>, o: ReceiveOptions): Promise<{ bytes: Uint8Array<ArrayBuffer>; type: string; name: string }> {
   const requestId = crypto.randomUUID();
   return new Promise((resolve, reject) => {
     const parts: Uint8Array[] = [];
-    let got = 0, total = 0, type = "", timer = 0;
+    let got = 0, total = 0, type = "", name = "", timer = 0;
     const end = (e?: unknown) => {
       clearTimeout(timer); window.removeEventListener("message", onMsg); o.signal?.removeEventListener("abort", onAbort);
       if (e) { window.postMessage({ type: "havruta:fetch-file-cancel", requestId }, location.origin); reject(e); }
@@ -90,7 +92,7 @@ export function fetchFileViaExtension(url: string, o: { maxBytes: number; signal
       if (e.source !== window || d?.type !== "havruta:file-part" || d.requestId !== requestId) return;
       beat();
       if (d.error) return end(new ExtensionFileError(String(d.error)));
-      if (d.head) { type = String(d.head.type ?? ""); total = Number(d.head.size) || 0; }
+      if (d.head) { type = String(d.head.type ?? ""); name = String(d.head.name ?? ""); total = Number(d.head.size) || 0; }
       if (typeof d.chunk === "string") {
         const bin = atob(d.chunk), b = new Uint8Array(bin.length);
         for (let i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i);
@@ -103,13 +105,13 @@ export function fetchFileViaExtension(url: string, o: { maxBytes: number; signal
         const out = new Uint8Array(got);
         let at = 0;
         for (const p of parts) { out.set(p, at); at += p.length; }
-        resolve({ bytes: out, type });
+        resolve({ bytes: out, type, name });
       }
     };
     window.addEventListener("message", onMsg);
     o.signal?.addEventListener("abort", onAbort);
     if (o.signal?.aborted) return onAbort();
     beat();
-    window.postMessage({ type: "havruta:fetch-file", requestId, url }, location.origin);
+    window.postMessage({ ...message, requestId }, location.origin);
   });
 }

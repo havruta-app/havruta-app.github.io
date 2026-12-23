@@ -1,7 +1,7 @@
 /** Small helpers for links to course files. The ZIP itself is in bulkDownload.ts, loaded only when asked for. */
 import type { CourseSection } from "../db/db";
 
-export const hasFiles = (sections: CourseSection[]) => sections.some((s) => s.modules.some((m) => m.modname !== "url" && m.files?.some((f) => f.fileurl.includes("pluginfile.php/"))));
+export const hasFiles = (sections: CourseSection[]) => sections.some((s) => s.modules.some((m) => m.modname !== "url" && m.files?.some((f) => /pluginfile\.php\/|\/mod\/resource\/view\.php/.test(f.fileurl))));
 
 /** The same address as a download, or as a page to look at. */
 export function withDownload(url: string, on: boolean): string {
