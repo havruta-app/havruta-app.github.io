@@ -350,7 +350,7 @@ async function seed(lang: "he" | "en") {
     disc(3, 504, "announcement", he ? "מועד הבוחן נקבע" : "The quiz date is set", he ? "<p>הבוחן יתקיים בעוד שבועיים. החומר: פרקים 1–4.</p>" : "<p>The quiz is in two weeks. Material: chapters 1–4.</p>", he ? "ד״ר רונית שגיא" : "Dr. Ronit Sagi", 52, true),
   ]);
   // Recording chapters, an exam that already took place, and one assignment done in a pair.
-  await setKV(`rec.s.${cid(1)}|m199`, { s: "mid", at: 24 * 60 + 15, url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ", marks: [
+  await setKV(`rec.s.${cid(1)}|m199`, { s: "mid", at: 24 * 60 + 15, marks: [
     { id: "rm1", t: 24 * 60 + 15, title: he ? "הגדרת עץ AVL" : "What an AVL tree is" }, { id: "rm2", t: 51 * 60, title: he ? "דוגמה לסיבוב כפול" : "Double rotation example", note: he ? "לחזור על זה לפני המבחן" : "Go over this before the exam" }] });
   await db.plannerItems.put({ id: "demo-exam-past", kind: "exam", title: he ? "בוחן אמצע" : "Midterm quiz", courseId: cid(1), due: at(-9, 9), checklist: [], status: "done", updatedAt: Date.now() });
   await setKV(`staff.contacts.${cid(1)}`, [

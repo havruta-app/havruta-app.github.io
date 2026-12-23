@@ -2758,7 +2758,8 @@
     "shareTitle": "Recording chapters: {{course}}",
     "withNotes": "Include private notes",
     "guestHint": "Tap a chapter to open the recording at that time. If the player can't do that, the time is copied. You may need to sign in through your university.",
-    "full": "Up to {{max}} chapters per recording"
+    "full": "Up to {{max}} chapters per recording",
+    "demo": "This is a sample recording, so there is no video. Once your Moodle is connected, your own courses' recordings open here."
   },
   "courseGroups": {
     "title": "Course groups",

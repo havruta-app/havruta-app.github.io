@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { EMPTY_REC, editRec, formatTime, jumpUrl, MAX_MARKS, parseTime, sortMarks, type RecState, type Watch } from "../study/chapters";
 import { safeHref } from "../lib/safe";
+import { isDemo } from "../demo/mode";
 import { toast } from "./fx";
 import { Button, Input } from "./ui";
 import { AppIcon } from "./ui/AppIcons";
@@ -24,6 +25,7 @@ export function RecordingRow({ courseId, id, href, name, sub, host, st = EMPTY_R
   const resume = st.s === "mid" && st.at ? st.at : 0;
 
   async function jump(sec: number) {
+    if (isDemo()) { toast(t("rec.demo"), 4000); return; }
     const url = jumpUrl(video, sec);
     if (url) { window.open(url, "_blank", "noopener"); return; }
     // This player can't be opened at a time from a link: copy the time and open the recording.
@@ -42,7 +44,7 @@ export function RecordingRow({ courseId, id, href, name, sub, host, st = EMPTY_R
     <li>
       <div className="flex min-h-11 items-center gap-1 rounded-xl hover:bg-white">
         <a href={(resume && jumpUrl(video, resume)) || safe} target="_blank" rel="noopener noreferrer" className="flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5 text-sm"
-          onClick={() => { if (st.s === "new") edit((r) => ({ ...r, s: "mid" })); }}>
+          onClick={(e) => { if (isDemo()) { e.preventDefault(); toast(t("rec.demo"), 4000); } if (st.s === "new") edit((r) => ({ ...r, s: "mid" })); }}>
           <span aria-hidden><AppIcon n="play" /></span>
           <span className="min-w-0 flex-1"><span className="break-words font-medium text-slate-800">{name}</span>
             {host && <span className="ms-2 rounded-full bg-violet-100 px-1.5 py-0.5 text-[11px] text-violet-800">{host === "video" ? t("rec.videoFile") : host}</span>}

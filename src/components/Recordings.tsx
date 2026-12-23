@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useTranslation } from "react-i18next";
 import { db, getKV, type Account } from "../db/db";
+import { isDemo } from "../demo/mode";
 import { coursePageUrl, courseToolsUrl, findRecordings, type SectionLike } from "../moodle/recordings";
 import { courseName } from "../courses/prefs";
 import { ShareButton } from "../share/ShareButton";
@@ -71,7 +72,7 @@ export function Recordings({ courseId, moodleId, sections, account, full, onOpen
             <label className="flex items-center gap-1"><input type="checkbox" checked={withNotes} onChange={(e) => setWithNotes(e.target.checked)} />{t("rec.withNotes")}</label>
             <ShareButton label={t("rec.shareChapters")} build={async () => {
               const name = courseName((await db.courses.get(courseId)) ?? undefined);
-              return { v: 1, t: "chapters", title: t("rec.shareTitle", { course: name }), course: name || undefined, recs: chapters.map((r) => ({ name: r.name, url: publicUrl(states[r.id].url ?? r.href),
+              return { v: 1, t: "chapters", title: t("rec.shareTitle", { course: name }), course: name || undefined, recs: chapters.map((r) => ({ name: r.name, url: isDemo() ? undefined : publicUrl(states[r.id].url ?? r.href),
                 marks: states[r.id].marks.map((m) => ({ t: m.t, title: m.title, ...(withNotes && m.note ? { note: m.note } : {}) })) })) };
             }} />
           </>}

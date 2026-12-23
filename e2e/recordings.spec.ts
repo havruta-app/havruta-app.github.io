@@ -25,3 +25,31 @@ test("recordings: arranged by semester, only the newest open, courses folded", a
   await page.getByLabel("סינון לפי סמסטר").selectOption("2024b");
   await expect(page.locator("[data-rec-course]")).toHaveCount(1);
 });
+
+test("demo recordings never open a page, even with a video link saved by an older demo", async ({ page, context }) => {
+  await enterDemo(page);
+  await page.evaluate(() => new Promise<void>((done, fail) => {
+    const open = indexedDB.open("HavrutaDemoDB");
+    open.onerror = () => fail(open.error);
+    open.onsuccess = () => {
+      const tx = open.result.transaction("kv", "readwrite"), kv = tx.objectStore("kv");
+      kv.openCursor().onsuccess = (e) => {
+        const c = (e.target as IDBRequest<IDBCursorWithValue | null>).result;
+        if (!c) return;
+        if (String(c.key).startsWith("rec.s.")) c.update({ ...c.value, value: { ...c.value.value, url: "https://www.youtube.com/watch?v=old" } });
+        c.continue();
+      };
+      tx.oncomplete = () => { open.result.close(); done(); };
+    };
+  }));
+  await page.goto("/#/recordings");
+  const row = page.locator("[data-rec-course] li a").first();
+  await page.locator("[data-rec-course] summary").first().click();
+  await row.click();
+  await expect(page.getByText("זו הקלטה לדוגמה", { exact: false }).first()).toBeVisible();
+  await page.getByRole("button", { name: /^פרקים/ }).first().click();
+  await page.getByRole("button", { name: /הגדרת עץ AVL/ }).first().click();
+  await page.waitForTimeout(500);
+  expect(context.pages()).toHaveLength(1);
+  expect(page.url()).toContain("#/recordings");
+});
