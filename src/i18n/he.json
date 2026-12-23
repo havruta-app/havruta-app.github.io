@@ -5818,7 +5818,7 @@
     "moreReviews_many": "עוד {{count}} חוות דעת",
     "moreReviews_other": "עוד {{count}} חוות דעת",
     "reviewsSource": "מתוך",
-    "more": "מכללות ואוניברסיטאות נוספות",
+    "more": "לראות עוד",
     "less": "לקיצור",
     "ownReviews": "דירוג בחברותא",
     "map": {
@@ -5835,7 +5835,8 @@
       "out": "הקטנה",
       "show": "במפה",
       "here": "הבניינים כאן"
-    }
+    },
+    "moreSites": "מכללות ואוניברסיטאות נוספות"
   },
   "session": {
     "connectTitle": "התחברות דרך התוסף",

@@ -40,8 +40,8 @@ export default function CampusPage() {
               const on = ids.length === 1 && ids[0] === id;
               return <button key={id} type="button" aria-pressed={on} onClick={() => preview(id)} className={`min-h-9 rounded-full px-3 text-sm font-medium ring-1 transition ${on ? "bg-brand-50 text-brand-700 ring-brand-200" : "bg-white text-slate-600 ring-slate-200"}`}>{t(`campus.name.${id}`)}</button>;
             })}
-            <div className="w-full sm:w-64"><Select value={ids.length === 1 && (COLLEGE_IDS as string[]).includes(ids[0]) ? ids[0] : ""} onChange={(e) => e.target.value && preview(e.target.value as CampusId)} aria-label={t("campus.more")}>
-              <option value="">{t("campus.more")}</option>
+            <div className="w-full sm:w-64"><Select value={ids.length === 1 && (COLLEGE_IDS as string[]).includes(ids[0]) ? ids[0] : ""} onChange={(e) => e.target.value && preview(e.target.value as CampusId)} aria-label={t("campus.moreSites")}>
+              <option value="">{t("campus.moreSites")}</option>
               {COLLEGE_IDS.map((id) => [id, COLLEGES[id][lang === "he" ? 0 : 1]] as const).sort((a, b) => a[1].localeCompare(b[1], lang)).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
             </Select></div>
             {!isDemo() && <button type="button" onClick={() => preview(null)} className="min-h-9 rounded-lg px-2 text-sm text-brand-700 hover:underline">{t("campus.mine")}</button>}

@@ -5628,7 +5628,7 @@
     "moreReviews_one": "1 more review",
     "moreReviews_other": "{{count}} more reviews",
     "reviewsSource": "From",
-    "more": "More colleges and universities",
+    "more": "Read more",
     "less": "Show less",
     "ownReviews": "Ratings in Havruta",
     "map": {
@@ -5645,7 +5645,8 @@
       "out": "Zoom out",
       "show": "On the map",
       "here": "Buildings here"
-    }
+    },
+    "moreSites": "More colleges and universities"
   },
   "session": {
     "connectTitle": "Connect through the extension",
