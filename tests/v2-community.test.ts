@@ -116,7 +116,7 @@ describe("scholarship hours", () => {
 
 describe("backup and reserve duty", () => {
   it("leaves catch-up tasks out, so a backup doesn't show service dates", async () => {
-    const { exportSnapshot } = await import("../src/db/db");
+    const { exportSnapshot } = await import("../src/db/snapshot");
     for (const id of ["catchup:x:2026-12-01", "plain"]) await db.plannerItems.put({ id, kind: "task", title: id, due: 1, checklist: [], status: "todo", updatedAt: 1 } as never);
     const snap = await exportSnapshot();
     expect(snap.plannerItems.some((p) => p.id === "plain")).toBe(true);

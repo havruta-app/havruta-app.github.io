@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { forNotion, isoDay, notionCsv, notionRows, type NotionSource } from "../src/utils/notionExport";
 import { notebookLabel, notebookUrl } from "../src/courses/notebook";
-import { mergeCoursePrefs } from "../src/db/db";
+import { mergeCoursePrefs } from "../src/db/snapshot";
 import { parseCsv } from "../src/lib/csv";
 
 const at = (y: number, m: number, d: number, h = 23, min = 59) => new Date(y, m - 1, d, h, min).getTime() / 1000;

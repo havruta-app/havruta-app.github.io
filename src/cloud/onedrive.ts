@@ -86,6 +86,27 @@ export const onedrive: CloudProvider = {
     if (res.status === 412) throw new CloudConflict();
     if (!res.ok) throw new Error(`OneDrive ${res.status} ${await errorTag(res)}`);
   },
+  async putFile(name, data) {
+    // Above 4 MB Graph's docs ask for an upload session: one PUT to the address it gives (no token there).
+    const at = `/me/drive/special/approot:/files/${encodeURIComponent(name)}:`;
+    let res: Response;
+    if (data.size <= 4 * 1024 * 1024) res = await graph(`${at}/content`, { method: "PUT", headers: { "content-type": "application/octet-stream" }, body: data });
+    else {
+      const s = await graph(`${at}/createUploadSession`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ item: { "@microsoft.graph.conflictBehavior": "replace" } }) });
+      if (!s.ok) throw new Error(`OneDrive ${s.status} ${await errorTag(s)}`);
+      res = await fetch((await s.json()).uploadUrl, { method: "PUT", headers: { "content-range": `bytes 0-${data.size - 1}/${data.size}` }, body: data });
+    }
+    if (!res.ok) throw new Error(`OneDrive ${res.status} ${await errorTag(res)}`);
+  },
+  async getFile(name) {
+    const meta = await graph(`/me/drive/special/approot:/files/${encodeURIComponent(name)}`);
+    if (meta.status === 404) return null;
+    if (!meta.ok) throw new Error(`OneDrive ${meta.status} ${await errorTag(meta)}`);
+    const res = await fetch((await meta.json())["@microsoft.graph.downloadUrl"]);
+    if (!res.ok) throw new Error(`OneDrive ${res.status}`);
+    return res.blob();
+  },
+  async removeFile(name) { await graph(`/me/drive/special/approot:/files/${encodeURIComponent(name)}`, { method: "DELETE" }); },
   async saveText(fileName, text) {
     const res = await graph(`/me/drive/special/approot:/summaries/${encodeURIComponent(safeFileName(fileName))}.md:/content`, {
       method: "PUT", headers: { "content-type": "text/markdown" }, body: text,

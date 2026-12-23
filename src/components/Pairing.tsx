@@ -6,7 +6,7 @@ import { db } from "../db/db";
 import { vault } from "../crypto/vault";
 import { accountLabel } from "../moodle/institutions";
 import { connectAccount, syncAccount } from "../moodle/sync";
-import { applyExtras, claimPairNonce, clearPair, collectExtras, describeBundle, makePairLink, newPairCode, notePairTry, openPairLink, type PairBundle, type PairChoice } from "../moodle/pairing";
+import { applyExtras, applyLookExtras, claimPairNonce, clearPair, collectExtras, describeBundle, makePairLink, newPairCode, notePairTry, openPairLink, type PairBundle, type PairChoice, type PairedAccount } from "../moodle/pairing";
 import { isIOS, isStandalone } from "../pwa/install";
 import { Alert, Button, Card, Input, errMsg } from "./ui";
 import { confetti, toast } from "./fx";
@@ -21,7 +21,7 @@ export function PairPhoneCard() {
   const { t, i18n } = useTranslation();
   const accounts = useLiveQuery(() => db.accounts.toArray(), []) ?? [];
   const usable = accounts.filter((a) => a.status !== "expired" && !a.authMode), bySession = accounts.some((a) => a.authMode);
-  const [shown, setShown] = useState<{ qr?: string; code: string; link: string } | null>(null);
+  const [shown, setShown] = useState<{ qr?: string; code: string; link: string; plain?: boolean } | null>(null);
   const [choice, setChoice] = useState<PairChoice>({ prefs: true, groups: false, keys: false });
   const [copied, setCopied] = useState(false);
   const [left, setLeft] = useState(0);
@@ -36,19 +36,27 @@ export function PairPhoneCard() {
   async function show() {
     setErr("");
     try {
-      const list = [];
+      const list: PairedAccount[] = [];
       for (const a of usable) {
         const token = await vault.get(a.tokenRef);
         if (token) list.push({ institutionId: a.institutionId, siteUrl: a.siteUrl, token });
       }
       if (!list.length) throw new Error(t("pair.none"));
       const code = newPairCode();
-      const link = await makePairLink(list, code, location.origin + location.pathname, Date.now(), await collectExtras(choice));
+      const extras = await collectExtras(choice), make = () => makePairLink(list, code, location.origin + location.pathname, Date.now(), extras);
+      let link = await make(), plain = false;
+      // Colors and course names go only while the QR stays easy to scan; the cloud backup carries them too.
+      if (link.length > 2300 && extras.prefs?.look) {
+        const { look: _look, ...prefs } = extras.prefs;
+        extras.prefs = prefs;
+        const small = await make();
+        if (small.length <= 2300) { link = small; plain = true; }
+      }
       // A dense QR is hard to scan from a screen: past ~2,300 characters offer the link as text instead.
       const qr = link.length <= 2300
         ? await QRCode.toDataURL(link, { margin: 1, width: 560, errorCorrectionLevel: "L", color: { dark: "#1e3a5f", light: "#ffffff" } }).catch(() => undefined)
         : undefined;
-      setShown({ qr, code, link }); setLeft(SHOW_SECONDS); setCopied(false);
+      setShown({ qr, code, link, plain }); setLeft(SHOW_SECONDS); setCopied(false);
     } catch (e) { setErr(errMsg(e)); }
   }
 
@@ -89,6 +97,7 @@ export function PairPhoneCard() {
             </ol>
             <p className="text-xs text-slate-500">{t("pair.codeLabel")}</p>
             <p dir="ltr" className="font-mono text-3xl font-bold tracking-[0.3em] text-brand-700">{shown.code.slice(0, 3)} {shown.code.slice(3)}</p>
+            {shown.plain && <p className="text-xs text-slate-600"><AppIcon n="palette" /> {t("pair.noLook")}</p>}
             <p className="text-xs text-slate-500">{t("pair.hidesIn", { s: left })}</p>
             <Button type="button" variant="subtle" onClick={() => setShown(null)}>{t("pair.hide")}</Button>
             <Button type="button" variant="ghost" onClick={show}><AppIcon n="refresh" /> {t("pair.newCode")}</Button>
@@ -138,6 +147,7 @@ export function PairReceive({ blob, onDone }: { blob: string; onDone: () => void
         try { courses += await syncAccount(acc); } catch (e) { console.warn("pair sync", e); }
       } catch (e) { console.warn("pair connect", e); }
     }
+    try { await applyLookExtras(bundle.prefs?.look); } catch (e) { console.warn("pair look", e); }
     setBusy(false);
     if (bundle.accounts.length && !ok) { setMsg({ tone: "error", text: t("pair.failed") }); return; }
     track("pair-ok");
@@ -170,7 +180,7 @@ export function PairReceive({ blob, onDone }: { blob: string; onDone: () => void
         <div className="space-y-3">
           <ul className="space-y-1.5 rounded-xl bg-slate-50 p-3 text-sm ring-1 ring-slate-200">
             <li><AppIcon n="building" /> {t("pair.pv.sites", { count: d.sites.length })} <span dir="ltr" className="text-xs text-slate-500">{d.sites.join(", ")}</span></li>
-            {d.prefs > 0 && <li><AppIcon n="sliders" /> {t("pair.pv.prefs", { count: d.prefs })}{d.classes ? ` · ${t("pair.pv.classes", { count: d.classes })}` : ""}</li>}
+            {d.prefs > 0 && <li><AppIcon n="sliders" /> {t("pair.pv.prefs", { count: d.prefs })}{d.classes ? ` · ${t("pair.pv.classes", { count: d.classes })}` : ""}{d.look ? ` · ${t("pair.pv.look", { count: d.look })}` : ""}</li>}
             {d.groups > 0 && <li><AppIcon n="users" /> {t("pair.pv.groups", { count: d.groups })}</li>}
             {d.nostr && <li><AppIcon n="user" /> {t("pair.pv.nostr")}</li>}
             {d.keys.length > 0 && <li className="text-red-700"><AppIcon n="key" /> {t("pair.pv.keys", { list: d.keys.join(", ") })}</li>}

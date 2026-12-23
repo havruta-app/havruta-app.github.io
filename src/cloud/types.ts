@@ -36,6 +36,10 @@ export interface CloudProvider {
   write(name: string, data: unknown, etag?: string): Promise<void>;
   /** Save a user-visible text file under summaries/. */
   saveText(fileName: string, text: string): Promise<void>;
+  /** The student's own files (cloud/files.ts): one binary file each, by a name of ours. getFile gives null when there is none. */
+  putFile?(name: string, data: Blob): Promise<void>;
+  getFile?(name: string): Promise<Blob | null>;
+  removeFile?(name: string): Promise<void>;
   /** Upload a file under shared/ and return a view link anyone with the link can open. Absent when the provider cannot make links. */
   shareFile?(file: File): Promise<Attachment>;
 }

@@ -5,7 +5,7 @@
  * if chosen, the vault secrets (Moodle tokens, AI keys, Nostr key). The owner's admin key is never included.
  */
 import { b64, deriveKey, open, seal, vault, type Sealed } from "../crypto/vault";
-import { exportSnapshot, importSnapshot, validateSnapshot, type Snapshot } from "../db/db";
+import { exportSnapshot, importSnapshot, validateSnapshot, type Snapshot } from "../db/snapshot";
 
 export const FILE_KIND = "havruta-backup-v1";
 const NEVER_EXPORT = /^admin-/;

@@ -31,6 +31,7 @@ import { Greeting } from "../greeting/Greeting";
 import { currentSemester, semLabel, teachingWeek } from "../util/semester";
 
 const SessionPill = lazy(() => import("../components/SessionMode").then((m) => ({ default: m.SessionPill })));
+const CloudNudge = lazy(() => import("../components/CloudNudge"));
 const Briefing = lazy(() => import("../components/Briefing"));
 
 const NO_COURSES: Course[] = [];
@@ -221,6 +222,7 @@ export function Dashboard({ mode = "home", onSearch }: { mode?: "home" | "course
       </section>
 
 
+      {!coursesMode && <Suspense fallback={null}><CloudNudge /></Suspense>}
       {!coursesMode && recoveryNudge && (
         <div className="flex animate-fade-up flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
           <span className="text-2xl" aria-hidden><AppIcon n="key" /></span>

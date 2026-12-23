@@ -1,6 +1,7 @@
 import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it } from "vitest";
-import { addTombstone, db, dropOrphanCourses, exportSnapshot, importSnapshot, type Account, type Course } from "../src/db/db";
+import { addTombstone, db, dropOrphanCourses, type Account, type Course } from "../src/db/db";
+import { exportSnapshot, importSnapshot } from "../src/db/snapshot";
 
 const store = new Map<string, string>();
 (globalThis as any).localStorage ??= { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, String(v)), removeItem: (k: string) => store.delete(k) };

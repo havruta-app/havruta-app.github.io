@@ -20,9 +20,11 @@ const USED = "pair.usedNonces";
 const enc = new TextEncoder();
 
 export interface PairedAccount { institutionId: string; siteUrl: string; token: string }
+/** Colors and names of courses, small enough for a QR: `c` by course id, `n` by course id as [name, hidden, semester]. */
+export interface PairLook { theme?: string; density?: string; c?: Record<string, string>; n?: Record<string, [string, 0 | 1, string]> }
 export interface PairExtras {
   /** Preferences: selected KV settings, language, timetable rows. */
-  prefs?: { kv: Record<string, unknown>; lang?: string; classes?: unknown[]; degrees?: { list: unknown[]; of: Record<string, string> } };
+  prefs?: { kv: Record<string, unknown>; lang?: string; classes?: unknown[]; degrees?: { list: unknown[]; of: Record<string, string> }; look?: PairLook };
   /** Study groups (with their shared keys) and the Nostr secret key, so posts stay "mine". */
   groups?: { list: unknown[]; nostrSk?: string };
   /** Vault secrets: AI provider keys and TURN credentials. */
@@ -103,6 +105,7 @@ export async function collectExtras(choice: PairChoice): Promise<PairExtras> {
     for (const k of PREF_KEYS) { const v = await getKV<unknown>(k, undefined); if (v !== undefined && v !== null && v !== "") kv[k] = v; }
     out.prefs = { kv, lang: localStorage.getItem("havruta.lang") ?? undefined, classes: (await db.classes.toArray()).filter((c) => !c.deleted) };
     const degrees = (await db.degrees.toArray()).filter((d) => !d.deleted);
+    out.prefs.look = await collectLook();
     if (degrees.length > 1) out.prefs.degrees = { list: degrees, of: Object.fromEntries((await db.courses.toArray()).flatMap((c) => (c.degreeId ? [[c.id, c.degreeId]] : []))) };
   }
   if (choice.groups) out.groups = { list: await db.groups.toArray(), nostrSk: (await vault.get("nostr:sk")) ?? undefined };
@@ -114,12 +117,46 @@ export async function collectExtras(choice: PairChoice): Promise<PairExtras> {
   return out;
 }
 
+async function collectLook(): Promise<PairLook> {
+  const { db } = await import("../db/db");
+  const { COLORS_KEY, PREFS_KEY } = await import("../courses/prefs");
+  const { colorKey } = await import("../components/ui/palette");
+  const colors = await getKV<Record<string, string>>(COLORS_KEY, {}), prefs = await getKV<Record<string, { alias?: string; hidden?: boolean; semester?: string }>>(PREFS_KEY, {});
+  const look: PairLook = { theme: localStorage.getItem("havruta.theme") ?? undefined, density: localStorage.getItem("havruta.density") ?? undefined, c: {}, n: {} };
+  for (const c of await db.courses.toArray()) {
+    const tone = colors[colorKey(c)], p = prefs[c.id];
+    if (tone) look.c![c.id] = tone;
+    if (p?.alias || p?.hidden || p?.semester) look.n![c.id] = [p.alias ?? "", p.hidden ? 1 : 0, p.semester ?? ""];
+  }
+  return look;
+}
+
+/** After the phone's first Moodle sync, when its courses are there. Everything is checked again: a link can hold anything. */
+export async function applyLookExtras(look: PairLook | undefined) {
+  if (!look || typeof look !== "object") return;
+  const { db } = await import("../db/db");
+  const { setAlias, setCourseColor, setHidden, setSemester } = await import("../courses/prefs");
+  const { colorKey, isTone } = await import("../components/ui/palette");
+  if (look.theme === "dark" || look.theme === "light") localStorage.setItem("havruta.theme", look.theme);
+  if (look.density === "compact") localStorage.setItem("havruta.density", "compact");
+  (await import("../theme")).applyLook();
+  for (const c of await db.courses.toArray()) {
+    const tone = look.c?.[c.id], n = look.n?.[c.id];
+    if (isTone(tone)) await setCourseColor(colorKey(c), tone);
+    if (!Array.isArray(n)) continue;
+    if (typeof n[0] === "string" && n[0]) await setAlias(c.id, n[0]);
+    if (n[1] === 1) await setHidden(c.id, true);
+    if (typeof n[2] === "string" && /^\d{4}[ABS]$/.test(n[2])) await setSemester([c.id], n[2]);
+  }
+}
+
 /** Summary for the phone's confirmation screen: what is inside, never the values. */
 export function describeBundle(b: PairBundle) {
   return {
     sites: b.accounts.map((a) => { try { return new URL(a.siteUrl).host; } catch { return "?"; } }),
     prefs: b.prefs ? Object.keys(b.prefs.kv).length + (b.prefs.lang ? 1 : 0) : 0,
     classes: b.prefs?.classes?.length ?? 0,
+    look: new Set([...Object.keys(b.prefs?.look?.c ?? {}), ...Object.keys(b.prefs?.look?.n ?? {})]).size,
     groups: b.groups?.list.length ?? 0,
     nostr: !!b.groups?.nostrSk,
     keys: Object.keys(b.keys ?? {}).filter((k) => KEY_NAMES.test(k)).map((k) => (k === "turn" ? "TURN" : k.slice(4))),

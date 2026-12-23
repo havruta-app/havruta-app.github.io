@@ -12,12 +12,13 @@ interface DirHandle {
   name: string;
   getFileHandle(name: string, o?: { create?: boolean }): Promise<FileHandle>;
   getDirectoryHandle(name: string, o?: { create?: boolean }): Promise<DirHandle>;
+  removeEntry(name: string): Promise<void>;
   queryPermission(o: { mode: "readwrite" }): Promise<Perm>;
   requestPermission(o: { mode: "readwrite" }): Promise<Perm>;
 }
 interface FileHandle {
   getFile(): Promise<File>;
-  createWritable(): Promise<{ write(data: string | BufferSource): Promise<void>; close(): Promise<void> }>;
+  createWritable(): Promise<{ write(data: string | BufferSource | Blob): Promise<void>; close(): Promise<void> }>;
 }
 type PickerWindow = { showDirectoryPicker?: (o?: { id?: string; mode?: "readwrite" }) => Promise<DirHandle> };
 
@@ -36,7 +37,7 @@ async function fileIn(dir: DirHandle, name: string): Promise<FileHandle | null> 
   try { return await dir.getFileHandle(name); } catch (e) { if ((e as DOMException).name === "NotFoundError") return null; throw e; }
 }
 
-async function writeFile(dir: DirHandle, name: string, text: string) {
+async function writeFile(dir: DirHandle, name: string, text: string | Blob) {
   const w = await (await dir.getFileHandle(name, { create: true })).createWritable();
   await w.write(text);
   await w.close();
@@ -75,6 +76,15 @@ export const folder: CloudProvider = {
     }
     await writeFile(dir, name, JSON.stringify(data));
   },
+  async putFile(name, data) {
+    const dir = await (await handle(true)).getDirectoryHandle("files", { create: true });
+    await writeFile(dir, name, data);
+  },
+  async getFile(name) {
+    const dir = await (await handle(true)).getDirectoryHandle("files", { create: true });
+    return (await (await fileIn(dir, name))?.getFile()) ?? null;
+  },
+  async removeFile(name) { await (await (await handle(true)).getDirectoryHandle("files", { create: true })).removeEntry(name); },
   async saveText(fileName, text) {
     const dir = await (await handle(true)).getDirectoryHandle("summaries", { create: true });
     await writeFile(dir, `${safeFileName(fileName)}.md`, text);

@@ -103,6 +103,23 @@ export const dropbox: CloudProvider = {
     if (await isConflict(res)) throw new CloudConflict();
     if (!res.ok) throw new Error(`Dropbox ${res.status} ${await errorTag(res)}`);
   },
+  async putFile(name, data) {
+    const res = await api("https://content.dropboxapi.com/2/files/upload", {
+      method: "POST",
+      headers: { "content-type": "application/octet-stream", "Dropbox-API-Arg": apiArg({ path: `/files/${name}`, mode: "overwrite", mute: true }) },
+      body: data,
+    });
+    if (!res.ok) throw new Error(`Dropbox ${res.status} ${await errorTag(res)}`);
+  },
+  async getFile(name) {
+    const res = await api("https://content.dropboxapi.com/2/files/download", { method: "POST", headers: { "Dropbox-API-Arg": apiArg({ path: `/files/${name}` }) } });
+    if (res.status === 409) return null; // path/not_found
+    if (!res.ok) throw new Error(`Dropbox ${res.status} ${await errorTag(res)}`);
+    return res.blob();
+  },
+  async removeFile(name) {
+    await api("https://api.dropboxapi.com/2/files/delete_v2", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ path: `/files/${name}` }) });
+  },
   async saveText(fileName, text) {
     const res = await api("https://content.dropboxapi.com/2/files/upload", {
       method: "POST",

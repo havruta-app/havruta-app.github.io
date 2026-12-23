@@ -7,7 +7,8 @@ import { resolveBaseUrl, academicYY } from "../src/moodle/institutions";
 import { inviteLink, parseInvite, createGroup } from "../src/social/groups";
 import { encryptForGroup, decryptForGroup } from "../src/social/nostr";
 import { pickCampaign, topicsFor, type Campaign } from "../src/ads/manifest";
-import { db, exportSnapshot, importSnapshot, setKV, getKV } from "../src/db/db";
+import { db, setKV, getKV } from "../src/db/db";
+import { exportSnapshot, importSnapshot } from "../src/db/snapshot";
 
 describe("vault", () => {
   it("round-trips AES-GCM with a PBKDF2 key", async () => {

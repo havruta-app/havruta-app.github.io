@@ -3,6 +3,7 @@ import { cloudErrorKind } from "../cloud/errors";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { getKV, setKV } from "../db/db";
+import { FILES_ON, type FilesResult } from "../cloud/files";
 import { PROVIDERS, activeProvider, restoreVault, setActiveProvider, syncNow, type CloudProvider, type ProviderId } from "../cloud";
 import { resetOneDrive } from "../cloud/onedrive";
 import { Alert, Button, Card, Field, Input, errMsg, formatDate } from "./ui";
@@ -25,6 +26,7 @@ export function CloudSettings() {
   const [lastError, setLastError] = useState<string | null>(null);
   const [syncVault, setSyncVault] = useState(true);
   const [autoSync, setAutoSync] = useState(true);
+  const [files, setFiles] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ tone: "error" | "success" | "info"; text: string } | null>(null);
 
@@ -40,6 +42,7 @@ export function CloudSettings() {
     getKV<string | null>("cloud.lastError", null).then(setLastError);
     getKV<boolean>("settings.syncVault", true).then(setSyncVault);
     getKV<boolean>("settings.autoSync", true).then(setAutoSync);
+    getKV<boolean>(FILES_ON, false).then(setFiles);
   }, [refresh]);
 
   const p = PROVIDERS.find((x) => x.id === selected) ?? null;
@@ -47,6 +50,8 @@ export function CloudSettings() {
   const [lastFor, lastMsg] = lastError?.includes("|") ? lastError.split("|", 2) as [string, string] : [p?.id, lastError];
   const clearLast = () => { setLastError(null); void setKV("cloud.lastError", null); };
   const st = p ? states[p.id] : undefined;
+
+  const filesText = (f?: FilesResult) => !f ? "" : [f.up && t("cloud.files.up", { count: f.up }), f.down && t("cloud.files.down", { count: f.down }), f.gone && t("cloud.files.gone", { count: f.gone }), f.skipped && t("cloud.files.skipped", { count: f.skipped })].filter(Boolean).map((x) => ` ${x}`).join("");
 
   const run = async (fn: () => Promise<void>) => {
     setBusy(true); setMsg(null);
@@ -98,7 +103,8 @@ export function CloudSettings() {
               <div className="flex flex-wrap gap-2">
                 <Button disabled={busy} onClick={() => run(async () => {
                   const r = await syncNow(p); setLast(Date.now()); setLastError(null);
-                  setMsg({ tone: "success", text: r.pulled ? t("cloud.syncedMerged") : t("cloud.syncedFirst") });
+                  setMsg({ tone: "success", text: `${r.pulled ? t("cloud.syncedMerged") : t("cloud.syncedFirst")}${filesText(r.files)}${r.filesError ? ` ${t("cloud.files.failed")}` : ""}` });
+                  setFiles(await getKV<boolean>(FILES_ON, false));
                 })}>{busy ? t("common.syncing") : t("settings.syncNow")}</Button>
                 <Button variant="subtle" disabled={busy} onClick={() => run(async () => {
                   setMsg((await restoreVault(p)) ? { tone: "success", text: t("cloud.restored") } : { tone: "info", text: t("cloud.nothingToRestore", { name: p.name }) });
@@ -125,6 +131,8 @@ export function CloudSettings() {
       <div className="space-y-1">
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={autoSync} onChange={async (e) => { setAutoSync(e.target.checked); await setKV("settings.autoSync", e.target.checked); }} />{t("cloud.autoSync")}</label>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={syncVault} onChange={async (e) => { setSyncVault(e.target.checked); await setKV("settings.syncVault", e.target.checked); }} />{t("settings.syncVault")}</label>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={files} onChange={async (e) => { setFiles(e.target.checked); await setKV(FILES_ON, e.target.checked); }} />{t("cloud.files.on")}</label>
+        <p className="ps-6 text-xs text-slate-500">{t("cloud.files.hint")}</p>
       </div>
       {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
     </Card>

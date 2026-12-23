@@ -15,7 +15,8 @@ const SessionSettings = lazy(() => import("../components/SessionMode").then((m) 
 const NotesAppsCard = lazy(() => import("../components/NotesApps").then((m) => ({ default: m.NotesAppsCard })));
 import { useTranslation } from "react-i18next";
 import { LANGUAGES, setLanguage } from "../i18n";
-import { db, exportSnapshot, getKV, importSnapshot, setKV } from "../db/db";
+import { db, getKV, setKV } from "../db/db";
+import { exportSnapshot, importSnapshot } from "../db/snapshot";
 import { vault } from "../crypto/vault";
 import { DEFAULT_LLM, MODELS, getLlmSettings, keyName, monthSpend, type LlmSettings, type Provider } from "../llm/client";
 import { CloudSettings } from "../components/CloudSettings";

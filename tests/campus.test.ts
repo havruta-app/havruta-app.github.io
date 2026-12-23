@@ -2,7 +2,8 @@
 import "fake-indexeddb/auto";
 import fs from "node:fs";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { db, exportSnapshot, isDeviceLocalKey, type PlannerItem } from "../src/db/db";
+import { db, isDeviceLocalKey, type PlannerItem } from "../src/db/db";
+import { exportSnapshot } from "../src/db/snapshot";
 import { goodRow, readHistograms, rowsFor } from "../src/campus/data";
 import { draftFromItem, itemFromDraft } from "../src/planner/personal";
 import { campusesFor, campusOf, loadPack } from "../src/campus/registry";

@@ -524,6 +524,23 @@
       "unknown": "Sync failed. Try again, and if it keeps happening send us feedback.",
       "autoFailed": "The last automatic sync failed:",
       "unsupported": "This option isn't available in this browser or isn't set up on this site yet."
+    },
+    "files": {
+      "on": "Also copy the files I imported (\"My notes\")",
+      "hint": "The files go to your own cloud and reach your other devices. Up to 25 MB each and 500 MB in total. A file deleted on one device is deleted on the others too.",
+      "up_one": "1 file uploaded.",
+      "up_other": "{{count}} files uploaded.",
+      "down_one": "1 file arrived.",
+      "down_other": "{{count}} files arrived.",
+      "gone_one": "1 file deleted on another device was deleted here too.",
+      "gone_other": "{{count}} files deleted on another device were deleted here too.",
+      "skipped_one": "1 file is too big and was not uploaded.",
+      "skipped_other": "{{count}} files are too big and were not uploaded.",
+      "failed": "Copying the files did not finish. We will try again at the next sync."
+    },
+    "nudge": {
+      "title": "Syncing with {{name}} has stopped",
+      "body": "Last sync: {{date}}. One click renews it, so changes reach your other devices."
     }
   },
   "room": {
@@ -1053,7 +1070,7 @@
     "connectHintLink": "Connect your phone with a QR scan →",
     "alsoSend": "What else to send (Moodle connections are always sent)",
     "opt": {
-      "prefs": "Preferences: language, display name, reminders, timetable and AI settings (without the key)",
+      "prefs": "Preferences: language, display name, course colors and names, reminders, timetable and AI settings (without the key)",
       "groups": "Your study groups and Havruta identity (so your posts stay yours on the phone)",
       "keys": "AI keys and TURN server"
     },
@@ -1078,10 +1095,13 @@
       "groups_other": "{{count}} study groups",
       "nostr": "Havruta identity (your posting key)",
       "keys": "Keys: {{list}}",
-      "vault": "Everything is stored encrypted in this phone’s vault, under its own PIN."
+      "vault": "Everything is stored encrypted in this phone’s vault, under its own PIN.",
+      "look_one": "color or name of 1 course",
+      "look_other": "colors and names of {{count}} courses"
     },
     "pasteLabel": "Got a pairing link as text? Paste it here",
-    "pasteBad": "That is not a Havruta pairing link."
+    "pasteBad": "That is not a Havruta pairing link.",
+    "noLook": "Course colors and the names you gave did not fit in the QR. Cloud sync will carry them."
   },
   "cal": {
     "title": "Calendar",
@@ -3416,7 +3436,7 @@
     "sdocxTip": "Locked or encrypted Samsung Notes use a closed format. In Samsung Notes: open the note → Share → PDF file, then import the PDF here.",
     "sdocxPartial": "Samsung Notes file read in part: the pictures and text we found. For the full view, export it from Samsung Notes as PDF.",
     "sdocxImage": "Picture {{n}} from the note",
-    "privacy": "Notes stay on this device only and are never uploaded. They're not in cloud backups because they're large files; a linked folder brings them to another computer.",
+    "privacy": "Your notes stay on this device and never go to a server of ours. Want them on your other devices? Turn on copying through your own cloud in the cloud settings, or link a folder.",
     "topFolder": "In the main folder",
     "officeText": "Text from the file (download it for the full layout)",
     "cannotShow": "This file can't be shown in the browser. Download it and open it in its app."

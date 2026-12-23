@@ -1,6 +1,7 @@
 import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { db, exportSnapshot, getKV, importSnapshot, setKV, type Course, type Grade } from "../src/db/db";
+import { db, getKV, setKV, type Course, type Grade } from "../src/db/db";
+import { exportSnapshot, importSnapshot } from "../src/db/snapshot";
 import { ALL, PRIMARY, bySemester, degreeForNew, degreeOf, inDegree, liveTracks, validView, type DegreeTrack } from "../src/grades/degrees";
 import { readTracks } from "../src/grades/degreeStore";
 import { addDegree, assignDegree, assignSemester, deleteDegree, editDegree, setActiveDegree } from "../src/grades/degreeEdit";

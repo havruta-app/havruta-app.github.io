@@ -1,6 +1,7 @@
 import "fake-indexeddb/auto";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DB_VERSION, db, exportSnapshot, setKV, getKV } from "../src/db/db";
+import { DB_VERSION, db, setKV, getKV } from "../src/db/db";
+import { exportSnapshot } from "../src/db/snapshot";
 import { vault } from "../src/crypto/vault";
 import { syncNow, BACKUP, VAULT } from "../src/cloud";
 import { CloudConflict, safeFileName, type CloudFile, type CloudProvider } from "../src/cloud/types";
@@ -139,7 +140,8 @@ describe("cleanAttachments", () => {
 
 describe("grades in backups", () => {
   it("never writes grades or credits in plain text, and restores them with the same vault", async () => {
-    const { db, exportSnapshot, importSnapshot, setKV } = await import("../src/db/db");
+    const { db, setKV } = await import("../src/db/db");
+    const { exportSnapshot, importSnapshot } = await import("../src/db/snapshot");
     const { vault } = await import("../src/crypto/vault");
     if (!(await vault.exists())) await vault.create("123456"); else await vault.unlock("123456").catch(() => {});
     await db.grades.put({ id: "c1:7", courseId: "c1", itemId: 7, name: "Secret exam", itemtype: "mod", raw: 93.5, min: 0, max: 100 });
@@ -160,7 +162,8 @@ describe("grades in backups", () => {
 
 describe("backup merge safety", () => {
   it("refuses tampered and newer-schema backups without touching local data", async () => {
-    const { db, exportSnapshot, importSnapshot, setKV, getKV } = await import("../src/db/db");
+    const { db, setKV, getKV } = await import("../src/db/db");
+    const { exportSnapshot, importSnapshot } = await import("../src/db/snapshot");
     await setKV("settings.displayName", "local");
     const snap = await exportSnapshot();
     expect(snap.schema).toBe(DB_VERSION);
@@ -176,7 +179,8 @@ describe("backup merge safety", () => {
   });
 
   it("a disconnected account or left group does not come back from an older backup, but reconnecting wins", async () => {
-    const { db, exportSnapshot, importSnapshot, addTombstone } = await import("../src/db/db");
+    const { db, addTombstone } = await import("../src/db/db");
+    const { exportSnapshot, importSnapshot } = await import("../src/db/snapshot");
     const acc = { id: "il-x:1", institutionId: "il-x", userId: 1, fullname: "A", siteUrl: "https://m.x", tokenRef: "moodle:il-x:1", createdAt: 1000 };
     await db.accounts.put(acc);
     await db.groups.put({ id: "grp1", name: "G", courseHash: "h", key: "k", createdAt: 1000 });
@@ -194,7 +198,8 @@ describe("backup merge safety", () => {
   });
 
   it("ignores rows stamped far in the future (clock skew)", async () => {
-    const { exportSnapshot, importSnapshot, setKV, getKV } = await import("../src/db/db");
+    const { setKV, getKV } = await import("../src/db/db");
+    const { exportSnapshot, importSnapshot } = await import("../src/db/snapshot");
     await setKV("settings.relays", ["wss://a"]);
     const snap = await exportSnapshot();
     snap.kv = snap.kv.map((r) => (r.key === "settings.relays" ? { ...r, value: ["wss://evil"], updatedAt: Date.now() + 3 * 86400_000 } : r));

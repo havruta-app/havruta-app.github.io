@@ -4,7 +4,7 @@
  * A synchronous cache, refreshed by useCoursePrefs at the top of the app, lets any component call courseName().
  */
 import { useLiveQuery } from "dexie-react-hooks";
-import { db, getKV, setKV, type Course } from "../db/db";
+import { COLORS_AT, COLORS_KEY, db, getKV, setKV, type Course } from "../db/db";
 import { notebookUrl } from "./notebook";
 import { isTone, type CourseColors, type Tone } from "../components/ui/palette";
 
@@ -53,11 +53,14 @@ export async function setSemester(ids: string[], semester: string | null) {
 }
 export const setRemoved = (id: string, name: string | undefined) => update(id, (p) => ({ ...p, removed: name, hidden: false }));
 /** The colors the student chose, in one place for every screen. App.tsx reads them into the palette. */
-export const COLORS_KEY = "courses.colors";
+export { COLORS_KEY };
 export async function setCourseColor(key: string, tone: Tone | null) {
   const all = { ...(await getKV<CourseColors>(COLORS_KEY, {})) };
   if (tone && isTone(tone)) all[key] = tone; else delete all[key];
-  await setKV(COLORS_KEY, all);
+  await db.transaction("rw", db.kv, async () => {
+    await setKV(COLORS_AT, { ...(await getKV<Record<string, number>>(COLORS_AT, {})), [key]: Date.now() });
+    await setKV(COLORS_KEY, all);
+  });
 }
 /** Courses the student deleted, for "restore". */
 export const removedCourses = (prefs: CoursePrefs = cache) => Object.entries(prefs).filter(([, p]) => p.removed).map(([id, p]) => ({ id, name: p.removed! }));

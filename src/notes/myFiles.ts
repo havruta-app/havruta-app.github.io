@@ -1,8 +1,8 @@
 /**
  * "My notes": summaries the student brings from Samsung Notes, Apple Notes, GoodNotes, Notability
- * or any other app, kept per course on this device (IndexedDB). Files are blobs, so they never go
- * into cloud backups; a linked folder (notes/folderLink.ts) can bring them back on another computer.
- * Pure helpers here are unit-tested; nothing is uploaded anywhere.
+ * or any other app, kept per course on this device (IndexedDB). They are not
+ * part of the backup file; if the student turns it on, cloud/files.ts copies them through their own cloud. A linked
+ * folder (notes/folderLink.ts) can bring them back on another computer. Pure helpers here are unit-tested.
  */
 export type MyFileKind = "pdf" | "image" | "text" | "markdown" | "html" | "sdocx" | "office" | "other";
 

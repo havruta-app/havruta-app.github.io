@@ -1,0 +1,179 @@
+/**
+ * The backup file: writing it, checking it, and merging one from another device. Its own module, so the first screen
+ * does not wait for it.
+ */
+import { mergeDegree } from "../grades/mergeDegree";
+import { COLORS_AT, COLORS_KEY, db, DB_VERSION, isDeviceLocalKey, LOOK_KEY, TOMB, tombstones, type Grade, type KV, type LookRow } from "./db";
+
+/** Stable JSON (sorted keys) so the integrity hash does not depend on key order. */
+function stable(v: unknown): string {
+  if (Array.isArray(v)) return `[${v.map(stable).join(",")}]`;
+  if (v && typeof v === "object") return `{${Object.keys(v as object).filter((k) => (v as Record<string, unknown>)[k] !== undefined).sort().map((k) => `${JSON.stringify(k)}:${stable((v as Record<string, unknown>)[k])}`).join(",")}}`;
+  return JSON.stringify(v) ?? "null";
+}
+export async function snapshotHash(s: object): Promise<string> {
+  const { sha256: _omit, ...rest } = s as { sha256?: string };
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(stable(rest)));
+  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** Throws BACKUP_CORRUPT (shape or hash) or BACKUP_NEWER (made by a newer schema). Touches nothing. */
+export async function validateSnapshot(s: unknown): Promise<Snapshot> {
+  const x = s as Partial<Snapshot> | null;
+  const arrays = ["accounts", "courses", "sections", "assignments", "posts", "groups", "kv"] as const;
+  if (!x || typeof x !== "object" || arrays.some((k) => !Array.isArray(x[k]))) throw new Error("BACKUP_CORRUPT");
+  if (typeof x.schema === "number" && x.schema > DB_VERSION) throw new Error("BACKUP_NEWER");
+  if (x.sha256 && (await snapshotHash(x)) !== x.sha256) throw new Error("BACKUP_CORRUPT");
+  return x as Snapshot;
+}
+
+/** Export everything except secrets and device-local state. */
+/** Grades and what the user typed about them (credits, manual finals) are never written in plain text. */
+/** Sealed in backups (never plain text): grades and private notes such as personal deadline extensions. */
+export const isGradeKey = (k: string) => k.startsWith("grades.") || k.startsWith("private.");
+
+export async function exportSnapshot() {
+  const [accounts, courses, sections, assignments, posts, groups, allKv, grades, classes, flashcards, plannerItems, studyBlocks, studySessions, notes, degrees] = await Promise.all([
+    db.accounts.toArray(), db.courses.toArray(), db.sections.toArray(), db.assignments.toArray(),
+    db.posts.toArray(), db.groups.toArray(), db.kv.toArray(), db.grades.toArray(), db.classes.toArray(), db.flashcards.toArray(),
+    // Catch-up tasks carry the dates of missed classes, which show when someone was in reserve duty: device only, like the dossier.
+    db.plannerItems.filter((p) => !p.id.startsWith("catchup:")).toArray(), db.studyBlocks.toArray(), db.studySessions.toArray(), db.notes.toArray(), db.degrees.toArray(),
+  ]);
+  const kv = allKv.filter((r) => !isDeviceLocalKey(r.key) && !isGradeKey(r.key));
+  const gradeKv = allKv.filter((r) => isGradeKey(r.key));
+  const { vault } = await import("../crypto/vault");
+  // Encrypted with the vault key; left out entirely when the vault is locked.
+  const sealedGrades = vault.isUnlocked() && (grades.length || gradeKv.length) ? await vault.sealJSON({ grades, kv: gradeKv }) : undefined;
+  const snap = { v: 1, schema: DB_VERSION, exportedAt: Date.now(), accounts, courses, sections, assignments, posts, groups, kv, classes, flashcards, plannerItems, studyBlocks, studySessions, notes, degrees, sealedGrades, sha256: "" as string | undefined };
+  snap.sha256 = await snapshotHash(snap);
+  return snap;
+}
+
+export type Snapshot = Awaited<ReturnType<typeof exportSnapshot>>;
+
+/** Field-level last-writer-wins merge on import (by updatedAt for kv, by id otherwise). */
+
+/** Course settings of two devices, course by course: the newest change of each wins. Entries without a date follow the newer list. */
+export function mergeCoursePrefs<T extends { at?: number }>(older: Record<string, T>, newer: Record<string, T>): Record<string, T> {
+  const out: Record<string, T> = { ...newer };
+  for (const [id, p] of Object.entries(older)) if (p?.at && p.at > (newer[id]?.at ?? 0)) out[id] = p;
+  return out;
+}
+
+interface Timed { value: Record<string, string>; at: Record<string, number>; updatedAt: number }
+/** Two devices' colors: for each course the later choice stays, also when it was "automatic". */
+export function mergeColors(a: Timed, b: Timed): { value: Record<string, string>; at: Record<string, number> } {
+  const [older, newer] = a.updatedAt <= b.updatedAt ? [a, b] : [b, a];
+  const value: Record<string, string> = {}, at: Record<string, number> = {};
+  for (const k of new Set([older, newer].flatMap((x) => [...Object.keys(x.value), ...Object.keys(x.at)]))) {
+    const o = older.at[k] ?? 0, n = newer.at[k] ?? 0;
+    // Colors from before times were kept: a color beats no color, else the later save.
+    const from = o > n || (o === n && !(k in newer.value)) ? older : newer;
+    if (k in from.value) value[k] = from.value[k];
+    if (Math.max(o, n)) at[k] = Math.max(o, n);
+  }
+  return { value, at };
+}
+
+export async function importSnapshot(raw: Snapshot) {
+  const s = await validateSnapshot(raw);
+  // Clock-skew guard: a row stamped more than a day ahead would win every merge forever.
+  const future = Date.now() + 24 * 3600_000;
+  const sane = <T extends { updatedAt: number }>(r: T) => r.updatedAt <= future;
+  await db.transaction("rw", [db.accounts, db.courses, db.sections, db.assignments, db.posts, db.groups, db.kv, db.classes, db.flashcards, db.plannerItems, db.studyBlocks, db.studySessions, db.notes, db.degrees], async () => {
+    // Tombstones first (union of both sides), so deleted rows are skipped below.
+    const deleted: Record<string, Record<string, number>> = {};
+    for (const table of ["accounts", "groups", "courses"] as const) {
+      const remote = (s.kv.find((r) => r.key === TOMB(table))?.value ?? {}) as Record<string, number>;
+      const merged = { ...remote, ...(await tombstones(table)) };
+      for (const [id, at] of Object.entries(remote)) merged[id] = Math.max(at, merged[id] ?? 0);
+      deleted[table] = merged;
+      await db.kv.put({ key: TOMB(table), value: merged, updatedAt: Date.now() });
+    }
+    // Older backups have no timetable.
+    for (const c of (s.classes ?? []).filter(sane)) {
+      const cur = await db.classes.get(c.id);
+      if (!cur || cur.updatedAt < c.updatedAt) await db.classes.put(c);
+    }
+    // Older backups have no flashcards. Newest review wins.
+    for (const c of (s.flashcards ?? []).filter(sane)) {
+      if (deleted.courses[c.courseId] >= c.updatedAt) continue; // its personal course was deleted
+      const cur = await db.flashcards.get(c.id);
+      if (!cur || cur.updatedAt < c.updatedAt) await db.flashcards.put(c);
+    }
+    // Older backups have no planner. Newest edit wins; a deletion is an edit (deleted: true).
+    for (const it of (s.plannerItems ?? []).filter(sane)) {
+      const cur = await db.plannerItems.get(it.id);
+      if (!cur || cur.updatedAt < it.updatedAt) await db.plannerItems.put(it);
+    }
+    for (const b of (s.studyBlocks ?? []).filter(sane)) {
+      const cur = await db.studyBlocks.get(b.id);
+      if (!cur || cur.updatedAt < b.updatedAt) await db.studyBlocks.put(b);
+    }
+    // Older backups have no notes. Newest edit wins; deletion is an edit. Version lists are kept from the winner.
+    for (const n of (s.notes ?? []).filter(sane)) {
+      const cur = await db.notes.get(n.id);
+      if (!cur || cur.updatedAt < n.updatedAt) await db.notes.put(n);
+    }
+    // Older backups have no degree tracks. Newest edit wins; a deletion is an edit.
+    for (const d of (s.degrees ?? []).filter(sane)) {
+      const cur = await db.degrees.get(d.id);
+      if (!cur || cur.updatedAt < d.updatedAt) await db.degrees.put(d);
+    }
+    // Two devices may each have picked another active degree: the newest choice stays.
+    const on = (await db.degrees.toArray()).filter((d) => d.isActive && !d.deleted).sort((a, b) => b.updatedAt - a.updatedAt);
+    for (const d of on.slice(1)) await db.degrees.update(d.id, { isActive: false });
+    // Sessions are only ever added: union by id.
+    const sessions = (s.studySessions ?? []).filter(sane), mine = await db.studySessions.bulkGet(sessions.map((x) => x.id));
+    await db.studySessions.bulkPut(sessions.filter((_, i) => !mine[i]));
+    // A deletion wins over rows created before it; connecting again (newer createdAt) wins over the deletion.
+    await db.accounts.bulkPut(s.accounts.filter((a) => !(deleted.accounts[a.id] >= a.createdAt)));
+    // Deleted personal courses stay deleted (a newer copy, synced after the deletion, wins).
+    // ...and so do the courses of a disconnected institution, unless synced again after it.
+    const goneAccount = (accountId: string, at: number) => deleted.accounts[accountId] >= at;
+    const courses = s.courses.filter((c) => !(deleted.courses[c.id] >= c.lastSync) && !goneAccount(c.accountId, c.lastSync));
+    const here = new Map((await db.courses.bulkGet(courses.map((c) => c.id))).flatMap((c) => (c ? [[c.id, c] as const] : [])));
+    await db.courses.bulkPut(courses.map((c) => mergeDegree(here.get(c.id), c)));
+    const kept = new Set(courses.map((c) => c.id));
+    const isGone = (courseId: string) => !kept.has(courseId) && !!deleted.accounts[courseId.slice(0, courseId.lastIndexOf(":"))];
+    await db.sections.bulkPut(s.sections.filter((x) => !isGone(x.courseId)));
+    await db.assignments.bulkPut(s.assignments.filter((x) => !isGone(x.courseId)));
+    const local = await db.posts.bulkGet(s.posts.map((p) => p.id));
+    await db.posts.bulkPut(s.posts.map((p, i) => {
+      const cur = local[i];
+      return cur ? { ...p, upvotes: Math.max(cur.upvotes, p.upvotes), hidden: cur.hidden ?? p.hidden } : p;
+    }));
+    await db.groups.bulkPut(s.groups.filter((g) => !(deleted.groups[g.id] >= (g.joinedAt ?? g.createdAt))));
+    const theirs = new Map(s.kv.filter(sane).map((x) => [x.key, x] as const));
+    if (theirs.has(COLORS_KEY)) {
+      const side = (c?: KV, w?: KV): Timed => ({ value: (c?.value ?? {}) as Timed["value"], at: (w?.value ?? {}) as Timed["at"], updatedAt: c?.updatedAt ?? 0 });
+      const mine = side(await db.kv.get(COLORS_KEY), await db.kv.get(COLORS_AT)), other = side(theirs.get(COLORS_KEY), theirs.get(COLORS_AT));
+      const m = mergeColors(mine, other), updatedAt = Math.max(mine.updatedAt, other.updatedAt);
+      await db.kv.bulkPut([{ key: COLORS_KEY, value: m.value, updatedAt }, { key: COLORS_AT, value: m.at, updatedAt }]);
+    }
+    for (const row of s.kv.filter(sane)) {
+      if (row.key === COLORS_KEY || row.key === COLORS_AT) continue;
+      if (isDeviceLocalKey(row.key) || isGradeKey(row.key) || row.key.startsWith("deleted.")) continue;
+      const cur = await db.kv.get(row.key);
+      if (cur && row.key === LOOK_KEY) { // on a tie this device keeps its own look
+        await db.kv.put({ key: LOOK_KEY, value: mergeCoursePrefs((row.value ?? {}) as LookRow, (cur.value ?? {}) as LookRow), updatedAt: Math.max(cur.updatedAt, row.updatedAt) });
+      } else if (cur && row.key === "courses.prefs") {
+        const [a, b] = cur.updatedAt < row.updatedAt ? [cur, row] : [row, cur];
+        await db.kv.put({ ...b, value: mergeCoursePrefs((a.value ?? {}) as Record<string, { at?: number }>, (b.value ?? {}) as Record<string, { at?: number }>) });
+      } else if (!cur || cur.updatedAt < row.updatedAt) await db.kv.put(row);
+    }
+  });
+  if (s.sealedGrades) {
+    const { vault } = await import("../crypto/vault");
+    const g = await vault.openJSON<{ grades: Grade[]; kv: KV[] }>(s.sealedGrades);
+    if (!g) return; // made with another vault; this device keeps its own and re-reads Moodle
+    await db.transaction("rw", [db.grades, db.kv], async () => {
+      const have = await db.grades.bulkGet(g.grades.map((r) => r.id));
+      await db.grades.bulkPut(g.grades.filter((_, i) => !have[i]).map((r) => ({ ...r, isNew: false })));
+      for (const row of g.kv) {
+        const cur = await db.kv.get(row.key);
+        if (!cur || cur.updatedAt < row.updatedAt) await db.kv.put(row);
+      }
+    });
+  }
+}

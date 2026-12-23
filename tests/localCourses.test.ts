@@ -1,6 +1,7 @@
 import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it } from "vitest";
-import { db, exportSnapshot, getKV, importSnapshot } from "../src/db/db";
+import { db, getKV } from "../src/db/db";
+import { exportSnapshot, importSnapshot } from "../src/db/snapshot";
 import { createLocalCourse, deleteLocalCourse, isLocalCourse, newLocalCourse } from "../src/courses/local";
 import { importShared } from "../src/share/importItem";
 import { listQuizzes } from "../src/study/quizzes";

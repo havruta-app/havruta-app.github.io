@@ -99,12 +99,12 @@ async function findFile(name: string, folder: string): Promise<{ id: string; ver
   return (await res.json()).files?.[0] ?? null;
 }
 
-async function upload(name: string, folder: string, body: string, mime: string, existingId?: string) {
+async function upload(name: string, folder: string, body: string | Blob, mime: string, existingId?: string) {
   if (existingId) {
     return api(`${UPLOAD}/files/${existingId}?uploadType=media`, { method: "PATCH", headers: { "content-type": mime }, body });
   }
   const boundary = `havruta${crypto.randomUUID()}`;
-  const multipart = `--${boundary}\r\ncontent-type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name, parents: [folder] })}\r\n--${boundary}\r\ncontent-type: ${mime}\r\n\r\n${body}\r\n--${boundary}--`;
+  const multipart = new Blob([`--${boundary}\r\ncontent-type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name, parents: [folder] })}\r\n--${boundary}\r\ncontent-type: ${mime}\r\n\r\n`, body, `\r\n--${boundary}--`]);
   return api(`${UPLOAD}/files?uploadType=multipart`, { method: "POST", headers: { "content-type": `multipart/related; boundary=${boundary}` }, body: multipart });
 }
 
@@ -158,6 +158,22 @@ export const gdrive: CloudProvider = {
     if (etag && f && f.version !== etag) throw new CloudConflict();
     const res = await upload(name, folder, JSON.stringify(data), "application/json", f?.id);
     if (!res.ok) throw new Error(`Google Drive ${res.status} ${await errorTag(res)}`);
+  },
+  async putFile(name, data) {
+    const dir = await findOrCreateFolder("files", await findOrCreateFolder("Havruta"));
+    const res = await upload(name, dir, data, "application/octet-stream", (await findFile(name, dir))?.id);
+    if (!res.ok) throw new Error(`Google Drive ${res.status} ${await errorTag(res)}`);
+  },
+  async getFile(name) {
+    const f = await findFile(name, await findOrCreateFolder("files", await findOrCreateFolder("Havruta")));
+    if (!f) return null;
+    const res = await api(`${API}/files/${f.id}?alt=media`);
+    if (!res.ok) throw new Error(`Google Drive ${res.status} ${await errorTag(res)}`);
+    return res.blob();
+  },
+  async removeFile(name) {
+    const f = await findFile(name, await findOrCreateFolder("files", await findOrCreateFolder("Havruta")));
+    if (f) await api(`${API}/files/${f.id}`, { method: "DELETE" });
   },
   async saveText(fileName, text) {
     const folder = await findOrCreateFolder("summaries", await findOrCreateFolder("Havruta"));
