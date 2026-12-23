@@ -78,11 +78,15 @@ const inkIds = (page: Page) => page.evaluate(async (id) => {
   const row = all.find((x) => x.key.includes("board") && x.key.includes(id));
   return ((row?.value as { els?: { id: string }[] })?.els ?? []).map((e) => e.id).sort();
 }, group.i);
+/** One line on the board, and it is really there on this device. */
 async function draw(page: Page) {
-  const c = page.locator("canvas").first(); await expect(c).toBeVisible();
-  const b = (await c.boundingBox())!;
-  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down();
-  await page.mouse.move(b.x + b.width / 2 + 40, b.y + b.height / 2 + 30, { steps: 5 }); await page.mouse.up();
+  const before = (await inkIds(page)).length, c = page.locator("[data-board] canvas").first();
+  await expect(c).toBeVisible();
+  let b = await c.boundingBox(); // the board settles into its size first
+  await expect(async () => { const now = await c.boundingBox(), was = b; b = now; expect(now).not.toBeNull(); expect(now).toEqual(was); }).toPass({ timeout: 5000, intervals: [250] });
+  const x = b!.x + b!.width / 2, y = b!.y + b!.height / 2;
+  await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + 40, y + 30, { steps: 5 }); await page.mouse.up();
+  await expect.poll(async () => (await inkIds(page)).length, { timeout: 5000 }).toBe(before + 1);
 }
 const close = (...c: BrowserContext[]) => Promise.all(c.map((x) => x.close()));
 
