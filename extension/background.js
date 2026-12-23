@@ -21,10 +21,14 @@
  * It can also bring a submitted file to the grading screen (see sendFile below), and read the deadlines page of a
  * university system the student connected (see readPortal below).
  *
- * All state lives in chrome.storage.session so the worker can be suspended mid-login (2FA can take minutes).
+ * For Moodle sites that give no token at all, it can read the student's own pages with the login the browser already
+ * has, after a separate approval (see session.js).
+ *
+ * All state of a login in progress lives in chrome.storage.session so the worker can be suspended mid-login (2FA can take minutes).
  */
 import { decodeTokenUrl, signedFor } from "./token.js";
 import { MAX_PAGES, PORTALS, readPage, portalPage, selectorsOk, SELECTORS_URL } from "./portals.js";
+import { ALARM, createSessions, rescueToken, ssoStart } from "./session.js";
 export { parseLaunchRedirect, siteVariants } from "./token.js";
 
 const APP_ORIGINS = ["https://havruta-app.github.io"];
@@ -75,6 +79,9 @@ async function sendFile(port, url, signal) {
   const size = Number(res.headers.get("content-length")) || 0;
   if (size > MAX_FILE) return port.postMessage({ error: "TOO_BIG" });
   port.postMessage({ head: { type: res.headers.get("content-type") ?? "", size } });
+  await passOn(port, res);
+}
+async function passOn(port, res) {
   const reader = res.body.getReader();
   for (let got = 0; ;) {
     const { done, value } = await reader.read();
@@ -91,9 +98,83 @@ chrome.runtime.onConnect.addListener((port) => {
   port.onDisconnect.addListener(() => ctl.abort());
   port.onMessage.addListener((m) => {
     // The error never carries the address: it contains the token.
-    sendFile(port, m?.url, ctl.signal).catch(() => { try { port.postMessage({ error: "NETWORK" }); } catch { /* the tab is gone */ } });
+    (m?.siteUrl ? sendSessionFile(port, m) : sendFile(port, m?.url, ctl.signal)).catch(() => { try { port.postMessage({ error: "NETWORK" }); } catch { /* the tab is gone */ } });
   });
 });
+
+const sessions = createSessions({ chrome, fetch: (...a) => fetch(...a), online: () => navigator.onLine !== false });
+const failure = (e) => ({ ok: false, error: e?.code ?? "NETWORK", ...(e?.detail ? { detail: e.detail } : {}) });
+/** A course file, read with the browser's own login. Same rules as above: only to the tab that asked, nothing kept. */
+async function sendSessionFile(port, m) {
+  if (!port.sender?.tab || !appAllowed(port.sender.url)) return port.postMessage({ error: "NOT_ALLOWED" });
+  let f;
+  try { f = await sessions.file(normaliseSite(m.siteUrl), m.url, { interactive: m.interactive === true, tabId: port.sender.tab.id }); }
+  catch (e) { return port.postMessage({ error: failure(e).error }); }
+  const size = Number(f.res.headers.get("content-length")) || 0;
+  if (size > MAX_FILE) { void f.res.body?.cancel(); return port.postMessage({ error: "TOO_BIG" }); }
+  port.postMessage({ head: { type: f.res.headers.get("content-type") ?? "", size, name: f.name } });
+  await passOn(port, f.res);
+}
+
+/** What a Havruta page may ask about a site connected in session mode. */
+const SESSION = {
+  MOODLE_SESSION_AJAX: async (site, m, who) => ({ data: await sessions.ajax(site, m.method, m.args, who) }),
+  MOODLE_SESSION_FETCH_HTML: (site, m, who) => sessions.html(site, m.url, who),
+  MOODLE_SESSION_STATUS: (site) => sessions.status(site),
+  MOODLE_SESSION_KEEPALIVE: (site, m) => sessions.setKeepAlive(site, m.on === true),
+  MOODLE_SESSION_FORGET: async (site, m) => { await sessions.forget(site, m.on === true); return {}; },
+};
+
+/** Moodle's token redirect, seen on a request of our own instead of in a tab. */
+function redirected(url) {
+  return new Promise((resolve) => {
+    let link = null;
+    const seen = (d) => { if (/^[a-z][a-z0-9+.-]*:\/\/token=/i.test(d.redirectUrl)) link = d.redirectUrl; };
+    chrome.webRequest.onBeforeRedirect.addListener(seen, { urls: [`${new URL(url).origin}/*`], types: ["xmlhttprequest", "other"] });
+    sessions.get(url, { signal: AbortSignal.timeout(12_000) })
+      .then(async (r) => { link ??= /href=["']([a-z][a-z0-9+.-]*:\/\/token=[^"']+)/i.exec(await r.text())?.[1] ?? null; })
+      .catch(() => { /* the browser can't follow that address: expected */ })
+      .finally(() => setTimeout(() => { chrome.webRequest.onBeforeRedirect.removeListener(seen); resolve(link); }, 50));
+  });
+}
+
+/** Session mode, after the approval: log in if needed, try for a normal token once more, else keep the site as a session. */
+async function startSession(req, tabId) {
+  req.launchTabId = tabId;
+  const id = await sessions.identity(req.siteUrl).catch(() => null);
+  if (id) return completeSession(req, id);
+  const rec = await sessions.site(req.siteUrl);
+  req.sso = rec?.sso ?? (await sessions.onlySso(req.siteUrl));
+  await setReq(req);
+  await chrome.tabs.update(tabId, { url: rec?.sso ? await sessions.loginUrl(req.siteUrl, rec) : `${req.siteUrl}/my/` });
+}
+const completing = new Set();
+async function completeSession(req, id) {
+  if (completing.has(req.id)) return;
+  completing.add(req.id);
+  try {
+    let siteUrl = req.siteUrl;
+    try { const w = normaliseSite(id.wwwroot); if (new URL(w).origin === new URL(siteUrl).origin) siteUrl = w; } catch { /* the address as typed */ }
+    const known = await sessions.site(siteUrl);
+    const token = known ? null : await rescueToken(siteUrl, {
+      redirected, get: sessions.get, decode: decodeTokenUrl, signed: signedFor, passport: () => String(crypto.getRandomValues(new Uint32Array(1))[0]),
+    });
+    await sessions.add(siteUrl, id, req.sso);
+    await finish(req, { ok: true, session: true, siteUrl, user: { id: id.id, fullname: id.fullname }, token: token?.token });
+  } finally { completing.delete(req.id); }
+}
+async function sessionTab(tabId, url) {
+  const req = await findByLaunchTab(tabId);
+  if (!req?.session || !url.startsWith(`${req.siteUrl}/`) || /\/(login|auth)\//.test(new URL(url).pathname)) return;
+  const id = await sessions.identity(req.siteUrl).catch(() => null);
+  if (id) await completeSession((await getReq(req.id)) ?? req, id);
+}
+/** The button the student chose on the login page: used later to renew the login without asking. */
+async function noteSso(tabId, url, target) {
+  const req = await findByLaunchTab(tabId);
+  const path = req?.session ? ssoStart(req.siteUrl, url, target) : null;
+  if (path && path !== req.sso) await setReq({ ...req, sso: path });
+}
 
 /**
  * The pages a student asked to read deadlines from. The text goes to the content script of the same tab, which takes out
@@ -160,20 +241,28 @@ async function startLaunch(req, tabId) {
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   (async () => {
-    if (msg?.type === "havruta:request-token" || msg?.type === "havruta:request-access") {
+    if (Object.hasOwn(SESSION, msg?.type)) {
+      if (!sender.tab || !appAllowed(sender.url)) return sendResponse({ ok: false, error: "NOT_ALLOWED" });
+      try { return sendResponse({ ok: true, ...(await SESSION[msg.type](normaliseSite(msg.siteUrl), msg, { interactive: msg.interactive === true, tabId: sender.tab.id })) }); }
+      catch (e) { return sendResponse(failure(e)); }
+    }
+
+    if (msg?.type === "havruta:request-token" || msg?.type === "havruta:request-access" || msg?.type === "MOODLE_SESSION_LOGIN") {
+      const session = msg.type === "MOODLE_SESSION_LOGIN";
       const files = msg.type === "havruta:request-access";
       if (!sender.tab || !appAllowed(sender.url)) return sendResponse({ ok: false, error: "NOT_ALLOWED" });
       let siteUrl;
       try { siteUrl = normaliseSite(msg.siteUrl); } catch (e) { return sendResponse({ ok: false, error: e.message }); }
       for (const old of await pending()) if (Date.now() - old.created > TIMEOUT_MS) await delReq(old.id);
       const id = crypto.randomUUID();
-      const req = { id, siteUrl, requestId: msg.requestId, replyTabId: sender.tab.id, created: Date.now(), files, portal: files && msg.portal === true };
+      const req = { id, siteUrl, requestId: msg.requestId, replyTabId: sender.tab.id, created: Date.now(), files, session, portal: files && msg.portal === true };
       await setReq(req);
       // Already approved this Moodle site before: skip the approval page and go straight to Moodle.
-      if (await chrome.permissions.contains({ origins: [`${new URL(siteUrl).origin}/*`] })) {
+      // Session mode has its own approval, also where the site itself was approved for something else.
+      if ((await chrome.permissions.contains({ origins: [`${new URL(siteUrl).origin}/*`] })) && (!session || (await sessions.site(siteUrl)))) {
         if (files) { await finish(req, { ok: true }); return sendResponse({ ok: true }); }
         const tab = await chrome.tabs.create({ url: "about:blank", openerTabId: sender.tab.id });
-        await startLaunch(req, tab.id);
+        await (session ? startSession(req, tab.id) : startLaunch(req, tab.id));
       } else {
         await chrome.tabs.create({ url: chrome.runtime.getURL(`connect.html?id=${id}`), openerTabId: sender.tab.id });
       }
@@ -190,7 +279,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
     if (msg?.type === "havruta:get-request") {
       const req = await getReq(msg.id);
-      return sendResponse(req ? { ok: true, siteUrl: req.siteUrl, files: !!req.files, portal: !!req.portal } : { ok: false });
+      return sendResponse(req ? { ok: true, siteUrl: req.siteUrl, files: !!req.files, session: !!req.session, portal: !!req.portal } : { ok: false });
     }
 
     if (msg?.type === "havruta:launch") {
@@ -198,6 +287,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       if (!req || !sender.tab) return sendResponse({ ok: false, error: "EXPIRED" });
       // Access to files only: the permission was just granted, there is nothing to log in to.
       if (req.files) await finish({ ...req, launchTabId: sender.tab.id }, { ok: true });
+      else if (req.session) void startSession(req, sender.tab.id).catch(() => finish(req, { ok: false, error: "NETWORK" }));
       else await startLaunch(req, sender.tab.id);
       return sendResponse({ ok: true });
     }
@@ -224,7 +314,7 @@ async function handleTokenUrl(tabId, url) {
   // Prefer the request whose one-time passport signed this token, whatever tab the login ended in.
   let req = reqs.find((r) => signedFor(d.signature, r.siteUrl, r.passport));
   const verified = !!req;
-  req ??= reqs.find((r) => r.launchTabId === tabId);
+  req ??= reqs.find((r) => r.launchTabId === tabId && !r.session);
   if (!req) return;
   if (Date.now() - req.created > TIMEOUT_MS) return finish(req, { ok: false, error: "TIMEOUT" });
   if (req.launchTabId !== tabId) chrome.tabs.remove(tabId).catch(() => {});
@@ -241,22 +331,31 @@ async function readLaunchPage(tabId) {
       target: { tabId },
       func: () => {
         const a = document.getElementById("launchapp") || document.querySelector('a[href*="://token="]');
-        return a ? a.getAttribute("href") : null;
+        if (a) return { link: a.getAttribute("href") };
+        // Moodle's own error page here: the app service is off, or not set up for logging in through a browser.
+        const text = document.body?.innerText ?? "";
+        return { blocked: !document.querySelector('input[name="logintoken"], input[type="password"]') && (!!document.querySelector('[data-rel="fatalerror"], .errorbox, #page-admin-tool-mobile-launch .errormessage')
+          || /התוסף לא הוגדר|plugin is not (enabled|configured)|not enabled or configured|enablemobilewebservice/i.test(text)) };
       },
     });
-    if (res?.result) await handleTokenUrl(tabId, res.result);
+    if (res?.result?.link) await handleTokenUrl(tabId, res.result.link);
+    else if (res?.result?.blocked) {
+      const req = await findByLaunchTab(tabId);
+      if (req && !req.session) await finish(req, { ok: false, error: "LAUNCH_BLOCKED" });
+    }
   } catch {
     // No permission for this host (not a Moodle site we were allowed on): ignore.
   }
 }
 
 // Registered at top level so the suspended worker wakes up for the redirect.
-chrome.webRequest.onBeforeRedirect.addListener((d) => { if (d.tabId >= 0) void handleTokenUrl(d.tabId, d.redirectUrl); }, { urls: ["<all_urls>"], types: ["main_frame"] });
+chrome.webRequest.onBeforeRedirect.addListener((d) => { if (d.tabId < 0) return; void handleTokenUrl(d.tabId, d.redirectUrl); void noteSso(d.tabId, d.url, d.redirectUrl); }, { urls: ["<all_urls>"], types: ["main_frame"] });
 
 chrome.tabs.onUpdated.addListener((tabId, info, tab) => {
   // Some setups surface the custom-scheme URL as a navigation of the tab.
   if (info.url) void handleTokenUrl(tabId, info.url);
   if (info.status === "complete" && tab?.url && isLaunchPage(tab.url)) void readLaunchPage(tabId);
+  if (info.status === "complete" && tab?.url) void sessionTab(tabId, tab.url);
 });
 
 chrome.tabs.onRemoved.addListener(async (tabId) => {
@@ -267,9 +366,15 @@ chrome.tabs.onRemoved.addListener(async (tabId) => {
 // Right after install or update, reach Havruta tabs that are already open, so the page sees the
 // extension without a reload (content scripts otherwise start only on the next page load).
 chrome.runtime.onInstalled.addListener(async () => {
+  void sessions.arm();
   const matches = chrome.runtime.getManifest().content_scripts?.[0]?.matches ?? [];
   const tabs = await chrome.tabs.query({ url: matches }).catch(() => []);
   for (const tab of tabs) {
     if (tab.id != null) await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["portal-engine.js", "content.js"] }).catch(() => {});
   }
 });
+
+// Session mode: keep the login open while the browser is (session.js decides whether there is anything to do).
+chrome.alarms?.onAlarm.addListener((a) => { if (a.name === ALARM) void sessions.keepAlive(); });
+chrome.runtime.onStartup.addListener(() => { void sessions.arm(); });
+void sessions.sweep().catch(() => {});

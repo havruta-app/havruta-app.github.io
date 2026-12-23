@@ -35,6 +35,27 @@ const P = he ? {
   points: ["It uses the login you already have in this browser. Your password is never read or kept.", "Only the name of the task, its date and its link go to Havruta.", "You can disconnect at any time on the Campus screen in Havruta."],
   allow: "Allow",
 };
+const S = he ? {
+  title: "חיבור Moodle דרך ההתחברות שבדפדפן",
+  body: "אתר ה-Moodle הזה לא נותן מפתח לאפליקציות. חברותא מבקשת לקרוא ממנו עם ההתחברות שכבר יש לכם בדפדפן:",
+  points: [
+    "קריאה בלבד: קורסים, חומרים, מועדים, הודעות וציונים שלכם. שום דבר לא מוגש ולא משתנה.",
+    "הסיסמה והעוגיות לא נקראות ולא נשמרות. המידע עובר רק ללשונית חברותא במחשב הזה.",
+    "כדי שלא תתנתקו, התוסף פונה לאתר הזה מדי פעם, ולפעמים פותח לרגע לשונית שלו ברקע. אפשר לכבות בהגדרות חברותא.",
+    "אם באתר יש בכל זאת מפתח אפליקציה על שמכם, חברותא תשתמש בו במקום.",
+  ],
+  allow: "אישור והתחברות",
+} : {
+  title: "Connect Moodle through this browser's login",
+  body: "This Moodle site gives no key to apps. Havruta is asking to read it with the login you already have in this browser:",
+  points: [
+    "Read only: your courses, materials, deadlines, messages and grades. Nothing is submitted or changed.",
+    "Your password and cookies are never read or kept. The information goes only to the Havruta tab on this computer.",
+    "To keep you logged in, the extension contacts this site now and then, and sometimes opens a tab of it in the background for a moment. You can turn that off in Havruta's settings.",
+    "If the site does have an app key in your name, Havruta uses that instead.",
+  ],
+  allow: "Allow and log in",
+};
 function show(x) {
   $("title").textContent = x.title;
   $("body").textContent = x.body;
@@ -47,7 +68,7 @@ const id = new URLSearchParams(location.search).get("id");
 const showError = (m) => { $("error").textContent = m; $("error").hidden = false; };
 
 const req = await chrome.runtime.sendMessage({ type: "havruta:get-request", id });
-show(req?.portal ? P : req?.files ? F : T);
+show(req?.session ? S : req?.portal ? P : req?.files ? F : T);
 if (!req?.ok) {
   showError(T.expired);
   $("allow").disabled = true;
