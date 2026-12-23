@@ -143,9 +143,18 @@ export interface Group {
   pair?: { a: number };
   /** Announced to everyone in the course (see social/openGroups.ts). Absent = private, invite link only. */
   open?: boolean;
-  /** Nostr public key of the member who created it; only they can open or close it to the course. */
+  /** Nostr public key of the member who created it; only they can open or close it to the course, or take members out. */
   owner?: string;
+  /** Since when the current key is in use (unix seconds), the keys before it (old messages still open), and who was taken out. */
+  keyAt?: number;
+  oldKeys?: string[];
+  removed?: string[];
+  /** The group moved to a new key and this member did not get it: a new invite link is needed. */
+  lost?: boolean;
 }
+
+/** A group's signed message as it came from its author, so any member can give it back to relays that lost it. */
+export interface GroupEvent { id: string; groupId: string; at: number; event: import("nostr-tools").Event }
 
 export interface OutboxItem {
   id?: number;
@@ -315,6 +324,7 @@ export class HavrutaDB extends Dexie {
   studySessions!: Table<StudySession, string>;
   notes!: Table<import("../notes/notes").Note, string>;
   discussions!: Table<Discussion, string>;
+  events!: Table<GroupEvent, string>;
   myFiles!: Table<import("../notes/myFiles").MyFile, string>;
   degrees!: Table<import("../grades/degrees").DegreeTrack, string>;
 
@@ -347,6 +357,8 @@ export class HavrutaDB extends Dexie {
     this.version(10).stores({ myFiles: "id, courseId, addedAt, path" });
     // v11: degree tracks. New table only: courses without a degree belong to the first one.
     this.version(11).stores({ degrees: "id, sortOrder" });
+    // v12: signed group messages (social/groupSync.ts). New table only, and not part of a backup.
+    this.version(12).stores({ events: "id, groupId" });
   }
 }
 
@@ -366,9 +378,9 @@ export async function setKV(key: string, value: unknown) {
  * Keys that belong to this device only and never go into a backup:
  * the vault (travels separately, and only if the user allows it), cloud handles/tokens, usage counters.
  */
-export const isDeviceLocalKey = (k: string) => /^(vault\.|cloud\.|onedrive\.|votes\.parked\.|vote\.|remind\.sent\.|backup\.|pair\.|report\.|moderation\.(event|showHidden)|admin\.|staff\.contacts\.|staff\.ws\.|miluim\.|moodle\.changes$|moodle\.seen\.|reviews\.|gboard\.|campus\.)/.test(k);
+export const isDeviceLocalKey = (k: string) => /^(vault\.|cloud\.|onedrive\.|votes\.parked\.|vote\.|remind\.sent\.|backup\.|pair\.|gsync\.|report\.|moderation\.(event|showHidden)|admin\.|staff\.contacts\.|staff\.ws\.|miluim\.|moodle\.changes$|moodle\.seen\.|reviews\.|gboard\.|campus\.)/.test(k);
 
-/** Current Dexie schema version; a backup from a newer app is refused instead of half-applied. */
+/** Version of the backup format; a backup from a newer app is refused instead of half-applied. */
 export const DB_VERSION = 11;
 
 /* Deletions travel as tombstones (kv "deleted.<table>" = id → time), merged by union, so a

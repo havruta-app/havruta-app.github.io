@@ -3,6 +3,7 @@
  * does not wait for it.
  */
 import { mergeDegree } from "../grades/mergeDegree";
+import { mergeGroup } from "../social/groups";
 import { COLORS_AT, COLORS_KEY, db, DB_VERSION, isDeviceLocalKey, LOOK_KEY, TOMB, tombstones, type Grade, type KV, type LookRow } from "./db";
 
 /** Stable JSON (sorted keys) so the integrity hash does not depend on key order. */
@@ -143,7 +144,8 @@ export async function importSnapshot(raw: Snapshot) {
       const cur = local[i];
       return cur ? { ...p, upvotes: Math.max(cur.upvotes, p.upvotes), hidden: cur.hidden ?? p.hidden } : p;
     }));
-    await db.groups.bulkPut(s.groups.filter((g) => !(deleted.groups[g.id] >= (g.joinedAt ?? g.createdAt))));
+    const groups = s.groups.filter((g) => !(deleted.groups[g.id] >= (g.joinedAt ?? g.createdAt))), had = await db.groups.bulkGet(groups.map((g) => g.id));
+    await db.groups.bulkPut(groups.map((g, i) => mergeGroup(had[i], g)));
     const theirs = new Map(s.kv.filter(sane).map((x) => [x.key, x] as const));
     if (theirs.has(COLORS_KEY)) {
       const side = (c?: KV, w?: KV): Timed => ({ value: (c?.value ?? {}) as Timed["value"], at: (w?.value ?? {}) as Timed["at"], updatedAt: c?.updatedAt ?? 0 });

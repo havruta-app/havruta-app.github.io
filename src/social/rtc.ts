@@ -457,6 +457,8 @@ export class StudyRoom {
   get author() { const id = this.authorKey || this.me.id; return { id, name: this.me.name.slice(0, 40), color: authorColor(id) }; }
   private authorOf(p: PeerConn) { return { id: p.id, name: p.name.slice(0, 40), color: authorColor(p.id) }; }
   subscribeBoard(fn: () => void) { this.boardListeners.add(fn); return () => { this.boardListeners.delete(fn); }; }
+  /** The board was merged from outside the room: draw it. */
+  refreshBoard() { this.emitBoard(); this.emit(); }
   private emitBoard() { for (const fn of this.boardListeners) fn(); }
 
   /** Add or change elements. Times are pushed past what is there, so my change wins even if my clock is behind. */

@@ -95,3 +95,13 @@ export async function fromFile(file: Blob): Promise<SharedItem> {
 export const fileName = (item: SharedItem) => `${(item.title || item.t).replace(/[\\/:*?"<>|\s]+/g, "-").slice(0, 60) || item.t}.havruta.json`;
 /** Link to an item kept (encrypted) on the relays; see relay.ts. */
 export const relayShareUrl = (ref: string, base = linkBase()) => `${base}#/s/n/${ref}`;
+
+/** Any text, packed the same way ("z" compressed, "j" plain). */
+export async function deflate(text: string): Promise<string> {
+  const u = new TextEncoder().encode(text);
+  return canCompress() ? `z${b64url.encode(await run(u, new CompressionStream("deflate-raw") as unknown as TransformStream<Uint8Array, Uint8Array>, u.length + 1024))}` : `j${b64url.encode(u)}`;
+}
+export async function inflate(packed: string, max: number): Promise<string> {
+  const u = b64url.decode(packed.slice(1));
+  return new TextDecoder().decode(packed[0] === "z" ? await run(u, new DecompressionStream("deflate-raw") as unknown as TransformStream<Uint8Array, Uint8Array>, max) : u);
+}

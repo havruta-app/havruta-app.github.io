@@ -184,8 +184,9 @@ export async function applyExtras(b: PairExtras) {
     }
   }
   if (b.groups) {
+    const { mergeGroup } = await import("../social/groups");
     type G = { id: string; name: string; courseHash: string; key: string; createdAt: number };
-    for (const g of b.groups.list as G[]) if (g && typeof g.id === "string" && typeof g.key === "string") await db.groups.put(g);
+    for (const g of b.groups.list as G[]) if (g && typeof g.id === "string" && typeof g.key === "string") await db.groups.put(mergeGroup(await db.groups.get(g.id), g));
     if (typeof b.groups.nostrSk === "string" && /^[0-9a-f]{64}$/i.test(b.groups.nostrSk)) await vault.set("nostr:sk", b.groups.nostrSk);
   }
   for (const [k, v] of Object.entries(b.keys ?? {})) if (KEY_NAMES.test(k) && typeof v === "string" && v.length < 4000) await vault.set(k, v);

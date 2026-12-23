@@ -26,7 +26,7 @@ export function GroupBoard({ g }: { g: Group }) {
   useEffect(() => {
     let close: (() => void) | undefined;
     let dead = false;
-    subscribeCourse(g.courseHash).then((c) => { if (dead) c(); else close = c; }).catch((e) => console.warn(e));
+    subscribeCourse(g.courseHash, undefined, { groupId: g.id }).then((c) => { if (dead) c(); else close = c; }).catch((e) => console.warn(e));
     (async () => setMe({ pk: (await identity()).pk, name: await getKV<string>("settings.displayName", "") }))();
     return () => { dead = true; close?.(); };
   }, [g.courseHash]);

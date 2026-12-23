@@ -1,5 +1,6 @@
+import "fake-indexeddb/auto";
 import { describe, expect, it } from "vitest";
-import { courseToolsUrl, findRecordings, panoptoFromBlocks, videoHost } from "../src/moodle/recordings";
+import { courseToolsUrl, findRecordings, panoptoFromBlocks, setLearned, videoHost } from "../src/moodle/recordings";
 
 const site = "https://moodle26.technion.ac.il";
 describe("lecture recordings", () => {
@@ -73,5 +74,21 @@ describe("video portal from course links", () => {
       "https://www.youtube.com/watch?v=x",
       "not a url",
     ])).toEqual(["https://tau.cloud.panopto.eu", "https://other.hosted.panopto.com"]);
+  });
+});
+
+describe("recordings the student marked", () => {
+  const link = (id: number, name: string, url: string) => ({ id, name, modname: "url", url: `https://moodle.x.ac.il/mod/url/view.php?id=${id}`, files: [{ fileurl: url }] });
+  it("one marked link teaches its site; a site that holds everything teaches only the link", async () => {
+    const { lessonOf } = await import("../src/moodle/recordingHosts");
+    const a = link(1, "Week 1", "https://video.dept.ac.il/w/1"), b = link(2, "Week 2", "https://video.dept.ac.il/w/2"), c = link(3, "Sheet", "https://drive.google.com/file/d/3");
+    const secs = [{ name: "S", modules: [a, b, c] }];
+    expect(findRecordings(secs)).toHaveLength(0);
+    expect(lessonOf(a, [])).toEqual({ host: "video.dept.ac.il", link: "https://video.dept.ac.il/w/1" });
+    expect(lessonOf(c, [])!.host).toBeUndefined();
+    expect(lessonOf({ id: 4, name: "Tool", modname: "lti", url: "https://moodle.x.ac.il/mod/lti/view.php?id=4" }, ["moodle.x.ac.il"])!.host).toBeUndefined();
+    setLearned({ hosts: ["video.dept.ac.il"], links: [] });
+    expect(findRecordings(secs).map((r) => [r.id, r.host, r.direct])).toEqual([["m1", "video.dept.ac.il", true], ["m2", "video.dept.ac.il", true]]);
+    setLearned({ hosts: [], links: [] });
   });
 });

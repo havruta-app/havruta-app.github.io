@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Suspense, lazy, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useTranslation } from "react-i18next";
 import { db, getKV, type Account } from "../db/db";
@@ -8,11 +8,13 @@ import { courseName } from "../courses/prefs";
 import { ShareButton } from "../share/ShareButton";
 import { getRecStates, publicUrl, watchProgress } from "../study/chapters";
 import { RecordingRow } from "./RecordingRow";
+import { useLearned } from "../moodle/recordingHosts";
 import { AppIcon } from "./ui/AppIcons";
 
 interface BlockInfo { hasBlock: boolean; links: { title: string; href: string }[] }
 
 /** "Recordings and videos" at the top of a course's materials: Panopto, Zoom, Kaltura, YouTube and other video links, video files and the Panopto block. */
+const MarkRecording = lazy(() => import("./MarkRecording"));
 const OPEN_KEY = "havruta.recOpen";
 /** Whether the card starts open: the user's last choice for this course, else open only for a short list. */
 function readOpen(courseId: string, count: number): boolean {
@@ -32,6 +34,7 @@ function saveOpen(courseId: string, open: boolean) {
 
 /** How many recording links a course has (for the tab badge). */
 export function useRecordingCount(courseId: string, sections: SectionLike[] | undefined): number {
+  useLearned();
   const block = useLiveQuery(() => getKV<BlockInfo | null>(`recBlocks.${courseId}`, null), [courseId]);
   return (sections ? findRecordings(sections).length : 0) + (block?.links.length ?? 0) + (block?.hasBlock && !block.links.length ? 1 : 0);
 }
@@ -39,7 +42,9 @@ export function useRecordingCount(courseId: string, sections: SectionLike[] | un
 export function Recordings({ courseId, moodleId, sections, account, full, onOpenTab }: { courseId: string; moodleId: number; sections: SectionLike[]; account?: Account; full?: boolean; onOpenTab?: () => void }) {
   const { t } = useTranslation();
   const block = useLiveQuery(() => getKV<BlockInfo | null>(`recBlocks.${courseId}`, null), [courseId]);
+  useLearned();
   const found = findRecordings(sections);
+  const teach = <Suspense fallback={null}><MarkRecording sections={sections} /></Suspense>;
   const count = found.length + (block?.links.length ?? 0) + (block?.hasBlock && !block.links.length ? 1 : 0);
   const [open, setOpen] = useState(() => readOpen(courseId, count));
   const [withNotes, setWithNotes] = useState(false);
@@ -52,12 +57,13 @@ export function Recordings({ courseId, moodleId, sections, account, full, onOpen
   if (!found.length && !block?.hasBlock) {
     if (!site) return null;
     return (
-      <p className="text-xs text-slate-500">
+      <div className="text-xs text-slate-500">
         <AppIcon n="video" /> {t("rec.lookingFor")}{" "}
         <a className="text-brand-700 hover:underline" href={coursePageUrl(site, moodleId)} target="_blank" rel="noopener noreferrer">{t("rec.coursePage")}</a>
         {" · "}
         <a className="text-brand-700 hover:underline" href={courseToolsUrl(site, moodleId)} target="_blank" rel="noopener noreferrer">{t("rec.tools")}</a>
-      </p>
+        {teach}
+      </div>
     );
   }
 
@@ -86,7 +92,7 @@ export function Recordings({ courseId, moodleId, sections, account, full, onOpen
       </ul>
     </>
   );
-  const hint = <p className="mt-2 text-xs text-violet-900">{t("rec.hint")}</p>;
+  const hint = <><p className="mt-2 text-xs text-violet-900">{t("rec.hint")}</p>{teach}</>;
 
   if (full) return (
     <section className="rounded-2xl bg-violet-50 p-4 ring-1 ring-violet-200" aria-labelledby={`rec-${courseId}`}>

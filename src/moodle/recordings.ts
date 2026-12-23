@@ -37,6 +37,14 @@ const VIDEO_HOSTS: [RegExp, string][] = [
   [/mediasite/i, "Mediasite"],
   [/vidgrid/i, "Vidgrid"],
 ];
+/** Sites and links the student marked as recordings (see recordingHosts.ts, which keeps this up to date). */
+export interface Learned { hosts: string[]; links: string[] }
+let learned: Learned = { hosts: [], links: [] };
+export const setLearned = (l: Learned) => { learned = l; };
+const learnedHost = (url?: string): string | undefined => {
+  if (!url || (!learned.hosts.length && !learned.links.length)) return undefined;
+  try { const h = new URL(url).hostname.toLowerCase(); return learned.links.includes(url) || learned.hosts.includes(h) ? h.replace(/^www\./, "") : undefined; } catch { return undefined; }
+};
 export function videoHost(url?: string): string | undefined {
   if (!url) return undefined;
   return VIDEO_HOSTS.find(([re]) => re.test(url))?.[1];
@@ -47,6 +55,9 @@ const isHttp = (u?: string) => !!u && /^https?:\/\//i.test(u);
 /** The external address of a URL resource; Moodle adds its token to file links, never to these. */
 const externalOf = (m: ModuleLike) => m.files?.map((f) => f.fileurl).find((u) => isHttp(u) && !/\/webservice\/pluginfile\.php|\/pluginfile\.php/.test(u));
 
+/** Where a link goes, for marking it as a recording; undefined for files and activities that are not links. */
+export const linkOf = (m: ModuleLike): string | undefined => (LINK_MODS.has(m.modname) && m.modname !== "resource" ? [externalOf(m), m.url].find(isHttp) : undefined);
+
 export function findRecordings(sections: SectionLike[]): Recording[] {
   const out: Recording[] = [];
   for (const s of sections) for (const m of s.modules) {
@@ -55,10 +66,11 @@ export function findRecordings(sections: SectionLike[]): Recording[] {
     const panopto = PANOPTO.test(text) || m.modname.startsWith("panopto");
     const extHost = videoHost(ext);
     const file = isVideoFile(m);
-    const host = panopto ? "Panopto" : extHost ?? videoHost(m.url) ?? (m.modname.startsWith("kal") ? "Kaltura" : m.modname === "zoom" ? "Zoom" : file ? "video" : undefined);
+    const mark = learnedHost(linkOf(m));
+    const host = panopto ? "Panopto" : extHost ?? videoHost(m.url) ?? (m.modname.startsWith("kal") ? "Kaltura" : m.modname === "zoom" ? "Zoom" : file ? "video" : mark);
     const named = RECORDING.test(m.name) && LINK_MODS.has(m.modname) && m.modname !== "resource";
     if (!panopto && !host && !named) continue;
-    if (m.modname === "zoom" && !RECORDING.test(m.name)) continue; // a Zoom meeting activity, not a recording
+    if (m.modname === "zoom" && !RECORDING.test(m.name) && !mark) continue; // a Zoom meeting activity, not a recording
     // A URL resource pointing at a video host opens it directly; LTI, plugins and files go through Moodle.
     const direct = !!ext && (!panopto || PANOPTO.test(ext)) && !file;
     const href = direct ? ext! : m.url;

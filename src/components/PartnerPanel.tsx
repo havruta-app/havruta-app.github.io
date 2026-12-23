@@ -31,7 +31,7 @@ export default function PartnerPanel({ a, courseHash }: { a: Assignment; courseH
   useEffect(() => {
     if (!gid) return;
     let close: (() => void) | undefined, dead = false;
-    subscribeCourse(courseHash).then((c) => { if (dead) c(); else close = c; }).catch(() => {});
+    subscribeCourse(courseHash, undefined, { groupId: gid }).then((c) => { if (dead) c(); else close = c; }).catch(() => {});
     return () => { dead = true; close?.(); };
   }, [gid, courseHash]);
 

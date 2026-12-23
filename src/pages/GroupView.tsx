@@ -26,6 +26,7 @@ import { groupContext } from "../components/aiContext";
 import { Alert, Button, Card, Field, Input } from "../components/ui";
 import { AppIcon, IconBadge } from "../components/ui/AppIcons";
 
+const GroupMembers = lazy(() => import("../components/GroupMembers"));
 const Whiteboard = lazy(() => import("../components/Whiteboard"));
 
 const TABS = [["chat", "chat"], ["board", "shapes"], ["tasks", "checkSquare"], ["room", "headphones"], ["ai", "sparkles"]] as const;
@@ -82,6 +83,7 @@ export function GroupView({ g, courseName }: { g: Group; courseName: string }) {
           ]} />
         </div>
       </div>
+      {g.lost && <Alert tone="warn">{t("group.lost")}</Alert>}
       {room && tab !== "room" && tab !== "board" && <RoomStrip room={room} onOpen={() => setTab("room")} />}
 
       <div role="tabpanel" aria-label={t(`group.tab.${tab}`)}>
@@ -196,6 +198,7 @@ function SettingsDialog({ g, onClose }: { g: Group; onClose: () => void }) {
         </div>
         <Button type="submit" className="w-full">{t("common.save")}</Button>
       </form>
+      <Suspense fallback={null}><GroupMembers g={g} /></Suspense>
     </Dialog>
   );
 }

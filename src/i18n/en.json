@@ -2779,7 +2779,15 @@
     "withNotes": "Include private notes",
     "guestHint": "Tap a chapter to open the recording at that time. If the player can't do that, the time is copied. You may need to sign in through your university.",
     "full": "Up to {{max}} chapters per recording",
-    "demo": "This is a sample recording, so there is no video. Once your Moodle is connected, your own courses' recordings open here."
+    "demo": "This is a sample recording, so there is no video. Once your Moodle is connected, your own courses' recordings open here.",
+    "mark": {
+      "open": "Missing a recording? Mark it",
+      "how": "Pick a link that is a recording. Other links to the same site are recognised from now on, in every course.",
+      "do": "It is a recording",
+      "undo": "Undo",
+      "learnedSite": "Links to {{host}} now appear in recordings",
+      "learnedLink": "The link was added to recordings"
+    }
   },
   "courseGroups": {
     "title": "Course groups",
@@ -5003,12 +5011,27 @@
       "ai": "AI helper"
     },
     "invite": "Invite",
-    "settings": "Name and look",
+    "settings": "Group settings",
     "nameHint": "Changes only on your side.",
     "shareOther": "Share",
     "roomEmpty": "Talk, video, shared notes and a timer. Your microphone stays off until you turn it on.",
-    "boardEmpty": "Draw and write together in real time. The board is still here next time.",
-    "openBoard": "Open the board"
+    "boardEmpty": "Draw and write together. The board is kept for those who were not here too, except pictures.",
+    "openBoard": "Open the board",
+    "members": {
+      "title": "Who is in the group",
+      "you": "(me)",
+      "owner": "opened the group",
+      "noName": "No name ({{id}})",
+      "note": "Someone you take out will not see new messages, but keeps what already reached them. Send a new invite link only to those who need it: the old one no longer opens new messages.",
+      "onlyOwner": "Only the person who opened the group can take members out.",
+      "openNote": "This group is open to the whole course, so nobody can be taken out. Close it first in the invite window.",
+      "remove_one": "Take out 1 member",
+      "remove_other": "Take out {{count}} members",
+      "confirm": "Take {{names}} out of the group? It moves to a new key, and everyone else gets it by themselves.",
+      "done": "Done. The group moved to a new key.",
+      "failed": "That did not work. Try again."
+    },
+    "lost": "This group moved to a new key, so new messages do not open here. Ask the person who opened it for a new invite link."
   },
   "marks": {
     "bar": "Marking tools",

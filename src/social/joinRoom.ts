@@ -4,14 +4,15 @@
  * (see canvas.ts), so everyone ends up with the same drawing.
  */
 import { cleanCard, getProfile } from "../profile";
-import { getKV, setKV, type Group } from "../db/db";
+import { db, getKV, setKV, type Group } from "../db/db";
 import { identity } from "./nostr";
 import { getActiveRoom, leaveActiveRoom, setActiveRoom } from "./activeRoom";
 import { mergeCanvas, type Canvas, type Snapshot } from "./canvas";
 import { StudyRoom, nostrTransport } from "./rtc";
 import { boardKey } from "./boardKey";
+import { fetchBoard, shareBoard } from "./boardKeep";
 
-const SAVE_MS = 1500;
+const SAVE_MS = 1500, SHARE_MS = 3 * 60_000;
 export const toSaved = (b: Canvas): Snapshot => ({ els: Object.values(b.els), clearedAt: b.clearedAt, dead: Object.entries(b.dead) });
 
 /** Load the kept board into the room and keep saving it. Returns a function that saves once more and stops. */
@@ -34,7 +35,18 @@ export async function joinRoom(group: Group, name: string): Promise<StudyRoom> {
     const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${group.id}:${pk}`));
     room.authorKey = [...new Uint8Array(h).slice(0, 8)].map((x) => x.toString(16).padStart(2, "0")).join("");
   }
-  const stop = await keepBoard(room, group.id);
+  const stopSaving = await keepBoard(room, group.id);
+  // What others drew while I was away, and a copy of what I leave behind (also every few minutes, for a tab that is just closed).
+  let changed = false;
+  void fetchBoard(group).then((copies) => {
+    for (const c of copies) room.board = mergeCanvas(room.board, c);
+    if (copies.length) room.refreshBoard();
+    offShare = room.subscribeBoard(() => { changed = true; });
+  }).catch(() => {});
+  let offShare: (() => void) | undefined;
+  const leaveCopy = () => { if (!changed) return; changed = false; void db.groups.get(group.id).then((g) => g && shareBoard(g, room.board)).catch(() => {}); };
+  const every = setInterval(leaveCopy, SHARE_MS);
+  const stop = () => { clearInterval(every); offShare?.(); stopSaving(); leaveCopy(); };
   await room.start();
   setActiveRoom({ room, groupId: group.id, groupName: group.name, stop });
   return room;

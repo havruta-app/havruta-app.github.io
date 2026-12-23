@@ -3,7 +3,7 @@
 const { WebSocketServer } = require('ws');
 const wss = new WebSocketServer({ port: Number(process.env.RELAY_PORT ?? 7777) });
 const stored = []; const subs = new Map(); let n = 0;
-const match = (f, e) => (!f.ids || f.ids.includes(e.id)) && (!f.kinds || f.kinds.includes(e.kind)) && (!f.since || e.created_at >= f.since) &&
+const match = (f, e) => (!f.ids || f.ids.includes(e.id)) && (!f.kinds || f.kinds.includes(e.kind)) && (!f.since || e.created_at >= f.since) && (!f.until || e.created_at <= f.until) && (!f.authors || f.authors.includes(e.pubkey)) &&
   Object.keys(f).filter(k => k[0] === '#').every(k => e.tags.some(t => t[0] === k.slice(1) && f[k].includes(t[1])));
 wss.on('connection', ws => {
   const mine = new Map(); subs.set(ws, mine);

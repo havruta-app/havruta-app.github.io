@@ -83,7 +83,7 @@ export function Feed({ courseHash, courseKey, context, groupId, showAds = true, 
 
   useEffect(() => {
     let close: (() => void) | undefined;
-    subscribeCourse(courseHash, groupId ? undefined : courseKey, { exams }).then((c) => (close = c)).catch((e) => console.warn(e));
+    subscribeCourse(courseHash, groupId ? undefined : courseKey, { exams, groupId }).then((c) => (close = c)).catch((e) => console.warn(e));
     return () => close?.();
   }, [courseHash, courseKey, groupId, exams]);
 

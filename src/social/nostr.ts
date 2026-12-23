@@ -8,7 +8,7 @@ import { isSealedRef } from "./sealedFile";
  * Group posts are AES-GCM encrypted with the group key before they leave the device.
  */
 import { SimplePool, finalizeEvent, generateSecretKey, getPublicKey, verifyEvent, type Event } from "nostr-tools";
-import { db, getKV, setKV, type Attachment, type Post, type PostKind } from "../db/db";
+import { db, getKV, setKV, type Attachment, type Group, type Post, type PostKind } from "../db/db";
 import { b64, vault } from "../crypto/vault";
 import { enqueue, registerOutboxHandler } from "../sync/outbox";
 import { partnerKey } from "./partner";
@@ -68,6 +68,22 @@ export async function decryptForGroup(rawB64: string, payload: string) {
   return new TextDecoder().decode(pt);
 }
 
+const KEEP = 3000;
+export type GroupEvents = (ev: Event) => Promise<void>;
+/** Keep the signed message as it came, for sending again. */
+export async function keepEvent(ev: Event, groupId: string) {
+  await db.events.put({ id: ev.id, groupId, at: ev.created_at, event: { id: ev.id, pubkey: ev.pubkey, created_at: ev.created_at, kind: ev.kind, tags: ev.tags, content: ev.content, sig: ev.sig } });
+  const n = await db.events.where("groupId").equals(groupId).count();
+  if (n > KEEP + 200) await db.events.bulkDelete((await db.events.where("groupId").equals(groupId).sortBy("at")).slice(0, n - KEEP).map((x) => x.id));
+}
+
+/** Decrypt with the group's key, or with one it had before. */
+export async function openWith(g: Pick<Group, "key" | "oldKeys">, content: string): Promise<string> {
+  let last: unknown;
+  for (const k of [g.key, ...(g.oldKeys ?? [])]) { try { return await decryptForGroup(k, content); } catch (e) { last = e; } }
+  throw last;
+}
+
 interface Draft { courseHash: string; kind: PostKind; title?: string; body: string; tags: string[]; authorName?: string; groupId?: string; staffName?: string; parentId?: string; attachments?: Attachment[]; exam?: ExamMeta; questionNo?: number; courseKey?: string; poll?: PollMeta }
 
 export async function createPost(d: Draft): Promise<Post> {
@@ -98,6 +114,8 @@ registerOutboxHandler("nostr-publish", async (ev: Event) => {
   const results = await Promise.allSettled((ev.tags.some((t) => t[1] === "havruta-review") ? getReviewPool() : getPool()).publish(await relays(), ev));
   if (!results.some((r) => r.status === "fulfilled")) throw new Error("No relay accepted the event");
   if (ev.kind === KIND) await db.posts.update(ev.id, { pending: false });
+  const gid = ev.kind === KIND && ev.tags.find((t) => t[0] === "g")?.[1];
+  if (gid && (await db.groups.get(gid))) await keepEvent(ev, gid);
 });
 
 const keyTags = (p: Post) => (p.courseKey && !p.groupId ? [["r", p.courseKey]] : []);
@@ -198,7 +216,7 @@ async function ingestPollVote(ev: Event) {
   if (p.groupId) {
     const g = await db.groups.get(p.groupId);
     if (!g || ev.tags.find((t) => t[0] === "g")?.[1] !== p.groupId) return;
-    try { raw = await decryptForGroup(g.key, raw); } catch { return; }
+    try { raw = await openWith(g, raw); } catch { return; }
   }
   try {
     const c = cleanChoices((JSON.parse(raw) as { c?: unknown }).c, p.poll);
@@ -206,30 +224,41 @@ async function ingestPollVote(ev: Event) {
   } catch { /* not a vote */ }
 }
 
-async function ingest(ev: Event, myPk: string) {
+/** The group messages that are not posts: board cards, partner lists, members and new keys. True when it was one. */
+async function ingestGroup(ev: Event, g: Group, what: string | undefined, raw: string): Promise<boolean> {
+  if (what === "rekey") {
+    const m = await import("./groupSync");
+    if (await m.takeRekey(ev, g)) void m.syncGroup(g.id, ingestGroupEvent, true).catch(() => {}); // what was written with the new key came before it
+    return true;
+  }
+  if (what !== "kanban" && what !== "partner" && what !== "member") return false;
+  let p: { a?: unknown; cards?: unknown; name?: unknown };
+  try { p = JSON.parse(raw); } catch { return true; }
+  if (what === "member") {
+    await (await import("./groupSync")).addMember(g.id, { pk: ev.pubkey, name: typeof p.name === "string" ? p.name.slice(0, 60) : "", at: ev.created_at });
+    return true;
+  }
+  const cards = Array.isArray(p.cards) ? p.cards.slice(0, 50).map(cleanCard).filter((c): c is KCard => !!c) : [];
+  if (!cards.length) return true;
+  if (what === "kanban") await saveKanban(g.id, cards);
+  else if (Number.isInteger(p.a) && (!g.pair || g.pair.a === p.a)) await savePartner(g.id, p.a as number, cards);
+  return true;
+}
+const ingestGroupEvent: GroupEvents = async (ev) => ingest(ev, (await identity()).pk);
+
+export async function ingest(ev: Event, myPk: string) {
   if (!verifyEvent(ev)) return;
-  if (ev.tags.some((t) => t[0] === "k" && t[1] === "poll-vote")) { await ingestPollVote(ev); return; }
-  if (ev.tags.some((t) => t[0] === "k" && t[1] === "kanban")) {
-    const gid = ev.tags.find((t) => t[0] === "g")?.[1];
-    const g = gid ? await db.groups.get(gid) : undefined;
-    if (!g) return;
-    try {
-      const parsed = JSON.parse(await decryptForGroup(g.key, ev.content)) as { cards?: unknown };
-      const cards = Array.isArray(parsed.cards) ? parsed.cards.slice(0, 50).map(cleanCard).filter((c): c is KCard => !!c) : [];
-      if (cards.length) await saveKanban(g.id, cards);
-    } catch { /* not readable with this key */ }
-    return;
+  const groupId = ev.tags.find((t) => t[0] === "g")?.[1], what = ev.tags.find((t) => t[0] === "k")?.[1];
+  let raw = ev.content;
+  if (groupId && ev.kind === KIND) {
+    const g = await db.groups.get(groupId);
+    if (!g || (await db.events.get(ev.id))) return; // not a member, or read before
+    if (g.removed?.includes(ev.pubkey) && ev.created_at > (g.keyAt ?? 0)) return;
+    try { raw = await openWith(g, raw); } catch { return; }
+    await keepEvent(ev, groupId);
+    if (await ingestGroup(ev, g, what, raw)) return;
   }
-  if (ev.tags.some((t) => t[0] === "k" && t[1] === "partner")) {
-    const gid = ev.tags.find((t) => t[0] === "g")?.[1], g = gid ? await db.groups.get(gid) : undefined;
-    if (!g) return;
-    try {
-      const p = JSON.parse(await decryptForGroup(g.key, ev.content)) as { a?: unknown; cards?: unknown };
-      const cards = Array.isArray(p.cards) ? p.cards.slice(0, 50).map(cleanCard).filter((c): c is KCard => !!c) : [];
-      if (cards.length && Number.isInteger(p.a) && (!g.pair || g.pair.a === p.a)) await savePartner(g.id, p.a as number, cards);
-    } catch { /* not readable with this key */ }
-    return;
-  }
+  if (what === "poll-vote") { await ingestPollVote(ev); return; }
   // A post can carry two room ids: the semester's (courseHash) and the course's across semesters ("ck").
   const ck = ev.tags.find((t) => t[0] === "ck")?.[1];
   const rooms = ev.tags.filter((t) => t[0] === "r").map((t) => t[1]);
@@ -252,14 +281,7 @@ async function ingest(ev: Event, myPk: string) {
     return;
   }
   if (await db.posts.get(ev.id)) return;
-  const groupId = ev.tags.find((t) => t[0] === "g")?.[1];
   const parentId = ev.tags.find((t) => t[0] === "e" && t[3] === "reply")?.[1];
-  let raw = ev.content;
-  if (groupId) {
-    const g = await db.groups.get(groupId);
-    if (!g) return; // not a member: cannot read
-    try { raw = await decryptForGroup(g.key, raw); } catch { return; }
-  }
   let parsed: { title?: string; body?: string; kind?: PostKind; name?: string; staff?: string; files?: unknown; exam?: unknown; q?: unknown; poll?: unknown };
   try { parsed = JSON.parse(raw); } catch { return; }
   if (!parsed.body) return;
@@ -315,7 +337,7 @@ export function cleanAttachments(raw: unknown): Attachment[] | undefined {
 }
 
 /** Live subscription to one course room. Returns an unsubscribe function. */
-export async function subscribeCourse(courseHash: string, courseKey?: string, opts: { exams?: boolean } = {}): Promise<() => void> {
+export async function subscribeCourse(courseHash: string, courseKey?: string, opts: { exams?: boolean; groupId?: string } = {}): Promise<() => void> {
   const { pk } = await identity();
   const pool = getPool();
   const urls = await relays();
@@ -326,6 +348,11 @@ export async function subscribeCourse(courseHash: string, courseKey?: string, op
     // Past exams from every semester, however old, and the reactions on them.
     subs.push(pool.subscribeMany(urls, { kinds: [KIND], "#r": [courseKey], "#l": ["past_exam"], limit: 500 }, { onevent }));
     subs.push(pool.subscribeMany(urls, { kinds: [7], "#r": [courseKey], limit: 1000 }, { onevent }));
+  }
+  if (opts.groupId) {
+    const g = await db.groups.get(opts.groupId);
+    subs.push(pool.subscribeMany(urls, { kinds: [KIND], "#g": [opts.groupId], limit: 500 }, { onevent }));
+    if (g) void import("./groupSync").then(async (m) => { await m.syncGroup(g.id, ingestGroupEvent); const now = await db.groups.get(g.id); if (now) await m.sayImIn(now); }).catch((e) => console.warn("group sync", e));
   }
   return () => subs.forEach((s) => s.close());
 }

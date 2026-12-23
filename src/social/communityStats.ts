@@ -18,7 +18,7 @@ export function summarise(events: Event[], days: number, now = Date.now()): Comm
   const ev = events.filter((e) => e.created_at >= since && !seen.has(e.id) && seen.add(e.id));
   const notes = ev.filter((e) => e.kind === 1 && tag(e, "t") === "havruta-v1");
   const posts = notes.filter((e) => !tag(e, "g"));
-  const groupMessages = notes.filter((e) => !!tag(e, "g"));
+  const groupMessages = notes.filter((e) => !!tag(e, "g") && !["member", "rekey"].includes(tag(e, "k") ?? "")); // not the app's own notes
   const reactions = ev.filter((e) => e.kind === 7 && tag(e, "t") === "havruta-v1");
   const openGroups = new Set(ev.filter((e) => e.kind === 30078 && tag(e, "k") === "open-group").map((e) => tag(e, "d")));
   const sharedLinks = ev.filter((e) => e.kind === 30078 && tag(e, "t") === "havruta-share-v1");

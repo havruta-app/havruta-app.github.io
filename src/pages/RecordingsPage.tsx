@@ -14,6 +14,7 @@ import { courseRecordings, coursePageUrl, courseToolsUrl, panoptoPortals, type C
 import { INSTITUTIONS } from "../moodle/institutions";
 import { safeHref } from "../lib/safe";
 import { RecordingRow } from "../components/RecordingRow";
+import { useLearned } from "../moodle/recordingHosts";
 import { getRecStates, watchProgress } from "../study/chapters";
 import { courseLook } from "../components/look";
 import { Card, PageTitle } from "../components/ui";
@@ -33,6 +34,7 @@ export function RecordingsPage() {
   const [only, setOnly] = useSticky("rec.course", "");
   const [sem, setSem] = useSticky("rec.sem", "");
   const lens = useLens(), { sees } = lens;
+  const learned = useLearned();
   const data = useLiveQuery(async () => {
     const [courses, accounts, sections] = await Promise.all([db.courses.toArray(), db.accounts.toArray(), db.sections.toArray()]);
     const by = new Map<string, typeof sections>();
@@ -41,7 +43,7 @@ export function RecordingsPage() {
     const recs = await Promise.all(moodle.map(async (c) => courseRecordings(c.id, by.get(c.id) ?? [], await getKV<BlockInfo | null>(`recBlocks.${c.id}`, null))));
     const states = Object.fromEntries(await Promise.all(moodle.map(async (c) => [c.id, await getRecStates(c.id)] as const)));
     return { courses: moodle, accounts, recs, states };
-  }, []);
+  }, [learned]);
   const view = useMemo(() => {
     if (!data) return null;
     const courses = data.courses.filter((c) => !isHidden(c.id, prefs) && sees(c.id));
