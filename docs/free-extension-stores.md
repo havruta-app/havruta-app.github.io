@@ -21,6 +21,7 @@
   - `webRequest`: reads Moodle's `moodlemobile://token=` redirect on the user's own Moodle site.
   - `scripting`: reads the "launch the app" link when Moodle shows a page instead of a redirect.
   - `storage`: keeps the pending sign-in request while the user signs in.
+  - `alarms`: only for a Moodle site that gives no app key and that the student chose to connect through the browser's own login. Every 20 minutes or so it tells that site the student is still there, so the login doesn't end mid-day. If it did end, the site's own login page may open in a background tab for up to 10 seconds. Never a third-party or identity-provider permission. Can be turned off in Havruta's settings.
   - Optional host permission (`https://*/*`): requested per Moodle site, only after the user clicks Allow.
 - **תמונות:** בתיקייה `docs/store-assets/`: שלושה צילומי מסך 1280×800, תמונת קידום 440×280. האייקון: `extension/icon128.png`.
 

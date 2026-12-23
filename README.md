@@ -135,7 +135,7 @@ Moodle deliberately gives tokens only to its official app: `launch.php` redirect
 
 ## Known limits
 
-- **SSO universities** (most in Israel): the password login does not work there. On desktop, "Connect without an extension" copies the link from Moodle's own page; on phones, pair from a computer by QR. Moodle sites older than 4.4 that log the app in "inside the app" (like Haifa 2025) cannot be connected this way. An institution can also turn off mobile access entirely; then no method works.
+- **SSO universities** (most in Israel): the password login does not work there. On desktop, "Connect without an extension" copies the link from Moodle's own page; on phones, pair from a computer by QR. Moodle sites older than 4.4 that log the app in "inside the app" (like Haifa 2025), and sites that turned off mobile access, can't be connected that way. They connect through the browser extension (0.9.0 and up), in **session mode**: it reads the site with the login of that browser, on that computer only. Session mode is read-only (submitting is done in Moodle), some details may be missing on sites with an unusual theme, and when the university's login ends for good you log in again. The phone gets this data from your own cloud backup.
 - **Moodle CORS**: `webservice/rest/server.php` allows browser calls. `login/token.php` and `webservice/upload.php` may not on older sites. In that case use the proxy.
 - **Nostr relays** are public. Course rooms are only as private as the course hash. Group posts are encrypted, and public course posts are not.
 - **Owner moderation is soft control:** it applies in the official app only. Relays may keep hidden posts, anyone can read them with another client, and a blocked user can make a new key. A suspended user always keeps access to their own data and exports.
@@ -197,7 +197,7 @@ Included third-party code keeps its own license:
 **תוסף הדפדפן:** נשלח לחנות של Chrome ושל Edge (בבדיקה). אחרי האישור ההתקנה היא בלחיצה אחת מהחנות, והעדכונים מגיעים לבד. עד אז מתקינים ידנית: מורידים את `havruta-extension.zip`, פותחים, נכנסים ל-`chrome://extensions`, מפעילים מצב מפתח, ובוחרים **Load unpacked**. התוסף לא שומר ולא שולח שום דבר, ומעביר את הטוקן רק ללשונית של חברותא שביקשה אותו.
 
 **מגבלות שכדאי להכיר:**
-- באוניברסיטאות עם הזדהות מוסדית (SSO), כמו רוב האוניברסיטאות בארץ: במחשב מתחברים בלי תוסף (מעתיקים קישור אחד מ-Moodle) או עם התוסף בלחיצה אחת. בטלפון מצמדים מהמחשב בקוד QR. אתרי Moodle ישנים מגרסה 4.4 (כמו חיפה 2025) לא מתחברים כך.
+- באוניברסיטאות עם הזדהות מוסדית (SSO), כמו רוב האוניברסיטאות בארץ: במחשב מתחברים בלי תוסף (מעתיקים קישור אחד מ-Moodle) או עם התוסף בלחיצה אחת. בטלפון מצמדים מהמחשב בקוד QR. אתרי Moodle ישנים מגרסה 4.4 (כמו חיפה 2025), ואתרים שכיבו את הגישה לאפליקציות, מתחברים דרך התוסף (מגרסה 0.9.0) ב**מצב סשן**: קריאה בלבד, עם ההתחברות של הדפדפן במחשב הזה. ההגשה נעשית ב-Moodle, ובאתרים עם עיצוב חריג ייתכנו פרטים חסרים.
 - כתובות המוסדות שמסומנות "לא אומתו" עוד לא נבדקו מול חשבון אמיתי.
 - הפוסטים הציבוריים בפיד לא מוצפנים. הפוסטים והקבצים בקבוצות כן מוצפנים.
 - המודרציה של בעל הפרויקט פועלת רק באפליקציה הרשמית. שרתי Nostr ציבוריים עשויים לשמור פוסטים מוסתרים. משתמש מושעה תמיד יכול לגשת לנתונים שלו ולייצא אותם.

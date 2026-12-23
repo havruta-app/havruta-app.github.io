@@ -151,3 +151,10 @@ A group can be announced to its course (`src/social/openGroups.ts`). The announc
 - `selectors.json` is refreshed daily from this site and used only if it passes a strict check (known systems and fields, short strings, date patterns without repeated groups). A date counts as a deadline only next to a word such as "due" or under such a table heading. It is data: there is no `eval` and no remote code. Otherwise the copy inside the extension is used.
 - Pages are fetched with the student's existing login. Passwords are never read. A redirect to another site ends the read. The page is parsed without running scripts, and only title, date and link leave the content script. User, session and key parameters are removed from links.
 - The addresses of the pages stay on this device (`campus.portals`) and are not backed up. The tasks themselves are backed up like any planner item.
+
+## Session mode (extension 0.9.0+)
+- For Moodle sites that give no app key. The extension reads the site with the browser's own login. Passwords and cookies are never read or stored: requests use `credentials: "include"` and the browser adds its cookies.
+- Only the Havruta tab may ask, only for a site the student approved, and only for the pages, files and read-only functions listed in `extension/session.js`. Moodle's page key (`sesskey`) stays in the extension.
+- Pages are parsed with `DOMParser`; nothing in them runs, and all text shown goes through the usual rendering.
+- What the extension keeps per site: its address, the path of the login button, the keep-alive choice and whether a login is needed. Disconnecting removes it, and the site's permission too.
+- Renewal opens at most one background tab for up to 10 seconds, with a pause between tries. The login is brought to the front only after the student's own click.
