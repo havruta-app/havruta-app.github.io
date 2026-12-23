@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useLiveQuery } from "dexie-react-hooks";
 import { getKV, setKV } from "../db/db";
 import { canPromptInstall, isIOS, isStandalone, onInstallChange, promptInstall } from "../pwa/install";
+import { isDemo } from "../demo/mode";
 import { Button } from "./ui";
 import { AppIcon, IconBadge } from "./ui/AppIcons";
 
@@ -15,7 +16,7 @@ export function InstallBanner() {
   const [, rerender] = useReducer((x: number) => x + 1, 0);
   useEffect(() => onInstallChange(rerender), []);
   const dismissedAt = useLiveQuery(() => getKV<number>("pwa.installDismissed", 0), []);
-  if (dismissedAt === undefined || isStandalone()) return null;
+  if (dismissedAt === undefined || isStandalone() || isDemo()) return null; // a visitor in the demo came to look around
   if (Date.now() - dismissedAt < SNOOZE_DAYS * 86400_000) return null;
   const ios = isIOS();
   if (!ios && !canPromptInstall()) return null;
