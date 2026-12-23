@@ -1,0 +1,85 @@
+<!doctype html>
+<!-- Written by scripts/share-pages/build.mjs. Edit there. -->
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#1e3a5f">
+<script>
+/* The extension can't be installed on a phone, so a phone opens the demo right away; the link to continue on a computer is there. */
+(function () {
+  try {
+    var phone = matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) < 600;
+    /* Anonymous count, as in src/usage.ts: only "this link was opened, on a phone or a computer". Once per tab;
+       never where statistics are turned off, on the owner's devices or outside the live site. */
+    if (location.hostname === "havruta-app.github.io" && localStorage.getItem("havruta.usage.off") !== "1" && localStorage.getItem("havruta.noCount") !== "1" && !sessionStorage.getItem("havruta.counted.bgu")) {
+      sessionStorage.setItem("havruta.counted.bgu", "1");
+      var n = "link/bgu/" + (phone ? "phone" : "computer");
+      fetch("https://havruta.goatcounter.com/count?p=" + n + "&t=" + n + "&e=true&rnd=" + String(Math.random()).slice(2, 10), { mode: "no-cors", keepalive: true, credentials: "omit", referrerPolicy: "no-referrer" }).catch(function () {});
+    }
+    sessionStorage.setItem("havruta.from", "bgu");
+    if (!localStorage.getItem("havruta.lang")) localStorage.setItem("havruta.lang", "he");
+    if (location.search.indexOf("page") < 0 && phone) location.replace("./?demo=student");
+  } catch (e) { /* no storage: the page itself is shown */ }
+})();
+</script>
+<title>חברותא לאוניברסיטת בן-גוריון · כל הקורסים במקום אחד</title>
+<meta name="description" content="הגשות, חומרים, ציונים, מערכת שעות ויומן מה-Moodle, באפליקציה אחת. חינם, בלי הרשמה.">
+<link rel="icon" type="image/svg+xml" href="./favicon.svg">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<link rel="canonical" href="https://havruta-app.github.io/bgu">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="חברותא · Havruta">
+<meta property="og:title" content="חברותא לאוניברסיטת בן-גוריון · כל הקורסים במקום אחד">
+<meta property="og:description" content="הגשות, חומרים, ציונים, מערכת שעות ויומן מה-Moodle, באפליקציה אחת. חינם, בלי הרשמה.">
+<meta property="og:url" content="https://havruta-app.github.io/bgu">
+<meta property="og:image" content="https://havruta-app.github.io/share/bgu.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="he_IL">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Arial,sans-serif;line-height:1.6;color:#1e293b;background:#f3f5f9}
+main,footer{max-width:760px;margin:auto;padding:0 20px}
+.hero{background:linear-gradient(120deg,#2b5c8f,#17304f);color:#fff;text-align:center;padding:28px 20px 0;overflow:hidden}
+.brand{display:inline-flex;align-items:center;gap:10px;font-size:22px;font-weight:700;color:#fff;text-decoration:none}.brand img{border-radius:10px}
+.chip{display:block;width:fit-content;margin:18px auto 0;background:#fbbf24;color:#17304f;font-weight:700;font-size:15px;padding:3px 16px;border-radius:99px}
+h1{font-size:clamp(32px,8vw,48px);line-height:1.15;margin:12px 0}.hero p{max-width:540px;margin:0 auto;color:#dbeafe;font-size:18px}
+.cta{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin:24px 0}
+.btn{display:inline-block;padding:13px 26px;border-radius:99px;font-weight:700;text-decoration:none;background:#fbbf24;color:#17304f}.btn.two{background:#ffffff1f;color:#fff;box-shadow:inset 0 0 0 1px #ffffff80}
+.btn:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #7dd3fc;outline-offset:2px}
+.shots{display:flex;justify-content:center;gap:16px;height:330px;margin-top:8px}.shots img{width:min(42vw,220px);height:auto;align-self:flex-start;border:6px solid #0f1f35;border-radius:26px;aspect-ratio:1/2}.shots img+img{margin-top:32px}
+h2{font-size:22px;margin:36px 0 12px;color:#1e3a5f}
+.cards{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));padding:0;list-style:none;margin:28px 0 0}.cards li,details{background:#fff;border-radius:14px;padding:16px 18px;box-shadow:0 1px 3px #0f172a1a}.cards b{display:block;color:#1e3a5f;font-size:17px}
+ol{padding-inline-start:22px}li{margin:4px 0}details{margin-top:10px}summary{font-weight:600;cursor:pointer}details p{margin:8px 0 0}
+.end{text-align:center}.end .btn{background:#1e3a5f;color:#fff}.end .btn.two{background:#fff;color:#1e3a5f;box-shadow:inset 0 0 0 1px #1e3a5f}
+footer{font-size:13px;color:#475569;padding-block:24px 40px;text-align:center}footer a,main a:not(.btn){color:#1d4ed8}
+</style>
+</head>
+<body>
+<div class="hero">
+<a class="brand" href="./"><img src="./favicon.svg" alt="" width="40" height="40">חברותא</a>
+<span class="chip">לסטודנטים בבן-גוריון</span>
+<h1>כל הסמסטר בבאר שבע<br>במקום אחד</h1>
+<p>חברותא מתחברת ל‑Moodle של אוניברסיטת בן-גוריון, ומסדרת את כל הסמסטר במסך אחד.</p>
+<div class="cta"><a class="btn" href="./">מתחילים בחינם</a><a class="btn two" href="./?demo=student">הצצה בלי להתחבר</a></div>
+<div class="shots"><img src="./share/dash.jpg" alt="מסך היום שלי (נתוני דוגמה)" width="440" height="880"><img src="./share/sched.jpg" alt="בניית מערכת שעות (נתוני דוגמה)" width="440" height="880"></div>
+</div>
+<main>
+<ul class="cards"><li><b>היום שלי</b>מה צריך להגיש, מה השתנה בקורסים ומה יש היום. בלי לעבור קורס-קורס.</li><li><b>מערכת שעות מהקטלוג</b>בוחרים קורסים ומקבלים הצעות בלי התנגשויות, או בונים לבד. אחר כך מעבירים אותה ליומן בלחיצה.</li><li><b>הכול ביומן אחד</b>הגשות, שיעורים ומבחנים יחד, עם תזכורות. אפשר לראות הכול גם ביומן Google.</li><li><b>הכנה למבחן</b>כרטיסיות חזרה, דפי נוסחאות, וחישוב של הציון שצריך במבחן כדי להגיע ליעד.</li><li><b>לומדים יחד</b>קבוצות מוצפנות עם לוח משותף וחדר לימוד: קול, מצלמה ושיתוף מסך.</li></ul>
+<h2>איך מתחילים?</h2>
+<ol>
+<li>נכנסים, רצוי מהמחשב, ובוחרים קוד שמגן על המידע במכשיר.</li>
+<li>בוחרים מוסד ומתחברים ל‑Moodle כרגיל. ב‑Chrome וב‑Edge הכי קל עם התוסף, ואפשר גם בלעדיו.</li>
+<li>את הטלפון מחברים אחר כך בסריקת QR מהמחשב.</li>
+</ol>
+<h2>שאלות שכדאי לשאול</h2>
+<details><summary>מי רואה את המידע שלי?</summary><p>לחברותא אין שרת. הקורסים והציונים נשמרים במכשיר שלכם, ואת סיסמת האוניברסיטה מקלידים רק בעמוד ההתחברות של המוסד. פוסטים בפיד הפתוח של קורס הם ציבוריים. <a href="./privacy.html">מדיניות הפרטיות</a></p></details>
+<details><summary>כמה זה עולה?</summary><p>חינם. עוזר ה‑AI הוא רשות, ועובד עם מפתח משלכם אצל Claude, ChatGPT או Gemini.</p></details>
+<details><summary>זה רשמי?</summary><p>לא. חברותא היא פרויקט עצמאי של סטודנט, בקוד פתוח, והיא לא שייכת לאוניברסיטת בן-גוריון. <a href="https://github.com/havruta-app/havruta-app.github.io">הקוד ב‑GitHub</a></p></details>
+<div class="cta end"><a class="btn" href="./">מתחילים בחינם</a><a class="btn two" href="./?demo=student">הצצה בלי להתחבר</a></div>
+</main>
+<footer><a href="./privacy.html">פרטיות</a> · <a href="./terms.html">תנאי שימוש</a> · <a href="https://www.instagram.com/havrutaapp/">אינסטגרם</a><br>התמונות מציגות נתוני דוגמה.</footer>
+</body>
+</html>
