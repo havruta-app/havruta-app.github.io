@@ -21,7 +21,13 @@
 - **שם:** Havruta – Moodle connector (חברותא – מחבר Moodle)
 - **תיאור קצר:** Connects your own Moodle account to the Havruta study app after you sign in (university SSO included). The key goes only to your Havruta tab.
 - **תיאור מלא:**
-  Havruta is a free, serverless study app for Moodle students. This extension does one thing: after you sign in to your university's Moodle in the usual way, it catches the key Moodle gives its official mobile app and hands it to the Havruta tab that asked for it. It has no server, collects nothing, and asks for access to each Moodle site only after you click "Allow". Open source: https://github.com/havruta-app/havruta-app.github.io
+  Havruta is a free study app for Moodle students, with no server of its own. This extension connects your own Moodle account to it. You sign in to your university's Moodle in the usual way, and the extension hands the connection to the Havruta tab that asked for it.
+
+  • Most sites: it catches the key Moodle gives its official mobile app.
+  • Sites that give no such key: it reads your own courses, materials, due dates, messages and grades with the login already in your browser. Read only.
+  • It can open course files that Moodle doesn't let other pages show, and read due dates from other university systems you choose to connect.
+
+  Your password is never read. Everything goes only to your own Havruta tab, and access to each site is requested only after you click "Allow". Open source: https://github.com/havruta-app/havruta-app.github.io
 - **קטגוריה:** Education
 - **מדיניות פרטיות:** https://havruta-app.github.io/privacy.html
 - **אתר:** https://havruta-app.github.io
@@ -42,6 +48,8 @@
 5. **Properties:** Category: Education, Privacy policy: הקישור למעלה, Website: הקישור למעלה.
 6. **Store listings** ← שפה English (ואם רוצים גם Hebrew): התיאורים מלמעלה, האייקון וצילומי המסך.
 7. **Submit**. הבדיקה לוקחת בדרך כלל עד 7 ימי עבודה. בשדה "Notes for certification" מדביקים את הסבר ההרשאות.
+
+**עדכון גרסה בזמן שהגשה עוד בבדיקה:** Extension overview ← Cancel submission, מחליפים את החבילה ב-Packages, ומגישים מחדש. הבדיקה מתחילה מההתחלה. אין חובה: Edge מתקין ומעדכן גם מהחנות של Chrome.
 
 ## Firefox Add-ons (חינם, כולל Firefox לאנדרואיד)
 
