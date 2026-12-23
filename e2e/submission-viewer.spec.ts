@@ -135,6 +135,8 @@ async function moodle(page: Page, cors: boolean) {
       const name = decodeURIComponent(u.pathname.split("/").pop()!);
       return r.fulfill({ body: Buffer.from(FILES[name]), headers: { "access-control-allow-origin": cors ? "*" : "https://elsewhere.example", "content-type": "application/octet-stream", "x-frame-options": "DENY", "content-security-policy": "frame-ancestors 'none'", "content-disposition": `attachment; filename="${name}"` } });
     }
+    // What every Moodle tells the app before a login: the connect screen asks for it.
+    if (u.pathname.endsWith("service-nologin.php")) return r.fulfill({ json: [{ error: false, data: { wwwroot: SITE, httpswwwroot: SITE, sitename: "Moodle", enablewebservices: 1, enablemobilewebservice: 1, typeoflogin: 2, launchurl: `${SITE}/admin/tool/mobile/launch.php` } }], headers });
     if (!u.pathname.endsWith("server.php")) return r.fulfill({ status: 404, body: "", headers });
     const fn = new URLSearchParams(r.request().postData() ?? "").get("wsfunction")!;
     const file = (n: string) => ({ filename: n, fileurl: `${SITE}/webservice/pluginfile.php/9/assignsubmission_file/submission_files/1/${n}` });
