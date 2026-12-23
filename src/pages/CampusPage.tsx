@@ -1,12 +1,13 @@
 /** The extras for the student's own university: links, past grade statistics, deadlines from other systems, and how fresh the data is. */
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { CAMPUS_IDS, type CampusId, type CampusManifest, type CampusPack, type ExternalPortal } from "../campus/types";
+import { CAMPUS_IDS, COLLEGE_IDS, type CampusId, type CampusManifest, type CampusPack, type ExternalPortal } from "../campus/types";
 import { loadPack } from "../campus/registry";
+import { COLLEGES } from "../campus/packs/colleges";
 import { loadManifest } from "../campus/data";
 import { useCampuses } from "../campus/useCampuses";
 import CourseInsights from "../campus/CourseInsights";
-import { campusCatalog } from "../campus/catalog";
+import { campusCatalog, hasCatalog } from "../campus/catalog";
 import { lecturersOf } from "../campus/staff";
 import { codeForms } from "../mail/match";
 import type { PlanCourse } from "../schedule/model";
@@ -14,7 +15,7 @@ import { disconnectPortal, fetchPortal, portalAddress, PortalFail, portalsReady,
 import { detectExtension } from "../moodle/extension";
 import { isDemo } from "../demo/mode";
 import { ISSUES_URL } from "../components/StuckHelp";
-import { Alert, Button, Card, Input, PageTitle } from "../components/ui";
+import { Alert, Button, Card, Input, PageTitle, Select } from "../components/ui";
 import { AppIcon, IconBadge } from "../components/ui/AppIcons";
 import { toast } from "../components/fx";
 
@@ -38,6 +39,10 @@ export default function CampusPage() {
               const on = ids.length === 1 && ids[0] === id;
               return <button key={id} type="button" aria-pressed={on} onClick={() => preview(id)} className={`min-h-9 rounded-full px-3 text-sm font-medium ring-1 transition ${on ? "bg-brand-50 text-brand-700 ring-brand-200" : "bg-white text-slate-600 ring-slate-200"}`}>{t(`campus.name.${id}`)}</button>;
             })}
+            <div className="w-full sm:w-64"><Select value={ids.length === 1 && (COLLEGE_IDS as string[]).includes(ids[0]) ? ids[0] : ""} onChange={(e) => e.target.value && preview(e.target.value as CampusId)} aria-label={t("campus.more")}>
+              <option value="">{t("campus.more")}</option>
+              {COLLEGE_IDS.map((id) => [id, COLLEGES[id][lang === "he" ? 0 : 1]] as const).sort((a, b) => a[1].localeCompare(b[1], lang)).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+            </Select></div>
             {!isDemo() && <button type="button" onClick={() => preview(null)} className="min-h-9 rounded-lg px-2 text-sm text-brand-700 hover:underline">{t("campus.mine")}</button>}
           </div>
         </Card>
@@ -52,16 +57,19 @@ function Pack({ id, lang, status }: { id: CampusId; lang: "he" | "en"; status?: 
   const { t, i18n } = useTranslation();
   const [pack, setPack] = useState<CampusPack | null>(null), [failed, setFailed] = useState(false);
   useEffect(() => { let live = true; setPack(null); void loadPack(id).then((p) => live && setPack(p)).catch(() => live && setFailed(true)); return () => { live = false; }; }, [id]);
-  const { tab, place } = useTab();
+  const { tab: asked, place } = useTab();
   if (failed) return <Alert tone="error">{t("campus.loadFailed")}</Alert>;
   if (!pack) return null;
   const name = pack.displayName[lang];
+  // Only what this institution has: some publish no course list, and only a few have deadlines outside Moodle.
+  const tabs = TABS.filter(([k]) => (k !== "courses" || hasCatalog(id)) && (k !== "deadlines" || pack.externalPortals.length > 0));
+  const tab = tabs.some(([k]) => k === asked) ? asked : tabs[0][0];
   const day = status?.lastSuccessAt && new Date(status.lastSuccessAt).toLocaleDateString(i18n.language, { dateStyle: "medium" });
   const report = `${ISSUES_URL}?${new URLSearchParams({ labels: `campus-pack-drift,${id}`, title: `[campus] ${id}: something changed`, body: `Campus: ${id}\nWhat changed or stopped working:\n\n(Please don't include personal details, grades or passwords.)` })}`;
   return (
     <div className="space-y-4" data-campus={id}>
       <nav className="flex gap-1 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-1" aria-label={name}>
-        {TABS.map(([k, icon]) => <a key={k} href={`#/campus?tab=${k}`} aria-current={tab === k ? "page" : undefined} className={`flex min-h-10 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-center text-xs font-medium sm:flex-row sm:text-sm ${tab === k ? "bg-brand-50 text-brand-700" : "text-slate-600 hover:bg-slate-50"}`}><AppIcon n={icon} /> {t(`campus.tab.${k}`)}</a>)}
+        {tabs.map(([k, icon]) => <a key={k} href={`#/campus?tab=${k}`} aria-current={tab === k ? "page" : undefined} className={`flex min-h-10 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-center text-xs font-medium sm:flex-row sm:text-sm ${tab === k ? "bg-brand-50 text-brand-700" : "text-slate-600 hover:bg-slate-50"}`}><AppIcon n={icon} /> {t(`campus.tab.${k}`)}</a>)}
       </nav>
       {tab === "courses" && <CourseFinder pack={pack} />}
       {tab === "map" && <Suspense fallback={<div className="h-80 animate-pulse rounded-2xl bg-slate-100" />}><CampusMap campus={id} lang={lang} place={place} /></Suspense>}

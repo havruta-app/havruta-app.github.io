@@ -41,7 +41,7 @@ export default function CourseSidePanel({ course, recCount, onTab, onOpenMessage
   const messages = useLiveQuery(async () => (await db.discussions.where("courseId").equals(course.id).toArray()).sort((a, b) => b.modified - a.modified).slice(0, 3), [course.id]) ?? [];
   const assignCount = useLiveQuery(() => db.assignments.where("courseId").equals(course.id).count(), [course.id]) ?? 0;
   const stamp = useLiveQuery(async () => `${await db.assignments.where("courseId").equals(course.id).count()}:${(await db.plannerItems.where("courseId").equals(course.id).toArray()).map((p) => p.updatedAt).join()}:${course.lastSync}`, [course.id]);
-  const campus = useLiveQuery(async () => campusOf((await db.accounts.get(course.accountId))?.institutionId), [course.accountId]);
+  const campus = useLiveQuery(async () => { const a = await db.accounts.get(course.accountId); return campusOf(a?.institutionId, a?.siteUrl); }, [course.accountId]);
   const code = courseCodeOf(course);
   const [next, setNext] = useState<DueItem | null | undefined>(undefined);
   useEffect(() => {

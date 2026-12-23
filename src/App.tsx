@@ -49,6 +49,7 @@ const InstallBanner = lazy(() => import("./components/InstallBanner").then((m) =
 // Only the sample data shows it.
 const DemoBanner = lazy(() => import("./components/DemoBanner").then((m) => ({ default: m.DemoBanner })));
 import { modulesOff } from "./modules";
+import { campusOf } from "./campus/registry";
 import { isDemo } from "./demo/mode";
 const AnnouncementBanner = lazy(() => import("./components/ModerationUI").then((m) => ({ default: m.AnnouncementBanner })));
 const LockNotice = lazy(() => import("./components/ModerationUI").then((m) => ({ default: m.LockNotice })));
@@ -188,8 +189,8 @@ export default function App() {
   // Shown in the menu only for students who track scholarship hours.
   const hasHours = useLiveQuery(async () => unlocked && !(await modulesOff()).includes("hours") && (await db.kv.where("key").startsWith("private.hours.p.").filter((r) => !!r.value).count()) > 0, [unlocked]) ?? false;
 
-  // Only for the five universities that have a Campus Pack, for the site's owner, and in demo mode.
-  const hasCampus = useLiveQuery(async () => unlocked && (isDemo() || (await db.accounts.toArray()).some((a) => /^il-(technion|tau|huji|bgu|haifa)$/.test(a.institutionId))), [unlocked]) ?? false;
+  // For universities and colleges that have a Campus Pack, for the site's owner, and in demo mode.
+  const hasCampus = useLiveQuery(async () => unlocked && (isDemo() || (await db.accounts.toArray()).some((a) => campusOf(a.institutionId, a.siteUrl))), [unlocked]) ?? false;
 
   const nav: NavItem[] = [
     { id: "", label: t("nav.dashboard"), icon: "sun", tone: "amber", group: "main" },

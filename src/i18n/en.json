@@ -5504,11 +5504,11 @@
   },
   "campus": {
     "title": "My campus",
-    "none": "There is no Campus Pack for your institution yet. There are packs for the Technion, Tel Aviv, the Hebrew University, Ben-Gurion and Haifa.",
-    "pick": "Choose a university",
+    "none": "There is no campus for your institution yet. All universities in Israel and most colleges have one.",
+    "pick": "Choose an institution",
     "mine": "My institutions",
-    "previewDemo": "Demo mode shows all five packs. Students see only their own university.",
-    "previewAdmin": "Admin view: switch between all five packs. Students see only their own university.",
+    "previewDemo": "In demo mode you can look at every institution. Students see only their own.",
+    "previewAdmin": "Owner view: you can switch between all institutions. Students see only their own.",
     "name": {
       "technion": "Technion",
       "tau": "Tel Aviv",
@@ -5569,7 +5569,7 @@
     },
     "fresh": "Grade data updated {{date}}",
     "stale": "The last update of the grade data failed. Showing the copy from {{date}}",
-    "report": "Something changed on the university’s site? Tell us",
+    "report": "Something changed on the institution’s site? Tell us",
     "loadFailed": "The pack did not load. Check your connection and try again.",
     "health": {
       "title": "Campus Packs",
@@ -5582,7 +5582,7 @@
       "issues": "Open problems on GitHub",
       "open": "View all packs"
     },
-    "settings": "Links, past grades and deadlines from your university’s systems",
+    "settings": "Maps, courses, past grades and deadlines of your institution",
     "tab": {
       "courses": "Courses",
       "map": "Map",
@@ -5592,13 +5592,13 @@
     "about": "What students say",
     "finder": "Course search",
     "finderHint": "By name or number: grades of past semesters, lecturers and reviews.",
-    "finderHintOwn": "By name or number: lecturers, and ratings that students wrote in Havruta. There is no open source of past grades for this university yet.",
+    "finderHintOwn": "By name or number: lecturers, and ratings that students wrote in Havruta. There is no open source of past grades for this institution yet.",
     "finderPh": "Course name or number",
     "byNumber": "Look up course {{code}} in past semesters",
     "noHits": "No such course this semester",
     "toTimetable": "To the timetable",
     "sites": "Official sites",
-    "sitesHint": "The university’s own systems, which need your personal login, so they open there.",
+    "sitesHint": "The institution’s own systems, which need your personal login, so they open there.",
     "meanIn": "Average in {{sem}}",
     "lecturers": "By lecturer",
     "lecturerOwn_one": "Average of their own groups, {{last}}",
@@ -5618,7 +5618,7 @@
     "moreReviews_one": "1 more review",
     "moreReviews_other": "{{count}} more reviews",
     "reviewsSource": "From",
-    "more": "Read more",
+    "more": "More colleges and universities",
     "less": "Show less",
     "ownReviews": "Ratings in Havruta",
     "map": {
@@ -5633,7 +5633,8 @@
       "label": "Map of {{name}}. Arrows move it, plus and minus zoom",
       "in": "Zoom in",
       "out": "Zoom out",
-      "show": "On the map"
+      "show": "On the map",
+      "here": "Buildings here"
     }
   }
 }

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { loadReviews, mentions, rating, readReviews } from "../src/campus/cfReviews";
 import { findBuilding, matches, readMap } from "../src/campus/mapData";
 import { headline, lecturersOf, lecturerStats, readStaff, sameName, type Staff } from "../src/campus/staff";
-import { CAMPUS_IDS, type Histograms } from "../src/campus/types";
+import { CAMPUS_IDS, COLLEGE_IDS, type Histograms } from "../src/campus/types";
 // @ts-expect-error plain JS
 import { buildStaff as technionStaff } from "../tools/campus-sync/adapters/technion.mjs";
 // @ts-expect-error plain JS
@@ -86,14 +86,22 @@ describe("CheeseFork reviews", () => {
 
 describe("campus maps", () => {
   it("every campus has a whole map, with its source", () => {
-    for (const id of CAMPUS_IDS) {
+    for (const id of [...CAMPUS_IDS, ...COLLEGE_IDS]) {
       const m = readMap(json(`${id}/map.json`), id)!;
       expect(m.source.name).toContain("OpenStreetMap");
+      for (const s of m.sites) { expect(s.name.he && s.name.en).toBeTruthy(); expect(s.buildings.some((b) => b[0] || b[1])).toBe(true); }
+      expect(new Set(m.sites.map((s) => s.id)).size).toBe(m.sites.length);
       for (const s of m.sites) for (const b of s.buildings) {
         let x = 0, y = 0; for (let i = 0; i < b[2].length; i += 2) { x += b[2][i]; y += b[2][i + 1]; expect(x >= -120 && y >= -120 && x <= s.w + 120 && y <= s.h + 120).toBe(true); }
       }
     }
     expect(existsSync("tools/campus-map/build.py")).toBe(true);
+  });
+  it("Haifa's city campus shows its complexes, with the streets around", () => {
+    const port = readMap(json("haifa/map.json"), "haifa")!.sites.find((s) => s.id === "port")!;
+    expect(port.buildings.map((b) => String(b[0]).replace(/,.*/, "")).sort()).toEqual(["בניין דילן", "מעבדות החדשנות", "מתחם עמיר"]);
+    expect(port.around!.length).toBeGreaterThan(50);
+    expect(port.streets!.some((s) => String(s[0]).includes("הנמל"))).toBe(true);
   });
   it("finds the building that a timetable means, or none", () => {
     const at = (id: "technion" | "tau", w: string) => { const f = findBuilding(readMap(json(`${id}/map.json`), id)!, w); return f && f.site.buildings[f.at][0]; };

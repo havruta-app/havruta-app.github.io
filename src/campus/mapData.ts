@@ -3,7 +3,9 @@ import { once, swr } from "./data";
 import type { CampusId, Text2 } from "./types";
 
 export type Building = [he: string | 0, en: string | 0, shape: number[]];
-export interface Site { id: string; name: Text2; w: number; h: number; area: number[][]; buildings: Building[]; ways: [kind: number, line: number[]][] }
+export interface Site { id: string; name: Text2; w: number; h: number; area: number[][]; buildings: Building[]; ways: [kind: number, line: number[]][];
+  /** Only on small and city campuses: the nameless houses around, and street names (where, angle, and how much of the street is straight there). */
+  around?: number[][]; streets?: [he: string | 0, en: string | 0, x: number, y: number, angle: number, length: number][] }
 export interface CampusMapFile { v: 1; id: CampusId; source: { name: string; url: string }; sites: Site[] }
 export function readMap(x: unknown, id: CampusId): CampusMapFile | null {
   const m = x as CampusMapFile | null;

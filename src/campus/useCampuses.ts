@@ -11,6 +11,6 @@ const EVENT = "havruta:campus-preview";
 export function useCampuses(): { ids: CampusId[] | undefined; mayPreview: boolean; preview: (id: CampusId | null) => void } {
   const admin = useIsAdmin(), [, redraw] = useState(0);
   useEffect(() => { const h = () => redraw((n) => n + 1); addEventListener(EVENT, h); return () => removeEventListener(EVENT, h); }, []);
-  const inst = useLiveQuery(async () => (await db.accounts.toArray()).map((a) => a.institutionId), []);
+  const inst = useLiveQuery(async () => db.accounts.toArray(), []);
   return { ids: inst && campusesFor(inst, admin), mayPreview: admin || isDemo(), preview: (id) => { setPreviewCampus(id); dispatchEvent(new Event(EVENT)); } };
 }

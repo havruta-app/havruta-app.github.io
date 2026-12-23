@@ -2,8 +2,18 @@
 import type { PortalSource } from "../db/db";
 import type { IconName } from "../components/ui/AppIcons";
 
+/** The universities with a full pack: their own links, deadlines from other systems, and a place in the weekly sync. */
 export const CAMPUS_IDS = ["technion", "tau", "huji", "bgu", "haifa"] as const;
-export type CampusId = (typeof CAMPUS_IDS)[number];
+/** Everyone else: maps of all their campuses, courses where the catalog is open, and the official site. The value is their web domain. */
+export const COLLEGE_SITES = {
+  biu: "biu", ariel: "ariel", openu: "openu", runi: "runi", weizmann: "weizmann", telhai: "telhai", afeka: "afeka", hit: "hit", braude: "braude", sce: "sce", jce: "jce", jct: "jct",
+  shenkar: "shenkar", mta: "mta", colman: "colman", ono: "ono", netanya: "netanya", peres: "pac", ruppin: "ruppin", yvc: "yvc", kinneret: "kinneret", wgalil: "wgalil", sapir: "sapir",
+  ashkelon: "ash-college", achva: "achva", hadassah: "hac", bezalel: "bezalel", smkb: "smkb", wincol: "levinsky", beitberl: "beitberl", oranim: "oranim", gordon: "gordon", dyellin: "dyellin",
+  kaye: "kaye", orot: "orot", iac: "iac", qsm: "qsm",
+} as const;
+export type CollegeId = keyof typeof COLLEGE_SITES;
+export const COLLEGE_IDS = Object.keys(COLLEGE_SITES) as CollegeId[];
+export type CampusId = (typeof CAMPUS_IDS)[number] | CollegeId;
 export interface Text2 { he: string; en: string }
 
 export interface CampusShortcut { id: string; label: Text2; note?: Text2; url: string; icon: IconName }

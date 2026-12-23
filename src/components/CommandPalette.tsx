@@ -133,7 +133,7 @@ export default function CommandPalette({ onClose }: { onClose: () => void }) {
       if (live) setData(items);
       // The university's own links, only for its students (any of the five in demo mode).
       const [{ campusesFor, loadPack }, { isOwnerDevice }] = await Promise.all([import("../campus/registry"), import("../admin/useIsAdmin")]);
-      const packs = await Promise.all(campusesFor((await db.accounts.toArray()).map((a) => a.institutionId), await isOwnerDevice()).map(loadPack));
+      const packs = await Promise.all(campusesFor(await db.accounts.toArray(), await isOwnerDevice()).map(loadPack));
       const lang = i18n.language.startsWith("he") ? "he" : "en";
       const links = packs.flatMap((p) => p.campusShortcuts.map((s): Item => ({
         id: `u:${p.institutionId}:${s.id}`, icon: s.icon, tone: "teal", kind: t("palette.kind.campus"), group: "pages", title: s.label[lang],

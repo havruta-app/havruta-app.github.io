@@ -6,7 +6,7 @@ import { db, exportSnapshot, isDeviceLocalKey, type PlannerItem } from "../src/d
 import { goodRow, readHistograms, rowsFor } from "../src/campus/data";
 import { draftFromItem, itemFromDraft } from "../src/planner/personal";
 import { campusesFor, campusOf, loadPack } from "../src/campus/registry";
-import { CAMPUS_IDS, type HistogramRow, type Histograms } from "../src/campus/types";
+import { CAMPUS_IDS, COLLEGE_IDS, COLLEGE_SITES, type HistogramRow, type Histograms } from "../src/campus/types";
 import { applyRefresh, courseFor, goodItems, mergePortal, portalAddress, portalStates, removePortalItems, savePortal, savePortalItems } from "../src/campus/portals";
 
 const read = (p: string) => JSON.parse(fs.readFileSync(p, "utf8"));
@@ -26,10 +26,26 @@ const at = (iso: string) => Date.parse(iso) / 1000;
 describe("campus packs", () => {
   it("belong only to their own students", () => {
     expect(campusOf("il-technion")).toBe("technion");
-    expect(campusOf("il-openu")).toBeNull();
+    expect(campusOf("il-openu")).toBe("openu");
     expect(campusOf("technion")).toBeNull();
-    expect(campusesFor(["il-tau", "il-tau", "il-openu"])).toEqual(["tau"]);
-    expect(campusesFor([undefined, "il-openu"], true)).toEqual([]);
+    expect(campusOf("toString")).toBeNull();
+    expect(campusesFor([{ institutionId: "il-tau" }, { institutionId: "il-tau" }, { institutionId: "us-x" }])).toEqual(["tau"]);
+    expect(campusesFor([{}, { institutionId: "il-openu" }], true)).toEqual(["openu"]);
+  });
+  it("know a college by its Moodle's address, and only by its real domain", () => {
+    const of = (u: string) => campusOf("custom", u);
+    expect(of("https://moodle.ruppin.ac.il")).toBe("ruppin");
+    expect(of("https://moodle2526.pac.ac.il/x")).toBe("peres");
+    expect(of("https://moodle.haifa.ac.il")).toBe("haifa");
+    for (const u of ["https://ruppin.ac.il.evil.com", "https://evil.com/moodle.ruppin.ac.il", "https://notruppin.ac.il", "https://moodle.example.edu", ""]) expect(of(u)).toBeNull();
+  });
+  it("cover the colleges: name, official site, and Havruta's own tools", async () => {
+    for (const id of COLLEGE_IDS) {
+      const p = await loadPack(id), site = p.campusShortcuts.find((s) => s.id === "site")!;
+      expect(p.institutionId).toBe(id);
+      expect(p.displayName.he && p.displayName.en).toBeTruthy();
+      expect(site.url).toMatch(new RegExp(`^https://(www\\.)?${COLLEGE_SITES[id]}\\.ac\\.il/$`));
+    }
   });
   it("are complete, https only, and match what the extension may read", async () => {
     for (const id of CAMPUS_IDS) {

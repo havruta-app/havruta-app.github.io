@@ -32,6 +32,7 @@ export default function CampusMap({ campus, lang, place }: { campus: CampusId; l
   if (!map) return <div className="h-80 animate-pulse rounded-2xl bg-slate-100" role="status" aria-label={t("campus.reading")} />;
   const site = map.sites.find((s) => s.id === siteId) ?? map.sites[0];
   const label = (s: Site, at: number) => { const b = s.buildings[at]; return (lang === "he" ? b[0] || b[1] : b[1] || b[0]) || ""; };
+  const spots = site.buildings.flatMap((b, at) => (b[0] || b[1] ? [at] : []));
   const go = (s: Site, at: number) => { setSiteId(s.id); setPicked(at); setQ(""); };
   const seen = new Set<string>();
   const hits = q.trim() ? map.sites.flatMap((s) => s.buildings.flatMap((b, at) => { const k = `${s.id}|${b[0]}|${b[1]}`; if (!matches(b, q) || seen.has(k)) return []; seen.add(k); return [{ s, at }]; })).slice(0, 8) : [];
@@ -53,13 +54,17 @@ export default function CampusMap({ campus, lang, place }: { campus: CampusId; l
           {map.sites.map((s) => <button key={s.id} type="button" aria-pressed={s === site} onClick={() => { setSiteId(s.id); setPicked(null); }} className={`min-h-9 rounded-full px-3 text-sm font-medium ring-1 ${s === site ? "bg-brand-50 text-brand-700 ring-brand-200" : "bg-white text-slate-600 ring-slate-200"}`}>{s.name[lang]}</button>)}
         </div>
       )}
+      {/* A branch is a few buildings in a city: name them all, so none has to be looked for. */}
+      {map.sites.length > 1 && spots.length > 0 && spots.length <= 6 && (
+        <ul className="flex flex-wrap gap-1.5" aria-label={t("campus.map.here")} data-spots>{spots.map((at) => <li key={at}><button type="button" aria-pressed={at === picked} onClick={() => setPicked(at)} className={`flex min-h-10 items-center gap-1.5 rounded-xl px-3 py-1.5 text-start text-sm ring-1 ${at === picked ? "bg-brand-600 text-white ring-brand-600" : "bg-slate-50 text-slate-700 ring-slate-200 hover:bg-slate-100"}`}><AppIcon n="building" /><span>{label(site, at)}</span></button></li>)}</ul>
+      )}
       {mine.size > 0 && (
         <div className="space-y-1">
           <h3 className="text-sm font-semibold text-slate-800">{t("campus.map.mine")}</h3>
           <div className="flex flex-wrap gap-1.5">{[...mine].map(([k, m]) => <button key={k} type="button" onClick={() => go(m.site, m.at)} className="min-h-9 rounded-full border border-amber-300 bg-amber-50 px-3 text-sm text-amber-800">{label(m.site, m.at)}</button>)}</div>
         </div>
       )}
-      <Drawing key={`${campus}.${site.id}`} site={site} picked={picked} onPick={setPicked} mine={new Set([...mine.values()].filter((m) => m.site === site).map((m) => m.at))} label={(at) => label(site, at)} title={site.name[lang]} />
+      <Drawing key={`${campus}.${site.id}`} site={site} picked={picked} onPick={setPicked} mine={new Set([...mine.values()].filter((m) => m.site === site).map((m) => m.at))} label={(at) => label(site, at)} lang={lang} title={site.name[lang]} />
       {picked !== null && label(site, picked) && (
         <div className="rounded-xl bg-slate-50 p-3 text-sm" role="status" data-place>
           <p className="font-semibold text-slate-900"><AppIcon n="pin" /> {label(site, picked)}</p>
@@ -72,9 +77,9 @@ export default function CampusMap({ campus, lang, place }: { campus: CampusId; l
 }
 
 /** "בניין נפתלי למדעי החברה ע״ש…" is too long to stand on a map. */
-const short = (s: string) => { const x = s.replace(/^(הבניין|בניין|בנין)\s+/, "").replace(/\s*(ע["״']{1,2}ש|על שם).*$/, "").trim() || s; return x.length > 24 ? `${x.slice(0, 23).trimEnd()}…` : x; };
+const short = (s: string) => { const x = s.replace(/^(הבניין|בניין|בנין)\s+/, "").replace(/\s*(ע["״']{1,2}ש|על שם).*$/, "").replace(/,.*$/, "").trim() || s; return x.length > 24 ? `${x.slice(0, 23).trimEnd()}…` : x; };
 
-function Drawing({ site, picked, onPick, mine, label, title }: { site: Site; picked: number | null; onPick: (at: number | null) => void; mine: Set<number>; label: (at: number) => string; title: string }) {
+function Drawing({ site, lang, picked, onPick, mine, label, title }: { site: Site; lang: "he" | "en"; picked: number | null; onPick: (at: number | null) => void; mine: Set<number>; label: (at: number) => string; title: string }) {
   const { t } = useTranslation();
   const box = useRef<HTMLDivElement>(null), [size, setSize] = useState({ w: 360, h: 420 });
   useEffect(() => {
@@ -90,15 +95,20 @@ function Drawing({ site, picked, onPick, mine, label, title }: { site: Site; pic
   useEffect(() => { if (picked !== null && mids[picked]) { const c = mids[picked], w = Math.min(full, 320); setRaw({ w, x: c.x - w / 2, y: c.y - (w * ratio) / 2 }); } }, [picked]); // eslint-disable-line react-hooks/exhaustive-deps
   const ways = useMemo(() => [3, 2, 1, 0].map((k) => ({ k, d: site.ways.filter((w) => w[0] === k).map((w) => pathOf(w[1], false)).join("") })), [site]);
 
+  const around = useMemo(() => (site.around ?? []).map((q) => pathOf(q, true)).join(""), [site]);
+  // A street's name only where the street is long enough for it on the screen.
+  const streets = (site.streets ?? []).flatMap(([he, en, x, y, angle, length]) => { const text = (lang === "he" ? he || en : en || he) || ""; return text.length * 5.4 * px < length ? [{ text, x, y, angle }] : []; });
+
   // Names that fit without covering each other: the picked one, this week's, then the larger buildings.
   const names = useMemo(() => {
     const put: { at: number; x: number; y: number; text: string }[] = [], used: [number, number, number, number][] = [];
+    const few = site.buildings.filter((b) => b[0] || b[1]).length <= 6; // a branch: its few buildings are always named
     const order = site.buildings.map((_, i) => i).filter((i) => label(i)).sort((a, b) => Number(b === picked) - Number(a === picked) || Number(mine.has(b)) - Number(mine.has(a)) || mids[b].size - mids[a].size);
     for (const i of order) {
       const m = mids[i], text = short(label(i)), w = (text.length * 6.2 + 8) * px, h = 15 * px;
       if (m.x < v.x || m.x > v.x + v.w || m.y < v.y || m.y > v.y + v.w * ratio) continue;
       const r: [number, number, number, number] = [m.x - w / 2, m.y - h / 2, m.x + w / 2, m.y + h / 2];
-      if (i !== picked && !mine.has(i) && m.size < 26 * px) continue;
+      if (!few && i !== picked && !mine.has(i) && m.size < 26 * px) continue;
       if (used.some((u) => r[0] < u[2] && u[0] < r[2] && r[1] < u[3] && u[1] < r[3]) || put.some((p) => p.text === text && Math.hypot(p.x - m.x, p.y - m.y) < 80)) continue;
       used.push(r); put.push({ at: i, x: m.x, y: m.y, text });
     }
@@ -133,6 +143,8 @@ function Drawing({ site, picked, onPick, mine, label, title }: { site: Site; pic
         onKeyDown={keys} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onPointerLeave={up}>
         {site.area.map((a, i) => <path key={i} d={pathOf(a, true)} fill="var(--color-emerald-50)" stroke="var(--color-emerald-200)" strokeWidth={1.5 * px} />)}
         {ways.map(({ k, d }) => <path key={k} d={d} fill="none" stroke={WAY[k].c} strokeWidth={Math.max(WAY[k].w, 0.8 * px)} strokeLinecap="round" strokeLinejoin="round" />)}
+        {site.around && <path d={around} fill="var(--color-slate-200)" stroke="var(--color-white)" strokeWidth={0.6 * px} opacity={0.75} />}
+        {streets.map((s) => <text key={`${s.x},${s.y}`} x={s.x} y={s.y} transform={`rotate(${s.angle} ${s.x} ${s.y})`} textAnchor="middle" dominantBaseline="central" fontSize={10 * px} fill="var(--color-slate-500)" stroke="var(--color-slate-50)" strokeWidth={2.5 * px} paintOrder="stroke" pointerEvents="none" style={{ direction: /[\u05d0-\u05ea]/.test(s.text) ? "rtl" : "ltr" }}>{s.text}</text>)}
         {site.buildings.map((b, i) => {
           const named = !!label(i);
           return <path key={i} d={pathOf(b[2], true)} data-at={i} onClick={named ? () => { if (moved.current <= 6) onPick(i); } : undefined} className={named ? "cursor-pointer" : ""}

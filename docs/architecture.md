@@ -175,6 +175,10 @@ Every one of these is loaded on demand and stays out of the first load.
 
 **What students know about a course** (`CourseInsights.tsx`) is shown inside the timetable, on My campus and in the course: past grades, averages by lecturer (`staff.ts`, from `staff.json`), reviews and Havruta's own ratings. Tel Aviv publishes grades per group, so an average there is of the lecturer's own group; elsewhere it is of the whole course in the semesters they taught, and the screen says which. Technion reviews are read live from CheeseFork's public database, one course at a time when its details open (`cfReviews.ts`); they are never copied into this repository, and writers' names are dropped.
 
+**Colleges**: `COLLEGE_SITES` in `types.ts` lists every other institution with its web domain, and `packs/colleges.ts` holds its names and official site. A Moodle added by address is matched by that domain. They have maps, the official site, and course search where the catalog is open; tabs that would be empty are not shown. They are not in the weekly sync or the canary.
+
+**Branch campuses** between city buildings are listed in `build.py` by a point inside each building. The houses around are nameless (`around`), and small maps carry street names (`streets`). Places the open map does not show are left out, for example 4 Palmer Gate in Haifa.
+
 **Campus maps** (`CampusMap.tsx`, `mapData.ts`) are drawn from `public/campus-packs/<id>/map.json`, which `tools/campus-map/build.py` makes from Overture Maps (OpenStreetMap data, ODbL). Run it by hand about once a year. No map service is called and location is never requested. A building in a timetable is linked only when the match is clear.
 
 **Deadlines from other systems**
