@@ -7,7 +7,9 @@ import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { stepsFor, placeCard, topicsOf } from "./steps";
 import { tourFinished } from "./state";
-import { isDemo } from "../demo/mode";
+import { isDemo, resetDemo } from "../demo/mode";
+import { LANGUAGES, setLanguage } from "../i18n";
+import { askToComputer, onPhone } from "../lib/phone";
 import { db } from "../db/db";
 import { AppIcon } from "../components/ui/AppIcons";
 
@@ -34,6 +36,8 @@ function Stops({ steps, onClose }: { steps: ReturnType<typeof stepsFor>; onClose
   const topics = topicsOf(steps), at = topics.findIndex((x) => x.id === step.topic), topic = topics[at];
   const leave = topic && i < topic.start + topic.count - 1 ? topic.start + topic.count : null; // where "next topic" goes
 
+  /** At the start of the demo nothing was touched yet, so its sample data starts over in that language too. */
+  const toLanguage = async (code: string) => { await setLanguage(code); if (isDemo() && i === 0) await resetDemo(); };
   const finish = () => { tourFinished(); onClose(); };
 
   // Go to the step's page, then wait for its target to appear and bring it into view.
@@ -75,7 +79,7 @@ function Stops({ steps, onClose }: { steps: ReturnType<typeof stepsFor>; onClose
     }
   }, [i]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useLayoutEffect(() => { if (card.current) setCardH(card.current.offsetHeight); }, [i, ready, size.w]);
+  useLayoutEffect(() => { if (card.current) setCardH(card.current.offsetHeight); }, [i, ready, size.w, rtl]);
   useEffect(() => { if (ready) card.current?.querySelector<HTMLButtonElement>("[data-primary]")?.focus(); }, [ready, i]);
 
   useEffect(() => {
@@ -109,7 +113,12 @@ function Stops({ steps, onClose }: { steps: ReturnType<typeof stepsFor>; onClose
         className={`fixed rounded-2xl bg-white p-5 shadow-2xl ring-1 ring-slate-200 transition-opacity duration-200 ${ready ? "opacity-100" : "opacity-0"}`} style={style}>
         {pos && (pos.side === "below" || pos.side === "above") && <span aria-hidden className="absolute h-0 w-0"
           style={{ left: pos.arrow - 9, borderLeft: "9px solid transparent", borderRight: "9px solid transparent", ...(pos.side === "below" ? { top: -9, borderBottom: "9px solid var(--color-white)" } : { bottom: -9, borderTop: "9px solid var(--color-white)" }) }} />}
-        {topic && <p className="mb-1 text-xs font-semibold text-brand-700">{t(`tour.topic.${topic.id}`)}</p>}
+        <div className="mb-1 flex min-h-8 items-center gap-2">
+          <p className="min-w-0 flex-1 text-xs font-semibold text-brand-700">{topic && t(`tour.topic.${topic.id}`)}</p>
+          {LANGUAGES.filter((l) => l.code !== i18n.language).map((l) => (
+            <button key={l.code} type="button" lang={l.code} data-tour-lang onClick={() => void toLanguage(l.code)} className="min-h-8 shrink-0 rounded-full border border-slate-200 px-3 text-xs font-medium text-slate-700 hover:bg-slate-50"><AppIcon n="globe" /> {l.label}</button>
+          ))}
+        </div>
         <div className="mb-1 flex items-center gap-2">
           <span aria-hidden className="text-2xl"><AppIcon n={step.icon} /></span>
           <h2 id="tour-title" className="min-w-0 flex-1 font-bold text-slate-900">{t(`tour.${step.id}.title`)}</h2>
@@ -126,6 +135,9 @@ function Stops({ steps, onClose }: { steps: ReturnType<typeof stepsFor>; onClose
               {topics.map((x) => <button key={x.id} type="button" onClick={() => setI(x.start)} className="min-h-9 rounded-full border border-slate-200 px-3 text-xs font-medium text-slate-700 hover:bg-slate-50">{t(`tour.topic.${x.id}`)}</button>)}
             </div>
           </div>
+        )}
+        {last && isDemo() && onPhone() && (
+          <button type="button" onClick={() => { finish(); askToComputer(); }} className="mt-3 min-h-11 w-full rounded-lg bg-brand-700 px-4 text-sm font-semibold text-white hover:bg-brand-800"><AppIcon n="send" /> {t("toComputer.open")}</button>
         )}
         <div className="mt-4 flex items-center gap-2">
           {!last && <button type="button" onClick={finish} className="min-h-10 rounded-lg px-1.5 text-sm text-slate-500 hover:text-slate-800">{t("tour.skip")}</button>}

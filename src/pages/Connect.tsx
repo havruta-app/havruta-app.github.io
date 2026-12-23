@@ -21,13 +21,16 @@ import { confetti, toast } from "../components/fx";
 import { takeReconnect } from "../components/syncErrors";
 import { track } from "../usageLazy";
 import { isDemo } from "../demo/mode";
+import { onPhone } from "../lib/phone";
 import type { SessionLogin } from "../moodle/extensionBridge";
 import { AppIcon } from "../components/ui/AppIcons";
 
+const ToComputer = lazy(() => import("../components/ToComputer"));
 const SessionConnect = lazy(() => import("../components/SessionMode").then((m) => ({ default: m.SessionConnect })));
 
 export function Connect() {
   const { t, i18n } = useTranslation();
+  const [send, setSend] = useState(false);
   const lang = i18n.language as "he" | "en";
   const [instId, setInstId] = useState(INSTITUTIONS[0].id);
   const inst = INSTITUTIONS.find((i) => i.id === instId);
@@ -192,11 +195,13 @@ export function Connect() {
 
   return (
     <>
+    {send && <Suspense fallback={null}><ToComputer onClose={() => setSend(false)} /></Suspense>}
     {stage && <ConnectProgress stage={stage} site={(() => { try { return new URL(siteUrl).host; } catch { return ""; } })()} />}
     <Card className="mx-auto max-w-xl">
       <form onSubmit={submit} className="space-y-4">
         <h1 className="text-xl font-bold">{t("connect.title")}</h1>
         <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600 ring-1 ring-slate-200"><AppIcon n="phone" /> {t("pair.connectHint")} <a href="#/settings" onClick={() => sessionStorage.setItem("havruta.scrollTo", "set-pair")} className="font-medium text-brand-700 hover:underline">{t("pair.connectHintLink")}</a></p>
+        {onPhone() && <button type="button" onClick={() => setSend(true)} className="min-h-11 w-full rounded-lg border border-slate-200 px-3 text-start text-sm font-medium text-brand-700 hover:bg-slate-50"><AppIcon n="send" /> {t("toComputer.connectHint")}</button>}
         <details className="text-xs text-slate-500">
           <summary className="cursor-pointer">{t("pair.pasteLabel")}</summary>
           <Input dir="ltr" className="mt-1" placeholder="https://havruta-app.github.io/#pair=…" aria-label={t("pair.pasteLabel")}

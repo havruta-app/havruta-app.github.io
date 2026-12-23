@@ -66,3 +66,21 @@ test("topics: start from one, and jump to the next", async ({ page, errors }) =>
   await card.getByRole("button", { name: "הבא", exact: true }).click(); // the last stop of a topic offers only "next"
   await expect(card.getByRole("button", { name: "לנושא הבא" })).toHaveCount(0);
 });
+
+test("the language can be changed inside the tour, and the sample data follows", async ({ page, errors }) => {
+  void errors;
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto("./");
+  await page.evaluate(() => localStorage.setItem("havruta.lang", "en"));
+  await page.goto("./?demo=student");
+  const card = page.locator("[aria-labelledby=tour-title]");
+  await expect(card).toContainText("Welcome to Havruta", { timeout: 25_000 });
+  await card.getByRole("button", { name: "עברית" }).click();
+  await expect(card).toContainText("ברוכים הבאים לחברותא", { timeout: 25_000 });
+  await expect(page.locator("main")).toContainText("חדו\"א 2מ׳", { timeout: 15_000 }); // sample courses in Hebrew
+  if (process.env.SHARE_SHOT) await page.screenshot({ path: process.env.SHARE_SHOT });
+  await card.getByRole("button", { name: "הבא", exact: true }).click();
+  await card.getByRole("button", { name: "English" }).click(); // later on: same stop, other language
+  await expect(card).toHaveAttribute("data-tour-step", /^2\//);
+  await expect(card.getByRole("button", { name: "Next", exact: true })).toBeVisible();
+});

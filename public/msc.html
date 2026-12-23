@@ -5,6 +5,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#1e3a5f">
+<script>
+/* The extension can't be installed on a phone, so a phone opens the demo right away; the link to continue on a computer is there. */
+(function () {
+  try {
+    sessionStorage.setItem("havruta.from", "msc");
+    if (!localStorage.getItem("havruta.lang")) localStorage.setItem("havruta.lang", "he");
+    if (location.search.indexOf("page") < 0 && matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) < 600) location.replace("./?demo=student");
+  } catch (e) { /* no storage: the page itself is shown */ }
+})();
+</script>
 <title>חברותא לתואר שני · קורסים, תרגול ומחקר בלי בלגן</title>
 <meta name="description" content="תואר ראשון ותואר שני בנפרד, כלים למתרגלים, וכל ההגשות ביומן אחד. חינם, בלי הרשמה.">
 <link rel="icon" type="image/svg+xml" href="./favicon.svg">

@@ -75,6 +75,16 @@ const html = (p) => `<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#1e3a5f">
+<script>
+/* The extension can't be installed on a phone, so a phone opens the demo right away; the link to continue on a computer is there. */
+(function () {
+  try {
+    sessionStorage.setItem("havruta.from", "${p.id}");
+    if (!localStorage.getItem("havruta.lang")) localStorage.setItem("havruta.lang", "he");
+    if (location.search.indexOf("page") < 0 && matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) < 600) location.replace("./?demo=student");
+  } catch (e) { /* no storage: the page itself is shown */ }
+})();
+</script>
 <title>${p.title}</title>
 <meta name="description" content="${p.desc}">
 <link rel="icon" type="image/svg+xml" href="./favicon.svg">

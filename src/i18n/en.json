@@ -5690,5 +5690,19 @@
     "courseClosed": "This course is closed to students right now. It will update when the university opens it.",
     "closed_one": "1 course is closed to students and will appear once it opens",
     "closed_other": "{{count}} courses are closed to students and will appear once they open"
+  },
+  "toComputer": {
+    "title": "Continue on your computer",
+    "why": "Connecting Moodle for the first time is easiest on a computer, where the extension installs in one click. Send yourself the link and open it there.",
+    "whatsapp": "Send to myself on WhatsApp",
+    "whatsappHint": "Pick your own name in the list",
+    "mail": "Send to myself by email",
+    "copy": "Copy the link",
+    "after": "Once the computer is connected, a QR code brings everything to your phone.",
+    "here": "Connect from this phone anyway",
+    "open": "Connect my courses",
+    "connectHint": "Easier on a computer. Send myself the link",
+    "subject": "Havruta: connect from the computer",
+    "message": "Havruta: all your courses in one place. Open on the computer and connect Moodle:"
   }
 }
