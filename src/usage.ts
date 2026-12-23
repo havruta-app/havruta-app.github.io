@@ -15,7 +15,7 @@ import { notCountedHere } from "./analytics";
 /** GoatCounter site code. Only the live site counts, never local copies or tests. */
 export const USAGE_SITE: string | null = typeof location !== "undefined" && location.hostname === "havruta-app.github.io" ? "havruta" : null;
 
-export const SCREENS = ["dashboard", "courses", "course", "calendar", "schedule", "grades", "recordings", "groups", "mail", "messages", "hours",
+export const SCREENS = ["campus", "dashboard", "courses", "course", "calendar", "schedule", "grades", "recordings", "groups", "mail", "messages", "hours",
   "cards", "notes", "focus", "settings", "connect", "admin", "about", "share", "other"] as const;
 export type Action = "exams-to-calendar" | "timetable-to-calendar" | "gcal-sync" | "connect-start" | "connect-ok" | "connect-fail" | "pair-ok" | "sync" | "focus-start" | "ai-ask" | "group-create"
   | "group-join" | "room-join" | "post" | "share-link" | "timetable-share" | "mail-connect" | "mail-send" | "cloud-connect" | "install"

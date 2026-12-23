@@ -1,7 +1,7 @@
 /** Talks to the Havruta browser extension (see /extension) through window.postMessage. */
 
 /** Version of the extension zip this build of the site ships (kept in step with extension/manifest.json by a test). */
-export const LATEST_EXTENSION = "0.7.0";
+export const LATEST_EXTENSION = "0.8.0";
 
 /** true when the installed extension is older than the one this site ships. */
 export function extensionOutdated(installed: string | null, latest = LATEST_EXTENSION): boolean {
@@ -55,7 +55,7 @@ export function requestTokenViaExtension(siteUrl: string, timeoutMs = 10 * 60 * 
 export const extensionSupportsFiles = (v: string | null) => !!v && !extensionOutdated(v, "0.7.0");
 
 /** Asks the extension for permission to this Moodle site only (it opens a page with an Allow button). */
-export function requestFileAccess(siteUrl: string, timeoutMs = 3 * 60 * 1000): Promise<void> {
+export function requestFileAccess(siteUrl: string, timeoutMs = 3 * 60 * 1000, portal = false): Promise<void> {
   const requestId = crypto.randomUUID();
   return new Promise((resolve, reject) => {
     const onMsg = (e: MessageEvent) => {
@@ -67,7 +67,7 @@ export function requestFileAccess(siteUrl: string, timeoutMs = 3 * 60 * 1000): P
     const timer = setTimeout(() => { cleanup(); reject(new ExtensionTokenError("TIMEOUT")); }, timeoutMs);
     const cleanup = () => { clearTimeout(timer); window.removeEventListener("message", onMsg); };
     window.addEventListener("message", onMsg);
-    window.postMessage({ type: "havruta:request-access", siteUrl, requestId }, location.origin);
+    window.postMessage({ type: "havruta:request-access", siteUrl, requestId, portal }, location.origin);
   });
 }
 

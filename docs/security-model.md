@@ -145,3 +145,9 @@ A group can be announced to its course (`src/social/openGroups.ts`). The announc
 - Files stay in memory only: up to six, cleared when leaving the course's grading screen. Requests use `no-store`, so the browser's disk cache does not keep them either.
 - Submitted HTML is shown as source text; SVG only inside `<img>`; notebooks never render HTML output; downloads use a neutral type so a submitted page cannot open as part of this site.
 - ZIP files are listed from their index without unpacking, with limits on the number of files, total size and ratio.
+
+## Deadlines from university systems (extension 0.8.0+)
+- The sites that may be read are a fixed list in `extension/portals.js`. The app and `selectors.json` cannot add to it, and each site also needs the browser's own permission, asked on the extension's approval page.
+- `selectors.json` is refreshed daily from this site and used only if it passes a strict check (known systems and fields, short strings, date patterns without repeated groups). A date counts as a deadline only next to a word such as "due" or under such a table heading. It is data: there is no `eval` and no remote code. Otherwise the copy inside the extension is used.
+- Pages are fetched with the student's existing login. Passwords are never read. A redirect to another site ends the read. The page is parsed without running scripts, and only title, date and link leave the content script. User, session and key parameters are removed from links.
+- The addresses of the pages stay on this device (`campus.portals`) and are not backed up. The tasks themselves are backed up like any planner item.

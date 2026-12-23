@@ -11,6 +11,8 @@
   window.addEventListener("message", (e) => {
     if (e.source !== window || e.origin !== location.origin) return;
     const d = e.data;
+    // After an update the old copy of this script stays on the page, cut off. It must not answer for the new one.
+    if (!chrome.runtime?.id) return;
     if (d?.type === "havruta:ping-extension") announce();
     // A submitted file for the grading screen: streamed in parts through a port, nothing is kept.
     if (d?.type === "havruta:fetch-file" && typeof d.url === "string" && typeof d.requestId === "string") {
@@ -23,8 +25,20 @@
       port.postMessage({ url: d.url });
     }
     if (d?.type === "havruta:fetch-file-cancel") { const p = ports.get(d.requestId); ports.delete(d.requestId); p?.disconnect(); }
+    // Deadlines from a university system the student connected: only titles, dates and links reach the page.
+    if ((d?.type === "havruta:portal-fetch" || d?.type === "havruta:portal-disconnect") && typeof d.source === "string" && typeof d.requestId === "string") {
+      const send = (m) => window.postMessage({ type: "havruta:portal-result", requestId: d.requestId, ...m }, location.origin);
+      try {
+        chrome.runtime.sendMessage({ type: d.type, source: d.source, pages: d.pages }, (res) => {
+          if (chrome.runtime.lastError || !res) return send({ error: "EXTENSION_ERROR" });
+          if (res.error || res.ok) return send(res);
+          const read = res.pages.map((p) => { try { return p.error ? p : globalThis.HavrutaPortals.parse(p.text, res.rules, p.url); } catch { return { error: "PARSE" }; } });
+          send({ ok: true, items: read.flatMap((r) => r.items ?? []), errors: read.map((r) => r.error ?? null) });
+        });
+      } catch { send({ error: "EXTENSION_ERROR" }); }
+    }
     if ((d?.type === "havruta:request-token" || d?.type === "havruta:request-access") && typeof d.siteUrl === "string" && typeof d.requestId === "string") {
-      chrome.runtime.sendMessage({ type: d.type, siteUrl: d.siteUrl, requestId: d.requestId }, (res) => {
+      chrome.runtime.sendMessage({ type: d.type, siteUrl: d.siteUrl, requestId: d.requestId, portal: d.portal === true }, (res) => {
         if (!res?.ok) window.postMessage({ type: "havruta:token-result", requestId: d.requestId, ok: false, error: res?.error ?? "EXTENSION_ERROR" }, location.origin);
       });
     }

@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "__MSG_name__",
   "description": "__MSG_description__",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "default_locale": "en",
   "minimum_chrome_version": "121",
   "permissions": [
@@ -33,6 +33,7 @@
         "http://127.0.0.1/*"
       ],
       "js": [
+        "portal-engine.js",
         "content.js"
       ],
       "run_at": "document_start"

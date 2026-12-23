@@ -131,6 +131,16 @@ export default function CommandPalette({ onClose }: { onClose: () => void }) {
         ] as const).map(([id, icon, label, words]) => act(`${id}:${c.id}`, icon, `${t(label)} · ${courseName(c)}`, words, `${at(c.id)}?tab=staff&tool=${id}`)))),
       );
       if (live) setData(items);
+      // The university's own links, only for its students (any of the five in demo mode).
+      const [{ campusesFor, loadPack }, { isOwnerDevice }] = await Promise.all([import("../campus/registry"), import("../admin/useIsAdmin")]);
+      const packs = await Promise.all(campusesFor((await db.accounts.toArray()).map((a) => a.institutionId), await isOwnerDevice()).map(loadPack));
+      const lang = i18n.language.startsWith("he") ? "he" : "en";
+      const links = packs.flatMap((p) => p.campusShortcuts.map((s): Item => ({
+        id: `u:${p.institutionId}:${s.id}`, icon: s.icon, tone: "teal", kind: t("palette.kind.campus"), group: "pages", title: s.label[lang],
+        extra: `${p.displayName.he} ${p.displayName.en} ${s.label.he} ${s.label.en} campus קמפוס`, run: () => (s.url.startsWith("#") ? openHash(s.url) : void window.open(s.url, "_blank", "noopener,noreferrer")),
+      })));
+      if (packs.length) links.push(act("campus", "building", t("nav.campus"), "campus university links portal קמפוס אוניברסיטה קישורים", "#/campus"));
+      if (live) setData([...items, ...links]);
     })();
     return () => { live = false; };
   }, [t, i18n.language]);

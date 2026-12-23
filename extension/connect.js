@@ -24,6 +24,17 @@ const F = he ? {
   points: ["Only files you open in Havruta, with the access you already have in Moodle.", "A file goes only to the Havruta tab that asked for it.", "The extension doesn't keep files or send them anywhere else."],
   allow: "Allow",
 };
+const P = he ? {
+  title: "חיבור מערכת של המוסד לחברותא",
+  body: "חברותא מבקשת לקרוא את מועדי ההגשה מהעמודים שבחרתם באתר הזה:",
+  points: ["הקריאה נעשית עם ההתחברות שכבר יש לכם בדפדפן. הסיסמה לא נקראת ולא נשמרת.", "לחברותא עוברים רק שם המטלה, המועד והקישור.", "אפשר לנתק בכל רגע במסך הקמפוס בחברותא."],
+  allow: "אישור",
+} : {
+  title: "Connect a university system to Havruta",
+  body: "Havruta is asking to read deadlines from the pages you chose on this site:",
+  points: ["It uses the login you already have in this browser. Your password is never read or kept.", "Only the name of the task, its date and its link go to Havruta.", "You can disconnect at any time on the Campus screen in Havruta."],
+  allow: "Allow",
+};
 function show(x) {
   $("title").textContent = x.title;
   $("body").textContent = x.body;
@@ -36,7 +47,7 @@ const id = new URLSearchParams(location.search).get("id");
 const showError = (m) => { $("error").textContent = m; $("error").hidden = false; };
 
 const req = await chrome.runtime.sendMessage({ type: "havruta:get-request", id });
-show(req?.files ? F : T);
+show(req?.portal ? P : req?.files ? F : T);
 if (!req?.ok) {
   showError(T.expired);
   $("allow").disabled = true;
@@ -44,8 +55,8 @@ if (!req?.ok) {
   $("site").textContent = req.siteUrl;
   $("allow").addEventListener("click", async () => {
     const origin = `${new URL(req.siteUrl).origin}/*`;
-    const has = await chrome.permissions.contains({ origins: [origin] });
-    const granted = has || (await chrome.permissions.request({ origins: [origin] }));
+    // Asked at once, with nothing awaited before it: Firefox allows this only straight from the click. Already granted = yes.
+    const granted = await chrome.permissions.request({ origins: [origin] }).catch(() => false);
     if (!granted) return showError(T.denied);
     $("allow").disabled = true;
     const res = await chrome.runtime.sendMessage({ type: "havruta:launch", id });

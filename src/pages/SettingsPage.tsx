@@ -124,6 +124,7 @@ export function SettingsPage() {
           <h2 className="font-semibold"><AppIcon n="puzzle" /> {t("modules.title")}</h2><p className="text-xs text-slate-500">{t("modules.hint")}</p>
           {MODULES.map((m) => <label key={m} className="flex min-h-9 items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4" checked={!modsOff.includes(m)} onChange={(e) => void setModule(m, e.target.checked)} />{t(`modules.${m}`)}</label>)}
         </Card>
+        <a href="#/campus" className="block rounded-2xl border border-slate-200 bg-white p-4 text-sm shadow-sm hover:bg-slate-50"><span className="font-semibold"><AppIcon n="building" /> {t("campus.title")}</span><span className="block text-xs text-slate-500">{t("campus.settings")}</span></a>
         <a href="#/hours" className="block rounded-2xl border border-slate-200 bg-white p-4 text-sm shadow-sm hover:bg-slate-50"><span className="font-semibold"><AppIcon n="users" /> {t("hours.title")}</span><span className="block text-xs text-slate-500">{t("hours.setSub")}</span></a>
         <a href="#/miluim" className="block rounded-2xl border border-slate-200 bg-white p-4 text-sm shadow-sm hover:bg-slate-50"><span className="font-semibold"><AppIcon n="medal" /> {t("miluim.title")}</span><span className="block text-xs text-slate-500">{t("miluim.setSub")}</span></a>
       </SettingsGroup>

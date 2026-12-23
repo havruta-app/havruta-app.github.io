@@ -4,6 +4,7 @@
  * the moderation list is signed locally and published to relays (and/or downloaded as moderation.json).
  * The key can be kept in this device's vault as "admin-nostr-sk": never backed up, exported or paired.
  */
+import CampusHealth from "../campus/CampusHealth";
 import { useEffect, useMemo, useState } from "react";
 import { ShowMore, usePaged } from "../components/ShowMore";
 import { useTranslation } from "react-i18next";
@@ -157,7 +158,7 @@ export function AdminPage() {
           {tab === "moderation" && <Moderation draft={draft} save={save} />}
           {tab === "publish" && <Publish sk={sk} draft={draft} save={save} />}
           {tab === "ads" && <Ads />}
-          {tab === "traffic" && <div className="space-y-4"><Traffic /><Community /></div>}
+          {tab === "traffic" && <div className="space-y-4"><Traffic /><Community /><CampusHealth /></div>}
         </>
       )}</DraftProvider>
     </div>

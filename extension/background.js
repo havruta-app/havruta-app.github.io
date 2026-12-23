@@ -18,11 +18,13 @@
  * The login may also end in another tab (some identity providers open one): any tab whose token
  * is signed with a pending request's one-time passport is accepted.
  *
- * It can also bring a submitted file to the grading screen (see sendFile below).
+ * It can also bring a submitted file to the grading screen (see sendFile below), and read the deadlines page of a
+ * university system the student connected (see readPortal below).
  *
  * All state lives in chrome.storage.session so the worker can be suspended mid-login (2FA can take minutes).
  */
 import { decodeTokenUrl, signedFor } from "./token.js";
+import { MAX_PAGES, PORTALS, readPage, portalPage, selectorsOk, SELECTORS_URL } from "./portals.js";
 export { parseLaunchRedirect, siteVariants } from "./token.js";
 
 const APP_ORIGINS = ["https://havruta-app.github.io"];
@@ -93,6 +95,31 @@ chrome.runtime.onConnect.addListener((port) => {
   });
 });
 
+/**
+ * The pages a student asked to read deadlines from. The text goes to the content script of the same tab, which takes out
+ * titles, dates and links only (portal-engine.js). Nothing of it is stored or logged.
+ */
+async function selectors() {
+  const { sel } = await chrome.storage.session.get("sel");
+  if (sel && Date.now() - sel.at < 24 * 3600e3) return sel.data;
+  let data = null;
+  try {
+    const r = await fetch(SELECTORS_URL, { credentials: "omit", cache: "no-cache", signal: AbortSignal.timeout(8000) }), j = r.ok ? await r.json() : null;
+    if (selectorsOk(j)) data = j;
+  } catch { /* offline: the copy inside the extension */ }
+  data ??= await (await fetch(chrome.runtime.getURL("selectors.json"))).json();
+  await chrome.storage.session.set({ sel: { at: Date.now(), data } });
+  return data;
+}
+async function readPortal(source, pages) {
+  if (!Object.hasOwn(PORTALS, source) || !Array.isArray(pages) || !pages.length || pages.length > MAX_PAGES || !pages.every((p) => portalPage(source, p))) return { error: "NOT_ALLOWED" };
+  const origins = [...new Set(pages.map((p) => `${new URL(p).origin}/*`))];
+  if (!(await chrome.permissions.contains({ origins }))) return { error: "NO_PERMISSION" };
+  const rules = (await selectors()).portals[source], out = [];
+  for (const p of pages) out.push(await readPage(source, p, AbortSignal.timeout(25_000)).catch(() => ({ error: "NETWORK" })));
+  return { rules, pages: out };
+}
+
 const store = chrome.storage.session;
 const getReq = async (id) => (await store.get(`req:${id}`))[`req:${id}`];
 const setReq = (req) => store.set({ [`req:${req.id}`]: req });
@@ -140,7 +167,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       try { siteUrl = normaliseSite(msg.siteUrl); } catch (e) { return sendResponse({ ok: false, error: e.message }); }
       for (const old of await pending()) if (Date.now() - old.created > TIMEOUT_MS) await delReq(old.id);
       const id = crypto.randomUUID();
-      const req = { id, siteUrl, requestId: msg.requestId, replyTabId: sender.tab.id, created: Date.now(), files };
+      const req = { id, siteUrl, requestId: msg.requestId, replyTabId: sender.tab.id, created: Date.now(), files, portal: files && msg.portal === true };
       await setReq(req);
       // Already approved this Moodle site before: skip the approval page and go straight to Moodle.
       if (await chrome.permissions.contains({ origins: [`${new URL(siteUrl).origin}/*`] })) {
@@ -153,9 +180,17 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       return sendResponse({ ok: true });
     }
 
+    if (msg?.type === "havruta:portal-fetch" || msg?.type === "havruta:portal-disconnect") {
+      if (!sender.tab || !appAllowed(sender.url)) return sendResponse({ error: "NOT_ALLOWED" });
+      if (msg.type === "havruta:portal-fetch") return sendResponse(await readPortal(msg.source, msg.pages).catch(() => ({ error: "NETWORK" })));
+      if (!Object.hasOwn(PORTALS, msg.source)) return sendResponse({ error: "NOT_ALLOWED" });
+      for (const o of PORTALS[msg.source]) await chrome.permissions.remove({ origins: [`${o}/*`] }).catch(() => {});
+      return sendResponse({ ok: true });
+    }
+
     if (msg?.type === "havruta:get-request") {
       const req = await getReq(msg.id);
-      return sendResponse(req ? { ok: true, siteUrl: req.siteUrl, files: !!req.files } : { ok: false });
+      return sendResponse(req ? { ok: true, siteUrl: req.siteUrl, files: !!req.files, portal: !!req.portal } : { ok: false });
     }
 
     if (msg?.type === "havruta:launch") {
@@ -235,6 +270,6 @@ chrome.runtime.onInstalled.addListener(async () => {
   const matches = chrome.runtime.getManifest().content_scripts?.[0]?.matches ?? [];
   const tabs = await chrome.tabs.query({ url: matches }).catch(() => []);
   for (const tab of tabs) {
-    if (tab.id != null) await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["content.js"] }).catch(() => {});
+    if (tab.id != null) await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["portal-engine.js", "content.js"] }).catch(() => {});
   }
 });

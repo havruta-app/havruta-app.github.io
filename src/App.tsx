@@ -28,6 +28,7 @@ const FeedbackBubble = lazy(() => import("./components/FeedbackBubble"));
 const SchedulePage = lazy(() => import("./pages/SchedulePage").then((m) => ({ default: m.SchedulePage })));
 const MailPage = lazy(() => import("./pages/MailPage").then((m) => ({ default: m.MailPage })));
 const FreePage = lazy(() => import("./pages/FreePage"));
+const CampusPage = lazy(() => import("./pages/CampusPage"));
 const MiluimPage = lazy(() => import("./pages/MiluimPage"));
 const HoursPage = lazy(() => import("./pages/HoursPage"));
 const FocusPage = lazy(() => import("./pages/FocusPage").then((m) => ({ default: m.FocusPage })));
@@ -73,7 +74,7 @@ const NO_COLORS: CourseColors = {};
 // A #pair= link from another device's QR code: keep it for this tab and clean the address bar.
 capturePairLink();
 
-const TITLED = ["calendar", "cards", "courses", "focus", "grades", "groups", "hours", "mail", "notes", "recordings", "schedule", "settings"] as const;
+const TITLED = ["calendar", "campus", "cards", "courses", "focus", "grades", "groups", "hours", "mail", "notes", "recordings", "schedule", "settings"] as const;
 
 export default function App() {
   const { t, i18n } = useTranslation();
@@ -187,6 +188,9 @@ export default function App() {
   // Shown in the menu only for students who track scholarship hours.
   const hasHours = useLiveQuery(async () => unlocked && !(await modulesOff()).includes("hours") && (await db.kv.where("key").startsWith("private.hours.p.").filter((r) => !!r.value).count()) > 0, [unlocked]) ?? false;
 
+  // Only for the five universities that have a Campus Pack, for the site's owner, and in demo mode.
+  const hasCampus = useLiveQuery(async () => unlocked && (isDemo() || (await db.accounts.toArray()).some((a) => /^il-(technion|tau|huji|bgu|haifa)$/.test(a.institutionId))), [unlocked]) ?? false;
+
   const nav: NavItem[] = [
     { id: "", label: t("nav.dashboard"), icon: "sun", tone: "amber", group: "main" },
     { id: "courses", label: t("nav.courses"), icon: "book", tone: "sky", group: "main" },
@@ -199,6 +203,7 @@ export default function App() {
     { id: "cards", label: t("nav.cards"), icon: "layers", tone: "violet", group: "tools" },
     { id: "notes", label: t("nav.notes"), icon: "notebook", tone: "mint", group: "tools" },
     { id: "focus", label: t("nav.focus"), icon: "timer", tone: "slate", group: "tools" },
+    ...(hasCampus || ownerDevice ? [{ id: "campus", label: t("nav.campus"), icon: "building" as const, tone: "teal" as const, group: "tools" as const }] : []),
     ...(hasHours ? [{ id: "hours", label: t("nav.hours"), icon: "heart" as const, tone: "rose" as const, group: "tools" as const }] : []),
     ...(ownerDevice ? [{ id: "admin", label: t("nav.admin"), icon: "shield" as const, tone: "slate" as const, group: "end" as const }] : []),
     { id: "settings", label: t("nav.settings"), icon: "sliders", tone: "slate", group: "end" },
@@ -243,6 +248,7 @@ export default function App() {
   else if (route[0] === "mail") page = <MailPage />;
   else if (route[0] === "schedule") page = <SchedulePage />;
   else if (route[0] === "free") page = <FreePage />;
+  else if (route[0] === "campus") page = <CampusPage />;
   else if (route[0] === "miluim") page = <MiluimPage />;
   else if (route[0] === "hours") page = <HoursPage />;
   else if (route[0] === "courses") page = <Dashboard mode="courses" />;
