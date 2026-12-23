@@ -141,10 +141,11 @@ Moodle deliberately gives tokens only to its official app: `launch.php` redirect
 - **Owner moderation is soft control:** it applies in the official app only. Relays may keep hidden posts, anyone can read them with another client, and a blocked user can make a new key. A suspended user always keeps access to their own data and exports.
 - Institution URLs marked "not verified" in `src/moodle/institutions.ts` are guesses. Confirm each one before launch.
 - First load is ~457 KB of JavaScript (~149 KB gzipped), plus ~8 KB of texts for the first screen; `npm run check:bundle` fails the build above 480 KB / 155 KB. Pages, languages, Nostr, cloud, the AI SDKs, MSAL, KaTeX, pdf.js, the planner, notebook, staff tools and admin panel load on demand. React and Dexie alone are about 330 KB, so going much lower would mean replacing them.
-- File attachments in the public feed are view links: anyone with the link can open the file. In study groups files are encrypted by default; when a cloud doesn't allow a direct download from the page, the receiver downloads the `.hvenc` file and picks it.
+- File attachments in the public feed are view links: anyone with the link can open the file. In study groups files are encrypted by default; from Dropbox they open in one click; from Google Drive in one click on a computer with the extension (0.10.0+), and otherwise the receiver downloads the `.hvenc` file and picks it.
 - The live room is not stored. The whiteboard is kept for everyone in the group, except pictures drawn into it.
 - Taking a member out of a group (its creator only) stops new messages from reaching them; what they already received stays with them.
-- Dropbox attachments need the `sharing.write` permission on the Dropbox app (App Console → Permissions); users who connected before it was added reconnect once.
+- Dropbox attachments need the `sharing.write` permission on the Dropbox app (App Console → Permissions); users who connected before it was added get a "Reconnect Dropbox" button when they attach a file.
+- Large share links live on public relays. Whoever opens one puts it back on the relays that dropped it, so a link nobody opens for a long time may still disappear.
 - Study rooms are a full mesh: best up to about 6 people. Without a TURN server, some networks (often university Wi-Fi) block direct connections.
 - Demo mode is sample data only: it never connects to Moodle, relays or clouds.
 - Reminders: Havruta has no server, so while it is closed notifications come from what the student connects: Google Calendar (deadlines, on any phone), and the extension on a computer with the browser open (0.10.0+: deadlines, new grades and assignments, also sent encrypted to the phone). With the computer off, a new grade is seen only when Havruta is opened. The background check does not cover a Moodle that gives no key (session mode). On iPhone, notifications need the app on the Home Screen (iOS 16.4+).
@@ -200,7 +201,8 @@ Included third-party code keeps its own license:
 **מגבלות שכדאי להכיר:**
 - באוניברסיטאות עם הזדהות מוסדית (SSO), כמו רוב האוניברסיטאות בארץ: במחשב מתחברים בלי תוסף (מעתיקים קישור אחד מ-Moodle) או עם התוסף בלחיצה אחת. בטלפון מצמדים מהמחשב בקוד QR. אתרי Moodle ישנים מגרסה 4.4 (כמו חיפה 2025), ואתרים שכיבו את הגישה לאפליקציות, מתחברים דרך התוסף (מגרסה 0.9.0) ב**מצב סשן**: קריאה בלבד, עם ההתחברות של הדפדפן במחשב הזה. ההגשה נעשית ב-Moodle, ובאתרים עם עיצוב חריג ייתכנו פרטים חסרים.
 - כתובות המוסדות שמסומנות "לא אומתו" עוד לא נבדקו מול חשבון אמיתי.
-- הפוסטים הציבוריים בפיד לא מוצפנים. הפוסטים והקבצים בקבוצות כן מוצפנים.
+- הפוסטים הציבוריים בפיד לא מוצפנים. הפוסטים והקבצים בקבוצות כן מוצפנים. קובץ מוצפן מ-Dropbox נפתח בלחיצה; מ-Google Drive בלחיצה רק במחשב עם התוסף (מגרסה 0.10.0), ובלעדיו מורידים את הקובץ ובוחרים אותו.
+- קישורי שיתוף גדולים נשמרים בשרתי Nostr ציבוריים. מי שפותח קישור מחזיר אותו לשרתים שמחקו אותו, אבל קישור שאף אחד לא פותח זמן רב עלול להיעלם.
 - המודרציה של בעל הפרויקט פועלת רק באפליקציה הרשמית. שרתי Nostr ציבוריים עשויים לשמור פוסטים מוסתרים. משתמש מושעה תמיד יכול לגשת לנתונים שלו ולייצא אותם.
 - חדרי למידה הם רשת מלאה: הכי טוב עד כ-6 אנשים. בלי שרת TURN, חלק מרשתות ה-Wi-Fi באוניברסיטאות חוסמות חיבור ישיר.
 - תזכורות: לחברותא אין שרת, אז כשהיא סגורה ההתראות מגיעות ממה שהסטודנט חיבר: יומן Google (הגשות ומבחנים, בכל טלפון), והתוסף במחשב עם דפדפן פתוח (מגרסה 0.10.0: הגשות, ציונים ומטלות חדשים, גם בהתראה מוצפנת לטלפון). כשהמחשב כבוי, ציון חדש מתגלה רק בפתיחת חברותא. הבדיקה ברקע לא מכסה Moodle שלא נותן מפתח (חיבור דרך הדפדפן). באייפון צריך להוסיף את האפליקציה למסך הבית (iOS 16.4 ומעלה).

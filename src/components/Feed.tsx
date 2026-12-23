@@ -54,7 +54,7 @@ const verifiedCount = (p: Post, staffOf: StaffOf) => trustedVerifiers(p, staffOf
 /** With `exams`, the feed shows only past exams and reconstructions, with their own filters and composer. */
 const Clarify = lazy(() => import("./Clarify"));
 /** `courseKey`: the course id shared by every semester (public course feeds only). */
-export function Feed({ courseHash, courseKey, context, groupId, showAds = true, staffName, exams = false }: { courseHash: string; courseKey?: string; context: string; groupId?: string; showAds?: boolean; staffName?: string; exams?: boolean }) {
+export function Feed({ courseHash, courseKey, altKey, context, groupId, showAds = true, staffName, exams = false }: { courseHash: string; courseKey?: string; altKey?: string; context: string; groupId?: string; showAds?: boolean; staffName?: string; exams?: boolean }) {
   const { t, i18n } = useTranslation();
   const roster = useLiveQuery(() => getKV<string[]>(`roster.${courseHash}`, []), [courseHash]) ?? [];
   const staffKeys = useLiveQuery(() => getKV<Record<string, string>>(`roster.keys.${courseHash}`, {}), [courseHash]) ?? {};
@@ -76,16 +76,16 @@ export function Feed({ courseHash, courseKey, context, groupId, showAds = true, 
     const keep = (p: Post) => !p.hidden && (groupId ? p.groupId === groupId : !p.groupId);
     const here = await db.posts.where("courseHash").equals(courseHash).filter(keep).toArray();
     if (!wide) return here;
-    const other = await db.posts.where("courseKey").equals(courseKey!).filter((p) => keep(p) && p.courseHash !== courseHash).toArray();
+    const other = await db.posts.where("courseKey").anyOf([courseKey!, altKey ?? courseKey!]).filter((p) => keep(p) && p.courseHash !== courseHash).toArray();
     return [...here, ...other];
-  }, [courseHash, courseKey, groupId, wide]);
-  const earlierCount = useLiveQuery(() => (courseKey && !groupId ? db.posts.where("courseKey").equals(courseKey).filter((p) => p.courseHash !== courseHash && !p.parentId && !p.hidden && p.kind !== "past_exam").count() : 0), [courseKey, courseHash, groupId]) ?? 0;
+  }, [courseHash, courseKey, altKey, groupId, wide]);
+  const earlierCount = useLiveQuery(() => (courseKey && !groupId ? db.posts.where("courseKey").anyOf([courseKey, altKey ?? courseKey]).filter((p) => p.courseHash !== courseHash && !p.parentId && !p.hidden && p.kind !== "past_exam").count() : 0), [courseKey, altKey, courseHash, groupId]) ?? 0;
 
   useEffect(() => {
     let close: (() => void) | undefined;
-    subscribeCourse(courseHash, groupId ? undefined : courseKey, { exams, groupId }).then((c) => (close = c)).catch((e) => console.warn(e));
+    subscribeCourse(courseHash, groupId ? undefined : courseKey, { exams, groupId, altKey }).then((c) => (close = c)).catch((e) => console.warn(e));
     return () => close?.();
-  }, [courseHash, courseKey, groupId, exams]);
+  }, [courseHash, courseKey, altKey, groupId, exams]);
 
   const replies = new Map<string, Post[]>();
   const visible = (all ?? []).filter((p) => showModerated || !moderated(p));
@@ -173,6 +173,7 @@ function AttachButton({ files, setFiles, groupId }: { files: Attachment[]; setFi
   // In a study group, files are encrypted before they leave the device unless the author turns it off.
   const [seal, setSeal] = useState(!!groupId);
   const [note, setNote] = useState("");
+  const [again, setAgain] = useState<File[]>([]); // waiting for Dropbox to be connected again
 
   async function pick(list: FileList | null) {
     if (!list?.length) return;
@@ -181,7 +182,7 @@ function AttachButton({ files, setFiles, groupId }: { files: Attachment[]; setFi
   }
 
   async function upload(list: File[]) {
-    setBusy(true); setErr(""); setNote("");
+    setBusy(true); setErr(""); setNote(""); setAgain([]);
     const added: Attachment[] = [];
     try {
       for (const f of list.slice(0, 5 - files.length)) {
@@ -196,12 +197,20 @@ function AttachButton({ files, setFiles, groupId }: { files: Attachment[]; setFi
       }
     } catch (e) {
       const code = errMsg(e);
+      if (code === "DROPBOX_SHARING_SCOPE") setAgain(list.slice(added.length));
       setErr({ NO_CLOUD: t("feed.attachNoCloud"), NO_SHARE: t("feed.attachNoShare"), TOO_BIG: t("feed.attachTooBig"), DROPBOX_SHARING_SCOPE: t("feed.dropboxScope"), CANCELLED: "" }[code] ?? code);
     } finally {
       setFiles([...files, ...added]);
       setBusy(false);
       if (input.current) input.current.value = "";
     }
+  }
+
+  // Dropbox connected before file links were allowed: connecting once more adds the permission.
+  async function reconnect() {
+    const files = again;
+    try { await (await import("../cloud/dropbox")).dropbox.connect(); } catch (e) { if (errMsg(e) !== "CANCELLED") setErr(t("feed.dropboxFailed")); return; }
+    await upload(files);
   }
 
   return (
@@ -235,6 +244,7 @@ function AttachButton({ files, setFiles, groupId }: { files: Attachment[]; setFi
       {note && <p className="text-xs text-amber-700">{note}</p>}
       {files.length > 0 && <p className="text-xs text-slate-500">{files.every((x) => x.sealed) ? t("sealed.note") : groupId ? t("feed.groupFileNote") : t("feed.fileNote")}</p>}
       {err && <Alert tone="error">{err}</Alert>}
+      {again.length > 0 && <Button type="button" variant="subtle" data-dropbox-again disabled={busy} className="text-xs" onClick={() => void reconnect()}>{t("feed.dropboxAgain")}</Button>}
     </div>
   );
 }

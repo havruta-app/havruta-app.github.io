@@ -149,6 +149,7 @@ This is soft control: it applies only in the official app. Relays are public, an
 | Office-hours queue, class pulse | `staff/live.ts` | encrypted Nostr events; the key is in the link; nothing about students is kept |
 | Starter pack | `share/starter.ts` | inside the share link; import fills gaps only |
 | Course reviews | `social/reviews.ts` | public Nostr events (kind 30078) by `courseKey`, signed with HMAC(user key, course), own relay connections, moderated by the owner's list |
+| Course code across semesters | `courses/codeMatch.ts`, `codeOf` in `moodle/sync.ts` | Typed code, else the number found in the university's open course list (looked up only when the short name is unclear, when a course is opened), else the short name. `altKey` keeps the short name's id: read and subscribed, never posted to. Unsure matches are only suggested |
 | Scholarship hours | `life/hours.ts` | `private.hours.*` keys, sealed in backups |
 | Optional modules | `modules.ts` | `modules.off` |
 
@@ -196,7 +197,7 @@ Items become ordinary planner rows with the id `portal:<source>:<externalId>`, s
 | Part | When | What happens |
 |---|---|---|
 | `sync-campus-packs.yml` → `tools/campus-sync/run.mjs` | Mondays | One adapter per campus, each alone. A failure, a changed shape or under half the rows keeps the last good file and marks the campus "stale" in `manifest.json`, which the app shows |
-| `campus-health-canary.yml` → `canary.mjs` | Wednesdays | Links that no longer exist, open data that changed shape, selectors against `fixtures/`. Two failures in a row open an issue labelled `campus-pack-drift`; it is updated when the problems change and closed on recovery |
+| `campus-health-canary.yml` → `canary.mjs` | Wednesdays | Links that no longer exist, open data that changed shape, selectors against `fixtures/`, and whether each Moodle address in `moodle/institutions.ts` still answers and lets apps in (`institutions.mjs`; table in the run summary, never edits the list). Two failures in a row open an issue labelled `campus-pack-drift`; it is updated when the problems change and closed on recovery |
 | "Something changed?" link in the app | any time | A prefilled GitHub issue. Pages behind a login can only be watched this way |
 
 Scheduled workflows run only from the default branch.

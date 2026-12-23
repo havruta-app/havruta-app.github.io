@@ -67,13 +67,16 @@ export function fileUrlAllowed(url) {
     return (u.protocol === "https:" || (u.protocol === "http:" && isLocal(u))) && /\/webservice\/pluginfile\.php\//.test(u.pathname);
   } catch { return false; }
 }
+/** An encrypted attachment in Google Drive: this one address, with a file id and nothing else. */
+export const CLOUD = "https://drive.usercontent.google.com";
+export const cloudUrlAllowed = (url) => typeof url === "string" && /^https:\/\/drive\.usercontent\.google\.com\/download\?id=[\w-]{10,200}&export=download$/.test(url);
 function toBase64(bytes) {
   let s = "";
   for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   return btoa(s);
 }
 async function sendFile(port, url, signal) {
-  if (!port.sender?.tab || !appAllowed(port.sender.url) || !fileUrlAllowed(url)) return port.postMessage({ error: "NOT_ALLOWED" });
+  if (!port.sender?.tab || !appAllowed(port.sender.url) || !(fileUrlAllowed(url) || cloudUrlAllowed(url))) return port.postMessage({ error: "NOT_ALLOWED" });
   const origin = new URL(url).origin;
   if (!(await chrome.permissions.contains({ origins: [`${origin}/*`] }))) return port.postMessage({ error: "NO_PERMISSION" });
   const res = await fetch(url, { credentials: "omit", cache: "no-store", referrerPolicy: "no-referrer", signal });
@@ -293,7 +296,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       try { siteUrl = normaliseSite(msg.siteUrl); } catch (e) { return sendResponse({ ok: false, error: e.message }); }
       for (const old of await pending()) if (Date.now() - old.created > TIMEOUT_MS) await delReq(old.id);
       const id = crypto.randomUUID();
-      const req = { id, siteUrl, requestId: msg.requestId, replyTabId: sender.tab.id, created: Date.now(), files, session, portal: files && msg.portal === true };
+      const req = { id, siteUrl, requestId: msg.requestId, replyTabId: sender.tab.id, created: Date.now(), files, session, portal: files && msg.portal === true, cloud: files && msg.cloud === true && siteUrl === CLOUD };
       await setReq(req);
       // Already approved this Moodle site before: skip the approval page and go straight to Moodle.
       // Session mode has its own approval, also where the site itself was approved for something else.
@@ -366,7 +369,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
     if (msg?.type === "havruta:get-request") {
       const req = await getReq(msg.id);
-      return sendResponse(req ? { ok: true, siteUrl: req.siteUrl, files: !!req.files, session: !!req.session, portal: !!req.portal } : { ok: false });
+      return sendResponse(req ? { ok: true, siteUrl: req.siteUrl, files: !!req.files, session: !!req.session, portal: !!req.portal, cloud: !!req.cloud } : { ok: false });
     }
 
     if (msg?.type === "havruta:launch") {

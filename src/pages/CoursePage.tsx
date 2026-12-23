@@ -11,7 +11,8 @@ import { SITE_URL, whatsappUrl } from "../social/share";
 import { useTranslation } from "react-i18next";
 import { useOverrides } from "../components/Reminders";
 import { useLiveQuery } from "dexie-react-hooks";
-import { db, type Account, type Assignment, type CourseSection } from "../db/db";
+import type { CodeHint } from "../courses/codeMatch";
+import { db, getKV, setKV, type Account, type Assignment, type CourseSection } from "../db/db";
 import { useModulesOff } from "../modules";
 import { isDemo } from "../demo/mode";
 import { toast } from "../components/fx";
@@ -78,6 +79,9 @@ export function CoursePage({ courseId }: { courseId: string }) {
     return () => window.removeEventListener("hashchange", h);
   }, []);
   const course = useLiveQuery(() => db.courses.get(courseId), [courseId]);
+  // The course's own number, from the university's open course list, when the short name does not say it.
+  const named = course && `${course.shortname}|${course.fullname}`;
+  useEffect(() => { if (named) void db.courses.get(courseId).then(async (c) => { if (c) await (await import("../courses/codeMatch")).resolveCode(c); }).catch(() => {}); }, [courseId, named]);
   const sections = useLiveQuery(() => db.sections.where("courseId").equals(courseId).toArray(), [courseId]);
   const unreadForums = useLiveQuery(() => db.discussions.where("courseId").equals(courseId).filter((d) => !d.read).count(), [courseId]) ?? 0;
   const recCount = useRecordingCount(courseId, sections);
@@ -254,10 +258,10 @@ export function CoursePage({ courseId }: { courseId: string }) {
       {tab === "examhub" && <Suspense fallback={<MaterialsSkeleton />}><ExamHub courseId={courseId} onTab={(to, extra) => { history.replaceState(history.state, "", `#/course/${encodeURIComponent(courseId)}?tab=${to}${extra ? `&${extra}` : ""}`); setPicked(to as Tab); keepTab(to); }} /></Suspense>}
       {tab === "feed" && <CourseGroups course={course} />}
       {tab === "feed" && isStaff && account && <StaffKeyCard courseId={course.id} courseHash={course.courseHash} moodleUserId={account.userId} siteUrl={account.siteUrl} />}
-      {tab === "feed" && <Feed courseHash={course.courseHash} courseKey={course.courseKey} context={`${course.fullname} ${course.shortname}`} staffName={staffName} />}
+      {tab === "feed" && <Feed courseHash={course.courseHash} courseKey={course.courseKey} altKey={course.altKey} context={`${course.fullname} ${course.shortname}`} staffName={staffName} />}
       {tab === "exams" && !isLocalCourse(course) && <Suspense fallback={null}><PastExams courseId={course.id} /></Suspense>}
       {tab === "exams" && <CourseCode courseId={course.id} code={course.courseCode} />}
-      {tab === "exams" && <Feed key="exams" exams courseHash={course.courseHash} courseKey={course.courseKey} context={`${course.fullname} ${course.shortname}`} staffName={staffName} showAds={false} />}
+      {tab === "exams" && <Feed key="exams" exams courseHash={course.courseHash} courseKey={course.courseKey} altKey={course.altKey} context={`${course.fullname} ${course.shortname}`} staffName={staffName} showAds={false} />}
       {tab === "reviews" && course.courseKey && <Suspense fallback={<MaterialsSkeleton />}><Reviews key={course.courseKey} course={course} /></Suspense>}
       {tab === "notes" && <Suspense fallback={<MaterialsSkeleton />}><NotesTab courseId={courseId} courseName={courseName(course)} open={params.get("note") ?? undefined} /></Suspense>}
       {tab === "study" && <Suspense fallback={<MaterialsSkeleton />}><StudyTab courseId={courseId} files={studyFiles} courseName={courseName(course)} /></Suspense>}
@@ -448,7 +452,9 @@ function CourseCode({ courseId, code }: { courseId: string; code?: string }) {
   const { t } = useTranslation();
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState(code ?? "");
+  const hint = useLiveQuery(() => getKV<CodeHint | null>(`course.codeHint.${courseId}`, null), [courseId]);
   if (!code) return null;
+  const answer = async (yes: boolean) => { if (yes) await save(hint!.code); else await setKV(`course.codeNo.${courseId}`, hint!.code); await setKV(`course.codeHint.${courseId}`, null); };
   const save = async (v: string) => { const next = await setCourseCode(courseId, v); setValue(next); setEditing(false); };
   return (
     <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600" title={t("semesters.codeHint")}>
@@ -464,6 +470,13 @@ function CourseCode({ courseId, code }: { courseId: string; code?: string }) {
           <bdi className="rounded bg-slate-100 px-1.5 py-0.5 font-mono">{code}</bdi>
           <button type="button" className="text-brand-700 underline" onClick={() => { setValue(code); setEditing(true); }}>{t("semesters.edit")}</button>
         </>
+      )}
+      {hint && hint.code !== code && !editing && (
+        <span data-code-hint className="flex flex-wrap items-center gap-2 rounded-lg bg-amber-50 px-2 py-1 text-amber-900">
+          <span>{t("semesters.found")} <bdi className="font-mono">{hint.code}</bdi> · <bdi>{hint.name}</bdi></span>
+          <button type="button" className="font-medium underline" onClick={() => void answer(true)}>{t("semesters.useFound")}</button>
+          <button type="button" className="underline" onClick={() => void answer(false)}>{t("semesters.notFound")}</button>
+        </span>
       )}
     </div>
   );

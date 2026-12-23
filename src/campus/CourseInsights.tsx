@@ -38,16 +38,16 @@ export default function CourseInsights({ institutionId, code, lecturers = [], ow
 }
 
 function Own({ institutionId, code }: { institutionId: string; code: string }) {
-  const [key, setKey] = useState("");
+  const [key, setKey] = useState(""), [alt, setAlt] = useState<string>();
   useEffect(() => { let live = true; setKey(""); void (async () => {
     // A student of this course gets the same page of ratings as in the course itself.
     const forms = codeForms(code), accounts = new Set((await db.accounts.where("institutionId").equals(institutionId).toArray().catch(() => [])).map((a) => a.id));
     const mine = await db.courses.filter((c) => !!c.courseKey && accounts.has(c.accountId) && codeForms(courseCodeOf(c)).some((f) => forms.includes(f))).first();
     const k = mine?.courseKey ?? await courseKey(institutionId, code);
-    if (live) setKey(k);
+    if (live) { setAlt(mine?.altKey); setKey(k); }
   })(); return () => { live = false; }; }, [institutionId, code]);
   if (!key) return null;
-  return <Suspense fallback={null}><OwnReviews key={key} embedded course={{ courseKey: key, courseHash: key } as Course} /></Suspense>;
+  return <Suspense fallback={null}><OwnReviews key={key} embedded course={{ courseKey: key, altKey: alt, courseHash: key } as Course} /></Suspense>;
 }
 
 function Lecturers({ campus, code, names }: { campus: CampusId; code: string; names: string[] }) {

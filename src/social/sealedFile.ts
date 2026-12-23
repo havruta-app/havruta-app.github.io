@@ -67,16 +67,23 @@ export function openedBlob(o: Opened): { blob: Blob; inline: boolean } {
   return { blob: new Blob([o.bytes], { type: kind ?? "application/octet-stream" }), inline: !!kind };
 }
 
-/** Best guess at a URL that returns the raw bytes of a shared cloud link. */
-export function directUrl(url: string): string {
+const DRIVE = "https://drive.usercontent.google.com";
+/** Addresses that may return the raw bytes of a shared cloud link, best first. */
+export function directUrls(url: string): string[] {
   try {
     const u = new URL(url);
-    if (/(^|\.)dropbox\.com$/.test(u.hostname)) { u.searchParams.delete("dl"); u.searchParams.set("raw", "1"); return u.toString(); }
-    const m = u.hostname === "drive.google.com" && u.pathname.match(/\/file\/d\/([^/]+)/);
-    if (m) return `https://drive.google.com/uc?export=download&id=${m[1]}`;
+    if (/(^|\.)dropbox\.com$/.test(u.hostname)) {
+      u.searchParams.delete("dl"); u.searchParams.set("raw", "1");
+      const page = u.toString(); u.hostname = "dl.dropboxusercontent.com"; // the file host, which lets other sites read
+      return [u.toString(), page];
+    }
+    const id = u.hostname === "drive.google.com" ? /\/file\/d\/([\w-]+)/.exec(u.pathname)?.[1] ?? u.searchParams.get("id") : null;
+    if (id) return [`${DRIVE}/download?id=${encodeURIComponent(id)}&export=download`];
   } catch { /* fall through */ }
-  return url;
+  return [url];
 }
+/** Google Drive never lets a page read a file; the extension can, once the student allows that one address. */
+export const viaExtensionUrl = (url: string): string | null => directUrls(url).find((u) => u.startsWith(`${DRIVE}/`)) ?? null;
 
 export function isSealedRef(x: unknown): x is SealedRef {
   const r = x as SealedRef;

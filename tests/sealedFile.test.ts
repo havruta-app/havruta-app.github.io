@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { directUrl, isSealedRef, openSealed, openedBlob, safePreview, sealBytes } from "../src/social/sealedFile";
+import { directUrls, viaExtensionUrl, isSealedRef, openSealed, openedBlob, safePreview, sealBytes } from "../src/social/sealedFile";
 import { cleanAttachments } from "../src/social/nostr";
 
 const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
@@ -45,7 +45,11 @@ describe("encrypted group attachments", () => {
   });
 
   it("turns share links into direct download links", () => {
-    expect(directUrl("https://www.dropbox.com/scl/fi/abc/x.hvenc?rlkey=1&dl=0")).toBe("https://www.dropbox.com/scl/fi/abc/x.hvenc?rlkey=1&raw=1");
-    expect(directUrl("https://drive.google.com/file/d/ID123/view?usp=drivesdk")).toBe("https://drive.google.com/uc?export=download&id=ID123");
+    const box = "https://www.dropbox.com/scl/fi/abc/x.hvenc?rlkey=1&dl=0", drive = "https://drive.google.com/file/d/ID1234567890/view?usp=drivesdk";
+    expect(directUrls(box)).toEqual(["https://dl.dropboxusercontent.com/scl/fi/abc/x.hvenc?rlkey=1&raw=1", "https://www.dropbox.com/scl/fi/abc/x.hvenc?rlkey=1&raw=1"]);
+    expect(viaExtensionUrl(box)).toBeNull();
+    expect(viaExtensionUrl(drive)).toBe("https://drive.usercontent.google.com/download?id=ID1234567890&export=download");
+    expect(viaExtensionUrl("https://drive.google.com.evil.example/file/d/ID1234567890/view")).toBeNull();
+    expect(directUrls("https://example.com/x")).toEqual(["https://example.com/x"]);
   });
 });

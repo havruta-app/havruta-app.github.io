@@ -55,7 +55,7 @@ export function requestTokenViaExtension(siteUrl: string, timeoutMs = 10 * 60 * 
 export const extensionSupportsFiles = (v: string | null) => !!v && !extensionOutdated(v, "0.7.0");
 
 /** Asks the extension for permission to this Moodle site only (it opens a page with an Allow button). */
-export function requestFileAccess(siteUrl: string, timeoutMs = 3 * 60 * 1000, portal = false): Promise<void> {
+export function requestFileAccess(siteUrl: string, timeoutMs = 3 * 60 * 1000, what: "portal" | "cloud" | false = false): Promise<void> {
   const requestId = crypto.randomUUID();
   return new Promise((resolve, reject) => {
     const onMsg = (e: MessageEvent) => {
@@ -67,7 +67,7 @@ export function requestFileAccess(siteUrl: string, timeoutMs = 3 * 60 * 1000, po
     const timer = setTimeout(() => { cleanup(); reject(new ExtensionTokenError("TIMEOUT")); }, timeoutMs);
     const cleanup = () => { clearTimeout(timer); window.removeEventListener("message", onMsg); };
     window.addEventListener("message", onMsg);
-    window.postMessage({ type: "havruta:request-access", siteUrl, requestId, portal }, location.origin);
+    window.postMessage({ type: "havruta:request-access", siteUrl, requestId, portal: what === "portal", cloud: what === "cloud" }, location.origin);
   });
 }
 

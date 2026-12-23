@@ -299,14 +299,16 @@
     "attachNoCloud": "To attach files, connect a cloud in Settings. The file is saved in your cloud and the post links to it.",
     "attachNoShare": "The connected cloud can't create share links. To attach files, connect Google Drive or Dropbox in Settings.",
     "attachTooBig": "The file is too large. The limit is 50 MB.",
-    "dropboxScope": "The site's Dropbox app isn't allowed to create share links yet. The site owner needs to add the sharing.write permission; then disconnect and reconnect Dropbox.",
+    "dropboxScope": "Your Dropbox was connected before it could create share links. Connect it again, and the file uploads right away.",
     "fileNote": "The file is saved in your cloud. Anyone with the link can view it.",
     "groupFileNote": "Note: the group post is encrypted, but the file itself is open to anyone with the link.",
     "publicWarnTitle": "Your first post in a public feed",
     "publicWarn": "Posts in a course's general feed are visible to anyone who knows the course room id, not only enrolled students, and may be kept after you hide them. Don't post personal details or solutions to graded work. For a private conversation, start an encrypted study group.",
     "publicWarnOk": "Got it, post",
     "linkWarn": "The file is uploaded to your cloud and the post carries a view link. Anyone with the link can open the file, outside the course too, even from an encrypted group. You can delete the file from your cloud at any time.",
-    "linkWarnOk": "Got it, upload"
+    "linkWarnOk": "Got it, upload",
+    "dropboxAgain": "Reconnect Dropbox",
+    "dropboxFailed": "Dropbox was not connected. Try again."
   },
   "ai": {
     "stop": "Stop",
@@ -2137,7 +2139,10 @@
     "picked_one": "1 course ticked",
     "picked_other": "{{count}} courses ticked",
     "moved_one": "Course moved",
-    "moved_other": "{{count}} courses moved"
+    "moved_other": "{{count}} courses moved",
+    "found": "Found in the university's course list:",
+    "useFound": "That's my course",
+    "notFound": "No"
   },
   "look": {
     "theme": "Theme",

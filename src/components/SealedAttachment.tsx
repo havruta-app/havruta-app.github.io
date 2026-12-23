@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Attachment } from "../db/db";
-import { directUrl, openSealed, openedBlob, type Opened } from "../social/sealedFile";
+import { SEALED_LIMIT, directUrls, openSealed, openedBlob, viaExtensionUrl, type Opened } from "../social/sealedFile";
 import { AppIcon } from "./ui/AppIcons";
 
 const formatSize = (n: number) => (n > 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
@@ -27,17 +27,24 @@ export function SealedAttachment({ a }: { a: Attachment & { sealed: NonNullable<
   };
   const open = async () => {
     setState("busy"); setErr("");
-    let bytes: Uint8Array<ArrayBuffer>;
-    try {
-      const res = await fetch(directUrl(a.url), { credentials: "omit", referrerPolicy: "no-referrer" });
-      if (!res.ok) throw new Error(String(res.status));
-      bytes = new Uint8Array(await res.arrayBuffer());
-    } catch { setState("manual"); return; } // the cloud didn't allow a direct download from the page
-    try { show(await openSealed(bytes, a.sealed)); }
-    catch (e) {
-      // A cloud may answer with its own preview page instead of the file: offer the manual way.
-      if (e instanceof Error && e.message === "TAMPERED") setState("manual"); else fail(e);
+    let bad: unknown; // a cloud may answer with its own preview page: then try the next way
+    const tryOpen = async (bytes: Uint8Array<ArrayBuffer>) => { try { show(await openSealed(bytes, a.sealed)); return true; } catch (e) { bad = e; return false; } };
+    for (const u of viaExtensionUrl(a.url) ? [] : directUrls(a.url)) {
+      try {
+        const res = await fetch(u, { credentials: "omit", referrerPolicy: "no-referrer" });
+        if (res.ok && await tryOpen(new Uint8Array(await res.arrayBuffer()))) return;
+      } catch { /* this address doesn't let a page read it */ }
     }
+    const drive = viaExtensionUrl(a.url);
+    if (drive) try {
+      const x = await import("../moodle/extension");
+      if ((await x.detectExtension()) && !x.extensionOutdated(x.extensionVersion(), "0.10.0")) {
+        // The first time, the extension's own page asks for this one address.
+        await x.requestFileAccess(new URL(drive).origin, 3 * 60_000, "cloud");
+        if (await tryOpen(new Uint8Array((await x.fetchFileViaExtension(drive, { maxBytes: SEALED_LIMIT + 4096 })).bytes))) return;
+      }
+    } catch { /* not allowed, or the cloud refused: the manual way below */ }
+    if (bad instanceof Error && bad.message !== "TAMPERED") fail(bad); else setState("manual");
   };
   const fromFile = async (f?: File) => {
     if (!f) return;

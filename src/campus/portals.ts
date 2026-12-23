@@ -72,7 +72,7 @@ export async function fetchPortal(p: ExternalPortal, pages: string[], mayAsk = f
   if (ready !== "ok") throw new PortalFail(ready);
   let r = await ask("havruta:portal-fetch", { source: p.source, pages });
   if (r.error === "NO_PERMISSION" && mayAsk) {
-    for (const origin of new Set(pages.map((x) => new URL(x).origin))) await requestFileAccess(origin, undefined, true).catch(() => { throw new PortalFail("permission"); });
+    for (const origin of new Set(pages.map((x) => new URL(x).origin))) await requestFileAccess(origin, undefined, "portal").catch(() => { throw new PortalFail("permission"); });
     r = await ask("havruta:portal-fetch", { source: p.source, pages });
   }
   if (r.error) throw new PortalFail(r.error === "NO_PERMISSION" || r.error === "NOT_ALLOWED" ? "permission" : "network");

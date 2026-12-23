@@ -30,7 +30,9 @@ export interface Course {
   courseHash: string;
   /** Same for every semester of the course: SHA-256 of institution + course code without the semester. */
   courseKey?: string;
-  /** The code behind courseKey (from the short name, or set by the user). */
+  /** The id the short name alone gives, when the course list gave a better one: still listened to, never posted to. */
+  altKey?: string;
+  /** The code behind courseKey (from the short name, the university's course list, or set by the user). */
   courseCode?: string;
   category?: string;
   /** My role in this course, detected from Moodle. */

@@ -24,6 +24,17 @@ const F = he ? {
   points: ["Only files you open in Havruta, with the access you already have in Moodle.", "A file goes only to the Havruta tab that asked for it.", "The extension doesn't keep files or send them anywhere else."],
   allow: "Allow",
 };
+const C = he ? {
+  title: "פתיחת קבצים מוצפנים בחברותא",
+  body: "חברותא מבקשת להוריד קבצים ששותפו בקבוצות הלימוד מהכתובת הזו של Google Drive:",
+  points: ["רק קבצים שפותחים בחברותא, ובלי ההתחברות שלכם ל-Google.", "הקובץ עובר מוצפן ללשונית חברותא, ונפתח רק בה.", "התוסף לא שומר קבצים ולא שולח אותם לשום מקום אחר."],
+  allow: "אישור",
+} : {
+  title: "Open encrypted files in Havruta",
+  body: "Havruta is asking to download files shared in your study groups from this Google Drive address:",
+  points: ["Only files you open in Havruta, and without your Google login.", "The file reaches the Havruta tab encrypted, and opens only there.", "The extension doesn't keep files or send them anywhere else."],
+  allow: "Allow",
+};
 const P = he ? {
   title: "חיבור מערכת של המוסד לחברותא",
   body: "חברותא מבקשת לקרוא את מועדי ההגשה מהעמודים שבחרתם באתר הזה:",
@@ -68,7 +79,7 @@ const id = new URLSearchParams(location.search).get("id");
 const showError = (m) => { $("error").textContent = m; $("error").hidden = false; };
 
 const req = await chrome.runtime.sendMessage({ type: "havruta:get-request", id });
-show(req?.session ? S : req?.portal ? P : req?.files ? F : T);
+show(req?.session ? S : req?.portal ? P : req?.cloud ? C : req?.files ? F : T);
 if (!req?.ok) {
   showError(T.expired);
   $("allow").disabled = true;

@@ -25,7 +25,7 @@ function Scale({ label, value, onChange, ends }: { label: string; value: number;
 
 const Plain = ({ children, className }: { children: React.ReactNode; className?: string }) => <div className={className}>{children}</div>;
 
-function Form({ course, mine, onDone }: { course: Course; mine?: Review; onDone: () => void }) {
+function Form({ course, mine, old, onDone }: { course: Course; mine?: Review; old?: boolean; onDone: () => void }) {
   const { t } = useTranslation();
   const [hours, setHours] = useState(mine?.hours ?? 6);
   const [fair, setFair] = useState(mine?.fair ?? 0), [material, setMaterial] = useState(mine?.material ?? 0);
@@ -37,6 +37,7 @@ function Form({ course, mine, onDone }: { course: Course; mine?: Review; onDone:
     setBusy(true); setErr("");
     try {
       await sendReview(course.courseKey!, gone ? null : { hours, fair, material, rec: rec!, tip, sem: mine?.sem ?? course.semester });
+      if (old) await sendReview(course.altKey!, null); // it was under the course's older id
       toast(t(gone ? "reviews.withdrawn" : "reviews.sent")); onDone();
     } catch (e) { setErr(t((e as Error).message === "RATE" ? "reviews.rate" : "reviews.failed")); } finally { setBusy(false); }
   };
@@ -67,19 +68,19 @@ function Form({ course, mine, onDone }: { course: Course; mine?: Review; onDone:
 export default function Reviews({ course, embedded }: { course: Course; embedded?: boolean }) {
   const Box = embedded ? Plain : Card;
   const { t } = useTranslation();
-  const key = course.courseKey!;
-  const all = useLiveQuery(() => listReviews(key), [key]);
+  const key = course.courseKey!, alt = course.altKey;
+  const all = useLiveQuery(async () => [...(await listReviews(key)), ...(alt ? await listReviews(alt) : [])], [key, alt]);
   const { enf, myLock } = useModeration();
-  const [me, setMe] = useState(""), [open, setOpen] = useState(false), [allTips, setAllTips] = useState(false);
-  useEffect(() => { let live = true; void myReviewKey(key).then((k) => { if (live) setMe(k.pk); }).catch(() => {}); return () => { live = false; }; }, [key]);
+  const [me, setMe] = useState(""), [meAlt, setMeAlt] = useState(""), [open, setOpen] = useState(false), [allTips, setAllTips] = useState(false);
+  useEffect(() => { let live = true; void myReviewKey(key).then((k) => { if (live) setMe(k.pk); }).catch(() => {}); if (alt) void myReviewKey(alt).then((k) => { if (live) setMeAlt(k.pk); }).catch(() => {}); return () => { live = false; }; }, [key, alt]);
   useEffect(() => {
-    let close: (() => void) | undefined, dead = false;
-    void subscribeReviews(key).then((c) => { if (dead) c(); else close = c; }).catch(() => {});
-    return () => { dead = true; close?.(); };
-  }, [key]);
+    const close: (() => void)[] = []; let dead = false;
+    for (const k of alt ? [key, alt] : [key]) void subscribeReviews(k).then((c) => { if (dead) c(); else close.push(c); }).catch(() => {});
+    return () => { dead = true; close.forEach((c) => c()); };
+  }, [key, alt]);
   const list = useMemo(() => filterModerated(all ?? [], enf), [all, enf]);
   if (!all) return null;
-  const s = summary(list), mine = (all ?? []).find((r) => r.author === me), tips = list.filter((r) => r.tip);
+  const s = summary(list), now = all.find((r) => r.author === me), before = meAlt ? all.find((r) => r.author === meAlt) : undefined, mine = now ?? before, tips = list.filter((r) => r.tip);
   const one = (n: number) => n.toFixed(1).replace(/\.0$/, "");
   const stat = (icon: string, label: string, value: string, sub: string, frac: number) => (
     <div className="rounded-2xl bg-slate-50 p-3 text-center"><div className="text-xs text-slate-600"><AppIcon n={icon} /> {label}</div>
@@ -100,15 +101,15 @@ export default function Reviews({ course, embedded }: { course: Course; embedded
           </div>
           {s.n < 5 && <p className="text-xs text-slate-500">{t("reviews.few")}</p>}
         </> : <p className="text-sm text-slate-600">{t("reviews.none")}</p>}
-        {myLock || enf.hiddenAuthors.has(me) ? <><Alert tone="error"><AppIcon n="ban" /> {t("mod.composerLocked")}</Alert>{mine && <Button variant="ghost" onClick={() => { if (confirm(t("reviews.withdrawQ"))) void sendReview(key, null).then(() => toast(t("reviews.withdrawn")), () => toast(t("reviews.failed"))); }}><AppIcon n="trash" /> {t("reviews.withdraw")}</Button>}</> : course.role === "staff" ? <p className="text-xs text-slate-500">{t("reviews.staff")}</p>
+        {myLock || enf.hiddenAuthors.has(me) ? <><Alert tone="error"><AppIcon n="ban" /> {t("mod.composerLocked")}</Alert>{mine && <Button variant="ghost" onClick={() => { if (confirm(t("reviews.withdrawQ"))) void sendReview(now ? key : alt ?? key, null).then(() => toast(t("reviews.withdrawn")), () => toast(t("reviews.failed"))); }}><AppIcon n="trash" /> {t("reviews.withdraw")}</Button>}</> : course.role === "staff" ? <p className="text-xs text-slate-500">{t("reviews.staff")}</p>
           : !open && me && <Button variant={s.n ? "subtle" : "primary"} onClick={() => setOpen(true)}><AppIcon n="write" /> {t(mine ? "reviews.edit" : "reviews.write")}</Button>}
       </Box>
-      {open && me && <Form course={course} mine={mine} onDone={() => setOpen(false)} />}
+      {open && me && <Form course={course} mine={mine} old={!!before} onDone={() => setOpen(false)} />}
       {tips.length > 0 && <Box><h2 className={`mb-2 font-semibold ${embedded ? "text-sm" : ""}`}><AppIcon n="bulb" /> {t("reviews.tips")}</h2>
         <ul className={embedded ? "grid gap-x-6" : "divide-y divide-slate-100"} style={embedded ? { gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 20rem), 1fr))" } : undefined}>{tips.slice(0, embedded && !allTips ? 4 : undefined).map((r) => (
           <li key={r.author} className="flex items-start gap-2 py-3 text-sm"><div className="min-w-0 flex-1"><p className="break-words" dir="auto">{r.tip}</p>
-            <p className="mt-1 text-xs text-slate-500">{r.sem ? `${t("reviews.sem")} ` : ""}{r.sem && <bdi dir="ltr">{r.sem}</bdi>}{r.author === me && ` · ${t("reviews.mine")}`}</p></div>
-            {r.author !== me && <ReportButton targetType="post" targetPubkey={r.author} eventId={r.id} courseHash={course.courseHash} excerpt={r.tip} />}</li>))}</ul>
+            <p className="mt-1 text-xs text-slate-500">{r.sem ? `${t("reviews.sem")} ` : ""}{r.sem && <bdi dir="ltr">{r.sem}</bdi>}{[me, meAlt].includes(r.author) && ` · ${t("reviews.mine")}`}</p></div>
+            {![me, meAlt].includes(r.author) && <ReportButton targetType="post" targetPubkey={r.author} eventId={r.id} courseHash={course.courseHash} excerpt={r.tip} />}</li>))}</ul>
         {embedded && !allTips && tips.length > 4 && <button type="button" className="min-h-9 text-sm font-medium text-brand-700 hover:underline" onClick={() => setAllTips(true)}>{t("reviews.allTips", { n: tips.length })}</button>}</Box>}
       <p className="text-xs text-slate-500">{t("reviews.note")}</p>
     </div>

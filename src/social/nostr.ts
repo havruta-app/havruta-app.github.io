@@ -337,17 +337,17 @@ export function cleanAttachments(raw: unknown): Attachment[] | undefined {
 }
 
 /** Live subscription to one course room. Returns an unsubscribe function. */
-export async function subscribeCourse(courseHash: string, courseKey?: string, opts: { exams?: boolean; groupId?: string } = {}): Promise<() => void> {
+export async function subscribeCourse(courseHash: string, courseKey?: string, opts: { exams?: boolean; groupId?: string; altKey?: string } = {}): Promise<() => void> {
   const { pk } = await identity();
   const pool = getPool();
   const urls = await relays();
   const onevent = (ev: Event) => { void ingest(ev, pk); };
-  const since = Math.floor(Date.now() / 1000) - 60 * 60 * 24 * 120;
-  const subs = [pool.subscribeMany(urls, { kinds: [KIND, 7], "#r": courseKey ? [courseHash, courseKey] : [courseHash], since, limit: 500 }, { onevent })];
+  const since = Math.floor(Date.now() / 1000) - 60 * 60 * 24 * 120, keys = courseKey ? [courseKey, ...(opts.altKey ? [opts.altKey] : [])] : [];
+  const subs = [pool.subscribeMany(urls, { kinds: [KIND, 7], "#r": [courseHash, ...keys], since, limit: 500 }, { onevent })];
   if (opts.exams && courseKey) {
     // Past exams from every semester, however old, and the reactions on them.
-    subs.push(pool.subscribeMany(urls, { kinds: [KIND], "#r": [courseKey], "#l": ["past_exam"], limit: 500 }, { onevent }));
-    subs.push(pool.subscribeMany(urls, { kinds: [7], "#r": [courseKey], limit: 1000 }, { onevent }));
+    subs.push(pool.subscribeMany(urls, { kinds: [KIND], "#r": keys, "#l": ["past_exam"], limit: 500 }, { onevent }));
+    subs.push(pool.subscribeMany(urls, { kinds: [7], "#r": keys, limit: 1000 }, { onevent }));
   }
   if (opts.groupId) {
     const g = await db.groups.get(opts.groupId);

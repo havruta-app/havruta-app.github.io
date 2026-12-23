@@ -65,11 +65,35 @@ export async function publishShare(payload: string): Promise<string> {
   return ref;
 }
 
+/**
+ * Relays drop old events. Whoever opens a link puts the same signed, encrypted event back on the relays that lost it,
+ * so links in use stay alive. Nothing about the reader is added. Returns the relays that took it.
+ */
+export async function heal(ev: Event, urls: string[]): Promise<string[]> {
+  const { isDemo } = await import("../demo/mode");
+  if (isDemo()) return [];
+  const { getPool } = await import("../social/nostr"), pool = getPool();
+  const back = await Promise.all(urls.map(async (u) => {
+    // Only a relay that answers "I don't have it" gets it; one that is down is left alone.
+    let ended = false;
+    const has = await new Promise<boolean>((yes) => {
+      const end = (v: boolean) => { clearTimeout(timer); sub.close(); yes(v); };
+      const timer = setTimeout(() => end(true), 6000);
+      const sub = pool.subscribeMany([u], { ids: [ev.id] }, { onevent: () => end(true), oneose: () => { ended = true; setTimeout(() => end(false), 0); }, onclose: () => { if (!ended) { clearTimeout(timer); yes(true); } } });
+    });
+    if (has) return null;
+    return Promise.race([pool.publish([u], ev)[0].then(() => u), new Promise<null>((n) => setTimeout(() => n(null), 8000))]).catch(() => null);
+  }));
+  return back.filter((u): u is string => !!u);
+}
+
 /** Fetch and open a shared item's payload from the relays. */
 export async function fetchShare(ref: string): Promise<string> {
   const r = parseRef(ref);
   if (!r) throw new Error("BAD_FORMAT");
   const { getPool } = await import("../social/nostr");
-  const ev = await getPool().get(await relayList(), { ids: [r.id] }, { maxWait: 8000 });
-  return openShareEvent(ev, ref);
+  const urls = await relayList(), ev = await getPool().get(urls, { ids: [r.id] }, { maxWait: 8000 });
+  const payload = await openShareEvent(ev, ref);
+  void heal(ev!, urls).catch(() => {});
+  return payload;
 }

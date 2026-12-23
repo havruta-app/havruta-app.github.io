@@ -216,11 +216,10 @@ async function readAccount(account: Account, onProgress?: (msg: string) => void,
     const degreeId = prev ? prev.degreeId : fromPair[id] ?? degreeForNew(chosen(c.id) ?? termOf.get(c.id)!, placed, tracks);
     const r = roles.get(c.id);
     const hash = await courseHash(account.institutionId, c.shortname, semesterFromStart(c.startdate));
-    const code = (await getKV<string>(`course.code.${id}`, "")) || canonicalCode(decodeEntities(c.shortname), institutionById(account.institutionId)?.canonicalCodeRules);
-    const key = await courseKey(account.institutionId, code);
+    const { code, key, altKey } = await codeOf(id, decodeEntities(c.shortname), account.institutionId);
     await db.courses.put({
       id, accountId: account.id, moodleId: c.id, shortname: decodeEntities(c.shortname), fullname: decodeEntities(c.fullname),
-      courseHash: hash, courseKey: key, courseCode: code,
+      courseHash: hash, courseKey: key, ...(altKey ? { altKey } : {}), courseCode: code,
       role: r?.role ?? prev?.role ?? "unknown", roleNames: r?.names ?? prev?.roleNames,
       semester: chosen(c.id) ?? termOf.get(c.id)!, autoSemester: termOf.get(c.id)!, ...(degreeId ? { degreeId } : {}), ...(prev?.degreeAt ? { degreeAt: prev.degreeAt } : {}),
       lastSync: Date.now(),
@@ -488,17 +487,27 @@ export async function verifyMembership(courseId: string): Promise<boolean> {
   }
 }
 
+/** The code that links a course across semesters: typed by the student, else found in the course list (courses/codeMatch.ts), else from the short name. */
+async function codeOf(id: string, shortname: string, institutionId: string) {
+  const own = canonicalCode(shortname, institutionById(institutionId)?.canonicalCodeRules), typed = await getKV<string>(`course.code.${id}`, "");
+  const code = typed || (await getKV<string>(`course.codeAuto.${id}`, "")) || own;
+  // Classmates whose app has not looked the code up yet are under the short name's id.
+  return { code, key: await courseKey(institutionId, code), altKey: !typed && code !== own ? await courseKey(institutionId, own) : undefined };
+}
+
 /** Sets (or, with an empty code, resets) the code that links a course across semesters. */
 export async function setCourseCode(courseId: string, code: string): Promise<string> {
+  const clean = code.normalize("NFKC").trim().slice(0, 60);
+  await setKV(`course.code.${courseId}`, clean);
+  return applyCourseCode(courseId);
+}
+export async function applyCourseCode(courseId: string): Promise<string> {
   const course = await db.courses.get(courseId);
   if (!course) throw new Error("NO_COURSE");
   const account = await db.accounts.get(course.accountId);
   if (!account) throw new Error("NO_ACCOUNT");
-  const clean = code.normalize("NFKC").trim().slice(0, 60);
-  await setKV(`course.code.${courseId}`, clean);
-  const next = clean || canonicalCode(course.shortname, institutionById(account.institutionId)?.canonicalCodeRules);
-  const key = await courseKey(account.institutionId, next);
-  await db.courses.update(courseId, { courseCode: next, courseKey: key });
+  const { code: next, key, altKey } = await codeOf(courseId, course.shortname, account.institutionId);
+  await db.courses.update(courseId, { courseCode: next, courseKey: key, altKey });
   // Posts already stored for this semester follow the course to its new id.
   await db.posts.where("courseHash").equals(course.courseHash).filter((p) => !p.groupId && !p.pending).modify({ courseKey: key });
   return next;

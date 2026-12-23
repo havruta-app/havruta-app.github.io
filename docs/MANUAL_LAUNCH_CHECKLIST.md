@@ -34,7 +34,7 @@ If you skip this, no analytics script is loaded at all.
 | Service | Status | What is left |
 |---|---|---|
 | Google Drive (`GOOGLE_CLIENT_ID`) | ✅ verified by the owner | Origin `https://havruta-app.github.io` already added |
-| Dropbox (`DROPBOX_APP_KEY`) | ✅ verified by the owner | Make sure **`sharing.write`** is ticked under Permissions (needed for file attachments). Users who connected before it was added reconnect once. ⬜ |
+| Dropbox (`DROPBOX_APP_KEY`) | ✅ verified by the owner | Make sure **`sharing.write`** is ticked under Permissions (needed for file attachments). Users who connected before it was added get a reconnect button. ⬜ |
 | OneDrive + Outlook mail (`MSAL_CLIENT_ID`) | ✅ registered (personal Microsoft account) | Single-page application, redirect `https://havruta-app.github.io/`, Graph permissions `Files.ReadWrite.AppFolder`, `Mail.ReadWrite`, `Mail.Send`, `User.Read`. University Microsoft 365 accounts need their IT to approve the app (admin consent). |
 
 ## 4. Institutions
