@@ -1,6 +1,14 @@
-# פרסום התוסף בחינם: Edge ו-Firefox
+# התוסף בחנויות: Chrome, Edge ו-Firefox
 
-שתי חבילות, שתיהן נבנות ב-`npm run build` (סקריפט `tools/pack-extension.mjs`, מאותו קוד בדיוק), גרסה 0.6.0:
+| חנות | מצב | קישור |
+|---|---|---|
+| Chrome Web Store | באוויר, גרסה 0.6.0 | https://chromewebstore.google.com/detail/edfgefcgefdhhhpdjkkhpiklbkmcogjo |
+| Edge Add-ons | בבדיקה (עד אז Edge מתקין מהחנות של Chrome) | |
+| Firefox Add-ons | עוד לא הוגש | |
+
+כל הקישורים נמצאים בקובץ אחד: `src/moodle/extensionLinks.ts`. כשחנות מאשרת, שמים שם את הכתובת והכפתור מופיע לבד. כשעדכון גרסה מאושר, מעלים שם את `STORE_VERSION`.
+
+שתי חבילות, שתיהן נבנות ב-`npm run build` (סקריפט `tools/pack-extension.mjs`, מאותו קוד בדיוק). הגרסה נמצאת ב-`extension/manifest.json`:
 - **Chrome / Edge / Brave:** https://havruta-app.github.io/havruta-extension.zip (`background.service_worker`, בלי הגדרות Firefox).
 - **Firefox:** https://havruta-app.github.io/havruta-extension-firefox.zip (`background.scripts` ו-`browser_specific_settings.gecko`).
 
@@ -45,12 +53,11 @@
 
 ## אחרי האישור
 
-שולחים לי את שני הקישורים לדפי התוסף בחנויות, ואחליף באתר את "הורדת התוסף" בכפתורי "הוספה ל-Edge" ו"הוספה ל-Firefox".
-חשוב: Chrome לא מתקין תוספים מחנות Edge. משתמשי Chrome ימשיכו עם ההתחברות בלי תוסף (או התקנה ידנית), עד שיהיה טעם לשלם 5$ לחנות של Chrome.
+שמים את כתובת העמוד בחנות ב-`EDGE_ADDONS_URL` או ב-`FIREFOX_ADDONS_URL` (`src/moodle/extensionLinks.ts`).
 
 ## התקנה ידנית בלי חנות (Load unpacked)
 
-באתר, במסך החיבור ← "הדבקת טוקן", יש מדריך של שלושה צעדים עם ציורים, כפתור הורדה, כפתור העתקה של כתובת עמוד התוספים (`chrome://extensions`, `edge://extensions`, `brave://extensions`), ובדיקה חיה שהופכת ל-✅ ברגע שהתוסף מותקן.
+למפתחים, ל-Firefox ולרשתות שחוסמות את החנות. באתר היא מקופלת מתחת לכפתור החנות ("התקנה ידנית / מפתחים"): שלושה צעדים עם ציורים, כפתור הורדה, כפתור העתקה של כתובת עמוד התוספים (`chrome://extensions`, `edge://extensions`, `brave://extensions`), ובדיקה חיה שמזהה לבד שהתוסף הותקן. אם מותקן גם העותק מהחנות, מסירים אותו קודם.
 מ-0.6.0 התוסף נכנס מיד גם ללשוניות חברותא שכבר פתוחות (בלי לרענן את הדף).
 ב-Firefox: `about:debugging#/runtime/this-firefox` ← "Load Temporary Add-on" ← בוחרים את ה-zip. ההתקנה זמנית עד סגירת הדפדפן, עד שהחנות של Firefox תאשר.
 

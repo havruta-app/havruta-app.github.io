@@ -117,7 +117,7 @@ From version 0.8.0 it can also read deadlines from a university system the stude
 
 The extension keeps no token, sends nothing anywhere else, and runs its bridge script only on Havruta pages.
 
-**Install:** the Connect page has a step-by-step guide that turns green once the extension is detected. In short: download `havruta-extension.zip` → unzip → `chrome://extensions` (or `edge://extensions`) → Developer mode → **Load unpacked** → choose the folder. A Firefox build (`havruta-extension-firefox.zip`) is made by the same script. The extension has been submitted to the Chrome Web Store and Edge Add-ons (in review); once approved, installing is one click from the store and updates arrive automatically. Store steps are in [`docs/free-extension-stores.md`](docs/free-extension-stores.md).
+**Install:** one click from the [Chrome Web Store](https://chromewebstore.google.com/detail/edfgefcgefdhhhpdjkkhpiklbkmcogjo). It works in Chrome, Edge, Brave and Arc, and updates arrive automatically. The Edge Add-ons listing is in review, and Firefox Add-ons comes later. The Connect page has the button and turns green once the extension is detected; if it doesn't within a few seconds, refresh the page. For developers and networks that block the store there is a manual install: download `havruta-extension.zip` → unzip → `chrome://extensions` → Developer mode → **Load unpacked** (remove the store copy first). A Firefox build (`havruta-extension-firefox.zip`) is made by the same script. The store may be a version behind this repo: it has 0.6.0 now, and opening blocked files (0.7.0) and deadlines from other university systems (0.8.0) need a newer one. Store steps are in [`docs/free-extension-stores.md`](docs/free-extension-stores.md).
 
 If you host Havruta somewhere else, add that address to `content_scripts.matches` in `extension/manifest.json` and to `APP_ORIGINS` in `extension/background.js`.
 
@@ -131,7 +131,7 @@ Havruta asks Moodle for *your* roles in each course (`core_user_get_course_user_
 
 ## Why connecting can't be fully automatic
 
-Moodle deliberately gives tokens only to its official app: `launch.php` redirects to the `moodlemobile://` scheme, which is the default `forcedurlscheme`. Students usually can't see "Security keys" either, because only managers have `moodle/webservice:createtoken` by default. A web page can't read another site's redirect, so a browser extension, or the institution's cooperation, is required. The extension has been submitted to the Chrome Web Store and Edge Add-ons, so installing becomes one click once they approve it. For a zero-click login, the university's Moodle admin would need to partner with Havruta.
+Moodle deliberately gives tokens only to its official app: `launch.php` redirects to the `moodlemobile://` scheme, which is the default `forcedurlscheme`. Students usually can't see "Security keys" either, because only managers have `moodle/webservice:createtoken` by default. A web page can't read another site's redirect, so a browser extension, or the institution's cooperation, is required. The extension installs in one click from the Chrome Web Store. For a zero-click login, the university's Moodle admin would need to partner with Havruta.
 
 ## Known limits
 
@@ -194,7 +194,7 @@ Included third-party code keeps its own license:
 3. **OneDrive ודואר Outlook** ← משתנה `MSAL_CLIENT_ID`. ב-Microsoft Entra: App registration לחשבונות אישיים ומוסדיים, פלטפורמת *Single-page application* עם הכתובת של האתר, והרשאות Graph: `Files.ReadWrite.AppFolder`, `Mail.ReadWrite`, `Mail.Send`, `User.Read`.
 4. "תיקייה במחשב" עובדת בלי שום הגדרה (Chrome ו-Edge במחשב).
 
-**תוסף הדפדפן:** נשלח לחנות של Chrome ושל Edge (בבדיקה). אחרי האישור ההתקנה היא בלחיצה אחת מהחנות, והעדכונים מגיעים לבד. עד אז מתקינים ידנית: מורידים את `havruta-extension.zip`, פותחים, נכנסים ל-`chrome://extensions`, מפעילים מצב מפתח, ובוחרים **Load unpacked**. התוסף לא שומר ולא שולח שום דבר, ומעביר את הטוקן רק ללשונית של חברותא שביקשה אותו.
+**תוסף הדפדפן:** מותקן בלחיצה אחת מ-[Chrome Web Store](https://chromewebstore.google.com/detail/edfgefcgefdhhhpdjkkhpiklbkmcogjo). עובד ב-Chrome, Edge, Brave ו-Arc, והעדכונים מגיעים לבד. החנות של Edge עוד בבדיקה, ו-Firefox יגיע בהמשך. אם הדף לא מזהה את התוסף תוך כמה שניות, מרעננים אותו. למפתחים ולרשתות שחוסמות את החנות יש התקנה ידנית: מורידים את `havruta-extension.zip`, פותחים, נכנסים ל-`chrome://extensions`, מפעילים מצב מפתח ובוחרים **Load unpacked** (קודם מסירים את העותק מהחנות). בחנות נמצאת כרגע גרסה 0.6.0. פתיחת קבצים חסומים (0.7.0) ומועדים ממערכות אחרות של המוסד (0.8.0) דורשות גרסה חדשה יותר. התוסף לא שומר ולא שולח שום דבר, ומעביר את הטוקן רק ללשונית של חברותא שביקשה אותו.
 
 **מגבלות שכדאי להכיר:**
 - באוניברסיטאות עם הזדהות מוסדית (SSO), כמו רוב האוניברסיטאות בארץ: במחשב מתחברים בלי תוסף (מעתיקים קישור אחד מ-Moodle) או עם התוסף בלחיצה אחת. בטלפון מצמדים מהמחשב בקוד QR. אתרי Moodle ישנים מגרסה 4.4 (כמו חיפה 2025) לא מתחברים כך.

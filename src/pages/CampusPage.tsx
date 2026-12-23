@@ -1,5 +1,5 @@
 /** The extras for the student's own university: links, past grade statistics, deadlines from other systems, and how fresh the data is. */
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CAMPUS_IDS, COLLEGE_IDS, type CampusId, type CampusManifest, type CampusPack, type ExternalPortal } from "../campus/types";
 import { loadPack } from "../campus/registry";
@@ -19,6 +19,7 @@ import { Alert, Button, Card, Input, PageTitle, Select } from "../components/ui"
 import { AppIcon, IconBadge } from "../components/ui/AppIcons";
 import { toast } from "../components/fx";
 
+const ExtensionGuide = lazy(() => import("../components/ExtensionGuide").then((m) => ({ default: m.ExtensionGuide })));
 const CampusMap = lazy(() => import("../campus/CampusMap"));
 
 export default function CampusPage() {
@@ -165,6 +166,7 @@ function Portal({ p, lang }: { p: ExternalPortal; lang: "he" | "en" }) {
   const [found, setFound] = useState<PortalItem[] | null>(null), [skip, setSkip] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false), [err, setErr] = useState<PortalError | "address" | "partial" | "">("");
   const [ready, setReady] = useState(portalsReady());
+  const onExtension = useCallback(() => setReady(portalsReady()), []);
   const load = () => portalStates().then((s) => setState(s[p.source] ?? null));
   useEffect(() => { void load(); if (!isDemo()) void detectExtension().then(() => setReady(portalsReady())); }, [p.source]); // eslint-disable-line react-hooks/exhaustive-deps
   const fail = (e: unknown) => setErr(e instanceof PortalFail ? e.code : "network");
@@ -218,7 +220,8 @@ function Portal({ p, lang }: { p: ExternalPortal; lang: "he" | "en" }) {
         </div>
       )}
       {open && !on && (ready !== "ok" ? (
-        <Alert>{t(ready === "noExtension" ? "campus.err.noExtension" : "campus.err.oldExtension")} <a href="#/connect" className="font-medium underline">{t("campus.getExtension")}</a></Alert>
+        <Alert>{t(ready === "noExtension" ? "campus.err.noExtension" : "campus.err.oldExtension")}
+          <div className="mt-2"><Suspense fallback={null}><ExtensionGuide needs="0.8.0" onDetected={onExtension} /></Suspense></div></Alert>
       ) : !found ? (
         <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); void connect(); }}>
           <label className="block space-y-1 text-sm text-slate-600"><span className="block leading-relaxed">{p.hint[lang]}</span>

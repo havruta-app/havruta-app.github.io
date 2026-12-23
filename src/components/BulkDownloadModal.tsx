@@ -1,5 +1,5 @@
 /** Choosing which files of the course to take, downloading them into one ZIP, and what could not be fetched. */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { db, type Course, type CourseSection } from "../db/db";
 import { clientFor, proxyUrl } from "../moodle/sync";
@@ -11,6 +11,8 @@ import { extensionSupportsFiles, extensionVersion } from "../moodle/extension";
 import { Modal } from "./Modal";
 import { Alert, Button } from "./ui";
 import { AppIcon } from "./ui/AppIcons";
+
+const ExtensionGuide = lazy(() => import("./ExtensionGuide").then((m) => ({ default: m.ExtensionGuide })));
 
 const save = (blob: Blob, name: string) => {
   const url = URL.createObjectURL(blob), a = document.createElement("a");
@@ -124,6 +126,7 @@ export default function BulkDownloadModal({ course, sections, only, onClose }: {
               {res.failed.map((x) => <li key={x.file.url} className="rounded-lg bg-slate-50 px-2 py-1"><bdi className="break-all font-medium text-slate-800">{x.file.name}</bdi> <span className="text-xs text-slate-500">{t(`bulk.why.${x.code}`)}</span></li>)}
             </ul>
             {res.failed.some((x) => x.code === "blocked") && !extensionSupportsFiles(extensionVersion()) && <p className="text-xs leading-relaxed text-slate-500">{t("bulk.extHint")}</p>}
+            {res.failed.some((x) => x.code === "blocked") && !extensionSupportsFiles(extensionVersion()) && <Suspense fallback={null}><ExtensionGuide needs="0.7.0" /></Suspense>}
             <div className="flex flex-wrap gap-2">
               <Button type="button" variant="ghost" onClick={() => void start(res.failed.map((x) => x.file))}><AppIcon n="refresh" /> {t("bulk.retry")}</Button>
               {loose.length > 0 && !isDemo() && <Button type="button" variant="ghost" disabled={single > 0} onClick={() => void oneByOne(loose.map((x) => x.file))}><AppIcon n="download" /> {single ? t("bulk.progress", { done: single, total: loose.length }) : t("bulk.oneByOne")}</Button>}

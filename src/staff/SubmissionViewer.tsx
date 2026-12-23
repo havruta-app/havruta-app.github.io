@@ -86,9 +86,8 @@ function Failed({ err, file, siteUrl, onRetry, onLocal }: { err: SubmissionError
     <div className="space-y-3 p-3" data-testid="viewer-failed">
       <Alert tone={blocked ? "info" : "warn"}>{t(`viewer.err.${blocked && err.ext === "failed" ? "failed" : err.code}`, { max: Math.round(MAX_FILE / 1024 / 1024) })}{err.detail && <> <bdi dir="ltr" className="text-xs">({err.detail})</bdi></>}</Alert>
       {blocked && err.ext === "noAccess" && siteUrl && <p className="text-sm">{t("viewer.allowText")} <Button className="ms-1" onClick={() => void requestFileAccess(siteUrl).then(onRetry, () => {})}><AppIcon n="puzzle" /> {t("viewer.allow")}</Button></p>}
-      {blocked && err.ext === "old" && <p className="text-sm">{t("viewer.extOld")} <a href="./havruta-extension.zip" download className="text-brand-700 underline">{t("viewer.extUpdate")}</a></p>}
-      {blocked && err.ext === "none" && !phone && (guide
-        ? <Suspense fallback={<div className="h-24 animate-pulse rounded-xl bg-slate-100" />}><ExtensionGuide onDetected={onRetry} /></Suspense>
+      {blocked && (err.ext === "none" || err.ext === "old") && !phone && (guide || err.ext === "old"
+        ? <Suspense fallback={<div className="h-24 animate-pulse rounded-xl bg-slate-100" />}>{err.ext === "old" && <p className="mb-2 text-sm">{t("viewer.extOld")}</p>}<ExtensionGuide needs="0.7.0" onDetected={onRetry} /></Suspense>
         : <Button onClick={() => setGuide(true)}><AppIcon n="puzzle" /> {t("viewer.extInstall")}</Button>)}
       <label onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); onLocal(e.dataTransfer.files[0]); }}
         className={`flex cursor-pointer flex-col items-center gap-1 rounded-xl border-2 border-dashed p-5 text-center text-sm ${over ? "border-brand-500 bg-brand-50" : "border-slate-300 bg-slate-50"}`}>
