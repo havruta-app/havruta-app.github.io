@@ -85,7 +85,7 @@ export default defineConfig(({ command }) => ({
     tailwindcss(),
     VitePWA({
       registerType: "prompt", // the app asks before switching to a new version (see src/pwa/update.ts)
-      includeAssets: ["favicon.svg", "apple-touch-icon.png", "og-image.png"],
+      includeAssets: ["favicon.svg", "apple-touch-icon.png", "og-image.jpg"],
       manifest: {
         name: "חברותא · Havruta",
         short_name: "חברותא",
