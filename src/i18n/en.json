@@ -195,7 +195,8 @@
         "alt": "Drawing of the Moodle page: the line \"{{line}}\" is marked, and \"{{copy}}\" is chosen in the menu.",
         "phoneNote": "On an iPhone it is called \"Copy\" or \"Copy Link\". If the Moodle app opened, go back to the browser: the line is still on the page.",
         "computerNote": "Click exactly on the words of the link. If the menu only has \"Copy link to highlight\", that is not the right link: try again on the words themselves, or install the extension (below)."
-      }
+      },
+      "titleSso": "Only sign in through Microsoft 365?"
     },
     "passwordSite": "At this institution you sign in with your Moodle username and password, the same details as in the Moodle app. Works on phones too, no extension.",
     "extOutdated": "A newer version of the extension is available.",
@@ -211,7 +212,8 @@
     },
     "experimental": "experimental",
     "unverifiedNote": "We haven't tested this institution with a real account yet. It will most likely work, and if anything behaves oddly we'd love to hear.",
-    "unverifiedReport": "Tell us what happened"
+    "unverifiedReport": "Tell us what happened",
+    "passwordFirst": "At this institution you connect right here with your Moodle username and password, on a phone or a computer, with no extension. Only sign in to Moodle through Microsoft 365? There's a way for that at the bottom of the page."
   },
   "course": {
     "materials": "Materials",
@@ -5703,6 +5705,8 @@
     "open": "Connect my courses",
     "connectHint": "Easier on a computer. Send myself the link",
     "subject": "Havruta: connect from the computer",
-    "message": "Havruta: all your courses in one place. Open on the computer and connect Moodle:"
+    "message": "Havruta: all your courses in one place. Open on the computer and connect Moodle:",
+    "whyEither": "At your institution you can connect right from the phone, with your Moodle username and password. Prefer a computer? Send yourself the link.",
+    "hereNow": "Connect now from this phone"
   }
 }

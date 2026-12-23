@@ -28,14 +28,18 @@ import { AppIcon } from "../components/ui/AppIcons";
 const ToComputer = lazy(() => import("../components/ToComputer"));
 const SessionConnect = lazy(() => import("../components/SessionMode").then((m) => ({ default: m.SessionConnect })));
 
+/** Someone who came from an institution's own page (/bgu, /tau…) starts with it chosen. */
+const cameFrom = () => { try { return sessionStorage.getItem("havruta.from"); } catch { return null; } };
+
 export function Connect() {
+  const [FIRST] = useState(() => INSTITUTIONS.find((i) => i.id === `il-${cameFrom()}`) ?? INSTITUTIONS[0]);
   const { t, i18n } = useTranslation();
   const [send, setSend] = useState(false);
   const lang = i18n.language as "he" | "en";
-  const [instId, setInstId] = useState(INSTITUTIONS[0].id);
+  const [instId, setInstId] = useState(FIRST.id);
   const inst = INSTITUTIONS.find((i) => i.id === instId);
-  const [siteUrl, setSiteUrl] = useState(resolveBaseUrl(INSTITUTIONS[0]));
-  const [method, setMethod] = useState<"password" | "token">(INSTITUTIONS[0].auth.includes("password") ? "password" : "token");
+  const [siteUrl, setSiteUrl] = useState(resolveBaseUrl(FIRST));
+  const [method, setMethod] = useState<"password" | "token">(FIRST.auth.includes("password") ? "password" : "token");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [token, setToken] = useState("");
@@ -49,6 +53,7 @@ export function Connect() {
   // Sites whose Moodle app logs in with username + password block the browser path (launch.php):
   // there neither the extension nor the copied link can work, so don't offer them.
   const browserLogin = !inst || inst.auth.includes("sso");
+  const passwordFirst = !!inst?.passwordFirst;
   const relogin = !!inst?.launchNeedsRelogin;
   // Copy-the-link login: started here, finished when the student pastes Moodle's app link.
   const [linkStarted, setLinkStarted] = useState(() => !!pendingLinkLogin());
@@ -193,60 +198,9 @@ export function Connect() {
     }
   }
 
-  return (
-    <>
-    {send && <Suspense fallback={null}><ToComputer onClose={() => setSend(false)} /></Suspense>}
-    {stage && <ConnectProgress stage={stage} site={(() => { try { return new URL(siteUrl).host; } catch { return ""; } })()} />}
-    <Card className="mx-auto max-w-xl">
-      <form onSubmit={submit} className="space-y-4">
-        <h1 className="text-xl font-bold">{t("connect.title")}</h1>
-        <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600 ring-1 ring-slate-200"><AppIcon n="phone" /> {t("pair.connectHint")} <a href="#/settings" onClick={() => sessionStorage.setItem("havruta.scrollTo", "set-pair")} className="font-medium text-brand-700 hover:underline">{t("pair.connectHintLink")}</a></p>
-        {onPhone() && <button type="button" onClick={() => setSend(true)} className="min-h-11 w-full rounded-lg border border-slate-200 px-3 text-start text-sm font-medium text-brand-700 hover:bg-slate-50"><AppIcon n="send" /> {t("toComputer.connectHint")}</button>}
-        <details className="text-xs text-slate-500">
-          <summary className="cursor-pointer">{t("pair.pasteLabel")}</summary>
-          <Input dir="ltr" className="mt-1" placeholder="https://havruta-app.github.io/#pair=…" aria-label={t("pair.pasteLabel")}
-            onChange={(e) => { const v = e.target.value; if (v.length > 30) { if (storePairLink(v)) location.reload(); else setMsg({ tone: "error", text: t("pair.pasteBad") }); } }} />
-        </details>
-        <Field label={t("connect.institution")}>
-          <Select value={instId} onChange={(e) => choose(e.target.value)}>
-            {byCountry.map(([country, list]) => (
-              <optgroup key={country} label={country === "XX" ? "Demo" : new Intl.DisplayNames([lang], { type: "region" }).of(country) ?? country}>
-                {list.map((i) => <option key={i.id} value={i.id}>{i.name[lang]}{i.verified ? "" : ` (${t("connect.experimental")})`}</option>)}
-              </optgroup>
-            ))}
-            <option value="custom">{t("connect.custom")}</option>
-          </Select>
-        </Field>
-        <Field label={t("connect.siteUrl")} hint={inst && !inst.verified ? <><AppIcon n="alert" /> {t("common.unverified")}</> : inst?.notes ? t(`inst.${inst.notes}`, { defaultValue: inst.notes }) : undefined}>
-          <Input dir="ltr" type="url" required value={siteUrl} onChange={(e) => setSiteUrl(e.target.value)} />
-        </Field>
-        <AddressCheck siteUrl={siteUrl} onCanonical={setSiteUrl} />
-        {inst && !inst.verified && (
-          <Alert tone="info"><AppIcon n="flask" /> {t("connect.unverifiedNote")}{" "}
-            {vault.isUnlocked() && <button type="button" className="text-brand-700 underline" onClick={() => dispatchEvent(new Event("havruta:feedback-open"))}>{t("connect.unverifiedReport")}</button>}
-          </Alert>
-        )}
-        {!browserLogin && <Alert tone="info"><AppIcon n="key" /> {t("connect.passwordSite")}</Alert>}
-        {relogin && !inst?.ssoWantsUrl && <Alert tone="info"><AppIcon n="refresh" /> {t("connect.link.reloginSite")}</Alert>}
-        {(noKey || blocked) && <Suspense fallback={null}><SessionConnect siteUrl={site} busy={busy} onLogin={() => void viaSession()} onStandalone={() => go("courses")} onExtension={onExtFound} /></Suspense>}
-        {blocked && !noKey && <p className="text-xs text-slate-600">{t("session.orToken")}</p>}
-        {!noKey && hasExt && browserLogin && !blocked && (
-          <div className="space-y-1 rounded-xl border border-brand-100 bg-brand-50 p-4">
-            <Button type="button" className="w-full" onClick={viaExtension} disabled={busy}><AppIcon n="cap" /> {t("connect.viaUniversity")}</Button>
-            <p className="text-xs text-slate-600">{t("connect.autoHint")}</p>
-            {store && extensionOutdated(extensionVersion(), STORE_VERSION) && <p className="text-xs text-amber-800"><AppIcon n="upload" /> {t("connect.extOutdated")} <a className="underline" href={store.url} target="_blank" rel="noopener noreferrer">{t(`extGuide.install.${store.id}`)}</a></p>}
-          </div>
-        )}
-        {!hasExt && !noKey && browserLogin && family !== "other" && (
-          <section aria-labelledby="ext-install" className="space-y-2 rounded-xl border border-brand-100 bg-brand-50 p-4">
-            <h2 id="ext-install" className="font-semibold"><AppIcon n="puzzle" /> {t("connect.link.extTitle")}</h2>
-            <p className="text-xs text-slate-600">{t("connect.link.extBody")}</p>
-            <ExtensionGuide onDetected={onExtFound} />
-          </section>
-        )}
-        {!noKey && browserLogin && <section aria-labelledby="link-login" className="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50/60 p-4">
+  const linkLogin = !noKey && browserLogin && <section aria-labelledby="link-login" className="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50/60 p-4">
           <div>
-            <h2 id="link-login" className="font-semibold"><AppIcon n="phone" /> {t("connect.link.title")}</h2>
+            <h2 id="link-login" className="font-semibold"><AppIcon n="phone" /> {t(passwordFirst ? "connect.link.titleSso" : "connect.link.title")}</h2>
             <p className="text-xs text-slate-600">{t("connect.link.sub")}</p>
           </div>
           <ol className="space-y-3 text-sm">
@@ -255,7 +209,7 @@ export function Connect() {
               <div className="min-w-0 flex-1 space-y-1">
                 <p>{inst?.ssoWantsUrl ? t("connect.link.step1sso") : relogin ? t("connect.link.step1relogin") : t("connect.link.step1")}</p>
                 <Button type="button" variant={linkStarted ? "subtle" : "primary"} onClick={() => openMoodleForLink()} disabled={busy}><AppIcon n="lock" /> {linkStarted ? t("connect.link.openAgain") : t("connect.link.open")}</Button>
-                {inst?.ssoWantsUrl && <button type="button" onClick={() => openMoodleForLink(true)} className="ms-3 text-xs text-slate-500 underline">{t("connect.link.openDirect")}</button>}
+                {inst?.ssoWantsUrl && !passwordFirst && <button type="button" onClick={() => openMoodleForLink(true)} className="ms-3 text-xs text-slate-500 underline">{t("connect.link.openDirect")}</button>}
               </div>
             </li>
             <li className="flex gap-3">
@@ -280,9 +234,63 @@ export function Connect() {
           </ol>
           <p className="text-xs text-slate-500">{t("connect.link.note")}</p>
           <p className="text-xs text-slate-500">{t("connect.link.notConfigured")}</p>
-        </section>}
+        </section>;
+
+  return (
+    <>
+    {send && <Suspense fallback={null}><ToComputer onClose={() => setSend(false)} /></Suspense>}
+    {stage && <ConnectProgress stage={stage} site={(() => { try { return new URL(siteUrl).host; } catch { return ""; } })()} />}
+    <Card className="mx-auto max-w-xl">
+      <form onSubmit={submit} className="space-y-4">
+        <h1 className="text-xl font-bold">{t("connect.title")}</h1>
+        <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600 ring-1 ring-slate-200"><AppIcon n="phone" /> {t("pair.connectHint")} <a href="#/settings" onClick={() => sessionStorage.setItem("havruta.scrollTo", "set-pair")} className="font-medium text-brand-700 hover:underline">{t("pair.connectHintLink")}</a></p>
+        {onPhone() && !passwordFirst && <button type="button" onClick={() => setSend(true)} className="min-h-11 w-full rounded-lg border border-slate-200 px-3 text-start text-sm font-medium text-brand-700 hover:bg-slate-50"><AppIcon n="send" /> {t("toComputer.connectHint")}</button>}
+        <details className="text-xs text-slate-500">
+          <summary className="cursor-pointer">{t("pair.pasteLabel")}</summary>
+          <Input dir="ltr" className="mt-1" placeholder="https://havruta-app.github.io/#pair=…" aria-label={t("pair.pasteLabel")}
+            onChange={(e) => { const v = e.target.value; if (v.length > 30) { if (storePairLink(v)) location.reload(); else setMsg({ tone: "error", text: t("pair.pasteBad") }); } }} />
+        </details>
+        <Field label={t("connect.institution")}>
+          <Select value={instId} onChange={(e) => choose(e.target.value)}>
+            {byCountry.map(([country, list]) => (
+              <optgroup key={country} label={country === "XX" ? "Demo" : new Intl.DisplayNames([lang], { type: "region" }).of(country) ?? country}>
+                {list.map((i) => <option key={i.id} value={i.id}>{i.name[lang]}{i.verified ? "" : ` (${t("connect.experimental")})`}</option>)}
+              </optgroup>
+            ))}
+            <option value="custom">{t("connect.custom")}</option>
+          </Select>
+        </Field>
+        <Field label={t("connect.siteUrl")} hint={inst && !inst.verified ? <><AppIcon n="alert" /> {t("common.unverified")}</> : inst?.notes ? t(`inst.${inst.notes}`, { defaultValue: inst.notes }) : undefined}>
+          <Input dir="ltr" type="url" required value={siteUrl} onChange={(e) => setSiteUrl(e.target.value)} />
+        </Field>
+        <AddressCheck siteUrl={siteUrl} onCanonical={setSiteUrl} />
+        {inst && !inst.verified && (
+          <Alert tone="info"><AppIcon n="flask" /> {t("connect.unverifiedNote")}{" "}
+            {vault.isUnlocked() && <button type="button" className="text-brand-700 underline" onClick={() => dispatchEvent(new Event("havruta:feedback-open"))}>{t("connect.unverifiedReport")}</button>}
+          </Alert>
+        )}
+        {passwordFirst && <Alert tone="info"><AppIcon n="key" /> {t("connect.passwordFirst")}</Alert>}
+        {!browserLogin && <Alert tone="info"><AppIcon n="key" /> {t("connect.passwordSite")}</Alert>}
+        {relogin && !inst?.ssoWantsUrl && <Alert tone="info"><AppIcon n="refresh" /> {t("connect.link.reloginSite")}</Alert>}
+        {(noKey || blocked) && <Suspense fallback={null}><SessionConnect siteUrl={site} busy={busy} onLogin={() => void viaSession()} onStandalone={() => go("courses")} onExtension={onExtFound} /></Suspense>}
+        {blocked && !noKey && <p className="text-xs text-slate-600">{t("session.orToken")}</p>}
+        {!noKey && hasExt && browserLogin && !passwordFirst && !blocked && (
+          <div className="space-y-1 rounded-xl border border-brand-100 bg-brand-50 p-4">
+            <Button type="button" className="w-full" onClick={viaExtension} disabled={busy}><AppIcon n="cap" /> {t("connect.viaUniversity")}</Button>
+            <p className="text-xs text-slate-600">{t("connect.autoHint")}</p>
+            {store && extensionOutdated(extensionVersion(), STORE_VERSION) && <p className="text-xs text-amber-800"><AppIcon n="upload" /> {t("connect.extOutdated")} <a className="underline" href={store.url} target="_blank" rel="noopener noreferrer">{t(`extGuide.install.${store.id}`)}</a></p>}
+          </div>
+        )}
+        {!hasExt && !noKey && browserLogin && !passwordFirst && family !== "other" && (
+          <section aria-labelledby="ext-install" className="space-y-2 rounded-xl border border-brand-100 bg-brand-50 p-4">
+            <h2 id="ext-install" className="font-semibold"><AppIcon n="puzzle" /> {t("connect.link.extTitle")}</h2>
+            <p className="text-xs text-slate-600">{t("connect.link.extBody")}</p>
+            <ExtensionGuide onDetected={onExtFound} />
+          </section>
+        )}
+        {!passwordFirst && linkLogin}
         {!noKey && <div>
-          <span className="text-sm font-medium text-slate-700">{browserLogin ? t("connect.otherMethods") : t("connect.method")}</span>
+          <span className="text-sm font-medium text-slate-700">{browserLogin && !passwordFirst ? t("connect.otherMethods") : t("connect.method")}</span>
           <Tabs value={method} onChange={setMethod} items={[{ id: "password", label: t("connect.password") }, { id: "token", label: t("connect.token") }]} />
         </div>}
         {noKey ? null : method === "password" ? (
@@ -301,12 +309,13 @@ export function Connect() {
             <Field label={t("connect.tokenField")}><Input dir="ltr" required value={token} onChange={(e) => setToken(e.target.value)} /></Field>
           </>
         )}
-        {!noKey && <Alert tone="info"><b>{t("connect.ssoTitle")}</b> {t("connect.ssoBody")}</Alert>}
+        {!noKey && !passwordFirst && <Alert tone="info"><b>{t("connect.ssoTitle")}</b> {t("connect.ssoBody")}</Alert>}
         {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
         <div className="flex gap-2">
           {!noKey && <Button type="submit" disabled={busy}>{busy ? t("common.loading") : t("connect.submit")}</Button>}
           <Button type="button" variant="ghost" onClick={() => go("")}>{t("common.cancel")}</Button>
         </div>
+        {passwordFirst && linkLogin}
         <div className="border-t border-slate-100 pt-3 text-center"><StuckHelp institution={instId} method={hasExt ? "extension" : linkStarted ? "copy-link" : browserLogin ? "browser" : "password"} /></div>
       </form>
     </Card>

@@ -24,6 +24,11 @@ export interface Institution {
    * only way older Moodle (4.3 and below, no launch cookie) hands over the link at such sites.
    */
   ssoWantsUrl?: string;
+  /**
+   * The site lets apps in with username and password (typeoflogin 1) and its launch.php refuses everyone else, so the
+   * extension's sign-in fails there. The password form comes first, and the copied link stays for university sign-in.
+   */
+  passwordFirst?: boolean;
   /** The institution's own video portal (usually Panopto), opened with the browser's university sign-in. Only addresses we know; otherwise it is found from course links. */
   videoPortal?: string;
   /** i18n key under "inst." for a short note shown under the Moodle address */
@@ -52,7 +57,7 @@ export const INSTITUTIONS: Institution[] = [
     // Short names look like "00440268.200": the 8-digit course number, then a term code.
     canonicalCodeRules: [/\.\d{3}$/] },
   { id: "il-huji", name: { he: "האוניברסיטה העברית", en: "Hebrew University" }, country: "IL", baseUrl: "https://moodle.huji.ac.il", auth: ["sso", "manual-token"], verified: true, notes: "hujiYearly" },
-  { id: "il-bgu", name: { he: "אוניברסיטת בן-גוריון", en: "Ben-Gurion University" }, country: "IL", baseUrl: "https://moodle.bgu.ac.il/moodle", auth: ["password", "sso", "manual-token"], verified: true },
+  { id: "il-bgu", name: { he: "אוניברסיטת בן-גוריון", en: "Ben-Gurion University" }, country: "IL", baseUrl: "https://moodle.bgu.ac.il/moodle", auth: ["password", "sso", "manual-token"], passwordFirst: true, launchNeedsRelogin: true, ssoWantsUrl: "/auth/saml2/login.php?passive=off&wants=", verified: true, lastVerifiedAt: "2026-12-23" },
   { id: "il-haifa", name: { he: "אוניברסיטת חיפה", en: "University of Haifa" }, country: "IL", baseUrl: "https://mw{yy}.haifa.ac.il", rotatesYearly: true, auth: ["sso", "manual-token"], launchNeedsRelogin: true, ssoWantsUrl: "/auth/saml2/login.php?passive=off&wants=", verified: true, notes: "yearlyPassword" },
   { id: "il-biu", name: { he: "אוניברסיטת בר-אילן", en: "Bar-Ilan University" }, country: "IL", baseUrl: "https://lemida.biu.ac.il", auth: ["sso", "manual-token"], verified: false },
   { id: "il-openu", name: { he: "האוניברסיטה הפתוחה", en: "Open University of Israel" }, country: "IL", baseUrl: "https://opal.openu.ac.il", auth: ["sso", "manual-token"], verified: false },
