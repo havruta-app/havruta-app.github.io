@@ -173,7 +173,7 @@
       "step1sso": "First sign out of Moodle in this browser (your picture at the top → Log out). Then tap here: your institution's sign-in opens, sign in, and the page with the \"Click here\" line appears right away. If you see \"Plugin not configured or not available\", you were still signed in: sign out and tap again.",
       "openDirect": "Open the usual way",
       "extTitle": "Want one click? Install the browser extension",
-      "extBody": "The extension gets the link for you, including your university sign-in. It is not in the Chrome Web Store yet, so you download a file and install it by hand. It takes a minute.",
+      "extBody": "The extension gets the login link for you, including your university sign-in.",
       "wrong": {
         "highlight": "This is Chrome's \"link to highlight\": it holds only the words, not the link. Go back to the Moodle page and right-click (phone: press and hold) exactly on the \"Click here…\" line → \"Copy link address\".",
         "pageUrl": "This is the address of the Moodle page. What is needed is the link of the \"Click here…\" line inside it: right-click it (phone: press and hold) → \"Copy link address\". It starts with moodlemobile://token=",
@@ -199,7 +199,6 @@
     },
     "passwordSite": "At this institution you sign in with your Moodle username and password, the same details as in the Moodle app. Works on phones too, no extension.",
     "extOutdated": "A newer version of the extension is available.",
-    "extDownload": "Download",
     "progress": {
       "title": "Connecting to Moodle…",
       "checking": "Checking the link and signing in",
@@ -2181,7 +2180,6 @@
     "inviteClass": "Invite the class on WhatsApp"
   },
   "extGuide": {
-    "title": "Install the free extension in three steps",
     "browser": "Browser",
     "b": {
       "chrome": "Chrome",
@@ -2201,7 +2199,21 @@
     "s3ff": "Click \"Load Temporary Add-on\" and pick the ZIP",
     "s3ffb": "In Firefox it stays until you close the browser. The permanent version comes once Firefox's store approves it.",
     "waiting": "Waiting for the extension… this page notices it by itself when you're done.",
-    "found": "The extension is installed and connected. You can log in with your institution's SSO."
+    "found": "The extension is installed and connected. You can log in with your institution's SSO.",
+    "install": {
+      "chrome": "Install from Chrome Web Store",
+      "edge": "Install from Edge Add-ons",
+      "firefox": "Install from Firefox Add-ons"
+    },
+    "works": "Free. Works in Chrome, Edge, Brave and Arc. In the store press \"Add to Chrome\"; updates arrive by themselves.",
+    "worksOther": "Free, and updates arrive by themselves.",
+    "refresh": "Installed it and the page hasn't noticed yet? Wait a few seconds, then refresh the page if needed.",
+    "ffSoon": "The extension is coming soon to the Firefox store. Until then you can connect without it, by copying the link, or install the manual package.",
+    "computerOnly": "The extension is installed on a computer, in Chrome, Edge, Brave or Arc.",
+    "manual": "Manual / Developer install (ZIP)",
+    "manualNote": "If you installed the extension from the store, remove it before installing by hand, so that two copies do not run together.",
+    "notInStore": "This needs version {{needs}} of the extension. The store has {{store}} for now, and the extension will update by itself once the new one is approved. Until then you can install it by hand.",
+    "updateReady": "Your version is old. The browser updates store extensions by itself within a few hours. If you installed it by hand, remove it and install it from the store."
   },
   "planner": {
     "views": "Views",
@@ -4907,7 +4919,6 @@
     "allowText": "The extension is installed but not yet allowed on this Moodle site.",
     "allow": "Allow the extension",
     "extOld": "Your extension version is old and can't get files.",
-    "extUpdate": "Download the new version",
     "extInstall": "Install the Havruta extension",
     "drop": "Already downloaded the file? Drag it here, or click to choose",
     "dropNote": "It opens only in your browser and isn't saved",
@@ -5556,7 +5567,6 @@
     "lastSync_one": "Synced {{date}}, 1 task",
     "lastSync_other": "Synced {{date}}, {{count}} tasks",
     "offConfirm": "Disconnect {{name}}? Open tasks that came from it leave your board. Tasks marked done stay.",
-    "getExtension": "Get the extension",
     "err": {
       "noExtension": "This needs the Havruta browser extension, on a computer.",
       "oldExtension": "This needs a newer version of the extension (0.8.0 or later).",
@@ -5642,9 +5652,6 @@
     "connectBody": "This institution doesn't support the regular Moodle app, so Havruta connects through your browser session in the extension. You will be asked to allow {{site}} only.",
     "connectNoExt": "This institution doesn't support the regular Moodle app, so a web page alone can't connect to {{site}}. The Havruta extension on a computer reads it with your normal login.",
     "connect": "Log in to Moodle",
-    "installExt": "Install the Havruta extension",
-    "updateExt": "Update the Havruta extension",
-    "oldBody": "You have an older version. 0.9.0 or newer is needed: download it, replace the folder and press reload on the extensions page.",
     "standalone": "Continue without Moodle",
     "limits": "This way Havruta only reads: courses, materials, deadlines, messages and grades. You hand in work in Moodle, and your phone gets the data through the encrypted cloud backup.",
     "orToken": "You can also try the regular login below first: it adds handing in work and a direct connection from your phone.",

@@ -2,6 +2,7 @@ import { createPortal } from "react-dom";
 import { vault } from "../crypto/vault";
 import { useFocusTrap } from "../components/useFocusTrap";
 import { ExtensionGuide } from "../components/ExtensionGuide";
+import { browserFamily, STORE_VERSION, storeFor } from "../moodle/extensionLinks";
 import { storePairLink } from "../moodle/pairLink";
 import { LinkGuide } from "../components/LinkGuide";
 import { AddressCheck } from "../components/AddressCheck";
@@ -40,6 +41,7 @@ export function Connect() {
   const [stage, setStage] = useState<Stage | null>(null);
   const [msg, setMsg] = useState<{ tone: "error" | "success" | "info"; text: string } | null>(null);
   const [hasExt, setHasExt] = useState(false);
+  const family = browserFamily(), store = storeFor(family);
   const onExtFound = useCallback(() => setHasExt(true), []);
   // Sites whose Moodle app logs in with username + password block the browser path (launch.php):
   // there neither the extension nor the copied link can work, so don't offer them.
@@ -226,8 +228,15 @@ export function Connect() {
           <div className="space-y-1 rounded-xl border border-brand-100 bg-brand-50 p-4">
             <Button type="button" className="w-full" onClick={viaExtension} disabled={busy}><AppIcon n="cap" /> {t("connect.viaUniversity")}</Button>
             <p className="text-xs text-slate-600">{t("connect.autoHint")}</p>
-            {extensionOutdated(extensionVersion()) && <p className="text-xs text-amber-800"><AppIcon n="upload" /> {t("connect.extOutdated")} <a className="underline" href="./havruta-extension.zip" download>{t("connect.extDownload")}</a></p>}
+            {store && extensionOutdated(extensionVersion(), STORE_VERSION) && <p className="text-xs text-amber-800"><AppIcon n="upload" /> {t("connect.extOutdated")} <a className="underline" href={store.url} target="_blank" rel="noopener noreferrer">{t(`extGuide.install.${store.id}`)}</a></p>}
           </div>
+        )}
+        {!hasExt && !noKey && browserLogin && family !== "other" && (
+          <section aria-labelledby="ext-install" className="space-y-2 rounded-xl border border-brand-100 bg-brand-50 p-4">
+            <h2 id="ext-install" className="font-semibold"><AppIcon n="puzzle" /> {t("connect.link.extTitle")}</h2>
+            <p className="text-xs text-slate-600">{t("connect.link.extBody")}</p>
+            <ExtensionGuide onDetected={onExtFound} />
+          </section>
         )}
         {!noKey && browserLogin && <section aria-labelledby="link-login" className="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50/60 p-4">
           <div>
@@ -264,15 +273,6 @@ export function Connect() {
             </li>
           </ol>
           <p className="text-xs text-slate-500">{t("connect.link.note")}</p>
-          {!hasExt && (
-            <details className="rounded-xl bg-white p-3 ring-1 ring-slate-200">
-              <summary className="cursor-pointer text-sm font-semibold text-brand-700"><AppIcon n="puzzle" /> {t("connect.link.extTitle")}</summary>
-              <div className="mt-2 space-y-2 text-sm">
-                <p className="text-slate-600">{t("connect.link.extBody")}</p>
-                <ExtensionGuide onDetected={onExtFound} />
-              </div>
-            </details>
-          )}
           <p className="text-xs text-slate-500">{t("connect.link.notConfigured")}</p>
         </section>}
         {!noKey && <div>

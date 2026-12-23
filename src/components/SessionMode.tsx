@@ -6,7 +6,7 @@ import { db, type Account } from "../db/db";
 import { accountLabel } from "../moodle/institutions";
 import { connectSession, syncAccount } from "../moodle/sync";
 import { detectExtension, ExtensionTokenError } from "../moodle/extension";
-import { extensionSupportsSession, loginSession, onSessionEvent, sessionStatus, setKeepAlive, type SessionStatus } from "../moodle/extensionBridge";
+import { extensionSupportsSession, loginSession, onSessionEvent, SESSION_VERSION, sessionStatus, setKeepAlive, type SessionStatus } from "../moodle/extensionBridge";
 import { Alert, Button, Card } from "./ui";
 import { ExtensionGuide } from "./ExtensionGuide";
 import { AppIcon } from "./ui/AppIcons";
@@ -93,7 +93,6 @@ export function SessionConnect({ siteUrl, busy, onLogin, onStandalone, onExtensi
   const look = useCallback(() => void detectExtension().then((has) => setExt(!has ? "no" : extensionSupportsSession() ? "yes" : "old")), []);
   useEffect(look, [look]);
   const found = useCallback(() => { look(); onExtension(); }, [look, onExtension]);
-  const [guide, setGuide] = useState(false);
   let host = siteUrl;
   try { host = new URL(siteUrl).host; } catch { /* still being typed */ }
   return (
@@ -101,12 +100,7 @@ export function SessionConnect({ siteUrl, busy, onLogin, onStandalone, onExtensi
       <h2 id="session-login" className="font-semibold"><AppIcon n="puzzle" /> {t("session.connectTitle")}</h2>
       <p className="text-slate-700 [overflow-wrap:anywhere]">{t(ext === "yes" ? "session.connectBody" : "session.connectNoExt", { site: host })}</p>
       {ext === "yes" ? <Button type="button" className="w-full" onClick={onLogin} disabled={busy}><AppIcon n="cap" /> {t("session.connect")}</Button> : ext && (
-        <>
-          <Button type="button" className="w-full" aria-expanded={guide} onClick={() => setGuide(!guide)}><AppIcon n="download" /> {t(ext === "old" ? "session.updateExt" : "session.installExt")}</Button>
-          {guide && (ext === "old"
-            ? <p className="text-xs text-slate-600">{t("session.oldBody")} <a className="font-medium text-brand-700 underline" href="./havruta-extension.zip" download>{t("connect.extDownload")}</a></p>
-            : <ExtensionGuide onDetected={found} />)}
-        </>
+        <ExtensionGuide needs={SESSION_VERSION} onDetected={found} />
       )}
       <Button type="button" variant="subtle" className="w-full" onClick={onStandalone}><AppIcon n="notebook" /> {t("session.standalone")}</Button>
       <p className="text-xs text-slate-600">{t("session.limits")}</p>

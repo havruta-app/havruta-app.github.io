@@ -198,7 +198,9 @@ for (const lang of ["he", "en"] as const) test(`without the extension: an explan
     const box = page.locator('[data-session-connect="no"]');
     await expect(box).toBeVisible();
     await expect(page.locator("#link-login")).toHaveCount(0);
-    await box.getByRole("button").first().click();
+    await expect(box.locator('a[href^="https://chromewebstore.google.com/"]')).toBeVisible();
+    await expect(box).toContainText("0.9.0"); // the store has an older one for now, and the box says so
+    await box.locator("summary").click();
     await expect(box.locator('a[download]').first()).toBeVisible();
     await fits(page, "connect without the extension");
     if (process.env.SESSION_SHOTS) await page.screenshot({ path: `${process.env.SESSION_SHOTS}/noext-${lang}.png`, fullPage: true });

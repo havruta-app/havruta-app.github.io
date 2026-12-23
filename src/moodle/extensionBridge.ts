@@ -6,7 +6,8 @@ import { ExtensionFileError, ExtensionTokenError, detectExtension, extensionOutd
 import { MoodleError } from "./client";
 import i18next from "i18next";
 
-export const extensionSupportsSession = (v: string | null = extensionVersion()) => !!v && !extensionOutdated(v, "0.9.0");
+export const SESSION_VERSION = "0.9.0";
+export const extensionSupportsSession = (v: string | null = extensionVersion()) => !!v && !extensionOutdated(v, SESSION_VERSION);
 
 /** Work that starts by itself (a sync when the app opens) must never bring a login tab to the front. */
 let quiet = 0;
