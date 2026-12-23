@@ -431,6 +431,13 @@ export async function dropOrphanCourses(): Promise<number> {
   return orphans.length;
 }
 
+/** Course settings of two devices, course by course: the newest change of each wins. Entries without a date follow the newer list. */
+export function mergeCoursePrefs<T extends { at?: number }>(older: Record<string, T>, newer: Record<string, T>): Record<string, T> {
+  const out: Record<string, T> = { ...newer };
+  for (const [id, p] of Object.entries(older)) if (p?.at && p.at > (newer[id]?.at ?? 0)) out[id] = p;
+  return out;
+}
+
 export async function importSnapshot(raw: Snapshot) {
   const s = await validateSnapshot(raw);
   // Clock-skew guard: a row stamped more than a day ahead would win every merge forever.
@@ -503,7 +510,10 @@ export async function importSnapshot(raw: Snapshot) {
     for (const row of s.kv.filter(sane)) {
       if (isDeviceLocalKey(row.key) || isGradeKey(row.key) || row.key.startsWith("deleted.")) continue;
       const cur = await db.kv.get(row.key);
-      if (!cur || cur.updatedAt < row.updatedAt) await db.kv.put(row);
+      if (cur && row.key === "courses.prefs") {
+        const [a, b] = cur.updatedAt < row.updatedAt ? [cur, row] : [row, cur];
+        await db.kv.put({ ...b, value: mergeCoursePrefs((a.value ?? {}) as Record<string, { at?: number }>, (b.value ?? {}) as Record<string, { at?: number }>) });
+      } else if (!cur || cur.updatedAt < row.updatedAt) await db.kv.put(row);
     }
   });
   if (s.sealedGrades) {

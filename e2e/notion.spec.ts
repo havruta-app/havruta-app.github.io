@@ -1,4 +1,5 @@
 import { strToU8, zipSync } from "fflate";
+import { readFileSync } from "node:fs";
 import { demoTable, enterDemo, expect, expectNoOverflow, go, settle, test } from "./fixtures";
 
 const SHOTS = process.env.NOTION_SHOTS;
@@ -49,3 +50,34 @@ for (const [width, lang, dark] of [[375, "he", false], [1440, "he", true], [375,
     expect(errors).toEqual([]);
   });
 }
+
+for (const [width, lang, dark] of [[375, "he", true], [1440, "en", false]] as const) test(`notion out: database file, copy and the course's own link, ${width}px ${lang}`, async ({ page, errors, context }) => {
+  const he = lang === "he";
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.setViewportSize({ width, height: 860 });
+  await enterDemo(page, { lang, dark });
+  await go(page, "#/grades");
+  await page.getByRole("button", { name: he ? "ייצוא ל-Notion (CSV)" : "Export to Notion (CSV)" }).click();
+  const box = page.getByRole("dialog");
+  await expect(box.getByRole("checkbox").first()).toBeChecked();
+  const wait = page.waitForEvent("download");
+  await box.getByRole("button", { name: he ? /הורדת הקובץ/ : /Download the file/ }).click();
+  const csv = readFileSync((await (await wait).path())!, "utf8");
+  expect(csv.startsWith("\uFEFF")).toBe(true); expect(csv).toMatch(/,\d{4}-\d\d-\d\d,/); expect(csv).not.toMatch(/miluim|מילואים|מחלה/);
+  await expect(box.getByRole("status")).toContainText("Import");
+  await expectNoOverflow(page, "notion export"); if (SHOTS) await page.screenshot({ path: `${SHOTS}/notion-out-${width}.png` });
+  await page.keyboard.press("Escape");
+  const course = encodeURIComponent((await demoTable<{ courseId: string }>(page, "notes"))[0].courseId);
+  await go(page, `#/course/${course}?tab=notes`);
+  await page.getByRole("button", { name: he ? "העתקה ל-Notion" : "Copy for Notion" }).click();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toMatch(/^# /);
+  await page.getByRole("button", { name: he ? /^(שינוי שם|עריכת שם)/ : /^(Rename|Edit name)/ }).first().click();
+  const field = page.getByPlaceholder("https://www.notion.so/…");
+  await field.fill("javascript:alert(1)"); await expect(page.getByRole("dialog").getByRole("button", { name: he ? "שמירה" : "Save", exact: true })).toBeDisabled();
+  await field.fill("https://www.notion.so/My-Course"); if (SHOTS) await page.screenshot({ path: `${SHOTS}/notion-link-${width}.png` });
+  await page.getByRole("dialog").getByRole("button", { name: he ? "שמירה" : "Save", exact: true }).click();
+  const pill = page.getByRole("link", { name: he ? "פתח ב-Notion" : "Open in Notion" });
+  await expect(pill).toHaveAttribute("href", "https://www.notion.so/My-Course"); await expect(pill).toHaveAttribute("rel", "noopener noreferrer");
+  await expectNoOverflow(page, "course header");
+  expect(errors).toEqual([]);
+});

@@ -81,8 +81,8 @@ function CodeBlock({ code, lang }: { code: string; lang: string }) {
 
 // Inline tokens. Math is $x$ with no space just inside the dollars and no digit right after the closing one,
 // so "$5 and $10" stays text.
-// A sign after a backslash is just that sign.
-const INLINE = /(`[^`]+`)|(\*\*[^*]+\*\*)|(__[^_]+__)|(\*[^*\s][^*]*\*)|(\[[^\]]+\]\([^)\s]+\))|(\$[^\s$](?:[^$\n]*[^\s$])?\$(?!\d))|(\[\[[^\[\]\n]{1,80}\]\])|(\[\d{1,2}\](?!\())|(\\[*_|$.#>+)-])/g;
+// A sign after a backslash is just that sign; . + - ) only where a list could start, so \d+\.\d+ in running text stays.
+const INLINE = /(`[^`]+`)|(\*\*[^*]+\*\*)|(__[^_]+__)|(\*[^*\s][^*]*\*)|(\[[^\]]+\]\([^)\s]+\))|(\$[^\s$](?:[^$\n]*[^\s$])?\$(?!\d))|(\[\[[^\[\]\n]{1,80}\]\])|(\[\d{1,2}\](?!\())|(\\[*_|$#>]|(?<=^\s*\d{0,9})\\[.+)-])/g;
 
 /** Notes pass a handler so [[Title]] opens that note. Elsewhere [[…]] stays text. */
 export const WikiContext = createContext<((title: string) => void) | null>(null);

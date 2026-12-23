@@ -6,7 +6,8 @@ import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import type { Course } from "../db/db";
-import { courseName, isHidden, setAlias, setHidden, useCoursePrefs } from "../courses/prefs";
+import { courseName, isHidden, setAlias, setHidden, setNotebook, useCoursePrefs } from "../courses/prefs";
+import { notebookLabel, notebookUrl } from "../courses/notebook";
 import { go } from "./hooks";
 import { isLocalCourse } from "../courses/local";
 import { useFocusTrap } from "./useFocusTrap";
@@ -37,6 +38,9 @@ export function CourseNameDialog({ course, onClose }: { course: Course; onClose:
   const { t } = useTranslation();
   const prefs = useCoursePrefs();
   const [name, setName] = useState(prefs[course.id]?.alias ?? "");
+  const [link, setLink] = useState(prefs[course.id]?.externalNotebookUrl ?? "");
+  const [label, setLabel] = useState(prefs[course.id]?.externalNotebookLabel ?? "");
+  const badLink = !!link.trim() && !notebookUrl(link);
   const ref = useRef<HTMLDivElement>(null);
   useFocusTrap(ref, true, onClose);
   useEffect(() => { ref.current?.querySelector("input")?.focus(); }, []);
@@ -44,7 +48,7 @@ export function CourseNameDialog({ course, onClose }: { course: Course; onClose:
   const [scan, setScan] = useState(false);
   const { tracks, multi, homes } = useLens();
   if (scan) return <Suspense fallback={null}><SyllabusScan courseId={course.id} onClose={onClose} /></Suspense>;
-  const save = async () => { await setAlias(course.id, name); toast(t("cprefs.saved")); onClose(); };
+  const save = async () => { if (badLink) return; await setAlias(course.id, name); await setNotebook(course.id, link, label); toast(t("cprefs.saved")); onClose(); };
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 p-3 sm:items-center" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div ref={ref} role="dialog" aria-modal="true" aria-labelledby="cprefs-title" className="max-h-[92dvh] w-full max-w-md animate-pop overflow-y-auto rounded-2xl bg-white p-5 shadow-xl">
@@ -62,6 +66,14 @@ export function CourseNameDialog({ course, onClose }: { course: Course; onClose:
           <div className="text-sm font-medium text-slate-700">{t("color.title")}<ColorSwatches target={colorTarget(course)} /></div>
           {multi && <label className="block text-sm font-medium text-slate-700">{t("degrees.courseDegree")}
             <Select className="mt-1" value={homes.get(course.id) ?? degreeOf(course, tracks)} onChange={(e) => void assignDegree([course.id], e.target.value)}>{tracks.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</Select></label>}
+          <label className="block text-sm font-medium text-slate-700">{t("nbLink.label")}
+            <input value={link} onChange={(e) => setLink(e.target.value)} dir="ltr" inputMode="url" maxLength={2000} placeholder="https://www.notion.so/…" aria-invalid={badLink} aria-describedby="nb-link-hint"
+              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900" />
+            <span id="nb-link-hint" className={`mt-1 block text-xs font-normal ${badLink ? "text-red-700" : "text-slate-500"}`}>{t(badLink ? "nbLink.bad" : "nbLink.hint")}</span>
+          </label>
+          {link.trim() && !badLink && <label className="block text-sm font-medium text-slate-700">{t("nbLink.name")}
+            <input value={label} onChange={(e) => setLabel(e.target.value)} maxLength={40} placeholder={notebookLabel(notebookUrl(link)!) ?? t("nbLink.other")}
+              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900" /></label>}
           <Button type="button" variant="subtle" className="w-full" onClick={() => setScan(true)}><AppIcon n="file" /> {t("scan.open")}</Button>
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
             <button type="button" className="rounded-lg px-2 py-1.5 text-sm text-slate-600 hover:bg-slate-100"
@@ -79,7 +91,7 @@ export function CourseNameDialog({ course, onClose }: { course: Course; onClose:
               }}><AppIcon n="trash" /> {t("cprefs.remove")}</button>}
             <div className="flex gap-2">
               <Button type="button" variant="subtle" onClick={onClose}>{t("common.cancel")}</Button>
-              <Button type="submit">{t("common.save")}</Button>
+              <Button type="submit" disabled={badLink}>{t("common.save")}</Button>
             </div>
           </div>
         </form>

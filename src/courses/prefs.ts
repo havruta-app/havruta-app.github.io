@@ -5,11 +5,12 @@
  */
 import { useLiveQuery } from "dexie-react-hooks";
 import { getKV, setKV, type Course } from "../db/db";
+import { notebookUrl } from "./notebook";
 import { isTone, type CourseColors, type Tone } from "../components/ui/palette";
 
 export const PREFS_KEY = "courses.prefs";
 /** removed: the course was deleted by the student (its name then), and sync leaves it out. */
-export type CoursePref = { alias?: string; hidden?: boolean; removed?: string };
+export type CoursePref = { alias?: string; hidden?: boolean; removed?: string; /** The student's own notebook elsewhere (https only), and what to call it. */ externalNotebookUrl?: string; /** Last change (ms): two devices merge course by course. */ at?: number; externalNotebookLabel?: string };
 export type CoursePrefs = Record<string, CoursePref>;
 
 let cache: CoursePrefs = {};
@@ -29,11 +30,14 @@ async function update(id: string, change: (p: CoursePref) => CoursePref) {
   if (!next.alias?.trim()) delete next.alias;
   if (!next.hidden) delete next.hidden;
   if (!next.removed) delete next.removed;
-  if (Object.keys(next).length) all[id] = next; else delete all[id];
+  if (!next.externalNotebookUrl) { delete next.externalNotebookUrl; delete next.externalNotebookLabel; }
+  if (!next.externalNotebookLabel) delete next.externalNotebookLabel;
+  all[id] = { ...next, at: Date.now() }; // kept even when empty, so clearing a setting reaches the other devices
   setPrefsCache(all);
   await setKV(PREFS_KEY, all);
 }
 export const setAlias = (id: string, alias: string) => update(id, (p) => ({ ...p, alias: alias.trim().slice(0, 80) }));
+export const setNotebook = (id: string, url: string, label: string) => update(id, (p) => ({ ...p, externalNotebookUrl: notebookUrl(url), externalNotebookLabel: label.trim().slice(0, 40) }));
 export const setHidden = (id: string, hidden: boolean) => update(id, (p) => ({ ...p, hidden }));
 export const setRemoved = (id: string, name: string | undefined) => update(id, (p) => ({ ...p, removed: name, hidden: false }));
 /** The colors the student chose, in one place for every screen. App.tsx reads them into the palette. */

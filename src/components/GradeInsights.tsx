@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Suspense, lazy, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLiveQuery } from "dexie-react-hooks";
 import { getKV, setKV } from "../db/db";
@@ -11,6 +11,7 @@ import { editDegree } from "../grades/degreeEdit";
 
 export interface InsightRow { id: string; name: string; semester?: string; credits: number; final: CourseFinal; rule?: "last" | "best"; category?: Category; outcome?: string; degree?: string }
 
+const NotionExport = lazy(() => import("./NotionExport"));
 const fmt = (n: number | null | undefined, d = 2) => (n === null || n === undefined ? "–" : n.toFixed(d).replace(/\.?0+$/, ""));
 const CAT_COLOR: Record<Category, string> = { required: "#4338ca", faculty: "#0891b2", free: "#16a34a", seminar: "#7c3aed", thesis: "#0f766e", enrichment: "#d97706", science: "#be185d" };
 
@@ -26,6 +27,7 @@ export function GradeInsights({ rows, blur, onCategory, track, overview }: {
   const single = useLiveQuery(() => getKV<number>("grades.degreeTarget", 0), []) ?? 0;
   const courseTarget = track ? track.targetCredits ?? 0 : single, target = courseTarget + (track?.thesisCredits ?? 0);
   const [tries, setTries] = useState<Record<string, number | null>>({});
+  const [notion, setNotion] = useState(false);
   const trend = trendBySemester(rows);
   const hist = histogram(rows.filter((r) => r.final.inAverage && r.final.grade !== null).map((r) => r.final.grade!));
   const w = whatIf(rows.map((r) => ({ ...r, tryGrade: tries[r.id] })));
@@ -49,6 +51,8 @@ export function GradeInsights({ rows, blur, onCategory, track, overview }: {
       <div className="no-print flex flex-wrap items-center gap-2">
         <h2 className="flex-1 text-lg font-bold"><AppIcon n="trend" /> {t("analytics.title")}{track && <span className="text-sm font-medium text-slate-500"> · {track.name}</span>}</h2>
         <Button variant="subtle" onClick={exportCsv}><AppIcon n="download" /> {t("analytics.csv")}</Button>
+        <Button variant="subtle" onClick={() => setNotion(true)}><AppIcon n="download" /> {t("notionOut.button")}</Button>
+        {notion && <Suspense fallback={null}><NotionExport onClose={() => setNotion(false)} /></Suspense>}
         <Button variant="subtle" onClick={() => window.print()}><AppIcon n="printer" /> {t("analytics.print")}</Button>
       </div>
 

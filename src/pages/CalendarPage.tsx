@@ -20,6 +20,7 @@ import { DegreeSwitch } from "../components/Degrees";
 import { useLens } from "../grades/degreeStore";
 import { HIDE_MOODLE } from "../calendar/clear";
 const CalendarColors = lazy(() => import("../components/CourseColor"));
+const NotionExport = lazy(() => import("../components/NotionExport"));
 const ClearCalendar = lazy(() => import("../components/ClearCalendar"));
 const FinishedNote = lazy(() => import("../components/FinishedNote"));
 const PersonalItemDialog = lazy(() => import("../components/PersonalItemDialog"));
@@ -67,6 +68,7 @@ export function CalendarPage() {
   const classes = (useLiveQuery(() => db.classes.toArray(), []) ?? []).filter((c) => !c.deleted && sees(c.courseId));
   const courses = useLiveQuery(() => db.courses.toArray(), []) ?? [];
   const look = calendarLook(courses, classes);
+  const [notion, setNotion] = useState(false);
   const [coloring, setColoring] = useState(false);
   const stamp = useLiveQuery(async () => `${await db.deadlines.count()}:${await db.assignments.count()}:${(await db.plannerItems.toArray()).map((p) => p.updatedAt).join()}:${(await getKV<string[]>(KEEP_OLD, [])).join()}`, []);
   const [pdraft, setPdraft] = useState<PersonalDraft | null>(null);
@@ -229,6 +231,7 @@ export function CalendarPage() {
     { icon: "medal", label: t("miluim.short"), href: "#/miluim" },
     { icon: "phone", label: t("phonecal.button"), onClick: () => setPhone(true) },
     { icon: "download", label: t("cal.import"), onClick: () => fileRef.current?.click() },
+    { icon: "external", label: t("notionOut.button"), onClick: () => setNotion(true) },
     { icon: "palette", label: t("color.button"), onClick: () => setColoring(true) },
     { icon: "cap", label: t("cal.add"), onClick: () => setDraft(newDraft()) },
     { icon: "trash", label: t("calclear.button"), onClick: () => setClearing(true) },
@@ -247,6 +250,7 @@ export function CalendarPage() {
         <input ref={fileRef} type="file" accept=".ics,text/calendar" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void importFile(f); }} />
       </div>
 
+      {notion && <Suspense fallback={null}><NotionExport onClose={() => setNotion(false)} /></Suspense>}
       {suggest && <Suspense fallback={null}><MessageSuggestions onClose={() => setSuggest(false)} /></Suspense>}
 
       {/* Week navigation moves the week and month views only. */}

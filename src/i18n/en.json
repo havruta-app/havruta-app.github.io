@@ -5358,5 +5358,43 @@
       "empty": "There are no Markdown pages in the file. In Notion choose Export, then Markdown & CSV.",
       "save": "Saving failed. The device may be out of space."
     }
+  },
+  "notionOut": {
+    "button": "Export to Notion (CSV)",
+    "title": "Export to Notion",
+    "intro": "A file with your assignments, exams and grades, ready to become a Notion database. It is made on your device and is not sent anywhere.",
+    "personal": "Use my personal extension dates",
+    "personalNote": "The file shows only the date. The reason for the extension is not in it.",
+    "grades": "Include grades",
+    "save_one": "Download the file (1 row)",
+    "save_other": "Download the file ({{count}} rows)",
+    "tip": "File downloaded. In Notion: ⋯ → Import → CSV, and choose it.",
+    "nothing": "There are no assignments or grades to export yet.",
+    "failed": "Couldn't collect the data. Please try again.",
+    "copy": "Copy for Notion",
+    "copied": "Copied. Now paste it into a Notion page",
+    "copyFailed": "Copying failed. Please try again.",
+    "type": {
+      "homework": "Assignment",
+      "quiz": "Quiz",
+      "exam": "Exam",
+      "task": "Task",
+      "meeting": "Meeting",
+      "other": "Other"
+    },
+    "status": {
+      "open": "Open",
+      "done": "Submitted",
+      "graded": "Graded",
+      "late": "Past due"
+    }
+  },
+  "nbLink": {
+    "label": "Your notebook outside Havruta (optional)",
+    "hint": "A link to a page in Notion, OneNote or any other site. It shows as a button at the top of the course.",
+    "bad": "Only links that start with https:// are allowed",
+    "name": "Button name",
+    "other": "external notebook",
+    "open": "Open in {{name}}"
   }
 }

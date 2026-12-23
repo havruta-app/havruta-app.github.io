@@ -266,7 +266,8 @@ function Editor({ note, all, onOpen, compact }: { note: Note; all: Note[]; onOpe
         <span role="status">{dirty ? <><AppIcon n="hourglass" /> {t("notes.saving")}</> : <><AppIcon n="check" /> {t("notes.savedAt", { at: ago(note.updatedAt, i18n.language) })}</>}</span>
         <button type="button" onClick={() => setCards([{ title, body }])} className="text-brand-700 hover:underline"><AppIcon n="layers" /> {t("noteCards.open")}</button>
         <button type="button" onClick={() => setHistory((h) => !h)} className="text-brand-700 hover:underline" aria-expanded={history}><AppIcon n="history" /> {t("notes.history", { count: note.versions.length })}</button>
-        <SendToNotes title={title} markdown={body} className="ms-auto text-xs" />
+        <CopyForNotion title={title} body={body} className="ms-auto" />
+        <SendToNotes title={title} markdown={body} className="text-xs" />
         <button type="button" onClick={remove} className="text-red-700 hover:underline"><AppIcon n="trash" /> {t("notes.delete")}</button>
       </div>
       {history && <History note={note} current={body} onRestore={(b) => setBody(b)} />}
@@ -279,6 +280,15 @@ function Editor({ note, all, onOpen, compact }: { note: Note; all: Note[]; onOpe
       </div>
     </section>
   );
+}
+
+/** The note as Markdown that pastes well into Notion. */
+function CopyForNotion({ title, body, button, className = "" }: { title: string; body: string; button?: boolean; className?: string }) {
+  const { t } = useTranslation();
+  const copy = async () => { const m = await import("../utils/notionExport"); toast(t(await m.copyForNotion(title, body) ? "notionOut.copied" : "notionOut.copyFailed")); };
+  const label = <><AppIcon n="copy" /> {t("notionOut.copy")}</>;
+  return button ? <Button variant="subtle" disabled={!body.trim()} onClick={() => void copy()}>{label}</Button>
+    : <button type="button" disabled={!body.trim()} onClick={() => void copy()} className={`rounded-lg px-2 py-1 text-brand-700 hover:bg-brand-50 disabled:opacity-40 ${className}`}>{label}</button>;
 }
 
 function History({ note, current, onRestore }: { note: Note; current: string; onRestore: (body: string) => void }) {
@@ -326,6 +336,7 @@ function CheatSheet({ notes, courseName, onClose }: { notes: Note[]; courseName:
         <h2 className="flex-1 text-lg font-bold"><AppIcon n="printer" /> {t("notes.sheet")}</h2>
         <Button variant="subtle" onClick={onClose}>{t("notes.backToNotes")}</Button>
         <Button onClick={() => window.print()} disabled={!groups.length}><AppIcon n="printer" /> {t("notes.printSheet")}</Button>
+        <CopyForNotion button title={t("shareItem.sheetTitle", { course: courseName })} body={groups.flatMap((g) => [...(g.unit ? [`## ${g.unit}`] : []), ...g.notes.map((n) => `### ${n.title}\n\n${n.body}`)]).join("\n\n")} />
         <ShareButton disabled={!groups.length} build={() => ({ v: 1, t: "cheatsheet", title: t("shareItem.sheetTitle", { course: courseName }), course: courseName || undefined,
           cols: cols as 2 | 3 | 4, pt, dir, titles, groups: groups.map((g) => ({ unit: g.unit, notes: g.notes.map((n) => ({ title: n.title, body: n.body })) })) })} />
       </div>

@@ -10,4 +10,5 @@
 #cheat-sheet .sheet-md .md-code-bar { display: none; }
 #cheat-sheet .sheet-md pre { padding: 0.5mm 1mm; color: #000; font-size: 0.9em; line-height: 1.2; }
 #cheat-sheet .sheet-md ul, #cheat-sheet .sheet-md ol { padding-inline-start: 3mm; }
+#cheat-sheet .katex { color: #000; }
 #cheat-sheet .katex-display { margin: 0.5mm 0; padding: 0; }

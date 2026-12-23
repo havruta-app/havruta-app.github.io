@@ -15,10 +15,10 @@ describe("course names of your own and hiding", () => {
     expect(courseName(c)).toBe(c.fullname);
     await setAlias("x", "  אלגוריתמים  ");
     expect(courseName(c)).toBe("אלגוריתמים");
-    expect((await getKV<Record<string, unknown>>(PREFS_KEY, {})).x).toEqual({ alias: "אלגוריתמים" });
+    expect((await getKV<Record<string, unknown>>(PREFS_KEY, {})).x).toMatchObject({ alias: "אלגוריתמים" });
     await setAlias("x", "");
     expect(courseName(c)).toBe(c.fullname);
-    expect(await getKV(PREFS_KEY, {})).toEqual({});
+    expect((await getKV<Record<string, object>>(PREFS_KEY, {})).x).toEqual({ at: expect.any(Number) }); // cleared, and the other devices will know
   });
 
   it("hides and unhides without losing the alias", async () => {

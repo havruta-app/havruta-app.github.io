@@ -1,5 +1,6 @@
 import { stripHtml } from "../util/html";
-import { courseName } from "../courses/prefs";
+import { courseName, useCoursePrefs } from "../courses/prefs";
+import { notebookLabel, notebookUrl } from "../courses/notebook";
 import { CourseNameButton } from "../components/CourseNameEdit";
 import { StaffContacts } from "../components/StaffContacts";
 import { isDone } from "../moodle/submission";
@@ -51,6 +52,7 @@ type Tab = "materials" | "recordings" | "assignments" | "forums" | "grades" | "f
 export function CoursePage({ courseId }: { courseId: string }) {
   const { t, i18n } = useTranslation();
   const params = new URLSearchParams(location.hash.split("?")[1]);
+  const prefs = useCoursePrefs(), nbUrl = notebookUrl(prefs[courseId]?.externalNotebookUrl);
   const [pack, setPack] = useState(() => /[?&]pack=1/.test(location.hash));
   const [openMsg, setOpenMsg] = useState<string | null>(null);
   const initialTab = (params.get("tab") as Tab) || (courseId.startsWith("local:") ? "notes" : "materials");
@@ -176,6 +178,7 @@ export function CoursePage({ courseId }: { courseId: string }) {
               {!local && <a href={whatsappUrl(t("share.courseText", { course: courseName(course), url: SITE_URL }))} target="_blank" rel="noopener noreferrer"
                 className="rounded-full bg-white/70 px-2 py-0.5 font-medium text-emerald-800 hover:bg-white"><AppIcon n="chat" /> {t("share.whatsappCourse")}</a>}
               {!local && (isDemo() || localStorage.getItem("havruta.mail.used") === "1") && <a href={`#/mail?course=${encodeURIComponent(courseId)}`} className="rounded-full bg-white/70 px-2 py-0.5 font-medium text-brand-700 hover:bg-white"><AppIcon n="mail" /> {t("mail.courseLink")}</a>}
+              {nbUrl && <a href={nbUrl} target="_blank" rel="noopener noreferrer" className="rounded-full bg-white/70 px-2 py-0.5 font-medium text-brand-700 hover:bg-white"><AppIcon n="external" /> {t("nbLink.open", { name: prefs[courseId]?.externalNotebookLabel || notebookLabel(nbUrl) || t("nbLink.other") })}</a>}
               <button type="button" onClick={() => setPack(true)} className="rounded-full bg-white/70 px-2 py-0.5 font-medium text-brand-700 hover:bg-white"><AppIcon n="box" /> {t("starter.button")}</button>
               {isLocalCourse(course) && <span className="rounded-full bg-white/70 px-2 py-0.5 text-slate-700"><AppIcon n="notebook" /> {t("local.badge")}</span>}
               {isLocalCourse(course) && <button type="button" className="rounded-full bg-white/70 px-2 py-0.5 text-red-700 hover:bg-white" onClick={async () => {
