@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, type Course } from "../db/db";
-import { arrange } from "../courses/arrange";
+import { arrange, semKey } from "../courses/arrange";
 import { courseName, isHidden, setSemester, useCoursePrefs } from "../courses/prefs";
 import { isSemester } from "../courses/semesterOf";
 import { semLabel } from "../util/semester";
@@ -25,11 +25,11 @@ export function SemesterSelect({ course, known = [], className = "", label }: { 
   const { t } = useTranslation();
   const prefs = useCoursePrefs();
   const chosen = prefs[course.id]?.semester ?? "";
-  const auto = course.autoSemester ?? (chosen ? "" : course.semester);
+  const auto = (course.autoSemester ?? (chosen ? "" : course.semester))?.toUpperCase();
   return (
     <Select className={className} aria-label={label} value={chosen} onChange={(e) => void setSemester([course.id], e.target.value || null)}>
       <option value="">{t("semesters.auto", { semester: isSemester(auto) ? semLabel(auto, t) : t("semesters.none") })}</option>
-      {semesterOptions([course.semester, ...known]).map((s) => <option key={s} value={s}>{semLabel(s, t)}</option>)}
+      {semesterOptions([course.semester?.toUpperCase(), ...known]).map((s) => <option key={s} value={s}>{semLabel(s, t)}</option>)}
     </Select>
   );
 }
@@ -42,8 +42,8 @@ export default function SemesterManager({ onClose }: { onClose: () => void }) {
   const all = useLiveQuery(() => db.courses.toArray(), []);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   if (!all) return null;
-  const courses = all.filter((c) => !isHidden(c.id, prefs)), known = courses.map((c) => c.semester);
-  const groups = arrange(courses, "semester", (c) => ({ semester: isSemester(c.semester) ? c.semester : "", institution: "", degree: "" }));
+  const courses = all.filter((c) => !isHidden(c.id, prefs)), known = courses.map((c) => c.semester?.toUpperCase());
+  const groups = arrange(courses, "semester", (c) => ({ semester: semKey(c), institution: "", degree: "" }));
   const toggle = (ids: string[], on: boolean) => setPicked((p) => { const n = new Set(p); for (const id of ids) if (on) n.add(id); else n.delete(id); return n; });
   const ids = courses.filter((c) => picked.has(c.id)).map((c) => c.id);
   const move = async (to: string) => {

@@ -16,13 +16,28 @@ test("courses move between semesters: one, several, and back to automatic", asyn
   await box.locator('[data-sem-group="2021B"] li').first().locator("select").selectOption("");
   await expect(box.locator(`[data-sem-group="${was}"]`)).toContainText(name);
   // Several at once.
-  const n = await groups.first().locator("li").count();
-  await groups.first().locator("input[type=checkbox]").first().check();
+  await groups.first().locator("input[type=checkbox]").nth(1).check();
+  const n = 2;
+  await groups.first().locator("input[type=checkbox]").last().check(); // one stays in its semester
   await box.locator("select").last().selectOption("2022S");
   await expect(box.locator('[data-sem-group="2022S"] li')).toHaveCount(n);
   await page.reload();
   await go(page, "courses");
   await page.locator("[data-semesters-open]").first().click();
   await expect(page.locator('[data-sem-group="2022S"] li')).toHaveCount(n);
+  // The institution's own list: a fold per semester, which stays as the student left it.
+  await page.getByRole("dialog").getByRole("button").first().click();
+  const folds = page.locator("[data-course-sem]");
+  await expect(folds.first()).toBeVisible();
+  const old = page.locator('[data-course-sem="2022S"]').first(), head = old.getByRole("button", { expanded: false }).or(old.getByRole("button", { expanded: true })).first();
+  const before = await head.getAttribute("aria-expanded");
+  await head.click();
+  await expect(head).toHaveAttribute("aria-expanded", before === "true" ? "false" : "true");
+  await expect(old.locator('a[href^="#/course/"]')).toHaveCount(before === "true" ? 0 : await old.locator('a[href^="#/course/"]').count());
+  await expectNoOverflow(page, "courses by semester");
+  if (process.env.SEM_SHOTS) await page.screenshot({ path: `${process.env.SEM_SHOTS}/semlist-${page.viewportSize()!.width}.png`, fullPage: true });
+  await page.reload();
+  await go(page, "courses");
+  await expect(head).toHaveAttribute("aria-expanded", before === "true" ? "false" : "true");
   expect(errors).toEqual([]);
 });

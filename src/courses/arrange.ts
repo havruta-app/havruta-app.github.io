@@ -14,9 +14,11 @@ const fold = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[\u0591-\
 /** Every word typed appears in one of the texts. */
 export const matchesCourse = (q: string, ...texts: (string | undefined)[]) => { const all = fold(texts.filter(Boolean).join(" ")); return fold(q).split(/\s+/).every((w) => all.includes(w)); };
 
+/** "2026A", or "" when it isn't known. */
+export const semKey = (c: { semester?: string }) => { const s = (c.semester ?? "").toUpperCase(); return /^\d{4}[ABS]$/.test(s) ? s : ""; };
 /** This semester's courses, later ones, and courses with no known semester. Between semesters: the newest one that has courses. */
 export function currentCourses<T extends { semester?: string }>(courses: T[], now = new Date()): T[] {
-  const of = (c: T) => { const s = (c.semester ?? "").toUpperCase(); return /^\d{4}[ABS]$/.test(s) ? s : ""; };
+  const of = semKey;
   const from = currentSemester(courses, now) ?? courses.map(of).filter(Boolean).sort().at(-1) ?? "";
   return courses.filter((c) => !of(c) || rank(of(c)) >= rank(from));
 }
