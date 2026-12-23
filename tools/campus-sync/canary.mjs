@@ -7,17 +7,21 @@
  *  2. Open data: does the source of the grade statistics still give files in the agreed shape, and is our copy fresh?
  *  3. Selectors: does selectors.json still find the right deadlines in the sample pages in fixtures/? (The real pages are
  *     behind a login, so a change there is only seen by students: the app has a "tell us" link.)
+ *
+ * And once for all universities on the connect screen: does the Moodle address in src/moodle/institutions.ts still answer,
+ * and does it let apps in? (institutions.mjs)
  * One bad week is only written down (canary-state.json). From the second in a row an issue is opened, or updated, and it is
  * closed with a comment once the campus passes again.
  */
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { ADAPTERS, CAMPUSES } from "./run.mjs";
+import { checkInstitutions } from "./institutions.mjs";
 import { checkHistograms, keepsUp } from "./schema.mjs";
 
 const ROOT = new URL("../../", import.meta.url).pathname, HERE = new URL("./", import.meta.url).pathname;
 const json = (p) => JSON.parse(readFileSync(p, "utf8"));
-export const LABEL = "campus-pack-drift";
+export const LABEL = "campus-pack-drift", MOODLES = "institutions";
 const PORTALS = { technion: ["webcourse", "webwork"], tau: ["tau-portal"], huji: ["huji-portal"], bgu: ["bgu-portal"], haifa: ["haifa-portal"] };
 
 /** Outside addresses of a pack, read from its source file (they are plain strings there; tests check that). */
@@ -83,7 +87,7 @@ export function decide(prevCount, problems, open) {
 const hash = (p) => { let h = 5381; for (const c of p.join("\n")) h = ((h * 33) ^ c.codePointAt(0)) >>> 0; return `drift:${h.toString(16)}`; };
 /** Text from outside goes into an issue as plain text: no mentions, links, or formatting. */
 const plain = (s) => String(s).replace(/[`<>@#[\]\r\n]/g, " ").slice(0, 220);
-export const bodyOf = (id, problems, unclear) => `The weekly check of the **${id}** Campus Pack failed at least twice in a row.\n\n${problems.map((p) => `- \`${plain(p)}\``).join("\n")}\n${unclear.length ? `\nNo clear answer from (may only be blocking cloud servers):\n${unclear.map((p) => `- \`${plain(p)}\``).join("\n")}\n` : ""}\nStudents keep getting the last good copy of the data.\n\n**Where to fix:** links in \`src/campus/packs/${id}.ts\`, data in \`tools/campus-sync/adapters/${id}.mjs\`, selectors in \`public/campus-packs/selectors.json\` (and the same file in \`extension/\`).\nThis issue closes by itself when the check passes.\n\n<!-- ${hash(problems)} -->`;
+export const bodyOf = (id, problems, unclear) => `The weekly check of ${id === MOODLES ? "the **Moodle addresses**" : `the **${id}** Campus Pack`} failed at least twice in a row.\n\n${problems.map((p) => `- \`${plain(p)}\``).join("\n")}\n${unclear.length ? `\nNo clear answer from (may only be blocking cloud servers):\n${unclear.map((p) => `- \`${plain(p)}\``).join("\n")}\n` : ""}${id === MOODLES ? "\nNothing was changed by itself.\n\n**Where to fix:** \`src/moodle/institutions.ts\`, after opening the address in a browser." : `\nStudents keep getting the last good copy of the data.\n\n**Where to fix:** links in \`src/campus/packs/${id}.ts\`, data in \`tools/campus-sync/adapters/${id}.mjs\`, selectors in \`public/campus-packs/selectors.json\` (and the same file in \`extension/\`).`}\nThis issue closes by itself when the check passes.\n\n<!-- ${hash(problems)} -->`;
 
 const gh = (...a) => execFileSync("gh", a, { encoding: "utf8" });
 /** The issue this check opened earlier, never one that a person wrote. */
@@ -121,11 +125,12 @@ if (process.argv[1]?.endsWith("campus-sync/canary.mjs")) {
   let state = {}; try { state = json(file); } catch { /* first run */ }
   const next = {};
   let failed = false;
-  for (const id of CAMPUSES) {
+  for (const id of [...CAMPUSES, MOODLES]) {
     try {
-      const { problems, unclear } = await check(id), open = dry ? null : findOpen(id), d = decide(state[id] ?? 0, problems, open);
+      const { problems, unclear, table } = await (id === MOODLES ? checkInstitutions() : check(id)), open = dry ? null : findOpen(id), d = decide(state[id] ?? 0, problems, open);
       if (d.count) next[id] = d.count;
       console.log(`${id}: ${problems.length ? `FAILING (${d.count} in a row)` : "ok"}${d.action === "none" ? "" : ` → ${d.action}`}${[...problems, ...unclear.map((u) => `unclear: ${u}`)].map((x) => `\n    ${x}`).join("")}`);
+      if (table) { console.log(table); if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## Moodle addresses\n\n${table}\n`); }
       if (!dry) act(id, d.action, open, problems, unclear);
     } catch (e) { failed = true; if (state[id]) next[id] = state[id]; console.error(`${id}: the check itself failed: ${e.message}`); }
   }

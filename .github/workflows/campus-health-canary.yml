@@ -1,4 +1,5 @@
 # Weekly: are the Campus Packs still right? Links, open data and selectors (tools/campus-sync/canary.mjs).
+# Also: does every Moodle address on the connect screen still answer? (institutions.mjs; the table is in the run's summary)
 # A campus that fails twice in a row gets an issue labelled "campus-pack-drift" and its name; it closes by itself
 # when the check passes again.
 name: Campus health canary
