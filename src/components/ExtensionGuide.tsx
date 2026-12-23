@@ -42,14 +42,14 @@ function StepArt({ n }: { n: 1 | 2 | 3 }) {
 }
 
 /** Installing from a ZIP, for developers, Firefox (until its store) and networks that block the store. */
-function ManualInstall() {
+function ManualInstall({ onInstall }: { onInstall?: () => void }) {
   const { t } = useTranslation();
   const [browser, setBrowser] = useState<Browser>(guessBrowser);
   const [copied, setCopied] = useState(false);
   const ff = browser === "firefox";
   const steps: { n: 1 | 2 | 3; title: string; body: string; action?: React.ReactNode }[] = [
     { n: 1, title: t("extGuide.s1"), body: ff ? t("extGuide.s1ff") : t("extGuide.s1b"),
-      action: <a href={ff ? MANUAL_ZIP.firefox : MANUAL_ZIP.chromium} download className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium hover:bg-slate-50"><AppIcon n="download" /> {t("extGuide.download")}</a> },
+      action: <a href={ff ? MANUAL_ZIP.firefox : MANUAL_ZIP.chromium} download onClick={onInstall} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium hover:bg-slate-50"><AppIcon n="download" /> {t("extGuide.download")}</a> },
     { n: 2, title: t("extGuide.s2"), body: ff ? t("extGuide.s2ff") : t("extGuide.s2b"),
       action: (
         <button type="button" className="inline-flex min-h-9 max-w-full items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium [overflow-wrap:anywhere] hover:bg-slate-50"
@@ -91,7 +91,7 @@ function ManualInstall() {
  * Installing the extension: one click from the store, with a live check that turns green, and the ZIP folded below.
  * `needs`: the version the feature behind this prompt asks for. When the store doesn't have it yet, it says so.
  */
-export function ExtensionGuide({ onDetected, needs = "0.1.0" }: { onDetected?: () => void; needs?: string }) {
+export function ExtensionGuide({ onDetected, onInstall, needs = "0.1.0" }: { onDetected?: () => void; onInstall?: () => void; needs?: string }) {
   const { t } = useTranslation();
   const family = browserFamily(), store = storeFor(family), inStore = storeHas(needs);
   const ready = () => !!extensionVersion() && !extensionOutdated(extensionVersion(), needs);
@@ -120,7 +120,7 @@ export function ExtensionGuide({ onDetected, needs = "0.1.0" }: { onDetected?: (
   return (
     <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3" data-testid="ext-guide">
       {store ? (<>
-        {!(old && !inStore) && <a href={store.url} target="_blank" rel="noopener noreferrer" onClick={() => setClicked(true)}
+        {!(old && !inStore) && <a href={store.url} target="_blank" rel="noopener noreferrer" onClick={() => { setClicked(true); onInstall?.(); }}
           className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-brand-700 px-4 py-2 text-center text-sm font-semibold text-white hover:bg-brand-800"><AppIcon n="puzzle" /> {t(`extGuide.install.${store.id}`)}</a>}
         {!old && <p className="text-xs text-slate-600">{t(store.id === "chrome" ? "extGuide.works" : "extGuide.worksOther")}</p>}
       </>) : <p className="text-sm text-slate-700">{t("extGuide.ffSoon")}</p>}
@@ -129,7 +129,7 @@ export function ExtensionGuide({ onDetected, needs = "0.1.0" }: { onDetected?: (
       {!old && <p aria-live="polite" className="flex items-center gap-2 text-xs text-slate-500">
         <span aria-hidden className="h-3 w-3 shrink-0 animate-spin rounded-full border-2 border-slate-300 border-t-brand-600" /> {t(clicked ? "extGuide.refresh" : "extGuide.waiting")}
       </p>}
-      <ManualInstall />
+      <ManualInstall onInstall={onInstall} />
     </div>
   );
 }

@@ -95,6 +95,19 @@ export function Connect() {
     return [...m.entries()].map(([c, l]) => [c, [...l.filter((i) => i.verified), ...l.filter((i) => !i.verified)]] as const);
   }, []);
 
+  /** Counts the steps before the connection itself, so it shows where people stop: each step once per visit, by fixed names only. */
+  const counted = useRef(new Set<string>());
+  function step(a: "connect-pick" | "connect-install" | "connect-login" | "connect-stuck", detail: string) {
+    if (counted.current.has(a + detail)) return;
+    counted.current.add(a + detail);
+    track(a, detail);
+  }
+  const instName = inst?.id ?? "custom";
+  /** Why it stopped, as a short fixed code; anything else (it could hold an address) is just "other". */
+  const stuck = (code: string) => step("connect-stuck", `${instName}-${/^[A-Za-z_]{2,20}$/.test(code) ? code.toLowerCase().replace(/_/g, "-") : "other"}`);
+  useEffect(() => { if (cameFrom() && FIRST.id === `il-${cameFrom()}`) step("connect-pick", FIRST.id); }, [FIRST]); // eslint-disable-line react-hooks/exhaustive-deps
+  const onInstall = () => step("connect-install", instName);
+
   function choose(id: string) {
     setInstId(id);
     const i = INSTITUTIONS.find((x) => x.id === id);
@@ -110,6 +123,7 @@ export function Connect() {
 
   function openMoodleForLink(direct = false) {
     window.open(startLinkLogin(siteUrl, direct ? undefined : inst?.ssoWantsUrl), "_blank", "noopener");
+    step("connect-login", `${instName}-link`);
     setLinkStarted(true);
     setMsg(null);
   }
@@ -119,6 +133,7 @@ export function Connect() {
     setAppLink(text);
     const kind = describePaste(text);
     if (kind === "app") { void finishLink(text); return; }
+    if (kind !== "empty") stuck(`paste_${kind}`);
     setLinkMsg(kind === "empty" ? "" : `${t(`connect.link.wrong.${kind}`)} (${pasteSummary(text)})`);
   }
 
@@ -132,6 +147,7 @@ export function Connect() {
       await connect({ token: tok }, site);
     } catch (e) {
       const code = errMsg(e);
+      stuck(code);
       setLinkMsg(t(`connect.link.err.${code}`, { defaultValue: t("connect.link.err.BAD_LINK") }));
     }
   }
@@ -147,6 +163,7 @@ export function Connect() {
   }
 
   async function viaExtension() {
+    step("connect-login", `${instName}-ext`);
     setBusy(true);
     setMsg({ tone: "info", text: t("connect.autoWaiting") });
     try {
@@ -157,6 +174,7 @@ export function Connect() {
     } catch (e) {
       setBusy(false);
       const code = e instanceof ExtensionTokenError ? e.code : errMsg(e);
+      stuck(code);
       if (code === "LAUNCH_BLOCKED") { setRefused(site); setMsg(null); return; }
       setMsg({ tone: "error", text: code === "CANCELLED" ? t("connect.extCancelled") : t("connect.extError", { code }) });
     }
@@ -164,6 +182,7 @@ export function Connect() {
 
   /** The site gives apps no key: read it with the browser's own login, through the extension. */
   async function viaSession() {
+    step("connect-login", `${instName}-session`);
     setBusy(true);
     setMsg({ tone: "info", text: t("connect.autoWaiting") });
     try {
@@ -173,6 +192,7 @@ export function Connect() {
     } catch (e) {
       setBusy(false);
       const code = e instanceof ExtensionTokenError ? e.code : errMsg(e);
+      stuck(code);
       setMsg({ tone: "error", text: code === "CANCELLED" ? t("connect.extCancelled") : t("connect.extError", { code }) });
     }
   }
@@ -255,7 +275,7 @@ export function Connect() {
             onChange={(e) => { const v = e.target.value; if (v.length > 30) { if (storePairLink(v)) location.reload(); else setMsg({ tone: "error", text: t("pair.pasteBad") }); } }} />
         </details>
         <Field label={t("connect.institution")}>
-          <Select value={instId} onChange={(e) => choose(e.target.value)}>
+          <Select value={instId} onChange={(e) => { choose(e.target.value); step("connect-pick", e.target.value); }}>
             {byCountry.map(([country, list]) => (
               <optgroup key={country} label={country === "XX" ? "Demo" : new Intl.DisplayNames([lang], { type: "region" }).of(country) ?? country}>
                 {list.map((i) => <option key={i.id} value={i.id}>{i.name[lang]}{i.verified ? "" : ` (${t("connect.experimental")})`}</option>)}
@@ -283,14 +303,14 @@ export function Connect() {
           <div className="space-y-1 rounded-xl border border-brand-100 bg-brand-50 p-4">
             <Button type="button" className="w-full" onClick={viaExtension} disabled={busy}><AppIcon n="cap" /> {t("connect.viaUniversity")}</Button>
             <p className="text-xs text-slate-600">{t("connect.autoHint")}</p>
-            {store && extensionOutdated(extensionVersion(), STORE_VERSION) && <p className="text-xs text-amber-800"><AppIcon n="upload" /> {t("connect.extOutdated")} <a className="underline" href={store.url} target="_blank" rel="noopener noreferrer">{t(`extGuide.install.${store.id}`)}</a></p>}
+            {store && extensionOutdated(extensionVersion(), STORE_VERSION) && <p className="text-xs text-amber-800"><AppIcon n="upload" /> {t("connect.extOutdated")} <a className="underline" href={store.url} target="_blank" rel="noopener noreferrer" onClick={onInstall}>{t(`extGuide.install.${store.id}`)}</a></p>}
           </div>
         )}
         {!hasExt && !noKey && browserLogin && !passwordFirst && extWorks && family !== "other" && (
           <section aria-labelledby="ext-install" className="space-y-2 rounded-xl border border-brand-100 bg-brand-50 p-4">
             <h2 id="ext-install" className="font-semibold"><AppIcon n="puzzle" /> {t("connect.link.extTitle")}</h2>
             <p className="text-xs text-slate-600">{t("connect.link.extBody")}</p>
-            <ExtensionGuide onDetected={onExtFound} />
+            <ExtensionGuide onDetected={onExtFound} onInstall={onInstall} />
           </section>
         )}
         {!passwordFirst && !linkFirst && linkLogin}
@@ -308,7 +328,7 @@ export function Connect() {
             {hasExt || browserLogin ? null : (
               <div className="space-y-2 text-sm">
                 <p>{t("connect.installExt")}</p>
-                <ExtensionGuide onDetected={onExtFound} />
+                <ExtensionGuide onDetected={onExtFound} onInstall={onInstall} />
               </div>
             )}
             <Field label={t("connect.tokenField")}><Input dir="ltr" required value={token} onChange={(e) => setToken(e.target.value)} /></Field>

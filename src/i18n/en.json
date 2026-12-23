@@ -1763,7 +1763,7 @@
       "excludeMe": "Don't count visits from this device (a device that keeps the admin key is never counted)",
       "privacy": "One count per visit that starts on the home screen, with no cookies and no user ID. Visits from invite, phone-pairing, course or admin links are not counted, and neither is demo mode.",
       "featuresTitle": "Feature use",
-      "featuresOn": "How often each screen is opened (courses, calendar, timetable, mail, focus...) and how often each action is used: connecting an institution (success / failure, by institution), AI questions, groups, rooms, sharing, cloud, mail. Once a day also what each device has set up: institutions, cloud and AI providers, language, installed app. No personal identifier.",
+      "featuresOn": "How often each screen is opened (courses, calendar, timetable, mail, focus...) and how often each action is used: connecting an institution (by institution: picked it, installed the extension, opened the login, got stuck and why, success / failure), AI questions, groups, rooms, sharing, cloud, mail. Once a day also what each device has set up: institutions, cloud and AI providers, language, installed app. No personal identifier.",
       "featuresOff": "Feature counting isn't connected yet. Open a free GoatCounter account and give me the site name you chose.",
       "featuresOpen": "Open the numbers in GoatCounter"
     },
@@ -1776,11 +1776,11 @@
       "posts": "Feed posts",
       "groupMessages": "Group messages",
       "reactions": "Likes",
-      "courses": "Active courses",
+      "courses": "Courses with posts",
       "openGroups": "Open groups",
       "sharedLinks": "Shared links",
       "chart": "Posts and messages per day",
-      "note": "Counted from the public Nostr relays the community uses, without reading content. Relays don't keep everything, so these are minimums. \"People who wrote\" counts distinct keys, so one person on several devices may count more than once."
+      "note": "Counted from the public Nostr relays the community uses, without reading content. Relays don't keep everything, so these are minimums. \"People who wrote\" counts distinct keys, so one person on several devices may count more than once. Someone who connected Moodle and only reads is not counted here: see connections in GoatCounter."
     }
   },
   "study": {

@@ -19,6 +19,11 @@ describe("anonymous usage counts", () => {
     expect(paths()).toEqual(["do/connect-ok/il-technion", "do/connect-ok", "do/ai-ask"]);
     expect(sent[0].startsWith("https://site.goatcounter.com/count?")).toBe(true);
   });
+  it("early connection steps carry the institution and a short reason only", () => {
+    track("connect-pick", "il-tau", "site"); track("connect-login", "il-tau-link", "site"); track("connect-stuck", "il-tau-paste-pageurl", "site");
+    track("connect-stuck", "il-tau-https://moodle.tau.ac.il/?token=abc", "site");
+    expect(paths()).toEqual(["do/connect-pick/il-tau", "do/connect-login/il-tau-link", "do/connect-stuck/il-tau-paste-pageurl", "do/connect-stuck"]);
+  });
   it("screens carry no ids and count once per 10 minutes", () => {
     expect(screenOf(["course", "acc:123"])).toBe("course");
     expect(screenOf(["groups", "secret"])).toBe("groups");
