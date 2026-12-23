@@ -5,6 +5,7 @@ import { ALL, degreeOf, type DegreeTrack, type HasDegree } from "../grades/degre
 import { AppIcon } from "./ui/AppIcons";
 
 const DegreeManager = lazy(() => import("./DegreeManager"));
+const SemesterManager = lazy(() => import("./SemesterManager"));
 
 export function DegreeSwitch({ tracks, view, onView, className = "" }: { tracks: DegreeTrack[]; view: string; onView: (v: string) => void; className?: string }) {
   const { t } = useTranslation();
@@ -35,6 +36,19 @@ export function DegreesButton({ multi, className = "" }: { multi: boolean; class
       <button type="button" data-degrees-open onClick={() => setOpen(true)} className={`no-print inline-flex min-h-8 items-center gap-1 rounded-lg px-1.5 text-xs font-medium text-brand-700 hover:bg-brand-50 ${className}`}>
         <AppIcon n={multi ? "cap" : "plus"} /> {t(multi ? "degrees.manage" : "degrees.add")}</button>
       {open && <Suspense fallback={null}><DegreeManager onClose={() => setOpen(false)} /></Suspense>}
+    </>
+  );
+}
+
+/** Opens the list where courses are moved between semesters. */
+export function SemestersButton({ className = "" }: { className?: string }) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" data-semesters-open onClick={() => setOpen(true)} className={`no-print inline-flex min-h-9 items-center gap-1 rounded-lg px-1.5 text-xs font-medium text-brand-700 hover:bg-brand-50 ${className}`}>
+        <AppIcon n="calendar" /> {t("semesters.open")}</button>
+      {open && <Suspense fallback={null}><SemesterManager onClose={() => setOpen(false)} /></Suspense>}
     </>
   );
 }

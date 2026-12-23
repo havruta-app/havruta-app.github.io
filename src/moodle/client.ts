@@ -100,7 +100,7 @@ export class MoodleClient {
   }
 
   courses(userid: number) {
-    return this.call<{ id: number; shortname: string; fullname: string; startdate?: number; category?: number }[]>("core_enrol_get_users_courses", { userid });
+    return this.call<{ id: number; shortname: string; fullname: string; startdate?: number; enddate?: number; category?: number; categoryname?: string }[]>("core_enrol_get_users_courses", { userid });
   }
 
   /** One activity as it is right now, with its visibility for students. */

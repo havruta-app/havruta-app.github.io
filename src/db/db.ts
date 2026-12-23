@@ -37,8 +37,10 @@ export interface Course {
   /** My role in this course, detected from Moodle. */
   role?: "staff" | "student" | "unknown";
   roleNames?: string[];
-  /** e.g. "2026-A", from the course start date. */
+  /** e.g. "2026A": what the student chose, else what was worked out (courses/semesterOf.ts). */
   semester?: string;
+  /** What was worked out, kept when the student chose another. */
+  autoSemester?: string;
   /** Degree track (grades/degrees.ts). Missing = the first degree. `degreeAt`: when it was chosen, so the newest choice wins between devices. */
   degreeId?: string;
   degreeAt?: number;

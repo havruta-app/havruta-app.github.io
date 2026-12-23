@@ -24,7 +24,7 @@ import { AddLocalCourse, ImportFileButton } from "../components/PersonalCourses"
 import { track } from "../usageLazy";
 import { AppIcon, IconBadge } from "../components/ui/AppIcons";
 import { useLens } from "../grades/degreeStore";
-import { DegreeSwitch, DegreeTag, DegreesButton } from "../components/Degrees";
+import { DegreeSwitch, DegreeTag, DegreesButton, SemestersButton } from "../components/Degrees";
 import { isMac } from "../components/AppNav";
 import { Greeting } from "../greeting/Greeting";
 import { currentSemester, semLabel, teachingWeek } from "../util/semester";
@@ -229,6 +229,7 @@ export function Dashboard({ mode = "home", onSearch }: { mode?: "home" | "course
         </div>
       )}
       {multi && <div className="flex flex-wrap items-center gap-2"><DegreeSwitch tracks={tracks} view={view} onView={(v) => void setView(v)} />{coursesMode && <DegreesButton multi />}</div>}
+      {coursesMode && shown.length > 0 && <SemestersButton />}
       {places.filter((a) => a.status === "expired" && !a.authMode).map((a) => (
         <div key={a.id} role="alert" className="flex animate-fade-up flex-wrap items-center gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4">
           <span className="text-2xl" aria-hidden><AppIcon n="key" /></span>

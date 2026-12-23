@@ -41,4 +41,21 @@ describe("fewer pages in session mode", () => {
     expect(dueInSession(all, read, now).map((c) => c.id)).toEqual([1, 3, 5]);
     expect(dueInSession(all, { ...read, 4: now - 25 * h }, now).map((c) => c.id)).toEqual([1, 3, 4, 5]);
   });
+  it("sees a course that is closed to students, and only that", async () => {
+    const notice = (x: string) => `<html><body><div id="region-main"><div id="notice" class="box">${x}</div></div></body></html>`;
+    for (const x of ["קורס זה אינו זמין כרגע לסטודנטים", "This course is currently unavailable to students"]) {
+      asked.length = 0; course = notice(x);
+      const c = new SessionClient(S, { userId: 1, fullname: "x" });
+      expect((await c.administrationOptions([5])).courses).toEqual([]);
+      expect([...c.closed]).toEqual([5]);
+      await expect(c.contents(5)).rejects.toMatchObject({ code: "course_closed" });
+    }
+    // Real courses: one whose teacher wrote those words in it, and an empty one.
+    for (const html of [page(mod(1, "resource") + "<p>קורס זה אינו זמין כרגע לסטודנטים</p>"), page("")]) {
+      course = html;
+      const c = new SessionClient(S, { userId: 1, fullname: "x" });
+      await c.administrationOptions([5]);
+      expect(c.closed.size).toBe(0);
+    }
+  });
 });

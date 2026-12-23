@@ -5,6 +5,7 @@ import { marksOf, off as isOff } from "./visibility";
 import { degreeForNew, liveTracks } from "../grades/degrees";
 import { diffEvents, dropCourseChanges, gradeChange, recordChanges, trackAssignments, trackSections, type Change } from "./diffEngine";
 import { vault } from "../crypto/vault";
+import { isSemester, semesterOf } from "../courses/semesterOf";
 import { canonicalCode, courseHash, courseKey, semesterFromStart } from "../crypto/hash";
 import { AuthExpiredError, MoodleClient, MoodleError, isAuthError, requestToken } from "./client";
 import { getKV, setKV } from "../db/db";
@@ -112,6 +113,7 @@ export async function removeAccount(accountId: string) {
     await db.accounts.delete(accountId);
   });
   await dropCourseChanges((id) => id.startsWith(prefix));
+  for (const k of ["read", "closed"]) await setKV(`session.${k}.${accountId}`, {});
   if (account.authMode) await import("./extensionBridge").then((b) => b.forgetSession(account.siteUrl)).catch(() => {});
   else await vault.remove(account.tokenRef).catch(() => {});
   await addTombstone("accounts", accountId);
@@ -132,6 +134,16 @@ export async function removeCourse(courseId: string) {
   await addTombstone("courses", courseId);
 }
 
+/** Courses that came in before they were known to be closed. One that holds anything (materials, grades, the student's own notes) stays. */
+async function dropEmptyCourses(ids: string[]) {
+  const holds = [db.sections, db.assignments, db.deadlines, db.grades, db.discussions, db.classes, db.notes, db.flashcards, db.studyDocs, db.myFiles, db.plannerItems, db.studySessions];
+  for (const id of ids) {
+    if (!(await db.courses.get(id))) continue;
+    const n = await Promise.all(holds.map((t) => t.where("courseId").equals(id).count()));
+    if (n.every((x) => !x)) await db.courses.delete(id);
+  }
+}
+
 const running = new Map<string, Promise<number>>();
 /**
  * One sync per account at a time: a second request joins the one that runs.
@@ -147,11 +159,11 @@ export function syncAccount(account: Account, onProgress?: (msg: string) => void
 
 /** Session mode reads several pages per course, and Moodle answers one login's pages one after the other. Courses of semesters that ended are read again once a day. */
 const OLD_COURSE_MS = 24 * 3600_000;
-export function dueInSession<T extends { id: number; startdate?: number }>(courses: T[], readAt: Record<string, number>, now = Date.now()): T[] {
+export function dueInSession<T extends { id: number; startdate?: number; semester?: string }>(courses: T[], readAt: Record<string, number>, now = Date.now()): T[] {
   const sec = Math.floor(now / 1000), current = [semesterFromStart(sec), semesterFromStart(sec - 45 * 86400)];
   return courses.filter((c) => {
-    const s = semesterFromStart(c.startdate);
-    return !s || s === "unknown" || current.includes(s) || c.startdate! > sec || now - (readAt[c.id] ?? 0) >= OLD_COURSE_MS;
+    const s = c.semester ?? semesterFromStart(c.startdate);
+    return !s || s === "unknown" || current.includes(s) || (c.startdate ?? 0) > sec || now - (readAt[c.id] ?? 0) >= OLD_COURSE_MS;
   });
 }
 
@@ -169,15 +181,29 @@ async function readAccount(account: Account, onProgress?: (msg: string) => void,
   }
   const removed = await getKV<CoursePrefs>(PREFS_KEY, {});
   courses = courses.filter((c) => !removed[`${account.id}:${c.id}`]?.removed); // deleted by the student
+  const termOf = new Map(courses.map((c) => [c.id, semesterOf({ startdate: c.startdate, enddate: c.enddate, names: [c.fullname, c.shortname, c.categoryname].map((x) => (x ? decodeEntities(x) : x)) })]));
+  const chosen = (id: number) => { const s = removed[`${account.id}:${id}`]?.semester; return isSemester(s) ? s : undefined; };
   const partial: string[] = [];
   // A token revoked partway through: every later step fails with an auth error. Keep what was read, but
   // end as "expired" (reconnect prompt) rather than a quiet partial sync.
   let authLost = false;
   const lost = (e: unknown) => { if (isAuthError(e)) authLost = true; };
   const readKey = `session.read.${account.id}`, readAt = account.authMode ? await getKV<Record<string, number>>(readKey, {}) : {};
-  const due = account.authMode ? dueInSession(courses, readAt) : courses, dueIds = due.map((c) => c.id);
+  // Courses not open to students stay out until they open. Those are looked at once a day.
+  const closedKey = `session.closed.${account.id}`, closed = account.authMode ? await getKV<Record<string, number>>(closedKey, {}) : {};
+  const wait = new Set(courses.filter((c) => Date.now() - (closed[c.id] ?? 0) < OLD_COURSE_MS).map((c) => c.id));
+  courses = courses.filter((c) => !wait.has(c.id));
+  // A course that isn't on this device (new, brought back, or after disconnecting) is always read.
+  const here = new Set(account.authMode ? await db.courses.where("accountId").equals(account.id).primaryKeys() : []);
+  let due = account.authMode ? dueInSession(courses.map((c) => ({ ...c, semester: chosen(c.id) ?? termOf.get(c.id) })), Object.fromEntries(Object.entries(readAt).filter(([id]) => here.has(`${account.id}:${id}`)))) : courses, dueIds = due.map((c) => c.id);
   onProgress?.("roles");
   const roles = await detectRoles(client, account.userId, dueIds, institutionById(account.institutionId)?.customRoleMap);
+  if (account.authMode) {
+    const shut = (client as { closed?: Set<number> }).closed ?? new Set<number>();
+    courses = courses.filter((c) => !shut.has(c.id)); due = due.filter((c) => !shut.has(c.id)); dueIds = due.map((c) => c.id);
+    await setKV(closedKey, Object.fromEntries([...[...wait].map((id) => [id, closed[id]]), ...[...shut].map((id) => [id, Date.now()])]));
+    await dropEmptyCourses([...wait, ...shut].map((id) => `${account.id}:${id}`));
+  }
   // One read for every course instead of one per course.
   const prevs = new Map((await db.courses.bulkGet(courses.map((c) => `${account.id}:${c.id}`))).filter((x) => !!x).map((x) => [x!.id, x!]));
   // A new course goes to a degree by its semester (only for someone with more than one degree).
@@ -187,7 +213,7 @@ async function readAccount(account: Account, onProgress?: (msg: string) => void,
   for (const c of courses) {
     const id = `${account.id}:${c.id}`;
     const prev = prevs.get(id);
-    const degreeId = prev ? prev.degreeId : fromPair[id] ?? degreeForNew(semesterFromStart(c.startdate), placed, tracks);
+    const degreeId = prev ? prev.degreeId : fromPair[id] ?? degreeForNew(chosen(c.id) ?? termOf.get(c.id)!, placed, tracks);
     const r = roles.get(c.id);
     const hash = await courseHash(account.institutionId, c.shortname, semesterFromStart(c.startdate));
     const code = (await getKV<string>(`course.code.${id}`, "")) || canonicalCode(decodeEntities(c.shortname), institutionById(account.institutionId)?.canonicalCodeRules);
@@ -196,7 +222,7 @@ async function readAccount(account: Account, onProgress?: (msg: string) => void,
       id, accountId: account.id, moodleId: c.id, shortname: decodeEntities(c.shortname), fullname: decodeEntities(c.fullname),
       courseHash: hash, courseKey: key, courseCode: code,
       role: r?.role ?? prev?.role ?? "unknown", roleNames: r?.names ?? prev?.roleNames,
-      semester: semesterFromStart(c.startdate), ...(degreeId ? { degreeId } : {}), ...(prev?.degreeAt ? { degreeAt: prev.degreeAt } : {}),
+      semester: chosen(c.id) ?? termOf.get(c.id)!, autoSemester: termOf.get(c.id)!, ...(degreeId ? { degreeId } : {}), ...(prev?.degreeAt ? { degreeAt: prev.degreeAt } : {}),
       lastSync: Date.now(),
     });
     // Posts this course's feed already holds belong to the same course in every semester.

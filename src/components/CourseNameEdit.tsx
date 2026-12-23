@@ -16,7 +16,8 @@ import { degreeOf } from "../grades/degrees";
 import { useDegrees, useLens } from "../grades/degreeStore";
 import { assignDegree } from "../grades/degreeEdit";
 import { ColorButton, ColorSwatches, colorTarget } from "./CourseColor";
-import { DegreesButton } from "./Degrees";
+import { DegreesButton, SemestersButton } from "./Degrees";
+import { SemesterSelect } from "./SemesterManager";
 import { Button, Card, Select } from "./ui";
 import { AppIcon } from "./ui/AppIcons";
 
@@ -64,6 +65,7 @@ export function CourseNameDialog({ course, onClose }: { course: Course; onClose:
             {name.trim() && <button type="button" className="mt-2 font-medium text-brand-700 hover:underline" onClick={() => setName("")}><AppIcon n="undo" /> {t("cprefs.reset")}</button>}
           </div>
           <div className="text-sm font-medium text-slate-700">{t("color.title")}<ColorSwatches target={colorTarget(course)} /></div>
+          <label className="block text-sm font-medium text-slate-700">{t("semesters.course")}<SemesterSelect course={course} className="mt-1" /></label>
           {multi && <label className="block text-sm font-medium text-slate-700">{t("degrees.courseDegree")}
             <Select className="mt-1" value={homes.get(course.id) ?? degreeOf(course, tracks)} onChange={(e) => void assignDegree([course.id], e.target.value)}>{tracks.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</Select></label>}
           <label className="block text-sm font-medium text-slate-700">{t("nbLink.label")}
@@ -116,7 +118,7 @@ export function CoursePrefsCard({ courses }: { courses: Course[] }) {
         <span aria-hidden className={`ms-auto text-slate-500 transition-transform ${open ? "rotate-180" : ""}`}><AppIcon n="chevron" /></span>
       </button>
       {open && <><p className="text-sm text-slate-600">{t("cprefs.settingsHint")}</p>
-      <p className="text-xs text-slate-500">{!multi && <>{t("degrees.settingsHint")} </>}<DegreesButton multi={multi} /></p>
+      <p className="text-xs text-slate-500">{!multi && <>{t("degrees.settingsHint")} </>}<DegreesButton multi={multi} /> <SemestersButton /></p>
       <ul className="divide-y divide-slate-100">
         {courses.map((c) => (
           <li key={c.id} className="flex items-center gap-2 py-2">

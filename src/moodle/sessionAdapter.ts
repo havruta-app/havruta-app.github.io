@@ -7,7 +7,7 @@
  * An assignment's id here is its page number (cmid): the page does not show Moodle's inner number.
  */
 import { MoodleClient, MoodleError, isAuthError, type RawDiscussion } from "./client";
-import { sessionAjax, sessionFile, sessionHtml, unsupported } from "./extensionBridge";
+import { courseClosed, sessionAjax, sessionFile, sessionHtml, unsupported } from "./extensionBridge";
 import { decodeEntities } from "../util/text";
 import { pool } from "./submission";
 import { MAX_FILE, SubmissionError } from "../staff/submissionLoader";
@@ -110,6 +110,16 @@ export function parseCourses(doc: Document, base: string) {
 }
 
 /* ---------- the course page ---------- */
+
+/**
+ * A course the university hasn't opened to students (or closed): Moodle shows a notice in place of the course.
+ * Teaching staff get the course itself, so for them this is never true.
+ */
+export function isClosedCourse(doc: Document): boolean {
+  if (doc.querySelector(SECTIONS) || doc.querySelector(ACTIVITIES)) return false;
+  const box = doc.querySelector("#notice") ?? doc.querySelector("#region-main, [role=main]");
+  return /currently unavailable to students|(קורס|אתר)[^.]{0,20}(אינו|לא)\s+זמין[^.]{0,20}(סטודנט|תלמיד)|غير متاح[^.]{0,30}(طلاب|طلبة)/i.test(textOf(box));
+}
 
 /** Moodle draws a file's kind in its icon (…/f/pdf-24): the only hint of its type before it is opened. */
 const EXT: Record<string, string> = {
@@ -326,6 +336,8 @@ export function parseBlocks(doc: Document, base: string) {
 
 export class SessionClient extends MoodleClient {
   private pages = new Map<string, Promise<{ doc: Document; url: string }>>();
+  /** Courses found closed to students while reading. */
+  readonly closed = new Set<number>();
   private work = new Map<number, ReturnType<typeof parseAssignments>[number]>();
   constructor(private site: string, private me: { userId: number; fullname: string }) { super({ siteUrl: site, token: "" }); }
 
@@ -358,9 +370,9 @@ export class SessionClient extends MoodleClient {
 
   courses(_userid: number): ReturnType<MoodleClient["courses"]> {
     const list = (classification: string) => async () => {
-      const r = await sessionAjax(this.site, "core_course_get_enrolled_courses_by_timeline_classification", { classification, limit: 0, offset: 0, sort: "fullname" }) as { courses?: { id: number; shortname?: string; fullname: string; startdate?: number }[] };
+      const r = await sessionAjax(this.site, "core_course_get_enrolled_courses_by_timeline_classification", { classification, limit: 0, offset: 0, sort: "fullname" }) as { courses?: { id: number; shortname?: string; fullname: string; startdate?: number; enddate?: number; coursecategory?: string }[] };
       if (!Array.isArray(r?.courses)) throw new MoodleError("BAD_ANSWER");
-      return r.courses.map((c) => ({ id: c.id, shortname: c.shortname || c.fullname, fullname: c.fullname, startdate: c.startdate }));
+      return r.courses.map((c) => ({ id: c.id, shortname: c.shortname || c.fullname, fullname: c.fullname, startdate: c.startdate, enddate: c.enddate, categoryname: c.coursecategory }));
     };
     // "allincludinghidden" also has the courses the student hid from their dashboard.
     return this.either(list("allincludinghidden"), list("all"), async () => {
@@ -392,6 +404,8 @@ export class SessionClient extends MoodleClient {
 
   async contents(courseid: number): Promise<Contents> {
     const { doc, url } = await this.page(`/course/view.php?id=${courseid}`);
+    // Not an empty course: what is already on the device stays.
+    if (isClosedCourse(doc)) { this.pages.delete(`${this.site}/course/view.php?id=${courseid}`); throw courseClosed(); }
     let out = parseCoursePage(doc, url, this.site);
     // Tiles, one section per page and similar: the page shows only part, Moodle's own list has the rest.
     if (out.reduce((n, s) => n + s.modules.length, 0) < 3 || out.filter((s) => s.modules.length).length < out.length / 2) {
@@ -489,6 +503,7 @@ export class SessionClient extends MoodleClient {
     await pool(courseids, 4, async (id) => {
       try {
         const { doc } = await this.page(`/course/view.php?id=${id}`);
+        if (isClosedCourse(doc)) { this.closed.add(id); return; }
         const staff = !!doc.querySelector('input[name="setmode"], form[action*="/editmode.php"], a[href*="/course/edit.php"], a[href*="/grade/report/grader/"], .singlebutton input[name="edit"], a[href*="/course/view.php"][href*="edit=on"]');
         courses.push({ id, options: [{ name: "update", available: staff }] });
       } catch (e) { if (isAuthError(e)) throw e; }

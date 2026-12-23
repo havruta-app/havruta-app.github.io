@@ -2090,7 +2090,22 @@
     "codeHint": "Havruta recognises the course in every year by this code, without the year and semester. If it’s wrong, you can fix it. Every student needs the same code to see the same exams.",
     "edit": "Fix",
     "save": "Save",
-    "reset": "Back to automatic"
+    "reset": "Back to automatic",
+    "open": "Arrange by semester",
+    "title": "Courses by semester",
+    "hint": "Moodle doesn't always know which semester a course belongs to. If something is out of place, move it here. Only you see the change.",
+    "course": "Semester",
+    "auto": "Automatic: {{semester}}",
+    "none": "No semester",
+    "of": "Semester of {{name}}",
+    "pickHint": "Tick several courses to move them together.",
+    "moveTo": "Move to…",
+    "backToAuto": "Back to automatic",
+    "done": "Done",
+    "picked_one": "1 course ticked",
+    "picked_other": "{{count}} courses ticked",
+    "moved_one": "Course moved",
+    "moved_other": "{{count}} courses moved"
   },
   "look": {
     "theme": "Theme",
@@ -5671,6 +5686,9 @@
     "settingsBody": "The extension contacts Moodle every 20 minutes so the login stays open. If it expires anyway, a Moodle tab opens in the background for a moment. Your password is not kept anywhere.",
     "keepAlive": "Keep the Moodle connection alive in the background: {{site}}",
     "phone": "A Moodle connected through the extension can't be paired to a phone. To see it there, turn on the encrypted cloud backup on both devices.",
-    "more": "Announcements and grades keep arriving in the background."
+    "more": "Announcements and grades keep arriving in the background.",
+    "courseClosed": "This course is closed to students right now. It will update when the university opens it.",
+    "closed_one": "1 course is closed to students and will appear once it opens",
+    "closed_other": "{{count}} courses are closed to students and will appear once they open"
   }
 }

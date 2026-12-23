@@ -46,7 +46,8 @@ async function oldMoodle(): Promise<Moodle> {
     }
     if (!user) return to(res, `${m.url}/auth/saml2/login.php`);
     const mine = (html: string) => page(res, html.replaceAll("Abc123", `k${m.valid}`));
-    if (u.pathname === "/my/") return mine(F.home());
+    if (u.pathname === "/my/") return mine(F.home().replace("</body>", `<a href="${F.SITE}/course/view.php?id=99">קורס שעוד לא נפתח</a></body>`));
+    if (u.pathname === "/course/view.php" && u.searchParams.get("id") === "99") return mine(F.closedCourse);
     if (u.pathname === "/course/view.php") return mine(u.searchParams.get("id") === "7" ? F.course4 : F.course3);
     if (u.pathname === "/mod/folder/view.php") return mine(F.folder);
     if (u.pathname === "/grade/report/user/index.php") return mine(u.searchParams.get("id") === "7" ? F.grades : "<p></p>");
@@ -137,6 +138,9 @@ for (const v of [{ lang: "he" as const, size: { width: 1280, height: 900 } }, { 
 
       await page.evaluate(() => { location.hash = "#/courses"; });
       await expect(page.locator('[data-session="ok"]').first()).toBeVisible();
+      await expect(page.locator("[data-closed-courses]").first()).toBeVisible();
+      await expect(page.getByText("קורס שעוד לא נפתח")).toHaveCount(0);
+      expect(m.seen.filter((x) => x === "/mod/assign/index.php").length, "nothing more is asked about it").toBeLessThanOrEqual(2);
       await fits(page, "courses");
       if (process.env.SESSION_SHOTS) await page.screenshot({ path: `${process.env.SESSION_SHOTS}/courses-${v.lang}.png` });
       await page.getByText("מבוא לכלכלה 2025").first().click();

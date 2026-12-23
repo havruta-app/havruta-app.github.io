@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLiveQuery } from "dexie-react-hooks";
-import { db, type Account } from "../db/db";
+import { db, getKV, type Account } from "../db/db";
 import { accountLabel } from "../moodle/institutions";
 import { connectSession, syncAccount } from "../moodle/sync";
 import { detectExtension, ExtensionTokenError } from "../moodle/extension";
@@ -33,6 +33,8 @@ export function SessionPill({ account, name = false }: { account: Account; name?
   const [busy, setBusy] = useState(false);
   const [waiting, setWaiting] = useState(false);
   const [err, setErr] = useState("");
+  const [closed, setClosed] = useState(0);
+  useEffect(() => { void getKV<Record<string, number>>(`session.closed.${account.id}`, {}).then((c) => setClosed(Object.keys(c).length)); }, [account.id, account.lastSyncOk]);
   useEffect(() => onSessionEvent((e) => { if (e.siteUrl === account.siteUrl) { setWaiting(e.state === "login"); read(); } }), [account.siteUrl, read]);
 
   async function reconnect() {
@@ -53,6 +55,7 @@ export function SessionPill({ account, name = false }: { account: Account; name?
       {waiting && <Alert tone="info"><AppIcon n="lock" /> {t("session.finishLogin")}</Alert>}
       <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl px-3 py-1.5 text-xs ${needs ? "bg-amber-50 text-amber-900 ring-1 ring-amber-200" : "bg-slate-100 text-slate-600"}`}>
         <span className="min-w-0 [overflow-wrap:anywhere]"><AppIcon n={needs ? "key" : "puzzle"} /> {prefix}{st === null ? t("session.away") : needs ? t("session.needsLogin") : when ? t("session.ok", { when }) : t("session.okNew")}</span>
+        {closed > 0 && !needs && <span data-closed-courses className="min-w-0 [overflow-wrap:anywhere]">{t("session.closed", { count: closed })}</span>}
         {needs && <button type="button" onClick={() => void reconnect()} disabled={busy} className="min-h-8 rounded-lg px-2 font-semibold underline underline-offset-2 disabled:opacity-60">{busy ? t("common.loading") : t("session.reconnect")}</button>}
       </div>
       {err && <Alert tone="error">{err}</Alert>}

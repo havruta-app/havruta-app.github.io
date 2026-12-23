@@ -34,6 +34,7 @@ function ask(action: string, siteUrl: string, body: Record<string, unknown> = {}
 }
 
 const say = (key: string, code: string) => new MoodleError(i18next.t(`session.${key}`) || code, code);
+export const courseClosed = () => say("courseClosed", "course_closed");
 export const unsupported = () => say("unsupported", "session_unsupported");
 const noExtension = () => say("away", "no_extension");
 /** The extension's codes as the errors the rest of the app already understands. */
