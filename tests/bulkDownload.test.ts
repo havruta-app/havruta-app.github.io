@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { unzipSync, strToU8 } from "fflate";
-import { bulkZip, collectFiles, kindOf, moodleLoader, safePart, zipPaths } from "../src/moodle/bulkDownload";
+import { bulkZip, collectFiles, kindOf, LANES, moodleLoader, safePart, squeezes, zipPaths, type BulkFile } from "../src/moodle/bulkDownload";
 import { hasFiles, withDownload } from "../src/moodle/fileLinks";
-import { SubmissionError } from "../src/staff/submissionLoader";
+import { BusyError, loadSubmission, SubmissionError } from "../src/staff/submissionLoader";
 import type { CourseSection } from "../src/db/db";
 
 const url = (p: string) => `https://moodle.example.ac.il/webservice/pluginfile.php/${p}?forcedownload=1`;
@@ -33,7 +33,7 @@ describe("bulk download", () => {
     const long = safePart(`${"א".repeat(300)}.pdf`); expect(long.endsWith(".pdf")).toBe(true); expect(new TextEncoder().encode(long).length).toBeLessThanOrEqual(124);
     expect([kindOf("a.PDF"), kindOf("a.ppt"), kindOf("a.odt"), kindOf("Makefile")]).toEqual(["pdf", "pptx", "docx", "other"]);
   });
-  it("never runs more than three at once, goes on after failures and reports them", async () => {
+  it("never runs more than five at once, goes on after failures and reports them", async () => {
     const files = collectFiles(sections); let now = 0, top = 0; const seen: number[] = [];
     const r = await bulkZip(files, "c", { signal: never, onProgress: (p) => seen.push(p.done), load: async (f) => {
       top = Math.max(top, ++now); await new Promise((ok) => setTimeout(ok, 5)); now--;
@@ -41,7 +41,7 @@ describe("bulk download", () => {
       if (f.section === "..") throw new TypeError("Failed to fetch");
       return strToU8(f.url);
     } });
-    expect(top).toBe(3); expect(seen).toEqual([1, 2, 3, 4, 5]);
+    expect(top).toBeLessThanOrEqual(LANES); expect(top).toBeGreaterThan(3); expect([...new Set(seen)].filter(Boolean)).toEqual([1, 2, 3, 4, 5]);
     expect(r.failed.map((x) => x.code).sort()).toEqual(["blocked", "network"]);
     const z = await body(r.zip!); expect(Object.keys(z)).toHaveLength(3);
     expect(new TextDecoder().decode(z["c/שבוע 1- -מבוא-/slides.pdf"])).toBe(files[0].url);
@@ -52,6 +52,58 @@ describe("bulk download", () => {
     const r = await bulkZip(files, "c", { signal: never, limit: 25, load: async () => new Uint8Array(10) });
     expect(r.added).toBe(2); expect(r.failed.every((x) => x.code === "full")).toBe(true);
     expect((await bulkZip(files, "c", { signal: never, load: async () => { throw new Error(); } })).zip).toBeNull();
+  });
+  const many = (n: number, name = (i: number) => `f${i}.pdf`, size?: number): BulkFile[] => Array.from({ length: n }, (_, i) => ({ url: url(`${i}/x`), name: name(i), section: "s", sectionId: "s", folder: "", kind: "other", ...(size ? { size } : {}) }));
+  it("keeps to the limit over many files, and to the memory limit over big ones", async () => {
+    let now = 0, top = 0;
+    const load = async () => { top = Math.max(top, ++now); await new Promise((ok) => setTimeout(ok, 1)); now--; return new Uint8Array(4); };
+    expect((await bulkZip(many(40), "c", { signal: never, load })).added).toBe(40); expect(top).toBe(LANES);
+    top = 0; expect((await bulkZip(many(9, undefined, 50 * 1024 * 1024), "c", { signal: never, load })).added).toBe(9); expect(top).toBe(2);
+    const order: string[] = [], files = many(8); files[6].size = 900; files[7].size = 50;
+    await bulkZip(files, "c", { signal: never, load: async (f) => { order.push(f.name); return new Uint8Array(1); } });
+    expect(order.slice(0, 2)).toEqual(["f6.pdf", "f7.pdf"]);
+  });
+  it("pauses everyone when the site is busy, tries again, and gives up on one file after three times", async () => {
+    const tries: Record<string, number> = {}, phases = new Set<string>(); let paused = 0;
+    const r = await bulkZip(many(8), "c", { signal: never, pauseMs: 40, onProgress: (p) => phases.add(p.phase), load: async (f) => {
+      tries[f.name] = (tries[f.name] ?? 0) + 1;
+      if (f.name === "f7.pdf") throw new BusyError(503);
+      if (f.name === "f0.pdf" && tries[f.name] === 1) { paused = Date.now(); throw new BusyError(429); }
+      if (f.name === "f5.pdf") expect(Date.now() - paused).toBeGreaterThanOrEqual(35);
+      return new Uint8Array(1);
+    } });
+    expect(tries["f0.pdf"]).toBe(2); expect(tries["f7.pdf"]).toBe(3); expect(r.added).toBe(7);
+    expect(r.failed.map((x) => [x.file.name, x.code])).toEqual([["f7.pdf", "network"]]); expect([...phases].sort()).toEqual(["load", "pack", "wait"]);
+  });
+  it("cancels at once, also in the middle of a pause, and stops what is still downloading", async () => {
+    const c = new AbortController(); let ended = 0; const t0 = Date.now();
+    setTimeout(() => c.abort(), 20);
+    await expect(bulkZip(many(9), "c", { signal: c.signal, pauseMs: 60_000, load: (f, s) => new Promise((_, no) => {
+      if (f.name === "f0.pdf") return no(new BusyError(429));
+      s.addEventListener("abort", () => { ended++; no(new DOMException("Aborted", "AbortError")); });
+    }) })).rejects.toThrow("Aborted");
+    expect(Date.now() - t0).toBeLessThan(2000); expect(ended).toBe(4);
+  });
+  it("stores what is already compressed and squeezes only text; both open correctly", async () => {
+    for (const n of ["a.pdf", "a.PPTX", "a.docx", "a.xlsx", "a.zip", "a.rar", "a.7z", "a.png", "a.jpeg", "a.webp", "a.mp4", "a.mp3", "a.m4a", "a.webm", "Makefile"]) expect(squeezes(n), n).toBe(false);
+    for (const n of ["a.txt", "a.md", "a.csv", "a.html", "a.css", "a.js", "a.ts", "a.json", "a.xml", "a.c", "a.CPP", "a.py", "a.java", "a.tex", "a.m"]) expect(squeezes(n), n).toBe(true);
+    // Larger than one slice, so the parts of several files are mixed while packing.
+    const data = new Uint8Array(5 * 1024 * 1024 + 7).map((_, i) => i % 97), names = ["a.pdf", "b.txt", "c.zip"];
+    const r = await bulkZip(many(3, (i) => names[i]), "c", { signal: never, load: async () => data.slice() });
+    const raw = new Uint8Array(await r.zip!.arrayBuffer()), seen: Record<string, number> = {};
+    const z = unzipSync(raw, { filter: (f) => { seen[f.name] = f.compression; return true; } });
+    expect(seen).toEqual({ "c/s/a.pdf": 0, "c/s/b.txt": 8, "c/s/c.zip": 0 });
+    for (const n of names) { expect(z[`c/s/${n}`].length).toBe(data.length); expect(Buffer.compare(z[`c/s/${n}`], data)).toBe(0); }
+    expect(raw.length).toBeLessThan(2.1 * data.length);
+  });
+  it("reports a busy site only when asked to, and goes to the extension first once it was needed", async () => {
+    const u = `${url("1/a.pdf")}&token=t`, site = "https://moodle.example.ac.il", busy = async () => new Response("<html>", { status: 503, headers: { "retry-after": "7" } });
+    await expect(loadSubmission(u, "a.pdf", { siteUrl: site, retries: true, fetchImpl: busy })).rejects.toMatchObject({ status: 503, waitMs: 7000 });
+    await expect(loadSubmission(u, "a.pdf", { siteUrl: site, fetchImpl: busy, ext: { version: () => null, fetch: async () => { throw new Error(); } } })).rejects.toMatchObject({ code: "blocked" });
+    let direct = 0;
+    const load = moodleLoader({ fileUrl: (x) => x }, { siteUrl: site }, (a, n, o) => loadSubmission(a, n, { ...o, fetchImpl: async () => { direct++; throw new TypeError("Failed to fetch"); }, ext: { version: () => "9.9.9", fetch: async () => ({ bytes: new Uint8Array(2), type: "application/pdf" }) } }));
+    for (const f of many(4)) expect((await load(f, never)).length).toBe(2);
+    expect(direct).toBe(1);
   });
   it("adds the token only in the loader, never to the report", async () => {
     let asked = "";

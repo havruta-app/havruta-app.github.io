@@ -5482,7 +5482,12 @@
     "oneByOne": "Download one by one",
     "failed": "The download failed. Check your connection and try again.",
     "expired": "The Moodle connection has expired. Connect again from the Courses screen and retry.",
-    "demoFile": "Sample file from demo mode"
+    "demoFile": "Sample file from demo mode",
+    "of": "{{got}} of {{size}}",
+    "phase": {
+      "wait": "Moodle asked us to slow down. Going on in a moment…",
+      "pack": "Preparing the ZIP…"
+    }
   },
   "campus": {
     "title": "My campus",

@@ -14,9 +14,16 @@ export class SubmissionError extends Error {
   constructor(public code: FailCode, public ext: ExtState = "none", public detail = "") { super(code); }
 }
 
+/** The site asked for a pause (429) or is failing for now (5xx). Only thrown to callers that try again themselves. */
+export class BusyError extends Error { constructor(public status: number, public waitMs = 0) { super("BUSY"); } }
+
 export interface Loaded { bytes: Uint8Array; type: string; via: "direct" | "extension" | "proxy" }
 export interface LoadOptions {
   siteUrl?: string; proxyUrl?: string; signal?: AbortSignal; onProgress?: (got: number, total: number) => void;
+  /** The caller waits and tries again: a busy site ends the attempt with BusyError. */
+  retries?: boolean;
+  /** Start with the extension: this site already refused the direct way. */
+  extensionFirst?: boolean;
   /** For tests. */
   fetchImpl?: typeof fetch;
   ext?: { version: () => string | null; fetch: typeof fetchFileViaExtension };
@@ -78,6 +85,8 @@ async function readBody(res: Response, onProgress: LoadOptions["onProgress"], be
   return out;
 }
 
+const isBusy = (s: number) => s === 429 || (s >= 500 && s < 600);
+
 /** One attempt with fetch. Throws SubmissionError when the answer is final, any other error when the next way is worth a try. */
 async function viaFetch(url: string, init: RequestInit, name: string, o: LoadOptions): Promise<{ bytes: Uint8Array; type: string }> {
   const ctl = new AbortController();
@@ -88,6 +97,7 @@ async function viaFetch(url: string, init: RequestInit, name: string, o: LoadOpt
   try {
     // no-store: a student's file must not land in the browser's disk cache.
     const res = await (o.fetchImpl ?? fetch)(url, { mode: "cors", credentials: "omit", cache: "no-store", referrerPolicy: "no-referrer", ...init, signal: ctl.signal });
+    if (o.retries && isBusy(res.status)) { void res.body?.cancel().catch(() => {}); throw new BusyError(res.status, (Number(res.headers.get("retry-after")) || 0) * 1000); }
     const bytes = await readBody(res, o.onProgress, beat);
     const type = res.headers.get("content-type") ?? "";
     check(bytes, type, name);
@@ -117,9 +127,11 @@ export function proxyRequest(url: string, siteUrl: string, proxyUrl: string): { 
 export async function loadSubmission(rawUrl: string, name: string, o: LoadOptions = {}): Promise<Loaded> {
   const url = normalizeFileUrl(rawUrl);
   const gone = () => { if (o.signal?.aborted) throw new DOMException("Aborted", "AbortError"); };
-  const final = (e: unknown) => { gone(); if (e instanceof SubmissionError) throw e; };
+  const final = (e: unknown) => { gone(); if (e instanceof SubmissionError || e instanceof BusyError) throw e; };
   gone();
-  try { return { ...(await viaFetch(url, { method: "GET" }, name, o)), via: "direct" }; } catch (e) { final(e); }
+  const direct = async () => { try { return { ...(await viaFetch(url, { method: "GET" }, name, o)), via: "direct" as const }; } catch (e) { final(e); return null; } };
+  const first = o.extensionFirst ? null : await direct();
+  if (first) return first;
 
   const own = !!o.siteUrl && new URL(o.siteUrl).origin === new URL(url).origin && /\/webservice\/pluginfile\.php\//.test(new URL(url).pathname);
   const ext = o.ext ?? { version: extensionVersion, fetch: fetchFileViaExtension };
@@ -136,9 +148,14 @@ export async function loadSubmission(rawUrl: string, name: string, o: LoadOption
         if (e.code === "TOO_BIG") throw new SubmissionError("tooBig");
         if (e.code === "HTTP_404") throw new SubmissionError("missing");
         if (e.code === "NO_PERMISSION") state = "noAccess";
+        const status = Number(/^HTTP_(\d+)$/.exec(e.code)?.[1]);
+        if (o.retries && isBusy(status)) throw new BusyError(status);
       }
     }
   }
+
+  const late = o.extensionFirst ? await direct() : null;
+  if (late) return late;
 
   const px = own && o.proxyUrl ? proxyRequest(url, o.siteUrl!, o.proxyUrl) : null;
   if (px) {

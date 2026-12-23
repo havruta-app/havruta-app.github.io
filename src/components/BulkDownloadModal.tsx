@@ -34,6 +34,7 @@ export default function BulkDownloadModal({ course, sections, only, onClose }: {
   const known = chosen.reduce((a, f) => a + (f.size ?? 0), 0), unknown = chosen.some((f) => !f.size);
   const mb = (n: number) => new Intl.NumberFormat(i18n.language, { style: "unit", unit: n >= 1e6 ? "megabyte" : "kilobyte", maximumFractionDigits: n >= 1e7 ? 0 : 1 }).format(n >= 1e6 ? n / 1e6 : n / 1e3);
   const flip = <T,>(s: Set<T>, x: T) => { const n = new Set(s); if (!n.delete(x)) n.add(x); return n; };
+  const pct = !prog ? 0 : Math.round(Math.min(1, prog.size ? prog.bytes / prog.size : prog.done / prog.total) * 100);
   const busy = !!prog && !res && !err;
 
   async function client() {
@@ -44,9 +45,9 @@ export default function BulkDownloadModal({ course, sections, only, onClose }: {
   async function start(list: BulkFile[]) {
     const c = new AbortController();
     ctl.current = c;
-    setErr(""); setRes(null); setProg({ done: 0, total: list.length, bytes: 0 });
+    setErr(""); setRes(null); setProg({ done: 0, total: list.length, bytes: 0, size: 0, phase: "load" });
     try {
-      let load: (f: BulkFile, s: AbortSignal) => Promise<Uint8Array>;
+      let load: (f: BulkFile, s: AbortSignal, onBytes: (got: number) => void) => Promise<Uint8Array>;
       if (isDemo()) {
         const { demoPdf } = await import("../demo/pdf");
         load = async (f) => { await wait(120); return f.kind === "pdf" ? new Uint8Array(await demoPdf().arrayBuffer()) : new TextEncoder().encode(`${t("bulk.demoFile")}\n${f.name}\n`); };
@@ -106,9 +107,10 @@ export default function BulkDownloadModal({ course, sections, only, onClose }: {
       </> : <p className="text-sm text-slate-600">{t("bulk.empty")}</p>)}
       {busy && (
         <div className="space-y-2">
-          <p className="text-sm font-medium text-slate-800" role="status">{t("bulk.progress", { done: prog.done, total: prog.total })}{prog.bytes > 0 && <span className="text-slate-500"> · {mb(prog.bytes)}</span>}</p>
-          <div className="h-2 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label={t("bulk.title")} aria-valuemin={0} aria-valuemax={prog.total} aria-valuenow={prog.done}>
-            <div className="h-full rounded-full bg-brand-600 transition-all" style={{ width: `${(prog.done / prog.total) * 100}%` }} /></div>
+          <p className="text-sm font-medium text-slate-800" role="status">{t("bulk.progress", { done: prog.done, total: prog.total })}{prog.bytes > 0 && <span className="text-slate-500"> · {prog.size > prog.bytes ? t("bulk.of", { got: mb(prog.bytes), size: mb(prog.size) }) : mb(prog.bytes)}</span>}</p>
+          <div className="h-2 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label={t("bulk.title")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
+            <div className="h-full rounded-full bg-brand-600 transition-all" style={{ width: `${pct}%` }} /></div>
+          {prog.phase !== "load" && <p className="text-sm text-slate-600">{t(`bulk.phase.${prog.phase}`)}</p>}
           <Button type="button" variant="subtle" onClick={() => ctl.current?.abort()}>{t("common.cancel")}</Button>
         </div>
       )}
