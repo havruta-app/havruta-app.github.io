@@ -11,6 +11,7 @@ import { OutboxCard } from "../components/OutboxCard";
 import { StorageCard } from "../components/StorageCard";
 import { ModerationStatus } from "../components/ModerationUI";
 import { Suspense, lazy, useEffect, useState, type ReactNode } from "react";
+const SessionSettings = lazy(() => import("../components/SessionMode").then((m) => ({ default: m.SessionSettings })));
 const NotesAppsCard = lazy(() => import("../components/NotesApps").then((m) => ({ default: m.NotesAppsCard })));
 import { useTranslation } from "react-i18next";
 import { LANGUAGES, setLanguage } from "../i18n";
@@ -130,6 +131,7 @@ export function SettingsPage() {
       </SettingsGroup>
       <SettingsGroup id="devices" open={isOpen("devices")} onToggle={() => toggle("devices")}>
         <div id="set-pair" className="scroll-mt-28"><PairPhoneCard /></div>
+        <Suspense fallback={null}><SessionSettings /></Suspense>
         <div id="set-cloud" className="scroll-mt-28"><CloudSettings /></div>
         <div id="set-localbackup" className="scroll-mt-28"><LocalBackupCard /></div>
         <div id="set-recovery" className="scroll-mt-28"><RecoveryKeyCard /></div>

@@ -1603,8 +1603,8 @@
       "NOT_HTTPS": "The address must start with https://",
       "UNREACHABLE": "The browser could not reach the site. Check the address and your connection. If the address is right, the institution probably blocks browser access (CORS): you can set a personal proxy in Settings → Advanced.",
       "NOT_MOODLE": "No Moodle was found at this address, or it is very old. Check the address: sometimes it ends with a folder such as /moodle.",
-      "WS_OFF": "The institution has turned web services off, so connecting from outside Moodle is not possible. Only the institution’s Moodle administrators can change this.",
-      "MOBILE_OFF": "The institution has turned Moodle app access off, so connecting from outside Moodle is not possible. Only the institution’s Moodle administrators can change this.",
+      "WS_OFF": "The institution doesn't support the Moodle app. You can connect through the Havruta extension on a computer, with your normal login.",
+      "MOBILE_OFF": "The institution doesn't support the Moodle app. You can connect through the Havruta extension on a computer, with your normal login.",
       "MAINTENANCE": "The site is in maintenance mode. Try again later.",
       "BLOCKED": "Some Moodle interfaces are blocked for browsers (CORS). You can set a personal proxy in Settings → Advanced.",
       "BROWSER_LOGIN": "This site logs in through the browser: use \"Connect without an extension\" (copy a link) or the extension.",
@@ -5636,5 +5636,32 @@
       "show": "On the map",
       "here": "Buildings here"
     }
+  },
+  "session": {
+    "connectTitle": "Connect through the extension",
+    "connectBody": "This institution doesn't support the regular Moodle app, so Havruta connects through your browser session in the extension. You will be asked to allow {{site}} only.",
+    "connectNoExt": "This institution doesn't support the regular Moodle app, so a web page alone can't connect to {{site}}. The Havruta extension on a computer reads it with your normal login.",
+    "connect": "Log in to Moodle",
+    "installExt": "Install the Havruta extension",
+    "updateExt": "Update the Havruta extension",
+    "oldBody": "You have an older version. 0.9.0 or newer is needed: download it, replace the folder and press reload on the extensions page.",
+    "standalone": "Continue without Moodle",
+    "limits": "This way Havruta only reads: courses, materials, deadlines, messages and grades. You hand in work in Moodle, and your phone gets the data through the encrypted cloud backup.",
+    "orToken": "You can also try the regular login below first: it adds handing in work and a direct connection from your phone.",
+    "ok": "Connected through the extension · synced {{when}}",
+    "okNew": "Connected through the extension",
+    "needsLogin": "A quick reconnect is needed",
+    "reconnect": "Reconnect",
+    "back": "Connected to Moodle again",
+    "away": "This Moodle is read through the extension on your computer. What was already saved is shown here.",
+    "finishLogin": "Your institution login expired. Finish logging in in the tab that opened and Havruta will continue by itself.",
+    "unsupported": "This can't be done on a Moodle connected through the extension. Do it on the Moodle site itself.",
+    "submit": "This Moodle is connected for reading only, so hand in on the assignment page itself.",
+    "openMoodle": "Open the assignment in Moodle",
+    "staff": "This Moodle is connected through the extension, for reading only. Grading, grades and announcements are done on the Moodle site.",
+    "settingsTitle": "Connection through the extension",
+    "settingsBody": "The extension contacts Moodle every 20 minutes so the login stays open. If it expires anyway, a Moodle tab opens in the background for a moment. Your password is not kept anywhere.",
+    "keepAlive": "Keep the Moodle connection alive in the background: {{site}}",
+    "phone": "A Moodle connected through the extension can't be paired to a phone. To see it there, turn on the encrypted cloud backup on both devices."
   }
 }

@@ -5,11 +5,12 @@ import { ExtensionGuide } from "../components/ExtensionGuide";
 import { storePairLink } from "../moodle/pairLink";
 import { LinkGuide } from "../components/LinkGuide";
 import { AddressCheck } from "../components/AddressCheck";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { StuckHelp } from "../components/StuckHelp";
 import { INSTITUTIONS, resolveBaseUrl, accountLabel } from "../moodle/institutions";
-import { connectAccount, syncAccount } from "../moodle/sync";
+import { connectAccount, connectSession, syncAccount } from "../moodle/sync";
+import { probe, type Capabilities } from "../moodle/capabilities";
 import { MoodleError } from "../moodle/client";
 import { detectExtension, extensionOutdated, extensionVersion, ExtensionTokenError, requestTokenViaExtension } from "../moodle/extension";
 import { clearLinkLogin, describePaste, looksLikeAppLink, pasteSummary, pendingLinkLogin, readAppLink, startLinkLogin } from "../moodle/linkLogin";
@@ -18,7 +19,11 @@ import { go } from "../components/hooks";
 import { confetti, toast } from "../components/fx";
 import { takeReconnect } from "../components/syncErrors";
 import { track } from "../usageLazy";
+import { isDemo } from "../demo/mode";
+import type { SessionLogin } from "../moodle/extensionBridge";
 import { AppIcon } from "../components/ui/AppIcons";
+
+const SessionConnect = lazy(() => import("../components/SessionMode").then((m) => ({ default: m.SessionConnect })));
 
 export function Connect() {
   const { t, i18n } = useTranslation();
@@ -46,6 +51,18 @@ export function Connect() {
   const [linkMsg, setLinkMsg] = useState("");
   const [appLink, setAppLink] = useState("");
   useEffect(() => { detectExtension().then(setHasExt); }, []);
+  // How this Moodle lets apps in, asked without logging in. A site that gives them no key goes through the extension's session mode.
+  const [caps, setCaps] = useState<{ site: string; c: Capabilities } | null>(null);
+  const [refused, setRefused] = useState(""); // the site whose app page showed an error just now
+  const site = siteUrl.trim().replace(/\/+$/, "");
+  useEffect(() => {
+    let live = true;
+    if (!/^(https:\/\/[^/.]+\.[^/]+|http:\/\/localhost\b)/.test(site) || isDemo()) return;
+    if (inst?.verified && site === resolveBaseUrl(inst)) return; // checked by us: nothing to ask before the student does
+    const id = setTimeout(() => void probe(site).then((c) => { if (live) setCaps({ site, c }); }), 500);
+    return () => { live = false; clearTimeout(id); };
+  }, [site, inst]);
+  const noKey = caps?.site === site && caps.c.recommendedMode === "extension_session", blocked = refused === site;
   // Reconnecting an account whose token expired: same institution and address, nothing to choose.
   useEffect(() => {
     const r = takeReconnect();
@@ -126,18 +143,34 @@ export function Connect() {
     } catch (e) {
       setBusy(false);
       const code = e instanceof ExtensionTokenError ? e.code : errMsg(e);
+      if (code === "LAUNCH_BLOCKED") { setRefused(site); setMsg(null); return; }
       setMsg({ tone: "error", text: code === "CANCELLED" ? t("connect.extCancelled") : t("connect.extError", { code }) });
     }
   }
 
-  async function connect(cred: { token: string } | { username: string; password: string }, site = siteUrl) {
+  /** The site gives apps no key: read it with the browser's own login, through the extension. */
+  async function viaSession() {
+    setBusy(true);
+    setMsg({ tone: "info", text: t("connect.autoWaiting") });
+    try {
+      const { loginSession } = await import("../moodle/extensionBridge");
+      const login = await loginSession(site);
+      await connect(login, login.siteUrl);
+    } catch (e) {
+      setBusy(false);
+      const code = e instanceof ExtensionTokenError ? e.code : errMsg(e);
+      setMsg({ tone: "error", text: code === "CANCELLED" ? t("connect.extCancelled") : t("connect.extError", { code }) });
+    }
+  }
+
+  async function connect(cred: { token: string } | { username: string; password: string } | SessionLogin, site = siteUrl) {
     setBusy(true); setMsg(null); setStage("checking");
     const instId = inst?.id ?? "custom";
     track("connect-start", instId);
     try {
       const url = site.trim().replace(/\/+$/, "");
       const id = inst?.id ?? `custom-${new URL(url).hostname}`;
-      const acc = await connectAccount(id, url, cred);
+      const acc = await ("user" in cred ? connectSession(id, cred) : connectAccount(id, url, cred));
       setPassword("");
       setMsg({ tone: "success", text: t("connect.success", { name: acc.fullname }) });
       setStage("courses");
@@ -187,14 +220,16 @@ export function Connect() {
         )}
         {!browserLogin && <Alert tone="info"><AppIcon n="key" /> {t("connect.passwordSite")}</Alert>}
         {relogin && !inst?.ssoWantsUrl && <Alert tone="info"><AppIcon n="refresh" /> {t("connect.link.reloginSite")}</Alert>}
-        {hasExt && browserLogin && (
+        {(noKey || blocked) && <Suspense fallback={null}><SessionConnect siteUrl={site} busy={busy} onLogin={() => void viaSession()} onStandalone={() => go("courses")} onExtension={onExtFound} /></Suspense>}
+        {blocked && !noKey && <p className="text-xs text-slate-600">{t("session.orToken")}</p>}
+        {!noKey && hasExt && browserLogin && !blocked && (
           <div className="space-y-1 rounded-xl border border-brand-100 bg-brand-50 p-4">
             <Button type="button" className="w-full" onClick={viaExtension} disabled={busy}><AppIcon n="cap" /> {t("connect.viaUniversity")}</Button>
             <p className="text-xs text-slate-600">{t("connect.autoHint")}</p>
             {extensionOutdated(extensionVersion()) && <p className="text-xs text-amber-800"><AppIcon n="upload" /> {t("connect.extOutdated")} <a className="underline" href="./havruta-extension.zip" download>{t("connect.extDownload")}</a></p>}
           </div>
         )}
-        {browserLogin && <section aria-labelledby="link-login" className="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50/60 p-4">
+        {!noKey && browserLogin && <section aria-labelledby="link-login" className="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50/60 p-4">
           <div>
             <h2 id="link-login" className="font-semibold"><AppIcon n="phone" /> {t("connect.link.title")}</h2>
             <p className="text-xs text-slate-600">{t("connect.link.sub")}</p>
@@ -240,11 +275,11 @@ export function Connect() {
           )}
           <p className="text-xs text-slate-500">{t("connect.link.notConfigured")}</p>
         </section>}
-        <div>
+        {!noKey && <div>
           <span className="text-sm font-medium text-slate-700">{browserLogin ? t("connect.otherMethods") : t("connect.method")}</span>
           <Tabs value={method} onChange={setMethod} items={[{ id: "password", label: t("connect.password") }, { id: "token", label: t("connect.token") }]} />
-        </div>
-        {method === "password" ? (
+        </div>}
+        {noKey ? null : method === "password" ? (
           <>
             <Field label={t("connect.username")}><Input dir="ltr" autoComplete="username" required value={username} onChange={(e) => setUsername(e.target.value)} /></Field>
             <Field label={t("connect.passwordField")} hint={t("connect.passwordNote")}><Input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
@@ -260,10 +295,10 @@ export function Connect() {
             <Field label={t("connect.tokenField")}><Input dir="ltr" required value={token} onChange={(e) => setToken(e.target.value)} /></Field>
           </>
         )}
-        <Alert tone="info"><b>{t("connect.ssoTitle")}</b> {t("connect.ssoBody")}</Alert>
+        {!noKey && <Alert tone="info"><b>{t("connect.ssoTitle")}</b> {t("connect.ssoBody")}</Alert>}
         {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
         <div className="flex gap-2">
-          <Button type="submit" disabled={busy}>{busy ? t("common.loading") : t("connect.submit")}</Button>
+          {!noKey && <Button type="submit" disabled={busy}>{busy ? t("common.loading") : t("connect.submit")}</Button>}
           <Button type="button" variant="ghost" onClick={() => go("")}>{t("common.cancel")}</Button>
         </div>
         <div className="border-t border-slate-100 pt-3 text-center"><StuckHelp institution={instId} method={hasExt ? "extension" : linkStarted ? "copy-link" : browserLogin ? "browser" : "password"} /></div>

@@ -1,3 +1,4 @@
+import { safeHref } from "../lib/safe";
 import { stripHtml } from "../util/html";
 import { hasFiles } from "../moodle/fileLinks";
 import { courseName, useCoursePrefs } from "../courses/prefs";
@@ -230,6 +231,7 @@ export function CoursePage({ courseId }: { courseId: string }) {
       ]} />}
       {tab === "forums" && <Suspense fallback={<MaterialsSkeleton />}><Announcements key={openMsg ?? ""} courseId={courseId} initialOpen={openMsg ?? params.get("d") ?? undefined} /></Suspense>}
       {tab === "recordings" && sections && <Recordings full courseId={courseId} moodleId={course.moodleId} sections={sections} account={account} />}
+      {tab === "staff" && staffTools && account?.authMode && <Alert tone="info"><AppIcon n="puzzle" /> {t("session.staff")}</Alert>}
       {tab === "staff" && staffTools && <Suspense fallback={null}><StaffTools course={course} account={account} /></Suspense>}
       {tab === "materials" && (
         !sections?.length ? (busy ? <MaterialsSkeleton /> : <EmptyState icon="folderOpen" text={t("course.noMaterials")} />) : (
@@ -279,6 +281,8 @@ export function CoursePage({ courseId }: { courseId: string }) {
 }
 
 function AssignmentCard({ a, courseHash, lang, isStaff, courseName, files, hidden }: { hidden: boolean; a: Assignment; courseHash: string; lang: string; isStaff: boolean; courseName: string; files: FileSource[] }) {
+  // Set for a Moodle read through the extension: handing in happens there.
+  const bySession = useLiveQuery(async () => { const c = await db.courses.get(a.courseId), acc = c && (await db.accounts.get(c.accountId)); return acc?.authMode ? acc.siteUrl : ""; }, [a.courseId]);
   const { t } = useTranslation();
   const [mode, setMode] = useState<"none" | "plan" | "submit" | "pair">(() => (new URLSearchParams(location.hash.split("?")[1]).get("partner") === String(a.assignId) ? "pair" : "none"));
   const ai = (
@@ -313,10 +317,16 @@ function AssignmentCard({ a, courseHash, lang, isStaff, courseName, files, hidde
       </div>
       {a.intro && <p className="prose-pre mt-2 text-sm text-slate-600">{stripHtml(a.intro)}</p>}
       {mode === "plan" && <div className="mt-3">{ai}</div>}
-      {mode === "submit" && <GuidedSubmit a={a} />}
+      {mode === "submit" && (bySession ? <MoodleOnly href={`${bySession}/mod/assign/view.php?id=${a.cmid}`} /> : <GuidedSubmit a={a} />)}
       {mode === "pair" && <Suspense fallback={null}><PartnerPanel a={a} courseHash={courseHash} /></Suspense>}
     </Card>
   );
+}
+
+/** Session mode only reads: handing in is done on the assignment's own page. */
+function MoodleOnly({ href }: { href: string }) {
+  const { t } = useTranslation();
+  return <div className="mt-3 space-y-2 rounded-xl bg-slate-50 p-4 text-sm"><p>{t("session.submit")}</p><a href={safeHref(href)} target="_blank" rel="noopener noreferrer" className="font-medium text-brand-700 underline">{t("session.openMoodle")}</a></div>;
 }
 
 /** Guided submission: draft first, explicit confirmation before submit-for-grading. */
@@ -422,11 +432,7 @@ function courseFiles(sections: CourseSection[], account?: Account, accept: (name
   if (!account) return [];
   return sections.flatMap((s) => s.modules.flatMap((m) => (m.files ?? []).filter((f) => accept(f.filename)).map((f) => ({
     name: f.filename,
-    load: async () => {
-      const r = await fetch((await clientFor(account)).fileUrl(f.fileurl));
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      return r.blob();
-    },
+    load: async () => (await clientFor(account)).file(f.fileurl),
   }))));
 }
 

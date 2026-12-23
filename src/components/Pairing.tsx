@@ -20,7 +20,7 @@ const SHOW_SECONDS = 120;
 export function PairPhoneCard() {
   const { t, i18n } = useTranslation();
   const accounts = useLiveQuery(() => db.accounts.toArray(), []) ?? [];
-  const usable = accounts.filter((a) => a.status !== "expired");
+  const usable = accounts.filter((a) => a.status !== "expired" && !a.authMode), bySession = accounts.some((a) => a.authMode);
   const [shown, setShown] = useState<{ qr?: string; code: string; link: string } | null>(null);
   const [choice, setChoice] = useState<PairChoice>({ prefs: true, groups: false, keys: false });
   const [copied, setCopied] = useState(false);
@@ -58,6 +58,7 @@ export function PairPhoneCard() {
       <div>
         <h2 className="text-lg font-semibold"><AppIcon n="phone" /> {t("pair.title")}</h2>
         <p className="text-sm text-slate-600">{t("pair.sub")}</p>
+        {bySession && <p className="mt-1 text-xs text-slate-500"><AppIcon n="puzzle" /> {t("session.phone")}</p>}
       </div>
       {!usable.length ? <p className="text-sm text-slate-500">{t("pair.none")}</p> : !shown ? (
         <>

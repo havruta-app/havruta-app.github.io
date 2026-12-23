@@ -29,6 +29,7 @@ import { isMac } from "../components/AppNav";
 import { Greeting } from "../greeting/Greeting";
 import { currentSemester, semLabel, teachingWeek } from "../util/semester";
 
+const SessionPill = lazy(() => import("../components/SessionMode").then((m) => ({ default: m.SessionPill })));
 const Briefing = lazy(() => import("../components/Briefing"));
 
 const NO_COURSES: Course[] = [];
@@ -93,7 +94,7 @@ export function Dashboard({ mode = "home", onSearch }: { mode?: "home" | "course
       const undetected = moodle.some((c) => !c.role || c.role === "unknown");
       const stale = moodle.length === 0 || moodle.every((c) => Date.now() - c.lastSync > 6 * 3600_000);
       const newVersion = (await getKV<string>("app.syncedVersion", "")) !== __APP_VERSION__;
-      if (undetected || stale || newVersion) await syncAll(true);
+      if (undetected || stale || newVersion) { const { quietly } = await import("../moodle/extensionBridge"); await quietly(() => syncAll(true)); }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [accounts, courses]);
@@ -228,7 +229,7 @@ export function Dashboard({ mode = "home", onSearch }: { mode?: "home" | "course
         </div>
       )}
       {multi && <div className="flex flex-wrap items-center gap-2"><DegreeSwitch tracks={tracks} view={view} onView={(v) => void setView(v)} />{coursesMode && <DegreesButton multi />}</div>}
-      {places.filter((a) => a.status === "expired").map((a) => (
+      {places.filter((a) => a.status === "expired" && !a.authMode).map((a) => (
         <div key={a.id} role="alert" className="flex animate-fade-up flex-wrap items-center gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4">
           <span className="text-2xl" aria-hidden><AppIcon n="key" /></span>
           <div className="min-w-0 flex-1">
@@ -243,6 +244,7 @@ export function Dashboard({ mode = "home", onSearch }: { mode?: "home" | "course
           </div>
         </div>
       ))}
+      {!coursesMode && !isDemo() && places.filter((a) => a.authMode).map((a) => <Suspense key={a.id} fallback={null}><SessionPill account={a} name /></Suspense>)}
       {err && <Alert tone="error">{err}</Alert>}
 
       {!coursesMode ? <Suspense fallback={<div className="h-96 animate-pulse rounded-2xl bg-slate-100" />}><Briefing lens={lens} courses={shown.filter((c) => c.role !== "staff").concat(shown.filter((c) => c.role === "staff"))} /></Suspense> : (
@@ -262,13 +264,14 @@ export function Dashboard({ mode = "home", onSearch }: { mode?: "home" | "course
                     <span className="truncate">{accountLabel(a, lang)} · {a.fullname}</span>
                     <span className="hidden shrink-0 whitespace-nowrap sm:inline rounded-full bg-slate-100 px-2 text-xs font-normal text-slate-500">{t("dash.courseCount", { count: list.length })}</span>
                   </button>
-                  {a.status !== "expired" && <button type="button" disabled={busy} onClick={() => void syncAll(false, a)} title={syncedAt(a.id)} aria-label={t("dash.syncOne", { site: accountLabel(a, lang) })}
+                  {(a.status !== "expired" || a.authMode) && <button type="button" disabled={busy} onClick={() => void syncAll(false, a)} title={syncedAt(a.id)} aria-label={t("dash.syncOne", { site: accountLabel(a, lang) })}
                     className="flex min-h-9 shrink-0 items-center gap-1 rounded-lg px-2 text-xs font-medium text-brand-700 hover:bg-brand-50 disabled:opacity-60">
                     <span aria-hidden className={syncing === a.id || syncing === "all" ? "inline-block animate-spin" : ""}><AppIcon n="refresh" /></span>{syncing === a.id ? t("common.syncing") : t("dash.syncShort")}</button>}
                   <button className="min-h-9 shrink-0 rounded-lg px-2 text-xs text-slate-500 hover:bg-red-50 hover:text-red-700" onClick={async () => {
                     if (confirm(t("dash.disconnectConfirm", { site: accountLabel(a, lang) }))) { await removeAccount(a.id); toast(t("dash.disconnected")); }
                   }}>{t("dash.disconnect")}</button>
                 </div>
+                {a.authMode && <Suspense fallback={null}><SessionPill account={a} /></Suspense>}
                 {a.status !== "expired" && !!a.partial?.length && <p className="text-xs text-slate-500"><AppIcon n="alert" /> {t("sync.partial", { parts: a.partial.map((p) => t(`sync.parts.${p}`)).join(", ") })}</p>}
                 {collapsed.includes(a.id) ? null : list.length === 0 ? <p className="text-sm text-slate-500">{t("dash.noCourses")}</p> : (
                   <>

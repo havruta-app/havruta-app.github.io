@@ -12,7 +12,7 @@ import { AppIcon } from "./ui/AppIcons";
 /** Subscribe the phone's own calendar to Moodle, so reminders arrive even when Havruta is closed. */
 export function LiveCalendar() {
   const { t } = useTranslation();
-  const accounts = useLiveQuery(() => db.accounts.toArray(), []);
+  const accounts = useLiveQuery(() => db.accounts.filter((a) => !a.authMode).toArray(), []); // session mode can't make a feed
   if (!accounts?.length) return null;
   return (
     <Card className="space-y-3">
