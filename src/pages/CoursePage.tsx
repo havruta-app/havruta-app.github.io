@@ -1,4 +1,5 @@
 import { stripHtml } from "../util/html";
+import { hasFiles } from "../moodle/fileLinks";
 import { courseName, useCoursePrefs } from "../courses/prefs";
 import { notebookLabel, notebookUrl } from "../courses/notebook";
 import { CourseNameButton } from "../components/CourseNameEdit";
@@ -39,6 +40,7 @@ import { AppIcon, IconBadge } from "../components/ui/AppIcons";
 const NotesTab = lazy(() => import("./NotesTab").then((m) => ({ default: m.NotesTab })));
 const StaffTools = lazy(() => import("../components/StaffTools").then((m) => ({ default: m.StaffTools })));
 const Announcements = lazy(() => import("../components/Announcements"));
+const BulkDownloadModal = lazy(() => import("../components/BulkDownloadModal"));
 const PastExams = lazy(() => import("../components/PastExams"));
 const PartnerPanel = lazy(() => import("../components/PartnerPanel"));
 const ExamHub = lazy(() => import("../components/ExamHub"));
@@ -81,6 +83,7 @@ export function CoursePage({ courseId }: { courseId: string }) {
   const assignments = useLiveQuery(() => db.assignments.where("courseId").equals(courseId).sortBy("duedate"), [courseId]);
   const doneCmids = useMemo(() => new Set((assignments ?? []).filter((a) => isDone(a.submissionStatus)).map((a) => a.cmid)), [assignments]);
   const [matView, setMatView] = useState<MaterialsView>(savedView);
+  const [bulk, setBulk] = useState<string | null>(null); // "" = the whole course, else a section
   const grades = useLiveQuery(() => db.grades.where("courseId").equals(courseId).toArray(), [courseId]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -232,8 +235,11 @@ export function CoursePage({ courseId }: { courseId: string }) {
         !sections?.length ? (busy ? <MaterialsSkeleton /> : <EmptyState icon="folderOpen" text={t("course.noMaterials")} />) : (
           <div className="space-y-3">
             <Recordings courseId={courseId} moodleId={course.moodleId} sections={sections} account={account} onOpenTab={() => setTab("recordings")} />
-            <div className="flex justify-end"><ViewToggle view={matView} onChange={setMatView} /></div>
-            <Materials courseId={courseId} view={matView} doneCmids={doneCmids}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              {hasFiles(sections) ? <button type="button" onClick={() => setBulk("")} className="min-h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50"><AppIcon n="download" /> {t("bulk.course")}</button> : <span />}
+              <ViewToggle view={matView} onChange={setMatView} /></div>
+            {bulk !== null && <Suspense fallback={null}><BulkDownloadModal course={course} sections={asStudent ? forStudents(sections) : sections} only={bulk || undefined} onClose={() => setBulk(null)} /></Suspense>}
+            <Materials courseId={courseId} view={matView} onBulk={setBulk} doneCmids={doneCmids}
               sections={asStudent ? forStudents(sections) : sections} eyes={isStaff && account ? eyes : undefined} />
           </div>
         )

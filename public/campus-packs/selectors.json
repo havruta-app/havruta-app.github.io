@@ -1,0 +1,146 @@
+{
+  "v": 1,
+  "updatedAt": "2026-12-23",
+  "portals": {
+    "webcourse": {
+      "rows": [
+        "table.hw tr",
+        ".homework",
+        "table tr",
+        "li"
+      ],
+      "title": [
+        "a[href]",
+        "th",
+        "td"
+      ],
+      "due": [
+        ".due",
+        ".deadline"
+      ],
+      "link": [
+        "a[href]"
+      ],
+      "dates": [
+        "(?<y>\\d{4})-(?<m>\\d{2})-(?<d>\\d{2})(?:[T ](?<h>\\d{2}):(?<min>\\d{2}))?",
+        "(?<d>\\d{1,2})[/.](?<m>\\d{1,2})[/.](?<y>\\d{4}|\\d{2})(?!\\d)(?:\\D{1,12}(?<h>\\d{1,2}):(?<min>\\d{2}))?"
+      ]
+    },
+    "webwork": {
+      "rows": [
+        "li.list-group-item",
+        "table.problem_set_table tr",
+        "table.set_table tr",
+        "table tr"
+      ],
+      "title": [
+        "a.set-id-tooltip",
+        "a[href]"
+      ],
+      "due": [
+        ".font-sm",
+        ".set-status",
+        "td:nth-child(2)"
+      ],
+      "link": [
+        "a.set-id-tooltip",
+        "a[href]"
+      ],
+      "dates": [
+        "(?<m>\\d{1,2})/(?<d>\\d{1,2})/(?<y>\\d{4})(?:\\D{1,8}(?<h>\\d{1,2}):(?<min>\\d{2})\\s?(?<ap>[ap]m)?)?"
+      ]
+    },
+    "tau-portal": {
+      "rows": [
+        "table tr",
+        "li",
+        "article"
+      ],
+      "title": [
+        "a[href]",
+        "th",
+        "td"
+      ],
+      "due": [
+        ".due",
+        ".deadline"
+      ],
+      "link": [
+        "a[href]"
+      ],
+      "dates": [
+        "(?<y>\\d{4})-(?<m>\\d{2})-(?<d>\\d{2})(?:[T ](?<h>\\d{2}):(?<min>\\d{2}))?",
+        "(?<d>\\d{1,2})[/.](?<m>\\d{1,2})[/.](?<y>\\d{4}|\\d{2})(?!\\d)(?:\\D{1,12}(?<h>\\d{1,2}):(?<min>\\d{2}))?"
+      ]
+    },
+    "huji-portal": {
+      "rows": [
+        "table tr",
+        "li",
+        "article"
+      ],
+      "title": [
+        "a[href]",
+        "th",
+        "td"
+      ],
+      "due": [
+        ".due",
+        ".deadline"
+      ],
+      "link": [
+        "a[href]"
+      ],
+      "dates": [
+        "(?<y>\\d{4})-(?<m>\\d{2})-(?<d>\\d{2})(?:[T ](?<h>\\d{2}):(?<min>\\d{2}))?",
+        "(?<d>\\d{1,2})[/.](?<m>\\d{1,2})[/.](?<y>\\d{4}|\\d{2})(?!\\d)(?:\\D{1,12}(?<h>\\d{1,2}):(?<min>\\d{2}))?"
+      ]
+    },
+    "bgu-portal": {
+      "rows": [
+        "table tr",
+        "li",
+        "article"
+      ],
+      "title": [
+        "a[href]",
+        "th",
+        "td"
+      ],
+      "due": [
+        ".due",
+        ".deadline"
+      ],
+      "link": [
+        "a[href]"
+      ],
+      "dates": [
+        "(?<y>\\d{4})-(?<m>\\d{2})-(?<d>\\d{2})(?:[T ](?<h>\\d{2}):(?<min>\\d{2}))?",
+        "(?<d>\\d{1,2})[/.](?<m>\\d{1,2})[/.](?<y>\\d{4}|\\d{2})(?!\\d)(?:\\D{1,12}(?<h>\\d{1,2}):(?<min>\\d{2}))?"
+      ]
+    },
+    "haifa-portal": {
+      "rows": [
+        "table tr",
+        "li",
+        "article"
+      ],
+      "title": [
+        "a[href]",
+        "th",
+        "td"
+      ],
+      "due": [
+        ".due",
+        ".deadline"
+      ],
+      "link": [
+        "a[href]"
+      ],
+      "dates": [
+        "(?<y>\\d{4})-(?<m>\\d{2})-(?<d>\\d{2})(?:[T ](?<h>\\d{2}):(?<min>\\d{2}))?",
+        "(?<d>\\d{1,2})[/.](?<m>\\d{1,2})[/.](?<y>\\d{4}|\\d{2})(?!\\d)(?:\\D{1,12}(?<h>\\d{1,2}):(?<min>\\d{2}))?"
+      ]
+    }
+  }
+}

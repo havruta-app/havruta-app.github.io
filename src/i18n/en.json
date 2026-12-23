@@ -31,7 +31,8 @@
     "schedule": "Timetable",
     "hours": "Scholarship hours",
     "space": "Study space",
-    "profile": "Appearance, language and sign out"
+    "profile": "Appearance, language and sign out",
+    "campus": "My campus"
   },
   "common": {
     "save": "Save",
@@ -2115,7 +2116,8 @@
       "recording": "Recording",
       "exams": "Past exams",
       "sheet": "Cheat sheet",
-      "exam": "Exam"
+      "exam": "Exam",
+      "campus": "Campus"
     },
     "act": {
       "connect": "Connect an institution",
@@ -2888,7 +2890,8 @@
       "hidden": "Hidden in Moodle",
       "section": "Hidden in Moodle, with its whole section",
       "link": "Not on the course page, opens only from a link"
-    }
+    },
+    "download": "Download file"
   },
   "cprefs": {
     "title": "My name for this course",
@@ -5432,5 +5435,131 @@
     "smart": "Smart review",
     "smartHint": "Each card comes back just when you start to forget it.",
     "failed": "Saving failed. Your text is still here."
+  },
+  "bulk": {
+    "title": "Download course files",
+    "course": "Bulk Download Course Files",
+    "section": "Download Section",
+    "intro": "The files you pick go into one ZIP, in folders by course section. Everything happens in your browser.",
+    "kinds": "File types",
+    "kind": {
+      "pdf": "PDF",
+      "pptx": "PPTX",
+      "docx": "DOCX",
+      "other": "Code/other"
+    },
+    "sections": "Sections",
+    "all": "Select all",
+    "none": "Clear selection",
+    "count_one": "1 file",
+    "count_other": "{{count}} files",
+    "about": "about {{size}}",
+    "atLeast": "at least {{size}}",
+    "start": "Download",
+    "progress": "{{done}} / {{total}} files",
+    "empty": "This course has no files to download. Links and recordings are not included.",
+    "done_one": "1 file downloaded ({{size}}).",
+    "done_other": "{{count}} files downloaded ({{size}}).",
+    "missed_one": "1 file is not in the ZIP",
+    "missed_other": "{{count}} files are not in the ZIP",
+    "why": {
+      "tooBig": "Larger than 50 MB; download it on its own",
+      "moodle": "Moodle refused to give this file",
+      "expired": "The Moodle connection has expired; connect again",
+      "missing": "No longer in Moodle",
+      "blocked": "The site blocks downloads from inside Havruta",
+      "full": "The ZIP is full; download the rest separately",
+      "network": "The download was cut off"
+    },
+    "extHint": "With the Havruta browser extension, blocked files can go into the ZIP too.",
+    "retry": "Try again",
+    "oneByOne": "Download one by one",
+    "failed": "The download failed. Check your connection and try again.",
+    "expired": "The Moodle connection has expired. Connect again from the Courses screen and retry.",
+    "demoFile": "Sample file from demo mode"
+  },
+  "campus": {
+    "title": "My campus",
+    "none": "There is no Campus Pack for your institution yet. There are packs for the Technion, Tel Aviv, the Hebrew University, Ben-Gurion and Haifa.",
+    "pick": "Choose a university",
+    "mine": "My institutions",
+    "previewDemo": "Demo mode shows all five packs. Students see only their own university.",
+    "previewAdmin": "Admin view: switch between all five packs. Students see only their own university.",
+    "name": {
+      "technion": "Technion",
+      "tau": "Tel Aviv",
+      "huji": "Hebrew U",
+      "bgu": "Ben-Gurion",
+      "haifa": "Haifa"
+    },
+    "histogram": "Grades in past semesters",
+    "semester": "Semester",
+    "examKind": "Which grade",
+    "exam": {
+      "final": "Final grade",
+      "a": "Exam A",
+      "b": "Exam B",
+      "c": "Exam C"
+    },
+    "mean": "Average",
+    "median": "Median",
+    "passed": "Passed",
+    "chart_one": "Grades, {{sem}}, 1 student",
+    "chart_other": "Grades, {{sem}}, {{count}} students",
+    "bucket_one": "{{range}}: 1 student",
+    "bucket_other": "{{range}}: {{count}} students",
+    "rangeHint": "The band runs from the lowest grade ({{min}}) to the highest ({{max}}). The line is the median and the dot is the average.",
+    "students_one": "1 student",
+    "students_other": "{{count}} students",
+    "failed_one": "1 failed",
+    "failed_other": "{{count}} failed",
+    "source": "Source:",
+    "courseCode": "Course number",
+    "find": "Search",
+    "noCourse": "No data for this course. It may be new or small, or its grades were never published.",
+    "noStats": "There is no open source of course grades for this university yet, so no numbers are shown here. If you know of one, tell us with the link below.",
+    "connect": "Connect internal systems of {{name}}",
+    "connectHint": "Deadlines from systems other than Moodle go into your task board and calendar. The browser extension reads them with the login you already have. Your password is never read, and nothing is sent to a server.",
+    "read": "Read deadlines",
+    "reading": "Reading…",
+    "syncNow": "Sync now",
+    "found_one": "Found 1 task. Add it?",
+    "found_other": "Found {{count}} tasks. Which should be added?",
+    "addAll_one": "Add 1 task",
+    "addAll_other": "Add {{count}} tasks",
+    "added_one": "1 task added to your board and calendar",
+    "added_other": "{{count}} tasks added to your board and calendar",
+    "updated_one": "1 task updated",
+    "updated_other": "{{count}} tasks updated",
+    "upToDate": "Everything is already up to date",
+    "lastSync_one": "Synced {{date}}, 1 task",
+    "lastSync_other": "Synced {{date}}, {{count}} tasks",
+    "offConfirm": "Disconnect {{name}}? Open tasks that came from it leave your board. Tasks marked done stay.",
+    "getExtension": "Get the extension",
+    "err": {
+      "noExtension": "This needs the Havruta browser extension, on a computer.",
+      "oldExtension": "This needs a newer version of the extension (0.8.0 or later).",
+      "login": "Log in to the site itself in another tab first, then try again.",
+      "permission": "Permission for this site was not granted.",
+      "network": "The site did not answer. Try again in a moment.",
+      "empty": "No dates were found on this page. Try the page that lists the tasks with their dates.",
+      "address": "This address does not belong to this system. Copy it from the browser’s address bar."
+    },
+    "fresh": "Grade data updated {{date}}",
+    "stale": "The last update of the grade data failed. Showing the copy from {{date}}",
+    "report": "Something changed on the university’s site? Tell us",
+    "loadFailed": "The pack did not load. Check your connection and try again.",
+    "health": {
+      "title": "Campus Packs",
+      "ok": "OK",
+      "stale": "Old copy",
+      "failed": "Failed",
+      "no-source": "Links only",
+      "courses_one": "1 course",
+      "courses_other": "{{count}} courses",
+      "issues": "Open problems on GitHub",
+      "open": "View all packs"
+    },
+    "settings": "Links, past grades and deadlines from your university’s systems"
   }
 }

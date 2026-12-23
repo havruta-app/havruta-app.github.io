@@ -313,7 +313,7 @@ export async function syncCourseContents(courseId: string) {
   // page jump and started another sync).
   const rows = sections.map((s) => ({
     id: `${courseId}:${s.id}`, courseId, name: decodeEntities(s.name), summary: s.summary, ...(isOff(s.visible) ? { hidden: true } : {}),
-    modules: s.modules.map((m) => ({ id: m.id, name: decodeEntities(m.name), modname: m.modname, url: m.url, description: m.description, ...marksOf(m), ...(m.availabilityinfo ? { restriction: m.availabilityinfo } : {}), files: m.contents?.map((f) => ({ filename: f.filename, fileurl: f.fileurl, mimetype: f.mimetype, ...(m.modname === "folder" && f.filepath ? { filepath: f.filepath } : {}) })) })),
+    modules: s.modules.map((m) => ({ id: m.id, name: decodeEntities(m.name), modname: m.modname, url: m.url, description: m.description, ...marksOf(m), ...(m.availabilityinfo ? { restriction: m.availabilityinfo } : {}), files: m.contents?.map((f) => ({ filename: f.filename, fileurl: f.fileurl, mimetype: f.mimetype, ...(m.modname === "folder" && f.filepath ? { filepath: f.filepath } : {}), ...(f.filesize ? { size: f.filesize } : {}) })) })),
   }));
   await db.transaction("rw", db.sections, async () => {
     // Nothing new: leave the rows alone, so an open page doesn't redraw.

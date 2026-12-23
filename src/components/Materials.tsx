@@ -16,6 +16,7 @@ import { courseName } from "../courses/prefs";
 import { isDemo } from "../demo/mode";
 import { MODULE_ICON, fileIcon } from "./look";
 import { AppIcon } from "./ui/AppIcons";
+import { browserDownload, withDownload } from "../moodle/fileLinks";
 
 const StudyStudio = lazy(() => import("./StudyStudio"));
 
@@ -27,10 +28,42 @@ const stripHtml = (html: string) => new DOMParser().parseFromString(html || "", 
 type Mod = CourseSection["modules"][number];
 type File = NonNullable<Mod["files"]>[number];
 
-export async function openFile(courseId: string, f: Pick<File, "fileurl">) {
-  const course = await db.courses.get(courseId);
-  const acc = course && (await db.accounts.get(course.accountId));
-  if (acc) window.open((await clientFor(acc)).fileUrl(f.fileurl), "_blank", "noopener");
+const isPdf = (f: { filename?: string; fileurl: string }) => /\.pdf$/i.test(f.filename ?? decodeURIComponent(f.fileurl.split("?")[0]));
+
+/**
+ * Opens a file in a new tab. PDFs open to read: Moodle's "forcedownload" is taken off the address, and a PDF inside a
+ * folder (which Moodle always sends as a download) is fetched and shown from memory, or downloads when that is not possible.
+ */
+export async function openFile(courseId: string, f: Pick<File, "fileurl"> & { filename?: string }, inFolder = false) {
+  const pdf = isPdf(f);
+  let tab: Window | null = null;
+  if (isDemo() ? pdf : pdf && inFolder) {
+    tab = window.open("", "_blank"); // now, while the click still allows it
+    if (tab) tab.opener = null;
+    try {
+      const url = URL.createObjectURL(new Blob([await loadFile(courseId, f)], { type: "application/pdf" }));
+      if (tab) tab.location.replace(url); else window.open(url, "_blank", "noopener");
+      setTimeout(() => URL.revokeObjectURL(url), 10 * 60_000);
+      return;
+    } catch { /* the same tab goes to the file's address instead */ }
+  }
+  const url = await addressOf(courseId, f.fileurl);
+  if (!url) tab?.close();
+  else if (tab) tab.location.replace(withDownload(url, false));
+  else window.open(withDownload(url, false), "_blank", "noopener");
+}
+async function addressOf(courseId: string, fileurl: string) {
+  const course = await db.courses.get(courseId), acc = course && (await db.accounts.get(course.accountId));
+  return acc && !isDemo() ? (await clientFor(acc)).fileUrl(fileurl) : null;
+}
+async function downloadFile(courseId: string, f: File) {
+  if (isDemo()) {
+    const url = URL.createObjectURL(await loadFile(courseId, f)), a = document.createElement("a");
+    a.href = url; a.download = f.filename; a.click(); setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    return;
+  }
+  const url = await addressOf(courseId, f.fileurl);
+  if (url) browserDownload(withDownload(url, true));
 }
 
 export function ViewToggle({ view, onChange }: { view: MaterialsView; onChange: (v: MaterialsView) => void }) {
@@ -50,9 +83,9 @@ export function ViewToggle({ view, onChange }: { view: MaterialsView; onChange: 
 /** Staff in staff view: what students see, as Moodle has it. Without `change` (most sites allow no such call) the eye opens the item in Moodle. */
 export interface StaffEyes { change?: (moduleId: number, hide: boolean) => Promise<void>; moodleUrl: (moduleId?: number) => string }
 
-export function Materials({ courseId, sections, view, doneCmids, eyes }: {
+export function Materials({ courseId, sections, view, doneCmids, eyes, onBulk }: {
   courseId: string; sections: CourseSection[]; view: MaterialsView; doneCmids: Set<number>;
-  eyes?: StaffEyes;
+  eyes?: StaffEyes; onBulk?: (sectionId: string) => void;
 }) {
   const { t } = useTranslation();
   const compact = view === "compact";
@@ -92,7 +125,10 @@ export function Materials({ courseId, sections, view, doneCmids, eyes }: {
             <span aria-hidden className="shrink-0 text-slate-400 transition group-open:rotate-180"><AppIcon n="chevron" /></span>
           </summary>
           {eyes && s.hidden && <p className="border-t border-slate-100 px-4 pt-2 text-xs text-amber-900">{t("materials.sectionHidden")} <a href={eyes.moodleUrl()} target="_blank" rel="noopener noreferrer" className="font-medium text-brand-700 underline">{t("materials.changeInMoodle")}</a></p>}
-          <ul className={`border-t border-slate-100 ${compact ? "p-1.5" : "space-y-1 p-3"}`}>
+          {onBulk && s.modules.some((m) => m.modname !== "url" && m.files?.length) && (
+            <div className="flex justify-end border-t border-slate-100 px-3 pt-2"><button type="button" onClick={() => onBulk(s.id)} aria-label={`${t("bulk.section")}: ${s.name}`} className="min-h-8 rounded-lg px-2 text-xs font-medium text-brand-700 hover:bg-brand-50"><AppIcon n="download" /> {t("bulk.section")}</button></div>
+          )}
+          <ul className={`${onBulk ? "" : "border-t border-slate-100"} ${compact ? "p-1.5" : "space-y-1 p-3"}`}>
             {s.modules.map((m) => <ModuleRow key={m.id} m={m} courseId={courseId} compact={compact} done={m.modname === "assign" && doneCmids.has(m.id)} eyes={eyes} vis={visibilityOf(m, s)} onStudio={setStudio} />)}
           </ul>
         </details>
@@ -110,6 +146,11 @@ export async function loadFile(courseId: string, f: Pick<File, "fileurl">): Prom
   const r = await fetch((await clientFor(acc)).fileUrl(f.fileurl));
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
   return r.blob();
+}
+function DownloadButton({ courseId, file }: { courseId: string; file: File }) {
+  const { t } = useTranslation();
+  const label = `${t("materials.download")}: ${file.filename}`;
+  return <button type="button" onClick={() => void downloadFile(courseId, file)} title={t("materials.download")} aria-label={label} className="min-h-8 shrink-0 rounded-lg px-1.5 text-sm text-slate-600 hover:bg-slate-100"><AppIcon n="download" /></button>;
 }
 function StudioButton({ file, onOpen }: { file: File; onOpen: (f: File) => void }) {
   const { t } = useTranslation();
@@ -155,6 +196,7 @@ function ModuleRow({ m, courseId, compact, done, eyes, vis, onStudio }: { onStud
         </div>
         {compact && tag}
         {compact && done && <span className="shrink-0 text-xs font-medium text-emerald-700" title={t("assign.statusName.submitted")}><AppIcon n="check" /></span>}
+        {single && m.modname !== "url" && <DownloadButton courseId={courseId} file={single} />}
         {single && <StudioButton file={single} onOpen={onStudio} />}
         {eyes && vis !== "section" && (eyes.change ? (
           <button type="button" disabled={busy} title={eyeLabel} aria-label={`${m.name}: ${eyeLabel}`}
@@ -169,10 +211,11 @@ function ModuleRow({ m, courseId, compact, done, eyes, vis, onStudio }: { onStud
         <ul className={`mb-1 space-y-0.5 border-s-2 border-slate-100 ${compact ? "ms-5 ps-2" : "ms-6 ps-3"}`}>
           {files.map((f) => (
             <li key={f.fileurl} className="flex items-start">
-              <button type="button" onClick={() => void openFile(courseId, f)} className="flex flex-1 min-w-0 items-start gap-2 rounded-lg px-2 py-1 text-start text-xs text-slate-700 hover:bg-slate-100 hover:text-brand-700">
+              <button type="button" onClick={() => void openFile(courseId, f, m.modname === "folder")} className="flex flex-1 min-w-0 items-start gap-2 rounded-lg px-2 py-1 text-start text-xs text-slate-700 hover:bg-slate-100 hover:text-brand-700">
                 <span aria-hidden className="shrink-0"><AppIcon n={fileIcon(f.filename)} /></span>
                 <bdi className={`min-w-0 ${compact ? "truncate" : "break-all"}`}>{f.filename}</bdi>
               </button>
+              <DownloadButton courseId={courseId} file={f} />
               <StudioButton file={f} onOpen={onStudio} />
             </li>
           ))}

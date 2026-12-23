@@ -12,6 +12,9 @@ import Changes from "./Changes";
 import { dueBetween, timeLeftText, type DueItem } from "../reminders";
 import { decodeEntities } from "../util/text";
 import { AppIcon } from "./ui/AppIcons";
+import CourseHistogramCard from "../campus/CourseHistogramCard";
+import { campusOf } from "../campus/registry";
+import { courseCodeOf } from "../mail/match";
 
 type Tab = "grades" | "forums" | "assignments" | "recordings";
 
@@ -38,6 +41,8 @@ export default function CourseSidePanel({ course, recCount, onTab, onOpenMessage
   const messages = useLiveQuery(async () => (await db.discussions.where("courseId").equals(course.id).toArray()).sort((a, b) => b.modified - a.modified).slice(0, 3), [course.id]) ?? [];
   const assignCount = useLiveQuery(() => db.assignments.where("courseId").equals(course.id).count(), [course.id]) ?? 0;
   const stamp = useLiveQuery(async () => `${await db.assignments.where("courseId").equals(course.id).count()}:${(await db.plannerItems.where("courseId").equals(course.id).toArray()).map((p) => p.updatedAt).join()}:${course.lastSync}`, [course.id]);
+  const campus = useLiveQuery(async () => campusOf((await db.accounts.get(course.accountId))?.institutionId), [course.accountId]);
+  const code = courseCodeOf(course);
   const [next, setNext] = useState<DueItem | null | undefined>(undefined);
   useEffect(() => {
     const from = Math.floor(Date.now() / 1000);
@@ -109,6 +114,7 @@ export default function CourseSidePanel({ course, recCount, onTab, onOpenMessage
           )}
         </Panel>
       )}
+      {campus && code && <CourseHistogramCard campus={campus} code={code} />}
     </div>
   );
 }

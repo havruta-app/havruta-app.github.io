@@ -69,7 +69,7 @@ export interface CourseSection {
   summary: string;
   /** Hidden from students in Moodle (only staff get such sections). */
   hidden?: boolean;
-  modules: { id: number; name: string; modname: string; url?: string; description?: string; hidden?: boolean; unlisted?: boolean; restriction?: string; files?: { filename: string; fileurl: string; mimetype?: string; filepath?: string }[] }[];
+  modules: { id: number; name: string; modname: string; url?: string; description?: string; hidden?: boolean; unlisted?: boolean; restriction?: string; files?: { filename: string; fileurl: string; mimetype?: string; filepath?: string; size?: number }[] }[];
 }
 
 export interface Assignment {
@@ -224,6 +224,7 @@ export function classInWeek(c: Pick<ClassSlot, "from" | "until"> & { source?: st
 }
 
 /** An assignment Moodle does not know about (course website, Git, lab report…), typed by the student. */
+export type PortalSource = "webcourse" | "webwork" | "tau-portal" | "huji-portal" | "bgu-portal" | "haifa-portal";
 export interface PlannerItem {
   id: string;
   title: string;
@@ -247,7 +248,11 @@ export interface PlannerItem {
   /** Remind this many minutes before (instead of the general reminder times). */
   remindMin?: number;
   /** Made by "import to calendar" in the timetable: replaced as a whole on the next import. */
-  source?: "timetable";
+  source?: "timetable" | PortalSource;
+  /** The task's own id in the system it came from (source other than "timetable"). */
+  externalId?: string;
+  /** What that system last said, so a date the student moved is not moved back. `off`: removed by disconnecting, not by the student. */
+  portal?: { due: number; title: string; off?: boolean };
 }
 
 /** A planned study session on the calendar. */
@@ -358,7 +363,7 @@ export async function setKV(key: string, value: unknown) {
  * Keys that belong to this device only and never go into a backup:
  * the vault (travels separately, and only if the user allows it), cloud handles/tokens, usage counters.
  */
-export const isDeviceLocalKey = (k: string) => /^(vault\.|cloud\.|onedrive\.|votes\.parked\.|vote\.|remind\.sent\.|backup\.|pair\.|report\.|moderation\.(event|showHidden)|admin\.|staff\.contacts\.|staff\.ws\.|miluim\.|moodle\.changes$|moodle\.seen\.|reviews\.|gboard\.)/.test(k);
+export const isDeviceLocalKey = (k: string) => /^(vault\.|cloud\.|onedrive\.|votes\.parked\.|vote\.|remind\.sent\.|backup\.|pair\.|report\.|moderation\.(event|showHidden)|admin\.|staff\.contacts\.|staff\.ws\.|miluim\.|moodle\.changes$|moodle\.seen\.|reviews\.|gboard\.|campus\.)/.test(k);
 
 /** Current Dexie schema version; a backup from a newer app is refused instead of half-applied. */
 export const DB_VERSION = 11;

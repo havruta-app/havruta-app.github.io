@@ -88,11 +88,12 @@ async function seed(lang: "he" | "en") {
   await db.courses.bulkPut(courses);
   const cid = (n: number) => `${ACC}:${n}`;
 
+  const demoFile = (n: number, dir: string, filename: string, size: number) => ({ filename, size, fileurl: `https://sandbox.moodledemo.net/pluginfile.php/${n}/${dir}/${filename}?forcedownload=1` });
   await db.sections.bulkPut(DEMO_COURSES.flatMap((c) => [1, 2, 3].map((w) => ({
     id: `${cid(c.n)}:${w}`, courseId: cid(c.n), name: he ? `שבוע ${w}` : `Week ${w}`, summary: "",
     modules: [
-      { id: c.n * 100 + w, name: he ? `הרצאה ${w}` : `Lecture ${w}`, modname: "resource" },
-      { id: c.n * 100 + w + 50, name: he ? `תרגול ${w}` : `Tutorial ${w}`, modname: "resource" },
+      { id: c.n * 100 + w, name: he ? `הרצאה ${w}` : `Lecture ${w}`, modname: "resource", files: [demoFile(c.n, `lec${w}`, `lecture_${w}.pdf`, 1_400_000 + w * 210_000)] },
+      { id: c.n * 100 + w + 50, name: he ? `תרגול ${w}` : `Tutorial ${w}`, modname: "resource", files: [demoFile(c.n, `tut${w}`, [`tutorial_${w}.pptx`, `tutorial_${w}.docx`, `tutorial_${w}.py`][w - 1], [2_300_000, 180_000, 6_400][w - 1])] },
       // A sample Panopto activity, so the recordings card can be seen in the demo (opens the public Moodle sandbox).
       ...(w === 1 ? [{ id: c.n * 100 + 98, name: he ? "חומרי עזר ופתרונות תרגילים מסמסטרים קודמים (כולל דפי נוסחאות)" : "Supporting material and exercise solutions from previous semesters (with formula sheets)", modname: "folder",
         files: [he ? "פתרון_תרגיל_בית_1_מבני_נתונים_סמסטר_חורף_תשפ״ו_גרסה_סופית_מתוקנת.pdf" : "homework_1_solution_data_structures_winter_semester_final_corrected_version.pdf", he ? "דף_נוסחאות.pdf" : "formula_sheet.pdf", "lecture-notes-week1-annotated-slides-with-examples.pptx"]

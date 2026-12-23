@@ -21,6 +21,7 @@ import { examItems } from "../schedule/model";
 import { resolveBounds, termAt, termOf } from "../schedule/semesterDates";
 import { SemesterBounds } from "../schedule/SemesterBounds";
 import { useIsAdmin } from "../admin/useIsAdmin";
+import { isCampus } from "../campus/registry";
 import type { Hit } from "../schedule/allCatalogs";
 import { AppIcon } from "../components/ui/AppIcons";
 import { codeTarget, ColorButton } from "../components/CourseColor";
@@ -29,6 +30,7 @@ import { degreeOf } from "../grades/degrees";
 import { useDegrees } from "../grades/degreeStore";
 const DegreeTree = lazy(() => import("../schedule/DegreeTree"));
 const CatalogTools = lazy(() => import("../schedule/CatalogTools"));
+const CourseHistogramCard = lazy(() => import("../campus/CourseHistogramCard"));
 const AdminCatalog = lazy(() => import("../schedule/AdminCatalog"));
 const ImportToCalendarDialog = lazy(() => import("../schedule/ImportDialog").then((m) => ({ default: m.ImportToCalendarDialog })));
 
@@ -426,6 +428,7 @@ export function SchedulePage() {
                           </div>
                         )}
                         {c.noCredit?.length ? <div><AppIcon n="refresh" /> {t("schedule.noCredit")}: {c.noCredit.map(nameOf).join(", ")}</div> : null}
+                        {!c.manual && isCampus(plan.source) && <Suspense fallback={null}><CourseHistogramCard campus={plan.source} code={c.code} bare /></Suspense>}
                         {c.syllabus && <p className="leading-relaxed">{c.syllabus}{c.syllabus.length >= 700 ? "…" : ""}</p>}
                       </div>
                     )}

@@ -14,7 +14,8 @@ export default defineConfig({
     baseURL: `http://localhost:${PORT}/`,
     trace: "off",
     // The cloud container ships its own Chromium; elsewhere Playwright's default is used.
-    launchOptions: process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {},
+    // UTF-8, or downloads with Hebrew names are saved as "download".
+    launchOptions: { env: { ...(process.env as Record<string, string>), LC_ALL: "C.UTF-8" }, ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}) },
     serviceWorkers: "block",
   },
   webServer: {
