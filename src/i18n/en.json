@@ -660,7 +660,9 @@
     "closedNote": "Havruta has no server, so it can only remind you while it's open (in a tab or as an installed app). For reminders that always arrive, even when you're not in Havruta, add the deadlines to your calendar: the file includes alarms at the times you chose, and your calendar (Google, Outlook or iPhone) reminds you.",
     "filterLabel": "Filter by institution",
     "allInstitutions": "All institutions",
-    "badge": "Number on the app icon: items due today that aren't done"
+    "badge": "Number on the app icon: items due today that aren't done",
+    "ext": "Also remind me while Havruta is closed (through the extension)",
+    "extNote": "Works while the browser is open. The extension gets only the task name, course and date. If you submitted and have not opened Havruta since, an extra reminder may come."
   },
   "diag": {
     "title": "Moodle connection check",

@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "__MSG_name__",
   "description": "__MSG_description__",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "default_locale": "en",
   "minimum_chrome_version": "121",
   "permissions": [
@@ -10,6 +10,9 @@
     "storage",
     "scripting",
     "alarms"
+  ],
+  "optional_permissions": [
+    "notifications"
   ],
   "host_permissions": [
     "https://havruta-app.github.io/*",

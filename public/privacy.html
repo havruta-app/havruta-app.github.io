@@ -14,6 +14,7 @@
 <ul>
 <li><b>במכשיר שלכם:</b> הקורסים, החומרים, המטלות והפוסטים נשמרים בזיכרון של הדפדפן. הטוקן של Moodle, מפתחות ה-AI והסיסמה לשרת TURN (אם הגדרתם) נשמרים מוצפנים (AES-256) בקוד שרק אתם יודעים. אין לנו דרך לשחזר את הקוד.</li>
 <li><b>בענן שבחרתם (לא חובה):</b> Google Drive (בתיקייה "Havruta", עם הרשאה שמאפשרת לחברותא לראות רק קבצים שהיא עצמה יצרה), Dropbox (בתיקייה Apps/Havruta בלבד) או תיקייה במחשב. גיבוי המפתחות לענן נשמר מוצפן, ורק אם סימנתם את האפשרות.</li>
+<li><b>קבצים שהוספתם לקורס (לא חובה, כבוי כברירת מחדל):</b> אם מפעילים העתקת קבצים בהגדרות הענן, הם מועתקים גם לאותו חשבון ענן, כקבצים רגילים שרק אתם רואים.</li>
 </ul>
 
 <h2>עם מי חברותא מדברת</h2>
@@ -46,6 +47,7 @@
 <p>חברותא קוראת מ-Moodle את דוח הציונים שלכם, ושומרת אותו רק במכשיר, יחד עם נקודות הזכות והציונים שהזנתם בעצמכם. בגיבוי לענן הציונים מוצפנים בקוד שלכם, ואי אפשר לקרוא אותם בלעדיו. ציונים לא מופיעים בפיד, בקבוצות או בדוחות הבדיקה. ההתראה על ציון חדש אומרת רק שהתפרסם ציון ובאיזה קורס, בלי הציון עצמו.</p>
 
 <h2>תזכורות ובדיקות</h2>
+<p>אפשר לבקש תזכורות גם כשחברותא סגורה, דרך תוסף הדפדפן (כבוי כברירת מחדל). התוסף מקבל את שם המטלה, הקורס והמועד, שומר אותם רק בדפדפן הזה, ומוחק כל תזכורת אחרי שהגיע זמנה.</p>
 <ul>
 <li><b>יומן חי:</b> אם תבחרו בכך, חברותא מבקשת מ-Moodle את מפתח ייצוא היומן שלכם ובונה ממנו קישור. היומן שבחרתם (Google, Apple או Outlook) מושך את ההגשות ישירות מ-Moodle, בלי שרת שלנו. חברותא לא שומרת את הקישור. כל מי שמחזיק בקישור יכול לראות את לוח ההגשות שלכם, והוא מתבטל כשמחליפים סיסמה ב-Moodle.</li>
 <li><b>תזכורות:</b> נוצרות במכשיר שלכם. קובץ יומן שאתם מורידים, או קישור ל-Google Calendar, מעבירים את פרטי ההגשה ליומן שבחרתם.</li>
@@ -70,6 +72,7 @@
 <ul>
 <li><b>On your device:</b> courses, materials, assignments and posts are kept in browser storage. Your Moodle token, AI keys and TURN password (if set) are encrypted (AES-256) with a code only you know. We cannot recover it.</li>
 <li><b>In the cloud you choose (optional):</b> Google Drive (a "Havruta" folder, with a permission that lets Havruta see only files it created), Dropbox (Apps/Havruta only) or a folder on your computer. The key backup is encrypted and uploaded only if you tick that option.</li>
+<li><b>Files you added to a course (optional, off by default):</b> if you turn on file copying in the cloud settings, they are also copied to that same cloud account, as ordinary files that only you can see.</li>
 </ul>
 
 <h2>Who Havruta talks to</h2>
@@ -83,6 +86,7 @@
   <ul>
   <li>Posts in a course's general feed are <b>public</b>: anyone who knows the course room id can read them, and relays may keep them after you hide them. Don't post personal details or answers to graded work there.</li>
   <li>Study-group posts are encrypted with the group key, which only exists in the invite link.</li>
+  <li>Each member's device says once, encrypted, that it is in the group, with the display name used there. Members' devices keep the encrypted messages and send them to the relays again if they were lost. The whiteboard is left on the relays encrypted, without pictures.</li>
   <li>The display name you chose appears next to your posts. A nickname is fine.</li>
   </ul></li>
 <li><b>Course reviews:</b> a review you write is public and has no name on it. It is signed with a separate key for each course, not linked to your posts, and the relays that carry it see your IP address. You can delete it, but relays may keep a copy.
@@ -102,6 +106,7 @@
 <p>Havruta reads your grade report from Moodle and keeps it only on your device, together with the credits and grades you type in. In cloud backups, grades are encrypted with your code and cannot be read without it. Grades never appear in feeds, groups or check reports. A new-grade notification only says a grade was published and in which course, never the grade.</p>
 
 <h2>Reminders and checks</h2>
+<p>You can ask for reminders while Havruta is closed, through the browser extension (off by default). The extension gets the task name, course and date, keeps them only in this browser, and erases each reminder once its time has come.</p>
 <ul>
 <li><b>Live calendar:</b> if you choose it, Havruta asks Moodle for your calendar export key and builds a link from it. The calendar you pick (Google, Apple or Outlook) reads your deadlines directly from Moodle, with no Havruta server. Havruta does not keep the link. Anyone who has the link can see your deadlines, and it stops working when you change your Moodle password.</li>
 <li><b>Reminders</b> are created on your device. A calendar file you download, or a Google Calendar link, passes the deadline details to the calendar you choose.</li>

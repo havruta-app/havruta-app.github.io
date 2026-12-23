@@ -142,11 +142,12 @@ Moodle deliberately gives tokens only to its official app: `launch.php` redirect
 - Institution URLs marked "not verified" in `src/moodle/institutions.ts` are guesses. Confirm each one before launch.
 - First load is ~457 KB of JavaScript (~149 KB gzipped), plus ~8 KB of texts for the first screen; `npm run check:bundle` fails the build above 480 KB / 155 KB. Pages, languages, Nostr, cloud, the AI SDKs, MSAL, KaTeX, pdf.js, the planner, notebook, staff tools and admin panel load on demand. React and Dexie alone are about 330 KB, so going much lower would mean replacing them.
 - File attachments in the public feed are view links: anyone with the link can open the file. In study groups files are encrypted by default; when a cloud doesn't allow a direct download from the page, the receiver downloads the `.hvenc` file and picks it.
-- The whiteboard and the room are not stored: when everyone leaves, they are gone (the board can be saved as PNG).
+- The live room is not stored. The whiteboard is kept for everyone in the group, except pictures drawn into it.
+- Taking a member out of a group (its creator only) stops new messages from reaching them; what they already received stays with them.
 - Dropbox attachments need the `sharing.write` permission on the Dropbox app (App Console → Permissions); users who connected before it was added reconnect once.
 - Study rooms are a full mesh: best up to about 6 people. Without a TURN server, some networks (often university Wi-Fi) block direct connections.
 - Demo mode is sample data only: it never connects to Moodle, relays or clouds.
-- Reminders: without a server there is no Web Push, so notifications only fire while Havruta is open. The calendar export covers the closed case. On iPhone, notifications need the app on the Home Screen (iOS 16.4+).
+- Reminders: without a server there is no Web Push, so notifications fire while Havruta is open, or, on a computer, through the extension (0.10.0+) while the browser is open. The calendar export covers the rest. On iPhone, notifications need the app on the Home Screen (iOS 16.4+).
 - OneDrive and Outlook mail work with personal Microsoft accounts. University Microsoft 365 accounts usually need the institution's IT to approve the app (admin consent); until then, a folder inside the OneDrive desktop folder works for backup.
 
 ---
@@ -202,7 +203,7 @@ Included third-party code keeps its own license:
 - הפוסטים הציבוריים בפיד לא מוצפנים. הפוסטים והקבצים בקבוצות כן מוצפנים.
 - המודרציה של בעל הפרויקט פועלת רק באפליקציה הרשמית. שרתי Nostr ציבוריים עשויים לשמור פוסטים מוסתרים. משתמש מושעה תמיד יכול לגשת לנתונים שלו ולייצא אותם.
 - חדרי למידה הם רשת מלאה: הכי טוב עד כ-6 אנשים. בלי שרת TURN, חלק מרשתות ה-Wi-Fi באוניברסיטאות חוסמות חיבור ישיר.
-- תזכורות: בלי שרת אין Web Push, אז ההתראות קופצות רק כשחברותא פתוחה. המנוי ליומן מכסה את המצב שהיא סגורה. באייפון צריך להוסיף את האפליקציה למסך הבית (iOS 16.4 ומעלה).
+- תזכורות: בלי שרת אין Web Push, אז ההתראות קופצות כשחברותא פתוחה, או במחשב דרך התוסף (מגרסה 0.10.0) כל עוד הדפדפן פתוח. המנוי ליומן מכסה את כל השאר. באייפון צריך להוסיף את האפליקציה למסך הבית (iOS 16.4 ומעלה).
 - חשבונות Microsoft 365 של אוניברסיטה צריכים בדרך כלל אישור של מחלקת המחשוב כדי להתחבר ל-OneDrive ולדואר.
 - הטעינה הראשונה היא כ-457KB של JavaScript (כ-149KB דחוס), ועוד כ-8KB של טקסטים למסך הראשון. כל השאר נטען לפי הצורך.
 

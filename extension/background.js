@@ -28,6 +28,7 @@
  */
 import { decodeTokenUrl, signedFor } from "./token.js";
 import { MAX_PAGES, PORTALS, readPage, portalPage, selectorsOk, SELECTORS_URL } from "./portals.js";
+import { createReminders, REMIND_ALARM } from "./reminders.js";
 import { ALARM, createSessions, rescueToken, ssoStart } from "./session.js";
 export { parseLaunchRedirect, siteVariants } from "./token.js";
 
@@ -103,6 +104,7 @@ chrome.runtime.onConnect.addListener((port) => {
 });
 
 const sessions = createSessions({ chrome, fetch: (...a) => fetch(...a), online: () => navigator.onLine !== false });
+const reminders = createReminders({ chrome });
 const failure = (e) => ({ ok: false, error: e?.code ?? "NETWORK", ...(e?.detail ? { detail: e.detail } : {}) });
 /** A course file, read with the browser's own login. Same rules as above: only to the tab that asked, nothing kept. */
 async function sendSessionFile(port, m) {
@@ -269,6 +271,26 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       return sendResponse({ ok: true });
     }
 
+    // Reminders for when Havruta is closed (reminders.js). The approval page asks the browser for notifications.
+    if (msg?.type === "havruta:reminders") {
+      if (!sender.tab || !appAllowed(sender.url)) return sendResponse({ ok: false, error: "NOT_ALLOWED" });
+      if (msg.off) { await reminders.off(); return sendResponse({ ok: true }); }
+      if (!(await reminders.allowed())) {
+        if (msg.ask) await chrome.tabs.create({ url: chrome.runtime.getURL(`remind.html?tab=${sender.tab.id}`), openerTabId: sender.tab.id });
+        return sendResponse({ ok: false, error: "NEEDS_PERMISSION" });
+      }
+      const u = new URL(sender.url);
+      if (!msg.ask) await reminders.set(msg.items, `${u.origin}${u.pathname}`);
+      return sendResponse({ ok: true });
+    }
+    if (msg?.type === "havruta:reminders-answer") {
+      if (!String(sender.url).startsWith(chrome.runtime.getURL("remind.html"))) return sendResponse({ ok: false });
+      await chrome.tabs.sendMessage(msg.tab, { type: "havruta:session-event", reminders: msg.on === true }).catch(() => {});
+      chrome.tabs.update(msg.tab, { active: true }).catch(() => {});
+      if (sender.tab) chrome.tabs.remove(sender.tab.id).catch(() => {});
+      return sendResponse({ ok: true });
+    }
+
     if (msg?.type === "havruta:portal-fetch" || msg?.type === "havruta:portal-disconnect") {
       if (!sender.tab || !appAllowed(sender.url)) return sendResponse({ error: "NOT_ALLOWED" });
       if (msg.type === "havruta:portal-fetch") return sendResponse(await readPortal(msg.source, msg.pages).catch(() => ({ error: "NETWORK" })));
@@ -375,6 +397,11 @@ chrome.runtime.onInstalled.addListener(async () => {
 });
 
 // Session mode: keep the login open while the browser is (session.js decides whether there is anything to do).
-chrome.alarms?.onAlarm.addListener((a) => { if (a.name === ALARM) void sessions.keepAlive(); });
-chrome.runtime.onStartup.addListener(() => { void sessions.arm(); });
+chrome.alarms?.onAlarm.addListener((a) => { if (a.name === ALARM) void sessions.keepAlive(); if (a.name === REMIND_ALARM) void reminders.fire(); });
+chrome.runtime.onStartup.addListener(() => { void sessions.arm(); void reminders.fire(); });
+// The notifications API is there only once it was allowed.
+const onClick = (id) => void reminders.clicked(id);
+const listen = () => { if (chrome.notifications && !chrome.notifications.onClicked.hasListener(onClick)) chrome.notifications.onClicked.addListener(onClick); };
+listen();
+chrome.permissions.onAdded?.addListener(listen);
 void sessions.sweep().catch(() => {});

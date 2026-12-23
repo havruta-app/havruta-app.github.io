@@ -66,6 +66,9 @@ jobs:
         continue-on-error: true
         timeout-minutes: 200
         run: |
+          # The Technion site often does not answer GitHub at all: find that out in a minute, not after hours.
+          ok=; for i in 1 2 3; do curl -s -o /dev/null -m 20 https://portalex.technion.ac.il/ovv/ && { ok=1; break; }; sleep 5; done
+          [ -n "$ok" ] || { echo "::warning::portalex.technion.ac.il does not answer; using the open project's copy"; exit 1; }
           W="$RUNNER_TEMP/technion"; mkdir -p "$W"
           # the previous copy lets the collector refuse a result that lost many schedules
           curl -sf https://raw.githubusercontent.com/${{ github.repository }}/data/technion/last_semesters.json -o "$W/last_semesters.json" || true

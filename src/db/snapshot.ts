@@ -4,7 +4,7 @@
  */
 import { mergeDegree } from "../grades/mergeDegree";
 import { mergeGroup } from "../social/groups";
-import { COLORS_AT, COLORS_KEY, db, DB_VERSION, isDeviceLocalKey, LOOK_KEY, TOMB, tombstones, type Grade, type KV, type LookRow } from "./db";
+import { COLORS_AT, COLORS_KEY, db, DB_VERSION, getKV, isDeviceLocalKey, LOOK_KEY, setKV, TOMB, tombstones, type Account, type Deadline, type Discussion, type Grade, type KV, type LookRow } from "./db";
 
 /** Stable JSON (sorted keys) so the integrity hash does not depend on key order. */
 function stable(v: unknown): string {
@@ -44,10 +44,38 @@ export async function exportSnapshot() {
   const gradeKv = allKv.filter((r) => isGradeKey(r.key));
   const { vault } = await import("../crypto/vault");
   // Encrypted with the vault key; left out entirely when the vault is locked.
-  const sealedGrades = vault.isUnlocked() && (grades.length || gradeKv.length) ? await vault.sealJSON({ grades, kv: gradeKv }) : undefined;
+  const copies = await siteCopies(accounts);
+  const sealedGrades = vault.isUnlocked() && (grades.length || gradeKv.length || copies.length) ? await vault.sealJSON({ grades, kv: gradeKv, copies }) : undefined;
   const snap = { v: 1, schema: DB_VERSION, exportedAt: Date.now(), accounts, courses, sections, assignments, posts, groups, kv, classes, flashcards, plannerItems, studyBlocks, studySessions, notes, degrees, sealedGrades, sha256: "" as string | undefined };
   snap.sha256 = await snapshotHash(snap);
   return snap;
+}
+
+/**
+ * Moodle sites that only the extension on the computer can read: their deadlines and announcements travel in the sealed
+ * part of the backup, so a phone shows them too. `at` is when the computer last read the site; the newest copy wins.
+ */
+interface SiteCopy { account: string; at: number; deadlines: Deadline[]; discussions: Discussion[] }
+const copyKey = (account: string) => `cloud.copyAt.${account}`;
+/** With the extension this device reads the site itself, and never takes a copy over it. */
+const readsItself = () => typeof document !== "undefined" && !!document.documentElement?.dataset.havrutaExtension;
+async function siteCopies(accounts: Account[]): Promise<SiteCopy[]> {
+  return (await Promise.all(accounts.filter((a) => a.authMode === "extension-session").map(async (a) => {
+    const at = readsItself() ? a.lastSyncOk ?? 0 : await getKV<number>(copyKey(a.id), 0), of = `${a.id}:`;
+    return { account: a.id, at, deadlines: await db.deadlines.where("courseId").startsWith(of).toArray(), discussions: (await db.discussions.where("courseId").startsWith(of).toArray()).sort((x, y) => y.modified - x.modified).slice(0, 300) };
+  }))).filter((c) => c.at > 0);
+}
+async function takeCopies(copies: SiteCopy[]) {
+  if (readsItself()) return;
+  for (const c of copies) await db.transaction("rw", [db.deadlines, db.discussions, db.kv, db.accounts], async () => {
+    if (!(await db.accounts.get(c.account)) || c.at <= (await getKV<number>(copyKey(c.account), 0))) return;
+    const of = `${c.account}:`, mine = <T extends { courseId: string }>(rows: T[]) => rows.filter((r) => typeof r?.courseId === "string" && r.courseId.startsWith(of));
+    const read = new Set((await db.discussions.where("courseId").startsWith(of).toArray()).filter((d) => d.read).map((d) => d.id));
+    for (const t of [db.deadlines, db.discussions]) await t.where("courseId").startsWith(of).delete();
+    await db.deadlines.bulkPut(mine(c.deadlines ?? []));
+    await db.discussions.bulkPut(mine(c.discussions ?? []).map((d) => ({ ...d, read: d.read || read.has(d.id) })));
+    await setKV(copyKey(c.account), c.at);
+  });
 }
 
 export type Snapshot = Awaited<ReturnType<typeof exportSnapshot>>;
@@ -167,8 +195,9 @@ export async function importSnapshot(raw: Snapshot) {
   });
   if (s.sealedGrades) {
     const { vault } = await import("../crypto/vault");
-    const g = await vault.openJSON<{ grades: Grade[]; kv: KV[] }>(s.sealedGrades);
+    const g = await vault.openJSON<{ grades: Grade[]; kv: KV[]; copies?: SiteCopy[] }>(s.sealedGrades);
     if (!g) return; // made with another vault; this device keeps its own and re-reads Moodle
+    await takeCopies(g.copies ?? []);
     await db.transaction("rw", [db.grades, db.kv], async () => {
       const have = await db.grades.bulkGet(g.grades.map((r) => r.id));
       await db.grades.bulkPut(g.grades.filter((_, i) => !have[i]).map((r) => ({ ...r, isNew: false })));

@@ -24,7 +24,8 @@ test("recordings: progress, chapters, and a guest opens them", async ({ page, er
   await guest.goto(`./${link}`);
   await expect(guest.getByText("הוכחת הסיבוכיות")).toBeVisible();
   await expect(guest.getByText("לחזור על זה לפני המבחן")).toHaveCount(0);
-  await expect(guest.getByRole("link", { name: /הוכחת הסיבוכיות/ })).toHaveAttribute("href", /[?&]t=3723/);
+  // Chapters shared from the demo carry no address: the demo never leads outside.
+  await expect(guest.getByRole("link", { name: /הוכחת הסיבוכיות/ })).toHaveCount(0);
   await expectNoOverflow(guest, "chapters guest");
 });
 

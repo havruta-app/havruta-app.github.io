@@ -1,7 +1,7 @@
 /** Talks to the Havruta browser extension (see /extension) through window.postMessage. */
 
 /** Version of the extension zip this build of the site ships (kept in step with extension/manifest.json by a test). */
-export const LATEST_EXTENSION = "0.9.0";
+export const LATEST_EXTENSION = "0.10.0";
 
 /** true when the installed extension is older than the one this site ships. */
 export function extensionOutdated(installed: string | null, latest = LATEST_EXTENSION): boolean {

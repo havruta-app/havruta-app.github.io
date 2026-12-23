@@ -35,6 +35,9 @@ Havruta has no server. Everything runs in the student's browser, and the only pa
 
 - **Course feed posts are public.** Anyone who knows a course's room identifier can read them, and relays may keep them after they are hidden. The app asks for confirmation before the first public post.
 - **Study groups are end-to-end encrypted.** The group key is a random 256-bit AES key that travels only in the invite link's fragment (`#join=…`).
+- **Taking a member out** (`src/social/groupSync.ts`): only the group's creator can. The group moves to a new random key, sealed for each remaining member with NIP-44 and announced under the old key. The one taken out keeps what they already have and can still read messages written with the old key by a member whose device has not caught up yet. Not possible in a group open to its course.
+- **Resending:** members keep the signed events and publish again those that fewer than two answering relays hold. The author's signature is unchanged, so a member cannot alter a message.
+- **The kept whiteboard** is an encrypted addressable event per member, without pictures.
 - **Study rooms:** audio, video, chat and notes go peer to peer over WebRTC (DTLS-SRTP). Connection messages go through Nostr, encrypted with the group key. STUN servers see the participants' IP addresses; a TURN server, if configured, relays encrypted traffic.
 - **File attachments in the public feed are view links.** Anyone with the link can open the file. The app warns before the first one.
 - **Group attachments are encrypted end to end** (default on). Each file gets its own random AES-GCM-256 key and IV; the ciphertext covers the original name, type and bytes, so the cloud holds only an opaque `.hvenc` blob of similar size. The key, IV and SHA-256 of the blob travel only inside the group post, which is itself encrypted with the group key; a file key is stripped from any public post. Receivers check the hash before decrypting. Inline preview is limited to PNG, JPEG and PDF detected by their first bytes; everything else (HTML and SVG included) is only offered as a download typed `application/octet-stream`. Uploading without encryption in a group asks for confirmation every time.
@@ -158,3 +161,14 @@ A group can be announced to its course (`src/social/openGroups.ts`). The announc
 - Pages are parsed with `DOMParser`; nothing in them runs, and all text shown goes through the usual rendering.
 - What the extension keeps per site: its address, the path of the login button, the keep-alive choice and whether a login is needed. Disconnecting removes it, and the site's permission too.
 - Renewal opens at most one background tab for up to 10 seconds, with a pause between tries. The login is brought to the front only after the student's own click.
+
+## Reminders while Havruta is closed (extension 0.10.0+)
+
+- Off by default. Turning it on opens the extension's own page, and the browser asks for `notifications` (an optional permission).
+- Havruta hands over at most 200 entries: task name, course, time and an in-app `#/` route. They are kept in `chrome.storage.local` of this browser, each until its time, and erased with the permission when turned off.
+- Accepted only from Havruta pages. A click opens only the Havruta address that handed the list over.
+
+## Files and copies in the student's cloud
+
+- Files the student added are copied only if they turn it on, up to 25 MB each and 500 MB in all. They are not encrypted by Havruta: they sit in the student's own account as ordinary files.
+- A Moodle that only the extension reads: its deadlines and announcements travel in the sealed part of the backup, so a phone with the same vault shows them.

@@ -206,6 +206,8 @@ export function timeLeftText(secondsLeft: number, lang: string) {
 export async function checkReminders(t: (k: string, o?: Record<string, unknown>) => string, lang: string, now = Date.now()): Promise<number> {
   const s = await reminderSettings();
   if (!s.enabled || !notificationsSupported() || Notification.permission !== "granted" || !s.offsets.length) return 0;
+  // The extension shows them, also while Havruta is open, so nothing comes twice.
+  if (await getKV("remind.ext", false) && await (await import("./viaExtension")).extensionReminds()) return 0;
   const nowSec = Math.floor(now / 1000);
   const items = await upcoming(Math.max(...s.offsets) / 24 + 1, now);
   let shown = 0;
@@ -230,7 +232,7 @@ let timer: ReturnType<typeof setInterval> | undefined;
 /** Checks every minute while Havruta is open and unlocked. */
 export function startReminders(t: (k: string, o?: Record<string, unknown>) => string, lang: () => string) {
   clearInterval(timer);
-  const run = () => { if (vault.isUnlocked()) void checkReminders(t, lang()).catch((e) => console.warn("reminders", e)); };
+  const run = () => { if (vault.isUnlocked()) void getKV("remind.ext", false).then(async (on) => { if (on) await (await import("./viaExtension")).handOver(); }).catch(() => {}); if (vault.isUnlocked()) void checkReminders(t, lang()).catch((e) => console.warn("reminders", e)); };
   run();
   timer = setInterval(run, 60_000);
   return () => clearInterval(timer);

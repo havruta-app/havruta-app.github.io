@@ -46,6 +46,11 @@
         });
       } catch { send({ error: "EXTENSION_ERROR" }); }
     }
+    if (d?.type === "havruta:reminders" && typeof d.requestId === "string") {
+      const send = (m) => window.postMessage({ type: "havruta:reminders-result", requestId: d.requestId, ...m }, location.origin);
+      try { chrome.runtime.sendMessage({ type: d.type, items: d.items, ask: d.ask === true, off: d.off === true }, (res) => send(chrome.runtime.lastError || !res ? { ok: false, error: "EXTENSION_ERROR" } : res)); }
+      catch { send({ ok: false, error: "EXTENSION_ERROR" }); }
+    }
     if ((d?.type === "havruta:request-token" || d?.type === "havruta:request-access" || d?.type === "MOODLE_SESSION_LOGIN") && typeof d.siteUrl === "string" && typeof d.requestId === "string") {
       chrome.runtime.sendMessage({ type: d.type, siteUrl: d.siteUrl, requestId: d.requestId, portal: d.portal === true }, (res) => {
         if (!res?.ok) window.postMessage({ type: "havruta:token-result", requestId: d.requestId, ok: false, error: res?.error ?? "EXTENSION_ERROR" }, location.origin);
