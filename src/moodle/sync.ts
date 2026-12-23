@@ -132,7 +132,30 @@ export async function removeCourse(courseId: string) {
   await addTombstone("courses", courseId);
 }
 
-export async function syncAccount(account: Account, onProgress?: (msg: string) => void) {
+const running = new Map<string, Promise<number>>();
+/**
+ * One sync per account at a time: a second request joins the one that runs.
+ * `onUsable`: courses, assignments and deadlines are in. Announcements and grades may still be on their way (session mode).
+ */
+export function syncAccount(account: Account, onProgress?: (msg: string) => void, onUsable?: (courses: number) => void): Promise<number> {
+  const now = running.get(account.id);
+  if (now) return now;
+  const p = readAccount(account, onProgress, onUsable).finally(() => running.delete(account.id));
+  running.set(account.id, p);
+  return p;
+}
+
+/** Session mode reads several pages per course, and Moodle answers one login's pages one after the other. Courses of semesters that ended are read again once a day. */
+const OLD_COURSE_MS = 24 * 3600_000;
+export function dueInSession<T extends { id: number; startdate?: number }>(courses: T[], readAt: Record<string, number>, now = Date.now()): T[] {
+  const sec = Math.floor(now / 1000), current = [semesterFromStart(sec), semesterFromStart(sec - 45 * 86400)];
+  return courses.filter((c) => {
+    const s = semesterFromStart(c.startdate);
+    return !s || s === "unknown" || current.includes(s) || c.startdate! > sec || now - (readAt[c.id] ?? 0) >= OLD_COURSE_MS;
+  });
+}
+
+async function readAccount(account: Account, onProgress?: (msg: string) => void, onUsable?: (courses: number) => void) {
   if (isDemo()) return 0; // sample data only: never call a Moodle site from the demo
   const client = await clientFor(account);
   onProgress?.("courses");
@@ -151,8 +174,10 @@ export async function syncAccount(account: Account, onProgress?: (msg: string) =
   // end as "expired" (reconnect prompt) rather than a quiet partial sync.
   let authLost = false;
   const lost = (e: unknown) => { if (isAuthError(e)) authLost = true; };
+  const readKey = `session.read.${account.id}`, readAt = account.authMode ? await getKV<Record<string, number>>(readKey, {}) : {};
+  const due = account.authMode ? dueInSession(courses, readAt) : courses, dueIds = due.map((c) => c.id);
   onProgress?.("roles");
-  const roles = await detectRoles(client, account.userId, courses.map((c) => c.id), institutionById(account.institutionId)?.customRoleMap);
+  const roles = await detectRoles(client, account.userId, dueIds, institutionById(account.institutionId)?.customRoleMap);
   // One read for every course instead of one per course.
   const prevs = new Map((await db.courses.bulkGet(courses.map((c) => `${account.id}:${c.id}`))).filter((x) => !!x).map((x) => [x!.id, x!]));
   // A new course goes to a degree by its semester (only for someone with more than one degree).
@@ -179,8 +204,8 @@ export async function syncAccount(account: Account, onProgress?: (msg: string) =
   }
   onProgress?.("assignments");
   if (courses.length) {
-    try {
-      const a = await client.assignments(courses.map((c) => c.id));
+    if (due.length) try {
+      const a = await client.assignments(dueIds);
       for (const course of a.courses) {
         const cid = `${account.id}:${course.id}`;
         await trackAssignments(cid, course.assignments.map((as) => ({ id: `${cid}:${as.id}`, name: decodeEntities(as.name), duedate: as.duedate, intro: as.intro })));
@@ -209,11 +234,6 @@ export async function syncAccount(account: Account, onProgress?: (msg: string) =
       lost(e);
       partial.push("assignments");
     }
-    onProgress?.("forums");
-    {
-      const { syncForums } = await import("./forums");
-      if (!(await syncForums(client, account, courses.map((c) => c.id)))) partial.push("forums");
-    }
     onProgress?.("deadlines");
     try {
       const now = Math.floor(Date.now() / 1000);
@@ -237,9 +257,13 @@ export async function syncAccount(account: Account, onProgress?: (msg: string) =
       lost(e);
       partial.push("calendar");
     }
+    if (account.authMode && !authLost) onUsable?.(courses.length);
+    onProgress?.("forums");
+    const { syncForums } = await import("./forums");
+    if (!(await syncForums(client, account, dueIds))) partial.push("forums");
   }
   onProgress?.("grades");
-  await syncGrades(account).catch((e) => { console.warn("grades unavailable", e); lost(e); partial.push("grades"); });
+  await syncGrades(account, account.authMode ? new Set(dueIds) : undefined).catch((e) => { console.warn("grades unavailable", e); lost(e); partial.push("grades"); });
   // New files are only visible in each course's contents. The first sync skips this to stay quick; after that,
   // refresh the courses whose materials are already here, a few at a time: this semester's, the one that just
   // ended (its exams are still ahead) and courses with no date.
@@ -253,7 +277,9 @@ export async function syncAccount(account: Account, onProgress?: (msg: string) =
     });
   }
   if (authLost) { await db.accounts.update(account.id, { status: "expired", partial }); throw new AuthExpiredError(account.id); }
-  if (roles.size < courses.length && courses.length) partial.push("roles");
+  if (roles.size < due.length) partial.push("roles");
+  // The assignments didn't come: read these courses again next time. (One closed forum is no reason to.)
+  if (account.authMode && !partial.includes("assignments")) await setKV(readKey, { ...readAt, ...Object.fromEntries(dueIds.map((id) => [id, Date.now()])) });
   await db.accounts.update(account.id, { status: "ok", partial, lastSyncOk: Date.now() });
   return courses.length;
 }
@@ -263,10 +289,10 @@ export async function syncAccount(account: Account, onProgress?: (msg: string) =
  * and the user gets one notification for it (never the grade itself: lock screens are public).
  * The first time a course is read nothing is announced, so connecting does not flood.
  */
-export async function syncGrades(account: Account) {
+export async function syncGrades(account: Account, only?: Set<number>) {
   if (isDemo()) return 0;
   const client = await clientFor(account);
-  const courses = (await db.courses.where("accountId").equals(account.id).toArray()).filter((c) => c.role !== "staff");
+  const courses = (await db.courses.where("accountId").equals(account.id).toArray()).filter((c) => c.role !== "staff" && (!only || only.has(c.moodleId)));
   const news: Change[] = [];
   const announced: { course: string; item: string; courseId: string }[] = [];
   await Promise.all(courses.map(async (c) => {

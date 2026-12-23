@@ -375,6 +375,21 @@ export class SessionClient extends MoodleClient {
     });
   }
 
+  /**
+   * The course page was read in this sync, shows the whole course, and has nothing of this kind: no need to ask for its list.
+   * Any doubt (sections on pages of their own, a nearly empty page) means asking.
+   */
+  private async none(courseid: number, kind: string): Promise<boolean> {
+    const had = this.pages.get(`${this.site}/course/view.php?id=${courseid}`);
+    if (!had) return false;
+    try {
+      const { doc, url } = await had, all = parseCoursePage(doc, url, this.site), mods = all.flatMap((s) => s.modules);
+      if (mods.length < 3 || all.filter((s) => s.modules.length).length < all.length / 2) return false;
+      if (doc.querySelector('a[href*="course/view.php"][href*="&section="]')) return false;
+      return !mods.some((m) => m.modname === kind) && !doc.querySelector(`a[href*="/mod/${kind}/view.php"]`);
+    } catch { return false; }
+  }
+
   async contents(courseid: number): Promise<Contents> {
     const { doc, url } = await this.page(`/course/view.php?id=${courseid}`);
     let out = parseCoursePage(doc, url, this.site);
@@ -400,6 +415,7 @@ export class SessionClient extends MoodleClient {
     const courses: Awaited<ReturnType<MoodleClient["assignments"]>>["courses"] = [];
     await pool(courseids, 4, async (id) => {
       try {
+        if (await this.none(id, "assign")) { courses.push({ id, assignments: [] }); return; }
         const { doc, url } = await this.page(`/mod/assign/index.php?id=${id}`), list = parseAssignments(doc, url);
         for (const a of list) this.work.set(a.cmid, a);
         courses.push({ id, assignments: list.map((a) => ({ id: a.cmid, cmid: a.cmid, name: a.name, intro: "", duedate: a.due })) });
@@ -440,7 +456,7 @@ export class SessionClient extends MoodleClient {
   async forumsByCourses(courseids: number[]): ReturnType<MoodleClient["forumsByCourses"]> {
     const out: Awaited<ReturnType<MoodleClient["forumsByCourses"]>> = [];
     await pool(courseids, 4, async (id) => {
-      try { const { doc, url } = await this.page(`/mod/forum/index.php?id=${id}`); out.push(...parseForums(doc, url, id)); }
+      try { if (await this.none(id, "forum")) return; const { doc, url } = await this.page(`/mod/forum/index.php?id=${id}`); out.push(...parseForums(doc, url, id)); }
       catch (e) { if (isAuthError(e)) throw e; }
     });
     return out;

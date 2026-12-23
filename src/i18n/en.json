@@ -5670,6 +5670,7 @@
     "settingsTitle": "Connection through the extension",
     "settingsBody": "The extension contacts Moodle every 20 minutes so the login stays open. If it expires anyway, a Moodle tab opens in the background for a moment. Your password is not kept anywhere.",
     "keepAlive": "Keep the Moodle connection alive in the background: {{site}}",
-    "phone": "A Moodle connected through the extension can't be paired to a phone. To see it there, turn on the encrypted cloud backup on both devices."
+    "phone": "A Moodle connected through the extension can't be paired to a phone. To see it there, turn on the encrypted cloud backup on both devices.",
+    "more": "Announcements and grades keep arriving in the background."
   }
 }

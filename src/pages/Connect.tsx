@@ -176,10 +176,11 @@ export function Connect() {
       setPassword("");
       setMsg({ tone: "success", text: t("connect.success", { name: acc.fullname }) });
       setStage("courses");
-      const n = await syncAccount(acc, (s) => { if ((STAGES as readonly string[]).includes(s)) setStage(s as Stage); });
+      // Through the browser's login: on to the app once courses and deadlines are in; the rest arrives behind the scenes.
+      const n = await new Promise<number>((done, fail) => { syncAccount(acc, (s) => { if ((STAGES as readonly string[]).includes(s)) setStage(s as Stage); }, done).then(done, fail); });
       track("connect-ok", instId);
       confetti({ y: 0.3 });
-      toast(t("connect.found", { count: n }), 3200);
+      toast(acc.authMode ? `${t("connect.found", { count: n })} ${t("session.more")}` : t("connect.found", { count: n }), acc.authMode ? 6000 : 3200);
       if (location.hash.startsWith("#/connect")) go(""); // not if they already went on to a course while it finished
     } catch (e) {
       track("connect-fail", instId);
