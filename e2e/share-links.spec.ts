@@ -60,6 +60,23 @@ test("Ben-Gurion: chosen already, password first, no extension offered", async (
   expect(await page.evaluate(() => document.body.dataset.opened)).toMatch(/^https:\/\/moodle\.bgu\.ac\.il\/moodle\/auth\/saml2\/login\.php\?passive=off&wants=https%3A%2F%2Fmoodle\.bgu\.ac\.il%2Fmoodle%2Fadmin%2Ftool%2Fmobile%2Flaunch\.php/);
 });
 
+test("Haifa: chosen already, the copied link first, no extension that would fail there", async ({ page, errors }) => {
+  void errors;
+  await page.addInitScript(() => sessionStorage.setItem("havruta.tour.seen", "1"));
+  await page.goto("./haifa.html");
+  await page.getByRole("link", { name: "מתחילים בחינם" }).first().click();
+  await page.getByRole("button", { name: /מתחילים בחינם/ }).first().click();
+  for (const i of [0, 1]) await page.locator('input[autocomplete="new-password"]').nth(i).fill("sod-1234-x");
+  await page.locator("form button:not([type=button])").first().click();
+  await expect(page.locator("form input[autocomplete='new-password']")).toHaveCount(0, { timeout: 20_000 });
+  await page.evaluate(() => { location.hash = "#/connect"; });
+  await expect(page.locator('input[type="url"]')).toHaveValue(/^https:\/\/mw\d\d\.haifa\.ac\.il$/, { timeout: 15_000 });
+  await expect(page.locator("#link-login")).toBeVisible();
+  await expect(page.locator("#ext-install")).toHaveCount(0);
+  await expect(page.locator("[data-link-guide]")).not.toContainText("תוסף");
+  if (process.env.HAIFA_SHOT) await page.screenshot({ path: process.env.HAIFA_SHOT, fullPage: true });
+});
+
 test("a computer gets the page itself", async ({ page, errors }) => {
   void errors;
   await page.goto("./tau.html");

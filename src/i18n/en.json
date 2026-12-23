@@ -194,7 +194,8 @@
         "other": "Copy link text",
         "alt": "Drawing of the Moodle page: the line \"{{line}}\" is marked, and \"{{copy}}\" is chosen in the menu.",
         "phoneNote": "On an iPhone it is called \"Copy\" or \"Copy Link\". If the Moodle app opened, go back to the browser: the line is still on the page.",
-        "computerNote": "Click exactly on the words of the link. If the menu only has \"Copy link to highlight\", that is not the right link: try again on the words themselves, or install the extension (below)."
+        "computerNote": "Click exactly on the words of the link. If the menu only has \"Copy link to highlight\", that is not the right link: try again on the words themselves, or install the extension (below).",
+        "computerNoteOnly": "Click exactly on the words of the link. If the menu only has \"Copy link to highlight\", that is not the right link: try again on the words themselves."
       },
       "titleSso": "Only sign in through Microsoft 365?"
     },

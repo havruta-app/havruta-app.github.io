@@ -2,7 +2,7 @@ import { createPortal } from "react-dom";
 import { vault } from "../crypto/vault";
 import { useFocusTrap } from "../components/useFocusTrap";
 import { ExtensionGuide } from "../components/ExtensionGuide";
-import { browserFamily, STORE_VERSION, storeFor } from "../moodle/extensionLinks";
+import { browserFamily, STORE_VERSION, storeFor, storeHas } from "../moodle/extensionLinks";
 import { storePairLink } from "../moodle/pairLink";
 import { LinkGuide } from "../components/LinkGuide";
 import { AddressCheck } from "../components/AddressCheck";
@@ -55,6 +55,10 @@ export function Connect() {
   const browserLogin = !inst || inst.auth.includes("sso");
   const passwordFirst = !!inst?.passwordFirst;
   const relogin = !!inst?.launchNeedsRelogin;
+  // There an extension without session mode ends on Moodle's error page, and the copied link gives more than session mode
+  // does (submitting, the phone). So the link comes first, and the extension is offered only in a version that works.
+  const linkFirst = relogin && !passwordFirst;
+  const extWorks = !linkFirst || (hasExt ? !extensionOutdated(extensionVersion(), "0.9.0") : storeHas("0.9.0"));
   // Copy-the-link login: started here, finished when the student pastes Moodle's app link.
   const [linkStarted, setLinkStarted] = useState(() => !!pendingLinkLogin());
   // What went wrong with the pasted link, shown right under the paste field (never silently ignored).
@@ -216,7 +220,7 @@ export function Connect() {
               <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-emerald-600 text-xs font-bold text-white">2</span>
               <div className="min-w-0 flex-1 space-y-1">
                 <p>{t("connect.link.step2")}</p>
-                <LinkGuide />
+                <LinkGuide ext={!passwordFirst && extWorks} />
               </div>
             </li>
             <li className="flex gap-3">
@@ -274,21 +278,22 @@ export function Connect() {
         {relogin && !inst?.ssoWantsUrl && <Alert tone="info"><AppIcon n="refresh" /> {t("connect.link.reloginSite")}</Alert>}
         {(noKey || blocked) && <Suspense fallback={null}><SessionConnect siteUrl={site} busy={busy} onLogin={() => void viaSession()} onStandalone={() => go("courses")} onExtension={onExtFound} /></Suspense>}
         {blocked && !noKey && <p className="text-xs text-slate-600">{t("session.orToken")}</p>}
-        {!noKey && hasExt && browserLogin && !passwordFirst && !blocked && (
+        {linkFirst && linkLogin}
+        {!noKey && hasExt && browserLogin && !passwordFirst && extWorks && !blocked && (
           <div className="space-y-1 rounded-xl border border-brand-100 bg-brand-50 p-4">
             <Button type="button" className="w-full" onClick={viaExtension} disabled={busy}><AppIcon n="cap" /> {t("connect.viaUniversity")}</Button>
             <p className="text-xs text-slate-600">{t("connect.autoHint")}</p>
             {store && extensionOutdated(extensionVersion(), STORE_VERSION) && <p className="text-xs text-amber-800"><AppIcon n="upload" /> {t("connect.extOutdated")} <a className="underline" href={store.url} target="_blank" rel="noopener noreferrer">{t(`extGuide.install.${store.id}`)}</a></p>}
           </div>
         )}
-        {!hasExt && !noKey && browserLogin && !passwordFirst && family !== "other" && (
+        {!hasExt && !noKey && browserLogin && !passwordFirst && extWorks && family !== "other" && (
           <section aria-labelledby="ext-install" className="space-y-2 rounded-xl border border-brand-100 bg-brand-50 p-4">
             <h2 id="ext-install" className="font-semibold"><AppIcon n="puzzle" /> {t("connect.link.extTitle")}</h2>
             <p className="text-xs text-slate-600">{t("connect.link.extBody")}</p>
             <ExtensionGuide onDetected={onExtFound} />
           </section>
         )}
-        {!passwordFirst && linkLogin}
+        {!passwordFirst && !linkFirst && linkLogin}
         {!noKey && <div>
           <span className="text-sm font-medium text-slate-700">{browserLogin && !passwordFirst ? t("connect.otherMethods") : t("connect.method")}</span>
           <Tabs value={method} onChange={setMethod} items={[{ id: "password", label: t("connect.password") }, { id: "token", label: t("connect.token") }]} />

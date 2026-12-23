@@ -7,7 +7,8 @@ import { useTranslation } from "react-i18next";
 import { Tabs } from "./ui";
 import { AppIcon } from "./ui/AppIcons";
 
-export function LinkGuide() {
+/** ext: the extension is offered on this screen, so the note may point to it. */
+export function LinkGuide({ ext = true }: { ext?: boolean }) {
   const { t } = useTranslation();
   const [on, setOn] = useState<"phone" | "computer">(() => (matchMedia("(pointer: coarse)").matches ? "phone" : "computer"));
   const k = (x: string) => t(`connect.link.guide.${x}`);
@@ -30,7 +31,7 @@ export function LinkGuide() {
           </div>
         </div>
       </div>
-      <p className="text-xs text-slate-600">{k(on === "phone" ? "phoneNote" : "computerNote")}</p>
+      <p className="text-xs text-slate-600">{k(on === "phone" ? "phoneNote" : ext ? "computerNote" : "computerNoteOnly")}</p>
     </div>
   );
 }
