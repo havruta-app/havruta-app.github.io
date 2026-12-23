@@ -95,7 +95,7 @@ describe("selector engine", () => {
   it("ships the same valid rules in the extension and on the site, with no way to run code", () => {
     expect(read("public/campus-packs/selectors.json")).toEqual(SEL);
     expect(X.selectorsOk(SEL)).toBe(true);
-    for (const f of ["portal-engine.js", "portals.js", "background.js", "content.js"]) expect(fs.readFileSync(`extension/${f}`, "utf8")).not.toMatch(/\beval\(|new Function|innerHTML|executeScript\(\{[^}]*func:\s*\(?0/);
+    for (const f of ["portal-engine.js", "portals.js", "background.js", "content.js", "session.js", "connect.js"]) expect(fs.readFileSync(`extension/${f}`, "utf8")).not.toMatch(/\beval\(|new Function|innerHTML|executeScript\(\{[^}]*func:\s*\(?0/);
   });
   it("refuses rules with other fields, slow patterns or missing systems", () => {
     const w = (p: object) => ({ ...SEL, portals: { ...SEL.portals, webwork: { ...SEL.portals.webwork, ...p } } });
