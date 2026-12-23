@@ -3,6 +3,7 @@ import { vault } from "../crypto/vault";
 import { useFocusTrap } from "../components/useFocusTrap";
 import { ExtensionGuide } from "../components/ExtensionGuide";
 import { storePairLink } from "../moodle/pairLink";
+import { LinkGuide } from "../components/LinkGuide";
 import { AddressCheck } from "../components/AddressCheck";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -201,7 +202,7 @@ export function Connect() {
           <ol className="space-y-3 text-sm">
             <li className="flex gap-3">
               <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-emerald-600 text-xs font-bold text-white">1</span>
-              <div className="flex-1 space-y-1">
+              <div className="min-w-0 flex-1 space-y-1">
                 <p>{inst?.ssoWantsUrl ? t("connect.link.step1sso") : relogin ? t("connect.link.step1relogin") : t("connect.link.step1")}</p>
                 <Button type="button" variant={linkStarted ? "subtle" : "primary"} onClick={() => openMoodleForLink()} disabled={busy}><AppIcon n="lock" /> {linkStarted ? t("connect.link.openAgain") : t("connect.link.open")}</Button>
                 {inst?.ssoWantsUrl && <button type="button" onClick={() => openMoodleForLink(true)} className="ms-3 text-xs text-slate-500 underline">{t("connect.link.openDirect")}</button>}
@@ -209,15 +210,14 @@ export function Connect() {
             </li>
             <li className="flex gap-3">
               <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-emerald-600 text-xs font-bold text-white">2</span>
-              <div className="flex-1 space-y-1">
+              <div className="min-w-0 flex-1 space-y-1">
                 <p>{t("connect.link.step2")}</p>
-                <p className="rounded-lg bg-white px-3 py-2 text-xs text-slate-600 ring-1 ring-slate-200"><AppIcon n="pointer" /> {t("connect.link.step2how")}</p>
-                <p className="text-xs text-slate-500">{t("connect.link.step2alt")}</p>
+                <LinkGuide />
               </div>
             </li>
             <li className="flex gap-3">
               <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-emerald-600 text-xs font-bold text-white">3</span>
-              <div className="flex-1 space-y-2">
+              <div className="min-w-0 flex-1 space-y-2">
                 <p>{t("connect.link.step3")}</p>
                 <div className="flex flex-wrap gap-2">
                   <Button type="button" onClick={pasteLink} disabled={busy || !linkStarted}><AppIcon n="copy" /> {t("connect.link.paste")}</Button>
