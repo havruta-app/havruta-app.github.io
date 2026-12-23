@@ -15,6 +15,11 @@ export interface PrecheckResult { step: PrecheckStep; status: "ok" | "warn" | "f
 export interface PublicConfig {
   wwwroot?: string; httpswwwroot?: string; enablewebservices?: number; enablemobilewebservice?: number;
   typeoflogin?: number; launchurl?: string; maintenanceenabled?: number; tool_mfa_enabled?: boolean;
+  /** Login buttons of the institution's own sign-in, when it has one. */
+  identityproviders?: { name?: string; url?: string }[];
+  /** 0: the username and password form is hidden (Moodle 4.x). */
+  showloginform?: number;
+  release?: string;
 }
 export interface PrecheckReport { results: PrecheckResult[]; config?: PublicConfig; loginType?: "app" | "browser" | "embedded" }
 
