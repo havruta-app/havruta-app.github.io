@@ -61,4 +61,5 @@ Calm: soft colors in light and dark, no harsh saturated tones, no pure black/whi
 - `?debug=1` loads the Eruda phone console (separate chunk, not precached, never loaded otherwise).
 - GitHub: use the `gh` CLI (runs, logs, variables are read-only here) rather than the GitHub MCP.
 - Parallel work: `git worktree add ../havruta-wt -b <branch>`.
+- "About us" screen (`#/news`): posts in `src/news/posts.json`, media in `public/news/`, both written by `node scripts/news/build.mjs` from the carousels and reels (without the Instagram-only parts).
 - Social content: `tools/social-studio/` (see its README); reels in `scripts/reels/`; carousels: `node scripts/carousels/render.mjs --all` or `--only=02` (output in `carousels-output/`, not committed); narrated Hebrew reels: `node scripts/reels-factory/render.mjs --all` or `--only=03` (see its README, output in `reels-output/`, not committed).

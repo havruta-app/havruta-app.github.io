@@ -22,6 +22,7 @@ const GroupsPage = lazy(() => import("./pages/GroupsPage").then((m) => ({ defaul
 const CalendarPage = lazy(() => import("./pages/CalendarPage").then((m) => ({ default: m.CalendarPage })));
 const GradesPage = lazy(() => import("./pages/GradesPage").then((m) => ({ default: m.GradesPage })));
 const RecordingsPage = lazy(() => import("./pages/RecordingsPage").then((m) => ({ default: m.RecordingsPage })));
+const NewsPage = lazy(() => import("./pages/NewsPage").then((m) => ({ default: m.NewsPage })));
 const Announcements = lazy(() => import("./components/Announcements"));
 const StudyToolsPage = lazy(() => import("./pages/StudyToolsPage").then((m) => ({ default: m.StudyToolsPage })));
 const FeedbackBubble = lazy(() => import("./components/FeedbackBubble"));
@@ -75,7 +76,7 @@ const NO_COLORS: CourseColors = {};
 // A #pair= link from another device's QR code: keep it for this tab and clean the address bar.
 capturePairLink();
 
-const TITLED = ["calendar", "campus", "cards", "courses", "focus", "grades", "groups", "hours", "mail", "notes", "recordings", "schedule", "settings"] as const;
+const TITLED = ["calendar", "campus", "cards", "courses", "focus", "grades", "groups", "hours", "mail", "news", "notes", "recordings", "schedule", "settings"] as const;
 
 export default function App() {
   const { t, i18n } = useTranslation();
@@ -207,6 +208,7 @@ export default function App() {
     { id: "focus", label: t("nav.focus"), icon: "timer", tone: "slate", group: "tools" },
     ...(hasHours ? [{ id: "hours", label: t("nav.hours"), icon: "heart" as const, tone: "rose" as const, group: "tools" as const }] : []),
     ...(ownerDevice ? [{ id: "admin", label: t("nav.admin"), icon: "shield" as const, tone: "slate" as const, group: "end" as const }] : []),
+    { id: "news", label: t("nav.news"), icon: "megaphone", tone: "rose", group: "end" },
     { id: "settings", label: t("nav.settings"), icon: "sliders", tone: "slate", group: "end" },
   ];
   // Small counters on the menu: deadlines in the next 24 hours, grades not seen yet.
@@ -227,7 +229,7 @@ export default function App() {
     return () => clearTimeout(id);
   }, [home]);
 
-  const firstScreen = !unlocked && (route[0] === "about" || (!isDemo() && route[0] !== "s" && route[0] !== "admin"));
+  const firstScreen = !unlocked && (route[0] === "about" || (!isDemo() && route[0] !== "s" && route[0] !== "news" && route[0] !== "admin"));
   if (!texts && !firstScreen) return <WaitForTexts />;
 
   let page;
@@ -235,6 +237,7 @@ export default function App() {
   if (route[0] === "admin" && !ownerEnabled()) page = <AdminSetup />;
   else if (route[0] === "s") page = <GuestView route={route} />;
   else if (route[0] === "about") page = <Welcome started onStart={() => go("")} />;
+  else if (route[0] === "news") page = <NewsPage />;
   else if (!unlocked && isDemo()) page = <DemoOpening />;
   else if (!unlocked) page = <>{pair && <div className="mx-auto mb-4 max-w-md"><Alert tone="info"><AppIcon n="phone" /> {t("pair.unlockFirst")}</Alert></div>}<LockScreen /></>;
   else if (pair) page = <PairReceive blob={pair.blob} onDone={() => setPair(null)} />;

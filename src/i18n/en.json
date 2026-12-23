@@ -32,7 +32,8 @@
     "hours": "Scholarship hours",
     "space": "Study space",
     "profile": "Appearance, language and sign out",
-    "campus": "My campus"
+    "campus": "My campus",
+    "news": "About us"
   },
   "common": {
     "save": "Save",
@@ -5709,5 +5710,27 @@
     "message": "Havruta: all your courses in one place. Open on the computer and connect Moodle:",
     "whyEither": "At your institution you can connect right from the phone, with your Moodle username and password. Prefer a computer? Send yourself the link.",
     "hereNow": "Connect now from this phone"
+  },
+  "news": {
+    "title": "About us",
+    "bio": "Havruta is a free, open-source study app built by a student. See what it can do and what's new with us.",
+    "what": "What is Havruta?",
+    "instagram": "We're on Instagram too",
+    "offline": "You're offline, so the pictures and videos can't load right now.",
+    "hebrewOnly": "The pictures and videos are in Hebrew.",
+    "videos": "Short videos",
+    "posts": "Posts",
+    "prev": {
+      "post": "Previous post",
+      "video": "Previous video"
+    },
+    "next": {
+      "post": "Next post",
+      "video": "Next video"
+    },
+    "pictures": "The post's pictures",
+    "prevPicture": "Previous picture",
+    "nextPicture": "Next picture",
+    "pictureOf": "Picture {{at}} of {{n}}"
   }
 }
