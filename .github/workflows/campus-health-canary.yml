@@ -1,0 +1,42 @@
+# Weekly: are the Campus Packs still right? Links, open data and selectors (tools/campus-sync/canary.mjs).
+# A campus that fails twice in a row gets an issue labelled "campus-pack-drift" and its name; it closes by itself
+# when the check passes again.
+name: Campus health canary
+on:
+  schedule:
+    - cron: "23 4 * * 3" # Wednesdays 04:23 UTC, two days after the sync
+  workflow_dispatch:
+permissions:
+  contents: write # canary-state.json: how many weeks in a row each campus has failed
+  issues: write # open, update and close the drift issues
+concurrency: { group: campus-packs-write, cancel-in-progress: false }
+jobs:
+  canary:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: Check
+        id: check
+        continue-on-error: true
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: node tools/campus-sync/canary.mjs
+      - name: Remember the count
+        run: |
+          git add tools/campus-sync/canary-state.json
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "github-actions[bot]" # the rebase below needs it too
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -q -m "chore(campus): canary state"
+          for i in 1 2 3; do
+            git pull -q --rebase origin main
+            if git push -q origin HEAD:main; then pushed=1; break; fi
+            sleep 5
+          done
+          [ "$pushed" = 1 ]
+      - if: steps.check.outcome == 'failure'
+        run: exit 1

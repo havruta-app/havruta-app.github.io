@@ -5543,7 +5543,8 @@
       "permission": "Permission for this site was not granted.",
       "network": "The site did not answer. Try again in a moment.",
       "empty": "No dates were found on this page. Try the page that lists the tasks with their dates.",
-      "address": "This address does not belong to this system. Copy it from the browser’s address bar."
+      "address": "This address does not belong to this system. Copy it from the browser’s address bar.",
+      "partial": "Some pages were not read. Log in to the site itself in another tab, then sync again."
     },
     "fresh": "Grade data updated {{date}}",
     "stale": "The last update of the grade data failed. Showing the copy from {{date}}",

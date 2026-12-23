@@ -159,9 +159,36 @@ Every one of these is loaded on demand and stays out of the first load.
 - `vite.config.ts`: code splitting (every page and heavy library is a dynamic import), the PWA plugin (precached app shell, runtime cache for lazy chunks, update prompt instead of a silent reload), and a Content-Security-Policy meta tag added at build time.
 - `.github/workflows/pages.yml` builds and deploys to GitHub Pages. Only public values go through repository variables: cloud client IDs, `VITE_ADMIN_PUBKEY` and `VITE_CF_ANALYTICS_TOKEN`.
 - `.github/workflows/schedule-data.yml` collects timetable data weekly, and `update-catalogs.yml` rebuilds the catalog index from it. Both publish to the `data` branch.
+- `sync-campus-packs.yml` and `campus-health-canary.yml` keep the Campus Packs fresh and watched (section 11).
 - `e2e/` holds the Playwright suite (`npm run e2e:full`); `v2-matrix.spec.ts` opens every v2 screen in 3 sizes × 2 languages × 2 themes.
 - `tools/` holds the checks: `check-i18n`, `check-rtl`, `check-bundle`, `validate-ads`, and the extension packer that builds the Chromium and Firefox zips.
 
 ## 10. The assistant
 
 `src/chat/` holds what the assistant reads and makes. `sources.ts` lists the sources of a course and picks the passages that fit the question (on the device, `study/search.ts`); `actions.ts` turns an answer into a note, cards, a quiz or a task; `history.ts` keeps conversations; `open.ts` opens the side panel (`AskPanel.tsx`) from any screen. `components/AiChat.tsx` is the conversation itself, used in the course tab, in groups and in the panel. Everything here loads on demand. In demo mode `demo/chat.ts` answers without a network.
+
+## 11. Notion, bulk download and Campus Packs
+
+**Notion** (`src/notes/` importer, lazy): the exported ZIP is unpacked and parsed on the device; there is no Notion API, token or proxy. **Bulk download** (`moodle/bulkDownload.ts`): three files at a time, streamed into one ZIP; a file that the browser may not read is fetched by the extension, and what still fails is listed with a reason.
+
+**Campus Packs** (`src/campus/`): `types.ts` is the contract, `registry.ts` picks the pack from the account's institution and imports only that file, `packs/*.ts` hold links and portals as plain data, `data.ts` shows the last copy of the published files at once and refreshes it behind. The whole histogram file is downloaded and searched on the device, so no server learns which course was looked up.
+
+**Deadlines from other systems**
+
+```
+#/campus ──postMessage──▶ content.js ──▶ background.js ──fetch with the student's own cookies──▶ university site
+   ▲                          │  portals.js: fixed list of sites          (never another origin)
+   └── title, date, link ◀── portal-engine.js: DOMParser + selectors.json
+```
+
+Items become ordinary planner rows with the id `portal:<source>:<externalId>`, so reading again never duplicates, a date the university changed is updated, a task the student deleted stays deleted, and the calendar, reminders, quick search and backups work without special code.
+
+**Upkeep without anyone on call**
+
+| Part | When | What happens |
+|---|---|---|
+| `sync-campus-packs.yml` → `tools/campus-sync/run.mjs` | Mondays | One adapter per campus, each alone. A failure, a changed shape or under half the rows keeps the last good file and marks the campus "stale" in `manifest.json`, which the app shows |
+| `campus-health-canary.yml` → `canary.mjs` | Wednesdays | Links that no longer exist, open data that changed shape, selectors against `fixtures/`. Two failures in a row open an issue labelled `campus-pack-drift`; it is updated when the problems change and closed on recovery |
+| "Something changed?" link in the app | any time | A prefilled GitHub issue. Pages behind a login can only be watched this way |
+
+Scheduled workflows run only from the default branch.

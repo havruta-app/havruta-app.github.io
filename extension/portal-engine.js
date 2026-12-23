@@ -30,7 +30,7 @@
   }
   const DUE = /(?<!\p{L})(?:due|deadline|closes|until|submit by|submission|[והל]{0,2}הגשה|להגיש|עד)(?!\p{L})/giu;
   const NOT = /answers|solution|open|publish|posted|פתרונ|פורסם|פרסום|פתיחה|נפתח/i;
-  const isDue = (s) => { DUE.lastIndex = 0; return DUE.test(s) && !NOT.test(s); };
+  const isDue = (s) => s.search(DUE) >= 0 && !NOT.test(s); // search, unlike test, leaves no position behind in the shared pattern
   /** The dates written in a text, in order. */
   function dates(text, patterns) {
     for (const p of patterns) {
@@ -39,25 +39,34 @@
     }
     return [];
   }
-  /** The date right after a word like "due". A date with no such word is not a deadline: it may be when a page was published. */
+  // "late submission until", "grades until", "appeals until" are other dates.
+  const OTHER = /(?:late|grades?|appeals?|extension|באיחור|מאוחרת|ציונים|ערעור\p{L}*|הארכה)[^.;\d]{0,20}$/iu;
+  /** The first date that comes right after a word like "due". A date with no such word is not a deadline: it may be when a page was published. */
   function findDate(text, patterns) {
     const all = dates(text, patterns);
-    let due = null;
     for (const w of text.matchAll(DUE)) {
-      const end = w.index + w[0].length, next = all.find((x) => x.i >= end);
-      if (next && next.i - end <= 60 && !NOT.test(text.slice(end, next.i))) due = next.at;
+      const end = w.index + w[0].length, next = all.find((x) => x.i >= end), between = next && text.slice(end, next.i);
+      if (next && between.length <= 60 && !NOT.test(between) && !/late|באיחור|מאוחרת/i.test(between) && !OTHER.test(text.slice(0, w.index))) return next.at;
     }
-    return due;
+    return null;
   }
-  /** In a table, the date in the column whose heading says "due". Undefined without such a column. */
+  /** In a table, the date in a column whose heading says "due". Undefined without such a column, null when it holds no date. */
   function columnDate(row, patterns) {
     const head = row.closest("table")?.querySelector("tr");
     if (!head || head === row) return undefined;
-    const cells = [...row.children], at = [...head.children].findIndex((h) => isDue(clean(textOf(h))));
-    if (at < 0 || !cells[at]) return undefined;
-    const text = clean(textOf(cells[at]), 400);
-    return findDate(text, patterns) ?? (NOT.test(text) ? null : dates(text, patterns)[0]?.at ?? null);
+    const cells = [...row.children], at = [...head.children].flatMap((h, i) => (isDue(clean(textOf(h))) && cells[i] ? [clean(textOf(cells[i]), 400)] : []));
+    if (!at.length) return undefined;
+    for (const text of at) { const d = findDate(text, patterns) ?? (NOT.test(text) ? null : dates(text, patterns)[0]?.at ?? null); if (d) return d; }
+    return null;
   }
+
+  /** A button's text is not a task's name: then the first cell with words, that is not a date, is. */
+  const BUTTON = /^(?:submit|submission|view|open|details?|download|link|here|edit|upload|הגשה|להגשה|הגש|צפייה|לצפייה|פרטים|הורדה|קישור|כאן|פתיחה|עריכה)$/i;
+  const titleOf = (row, el, patterns) => {
+    const t = clean(textOf(el));
+    if (t && !BUTTON.test(t)) return t;
+    return [...row.children].map((c) => clean(textOf(c))).find((x) => /\p{L}/u.test(x) && !BUTTON.test(x) && !dates(x, patterns).length) ?? t;
+  };
 
   /** The link without anything that could identify the student or the session. Null when it leaves the site. */
   function safeLink(href, base) {
@@ -103,16 +112,15 @@
       const out = [];
       for (const row of rows) {
         if (row.querySelector(sel)) continue; // the innermost row, not a table around tables
-        const a = first(row, rules.link), t = clean(textOf(first(row, rules.title) ?? a)), dueEl = first(row, rules.due);
+        const a = first(row, rules.link), t = titleOf(row, first(row, rules.title) ?? a, rules.dates), dueEl = first(row, rules.due);
         const inColumn = columnDate(row, rules.dates), dueText = dueEl && clean(`${dueEl.getAttribute("datetime") ?? ""} ${textOf(dueEl)}`, 400);
         const due = (dueEl && (/due|deadline/i.test(dueEl.className) ? dates(dueText, rules.dates)[0]?.at : findDate(dueText, rules.dates))) ?? (inColumn === undefined ? findDate(clean(textOf(row), 400), rules.dates) : inColumn);
         if (!t || !due || !/\p{L}/u.test(t)) continue;
-        const own = a && safeLink(a.getAttribute("href"), base);
-        out.push({ title: t, due, url: own || safeLink(base, base), own });
+        const url = (a && safeLink(a.getAttribute("href"), base)) || safeLink(base, base), u = new URL(url);
+        // Address and title together, whatever else is on the page: several tasks may share one "submit" address.
+        out.push({ externalId: `${u.pathname}${u.search}#${t}`, title: t, due, url });
       }
-      // The task's own link is its id, so a new title is not a new task. Links shared by several rows ("submit") are told apart by title.
-      const uses = new Map(); for (const x of out) uses.set(x.own, (uses.get(x.own) ?? 0) + 1);
-      if (out.length) return { items: out.map(({ own, ...x }) => { const u = new URL(x.url); return { externalId: u.pathname + u.search + (own && uses.get(own) === 1 ? "" : `#${x.title}`), ...x }; }) };
+      if (out.length) return { items: out };
     }
     return { items: [], login: !!doc.querySelector('input[type="password"]') };
   }

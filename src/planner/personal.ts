@@ -52,12 +52,11 @@ export function itemFromDraft(d: PersonalDraft, prev?: PlannerItem, now = Date.n
   let endAt = d.allDay ? undefined : at(d.date, d.end);
   if (endAt !== undefined && endAt <= due) endAt = due + 3600;
   return {
+    ...prev, deleted: undefined, // keeps what the dialog does not show: tags, and where the task came from
     id: d.id ?? prev?.id ?? crypto.randomUUID(),
     title: d.title.trim().slice(0, 200),
     courseId: d.courseId || undefined,
-    url: prev?.url,
     due, endAt,
-    hours: prev?.hours,
     checklist: prev?.checklist ?? [],
     status: d.done ? "done" : prev?.status === "done" ? "todo" : prev?.status ?? "todo",
     kind: d.kind, allDay: d.allDay || undefined,

@@ -1,0 +1,44 @@
+# Weekly: refreshes the Campus Packs' open data (public/campus-packs/<id>/histograms.json and manifest.json).
+# Each campus runs alone. A source that fails, changes shape or loses more than half its rows leaves the last good file
+# in place and is marked "stale" in the manifest (tools/campus-sync/run.mjs). Only whole-class numbers, nothing personal.
+name: Sync campus packs
+on:
+  schedule:
+    - cron: "41 3 * * 1" # Mondays 03:41 UTC
+  workflow_dispatch:
+    inputs:
+      only: { description: "Only these campuses, with commas (technion,tau); empty = all", required: false, default: "" }
+permissions:
+  contents: write # commit the refreshed files
+  actions: write # start the site's deploy: a push made with the workflow's own token does not start it
+concurrency: { group: campus-packs-write, cancel-in-progress: false }
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Collect
+        env: { ONLY: "${{ inputs.only }}" }
+        run: |
+          if [ -n "$ONLY" ]; then node tools/campus-sync/run.mjs "--only=$ONLY"; else node tools/campus-sync/run.mjs; fi
+      - name: Check every published file once more
+        run: node tools/campus-sync/validate.mjs
+      - name: Commit what changed
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          git add public/campus-packs
+          if git diff --cached --quiet; then echo "nothing changed"; exit 0; fi
+          git config user.name "github-actions[bot]" # the rebase below needs it too
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -q -m "data(campus): weekly refresh of campus packs"
+          for i in 1 2 3; do
+            git pull -q --rebase origin main
+            if git push -q origin HEAD:main; then pushed=1; break; fi
+            sleep 5
+          done
+          [ "$pushed" = 1 ]
+          gh workflow run pages.yml --ref main

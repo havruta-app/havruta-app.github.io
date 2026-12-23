@@ -114,7 +114,7 @@ function Portal({ p, lang }: { p: ExternalPortal; lang: "he" | "en" }) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState(p.example);
   const [found, setFound] = useState<PortalItem[] | null>(null), [skip, setSkip] = useState<Set<string>>(new Set());
-  const [busy, setBusy] = useState(false), [err, setErr] = useState<PortalError | "address" | "">("");
+  const [busy, setBusy] = useState(false), [err, setErr] = useState<PortalError | "address" | "partial" | "">("");
   const [ready, setReady] = useState(portalsReady());
   const load = () => portalStates().then((s) => setState(s[p.source] ?? null));
   useEffect(() => { void load(); if (!isDemo()) void detectExtension().then(() => setReady(portalsReady())); }, [p.source]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -125,11 +125,11 @@ function Portal({ p, lang }: { p: ExternalPortal; lang: "he" | "en" }) {
     const pages = [...new Set(text.split(/\s+/).filter(Boolean).map((x) => portalAddress(p, x)))];
     if (!pages.length || pages.length > 8 || pages.includes(null)) return setErr("address");
     setBusy(true); setErr("");
-    try { const items = await fetchPortal(p, pages as string[], true); setSkip(new Set()); setFound(items); } catch (e) { fail(e); } finally { setBusy(false); }
+    try { const r = await fetchPortal(p, pages as string[], true); setSkip(new Set()); setFound(r.items); if (r.missed) setErr("partial"); } catch (e) { fail(e); } finally { setBusy(false); }
   }
   async function add() {
     const items = (found ?? []).filter((i) => !skip.has(i.externalId));
-    const n = await savePortalItems(p.source, items, true);
+    const n = await savePortalItems(p.source, items);
     await savePortal(p.source, { pages: text.split(/\s+/).map((x) => portalAddress(p, x)).filter((x): x is string => !!x), lastSync: Date.now(), count: items.length, skip: [...skip] });
     toast(n ? t("campus.added", { count: n }) : t("campus.upToDate"));
     setFound(null); setOpen(false); await load();
@@ -139,14 +139,15 @@ function Portal({ p, lang }: { p: ExternalPortal; lang: "he" | "en" }) {
   useEffect(() => {
     if (!stale || !state) return;
     setBusy(true);
-    void fetchPortal(p, state.pages).then((items) => applyRefresh(p.source, items)).then(load).catch(() => {}).finally(() => setBusy(false));
+    void fetchPortal(p, state.pages).then((r) => applyRefresh(p.source, r)).then(load).catch(() => {}).finally(() => setBusy(false));
   }, [stale]); // eslint-disable-line react-hooks/exhaustive-deps
   async function sync() {
     if (!state) return;
     setBusy(true); setErr("");
     try {
-      const n = await applyRefresh(p.source, await fetchPortal(p, state.pages, true));
-      toast(n ? t("campus.updated", { count: n }) : t("campus.upToDate")); await load();
+      const r = await fetchPortal(p, state.pages, true), n = await applyRefresh(p.source, r);
+      if (r.missed) setErr("partial");
+      else toast(n ? t("campus.updated", { count: n }) : t("campus.upToDate")); await load();
     } catch (e) { fail(e); } finally { setBusy(false); }
   }
   async function off() {

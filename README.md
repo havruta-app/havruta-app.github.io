@@ -52,6 +52,16 @@ Course-centric social learning that runs entirely in the browser. It works with 
 | **Reliability**: tabs stay in step (lock one, all lock), a recovery screen on errors with an emergency encrypted backup, a storage meter, and an "update ready" banner instead of a surprise reload | ✅ |
 | Light / dark / system theme, compact density, phone bottom bar with counters, WhatsApp sharing (with a warning for group invites) | ✅ |
 
+### Notion, bulk download and Campus Packs
+
+Tried in demo mode and automated tests, not yet with a real Notion account, a real course download or a real university login.
+
+| What | Where |
+|---|---|
+| **Notion without a server**: import an exported ZIP or Markdown into a course's notebook (formulas, toggles and tables kept, toggles become flashcards); export deadlines as a Notion-ready CSV; copy a note for Notion; one external notebook link per course | Course → Notebook, Calendar, course header |
+| **Download all course files as one ZIP**, in folders by section, by file type and with sizes; PDFs open in a tab instead of downloading. Files that a Moodle site blocks go through the extension | Course → Materials |
+| **Campus Packs** for the Technion, Tel Aviv, the Hebrew University, Ben-Gurion and Haifa: links, grade statistics of past semesters (Technion and Tel Aviv, from open sources; the other three have none yet), and deadlines from systems outside Moodle through the extension. Each student loads only their own pack | My campus (`#/campus`) |
+
 ### New in v2.0
 
 Not yet tried on a real course or between real devices unless noted. Everything opens in demo mode (`?demo=student`, `?demo=staff`).
@@ -103,7 +113,9 @@ The **folder on this computer** option needs no registration. It uses the File S
 2. The tab opens Moodle's own mobile-login page (`/admin/tool/mobile/launch.php`), the same page the official Moodle app uses. The user logs in there as usual, SSO included.
 3. Moodle answers with `moodlemobile://token=…`. The extension checks Moodle's signature (`md5(wwwroot + passport)`), closes the tab, and passes the token **only** to the Havruta tab that asked.
 
-The extension stores nothing, sends nothing anywhere else, and runs its bridge script only on Havruta pages.
+From version 0.8.0 it can also read deadlines from a university system the student connects on the My campus screen (Webcourse, WebWork and others). Which sites may be read is fixed inside the extension and each needs its own approval; the list of selectors is refreshed from this site but is data only. Only a title, a date and a link reach Havruta.
+
+The extension keeps no token, sends nothing anywhere else, and runs its bridge script only on Havruta pages.
 
 **Install:** the Connect page has a step-by-step guide that turns green once the extension is detected. In short: download `havruta-extension.zip` → unzip → `chrome://extensions` (or `edge://extensions`) → Developer mode → **Load unpacked** → choose the folder. A Firefox build (`havruta-extension-firefox.zip`) is made by the same script. The extension has been submitted to the Chrome Web Store and Edge Add-ons (in review); once approved, installing is one click from the store and updates arrive automatically. Store steps are in [`docs/free-extension-stores.md`](docs/free-extension-stores.md).
 
@@ -164,6 +176,9 @@ Included third-party code keeps its own license:
 - כרטיסיות זיכרון עם חזרה מרווחת, Cloze, מצב "המבחן מחר", הוספה של כמה בבת אחת, דירוג מהמקלדת או בהחלקה, וייבוא/ייצוא Anki.
 - עוזר AI במפתח שלכם: בוחרים מה הוא קורא (קבצים, פתקים, הודעות סגל, סילבוס, מועדים), רואים עלות משוערת לפני השליחה, ומקבלים מקורות שנפתחים בעמוד המדויק. מכל תשובה אפשר ליצור פתק, דף נוסחאות, כרטיסיות, קוויז או משימה ביומן. בלי מפתח אפשר לחפש באותו חומר.
 - פיד קורס, מבחני עבר ושחזורים, קבוצות מוצפנות עם לוח משימות וסקרים, וחדרי למידה חיים עם קול, וידאו, שיתוף מסך ולוח ציור.
+- **Notion בלי שרת:** ייבוא קובץ ZIP או Markdown למחברת של הקורס, ייצוא מועדים ל-CSV שמתאים ל-Notion, והעתקת פתק ל-Notion.
+- **הורדת כל קבצי הקורס ב-ZIP אחד**, מסודר לפי יחידות. קובצי PDF נפתחים בלשונית במקום לרדת.
+- **חבילות קמפוס** לטכניון, תל אביב, העברית, בן-גוריון וחיפה: קישורים, ציוני קורסים מסמסטרים קודמים (כרגע רק לטכניון ולתל אביב, ממקורות פתוחים), ומועדים ממערכות שאינן Moodle דרך התוסף. עוד לא נבדק מול חשבון אמיתי.
 - **חדש ב-v2.0, לסטודנטים:** יומן שינויים מאז הסנכרון האחרון, מכסות הגשה עם זריקת הציון הנמוך, תיק מילואים מוצפן שלא יוצא מהמכשיר, פרקים בהקלטות, PDF לצד הסיכום, הגדרת קורס מתוך הסילבוס, מצב הגשה בזוג וניסוח ערעור.
 - **חדש ב-v2.0, במערכת השעות:** בנייה אוטומטית לפי העדפות, חלונות זמן משותפים בקישור, עץ קדמים וייבוא קטלוג ידני.
 - **חדש ב-v2.0, לסגל:** סימולטור פקטור (בזיכרון בלבד), בנק הערות לבדיקה, תור חי לשעות קבלה, מד דופק לכיתה, בדיקת קורס לפני הסמסטר והודעת הבהרות.

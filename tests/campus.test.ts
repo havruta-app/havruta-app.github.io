@@ -4,9 +4,10 @@ import fs from "node:fs";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { db, exportSnapshot, isDeviceLocalKey, type PlannerItem } from "../src/db/db";
 import { goodRow, readHistograms, rowsFor } from "../src/campus/data";
+import { draftFromItem, itemFromDraft } from "../src/planner/personal";
 import { campusesFor, campusOf, loadPack } from "../src/campus/registry";
 import { CAMPUS_IDS, type HistogramRow, type Histograms } from "../src/campus/types";
-import { applyRefresh, courseFor, goodItems, mergePortal, portalAddress, removePortalItems, savePortal, savePortalItems } from "../src/campus/portals";
+import { applyRefresh, courseFor, goodItems, mergePortal, portalAddress, portalStates, removePortalItems, savePortal, savePortalItems } from "../src/campus/portals";
 
 const read = (p: string) => JSON.parse(fs.readFileSync(p, "utf8"));
 type Engine = { parse: (t: string, r: unknown, b: string) => { items?: { externalId: string; title: string; due: number; url: string | null }[]; error?: string }; safeLink: (h: string, b: string) => string | null };
@@ -136,6 +137,20 @@ describe("selector engine", () => {
     const table = `<table><tr><th>שם</th><th>פורסם</th><th>מועד הגשה</th></tr><tr><td>הגשה 2</td><td>3.4.27</td><td>13.4.27</td></tr><tr><td>הגשה 3</td><td>3.4.27</td><td>טרם נקבע</td></tr></table>`;
     expect(E.parse(table, SEL.portals["bgu-portal"], "https://bgu4u.bgu.ac.il/x").items!.map((i) => [i.title, i.due])).toEqual([["הגשה 2", at("2027-04-13T23:59:00+03:00")]]);
   });
+  it("takes the first deadline, not a late or grading date after it", () => {
+    const one = (t: string) => E.parse(`<ul><li><a href="/w">x</a> ${t}</li></ul>`, SEL.portals["bgu-portal"], "https://bgu4u.bgu.ac.il/x").items!.map((i) => i.due);
+    const want = at("2027-01-05T23:59:00+02:00");
+    expect(one("Due 5/1/2027, late submission until 12/1/2027")).toEqual([want]);
+    expect(one("Late submission until 12/1/2027. Due 5/1/2027")).toEqual([want]);
+    expect(one("להגשה עד 5/1/2027. ציונים עד 20/1/2027")).toEqual([want]);
+    expect(one("ציונים עד 20/1/2027")).toEqual([]);
+  });
+  it("names tasks by the task when the link is a submit button, and finds the right date column", () => {
+    const rows = (n: number) => `<table><tr><th>Task</th><th>Submission</th><th>Due date</th></tr>${Array.from({ length: n }, (_, i) => `<tr><td>HW${i + 1}</td><td><a href="/submit">Submit</a></td><td>${i + 5}/1/2027</td></tr>`).join("")}</table>`;
+    const read = (n: number) => E.parse(rows(n), SEL.portals["bgu-portal"], "https://bgu4u.bgu.ac.il/x").items!;
+    expect(read(2).map((i) => i.title)).toEqual(["HW1", "HW2"]);
+    expect(read(1)[0].externalId).toBe(read(2)[0].externalId);
+  });
   it("keeps tasks with different addresses apart, and removes session keys from links", () => {
     const rows = (a: string, b: string) => E.parse(`<table><tr><td><a href="${a}">Homework 1</a></td><td>due 5/1/2027</td></tr><tr><td><a href="${b}">Homework 1</a></td><td>due 6/1/2027</td></tr></table>`, SEL.portals["tau-portal"], "https://my.tau.ac.il/x").items!;
     expect(rows("/hw.aspx?course=1&id=5", "/hw.aspx?course=2&id=9").map((i) => i.url)).toEqual(["https://my.tau.ac.il/hw.aspx?course=1&id=5", "https://my.tau.ac.il/hw.aspx?course=2&id=9"]);
@@ -177,19 +192,33 @@ describe("portal tasks", () => {
     expect(m).toMatchObject({ due: item.due + 9 * 86400, title: "שלי" });
     expect(m.endAt).toBeUndefined();
   });
+  it("survives the calendar's edit dialog", () => {
+    const [row] = mergePortal("webwork", [item], [], [], 1);
+    const mine = itemFromDraft({ ...draftFromItem({ ...row, tags: ["x"] }), title: "mine" }, { ...row, tags: ["x"] });
+    expect(mine).toMatchObject({ title: "mine", source: "webwork", externalId: "a", portal: row.portal, tags: ["x"] });
+    expect(mergePortal("webwork", [item], [mine], [])).toEqual([]);
+  });
+  it("a task renamed at the university stays the same task", () => {
+    const [row] = mergePortal("webwork", [item], [], [], 1), next = { ...item, externalId: "a2", title: "HW 1 (updated)" };
+    const [m] = mergePortal("webwork", [next], [{ ...row, status: "done" }], []);
+    expect(m).toMatchObject({ id: row.id, externalId: "a2", title: "HW 1 (updated)", status: "done" });
+    expect(mergePortal("webwork", [next], [m], [])).toEqual([]);
+  });
   it("a refresh leaves out what the student left out, and does nothing after a disconnect", async () => {
     await savePortal("webwork", { pages: [], skip: ["b"] });
-    expect(await applyRefresh("webwork", [item, { ...item, externalId: "b" }])).toBe(1);
+    expect(await applyRefresh("webwork", { items: [item, { ...item, externalId: "b", url: undefined }], missed: null })).toBe(1);
+    const { lastSync } = (await portalStates()).webwork!;
+    await applyRefresh("webwork", { items: [item], missed: "login" });
+    expect((await portalStates()).webwork!.lastSync).toBe(lastSync);
     await savePortal("webwork", null);
-    expect(await applyRefresh("webwork", [{ ...item, externalId: "c" }])).toBeNull();
+    expect(await applyRefresh("webwork", { items: [{ ...item, externalId: "c" }], missed: null })).toBeNull();
     expect(await db.plannerItems.count()).toBe(1);
   });
-  it("tasks removed by disconnecting come back when picked again; tasks the student deleted do not", async () => {
-    await savePortalItems("webwork", [item, { ...item, externalId: "b" }], true);
+  it("tasks removed by disconnecting come back when connected again; tasks the student deleted do not", async () => {
+    await savePortalItems("webwork", [item, { ...item, externalId: "b" }]);
     await db.plannerItems.update("portal:webwork:b", { deleted: true });
     await removePortalItems("webwork");
-    expect(await savePortalItems("webwork", [item, { ...item, externalId: "b" }])).toBe(0);
-    expect(await savePortalItems("webwork", [item, { ...item, externalId: "b" }], true)).toBe(1);
+    expect(await savePortalItems("webwork", [item, { ...item, externalId: "b" }])).toBe(1);
     expect((await db.plannerItems.toArray()).filter((p) => !p.deleted).map((p) => p.id)).toEqual(["portal:webwork:a"]);
   });
   it("goes into the backup, and only open tasks leave on disconnect", async () => {
