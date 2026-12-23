@@ -173,6 +173,10 @@ Every one of these is loaded on demand and stays out of the first load.
 
 **Campus Packs** (`src/campus/`): `types.ts` is the contract, `registry.ts` picks the pack from the account's institution and imports only that file, `packs/*.ts` hold links and portals as plain data, `data.ts` shows the last copy of the published files at once and refreshes it behind. The whole histogram file is downloaded and searched on the device, so no server learns which course was looked up.
 
+**What students know about a course** (`CourseInsights.tsx`) is shown inside the timetable, on My campus and in the course: past grades, averages by lecturer (`staff.ts`, from `staff.json`), reviews and Havruta's own ratings. Tel Aviv publishes grades per group, so an average there is of the lecturer's own group; elsewhere it is of the whole course in the semesters they taught, and the screen says which. Technion reviews are read live from CheeseFork's public database, one course at a time when its details open (`cfReviews.ts`); they are never copied into this repository, and writers' names are dropped.
+
+**Campus maps** (`CampusMap.tsx`, `mapData.ts`) are drawn from `public/campus-packs/<id>/map.json`, which `tools/campus-map/build.py` makes from Overture Maps (OpenStreetMap data, ODbL). Run it by hand about once a year. No map service is called and location is never requested. A building in a timetable is linked only when the match is clear.
+
 **Deadlines from other systems**
 
 ```

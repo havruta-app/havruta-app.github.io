@@ -1,12 +1,15 @@
 /** The extras for the student's own university: links, past grade statistics, deadlines from other systems, and how fresh the data is. */
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CAMPUS_IDS, type CampusId, type CampusManifest, type CampusPack, type ExternalPortal } from "../campus/types";
 import { loadPack } from "../campus/registry";
 import { loadManifest } from "../campus/data";
 import { useCampuses } from "../campus/useCampuses";
-import CourseHistogramCard from "../campus/CourseHistogramCard";
-import { loadHistograms, rowsFor } from "../campus/data";
+import CourseInsights from "../campus/CourseInsights";
+import { campusCatalog } from "../campus/catalog";
+import { lecturersOf } from "../campus/staff";
+import { codeForms } from "../mail/match";
+import type { PlanCourse } from "../schedule/model";
 import { disconnectPortal, fetchPortal, portalAddress, PortalFail, portalsReady, portalStates, removePortalItems, savePortal, applyRefresh, savePortalItems, type PortalError, type PortalItem, type PortalState } from "../campus/portals";
 import { detectExtension } from "../moodle/extension";
 import { isDemo } from "../demo/mode";
@@ -14,6 +17,8 @@ import { ISSUES_URL } from "../components/StuckHelp";
 import { Alert, Button, Card, Input, PageTitle } from "../components/ui";
 import { AppIcon, IconBadge } from "../components/ui/AppIcons";
 import { toast } from "../components/fx";
+
+const CampusMap = lazy(() => import("../campus/CampusMap"));
 
 export default function CampusPage() {
   const { t, i18n } = useTranslation();
@@ -47,6 +52,7 @@ function Pack({ id, lang, status }: { id: CampusId; lang: "he" | "en"; status?: 
   const { t, i18n } = useTranslation();
   const [pack, setPack] = useState<CampusPack | null>(null), [failed, setFailed] = useState(false);
   useEffect(() => { let live = true; setPack(null); void loadPack(id).then((p) => live && setPack(p)).catch(() => live && setFailed(true)); return () => { live = false; }; }, [id]);
+  const { tab, place } = useTab();
   if (failed) return <Alert tone="error">{t("campus.loadFailed")}</Alert>;
   if (!pack) return null;
   const name = pack.displayName[lang];
@@ -54,29 +60,32 @@ function Pack({ id, lang, status }: { id: CampusId; lang: "he" | "en"; status?: 
   const report = `${ISSUES_URL}?${new URLSearchParams({ labels: `campus-pack-drift,${id}`, title: `[campus] ${id}: something changed`, body: `Campus: ${id}\nWhat changed or stopped working:\n\n(Please don't include personal details, grades or passwords.)` })}`;
   return (
     <div className="space-y-4" data-campus={id}>
-      <Card className="space-y-3">
-        <h2 className="font-bold text-slate-900">{name}</h2>
-        <ul className="grid gap-2 sm:grid-cols-2">
-          {pack.campusShortcuts.map((s) => {
-            const inside = s.url.startsWith("#");
-            return (
-              <li key={s.id}><a href={s.url} {...(inside ? {} : { target: "_blank", rel: "noopener noreferrer" })} className="flex h-full min-h-12 items-center gap-3 rounded-xl border border-slate-200 bg-white p-2.5 transition hover:border-slate-300 hover:bg-slate-50">
+      <nav className="flex gap-1 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-1" aria-label={name}>
+        {TABS.map(([k, icon]) => <a key={k} href={`#/campus?tab=${k}`} aria-current={tab === k ? "page" : undefined} className={`flex min-h-10 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-center text-xs font-medium sm:flex-row sm:text-sm ${tab === k ? "bg-brand-50 text-brand-700" : "text-slate-600 hover:bg-slate-50"}`}><AppIcon n={icon} /> {t(`campus.tab.${k}`)}</a>)}
+      </nav>
+      {tab === "courses" && <CourseFinder pack={pack} />}
+      {tab === "map" && <Suspense fallback={<div className="h-80 animate-pulse rounded-2xl bg-slate-100" />}><CampusMap campus={id} lang={lang} place={place} /></Suspense>}
+      {tab === "sites" && (
+        <Card className="space-y-3">
+          <div><h2 className="font-bold text-slate-900">{t("campus.sites")}</h2><p className="text-sm leading-relaxed text-slate-600">{t("campus.sitesHint")}</p></div>
+          <ul className="grid gap-2 sm:grid-cols-2">
+            {pack.campusShortcuts.filter((s) => !s.url.startsWith("#")).map((s) => (
+              <li key={s.id}><a href={s.url} target="_blank" rel="noopener noreferrer" className="flex h-full min-h-12 items-center gap-3 rounded-xl border border-slate-200 bg-white p-2.5 transition hover:border-slate-300 hover:bg-slate-50">
                 <IconBadge n={s.icon} tone="teal" size={32} />
                 <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-slate-800">{s.label[lang]}</span>{s.note && <span className="block text-xs leading-relaxed text-slate-500">{s.note[lang]}</span>}</span>
-                {!inside && <span className="text-slate-400"><AppIcon n="external" /></span>}
+                <span className="text-slate-400"><AppIcon n="external" /></span>
               </a></li>
-            );
-          })}
-        </ul>
-      </Card>
-      <Stats pack={pack} />
-      <Card className="space-y-4">
+            ))}
+          </ul>
+        </Card>
+      )}
+      {tab === "deadlines" && <Card className="space-y-4">
         <div>
           <h2 className="font-bold text-slate-900">{t("campus.connect", { name })}</h2>
           <p className="text-sm leading-relaxed text-slate-600">{t("campus.connectHint")}</p>
         </div>
         {pack.externalPortals.map((p) => <Portal key={p.source} p={p} lang={lang} />)}
-      </Card>
+      </Card>}
       <p className="px-1 text-xs leading-relaxed text-slate-500">
         {status?.status === "ok" && day && <>{t("campus.fresh", { date: day })} · </>}
         {status?.status === "stale" && <>{t("campus.stale", { date: day || "—" })} · </>}
@@ -86,26 +95,58 @@ function Pack({ id, lang, status }: { id: CampusId; lang: "he" | "en"; status?: 
   );
 }
 
-function Stats({ pack }: { pack: CampusPack }) {
+/** Any course of this university, by name or number: what past semesters and other students say about it. */
+function CourseFinder({ pack }: { pack: CampusPack }) {
   const { t } = useTranslation();
-  const [q, setQ] = useState(""), [code, setCode] = useState(""), [miss, setMiss] = useState(false);
-  async function find() {
-    const c = q.replace(/\D/g, "");
-    setCode(c);
-    try { const h = await loadHistograms(pack.institutionId); setMiss(!h || !rowsFor(h, c).length); } catch { setMiss(true); }
+  const id = pack.institutionId;
+  const [q, setQ] = useState(""), [picked, setPicked] = useState<PlanCourse | null>(null);
+  const [cat, setCat] = useState<Awaited<ReturnType<typeof campusCatalog>> | null>(null), [failed, setFailed] = useState(false);
+  const wanted = q.trim().length > 1;
+  useEffect(() => {
+    if (!wanted || cat) return;
+    let live = true; setFailed(false);
+    void campusCatalog(id).then((c) => live && setCat(c)).catch(() => live && setFailed(true));
+    return () => { live = false; };
+  }, [wanted, id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const digits = q.replace(/\D/g, ""), words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const forms = digits.length >= 5 ? codeForms(digits) : digits.length >= 3 ? [digits] : [];
+  const hits = !wanted || !cat ? [] : cat.list.filter((c) => (forms.length ? forms.some((f) => c.code.replace(/\D/g, "").includes(f)) : words.every((w) => c.name.toLowerCase().includes(w)))).slice(0, 12);
+  async function pick(c: PlanCourse) {
+    setPicked(c); setQ("");
+    if (cat?.full) await cat.full(c.code).then((f) => setPicked((p) => (p?.code === c.code ? f : p))).catch(() => { /* the name is enough */ });
   }
+  const typed = forms.find((f) => f.length >= 7); // a course that isn't taught this semester still has a past
   return (
     <Card className="space-y-3">
-      <h2 className="font-bold text-slate-900">{t("campus.histogram")}</h2>
-      {!pack.histogramLoader ? <p className="text-sm leading-relaxed text-slate-600">{t("campus.noStats")}</p> : <>
-        <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); void find(); }}>
-          <Input value={q} onChange={(e) => setQ(e.target.value)} inputMode="numeric" dir="ltr" placeholder={pack.institutionId === "tau" ? "0368-2160" : "02340218"} aria-label={t("campus.courseCode")} className="min-w-0 flex-1" />
-          <Button type="submit" disabled={q.replace(/\D/g, "").length < 5}><AppIcon n="search" /> {t("campus.find")}</Button>
-        </form>
-        {code && (miss ? <p className="text-sm text-slate-600" role="status">{t("campus.noCourse")}</p> : <CourseHistogramCard campus={pack.institutionId} code={code} bare untitled />)}
-      </>}
+      <div><h2 className="font-bold text-slate-900">{t("campus.finder")}</h2><p className="text-sm leading-relaxed text-slate-600">{t(pack.histogramLoader ? "campus.finderHint" : "campus.finderHintOwn")}</p></div>
+      <div>
+        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("campus.finderPh")} aria-label={t("campus.finderPh")} />
+        {wanted && (
+          <ul className="mt-1 max-h-72 overflow-y-auto rounded-xl border border-slate-200" aria-label={t("campus.finder")}>
+            {hits.map((c) => <li key={c.code}><button type="button" className="flex min-h-10 w-full items-center gap-2 px-3 py-2 text-start text-sm hover:bg-slate-50" onClick={() => void pick(c)}><span dir="ltr" className="font-mono text-xs text-slate-500">{c.code}</span><span className="min-w-0 flex-1 break-words">{c.name}</span></button></li>)}
+            {!hits.length && (typed ? <li><button type="button" className="flex min-h-10 w-full items-center gap-2 px-3 py-2 text-start text-sm hover:bg-slate-50" onClick={() => { setPicked({ code: typed, name: "", groups: [] } as unknown as PlanCourse); setQ(""); }}><AppIcon n="search" /> {t("campus.byNumber", { code: typed })}</button></li>
+              : <li className="px-3 py-2 text-sm text-slate-500" role="status">{t(failed ? "campus.loadFailed" : cat ? "campus.noHits" : "campus.reading")}</li>)}
+          </ul>
+        )}
+      </div>
+      {picked && (
+        <div className="space-y-3 rounded-xl border border-slate-200 p-3" data-picked={picked.code}>
+          <p className="font-semibold text-slate-900">{picked.name && <bdi>{picked.name} </bdi>}<span dir="ltr" className="font-mono text-xs font-normal text-slate-500">{picked.code}</span></p>
+          <CourseInsights institutionId={`il-${id}`} code={picked.code} lecturers={lecturersOf(picked)} />
+          <a href="#/schedule" className="inline-flex min-h-9 items-center gap-1.5 text-sm font-medium text-brand-700 hover:underline"><AppIcon n="grid" /> {t("campus.toTimetable")}</a>
+        </div>
+      )}
     </Card>
   );
+}
+
+const TABS = [["courses", "search"], ["map", "map"], ["deadlines", "clock"], ["sites", "building"]] as const;
+/** The open tab, and the place to show on the map, are in the address. */
+function useTab() {
+  const read = () => { const p = new URLSearchParams(location.hash.split("?")[1] ?? ""); return { tab: TABS.find(([k]) => k === p.get("tab"))?.[0] ?? "courses", place: p.get("place") }; };
+  const [v, setV] = useState(read);
+  useEffect(() => { const h = () => setV(read()); window.addEventListener("hashchange", h); return () => window.removeEventListener("hashchange", h); }, []);
+  return v;
 }
 
 function Portal({ p, lang }: { p: ExternalPortal; lang: "he" | "en" }) {

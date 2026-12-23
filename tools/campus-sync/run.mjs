@@ -4,7 +4,7 @@
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { checkHistograms, countRows, keepsUp, sameData } from "./schema.mjs";
+import { checkHistograms, checkStaff, countRows, keepsUp, packStaff, sameData } from "./schema.mjs";
 
 export const CAMPUSES = ["technion", "tau", "huji", "bgu", "haifa"];
 /** Campuses with an open source of grade statistics. The others show links only until there is one. */
@@ -22,12 +22,19 @@ export async function run({ root, only, now = new Date(), adapters = ADAPTERS, l
     const prev = old?.packs?.[id], file = join(root, id, "histograms.json"), current = read(file);
     if (!adapters[id]) { manifest.packs[id] = { status: "no-source" }; return; }
     try {
-      const { source, courses } = await (await adapters[id]()).collect({ sinceYear: now.getFullYear() - YEARS });
+      const { source, courses, staff, groups } = await (await adapters[id]()).collect({ sinceYear: now.getFullYear() - YEARS });
       // A semester that has not started yet is a typing mistake at the source.
       for (const [c, r] of Object.entries(courses)) { courses[c] = r.filter((x) => Number(x[0].slice(0, 4)) <= now.getFullYear()); if (!courses[c].length) delete courses[c]; }
       const next = { v: 1, id, source, updatedAt: day(now), courses: Object.fromEntries(Object.entries(courses).sort(([a], [b]) => (a < b ? -1 : 1)).map(([c, r]) => [c, r.sort((x, y) => (x[0] < y[0] ? 1 : x[0] > y[0] ? -1 : x[1] < y[1] ? 1 : -1))])) };
       checkHistograms(next, id); keepsUp(next, current);
       if (!sameData(next, current)) { mkdirSync(join(root, id), { recursive: true }); writeFileSync(file, JSON.stringify(next) + "\n"); log(`${id}: ${countRows(next)} rows, written`); } else log(`${id}: no change`);
+      if (staff && Object.keys(staff).length) {
+        const f = join(root, id, "staff.json"), had = read(f), s = packStaff({ id, updatedAt: day(now), staff, groups, codes: new Set(Object.keys(next.courses)) });
+        checkStaff(s, id);
+        const size = (x) => Object.keys(x?.courses ?? {}).length;
+        if (size(s) < size(had) / 2) log(`${id}: too few lecturers, keeping the last file`);
+        else if (JSON.stringify({ ...s, updatedAt: 0 }) !== JSON.stringify({ ...had, updatedAt: 0 })) writeFileSync(f, JSON.stringify(s) + "\n");
+      }
       manifest.packs[id] = { status: "ok", lastSuccessAt: day(now), courses: Object.keys(next.courses).length };
     } catch (e) {
       const why = String(e?.message ?? e).split("\n")[0].slice(0, 160);

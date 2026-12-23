@@ -60,7 +60,7 @@ Tried in demo mode and automated tests, not yet with a real Notion account, a re
 |---|---|
 | **Notion without a server**: import an exported ZIP or Markdown into a course's notebook (formulas, toggles and tables kept, toggles become flashcards); export deadlines as a Notion-ready CSV; copy a note for Notion; one external notebook link per course | Course → Notebook, Calendar, course header |
 | **Download all course files as one ZIP**, in folders by section, by file type and with sizes; PDFs open in a tab instead of downloading. Files that a Moodle site blocks go through the extension | Course → Materials |
-| **Campus Packs** for the Technion, Tel Aviv, the Hebrew University, Ben-Gurion and Haifa: links, grade statistics of past semesters (Technion and Tel Aviv, from open sources; the other three have none yet), and deadlines from systems outside Moodle through the extension. Each student loads only their own pack | My campus (`#/campus`) |
+| **Campus Packs** for the Technion, Tel Aviv, the Hebrew University, Ben-Gurion and Haifa: course search with past grades, lecturers and reviews, a campus map drawn in the app, the official sites, grade statistics of past semesters (Technion and Tel Aviv, from open sources; the other three have none yet), and deadlines from systems outside Moodle through the extension. Each student loads only their own pack | My campus (`#/campus`) |
 
 ### New in v2.0
 

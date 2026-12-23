@@ -22,6 +22,10 @@ import { resolveBounds, termAt, termOf } from "../schedule/semesterDates";
 import { SemesterBounds } from "../schedule/SemesterBounds";
 import { useIsAdmin } from "../admin/useIsAdmin";
 import { isCampus } from "../campus/registry";
+import { headline, lecturersOf } from "../campus/staff";
+import { loadHistograms } from "../campus/data";
+import type { Histograms } from "../campus/types";
+import { semLabel as shortSem } from "../util/semester";
 import type { Hit } from "../schedule/allCatalogs";
 import { AppIcon } from "../components/ui/AppIcons";
 import { codeTarget, ColorButton } from "../components/CourseColor";
@@ -30,13 +34,16 @@ import { degreeOf } from "../grades/degrees";
 import { useDegrees } from "../grades/degreeStore";
 const DegreeTree = lazy(() => import("../schedule/DegreeTree"));
 const CatalogTools = lazy(() => import("../schedule/CatalogTools"));
-const CourseHistogramCard = lazy(() => import("../campus/CourseHistogramCard"));
+const CourseInsights = lazy(() => import("../campus/CourseInsights"));
 const AdminCatalog = lazy(() => import("../schedule/AdminCatalog"));
 const ImportToCalendarDialog = lazy(() => import("../schedule/ImportDialog").then((m) => ({ default: m.ImportToCalendarDialog })));
 
 type Source = "technion" | "tau" | "bgu" | StaticSource | "manual";
 const INSTITUTION_SOURCE: Record<string, Source> = { "il-technion": "technion", "il-tau": "tau", "il-bgu": "bgu",
   ...Object.fromEntries(Object.entries(STATIC_SOURCES).map(([src, v]) => [v.institution, src as Source])) };
+const institutionOf = (s: Source) => Object.entries(INSTITUTION_SOURCE).find(([, v]) => v === s)?.[0];
+/** The buildings of a course, without room numbers. */
+const placesOf = (c: PlanCourse) => [...new Set(c.groups.flatMap((g) => g.lessons).map((l) => (l.where ?? "").replace(/\s*\d+\s*$/, "").trim()).filter((w) => /\p{L}{2}/u.test(w)))].slice(0, 5);
 const SOURCES: Source[] = ["technion", "tau", "bgu", ...(Object.keys(STATIC_SOURCES) as StaticSource[])];
 const isBguSem = (s: string) => /^\d{4}-\d$/.test(s);
 interface Plan { source: Source; sem: string; codes: string[]; manual: PlanCourse[]; prefs: Prefs; locked: Record<string, string>; done?: string[]; mode?: "auto" | "self"; build?: Record<string, Record<string, string>>; extra?: { from: string; to: string }[]; /** Teaching dates the student set, by "source:semester". */ dates?: Record<string, { start: string; end: string }> }
@@ -169,6 +176,12 @@ export function SchedulePage() {
     return catalog.filter((c) => !inBasket.has(c.code) && (forms.some((f) => c.code.includes(f)) || (digits.length >= 3 && c.code.replace(/\D/g, "").includes(digits)) || norm(c.name).includes(n))).slice(0, 12);
   }, [catalog, q, plan?.codes, plan?.manual]);
 
+  /** Past averages, beside every course in the search and in the plan. */
+  const [past, setPast] = useState<Histograms | null>(null);
+  const campusId = plan && isCampus(plan.source) ? plan.source : null;
+  useEffect(() => { let live = true; setPast(null); if (campusId) void loadHistograms(campusId).then((h) => live && setPast(h)).catch(() => {}); return () => { live = false; }; }, [campusId]);
+  const pastMean = (code: string) => { const h = headline(past, code); return h ? <span className="shrink-0 rounded-md bg-slate-100 px-1.5 py-0.5 text-xs tabular-nums text-slate-600" title={t("campus.meanIn", { sem: shortSem(h.semester, t) })}>{t("campus.mean")} {h.mean.toLocaleString(undefined, { maximumFractionDigits: 1 })}</span> : null; };
+
   const [importOpen, setImportOpen] = useState(false);
   const [treeOpen, setTreeOpen] = useState(() => /[?&]tree=1/.test(location.hash));
   useEffect(() => {
@@ -246,7 +259,7 @@ export function SchedulePage() {
   /** Ben-Gurion: fetch the course's groups, then keep it with the plan (works offline afterwards). */
   const addBgu = async (c: PlanCourse) => {
     setAdding(c.code); setQ("");
-    try { const full = await bguCourse(plan.sem, c.code); setPlan((cur) => { const n = { ...(cur ?? EMPTY), manual: [...(cur?.manual ?? []), full] }; void setKV(KEY, n); return n; }); }
+    try { const full = await bguCourse(plan.sem, c.code); setPlan((cur) => { const n = { ...(cur ?? EMPTY), manual: [...(cur?.manual ?? []), full] }; void setKV(KEY, n); return n; }); setInfo(full.code); }
     catch { toast(t("schedule.loadFailed")); }
     finally { setAdding(""); }
   };
@@ -370,9 +383,10 @@ export function SchedulePage() {
                   <ul className="mt-1 max-h-64 overflow-y-auto rounded-lg border border-slate-200">
                     {hits.map((c) => (
                       <li key={c.code}>
-                        <button type="button" className="flex w-full items-center gap-2 px-3 py-2 text-start text-sm hover:bg-slate-50" disabled={!!adding} onClick={() => { if (plan.source === "bgu") void addBgu(c); else if (plan.source === "manual") { update({ manual: [...plan.manual, c] }); setQ(""); } else { update({ codes: [...plan.codes, c.code] }); setQ(""); } }}>
+                        <button type="button" className="flex w-full items-center gap-2 px-3 py-2 text-start text-sm hover:bg-slate-50" disabled={!!adding} onClick={() => { if (plan.source === "bgu") void addBgu(c); else if (plan.source === "manual") { update({ manual: [...plan.manual, c] }); setQ(""); } else { update({ codes: [...plan.codes, c.code] }); setQ(""); setInfo(c.code); } }}>
                           <span className="font-mono text-xs text-slate-500" dir="ltr">{c.code}</span>
                           <span className="flex-1 truncate">{c.name}</span>
+                          {pastMean(c.code)}
                           <span className="text-xs text-slate-500">{c.points ?? ""}</span>
                           <span className="text-brand-700"><AppIcon n="plus" /></span>
                         </button>
@@ -389,7 +403,8 @@ export function SchedulePage() {
                   <li key={c.code} className="rounded-lg border border-slate-200 p-2 text-sm" style={bar(tones, c.code)}>
                     <div className="flex items-center gap-2">
                       <ColorButton target={codeTarget(c.code, c.name)} tone={tones.get(c.code)} className="-my-1.5 -ms-1.5" />
-                      <span className="flex-1 truncate font-medium">{c.name}</span>
+                      <span className="min-w-0 flex-1 truncate font-medium">{c.name}</span>
+                      {pastMean(c.code)}
                       {!c.manual && <button type="button" aria-expanded={info === c.code} className="text-xs text-brand-700 hover:underline" onClick={() => setInfo(info === c.code ? null : c.code)}><AppIcon n="info" /> {t("schedule.details")}</button>}
                       {c.manual && <button type="button" className="text-xs text-brand-700 hover:underline" onClick={() => setEditing(c)}>{t("schedule.edit")}</button>}
                       <button type="button" aria-label={t("schedule.remove")} className="text-slate-400 hover:text-rose-600" onClick={() => remove(c.code)}><AppIcon n="x" /></button>
@@ -413,6 +428,11 @@ export function SchedulePage() {
                     </div>
                     {info === c.code && (
                       <div className="mt-2 space-y-1.5 border-t border-slate-100 pt-2 text-xs text-slate-600">
+                        {!c.manual && institutionOf(plan.source) && <Suspense fallback={<div className="h-24 animate-pulse rounded-xl bg-slate-100" />}><CourseInsights institutionId={institutionOf(plan.source)!} code={c.code} lecturers={lecturersOf(c)} /></Suspense>}
+                        {isCampus(plan.source) && !c.manual && placesOf(c).length > 0 && (
+                          <div className="flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2"><span><AppIcon n="map" /> {t("campus.map.show")}:</span>
+                            {placesOf(c).map((w) => <a key={w} href={`#/campus?tab=map&place=${encodeURIComponent(w)}`} className="rounded-full bg-slate-100 px-2 py-1 font-medium text-brand-700 hover:underline">{w}</a>)}</div>
+                        )}
                         {c.faculty && <div><AppIcon n="building" /> {c.faculty}</div>}
                         {c.staff && <div><AppIcon n="user" /> {c.staff}</div>}
                         {c.prereq && (
@@ -428,7 +448,6 @@ export function SchedulePage() {
                           </div>
                         )}
                         {c.noCredit?.length ? <div><AppIcon n="refresh" /> {t("schedule.noCredit")}: {c.noCredit.map(nameOf).join(", ")}</div> : null}
-                        {!c.manual && isCampus(plan.source) && <Suspense fallback={null}><CourseHistogramCard campus={plan.source} code={c.code} bare /></Suspense>}
                         {c.syllabus && <p className="leading-relaxed">{c.syllabus}{c.syllabus.length >= 700 ? "…" : ""}</p>}
                       </div>
                     )}

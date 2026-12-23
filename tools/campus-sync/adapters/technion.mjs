@@ -1,4 +1,4 @@
-/** Technion: the public "technion-histograms" repository (shown in CheeseFork). Only the numbers; staff names and pictures are not taken. */
+/** Technion: the public "technion-histograms" repository (shown in CheeseFork). The numbers and the names of the lecturers; e-mails and pictures are not taken. */
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -37,13 +37,26 @@ export function build(entries, sinceYear) {
   return courses;
 }
 
+/** Who lectured in each semester, by name only: { code: { "2024a": [name, …] } }. Tutors are left out. */
+export function buildStaff(entries, sinceYear) {
+  const staff = {};
+  for (const [path, body] of entries) {
+    const m = /^(\d{8})\/(\d{6})\/Staff\.json$/.exec(path), sem = m && semester(m[2]);
+    if (!sem || Number(sem.slice(0, 4)) < sinceYear) continue;
+    let j; try { j = JSON.parse(body); } catch { continue; }
+    const who = (Array.isArray(j) ? j : []).filter((x) => /^מרצה/.test(x?.title ?? "")).map((x) => x.name);
+    if (who.length) (staff[m[1]] ??= {})[sem] = who;
+  }
+  return staff;
+}
+
 export async function collect({ sinceYear }) {
   const dir = mkdtempSync(join(tmpdir(), "th-"));
   try {
     const git = (...a) => execFileSync("git", ["-C", dir, ...a], { maxBuffer: 1 << 28, encoding: "utf8", env: { ...process.env, GIT_TERMINAL_PROMPT: "0" }, timeout: 600_000 });
     git("init", "-q"); git("remote", "add", "origin", REPO); git("config", "remote.origin.promisor", "true"); git("config", "remote.origin.partialclonefilter", "blob:limit=3k");
     git("fetch", "-q", "--depth", "1", "--filter=blob:limit=3k", "origin", "main"); // the pictures are larger, so they stay there
-    const list = git("ls-tree", "-r", "FETCH_HEAD").split("\n").map((l) => /^\d+ blob ([0-9a-f]+)\t(\d{8}\/\d{6}\/Final\w*\.json)$/.exec(l)).filter(Boolean);
+    const list = git("ls-tree", "-r", "FETCH_HEAD").split("\n").map((l) => /^\d+ blob ([0-9a-f]+)\t(\d{8}\/\d{6}\/(?:Final\w*|Staff)\.json)$/.exec(l)).filter(Boolean);
     const out = spawnSync("git", ["-C", dir, "cat-file", "--batch"], { input: list.map((m) => m[1]).join("\n") + "\n", maxBuffer: 1 << 28, env: { ...process.env, GIT_NO_LAZY_FETCH: "1" } }).stdout;
     const entries = [];
     let at = 0;
@@ -54,6 +67,6 @@ export async function collect({ sinceYear }) {
       entries.push([m[2], out.toString("utf8", nl + 1, nl + 1 + size)]);
       at = nl + 1 + size + 1;
     }
-    return { source, courses: build(entries, sinceYear) };
+    return { source, courses: build(entries, sinceYear), staff: buildStaff(entries, sinceYear) };
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }

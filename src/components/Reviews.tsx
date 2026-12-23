@@ -23,6 +23,8 @@ function Scale({ label, value, onChange, ends }: { label: string; value: number;
   );
 }
 
+const Plain = ({ children, className }: { children: React.ReactNode; className?: string }) => <div className={className}>{children}</div>;
+
 function Form({ course, mine, onDone }: { course: Course; mine?: Review; onDone: () => void }) {
   const { t } = useTranslation();
   const [hours, setHours] = useState(mine?.hours ?? 6);
@@ -61,7 +63,9 @@ function Form({ course, mine, onDone }: { course: Course; mine?: Review; onDone:
   );
 }
 
-export default function Reviews({ course }: { course: Course }) {
+/** `embedded`: inside another card, in a narrow column (timetable, campus screen). */
+export default function Reviews({ course, embedded }: { course: Course; embedded?: boolean }) {
+  const Box = embedded ? Plain : Card;
   const { t } = useTranslation();
   const key = course.courseKey!;
   const all = useLiveQuery(() => listReviews(key), [key]);
@@ -83,12 +87,12 @@ export default function Reviews({ course }: { course: Course }) {
       <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-200"><div className="h-full rounded-full bg-brand-600" style={{ width: `${Math.min(100, frac * 100)}%` }} /></div></div>
   );
   return (
-    <div className="space-y-4">
-      <Card className="space-y-3">
-        <div className="flex flex-wrap items-center gap-2"><h2 className="flex-1 font-semibold"><AppIcon n="star" /> {t("reviews.title")}</h2>
+    <div className={embedded ? "space-y-3 border-t border-slate-100 pt-2" : "space-y-4"} data-own-reviews={embedded || undefined}>
+      <Box className="space-y-3">
+        <div className="flex flex-wrap items-center gap-2"><h2 className={`flex-1 font-semibold ${embedded ? "text-sm" : ""}`}><AppIcon n="star" /> {t(embedded ? "campus.ownReviews" : "reviews.title")}</h2>
           {s.n > 0 && <span className="text-xs text-slate-500">{t("reviews.count", { count: s.n })}</span>}</div>
         {s.n ? <>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" data-testid="review-stats">
+          <div className={`grid grid-cols-2 gap-2 ${embedded ? "" : "sm:grid-cols-4"}`} data-testid="review-stats">
             {stat("hourglass", t("reviews.hours"), one(s.hours), t("reviews.perWeek"), s.hours / 20)}
             {stat("scale", t("reviews.fair"), one(s.fair), "/ 5", s.fair / 5)}
             {stat("video", t("reviews.material"), one(s.material), "/ 5", s.material / 5)}
@@ -98,13 +102,13 @@ export default function Reviews({ course }: { course: Course }) {
         </> : <p className="text-sm text-slate-600">{t("reviews.none")}</p>}
         {myLock || enf.hiddenAuthors.has(me) ? <><Alert tone="error"><AppIcon n="ban" /> {t("mod.composerLocked")}</Alert>{mine && <Button variant="ghost" onClick={() => { if (confirm(t("reviews.withdrawQ"))) void sendReview(key, null).then(() => toast(t("reviews.withdrawn")), () => toast(t("reviews.failed"))); }}><AppIcon n="trash" /> {t("reviews.withdraw")}</Button>}</> : course.role === "staff" ? <p className="text-xs text-slate-500">{t("reviews.staff")}</p>
           : !open && me && <Button variant={s.n ? "subtle" : "primary"} onClick={() => setOpen(true)}><AppIcon n="write" /> {t(mine ? "reviews.edit" : "reviews.write")}</Button>}
-      </Card>
+      </Box>
       {open && me && <Form course={course} mine={mine} onDone={() => setOpen(false)} />}
-      {tips.length > 0 && <Card><h2 className="mb-2 font-semibold"><AppIcon n="bulb" /> {t("reviews.tips")}</h2>
+      {tips.length > 0 && <Box><h2 className="mb-2 font-semibold"><AppIcon n="bulb" /> {t("reviews.tips")}</h2>
         <ul className="divide-y divide-slate-100">{tips.map((r) => (
           <li key={r.author} className="flex items-start gap-2 py-3 text-sm"><div className="min-w-0 flex-1"><p className="break-words" dir="auto">{r.tip}</p>
             <p className="mt-1 text-xs text-slate-500">{r.sem ? `${t("reviews.sem")} ` : ""}{r.sem && <bdi dir="ltr">{r.sem}</bdi>}{r.author === me && ` · ${t("reviews.mine")}`}</p></div>
-            {r.author !== me && <ReportButton targetType="post" targetPubkey={r.author} eventId={r.id} courseHash={course.courseHash} excerpt={r.tip} />}</li>))}</ul></Card>}
+            {r.author !== me && <ReportButton targetType="post" targetPubkey={r.author} eventId={r.id} courseHash={course.courseHash} excerpt={r.tip} />}</li>))}</ul></Box>}
       <p className="text-xs text-slate-500">{t("reviews.note")}</p>
     </div>
   );

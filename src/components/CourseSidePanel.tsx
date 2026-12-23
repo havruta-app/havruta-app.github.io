@@ -12,7 +12,7 @@ import Changes from "./Changes";
 import { dueBetween, timeLeftText, type DueItem } from "../reminders";
 import { decodeEntities } from "../util/text";
 import { AppIcon } from "./ui/AppIcons";
-import CourseHistogramCard from "../campus/CourseHistogramCard";
+import CourseInsights from "../campus/CourseInsights";
 import { campusOf } from "../campus/registry";
 import { courseCodeOf } from "../mail/match";
 
@@ -114,7 +114,7 @@ export default function CourseSidePanel({ course, recCount, onTab, onOpenMessage
           )}
         </Panel>
       )}
-      {campus && code && <CourseHistogramCard campus={campus} code={code} />}
+      {campus && code && <Panel icon="chart" title={t("campus.about")}><CourseInsights institutionId={`il-${campus}`} code={code} own={false} /></Panel>}
     </div>
   );
 }

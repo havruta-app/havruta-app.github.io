@@ -16,7 +16,7 @@ export function readHistograms(x: unknown, id: CampusId): Histograms | null {
   return h?.v === 1 && h.id === id && h.courses && typeof h.courses === "object" && /^https:\/\//.test(h.source?.url ?? "") && typeof h.source.name === "string" ? h : null;
 }
 
-async function swr(path: string): Promise<unknown> {
+export async function swr(path: string): Promise<unknown> {
   const url = new URL(path, document.baseURI).toString();
   const cache = "caches" in globalThis ? await caches.open(CACHE).catch(() => null) : null;
   const old = await cache?.match(url);
@@ -32,7 +32,7 @@ async function swr(path: string): Promise<unknown> {
 }
 
 const loaded = new Map<string, Promise<unknown>>();
-const once = <T>(key: string, get: () => Promise<T>): Promise<T> => {
+export const once = <T>(key: string, get: () => Promise<T>): Promise<T> => {
   let p = loaded.get(key) as Promise<T> | undefined;
   if (!p) { p = get(); loaded.set(key, p); p.catch(() => loaded.delete(key)); }
   return p;

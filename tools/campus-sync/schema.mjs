@@ -33,6 +33,36 @@ export function checkHistograms(d, id) {
   }
   return n;
 }
+/**
+ * staff.json: { v:1, id, updatedAt, names: [name, …], courses: { "<code>": { "2026a": [name number, …] } }, groups: { "<code>": [[name number, semester, students, mean], …] } }
+ * Names of lecturers as their university publishes them with the course, without e-mails or any other detail.
+ */
+export function packStaff({ id, updatedAt, staff = {}, groups = {}, codes }) {
+  const names = [], at = new Map();
+  const no = (raw) => {
+    const n = String(raw ?? "").replace(/[\u0000-\u001f\u202a-\u202e\u2066-\u2069<>]/g, " ").replace(/\s+/g, " ").trim();
+    if (n.length < 3 || n.length > 60 || /[@\d]/.test(n)) return -1;
+    if (!at.has(n)) at.set(n, names.push(n) - 1);
+    return at.get(n);
+  };
+  const courses = {}, gs = {};
+  for (const code of Object.keys(staff).filter((c) => codes.has(c)).sort()) {
+    const sems = Object.entries(staff[code]).sort(([a], [b]) => (a < b ? 1 : -1)).map(([s, who]) => [s, [...new Set(who.map(no))].filter((x) => x >= 0).slice(0, 12)]).filter(([, w]) => w.length);
+    if (sems.length) courses[code] = Object.fromEntries(sems);
+  }
+  for (const code of Object.keys(groups).filter((c) => codes.has(c)).sort()) {
+    const rows = groups[code].map(([n, s, c, m]) => [no(n), s, c, m]).filter((r) => r[0] >= 0);
+    if (rows.length) gs[code] = rows;
+  }
+  return { v: 1, id, updatedAt, names, courses, groups: gs };
+}
+export function checkStaff(d, id) {
+  if (!d || d.v !== 1 || d.id !== id || !Array.isArray(d.names)) throw new Error("staff: wrong version or id");
+  if (!d.names.every((n) => text(n, 60) && !/[@\d<>]/.test(n))) throw new Error("staff: a name with more than a name in it");
+  const who = (x) => Number.isInteger(x) && x >= 0 && x < d.names.length, sem = (s) => /^\d{4}[abs]$/.test(s);
+  for (const [c, sems] of Object.entries(d.courses)) if (!/^\d{5,9}$/.test(c) || !Object.entries(sems).every(([s, w]) => sem(s) && Array.isArray(w) && w.every(who))) throw new Error(`staff: bad course ${c}`);
+  for (const [c, rows] of Object.entries(d.groups)) if (!rows.every((r) => r.length === 4 && who(r[0]) && sem(r[1]) && num(r[2], MIN_STUDENTS, 20000) && num(r[3], 0, 100))) throw new Error(`staff: bad group in ${c}`);
+}
 export const countRows = (d) => Object.values(d?.courses ?? {}).reduce((n, r) => n + r.length, 0);
 
 /** Last known good: a new file with under half the rows of the current one is more likely a broken source than news. */

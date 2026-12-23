@@ -1,4 +1,4 @@
-/** Tel Aviv: grade distributions published by the Arazim Project (TAU Factor data). Whole course only, not per group or lecturer. */
+/** Tel Aviv: grade distributions published by the Arazim Project (TAU Factor data), for the whole course and for each lecturer's own group. */
 import { MIN_STUDENTS } from "../schema.mjs";
 
 const URLS = ["https://tau-tools.vercel.app/data/grades.json", "https://arazim-project.com/data/grades.json"];
@@ -28,13 +28,48 @@ export function build(all, sinceYear) {
   }
   return courses;
 }
+/** Who taught what: every lecturer of a semester, and the average of a group that had one lecturer of its own. */
+export function buildStaff(all, offerings, sinceYear) {
+  const staff = {}, groups = {};
+  for (const [s, courses] of Object.entries(offerings)) {
+    const sem = semester(s);
+    if (!sem || Number(sem.slice(0, 4)) < sinceYear) continue;
+    for (const [code, c] of Object.entries(courses ?? {})) {
+      if (!all?.[code]?.[s]) continue;
+      const who = new Map();
+      for (const g of c?.groups ?? []) {
+        const name = String(g?.lecturer ?? "").trim();
+        if (name && !(g.lessons ?? []).every((l) => /תרגיל|תרגול|מעבדה/.test(l?.type ?? "") )) who.set(g.group, name);
+      }
+      if (!who.size) continue;
+      (staff[code] ??= {})[sem] = [...new Set([...who.values()].flatMap((x) => x.split(/\s*,\s*/)))];
+      for (const [id, name] of who) {
+        const r = id !== "00" && !name.includes(",") && (all[code][s][id] ?? []).map((g) => row(sem, g)).find((x) => x?.[1] === "final");
+        if (r && r[4] !== null) (groups[code] ??= []).push([name, sem, r[2], r[4]]);
+      }
+    }
+  }
+  return { staff, groups };
+}
+
+/** Which semester files to ask for: a missing one is only a gap, never a failure. */
+async function offeringsOf(all, base, sinceYear, fetchImpl) {
+  const sems = [...new Set(Object.values(all).flatMap((c) => Object.keys(c ?? {})))].filter((s) => { const x = semester(s); return x && Number(x.slice(0, 4)) >= sinceYear && Number(x.slice(0, 4)) <= new Date().getFullYear(); });
+  const out = {};
+  for (const s of sems) {
+    try { const r = await fetchImpl(new URL(`courses-${s}.json`, base), { signal: AbortSignal.timeout(60_000), headers: { "User-Agent": "havruta-campus-sync" } }); if (r.ok) out[s] = await r.json(); } catch { /* a gap */ }
+  }
+  return out;
+}
+
 export async function collect({ sinceYear, fetchImpl = fetch }) {
   let last;
   for (const u of URLS) {
     try {
       const r = await fetchImpl(u, { signal: AbortSignal.timeout(120_000), headers: { "User-Agent": "havruta-campus-sync" } });
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      return { source, courses: build(await r.json(), sinceYear) };
+      const all = await r.json();
+      return { source, courses: build(all, sinceYear), ...buildStaff(all, await offeringsOf(all, u, sinceYear, fetchImpl), sinceYear) };
     } catch (e) { last = e; }
   }
   throw last;

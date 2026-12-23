@@ -19,9 +19,23 @@ for (const [width, lang, dark] of SIZES) {
       await expectNoOverflow(page, `campus ${id}`);
       if (id === "huji") await shot("huji");
     }
-    await page.getByLabel(he ? "מספר קורס" : "Course number").fill("234218"); // the old number of 02340218
-    await page.getByRole("button", { name: he ? "חיפוש" : "Search", exact: true }).last().click();
+    // Everything about a course is here: past grades, lecturers and reviews, without leaving Havruta.
+    await page.getByLabel(he ? "שם או מספר קורס" : "Course name or number").fill("234218"); // the old number of 02340218
+    await page.getByRole("button", { name: /02340218/ }).first().click();
     await expect(page.locator("[data-histogram]")).toBeVisible();
+    await expect(page.locator("[data-cf-reviews] li").first()).toBeVisible();
+    await expect(page.locator("[data-own-reviews]")).toBeVisible();
+    await expectNoOverflow(page, "finder"); await shot("finder");
+    await page.getByRole("link", { name: he ? "מפה" : "Map", exact: true }).click();
+    await expect(page.locator("[data-map]")).toBeVisible();
+    await page.getByLabel(he ? "חיפוש בניין" : "Search for a building").fill(he ? "טאוב" : "Taub");
+    await page.getByRole("list", { name: he ? "בניינים שנמצאו" : "Buildings found" }).getByRole("button").first().click();
+    await expect(page.locator("[data-place]")).toContainText(he ? "טאוב" : "Taub");
+    await page.locator("[data-map]").press("+");
+    await expectNoOverflow(page, "map"); await shot("map");
+    await page.getByRole("link", { name: he ? "אתרים רשמיים" : "Official sites" }).click();
+    await expect(page.locator("[data-campus] a[target=_blank]").first()).toBeVisible(); await shot("sites");
+    await page.getByRole("link", { name: he ? "מועדי הגשה" : "Deadlines", exact: true }).click();
     const portal = page.locator('[data-portal="webwork"]');
     await portal.getByRole("switch").check();
     await portal.getByRole("button", { name: he ? "קריאת המועדים" : "Read deadlines" }).click();
@@ -35,9 +49,28 @@ for (const [width, lang, dark] of SIZES) {
     await page.keyboard.press("Control+k");
     await page.getByRole("dialog").getByRole("combobox").fill("WebWork 7");
     await expect(page.getByRole("dialog").getByRole("option").first()).toContainText("WebWork 7");
-    await page.getByRole("dialog").getByRole("combobox").fill("CheeseFork");
-    await expect(page.getByRole("dialog").getByRole("option").first()).toContainText("CheeseFork");
+    await page.getByRole("dialog").getByRole("combobox").fill(he ? "מפת הקמפוס" : "Campus map");
+    await expect(page.getByRole("dialog").getByRole("option").first()).toContainText(he ? "מפת הקמפוס" : "Campus map");
     await page.keyboard.press("Escape");
+    expect(errors).toEqual([]);
+  });
+
+  test(`timetable: choosing a course shows its past grades and reviews, ${tag}`, async ({ page, errors }) => {
+    await page.setViewportSize({ width, height: 860 });
+    await enterDemo(page, { lang, dark });
+    const out: string[] = []; page.on("request", (r) => { if (/firestore|cheesefork/.test(r.url())) out.push(r.url()); });
+    await go(page, "#/schedule");
+    const search = page.getByRole("textbox", { name: he ? /חיפוש/ : /search/i }).first();
+    await search.fill("02340218");
+    const box = page.locator('[data-insights="02340218"]');
+    const hit = page.getByRole("button", { name: /02340218/ }).first();
+    if (await hit.isVisible().catch(() => false)) await hit.click(); else { await search.fill(""); await page.getByRole("button", { name: he ? "פרטים" : "Details" }).first().click(); }
+    await expect(page.locator("[data-insights]").first()).toBeVisible();
+    if (await box.count()) await expect(box.locator("[data-histogram]")).toBeVisible();
+    await expect(page.locator("[data-cf-reviews] li").first()).toBeVisible();
+    await expectNoOverflow(page, "timetable insights");
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/campus-timetable-${width}-${lang}.png`, fullPage: true });
+    expect(out).toEqual([]); // the demo never calls another site
     expect(errors).toEqual([]);
   });
 
