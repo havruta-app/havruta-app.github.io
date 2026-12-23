@@ -20,18 +20,18 @@ describe("reminders through the extension", () => {
     expect(show.map((r: { id: string; at: number }) => [r.id, r.at])).toEqual([["a", 20]]); expect(later).toHaveLength(1);
   });
   it("arms the next one, shows it, opens the right screen, and erases everything when turned off", async () => {
-    let now = 1000, ok = true; const store: Record<string, unknown> = {}, log: string[] = []; let alarm: number | null = null;
+    let now = 1000, badge = ""; const store: Record<string, unknown> = {}, log: string[] = []; let alarm: number | null = null;
     const chrome = {
       storage: { local: { get: async (k: string) => ({ [k]: store[k] }), set: async (o: object) => void Object.assign(store, structuredClone(o)), remove: async (k: string) => void delete store[k] } },
-      permissions: { contains: async () => ok, remove: async () => { ok = false; } }, alarms: { create: async (_: string, o: { when: number }) => { alarm = o.when; }, clear: async () => { alarm = null; } },
+      permissions: { contains: async () => true }, action: { setBadgeText: async (o: { text: string }) => { badge = o.text; } }, alarms: { create: async (_: string, o: { when: number }) => { alarm = o.when; }, clear: async () => { alarm = null; } },
       runtime: { getURL: (x: string) => x }, notifications: { create: async (id: string) => log.push(id), clear: () => {} },
       tabs: { query: async () => [], create: async (o: { url: string }) => log.push(o.url) },
     };
     const r = createReminders({ chrome, now: () => now });
-    await r.set([rem("a", 9000, 50_000), rem("b", 20_000, 50_000)], "https://h.example/"); expect(alarm).toBe(9000);
+    await r.from("https://h.example/"); await r.set([rem("a", 9000, 50_000), rem("b", 20_000, 50_000)], [{ due: 50_000, title: "a", body: "", route: "#/" }]); expect(badge).toBe("1"); expect(alarm).toBe(9000);
     now = 9001; await r.fire(); expect(log).toEqual(["#/course/x\na"]); expect(alarm).toBe(20_000);
     await r.clicked(log[0]); expect(log[1]).toBe("https://h.example/#/course/x");
-    await r.off(); expect(store).toEqual({}); expect(alarm).toBeNull(); expect(ok).toBe(false);
+    await r.off(); expect(store).toEqual({ appBase: "https://h.example/" }); expect(alarm).toBeNull(); expect(badge).toBe("");
   });
   it("Havruta hands over only what is still ahead", () => {
     const list = reminderList([{ id: "a", courseId: "c", courseName: "C", name: "N", due: 100 * 3600, kind: "assign", url: "#/x" }], [72, 24, 6], (k, o) => `${k}|${o?.name ?? o?.when}`, (s) => `${s / 3600}h`, 50 * H);

@@ -12,6 +12,7 @@ import { StorageCard } from "../components/StorageCard";
 import { ModerationStatus } from "../components/ModerationUI";
 import { Suspense, lazy, useEffect, useState, type ReactNode } from "react";
 const SessionSettings = lazy(() => import("../components/SessionMode").then((m) => ({ default: m.SessionSettings })));
+const NotifyCenter = lazy(() => import("../components/NotifyCenter"));
 const NotesAppsCard = lazy(() => import("../components/NotesApps").then((m) => ({ default: m.NotesAppsCard })));
 import { useTranslation } from "react-i18next";
 import { LANGUAGES, setLanguage } from "../i18n";
@@ -84,10 +85,10 @@ export function SettingsPage() {
   const isOpen = (id: GroupId) => openIds.includes(id);
   const toggle = (id: GroupId) => store(isOpen(id) ? openIds.filter((x) => x !== id) : [...openIds, id]);
   const setAll = (open: boolean) => store(open ? GROUPS.map((g) => g.id) : []);
-  // Other screens ask for a card ("set-cloud"): open its group and scroll to it.
+  // Other screens ask for a card ("set-cloud", or a link to #/settings#set-cloud): open its group and scroll to it.
   useEffect(() => {
     const jump = () => {
-      const id = sessionStorage.getItem("havruta.scrollTo");
+      const id = sessionStorage.getItem("havruta.scrollTo") ?? /^#\/settings#([\w-]+)$/.exec(location.hash)?.[1];
       if (!id) return;
       sessionStorage.removeItem("havruta.scrollTo");
       const g = GROUPS.find((x) => (x.ids as readonly string[]).includes(id));
@@ -96,7 +97,8 @@ export function SettingsPage() {
     };
     jump();
     addEventListener("havruta:settings-jump", jump);
-    return () => removeEventListener("havruta:settings-jump", jump);
+    addEventListener("hashchange", jump);
+    return () => { removeEventListener("havruta:settings-jump", jump); removeEventListener("hashchange", jump); };
   }, []);
   return (
     <div className="mx-auto max-w-2xl space-y-4">
@@ -139,7 +141,7 @@ export function SettingsPage() {
         <div id="set-storage" className="scroll-mt-28"><StorageCard /></div>
       </SettingsGroup>
       <SettingsGroup id="reminders" open={isOpen("reminders")} onToggle={() => toggle("reminders")}>
-        <div id="set-reminders" className="scroll-mt-28 space-y-4"><LiveCalendar /><ReminderSettings /></div>
+        <div id="set-reminders" className="scroll-mt-28 space-y-4"><Suspense fallback={null}><NotifyCenter /></Suspense><ReminderSettings /><LiveCalendar /></div>
       </SettingsGroup>
       <SettingsGroup id="ai" open={isOpen("ai")} onToggle={() => toggle("ai")}>
         <div id="set-ai" className="scroll-mt-28"><AiSettings /></div>

@@ -48,7 +48,7 @@
     }
     if (d?.type === "havruta:reminders" && typeof d.requestId === "string") {
       const send = (m) => window.postMessage({ type: "havruta:reminders-result", requestId: d.requestId, ...m }, location.origin);
-      try { chrome.runtime.sendMessage({ type: d.type, items: d.items, ask: d.ask === true, off: d.off === true }, (res) => send(chrome.runtime.lastError || !res ? { ok: false, error: "EXTENSION_ERROR" } : res)); }
+      try { chrome.runtime.sendMessage({ type: d.type, what: d.what, items: d.items, next: d.next, data: d.data, phone: d.phone, hello: d.hello, test: d.test, now: d.now === true, ask: d.ask === true, off: d.off === true }, (res) => send(chrome.runtime.lastError || !res ? { ok: false, error: "EXTENSION_ERROR" } : res)); }
       catch { send({ ok: false, error: "EXTENSION_ERROR" }); }
     }
     if ((d?.type === "havruta:request-token" || d?.type === "havruta:request-access" || d?.type === "MOODLE_SESSION_LOGIN") && typeof d.siteUrl === "string" && typeof d.requestId === "string") {

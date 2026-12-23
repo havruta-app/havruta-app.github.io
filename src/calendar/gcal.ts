@@ -26,8 +26,18 @@ export async function eventId(key: string): Promise<string> {
   return "hv" + [...new Uint8Array(h)].slice(0, 16).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+/**
+ * Google rings the phone at these times, also while Havruta is closed. A calendar an app creates has no reminders of its
+ * own, so each event carries them. Google counts back from the event's start, at most 4 weeks, up to 5 times.
+ */
+function rings(minutes: number[]) {
+  const m = [...new Set(minutes.map((x) => Math.round(x)))].filter((x) => x >= 0 && x <= 40320).slice(0, 5);
+  return { useDefault: false, overrides: m.map((x) => ({ method: "popup", minutes: x })) };
+}
+const DEADLINE_MIN = 30; // a deadline is drawn as the half hour that ends at it
+
 /** The events to put in Google: weekly classes (repeating) and dated items. Pure, for tests. */
-export function buildEvents(classes: ClassSlot[], due: DueItem[], o: { tz: string; site: string; now: Date; deadlinePrefix: string }): { key: string; body: Record<string, unknown> }[] {
+export function buildEvents(classes: ClassSlot[], due: DueItem[], o: { tz: string; site: string; now: Date; deadlinePrefix: string; offsets?: number[]; classMin?: number }): { key: string; body: Record<string, unknown> }[] {
   const out: { key: string; body: Record<string, unknown> }[] = [];
   for (const c of classes) {
     if (c.deleted) continue;
@@ -44,6 +54,7 @@ export function buildEvents(classes: ClassSlot[], due: DueItem[], o: { tz: strin
       summary: c.title, location: c.location || undefined, description: c.who || undefined,
       start: { dateTime: localIso(s), timeZone: o.tz }, end: { dateTime: localIso(e), timeZone: o.tz },
       recurrence: [`RRULE:FREQ=WEEKLY;UNTIL=${until.replace(/-/g, "")}T235959Z`], colorId: c.kind === "tutorial" ? "2" : c.kind === "lab" ? "6" : "9",
+      reminders: rings(o.classMin ? [o.classMin] : []),
     } });
   }
   for (const i of due) {
@@ -56,9 +67,12 @@ export function buildEvents(classes: ClassSlot[], due: DueItem[], o: { tz: strin
     else if (i.personal && i.personal.kind !== "homework") { start = { dateTime: localIso(at), timeZone: o.tz }; end = { dateTime: localIso(new Date(at.getTime() + 3600_000)), timeZone: o.tz }; }
     else { start = { dateTime: localIso(new Date(at.getTime() - 1800_000)), timeZone: o.tz }; end = { dateTime: localIso(at), timeZone: o.tz }; }
     const deadline = !i.personal || i.personal.kind === "homework";
+    const before = i.personal?.remindMin ? [i.personal.remindMin] : (o.offsets ?? []).map((h) => h * 60);
+    // A whole day starts at midnight: remind at nine in the morning of the days before.
+    const ring = i.personal?.allDay ? before.filter((m) => m >= 1440).map((m) => m - 540) : before.map((m) => m - (start.dateTime === localIso(at) ? 0 : DEADLINE_MIN));
     out.push({ key: `due:${i.id}`, body: {
       summary: deadline ? `${o.deadlinePrefix} ${i.name}` : i.name, description: [i.courseName, link].filter(Boolean).join("\n"),
-      start, end, colorId: i.personal?.kind === "exam" ? "11" : deadline ? "5" : undefined, source: { title: "Havruta", url: link },
+      start, end, colorId: i.personal?.kind === "exam" ? "11" : deadline ? "5" : undefined, source: { title: "Havruta", url: link }, reminders: rings(ring),
     } });
   }
   return out;
@@ -82,13 +96,38 @@ async function calendarId(token: string, tz: string): Promise<string> {
   return id;
 }
 
+const SENT_KEY = "gcal.sent"; // what Google has: a short mark for each class and dated item
+const DAY = 86400;
+export const CLASS_MIN = "gcal.classMin";
+async function gather(deadlinePrefix: string) {
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Jerusalem", now = new Date(), sec = Math.floor(now.getTime() / 1000);
+  const { dueBetween, reminderSettings } = await import("../reminders");
+  const [classes, due, { offsets }, classMin] = await Promise.all([db.classes.toArray(), dueBetween(sec - DAY, sec + 120 * DAY), reminderSettings(), getKV<number>(CLASS_MIN, 0)]);
+  const site = `${location.origin}${location.pathname}`;
+  return { tz, events: buildEvents(classes, due, { tz, site, now, deadlinePrefix, offsets, classMin }), marks: marksOf(classes, due, [offsets, classMin]) };
+}
+interface Marks { due: Record<string, number>; classes: string; rings: string }
+export const marksOf = (classes: ClassSlot[], due: DueItem[], ring: unknown): Marks => ({
+  due: Object.fromEntries(due.filter((i) => !i.personal?.done).map((i) => [i.id, i.due])),
+  classes: JSON.stringify(classes.filter((c) => !c.deleted).map((c) => [c.id, c.day, c.start, c.end, c.until]).sort()), rings: JSON.stringify(ring),
+});
+/** How many things differ from what Google has, among the next two weeks: added, moved, or handed in meanwhile. */
+export function behind(sent: Marks, now: Marks, sec: number): number {
+  const soon = (t?: number) => t !== undefined && t > sec && t < sec + 14 * DAY;
+  const ids = new Set([...Object.keys(sent.due), ...Object.keys(now.due)]);
+  return [...ids].filter((id) => sent.due[id] !== now.due[id] && (soon(sent.due[id]) || soon(now.due[id]))).length + (sent.classes !== now.classes ? 1 : 0) + (sent.rings !== now.rings ? 1 : 0);
+}
+/** When the calendar was last updated (0: never), and how much changed since. */
+export async function calendarState(): Promise<{ last: number; changed: number }> {
+  const last = await getKV<number>("gcal.lastSync", 0);
+  if (!last) return { last, changed: 0 };
+  const sent = await getKV<Marks | null>(SENT_KEY, null);
+  return { last, changed: sent ? behind(sent, (await gather("")).marks, Math.floor(Date.now() / 1000)) : 1 };
+}
+
 /** Push everything for the next ~4 months. Returns how many events were written and removed. */
 export async function syncToGoogle(token: string, opts: { deadlinePrefix: string; onProgress?: (done: number, total: number) => void }): Promise<{ written: number; removed: number }> {
-  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Jerusalem";
-  const now = new Date();
-  const { dueBetween } = await import("../reminders");
-  const [classes, due] = await Promise.all([db.classes.toArray(), dueBetween(Math.floor(now.getTime() / 1000) - 86400, Math.floor(now.getTime() / 1000) + 120 * 86400)]);
-  const events = buildEvents(classes, due, { tz, site: `${location.origin}${location.pathname}`, now, deadlinePrefix: opts.deadlinePrefix });
+  const s = await gather(opts.deadlinePrefix), { tz, events } = s;
   const cal = encodeURIComponent(await calendarId(token, tz));
   const ids = await Promise.all(events.map((e) => eventId(e.key)));
   let done = 0, written = 0;
@@ -111,6 +150,7 @@ export async function syncToGoogle(token: string, opts: { deadlinePrefix: string
     if (r.ok || r.status === 404 || r.status === 410) removed++;
   }
   await setKV(IDS_KEY, ids);
+  await setKV(SENT_KEY, s.marks);
   await setKV("gcal.lastSync", Date.now());
   return { written, removed };
 }

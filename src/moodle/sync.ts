@@ -352,6 +352,8 @@ export async function syncGrades(account: Account, only?: Set<number>) {
   }));
   await recordChanges(news);
   if (announced.length && (await getKV<boolean>("grades.notify", true))) {
+    // With the background check on, the extension tells the computer and the phone, once.
+    if ((await getKV("remind.watch", false)) && (await (await import("../reminders/viaExtension")).watchTells(announced.map((a) => a.courseId)).catch(() => false))) return announced.length;
     const { notifyIfAllowed } = await import("../reminders");
     const { default: i18n } = await import("../i18n");
     const one = announced.length === 1 ? announced[0] : null;

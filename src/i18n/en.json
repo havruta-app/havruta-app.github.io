@@ -657,12 +657,18 @@
     "nothingToExport": "No upcoming deadlines to export. Refresh your courses from Moodle and try again.",
     "exported_one": "Downloaded a calendar file with 1 deadline. Open it to add it to your calendar.",
     "exported_other": "Downloaded a calendar file with {{count}} deadlines. Open it to add them to your calendar.",
-    "closedNote": "Havruta has no server, so it can only remind you while it's open (in a tab or as an installed app). For reminders that always arrive, even when you're not in Havruta, add the deadlines to your calendar: the file includes alarms at the times you chose, and your calendar (Google, Outlook or iPhone) reminds you.",
+    "closedNote": "Havruta has no server. For reminders that arrive while it is closed, sync to Google Calendar (in the card above) or add the deadlines to your calendar as a file: it includes alerts at the times you chose.",
     "filterLabel": "Filter by institution",
     "allInstitutions": "All institutions",
     "badge": "Number on the app icon: items due today that aren't done",
-    "ext": "Also remind me while Havruta is closed (through the extension)",
-    "extNote": "Works while the browser is open. The extension gets only the task name, course and date. If you submitted and have not opened Havruta since, an extra reminder may come."
+    "watchText": {
+      "grade": "A new grade was published",
+      "assign": "New assignment",
+      "many": "New in Moodle",
+      "manyBody": "{{n}} new grades and assignments are waiting in Havruta.",
+      "expired": "The Moodle connection expired",
+      "expiredBody": "Background checks stopped. Open Havruta and connect again."
+    }
   },
   "diag": {
     "title": "Moodle connection check",
@@ -4163,7 +4169,10 @@
     "any2": "On your phone: add your calendar app's widget to the home screen.",
     "ics": "Download .ics file",
     "live": "Live calendar from Moodle",
-    "shortcuts": "Once installed, long-press the icon for shortcuts to the calendar, quick add, timetable and focus."
+    "shortcuts": "Once installed, long-press the icon for shortcuts to the calendar, quick add, timetable and focus.",
+    "rings": "Your phone will ring before deadlines and exams at the times you chose in Settings.",
+    "ringsEdit": "Change the times",
+    "classRing": "Also ring 15 minutes before every class"
   },
   "examHub": {
     "tab": "Exam hub",
@@ -5778,5 +5787,81 @@
     "prevPicture": "Previous picture",
     "nextPicture": "Next picture",
     "pictureOf": "Picture {{at}} of {{n}}"
+  },
+  "notify": {
+    "title": "What notifies you, and where",
+    "intro": "Havruta has no server. Here you see what works while it is closed, and turn on what you want.",
+    "demo": "Nothing is sent in demo mode.",
+    "state": {
+      "on": "On",
+      "off": "Off",
+      "act": "Needs attention"
+    },
+    "turnOn": "Turn on",
+    "turnOff": "Turn off",
+    "connect": "Connect",
+    "update": "Update",
+    "disconnect": "Disconnect",
+    "refused": "The permission was not given, so this stays off.",
+    "needsExt": "Needs the browser extension, version 0.10.0 or later.",
+    "open": {
+      "title": "While Havruta is open",
+      "body": "Deadline reminders and new grades on this device. Turn on in the \"Deadline reminders\" card below."
+    },
+    "calendar": {
+      "title": "Reminders from Google Calendar",
+      "body": "Your phone rings before deadlines and exams even while Havruta is closed, with no computer and no extension.",
+      "behind_one": "One change is not in the calendar yet.",
+      "behind_other": "{{count}} changes are not in the calendar yet.",
+      "fresh": "Up to date. Synced {{date}}.",
+      "nudge_one": "Your Google calendar is out of date: one change is not in it, and reminders follow the old list.",
+      "nudge_other": "Your Google calendar is out of date: {{count}} changes are not in it, and reminders follow the old list."
+    },
+    "remind": {
+      "title": "Reminders on this computer while Havruta is closed",
+      "body": "As long as the browser is open. If you submitted and have not opened Havruta since, an extra reminder may come."
+    },
+    "watch": {
+      "title": "New grades and assignments",
+      "body": "The extension checks Moodle every half hour while the browser is open (not at night). It holds the Moodle key in memory only, so after restarting the browser open Havruta once. The grade itself never appears. Institutions connected through the browser without a key are not checked in the background.",
+      "checked": "Last check: {{date}}",
+      "soon": "The first check runs in the next few minutes.",
+      "nothing": "There are no courses to check in the background right now."
+    },
+    "phone": {
+      "title": "Notifications to your phone",
+      "body": "A new grade or assignment this computer finds also reaches your phone, even while Havruta is closed there. Encrypted, no extra app.",
+      "needsWatch": "The phone is connected. To get notifications on it, also turn on \"New grades and assignments\"."
+    },
+    "computer": {
+      "title": "New grades and assignments from your computer",
+      "body": "If you have a computer with the extension, it sends an encrypted notification here about a new grade or assignment, even while Havruta is closed on the phone. The computer has to be on, with a browser open.",
+      "silent": "This phone is ready. If nothing arrives, connect again."
+    }
+  },
+  "push": {
+    "helloTitle": "Phone connected",
+    "helloBody": "New grades and assignments your computer finds will arrive here.",
+    "testTitle": "Test from your computer",
+    "testBody": "This is what notifications on the phone look like.",
+    "test": "Test",
+    "again": "New code",
+    "connecting": "Connecting…",
+    "connected": "Connected. A first notification was sent to the phone.",
+    "sent": "A notification was sent to the phone.",
+    "typeCode": "On the phone: Settings → Reminders → \"New grades and assignments from your computer\" → Connect. Type here the code it shows.",
+    "codeLabel": "Code from the phone",
+    "showCode": "On the computer: Settings → Reminders → \"Notifications to your phone\" → Connect, and type there:",
+    "codeLife": "The code works for 10 minutes. Connecting again replaces a computer connected before.",
+    "iosHome": "On iPhone, first add Havruta to the Home Screen (Share → Add to Home Screen) and open it from there.",
+    "cant": "This browser can't receive notifications.",
+    "err": {
+      "code": "The code has 12 characters. Check that none is missing.",
+      "notFound": "No phone was found with this code. Check it, or make a new one on the phone.",
+      "relays": "The code could not be passed on. Check your internet connection and try again.",
+      "send": "The phone's push service did not take the message. Try again in a moment.",
+      "gone": "The phone is no longer connected. Connect again with a new code.",
+      "phone": "The phone's browser could not turn on notifications. Try again."
+    }
   }
 }

@@ -71,6 +71,8 @@ For "sync to Google Calendar" (timetable and exams): Google Cloud Console → AP
 - ⬜ Publishing a moderation list and a report through real relays. The development sandbox cannot reach public relays.
 - ⬜ File attachments from Google Drive and Dropbox at the new address.
 - ⬜ Installing the app to the Home Screen on an iPhone and getting a notification.
+- ⬜ Connecting a real phone to the extension (Settings → Reminders) and getting the test notification with Havruta closed: once on Android, once on iPhone.
+- ⬜ A Google Calendar reminder ringing on a real phone after a sync.
 - ⬜ The staff key line in a real Technion Moodle profile: a staff post should show 🎓 ✓.
 - ⬜ Staff tools → course snapshot on a real course with a TA account (the whole-class grade report needs grading rights).
 - ⬜ Google, Microsoft and Dropbox sign-in popups on the live site, now that the page has a Content-Security-Policy. If a popup is blank or a console error says "Refused to … Content Security Policy", copy that line to me.

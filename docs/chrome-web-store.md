@@ -31,7 +31,8 @@ Publishing turns installation into one click on **Add to Chrome**: no zip file a
 
 ## Next version: 0.10.0 (not submitted)
 
-New: reminders for deadlines while Havruta is closed.
-- **Justification for `notifications` (optional permission):** "Shown only after the student turns on reminders in Havruta and approves. The extension then displays reminders for the student's own assignment deadlines while the browser is open."
-- **Data usage:** the names, courses and dates of the student's assignments are kept on the device until the reminder is shown. Nothing is sent anywhere.
+New, all off until the student turns it on: reminders for deadlines while Havruta is closed, a background check for new grades and assignments, encrypted notifications to the student's own phone, and a popup with the coming deadlines.
+- **Justification for `notifications` (optional permission):** "Shown only after the student turns them on in Havruta and approves. The extension then displays reminders for the student's own deadlines, and a notice when a new grade or assignment appears in their Moodle, while the browser is open."
+- **Justification for the push hosts (optional host permissions: `fcm.googleapis.com`, `web.push.apple.com`, `updates.push.services.mozilla.com`, `*.notify.windows.com`):** "Requested one at a time, only when the student connects their own phone. The extension sends the student's own notifications, end-to-end encrypted by the Web Push standard, to the push service of their phone's browser. No server of ours is involved."
+- **Data usage:** the names, courses and dates of the student's assignments are kept on the device until the reminder is shown. The Moodle key for the background check is held in memory only and sent only to the student's own Moodle. A notification to the phone carries a course or assignment name, never a grade, encrypted.
 - Until it is approved, the option does not appear to people with an older version.

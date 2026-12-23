@@ -4,7 +4,7 @@
  * (chrome.storage.local), each entry until its time, and erased when the student turns this off.
  */
 export const REMIND_ALARM = "reminders";
-const KEY = "reminders", MAX = 200;
+const KEY = "reminders", BASE = "appBase", MAX = 200;
 const text = (v, n) => (typeof v === "string" ? v.slice(0, n) : "");
 
 export function cleanReminders(raw) {
@@ -12,6 +12,10 @@ export function cleanReminders(raw) {
   return raw.slice(0, MAX).flatMap((r) => (r && Number.isFinite(r.at) && Number.isFinite(r.due) && typeof r.id === "string" && r.id && text(r.title, 1)
     ? [{ id: r.id.slice(0, 200), at: r.at, due: r.due, title: text(r.title, 120), body: text(r.body, 200), route: /^#\/[^\s]{0,300}$/.test(r.route) ? r.route : "#/" }] : []));
 }
+
+/** The nearest tasks, for the toolbar button. */
+export const cleanNext = (raw) => (Array.isArray(raw) ? raw : []).slice(0, 30).flatMap((r) => (r && Number.isFinite(r.due) && text(r.title, 1)
+  ? [{ due: r.due, title: text(r.title, 120), body: text(r.body, 100), route: /^#\/[^\s]{0,300}$/.test(r.route) ? r.route : "#/" }] : []));
 
 /** What to show now (one for each task, the latest), and what stays for later. A task whose time has passed is dropped. */
 export function takeDue(items, now) {
@@ -21,41 +25,51 @@ export function takeDue(items, now) {
 }
 
 export function createReminders({ chrome, now = Date.now }) {
-  const load = async () => (await chrome.storage.local.get(KEY))[KEY] ?? { items: [], base: "" };
+  const load = async () => (await chrome.storage.local.get(KEY))[KEY] ?? { items: [], next: [] };
+  const base = async () => (await chrome.storage.local.get(BASE))[BASE] ?? "";
   const allowed = () => chrome.permissions.contains({ permissions: ["notifications"] });
+  /** How many tasks are due within a day, on the toolbar button. */
+  async function badge() {
+    const n = (await load()).next.filter((r) => r.due > now() && r.due < now() + 86_400_000).length;
+    await chrome.action?.setBadgeBackgroundColor?.({ color: "#b45309" });
+    await chrome.action?.setBadgeText({ text: n ? String(n) : "" });
+  }
   async function arm() {
+    await badge();
     const { items } = await load(), next = Math.min(...items.map((r) => r.at));
     if (Number.isFinite(next)) await chrome.alarms.create(REMIND_ALARM, { when: Math.max(next, now() + 1000) });
     else await chrome.alarms.clear(REMIND_ALARM);
   }
-  async function set(raw, base) {
-    const items = cleanReminders(raw);
-    if (items.length) await chrome.storage.local.set({ [KEY]: { items, base } });
+  async function set(raw, list) {
+    const items = cleanReminders(raw), next = cleanNext(list);
+    if (items.length || next.length) await chrome.storage.local.set({ [KEY]: { items, next } });
     else await chrome.storage.local.remove(KEY);
     await arm();
     return items.length;
   }
-  async function off() {
-    await set([]);
-    await chrome.permissions.remove({ permissions: ["notifications"] }).catch(() => {});
-  }
+  const off = () => set([]);
+  const show = (r) => chrome.notifications.create(`${r.route}\n${r.id}`, { type: "basic", iconUrl: chrome.runtime.getURL("icon128.png"), title: r.title, message: r.body });
   async function fire() {
     const saved = await load();
     if (!saved.items.length) return;
     if (!(await allowed())) return void (await set([]));
-    const { show, later } = takeDue(saved.items, now());
-    if (later.length) await chrome.storage.local.set({ [KEY]: { ...saved, items: later } }); else await chrome.storage.local.set({ [KEY]: { ...saved, items: [] } });
-    for (const r of show) await chrome.notifications.create(`${r.route}\n${r.id}`, { type: "basic", iconUrl: chrome.runtime.getURL("icon128.png"), title: r.title, message: r.body });
+    const { show: due, later } = takeDue(saved.items, now());
+    await chrome.storage.local.set({ [KEY]: { ...saved, items: later } });
+    for (const r of due) await show(r);
     await arm();
   }
   async function clicked(id) {
-    const { base } = await load();
     chrome.notifications.clear(id);
-    if (!base) return;
-    const url = base + id.split("\n")[0], tab = (await chrome.tabs.query({ url: `${base}*` }).catch(() => []))[0];
+    await open(id.split("\n")[0]);
+  }
+  async function open(route) {
+    const app = await base();
+    if (!app) return;
+    const url = app + route, tab = (await chrome.tabs.query({ url: `${app}*` }).catch(() => []))[0];
     if (!tab) return void (await chrome.tabs.create({ url }));
     await chrome.tabs.update(tab.id, { url, active: true });
     await chrome.windows?.update(tab.windowId, { focused: true }).catch(() => {});
   }
-  return { allowed, set, off, fire, arm, clicked };
+  const from = (address) => chrome.storage.local.set({ [BASE]: address });
+  return { allowed, set, off, fire, arm, badge, clicked, open, from, show, load };
 }

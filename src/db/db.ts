@@ -378,7 +378,7 @@ export async function setKV(key: string, value: unknown) {
  * Keys that belong to this device only and never go into a backup:
  * the vault (travels separately, and only if the user allows it), cloud handles/tokens, usage counters.
  */
-export const isDeviceLocalKey = (k: string) => /^(vault\.|cloud\.|onedrive\.|votes\.parked\.|vote\.|remind\.sent\.|backup\.|pair\.|gsync\.|remind\.ext$|report\.|moderation\.(event|showHidden)|admin\.|staff\.contacts\.|staff\.ws\.|miluim\.|moodle\.changes$|moodle\.seen\.|reviews\.|gboard\.|campus\.)/.test(k);
+export const isDeviceLocalKey = (k: string) => /^(vault\.|cloud\.|onedrive\.|votes\.parked\.|vote\.|remind\.sent\.|backup\.|pair\.|gsync\.|remind\.(ext|watch|phone)$|push\.|report\.|moderation\.(event|showHidden)|admin\.|staff\.contacts\.|staff\.ws\.|miluim\.|moodle\.changes$|moodle\.seen\.|reviews\.|gboard\.|campus\.)/.test(k);
 
 /** Version of the backup format; a backup from a newer app is refused instead of half-applied. */
 export const DB_VERSION = 11;

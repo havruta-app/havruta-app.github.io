@@ -228,11 +228,17 @@ export async function checkReminders(t: (k: string, o?: Record<string, unknown>)
   return shown;
 }
 
+/** What shows notifications while Havruta is closed gets the current list. */
+async function whileClosed() {
+  if ((await getKV("remind.ext", false)) || (await getKV("remind.watch", false))) await (await import("./viaExtension")).handOver();
+  if ("periodicSync" in (globalThis.ServiceWorkerRegistration?.prototype ?? {})) await (await import("./daily")).leaveForDaily();
+}
+
 let timer: ReturnType<typeof setInterval> | undefined;
 /** Checks every minute while Havruta is open and unlocked. */
 export function startReminders(t: (k: string, o?: Record<string, unknown>) => string, lang: () => string) {
   clearInterval(timer);
-  const run = () => { if (vault.isUnlocked()) void getKV("remind.ext", false).then(async (on) => { if (on) await (await import("./viaExtension")).handOver(); }).catch(() => {}); if (vault.isUnlocked()) void checkReminders(t, lang()).catch((e) => console.warn("reminders", e)); };
+  const run = () => { if (vault.isUnlocked()) void whileClosed().catch(() => {}); if (vault.isUnlocked()) void checkReminders(t, lang()).catch((e) => console.warn("reminders", e)); };
   run();
   timer = setInterval(run, 60_000);
   return () => clearInterval(timer);

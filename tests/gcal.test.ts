@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildEvents, eventId } from "../src/calendar/gcal";
+import { behind, buildEvents, eventId, marksOf } from "../src/calendar/gcal";
 import type { ClassSlot } from "../src/db/db";
 import type { DueItem } from "../src/reminders";
 
@@ -27,6 +27,23 @@ describe("Google Calendar events", () => {
     expect(String(ev[0].body.description)).toContain("https://havruta-app.github.io/#/course/c");
     expect(ev[1].body.start).toEqual({ date: "2027-02-05" });
     expect(ev[1].body.end).toEqual({ date: "2027-02-06" });
+  });
+  it("every event carries its own reminders, counted from its start", () => {
+    const due = [
+      { id: "a", courseId: "c", courseName: "C", name: "HW", due: 1_800_000_000, kind: "assign", url: "#/x" },
+      { id: "e", courseId: "", courseName: "", name: "Exam", due: new Date(2027, 1, 5).getTime() / 1000, kind: "personal-exam", url: "#/x", personal: { id: "e", kind: "exam", allDay: true, done: false } },
+      { id: "m", courseId: "", courseName: "", name: "Meet", due: 1_800_000_000, kind: "personal-meeting", url: "#/x", personal: { id: "m", kind: "meeting", done: false, remindMin: 20 } },
+    ] as DueItem[];
+    const mins = (e: { body: Record<string, unknown> }) => (e.body.reminders as { useDefault: boolean; overrides: { minutes: number }[] }).overrides.map((x) => x.minutes);
+    const [c, a, e, m] = buildEvents([cls], due, { ...o, offsets: [72, 24, 6, 1], classMin: 15 });
+    expect([mins(c), mins(a), mins(e), mins(m)]).toEqual([[15], [4290, 1410, 330, 30], [3780, 900], [20]]);
+    expect(mins(buildEvents([cls], [], o)[0])).toEqual([]);
+  });
+  it("tells when Google rings by an old list", () => {
+    const item = (id: string, due: number) => ({ id, due }) as DueItem, D = 86400, was = marksOf([cls], [item("a", 2 * D), item("b", 3 * D), item("far", 60 * D)], 1);
+    expect(behind(was, marksOf([cls], [item("a", 2 * D), item("b", 3 * D), item("far", 61 * D)], 1), D)).toBe(0);
+    expect(behind(was, marksOf([cls], [item("b", 4 * D), item("new", 5 * D)], 1), D)).toBe(3);
+    expect(behind(was, marksOf([{ ...cls, start: "11:30" }], [item("a", 2 * D), item("b", 3 * D)], 2), D)).toBe(2);
   });
   it("event ids are stable and valid for Google", async () => {
     const a = await eventId("class:tt:1");

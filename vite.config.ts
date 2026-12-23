@@ -124,7 +124,7 @@ export default defineConfig(({ command }) => ({
           },
         ],
         navigateFallback: "index.html",
-        importScripts: ["sw-notify.js?v=2"], // raise the number when that file changes: browsers may keep the old one for minutes,
+        importScripts: ["sw-notify.js?v=3"], // raise the number when that file changes: browsers may keep the old one for minutes,
       },
     }),
   ],

@@ -147,7 +147,7 @@ Moodle deliberately gives tokens only to its official app: `launch.php` redirect
 - Dropbox attachments need the `sharing.write` permission on the Dropbox app (App Console → Permissions); users who connected before it was added reconnect once.
 - Study rooms are a full mesh: best up to about 6 people. Without a TURN server, some networks (often university Wi-Fi) block direct connections.
 - Demo mode is sample data only: it never connects to Moodle, relays or clouds.
-- Reminders: without a server there is no Web Push, so notifications fire while Havruta is open, or, on a computer, through the extension (0.10.0+) while the browser is open. The calendar export covers the rest. On iPhone, notifications need the app on the Home Screen (iOS 16.4+).
+- Reminders: Havruta has no server, so while it is closed notifications come from what the student connects: Google Calendar (deadlines, on any phone), and the extension on a computer with the browser open (0.10.0+: deadlines, new grades and assignments, also sent encrypted to the phone). With the computer off, a new grade is seen only when Havruta is opened. The background check does not cover a Moodle that gives no key (session mode). On iPhone, notifications need the app on the Home Screen (iOS 16.4+).
 - OneDrive and Outlook mail work with personal Microsoft accounts. University Microsoft 365 accounts usually need the institution's IT to approve the app (admin consent); until then, a folder inside the OneDrive desktop folder works for backup.
 
 ---
@@ -203,7 +203,7 @@ Included third-party code keeps its own license:
 - הפוסטים הציבוריים בפיד לא מוצפנים. הפוסטים והקבצים בקבוצות כן מוצפנים.
 - המודרציה של בעל הפרויקט פועלת רק באפליקציה הרשמית. שרתי Nostr ציבוריים עשויים לשמור פוסטים מוסתרים. משתמש מושעה תמיד יכול לגשת לנתונים שלו ולייצא אותם.
 - חדרי למידה הם רשת מלאה: הכי טוב עד כ-6 אנשים. בלי שרת TURN, חלק מרשתות ה-Wi-Fi באוניברסיטאות חוסמות חיבור ישיר.
-- תזכורות: בלי שרת אין Web Push, אז ההתראות קופצות כשחברותא פתוחה, או במחשב דרך התוסף (מגרסה 0.10.0) כל עוד הדפדפן פתוח. המנוי ליומן מכסה את כל השאר. באייפון צריך להוסיף את האפליקציה למסך הבית (iOS 16.4 ומעלה).
+- תזכורות: לחברותא אין שרת, אז כשהיא סגורה ההתראות מגיעות ממה שהסטודנט חיבר: יומן Google (הגשות ומבחנים, בכל טלפון), והתוסף במחשב עם דפדפן פתוח (מגרסה 0.10.0: הגשות, ציונים ומטלות חדשים, גם בהתראה מוצפנת לטלפון). כשהמחשב כבוי, ציון חדש מתגלה רק בפתיחת חברותא. הבדיקה ברקע לא מכסה Moodle שלא נותן מפתח (חיבור דרך הדפדפן). באייפון צריך להוסיף את האפליקציה למסך הבית (iOS 16.4 ומעלה).
 - חשבונות Microsoft 365 של אוניברסיטה צריכים בדרך כלל אישור של מחלקת המחשוב כדי להתחבר ל-OneDrive ולדואר.
 - הטעינה הראשונה היא כ-457KB של JavaScript (כ-149KB דחוס), ועוד כ-8KB של טקסטים למסך הראשון. כל השאר נטען לפי הצורך.
 

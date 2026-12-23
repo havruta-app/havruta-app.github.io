@@ -20,7 +20,7 @@ export function useUnlocked() {
 type VTDoc = { startViewTransition?: (cb: () => void) => { ready: Promise<void>; finished: Promise<void> } };
 /** Tiny hash router: #/path/segments. With `animate`, moving to another screen cross-fades (View Transitions, where supported). */
 export function useRoute(animate = false): string[] {
-  const get = () => location.hash.replace(/^#\/?/, "").split("?")[0].split("/").filter(Boolean);
+  const get = () => location.hash.replace(/^#\/?/, "").split(/[?#]/)[0].split("/").filter(Boolean);
   const [r, setR] = useState(get);
   useEffect(() => {
     let cur = get()[0];

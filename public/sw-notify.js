@@ -16,6 +16,28 @@ self.addEventListener("notificationclick", (event) => {
   })());
 });
 
+// A notification from the student's own computer (its extension), encrypted for this phone. Always shown: iPhones require it.
+self.addEventListener("push", (event) => {
+  let m = {};
+  try { m = event.data.json(); } catch { /* unreadable: show the name only */ }
+  const text = (v, n) => (typeof v === "string" ? v.slice(0, n) : "");
+  const url = /^#\/[^\s]*$/.test(m.url) ? m.url : "#/";
+  event.waitUntil(self.registration.showNotification(text(m.title, 120) || "Havruta", { body: text(m.body, 200), icon: "./icon-192.png", badge: "./icon-192.png", tag: `havruta-push-${url}-${text(m.body, 60)}`, data: { url } }));
+});
+
+// Android wakes an installed Havruta now and then: show the reminders whose time came (src/reminders/daily.ts leaves them).
+self.addEventListener("periodicsync", (event) => {
+  if (event.tag !== "havruta-remind") return;
+  event.waitUntil((async () => {
+    const cache = await caches.open("havruta-remind"), res = await cache.match("./remind.json");
+    if (!res) return;
+    const items = await res.json(), now = Date.now(), due = new Map();
+    for (const r of items) if (r.at <= now && r.due > now) due.set(r.id, r);
+    await cache.put("./remind.json", new Response(JSON.stringify(items.filter((r) => r.at > now))));
+    for (const r of [...due.values()].slice(0, 5)) await self.registration.showNotification(r.title, { body: r.body, icon: "./icon-192.png", tag: `havruta-${r.id}`, data: { url: r.route } });
+  })());
+});
+
 // Versions before 23 December 2026 had an outside video link in the demo data. A device that still keeps
 // such a copy is moved to this version at once and its open pages reload, one time: the old copy is then gone.
 let replaceNow = false;

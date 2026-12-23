@@ -162,11 +162,15 @@ A group can be announced to its course (`src/social/openGroups.ts`). The announc
 - What the extension keeps per site: its address, the path of the login button, the keep-alive choice and whether a login is needed. Disconnecting removes it, and the site's permission too.
 - Renewal opens at most one background tab for up to 10 seconds, with a pause between tries. The login is brought to the front only after the student's own click.
 
-## Reminders while Havruta is closed (extension 0.10.0+)
+## Notifications while Havruta is closed (extension 0.10.0+)
 
-- Off by default. Turning it on opens the extension's own page, and the browser asks for `notifications` (an optional permission).
-- Havruta hands over at most 200 entries: task name, course, time and an in-app `#/` route. They are kept in `chrome.storage.local` of this browser, each until its time, and erased with the permission when turned off.
-- Accepted only from Havruta pages. A click opens only the Havruta address that handed the list over.
+Three separate switches, all off by default, in Settings → Reminders. Turning one on opens the extension's own page, which explains it and asks. Only Havruta pages may hand anything over, and a click opens only the Havruta address that did.
+
+- **Reminders.** At most 200 entries: task name, course, time and an in-app `#/` route, in `chrome.storage.local`, each until its time. Turning off erases them.
+- **New grades and assignments** (`extension/watch.js`). Every half hour while the browser is open, not at night, the extension asks the student's Moodle for the grades and assignments of up to 15 current courses. The Moodle key is held in `chrome.storage.session` (memory, gone when the browser closes) and never written to disk; Havruta hands it over again when it is unlocked. Kept on disk: item numbers and the time of a grade, to know what is new, never the grade. The notice names the course only.
+- **The student's phone** (`extension/webpush.js`, `src/reminders/phonePush.ts`). The phone's browser makes a push address with a key pair of its own. The phone leaves both on the public relays for ten minutes, encrypted with a key derived (PBKDF2, 250,000 rounds) from a 12-character code (60 random bits) shown on its screen; the student types the code on the computer. After that the computer's extension sends straight to the push service of the phone's browser (Google, Apple, Mozilla or Microsoft), encrypted by the Web Push standard (RFC 8291). That service sees an address, a time and a size, not the text. Havruta has no server in the path. The extension keeps the address in `chrome.storage.local`, sends only to those four services, and asks permission for the one it needs. Connecting again replaces the previous computer.
+- **Google Calendar.** Events carry their own reminders. A personal extension's date is used, its reason is not sent.
+- **Android.** An installed Havruta may be woken by Chrome now and then; the coming reminders wait in this device's cache.
 
 ## Files and copies in the student's cloud
 

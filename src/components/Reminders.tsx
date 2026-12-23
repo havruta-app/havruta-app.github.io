@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLiveQuery } from "dexie-react-hooks";
 import { getKV, setKV } from "../db/db";
@@ -65,30 +65,6 @@ export function ExtendDeadline({ item, onClose }: { item: DueItem; onClose: () =
   );
 }
 
-/** Shown only with an extension that can do it: reminders while Havruta is closed, as long as the browser is open. */
-function WhileClosed() {
-  const { t } = useTranslation();
-  const [can, setCan] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const on = useLiveQuery(() => getKV<boolean>("remind.ext", false), []) ?? false;
-  useEffect(() => { void import("../reminders/viaExtension").then((m) => m.extensionReminds()).then(setCan).catch(() => {}); }, []);
-  if (!can) return null;
-  return (
-    <div data-remind-ext>
-      <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" checked={on} disabled={busy} onChange={async (e) => {
-          const want = e.target.checked, m = await import("../reminders/viaExtension");
-          if (!want) { await m.turnOff(); return; }
-          setBusy(true);
-          try { await m.turnOn(); } finally { setBusy(false); }
-        }} />
-        {t("remind.ext")}
-      </label>
-      <p className="mt-1 text-xs text-slate-500">{t("remind.extNote")}</p>
-    </div>
-  );
-}
-
 /** Settings card: on/off, when to remind, test, export. */
 export function ReminderSettings() {
   const { t, i18n } = useTranslation();
@@ -142,7 +118,6 @@ export function ReminderSettings() {
         }}><AppIcon n="download" /> {t("remind.exportAll")}</Button>
         <Button variant="ghost" onClick={async () => { const n = await checkReminders((k, o) => t(k, o ?? {}) as string, i18n.language); setMsg({ tone: "info", text: t("remind.checked", { count: n }) }); }}>{t("remind.checkNow")}</Button>
       </div>
-      <WhileClosed />
       <Alert tone="info">{t("remind.closedNote")}</Alert>
       {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
     </Card>

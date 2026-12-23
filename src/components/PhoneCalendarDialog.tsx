@@ -2,7 +2,7 @@ import { useEffect, useReducer, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { useLiveQuery } from "dexie-react-hooks";
-import { getKV } from "../db/db";
+import { getKV, setKV } from "../db/db";
 import { canPromptInstall, isIOS, isStandalone, onInstallChange, promptInstall } from "../pwa/install";
 import { buildIcs, downloadIcs, reminderSettings, siteUrl, upcoming } from "../reminders";
 import { CloudNotConfigured } from "../cloud/types";
@@ -23,6 +23,7 @@ export default function PhoneCalendarDialog({ onClose }: { onClose: () => void }
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => { box.current?.focus(); const k = (e: KeyboardEvent) => e.key === "Escape" && onClose(); addEventListener("keydown", k); return () => removeEventListener("keydown", k); }, [onClose]);
   const last = useLiveQuery(() => getKV<number>("gcal.lastSync", 0), [], 0);
+  const classMin = useLiveQuery(() => getKV<number>("gcal.classMin", 0), [], 0);
   const ios = isIOS();
   const android = /android/i.test(navigator.userAgent);
 
@@ -64,6 +65,10 @@ export default function PhoneCalendarDialog({ onClose }: { onClose: () => void }
             <Button onClick={() => void google()} disabled={!!busy}>{busy ?? t(last ? "phonecal.gAgain" : "phonecal.gGo")}</Button>
             {last > 0 && <span className="text-xs text-slate-500">{t("phonecal.last", { when: new Date(last).toLocaleString(i18n.language, { dateStyle: "short", timeStyle: "short" }) })}</span>}
           </div>
+          <p className="text-sm text-slate-600"><AppIcon n="bell" /> {t("phonecal.rings")} <a href="#/settings#set-reminders" onClick={onClose} className="font-medium text-brand-700 hover:underline">{t("phonecal.ringsEdit")}</a></p>
+          <label className="flex min-h-9 items-center gap-2 text-sm">
+            <input type="checkbox" checked={classMin > 0} onChange={(e) => void setKV("gcal.classMin", e.target.checked ? 15 : 0)} /> {t("phonecal.classRing")}
+          </label>
           {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
           <p className="text-xs text-slate-500">{t("phonecal.gPrivacy")}</p>
         </section>

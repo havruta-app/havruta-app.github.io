@@ -29,6 +29,8 @@
 import { decodeTokenUrl, signedFor } from "./token.js";
 import { MAX_PAGES, PORTALS, readPage, portalPage, selectorsOk, SELECTORS_URL } from "./portals.js";
 import { createReminders, REMIND_ALARM } from "./reminders.js";
+import { createWatch, WATCH_ALARM } from "./watch.js";
+import { cleanPhone, sendPush } from "./webpush.js";
 import { ALARM, createSessions, rescueToken, ssoStart } from "./session.js";
 export { parseLaunchRedirect, siteVariants } from "./token.js";
 
@@ -105,6 +107,40 @@ chrome.runtime.onConnect.addListener((port) => {
 
 const sessions = createSessions({ chrome, fetch: (...a) => fetch(...a), online: () => navigator.onLine !== false });
 const reminders = createReminders({ chrome });
+const PHONE = "phone", USES = "uses";
+const phone = async () => (await chrome.storage.local.get(PHONE))[PHONE] ?? null;
+/** To the student's phone, if one is connected. A phone that disconnected is forgotten. */
+async function toPhone(message) {
+  const p = await phone();
+  if (!p) return "none";
+  const r = await sendPush(p, message);
+  if (r === "gone") await chrome.storage.local.remove(PHONE);
+  return r;
+}
+const watch = createWatch({
+  chrome,
+  announce: async (f) => {
+    if (await reminders.allowed()) await reminders.show(f);
+    if (!f.local) await toPhone({ title: f.title, body: f.body, url: f.route });
+  },
+});
+/** Which of the two uses notifications; when neither does, the permission is given back. */
+async function uses(change) {
+  const now = { ...(await chrome.storage.local.get(USES))[USES], ...change };
+  await chrome.storage.local.set({ [USES]: now });
+  if (!now.remind && !now.watch) await chrome.permissions.remove({ permissions: ["notifications"] }).catch(() => {});
+}
+async function status() {
+  const w = await watch.live(), p = await phone(), on = (await chrome.storage.local.get(USES))[USES] ?? {};
+  return { ok: true, remind: !!on.remind, watch: !!on.watch, watching: !!w?.sites.length, checkedAt: w?.checkedAt ?? 0, phone: !!p };
+}
+async function connectPhone(p, tab) {
+  await chrome.storage.local.set({ [PHONE]: p.phone });
+  const r = await toPhone(p.hello);
+  if (r !== "ok") await chrome.storage.local.remove(PHONE);
+  if (tab != null) await chrome.tabs.sendMessage(tab, { type: "havruta:session-event", phone: r }).catch(() => {});
+  return r;
+}
 const failure = (e) => ({ ok: false, error: e?.code ?? "NETWORK", ...(e?.detail ? { detail: e.detail } : {}) });
 /** A course file, read with the browser's own login. Same rules as above: only to the tab that asked, nothing kept. */
 async function sendSessionFile(port, m) {
@@ -274,18 +310,47 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     // Reminders for when Havruta is closed (reminders.js). The approval page asks the browser for notifications.
     if (msg?.type === "havruta:reminders") {
       if (!sender.tab || !appAllowed(sender.url)) return sendResponse({ ok: false, error: "NOT_ALLOWED" });
-      if (msg.off) { await reminders.off(); return sendResponse({ ok: true }); }
-      if (!(await reminders.allowed())) {
-        if (msg.ask) await chrome.tabs.create({ url: chrome.runtime.getURL(`remind.html?tab=${sender.tab.id}`), openerTabId: sender.tab.id });
+      const page = new URL(sender.url);
+      await reminders.from(`${page.origin}${page.pathname}`);
+      if (msg.what === "status") return sendResponse(await status());
+      if (msg.what === "phone") {
+        if (msg.off) { const p = await phone(); await chrome.storage.local.remove(PHONE); if (p) await chrome.permissions.remove({ origins: [`${new URL(p.endpoint).origin}/*`] }).catch(() => {}); return sendResponse({ ok: true }); }
+        if (msg.test) return sendResponse({ ok: true, phone: await toPhone(msg.test) });
+        const p = cleanPhone(msg.phone);
+        if (!p) return sendResponse({ ok: false, error: "BAD_PHONE" });
+        const wait = { phone: p, hello: { title: String(msg.hello?.title ?? "").slice(0, 120), body: String(msg.hello?.body ?? "").slice(0, 200), url: "#/" } };
+        const origin = `${new URL(p.endpoint).origin}/*`;
+        if (await chrome.permissions.contains({ origins: [origin] })) return sendResponse({ ok: true, phone: await connectPhone(wait) });
+        await chrome.storage.session.set({ phoneWait: wait });
+        await chrome.tabs.create({ url: chrome.runtime.getURL(`remind.html?for=phone&tab=${sender.tab.id}&origin=${encodeURIComponent(origin)}`), openerTabId: sender.tab.id });
         return sendResponse({ ok: false, error: "NEEDS_PERMISSION" });
       }
-      const u = new URL(sender.url);
-      if (!msg.ask) await reminders.set(msg.items, `${u.origin}${u.pathname}`);
+      const isWatch = msg.what === "watch";
+      if (msg.off) { await (isWatch ? watch : reminders).off(); await uses(isWatch ? { watch: false } : { remind: false }); return sendResponse({ ok: true }); }
+      if (!(await reminders.allowed())) {
+        if (msg.ask) await chrome.tabs.create({ url: chrome.runtime.getURL(`remind.html?for=${isWatch ? "watch" : "remind"}&tab=${sender.tab.id}`), openerTabId: sender.tab.id });
+        return sendResponse({ ok: false, error: "NEEDS_PERMISSION" });
+      }
+      if (msg.ask) return sendResponse({ ok: true });
+      if (isWatch) { if (msg.data) { await watch.set(msg.data); await uses({ watch: true }); } if (msg.now) void watch.checkNow().catch(() => {}); }
+      else { await reminders.set(msg.items, msg.next); await uses({ remind: true }); }
       return sendResponse({ ok: true });
+    }
+    // The toolbar button (popup.js).
+    if (msg?.type === "havruta:popup") {
+      if (sender.tab || !String(sender.url).startsWith(chrome.runtime.getURL("popup.html"))) return sendResponse({ ok: false });
+      if (typeof msg.open === "string" && msg.open.startsWith("#/")) { await reminders.open(msg.open); return sendResponse({ ok: true }); }
+      if (msg.check) await watch.checkNow().catch(() => {});
+      return sendResponse({ ...(await status()), next: (await reminders.load()).next.filter((r) => r.due > Date.now()).slice(0, 5) });
     }
     if (msg?.type === "havruta:reminders-answer") {
       if (!String(sender.url).startsWith(chrome.runtime.getURL("remind.html"))) return sendResponse({ ok: false });
-      await chrome.tabs.sendMessage(msg.tab, { type: "havruta:session-event", reminders: msg.on === true }).catch(() => {});
+      if (msg.what === "phone") {
+        const { phoneWait } = await chrome.storage.session.get("phoneWait");
+        await chrome.storage.session.remove("phoneWait");
+        if (msg.on === true && phoneWait) await connectPhone(phoneWait, msg.tab);
+        else await chrome.tabs.sendMessage(msg.tab, { type: "havruta:session-event", phone: "cancelled" }).catch(() => {});
+      } else await chrome.tabs.sendMessage(msg.tab, { type: "havruta:session-event", reminders: msg.on === true }).catch(() => {});
       chrome.tabs.update(msg.tab, { active: true }).catch(() => {});
       if (sender.tab) chrome.tabs.remove(sender.tab.id).catch(() => {});
       return sendResponse({ ok: true });
@@ -397,8 +462,8 @@ chrome.runtime.onInstalled.addListener(async () => {
 });
 
 // Session mode: keep the login open while the browser is (session.js decides whether there is anything to do).
-chrome.alarms?.onAlarm.addListener((a) => { if (a.name === ALARM) void sessions.keepAlive(); if (a.name === REMIND_ALARM) void reminders.fire(); });
-chrome.runtime.onStartup.addListener(() => { void sessions.arm(); void reminders.fire(); });
+chrome.alarms?.onAlarm.addListener((a) => { if (a.name === ALARM) void sessions.keepAlive(); if (a.name === REMIND_ALARM) void reminders.fire(); if (a.name === WATCH_ALARM) { void reminders.badge(); void watch.tick().catch(() => {}); } });
+chrome.runtime.onStartup.addListener(() => { void sessions.arm(); void reminders.badge(); void reminders.fire(); });
 // The notifications API is there only once it was allowed.
 const onClick = (id) => void reminders.clicked(id);
 const listen = () => { if (chrome.notifications && !chrome.notifications.onClicked.hasListener(onClick)) chrome.notifications.onClicked.addListener(onClick); };
