@@ -19,6 +19,12 @@ No new source passed the check.
 | Open University | [stunity.info](https://www.stunity.info/) | Student-run averages and reviews. No open licence found; its terms page could not be opened from here. |
 | All (lecturers) | [dargu.co.il](https://dargu.co.il/) | Lecturer ratings behind an account. No open licence found; its terms were not found. |
 
+Open-source projects were checked for data that could be used with credit. None qualifies: `RL199/BGU-Scout` is MIT but holds
+only a list of course names, and reads grades after the student's own login; `omer12091234/bgu-grades`,
+`liorsachakov/Grades-distributions-helper`, `eitangold/BGU-Grades-distribution` and `cohen-raphael/BGU-Grades-App` have no
+licence. The first two of these were read and hold no grade files. A clean way for Ben-Gurion
+would be a report the student opens with their own login, shown only to them.
+
 General degree reviews (study.co.il, thestudent.co.il) are commercial sites about whole programmes, not courses.
 
 ## C. Nothing public found

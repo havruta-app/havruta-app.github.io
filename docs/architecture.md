@@ -169,7 +169,7 @@ Every one of these is loaded on demand and stays out of the first load.
 
 ## 11. Notion, bulk download and Campus Packs
 
-**Notion** (`src/notes/` importer, lazy): the exported ZIP is unpacked and parsed on the device; there is no Notion API, token or proxy. **Bulk download** (`moodle/bulkDownload.ts`): three files at a time, streamed into one ZIP; a file that the browser may not read is fetched by the extension, and what still fails is listed with a reason.
+**Notion** (`src/notes/` importer, lazy): the exported ZIP is unpacked and parsed on the device; there is no Notion API, token or proxy. **Bulk download** (`moodle/bulkDownload.ts`): five files at a time (big ones first, at most about 120 MB held in memory), streamed into one ZIP where only text is compressed; when the site answers 429 or 5xx all of them pause and try again; a file that the browser may not read is fetched by the extension, and what still fails is listed with a reason.
 
 **Campus Packs** (`src/campus/`): `types.ts` is the contract, `registry.ts` picks the pack from the account's institution and imports only that file, `packs/*.ts` hold links and portals as plain data, `data.ts` shows the last copy of the published files at once and refreshes it behind. The whole histogram file is downloaded and searched on the device, so no server learns which course was looked up.
 
