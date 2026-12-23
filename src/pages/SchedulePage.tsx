@@ -72,7 +72,7 @@ export function SchedulePage() {
   const [q, setQ] = useState("");
   const [idx, setIdx] = useState(0);
   const [editing, setEditing] = useState<PlanCourse | null>(null);
-  const [info, setInfo] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null), aboutBox = useRef<HTMLElement>(null);
   const [shared] = useState(() => { const x = new URLSearchParams(location.hash.split("?")[1] ?? "").get("plan"); return x ? decodePlan(x) : null; });
   const [sharedOpen, setSharedOpen] = useState(!!shared);
   /** Courses already taken, from every Moodle account's course list (8-digit codes). */
@@ -271,6 +271,9 @@ export function SchedulePage() {
     } else update({ source: h.source as Source, sem: h.sem, codes: [h.code], manual: [], locked: {} });
     toast(t("schedule.admin.added", { name: h.name }));
   };
+  /** The course in the wide area below: the one picked last, or simply the first. */
+  const known = basket.filter((c) => !c.manual), about = known.find((c) => c.code === info) ?? known[0];
+  const showAbout = (code: string) => { setInfo(code); requestAnimationFrame(() => aboutBox.current?.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })); };
   const remove = (code: string) => {
     const locked = { ...plan.locked }; delete locked[code];
     update({ codes: plan.codes.filter((c) => c !== code), manual: plan.manual.filter((c) => c.code !== code), locked });
@@ -404,14 +407,14 @@ export function SchedulePage() {
                     <div className="flex items-center gap-2">
                       <ColorButton target={codeTarget(c.code, c.name)} tone={tones.get(c.code)} className="-my-1.5 -ms-1.5" />
                       <span className="min-w-0 flex-1 truncate font-medium">{c.name}</span>
-                      {pastMean(c.code)}
-                      {!c.manual && <button type="button" aria-expanded={info === c.code} className="text-xs text-brand-700 hover:underline" onClick={() => setInfo(info === c.code ? null : c.code)}><AppIcon n="info" /> {t("schedule.details")}</button>}
                       {c.manual && <button type="button" className="text-xs text-brand-700 hover:underline" onClick={() => setEditing(c)}>{t("schedule.edit")}</button>}
                       <button type="button" aria-label={t("schedule.remove")} className="text-slate-400 hover:text-rose-600" onClick={() => remove(c.code)}><AppIcon n="x" /></button>
                     </div>
                     <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
                       {!c.manual && <span dir="ltr">{c.code}</span>}
                       {c.points ? <span>{t("schedule.points", { n: c.points })}</span> : null}
+                      {pastMean(c.code)}
+                      {!c.manual && <button type="button" aria-pressed={about?.code === c.code} className="ms-auto min-h-8 font-medium text-brand-700 hover:underline" onClick={() => showAbout(c.code)}><AppIcon n="info" /> {t("schedule.details")}</button>}
                       {c.groups.some((g) => g.lessons.length) ? (
                         <select value={plan.locked[c.code] ?? ""} onChange={(e) => (e.target.value ? lock(c.code, e.target.value) : unlock(c.code))} aria-label={t("schedule.lockGroup")} className="rounded border border-slate-200 bg-white px-1 py-0.5">
                           <option value="">{t("schedule.anyGroup", { n: c.groups.length })}</option>
@@ -426,31 +429,6 @@ export function SchedulePage() {
                         </label>
                       )}
                     </div>
-                    {info === c.code && (
-                      <div className="mt-2 space-y-1.5 border-t border-slate-100 pt-2 text-xs text-slate-600">
-                        {!c.manual && institutionOf(plan.source) && <Suspense fallback={<div className="h-24 animate-pulse rounded-xl bg-slate-100" />}><CourseInsights institutionId={institutionOf(plan.source)!} code={c.code} lecturers={lecturersOf(c)} /></Suspense>}
-                        {isCampus(plan.source) && !c.manual && placesOf(c).length > 0 && (
-                          <div className="flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2"><span><AppIcon n="map" /> {t("campus.map.show")}:</span>
-                            {placesOf(c).map((w) => <a key={w} href={`#/campus?tab=map&place=${encodeURIComponent(w)}`} className="rounded-full bg-slate-100 px-2 py-1 font-medium text-brand-700 hover:underline">{w}</a>)}</div>
-                        )}
-                        {c.faculty && <div><AppIcon n="building" /> {c.faculty}</div>}
-                        {c.staff && <div><AppIcon n="user" /> {c.staff}</div>}
-                        {c.prereq && (
-                          <div>
-                            <div className="mb-1 font-semibold text-slate-700">{t("schedule.prereq")} {prereqCheck(c.prereq, has).ok ? <AppIcon n="checkCircle" /> : <AppIcon n="alert" />}</div>
-                            <div className="flex flex-wrap gap-1">
-                              {prereqCheck(c.prereq, has).codes.map((x) => (
-                                <button key={x} type="button" onClick={() => toggleDone(x)} title={t("schedule.markDone")}
-                                  className={`rounded-full border px-2 py-0.5 ${has(x) ? "border-emerald-300 bg-emerald-50 text-emerald-800" : "border-slate-200"}`}>{has(x) ? <><AppIcon n="check" />{" "}</> : ""}{nameOf(x)}</button>
-                              ))}
-                            </div>
-                            <div className="mt-1 text-[11px] text-slate-500">{t("schedule.prereqHint")}</div>
-                          </div>
-                        )}
-                        {c.noCredit?.length ? <div><AppIcon n="refresh" /> {t("schedule.noCredit")}: {c.noCredit.map(nameOf).join(", ")}</div> : null}
-                        {c.syllabus && <p className="leading-relaxed">{c.syllabus}{c.syllabus.length >= 700 ? "…" : ""}</p>}
-                      </div>
-                    )}
                   </li>
                 ))}
               </ul>
@@ -508,7 +486,7 @@ export function SchedulePage() {
           {(missingPre.length > 0 || clashCredit.length > 0) && (
             <Alert tone="warn">
               <ul className="space-y-1">
-                {missingPre.map((c) => <li key={c.code}><AppIcon n="pin" /> {t("schedule.missingPre", { name: c.name })} <button type="button" className="font-semibold underline" onClick={() => setInfo(c.code)}>{t("schedule.details")}</button></li>)}
+                {missingPre.map((c) => <li key={c.code}><AppIcon n="pin" /> {t("schedule.missingPre", { name: c.name })} <button type="button" className="font-semibold underline" onClick={() => showAbout(c.code)}>{t("schedule.details")}</button></li>)}
                 {clashCredit.map(([a, b]) => <li key={a.code + b.code}><AppIcon n="refresh" /> {t("schedule.noCreditPair", { a: a.name, b: b.name })}</li>)}
               </ul>
             </Alert>
@@ -650,6 +628,53 @@ export function SchedulePage() {
           )}
         </div>
       </div>
+
+      {about && (
+        <section ref={aboutBox} className="scroll-mt-20" aria-label={t("schedule.about.title")} data-about={about.code}>
+          <Card className="space-y-4">
+            <div>
+              <h2 className="font-semibold"><AppIcon n="chart" /> {t("schedule.about.title")}</h2>
+              <p className="text-sm text-slate-500">{t("schedule.about.hint")}</p>
+            </div>
+            <div className="flex flex-wrap gap-2" role="group" aria-label={t("schedule.about.pick")}>
+              {known.map((c) => {
+                const on = c.code === about.code, h = headline(past, c.code);
+                return (
+                  <button key={c.code} type="button" aria-pressed={on} onClick={() => setInfo(c.code)} style={bar(tones, c.code)}
+                    className={`flex min-h-11 max-w-full items-center gap-2 rounded-xl border px-3 text-sm ${on ? "border-brand-600 bg-brand-50 font-semibold text-brand-700" : "border-slate-200 text-slate-600 hover:bg-slate-50"}`}>
+                    <span className="truncate">{c.name}</span>
+                    {h && <span className="shrink-0 text-xs tabular-nums text-slate-500">{h.mean.toLocaleString(i18n.language, { maximumFractionDigits: 1 })}</span>}
+                  </button>
+                );
+              })}
+            </div>
+            {institutionOf(plan.source) && <Suspense fallback={<div className="h-64 animate-pulse rounded-2xl bg-slate-100" />}><CourseInsights key={about.code} institutionId={institutionOf(plan.source)!} code={about.code} lecturers={lecturersOf(about)}>
+            <div className="space-y-2 rounded-2xl border border-slate-200 p-4 text-sm text-slate-600">
+              <h3 className="font-semibold text-slate-800"><AppIcon n="book" /> <bdi>{about.name}</bdi> <span dir="ltr" className="font-mono text-xs font-normal text-slate-500">{about.code}</span></h3>
+              {(about.faculty || about.staff) && <p className="flex flex-wrap gap-x-4 gap-y-1">{about.faculty && <span><AppIcon n="building" /> {about.faculty}</span>}{about.staff && <span><AppIcon n="user" /> {about.staff}</span>}</p>}
+              {isCampus(plan.source) && placesOf(about).length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5"><span><AppIcon n="map" /> {t("campus.map.show")}:</span>
+                  {placesOf(about).map((w) => <a key={w} href={`#/campus?tab=map&place=${encodeURIComponent(w)}`} className="rounded-full bg-slate-100 px-2 py-1 text-xs font-medium text-brand-700 hover:underline">{w}</a>)}</div>
+              )}
+              {about.prereq && (
+                <div>
+                  <div className="mb-1 font-semibold text-slate-700">{t("schedule.prereq")} {prereqCheck(about.prereq, has).ok ? <AppIcon n="checkCircle" /> : <AppIcon n="alert" />}</div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {prereqCheck(about.prereq, has).codes.map((x) => (
+                      <button key={x} type="button" onClick={() => toggleDone(x)} title={t("schedule.markDone")}
+                        className={`min-h-8 rounded-full border px-2.5 text-xs ${has(x) ? "border-emerald-300 bg-emerald-50 text-emerald-800" : "border-slate-200"}`}>{has(x) ? <><AppIcon n="check" />{" "}</> : ""}{nameOf(x)}</button>
+                    ))}
+                  </div>
+                  <p className="mt-1 text-xs text-slate-500">{t("schedule.prereqHint")}</p>
+                </div>
+              )}
+              {about.noCredit?.length ? <p><AppIcon n="refresh" /> {t("schedule.noCredit")}: {about.noCredit.map(nameOf).join(", ")}</p> : null}
+              {about.syllabus && <p className="leading-relaxed">{about.syllabus}{about.syllabus.length >= 700 ? "…" : ""}</p>}
+            </div>
+            </CourseInsights></Suspense>}
+          </Card>
+        </section>
+      )}
 
       {editing && <ManualEditor course={editing} onClose={() => setEditing(null)} onSave={(c) => {
         const exists = plan.manual.some((x) => x.code === c.code);

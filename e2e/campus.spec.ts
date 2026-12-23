@@ -60,14 +60,18 @@ for (const [width, lang, dark] of SIZES) {
     await enterDemo(page, { lang, dark });
     const out: string[] = []; page.on("request", (r) => { if (/firestore|cheesefork/.test(r.url())) out.push(r.url()); });
     await go(page, "#/schedule");
-    const search = page.getByRole("textbox", { name: he ? /חיפוש/ : /search/i }).first();
-    await search.fill("02340218");
-    const box = page.locator('[data-insights="02340218"]');
-    const hit = page.getByRole("button", { name: /02340218/ }).first();
-    if (await hit.isVisible().catch(() => false)) await hit.click(); else { await search.fill(""); await page.getByRole("button", { name: he ? "פרטים" : "Details" }).first().click(); }
-    await expect(page.locator("[data-insights]").first()).toBeVisible();
-    if (await box.count()) await expect(box.locator("[data-histogram]")).toBeVisible();
-    await expect(page.locator("[data-cf-reviews] li").first()).toBeVisible();
+    // One wide area below the timetable; its buttons go from course to course.
+    const about = page.locator("[data-about]"), first = await about.getAttribute("data-about");
+    await expect(about.locator("[data-histogram]")).toBeVisible();
+    await expect(about.locator("[data-cf-reviews] li").first()).toBeVisible();
+    await about.getByRole("group", { name: he ? "בחירת קורס" : "Choose a course" }).getByRole("button").last().click();
+    await expect(about).not.toHaveAttribute("data-about", first!);
+    await expect(about.locator("[data-histogram]")).toBeVisible();
+    // "Details" in the list brings that course into view.
+    await page.getByRole("button", { name: he ? "פרטים" : "Details" }).first().click();
+    await expect(about).toHaveAttribute("data-about", first!);
+    await expect(about.getByRole("heading").first()).toBeInViewport();
+    if (width > 1000) { const a = (await about.locator("[data-histogram]").boundingBox())!; expect(a.width).toBeGreaterThan(380); expect((await about.boundingBox())!.width).toBeGreaterThan(900); }
     await expectNoOverflow(page, "timetable insights");
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/campus-timetable-${width}-${lang}.png`, fullPage: true });
     expect(out).toEqual([]); // the demo never calls another site

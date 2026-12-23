@@ -4045,6 +4045,11 @@
       "change": "Change",
       "reset": "Back to automatic dates",
       "moved": "The dates were updated in the calendar too"
+    },
+    "about": {
+      "title": "About your courses",
+      "hint": "Pick a course to see past grades, lecturers and reviews.",
+      "pick": "Choose a course"
     }
   },
   "usage": {
@@ -4809,7 +4814,8 @@
     "withdrawn": "Your review was deleted.",
     "rate": "Several reviews in a row. Try again in a minute, or tomorrow if you sent many today.",
     "failed": "Couldn't save. Try again.",
-    "note": "Reviews come from students of every semester of the course. Nobody checks that the writer really took it."
+    "note": "Reviews come from students of every semester of the course. Nobody checks that the writer really took it.",
+    "allTips": "All tips ({{n}})"
   },
   "hours": {
     "title": "Scholarship and volunteering hours",

@@ -2,7 +2,7 @@
  * Everything students know about a course, in one place: grades of past semesters, how it went with each lecturer,
  * reviews from open sources, and Havruta's own ratings. Used in the timetable, on the campus screen and in the course.
  */
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { courseKey } from "../crypto/hash";
 import { db, type Course } from "../db/db";
@@ -18,16 +18,21 @@ import type { CampusId } from "./types";
 
 const OwnReviews = lazy(() => import("../components/Reviews"));
 const HAS_STATS: CampusId[] = ["technion", "tau"];
+/** As many equal columns as fit where this is shown. */
+const columns = (rem: number) => ({ gridTemplateColumns: `repeat(auto-fit, minmax(min(100%, ${rem}rem), 1fr))` });
+const box = "rounded-2xl border border-slate-200 p-4";
 const h3 = "text-sm font-semibold text-slate-800";
 
-export default function CourseInsights({ institutionId, code, lecturers = [], own = true, grades = true }: { institutionId: string; code: string; lecturers?: string[]; own?: boolean; grades?: boolean }) {
+export default function CourseInsights({ institutionId, code, lecturers = [], own = true, grades = true, children }: { children?: ReactNode; institutionId: string; code: string; lecturers?: string[]; own?: boolean; grades?: boolean }) {
   const id = institutionId.replace(/^il-/, ""), campus = isCampus(id) ? id : null;
   return (
-    <div className="space-y-3" data-insights={code}>
+    <div className="space-y-4" data-insights={code}>
+      {campus && HAS_STATS.includes(campus) && <div className="grid items-start gap-4" style={columns(22)}>
       {campus && grades && <CourseHistogramCard campus={campus} code={code} bare />}
       {campus && HAS_STATS.includes(campus) && lecturers.length > 0 && <Lecturers campus={campus} code={code} names={lecturers} />}
+      </div>}
       {campus === "technion" && <CheeseForkReviews code={code} lecturers={lecturers} />}
-      {own && <Own institutionId={institutionId} code={code} />}
+      {(own || children) && <div className="grid items-start gap-4" style={columns(24)}>{own && <Own institutionId={institutionId} code={code} />}{children}</div>}
     </div>
   );
 }
@@ -58,7 +63,7 @@ function Lecturers({ campus, code, names }: { campus: CampusId; code: string; na
   const known = rows.filter((r) => r.s);
   if (!known.length) return null;
   return (
-    <section className="space-y-1.5 border-t border-slate-100 pt-2" data-lecturers>
+    <section className={`space-y-3 ${box}`} data-lecturers>
       <h3 className={h3}><AppIcon n="user" /> {t("campus.lecturers")}</h3>
       <ul className="space-y-1.5">
         {known.map(({ name, s }) => (
@@ -79,7 +84,7 @@ function Rank({ icon, label, value }: { icon: string; label: string; value: numb
   return <span className="inline-flex items-center gap-1 rounded-lg bg-slate-50 px-2 py-0.5 text-xs text-slate-600"><AppIcon n={icon} /> {label} <b className="tabular-nums text-slate-900">{value.toLocaleString(i18n.language, { maximumFractionDigits: 1 })}</b><span dir="ltr">/ 5</span></span>;
 }
 
-const STEP = 3;
+const STEP = 4;
 function CheeseForkReviews({ code, lecturers }: { code: string; lecturers: string[] }) {
   const { t } = useTranslation();
   const [list, setList] = useState<CfReview[] | null>(null), [failed, setFailed] = useState(false);
@@ -90,7 +95,7 @@ function CheeseForkReviews({ code, lecturers }: { code: string; lecturers: strin
   const shown = (list ?? []).filter((r) => !who || mentions(r.text, who)), r = list && rating(list);
   const chip = (on: boolean) => `min-h-8 rounded-full px-2.5 text-xs font-medium ring-1 ${on ? "bg-brand-50 text-brand-700 ring-brand-200" : "bg-white text-slate-600 ring-slate-200"}`;
   return (
-    <section className="space-y-2 border-t border-slate-100 pt-2" data-cf-reviews>
+    <section className={`space-y-3 ${box}`} data-cf-reviews>
       <div className="flex flex-wrap items-center gap-2">
         <h3 className={`${h3} me-auto`}><AppIcon n="chat" /> {t("campus.reviews")}{!!list?.length && <span className="font-normal text-slate-500"> ({list.length})</span>}</h3>
         {r && <><Rank icon="star" label={t("campus.general")} value={r.general} /><Rank icon="hourglass" label={t("campus.load")} value={r.load} /></>}
@@ -104,8 +109,8 @@ function CheeseForkReviews({ code, lecturers }: { code: string; lecturers: strin
               {named.map((x) => <button key={x.name} type="button" aria-pressed={who === x.name} className={chip(who === x.name)} onClick={() => { setWho(x.name); setN(STEP); }}>{t("campus.mentions", { name: x.name, n: x.count })}</button>)}
             </div>
           )}
-          <ul className="space-y-2">{shown.slice(0, n).map((x, i) => <Post key={`${x.at}:${i}`} r={x} />)}</ul>
-          {shown.length > n && <button type="button" className="min-h-9 text-sm font-medium text-brand-700 hover:underline" onClick={() => setN(n + 10)}>{t("campus.moreReviews", { count: shown.length - n })}</button>}
+          <ul className="grid items-start gap-3" style={columns(24)}>{shown.slice(0, n).map((x, i) => <Post key={`${x.at}:${i}`} r={x} />)}</ul>
+          {shown.length > n && <button type="button" className="min-h-9 text-sm font-medium text-brand-700 hover:underline" onClick={() => setN(n + 8)}>{t("campus.moreReviews", { count: shown.length - n })}</button>}
         </>}
       <p className="text-xs text-slate-500">{t("campus.reviewsSource")} <a href={CF_URL} target="_blank" rel="noopener noreferrer" className="font-medium text-brand-700 hover:underline">CheeseFork</a></p>
     </section>
@@ -117,7 +122,7 @@ function Post({ r }: { r: CfReview }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false), long = r.text.length > LONG;
   return (
-    <li className="rounded-xl bg-slate-50 p-2.5 text-sm">
+    <li className="rounded-xl bg-slate-50 p-3 text-sm">
       <p className="mb-1 flex flex-wrap gap-x-2 text-xs text-slate-500">{r.semester && <span>{semLabel(r.semester, t)}</span>}{!!r.general && <span>{t("campus.general")} {r.general}/5</span>}{!!r.load && <span>{t("campus.load")} {r.load}/5</span>}</p>
       <p dir="auto" className="whitespace-pre-line break-words leading-relaxed text-slate-700">{long && !open ? `${r.text.slice(0, LONG).trimEnd()}…` : r.text}</p>
       {long && <button type="button" aria-expanded={open} className="mt-1 text-xs font-medium text-brand-700 hover:underline" onClick={() => setOpen(!open)}>{t(open ? "campus.less" : "campus.more")}</button>}

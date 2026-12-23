@@ -65,7 +65,7 @@ export default function CourseHistogramCard({ campus, code, bare, untitled }: { 
   const label = [t("campus.chart", { sem: semLabel(s, t), count: students }), mean !== null && `${t("campus.mean")} ${f(mean)}`, median !== null && `${t("campus.median")} ${f(median)}`, buckets && buckets.map((n, i) => `${BUCKETS[i]}: ${n}`).join(", ")].filter(Boolean).join(". ");
   const stat = (k: string, v: string) => <div className="min-w-0 rounded-xl bg-slate-50 px-2 py-1.5 text-center"><div className="text-base font-bold tabular-nums text-slate-900">{v}</div><div className="text-xs text-slate-500">{k}</div></div>;
   return (
-    <section data-histogram className={bare ? "space-y-2 border-t border-slate-100 pt-2" : "space-y-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm"} aria-label={t("campus.histogram")}>
+    <section data-histogram className={bare ? "space-y-3 rounded-2xl border border-slate-200 p-4" : "space-y-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm"} aria-label={t("campus.histogram")}>
       <div className="flex flex-wrap items-center gap-2">
         {!untitled && <h2 className="min-w-0 flex-1 text-sm font-semibold text-slate-800"><AppIcon n="chart" /> {t("campus.histogram")}</h2>}
         <select value={s} onChange={(e) => { setSem(e.target.value); setExam(""); }} aria-label={t("campus.semester")} className="min-h-9 rounded-lg border border-slate-200 bg-white px-2 text-sm">
@@ -77,11 +77,13 @@ export default function CourseHistogramCard({ campus, code, bare, untitled }: { 
           {here.map((r) => <button key={r[1]} type="button" aria-pressed={r[1] === kind} onClick={() => setExam(r[1])} className={`min-h-8 rounded-lg px-2 text-xs font-medium ${r[1] === kind ? "bg-brand-50 text-brand-700" : "text-slate-500 hover:bg-slate-100"}`}>{t(`campus.exam.${r[1]}`)}</button>)}
         </div>
       )}
-      <div dir="ltr" className="mx-auto max-w-md">{buckets ? <Bars buckets={buckets} label={label} /> : <Range row={row} label={label} />}</div>
-      {!buckets && <p className="text-xs text-slate-500">{t("campus.rangeHint", { min: f(min), max: f(max) })}</p>}
+      <div className="grid items-center gap-4" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 17rem), 1fr))" }}>
+      <div dir="ltr" className="mx-auto w-full max-w-md">{buckets ? <Bars buckets={buckets} label={label} /> : <Range row={row} label={label} />}</div>
       <div className="grid grid-cols-3 gap-2">
         {stat(t("campus.mean"), f(mean))}{stat(t("campus.median"), f(median))}{stat(t("campus.passed"), passed === null ? "—" : `${Math.round((passed / students) * 100)}%`)}
       </div>
+      </div>
+      {!buckets && <p className="text-xs text-slate-500">{t("campus.rangeHint", { min: f(min), max: f(max) })}</p>}
       <p className="text-xs leading-relaxed text-slate-500">
         {t("campus.students", { count: students })}{passed !== null && <> · {t("campus.failed", { count: students - passed })}</>} · {t("campus.source")}{" "}
         <a href={data.source.url} target="_blank" rel="noopener noreferrer" className="font-medium text-brand-700 hover:underline"><bdi>{data.source.name}</bdi></a>

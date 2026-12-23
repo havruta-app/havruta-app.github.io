@@ -70,7 +70,7 @@ export default function Reviews({ course, embedded }: { course: Course; embedded
   const key = course.courseKey!;
   const all = useLiveQuery(() => listReviews(key), [key]);
   const { enf, myLock } = useModeration();
-  const [me, setMe] = useState(""), [open, setOpen] = useState(false);
+  const [me, setMe] = useState(""), [open, setOpen] = useState(false), [allTips, setAllTips] = useState(false);
   useEffect(() => { let live = true; void myReviewKey(key).then((k) => { if (live) setMe(k.pk); }).catch(() => {}); return () => { live = false; }; }, [key]);
   useEffect(() => {
     let close: (() => void) | undefined, dead = false;
@@ -87,12 +87,12 @@ export default function Reviews({ course, embedded }: { course: Course; embedded
       <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-200"><div className="h-full rounded-full bg-brand-600" style={{ width: `${Math.min(100, frac * 100)}%` }} /></div></div>
   );
   return (
-    <div className={embedded ? "space-y-3 border-t border-slate-100 pt-2" : "space-y-4"} data-own-reviews={embedded || undefined}>
+    <div className={embedded ? "space-y-4 rounded-2xl border border-slate-200 p-4" : "space-y-4"} data-own-reviews={embedded || undefined}>
       <Box className="space-y-3">
         <div className="flex flex-wrap items-center gap-2"><h2 className={`flex-1 font-semibold ${embedded ? "text-sm" : ""}`}><AppIcon n="star" /> {t(embedded ? "campus.ownReviews" : "reviews.title")}</h2>
           {s.n > 0 && <span className="text-xs text-slate-500">{t("reviews.count", { count: s.n })}</span>}</div>
         {s.n ? <>
-          <div className={`grid grid-cols-2 gap-2 ${embedded ? "" : "sm:grid-cols-4"}`} data-testid="review-stats">
+          <div className={embedded ? "grid gap-2" : "grid grid-cols-2 gap-2 sm:grid-cols-4"} style={embedded ? { gridTemplateColumns: "repeat(auto-fit, minmax(8.5rem, 1fr))" } : undefined} data-testid="review-stats">
             {stat("hourglass", t("reviews.hours"), one(s.hours), t("reviews.perWeek"), s.hours / 20)}
             {stat("scale", t("reviews.fair"), one(s.fair), "/ 5", s.fair / 5)}
             {stat("video", t("reviews.material"), one(s.material), "/ 5", s.material / 5)}
@@ -104,11 +104,12 @@ export default function Reviews({ course, embedded }: { course: Course; embedded
           : !open && me && <Button variant={s.n ? "subtle" : "primary"} onClick={() => setOpen(true)}><AppIcon n="write" /> {t(mine ? "reviews.edit" : "reviews.write")}</Button>}
       </Box>
       {open && me && <Form course={course} mine={mine} onDone={() => setOpen(false)} />}
-      {tips.length > 0 && <Box><h2 className="mb-2 font-semibold"><AppIcon n="bulb" /> {t("reviews.tips")}</h2>
-        <ul className="divide-y divide-slate-100">{tips.map((r) => (
+      {tips.length > 0 && <Box><h2 className={`mb-2 font-semibold ${embedded ? "text-sm" : ""}`}><AppIcon n="bulb" /> {t("reviews.tips")}</h2>
+        <ul className={embedded ? "grid gap-x-6" : "divide-y divide-slate-100"} style={embedded ? { gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 20rem), 1fr))" } : undefined}>{tips.slice(0, embedded && !allTips ? 4 : undefined).map((r) => (
           <li key={r.author} className="flex items-start gap-2 py-3 text-sm"><div className="min-w-0 flex-1"><p className="break-words" dir="auto">{r.tip}</p>
             <p className="mt-1 text-xs text-slate-500">{r.sem ? `${t("reviews.sem")} ` : ""}{r.sem && <bdi dir="ltr">{r.sem}</bdi>}{r.author === me && ` · ${t("reviews.mine")}`}</p></div>
-            {r.author !== me && <ReportButton targetType="post" targetPubkey={r.author} eventId={r.id} courseHash={course.courseHash} excerpt={r.tip} />}</li>))}</ul></Box>}
+            {r.author !== me && <ReportButton targetType="post" targetPubkey={r.author} eventId={r.id} courseHash={course.courseHash} excerpt={r.tip} />}</li>))}</ul>
+        {embedded && !allTips && tips.length > 4 && <button type="button" className="min-h-9 text-sm font-medium text-brand-700 hover:underline" onClick={() => setAllTips(true)}>{t("reviews.allTips", { n: tips.length })}</button>}</Box>}
       <p className="text-xs text-slate-500">{t("reviews.note")}</p>
     </div>
   );
