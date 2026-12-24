@@ -5,6 +5,8 @@ description: How Havruta should look and feel beyond "Tailwind boxes": motion, d
 
 # Havruta experiential design
 
+**The visual language (type, colors, surfaces, landing) is in `DESIGN.md` at the repo root, and it wins over this file.** This skill lists the motion primitives and the working rules.
+
 Goal: calm and friendly, with small moments of delight. Never loud, never slow. Linear / Things 3 / Notion Calendar, not a game.
 
 ## Budget first

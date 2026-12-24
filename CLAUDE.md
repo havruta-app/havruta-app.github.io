@@ -36,7 +36,7 @@ npm run check:bundle  # initial JS ≤ 480,000 B raw / 155,000 B gzip; CSS ≤ 1
 - Never commit or push to `main`: people already use the live site, and every push there publishes it. All work goes to the `dev` branch (small commits per milestone, then `git push origin dev`). Merge to `main` only when the user explicitly asks to publish, each time anew. Commit messages end with the session's attribution lines.
 
 ## Design
-Calm: soft colors in light and dark, no harsh saturated tones, no pure black/white. For motion, depth, celebration and empty states, follow `.claude/skills/havruta-experiential-design/SKILL.md` (reuse its primitives; no animation libraries). Generous spacing, consistent radius (controls 8px, cards 12–16px), clear type. Desktop: vertical sidebar on the start edge. Phone: 360–430px wide with no horizontal scroll, no clipped menus, no overlapping text. Check both Hebrew (RTL) and English (LTR).
+**Read [`DESIGN.md`](DESIGN.md) first**: modern geometric type (Rubik headlines, IBM Plex Sans Hebrew body, no serif), Cosmic Midnight Glass in dark, Luminous Daylight in light, one box deep, a launch-grade landing in its own lazy chunk and a fast, quiet workspace. No pure black. For motion, depth, celebration and empty states, follow `.claude/skills/havruta-experiential-design/SKILL.md` (reuse its primitives; no animation libraries). Generous spacing, consistent radius (controls 8px, cards 12–16px), clear type. Desktop: vertical sidebar on the start edge. Phone: 360–430px wide with no horizontal scroll, no clipped menus, no overlapping text. Check both Hebrew (RTL) and English (LTR).
 
 ## Sharing
 - Share links `#/s/...` (cheat sheet, flashcards, quiz) open with no PIN and no Moodle, also in WhatsApp's in-app browser.
