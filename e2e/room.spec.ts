@@ -22,6 +22,8 @@ class Relay {
       } else if (m[0] === "CLOSE") mine.delete(m[1]);
       else if (m[0] === "EVENT") {
         const e = m[1] as Ev;
+        // As the public relays do with live messages.
+        if (e.kind >= 20000 && e.kind < 30000 && e.created_at < Date.now() / 1000 - 60) { ws.send(JSON.stringify(["OK", e.id, false, "invalid: ephemeral event expired"])); return; }
         if (e.kind < 20000 || e.kind >= 30000) this.stored.push(e);
         ws.send(JSON.stringify(["OK", e.id, true, ""]));
         if (this.deaf && e.kind >= 20000 && e.kind < 30000) return;
@@ -32,7 +34,8 @@ class Relay {
 }
 
 const group = { i: "g-room-test", n: "קבוצת בדיקה", c: "c".repeat(64), k: Buffer.alloc(32, 7).toString("base64") };
-const join = `./#join=${encodeURIComponent(Buffer.from(JSON.stringify(group)).toString("base64"))}`;
+const linkOf = (g: object) => `#join=${encodeURIComponent(Buffer.from(JSON.stringify(g)).toString("base64"))}`;
+const join = `./${linkOf(group)}`;
 
 async function person(browser: Browser, relay: Relay, opts: { phone?: boolean; blocked?: boolean; clock?: number }) {
   const ctx = await browser.newContext({ viewport: opts.phone ? { width: 375, height: 760 } : { width: 1280, height: 900 }, serviceWorkers: "block", locale: "he-IL" });
@@ -149,6 +152,9 @@ test("notes and chat arrive when live messages are lost, and wait for whoever co
   await expect(chat(pc.page).getByText("שומעים?")).toBeVisible({ timeout: 12_000 });
   await say(pc.page, "הכול ברור"); await expect(chat(phone.page).getByText("הכול ברור")).toBeVisible({ timeout: 12_000 });
   await say(pc.page, "ביי");
+  await tab(phone.page, "board"); await draw(phone.page);
+  await expect.poll(async () => (await inkIds(pc.page)).length, { timeout: 15_000 }).toBe(1);
+  await tab(phone.page, "room");
   for (const x of [phone, pc]) await x.page.getByRole("main").getByRole("button", { name: /^יציאה/ }).first().click();
   await expect.poll(() => relay.stored.filter((e) => e.tags.some((t) => t[0] === "k" && t[1] === "talk")).length).toBeGreaterThan(2);
   await pc.page.waitForTimeout(500);
@@ -159,4 +165,25 @@ test("notes and chat arrive when live messages are lost, and wait for whoever co
   for (const x of ["שומעים?", "ביי"]) await expect(chat(late.page).getByText(x)).toBeVisible();
   expect([...phone.errors, ...pc.errors, ...late.errors]).toEqual([]);
   await close(late.ctx);
+});
+
+test("a new group key while the room is open: whoever was in it and whoever comes with the new link meet", async ({ browser }) => {
+  test.setTimeout(50_000);
+  const relay = new Relay(), renewed = linkOf({ ...group, k: Buffer.alloc(32, 9).toString("base64"), t: Math.floor(Date.now() / 1000) - 5 });
+  const [phone, pc] = await Promise.all([person(browser, relay, { phone: true }), person(browser, relay, {})]);
+  const renew = async (page: Page) => {
+    await page.evaluate((h) => { location.hash = h; }, renewed);
+    await page.getByRole("main").getByRole("button", { name: /הצטרפות ל/ }).click();
+    await expect(page.getByText("הצטרפות לקבוצת לימוד")).toHaveCount(0);
+    await page.waitForTimeout(300);
+    await page.evaluate((id) => { location.hash = `#/groups/${id}?tab=room`; }, group.i);
+  };
+  await enter(phone.page);
+  await Promise.all([renew(phone.page), renew(pc.page)]);
+  await enter(pc.page);
+  for (const x of [phone, pc]) await expect(people(x.page)).toHaveCount(2, { timeout: 15_000 });
+  await say(phone.page, "רואים אותי?");
+  await expect(chat(pc.page).getByText("רואים אותי?")).toBeVisible({ timeout: 8000 });
+  expect([...phone.errors, ...pc.errors]).toEqual([]);
+  await close(phone.ctx, pc.ctx);
 });

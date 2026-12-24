@@ -4,12 +4,13 @@
  * the board are too big for the relays and stay on the devices that were there.
  */
 import { finalizeEvent, verifyEvent, type Event } from "nostr-tools";
-import type { Group } from "../db/db";
+import { db, type Group } from "../db/db";
 import { isDemo } from "../demo/mode";
+import { checkClock, realSec } from "../lib/clock";
 import { inflate, deflate } from "../share/codec";
 import { deviceTag } from "./roomTalk";
 import { snapshotParts, type Canvas, type Snapshot } from "./canvas";
-import { encryptForGroup, getPool, identity, openWith, relays } from "./nostr";
+import { encryptForGroup, getPool, identity, openFrom, relays } from "./nostr";
 
 const KIND = 30078; // addressable: my next copy replaces this one
 const MAX_PARTS = 12, PART_CHARS = 60_000, MAX_EVENT = 120_000;
@@ -21,25 +22,35 @@ export function boardParts(cv: Canvas): Snapshot[] {
   return snapshotParts({ ...cv, els, dead }, PART_CHARS).slice(0, MAX_PARTS);
 }
 
-export async function shareBoard(g: Group, cv: Canvas) {
+/** `sent` remembers what already went out, so only the parts that changed are sent again. */
+export async function shareBoard(g: Group, cv: Canvas, sent = new Map<number, string>()) {
   if (isDemo() || g.lost) return;
-  const { sk } = await identity(), urls = await relays(), now = Math.floor(Date.now() / 1000), dev = await deviceTag();
+  await checkClock();
+  const { sk } = await identity(), urls = await relays(), dev = await deviceTag();
   for (const [i, part] of boardParts(cv).entries()) {
-    const ev = finalizeEvent({ kind: KIND, created_at: now, tags: [["d", dTag(g.id, dev, i)], ["g", g.id], ["k", "board"]], content: await encryptForGroup(g.key, await deflate(JSON.stringify(part))) }, sk);
-    await Promise.allSettled(getPool().publish(urls, ev));
+    const json = JSON.stringify(part);
+    if (sent.get(i) === g.key + json) continue;
+    const ev = finalizeEvent({ kind: KIND, created_at: realSec(), tags: [["d", dTag(g.id, dev, i)], ["g", g.id], ["k", "board"]], content: await encryptForGroup(g.key, await deflate(json)) }, sk);
+    const done = await Promise.allSettled(getPool().publish(urls, ev));
+    if (done.some((x) => x.status === "fulfilled")) sent.set(i, g.key + json);
   }
 }
 
 export async function readBoardEvent(ev: Event, g: Group): Promise<Snapshot | null> {
-  if (ev.kind !== KIND || ev.content.length > MAX_EVENT || !verifyEvent(ev) || (g.removed?.includes(ev.pubkey) && ev.created_at > (g.keyAt ?? 0))) return null;
+  if (ev.kind !== KIND || ev.content.length > MAX_EVENT || !verifyEvent(ev)) return null;
   try {
-    const s = JSON.parse(await inflate(await openWith(g, ev.content), 1_000_000)) as Snapshot;
+    const s = JSON.parse(await inflate(await openFrom(g, ev), 1_000_000)) as Snapshot;
     return s && typeof s === "object" ? { els: Array.isArray(s.els) ? s.els : [], clearedAt: s.clearedAt, dead: Array.isArray(s.dead) ? s.dead : [] } : null;
   } catch { return null; }
 }
 
-export async function fetchBoard(g: Group): Promise<Snapshot[]> {
-  if (isDemo()) return [];
-  const got = await getPool().querySync(await relays(), { kinds: [KIND], "#g": [g.id], "#k": ["board"], limit: 120 }, { maxWait: 5000 });
-  return (await Promise.all(got.map((e) => readBoardEvent(e, g)))).filter((x): x is Snapshot => !!x);
+/** The copies on the relays, those there now and those still to come. `onReady` once everything stored has arrived. */
+export async function watchBoard(g: Group, onCopy: (s: Snapshot) => void, onReady: () => void): Promise<() => void> {
+  if (isDemo()) return () => {};
+  const waiting: Promise<void>[] = [];
+  const sub = getPool().subscribeMany(await relays(), { kinds: [KIND], "#g": [g.id], "#k": ["board"], limit: 120 }, {
+    onevent: (ev: Event) => { waiting.push(db.groups.get(g.id).then((now) => readBoardEvent(ev, now ?? g)).then((s) => { if (s) onCopy(s); }).catch(() => {})); },
+    oneose: () => { void Promise.all(waiting.splice(0)).then(onReady); },
+  });
+  return () => sub.close();
 }

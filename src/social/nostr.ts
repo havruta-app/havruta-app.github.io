@@ -84,6 +84,14 @@ export async function openWith(g: Pick<Group, "key" | "oldKeys">, content: strin
   throw last;
 }
 
+/**
+ * The same for a signed message, minding who was taken out of the group: what they write later counts only with the key
+ * the group has now, which they can have only from a new invitation.
+ */
+export async function openFrom(g: Pick<Group, "key" | "oldKeys" | "removed" | "keyAt">, ev: Pick<Event, "pubkey" | "created_at" | "content">): Promise<string> {
+  return g.removed?.includes(ev.pubkey) && ev.created_at > (g.keyAt ?? 0) ? decryptForGroup(g.key, ev.content) : openWith(g, ev.content);
+}
+
 interface Draft { courseHash: string; kind: PostKind; title?: string; body: string; tags: string[]; authorName?: string; groupId?: string; staffName?: string; parentId?: string; attachments?: Attachment[]; exam?: ExamMeta; questionNo?: number; courseKey?: string; poll?: PollMeta }
 
 export async function createPost(d: Draft): Promise<Post> {
@@ -253,8 +261,8 @@ export async function ingest(ev: Event, myPk: string) {
   if (groupId && ev.kind === KIND) {
     const g = await db.groups.get(groupId);
     if (!g || (await db.events.get(ev.id))) return; // not a member, or read before
-    if (g.removed?.includes(ev.pubkey) && ev.created_at > (g.keyAt ?? 0)) return;
-    try { raw = await openWith(g, raw); } catch { return; }
+    try { raw = await openFrom(g, ev); } catch { return; }
+    if (g.removed?.includes(ev.pubkey) && ev.created_at > (g.keyAt ?? 0)) await db.groups.update(g.id, { removed: g.removed.filter((x) => x !== ev.pubkey) }); // invited again
     await keepEvent(ev, groupId);
     if (await ingestGroup(ev, g, what, raw)) return;
   }

@@ -6,10 +6,11 @@
 import { finalizeEvent, verifyEvent, type Event } from "nostr-tools";
 import { db, getKV, setKV, type Group } from "../db/db";
 import { isDemo } from "../demo/mode";
+import { checkClock, realSec } from "../lib/clock";
 import { deflate, inflate } from "../share/codec";
 import { sanitizeDoc, type Block, type BlockDoc } from "./blockdoc";
 import { talkKey } from "./boardKey";
-import { encryptForGroup, getPool, identity, openWith, relays } from "./nostr";
+import { encryptForGroup, getPool, identity, openFrom, relays } from "./nostr";
 import type { ChatLine, StudyRoom } from "./rtc";
 
 export const KEEP_LINES = 200, KEEP_DAYS = 90;
@@ -71,9 +72,10 @@ export async function deviceTag(): Promise<string> {
 /** `sent` remembers what already went out, so only what changed is sent again. */
 export async function shareTalk(g: Group, r: Kept, sent: Map<number, string>) {
   if (isDemo() || g.lost) return;
+  await checkClock();
   const { sk } = await identity(), urls = await relays(), dev = await deviceTag();
   for (const [i, part] of talkParts(r).entries()) {
-    const json = JSON.stringify(part), now = Math.floor(Date.now() / 1000);
+    const json = JSON.stringify(part), now = realSec();
     if (sent.get(i) === g.key + json) continue;
     const ev = finalizeEvent({
       kind: KIND, created_at: now, tags: [["d", `havruta-talk|${g.id}|${dev}|${i}`], ["g", g.id], ["k", "talk"], ["expiration", String(now + KEEP_DAYS * 86400)]],
@@ -85,9 +87,9 @@ export async function shareTalk(g: Group, r: Kept, sent: Map<number, string>) {
   }
 }
 export async function readTalkEvent(ev: Event, g: Group): Promise<Talk | null> {
-  if (ev.kind !== KIND || ev.content.length > MAX_EVENT || !verifyEvent(ev) || (g.removed?.includes(ev.pubkey) && ev.created_at > (g.keyAt ?? 0))) return null;
+  if (ev.kind !== KIND || ev.content.length > MAX_EVENT || !verifyEvent(ev)) return null;
   try {
-    const x = JSON.parse(await inflate(await openWith(g, ev.content), 1_000_000)) as Talk;
+    const x = JSON.parse(await inflate(await openFrom(g, ev), 1_000_000)) as Talk;
     return x && typeof x === "object" ? x : null;
   } catch { return null; }
 }
@@ -96,7 +98,7 @@ export async function watchTalk(g: Group, onTalk: (t: Talk) => void, onReady: ()
   if (isDemo()) return () => {};
   const waiting: Promise<void>[] = [];
   const sub = getPool().subscribeMany(await relays(), { kinds: [KIND], "#g": [g.id], "#k": ["talk"], limit: 120 }, {
-    onevent: (ev: Event) => { waiting.push(readTalkEvent(ev, g).then((t) => { if (t) onTalk(t); }).catch(() => {})); },
+    onevent: (ev: Event) => { waiting.push(db.groups.get(g.id).then((now) => readTalkEvent(ev, now ?? g)).then((t) => { if (t) onTalk(t); }).catch(() => {})); },
     oneose: () => { void Promise.all(waiting.splice(0)).then(onReady); },
   });
   return () => sub.close();

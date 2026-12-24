@@ -89,6 +89,8 @@ describe("the kept whiteboard", () => {
     const ev = finalizeEvent({ kind: 30078, created_at: 9, tags: [["d", "x"], ["g", "g1"], ["k", "board"]], content: await nostr.encryptForGroup(g.key, await deflate(JSON.stringify(parts[0]))) }, o.sk);
     expect((await readBoardEvent(ev, g))!.els).toHaveLength(1);
     expect(await readBoardEvent(ev, group())).toBeNull();
-    expect(await readBoardEvent(ev, { ...g, removed: [o.pk] })).toBeNull();
+    // Taken out: what they write with the earlier key no longer counts; invited again, they have the new one.
+    expect(await readBoardEvent(ev, { ...g, key: group().key, oldKeys: [g.key], removed: [o.pk] })).toBeNull();
+    expect(await readBoardEvent(ev, { ...g, removed: [o.pk] })).not.toBeNull();
   });
 });

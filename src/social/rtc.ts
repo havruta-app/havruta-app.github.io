@@ -9,7 +9,9 @@
 import { chunks, cleanLines, keptLines, mergeChat, type Line, type Talk } from "./roomTalk";
 import { cleanCard, type ProfileCard } from "../profile";
 import { SimplePool, finalizeEvent, generateSecretKey, getPublicKey, verifyEvent, type Event } from "nostr-tools";
-import type { Group } from "../db/db";
+import { liveQuery } from "dexie";
+import { db, type Group } from "../db/db";
+import { checkClock, realNow, realSec } from "../lib/clock";
 import { edit, emptyDoc, merge, sanitizeDoc, toText, type BlockDoc } from "./blockdoc";
 import { cleanStroke, type Stroke } from "./board";
 import { authorColor, cleanEl, clearCanvas, emptyCanvas, fromStroke, mergeCanvas, remove, snapshotParts, upsert, type Canvas, type El } from "./canvas";
@@ -46,7 +48,7 @@ export type SignalMsg =
 export interface SignalTransport {
   send(msg: SignalMsg): Promise<void>;
   /** Returns an unsubscribe function. */
-  listen(onMsg: (m: SignalMsg) => void, /** the connections were replaced: something may have been missed */ onRenew?: () => void): () => void;
+  listen(onMsg: (m: SignalMsg) => void, /** the connections were replaced: something may have been missed */ onRenew?: (/** the group has a new key: everyone in the room meets again with it */ newKey?: boolean) => void): () => void;
 }
 
 export async function roomTag(groupId: string) { return (await sha256Hex(`havruta-rtc:${groupId}`)).slice(0, 32); }
@@ -61,12 +63,18 @@ export async function nostrTransport(group: Group): Promise<SignalTransport> {
   const sk = generateSecretKey(), mine = getPublicKey(sk);
   const urls = await relays();
   let pool = new SimplePool(), sentAt = 0, echoAt = 0, openedAt = 0;
+  // The key as it is now: it changes when someone is taken out, also while the room is open.
+  let key = (await db.groups.get(group.id).catch(() => undefined))?.key ?? group.key;
+  /** Relays that asked me to slow down, and until when I leave them alone. */
+  const resting = new Map<string, number>();
   return {
     async send(msg) {
-      const content = await encryptForGroup(group.key, JSON.stringify(msg));
-      const ev = finalizeEvent({ kind: SIGNAL_KIND, created_at: Math.floor(Date.now() / 1000), tags: [["t", "havruta-rtc"], ["g", tag]], content }, sk);
+      await checkClock();
+      const content = await encryptForGroup(key, JSON.stringify(msg));
+      const ev = finalizeEvent({ kind: SIGNAL_KIND, created_at: realSec(), tags: [["t", "havruta-rtc"], ["g", tag]], content }, sk);
       sentAt = Date.now();
-      await Promise.allSettled(pool.publish(urls, ev));
+      const now = Date.now(), free = urls.filter((u) => (resting.get(u) ?? 0) < now), to = free.length ? free : urls;
+      await Promise.allSettled(pool.publish(to, ev).map((p, i) => p.catch((e) => { if (/rate-limit|banned/.test(String((e as Error)?.message ?? e))) resting.set(to[i], Date.now() + 120_000); })));
     },
     listen(onMsg, onRenew) {
       const seen = new Set<string>();
@@ -79,8 +87,8 @@ export async function nostrTransport(group: Group): Promise<SignalTransport> {
             if (seen.has(ev.id) || !verifyEvent(ev)) return;
             seen.add(ev.id);
             if (ev.pubkey === mine) { echoAt = Date.now(); return; }
-            if (!live && Date.now() / 1000 - ev.created_at > MAX_AGE / 1000) return;
-            try { onMsg(JSON.parse(await decryptForGroup(group.key, ev.content))); } catch { /* not for this group */ }
+            if (!live && realNow() / 1000 - ev.created_at > MAX_AGE / 1000) return;
+            try { onMsg(JSON.parse(await decryptForGroup(key, ev.content))); } catch { /* not for this group */ }
           },
           oneose: () => { live = true; },
         });
@@ -89,10 +97,11 @@ export async function nostrTransport(group: Group): Promise<SignalTransport> {
       const onVisible = () => { if (document.hidden) hiddenAt = Date.now(); else if (hiddenAt && Date.now() - hiddenAt > 3000) { hiddenAt = 0; renew(); } };
       const dog = setInterval(() => { if (sentAt > echoAt && Date.now() - Math.max(echoAt, openedAt) > ECHO_TIMEOUT) renew(); }, 5000);
       open();
+      const keyWatch = liveQuery(() => db.groups.get(group.id)).subscribe({ next: (g) => { if (g?.key && g.key !== key) { key = g.key; onRenew?.(true); } }, error: () => {} });
       if (typeof document !== "undefined") document.addEventListener("visibilitychange", onVisible);
       globalThis.addEventListener?.("online", renew);
       return () => {
-        clearInterval(dog); sub?.close();
+        clearInterval(dog); keyWatch.unsubscribe(); sub?.close();
         if (typeof document !== "undefined") document.removeEventListener("visibilitychange", onVisible);
         globalThis.removeEventListener?.("online", renew);
         const old = pool; setTimeout(() => old.destroy(), 3000); // let a last "bye" out
@@ -371,7 +380,7 @@ export class StudyRoom {
 
   async start() {
     this.ice = await iceServers();
-    this.stop = this.transport.listen((m) => this.onSignal(m), () => { void this.hello(); for (const p of this.peers.values()) if (p.relay) this.askSync(p); });
+    this.stop = this.transport.listen((m) => this.onSignal(m), (newKey) => { if (newKey) { for (const id of [...this.peers.keys()]) this.drop(id); this.emit(); } void this.hello(); for (const p of this.peers.values()) if (p.relay) this.askSync(p); });
     await this.hello();
     this.tick = setInterval(() => { void this.hello(); this.prune(); }, HELLO_EVERY);
     addEventListener("online", this.onNetChange);

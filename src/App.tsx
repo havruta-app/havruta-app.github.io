@@ -107,6 +107,8 @@ export default function App() {
   const [invite, setInvite] = useState<Group | null>(() => parseInvite(location.hash));
   const [pair, setPair] = useState(() => pendingPair());
 
+  // The demo sends nothing: an invitation opened in it goes to the real Havruta.
+  useEffect(() => { if (invite && isDemo()) void import("./demo/mode").then((m) => m.exitDemo(location.hash)); }, [invite]);
   useEffect(() => {
     const h = () => { const g = parseInvite(location.hash); if (g) setInvite(g); };
     window.addEventListener("hashchange", h);
