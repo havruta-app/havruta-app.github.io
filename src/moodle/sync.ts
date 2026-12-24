@@ -27,13 +27,14 @@ export async function clientFor(account: Account): Promise<MoodleClient> {
     const { SessionClient } = await import("./sessionAdapter");
     return new SessionClient(account.siteUrl, account);
   }
-  const token = await vault.get(account.tokenRef);
+  const renew = () => import("./renew").then((m) => m.renewToken(account));
+  const token = await vault.get(account.tokenRef) || await renew();
   if (!token) {
     // The account came back from a backup but its key is not on this device: needs connecting again, nothing failed.
     await db.accounts.update(account.id, { status: "expired" });
     throw new AuthExpiredError(account.id);
   }
-  return new MoodleClient({ siteUrl: account.siteUrl, token, proxyUrl: await proxyUrl() });
+  return new MoodleClient({ siteUrl: account.siteUrl, token, proxyUrl: await proxyUrl(), renew });
 }
 
 /** Connect an institution: validate the token, store it encrypted, create the namespaced account. */

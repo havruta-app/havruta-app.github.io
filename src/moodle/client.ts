@@ -33,9 +33,12 @@ export interface MoodleClientOptions {
   /** Optional personal proxy (e.g. user's Cloudflare Worker) that forwards to siteUrl. */
   proxyUrl?: string;
   fetchImpl?: typeof fetch;
+  /** Asks for a new token when Moodle no longer takes this one (moodle/renew.ts). Null: the student has to log in. */
+  renew?: () => Promise<string | null>;
 }
 
 export const MOBILE_SERVICE = "moodle_mobile_app";
+const SITE_INFO = "core_webservice_get_site_info";
 
 function base(siteUrl: string, proxyUrl?: string) {
   return proxyUrl ? `${proxyUrl.replace(/\/+$/, "")}/?target=${encodeURIComponent(siteUrl)}&path=` : `${siteUrl}`;
@@ -80,9 +83,40 @@ export class MoodleClient {
 
   get siteUrl() { return this.o.siteUrl; }
 
+  /** Calls Moodle. A token that ended is replaced quietly when that is possible, and the call is made once more. */
   async call<T = any>(wsfunction: string, params: Record<string, unknown> = {}): Promise<T> {
+    const used = this.o.token;
+    try { return await this.once<T>(wsfunction, params); }
+    catch (e) {
+      if (!(await this.tokenEnded(e, wsfunction, used))) throw e;
+      if (this.o.token === used) {
+        const token = await this.o.renew?.();
+        if (token) this.o.token = token;
+        else if (this.o.token === used) throw isAuthError(e) ? e : new MoodleError((e as MoodleError).message, "invalidtoken");
+      }
+      return this.once<T>(wsfunction, params);
+    }
+  }
+
+  /**
+   * An ended token is often answered with a plain "Access control exception", like a function that is not allowed:
+   * the reason is shown only on sites in debug mode. The basic site call, open to every token, tells them apart.
+   */
+  private checked?: { token: string; ended: Promise<boolean> };
+  private async tokenEnded(e: unknown, fn: string, used: string): Promise<boolean> {
+    if (isAuthError(e)) return true;
+    if (!this.o.renew || !(e instanceof MoodleError) || e.code !== "accessexception") return false;
+    if (/does not contain the function/i.test(`${e.message} ${e.debuginfo ?? ""}`)) return false;
+    if (fn === SITE_INFO) return true;
+    if (this.checked?.token !== used) {
+      this.checked = { token: used, ended: this.once(SITE_INFO, {}, used).then(() => false, (x) => isAuthError(x) || (x instanceof MoodleError && x.code === "accessexception")) };
+    }
+    return this.checked.ended;
+  }
+
+  private async once<T = any>(wsfunction: string, params: Record<string, unknown>, token = this.o.token): Promise<T> {
     const f = this.o.fetchImpl ?? fetch;
-    const body = encodeParams({ ...params, wstoken: this.o.token, wsfunction, moodlewsrestformat: "json" });
+    const body = encodeParams({ ...params, wstoken: token, wsfunction, moodlewsrestformat: "json" });
     let res: Response;
     try {
       res = await f(`${base(this.o.siteUrl, this.o.proxyUrl)}/webservice/rest/server.php`, { method: "POST", body });

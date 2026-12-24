@@ -11,6 +11,7 @@ import { mergeCanvas, type Canvas, type Snapshot } from "./canvas";
 import { StudyRoom, nostrTransport } from "./rtc";
 import { boardKey } from "./boardKey";
 import { fetchBoard, shareBoard } from "./boardKeep";
+import { keepTalk } from "./roomTalk";
 
 const SAVE_MS = 1500, SHARE_MS = 45_000;
 export const toSaved = (b: Canvas): Snapshot => ({ els: Object.values(b.els), clearedAt: b.clearedAt, dead: Object.entries(b.dead) });
@@ -35,7 +36,7 @@ export async function joinRoom(group: Group, name: string): Promise<StudyRoom> {
     const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${group.id}:${pk}`));
     room.authorKey = [...new Uint8Array(h).slice(0, 8)].map((x) => x.toString(16).padStart(2, "0")).join("");
   }
-  const stopSaving = await keepBoard(room, group.id);
+  const stopSaving = await keepBoard(room, group.id), stopTalk = await keepTalk(room, group);
   // What others drew while I was away, and a copy of what I leave behind (also every few minutes, for a tab that is just closed).
   let changed = false;
   const offShare = room.subscribeBoard(() => { changed = true; });
@@ -48,7 +49,7 @@ export async function joinRoom(group: Group, name: string): Promise<StudyRoom> {
   const leaveCopy = () => { if (!changed) return; changed = false; void db.groups.get(group.id).then((g) => g && shareBoard(g, room.board)).catch(() => {}); };
   const every = setInterval(leaveCopy, SHARE_MS), onHide = () => { if (document.hidden) leaveCopy(); };
   document.addEventListener("visibilitychange", onHide);
-  const stop = () => { clearInterval(every); document.removeEventListener("visibilitychange", onHide); offShare(); stopSaving(); leaveCopy(); };
+  const stop = () => { clearInterval(every); document.removeEventListener("visibilitychange", onHide); offShare(); stopSaving(); stopTalk(); leaveCopy(); };
   await room.start();
   setActiveRoom({ room, groupId: group.id, groupName: group.name, stop });
   return room;

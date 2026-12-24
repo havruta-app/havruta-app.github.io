@@ -211,7 +211,7 @@ export function createSessions({ chrome, fetch, now = Date.now, sleep = (ms) => 
     if (last && now() - last.at < COOLDOWN_MS && (last.asked || !run.interactive)) throw new Fail("NEEDS_LOGIN");
     await session.set({ [`cool:${url}`]: { at: now(), asked: run.interactive } });
     let tab;
-    try { tab = await chrome.tabs.create({ url: await loginUrl(url, rec), active: false }); }
+    try { tab = await chrome.tabs.create({ url: await loginUrl(url, rec ?? { sso: await onlySso(url) }), active: false }); }
     catch { throw new Fail("NO_WINDOW"); }
     await session.set({ [`tab:${url}`]: tab.id });
     const start = now();
@@ -386,6 +386,20 @@ export async function rescueToken(siteUrl, { redirected, get, decode, signed, pa
     }
   } catch { /* no such page for students here */ }
   return null;
+}
+/**
+ * The next app token for a site the student approved and is connected to, after the last one ended. Uses the login the
+ * browser has; with `tab`, lets the university renew it in a background tab. Never shows a login by itself.
+ */
+export async function nextToken(sessions, siteUrl, { tab = false, permitted, rescue }) {
+  if (!(await permitted(siteUrl))) throw new Fail("NO_PERMISSION");
+  if (!(await sessions.identity(siteUrl))) {
+    if (!tab) throw new Fail("NEEDS_LOGIN");
+    await sessions.refresh(siteUrl);
+  }
+  const t = await rescue(siteUrl);
+  if (!t) throw new Fail("NO_TOKEN");
+  return t.token;
 }
 /** The key of the mobile service on Moodle's "Security keys" page. A switched-off service is shown dimmed: not that one. */
 export function mobileKey(html) {

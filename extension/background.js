@@ -31,7 +31,7 @@ import { MAX_PAGES, PORTALS, readPage, portalPage, selectorsOk, SELECTORS_URL } 
 import { createReminders, REMIND_ALARM } from "./reminders.js";
 import { createWatch, WATCH_ALARM } from "./watch.js";
 import { cleanPhone, sendPush } from "./webpush.js";
-import { ALARM, createSessions, rescueToken, ssoStart } from "./session.js";
+import { ALARM, createSessions, nextToken, rescueToken, ssoStart } from "./session.js";
 export { parseLaunchRedirect, siteVariants } from "./token.js";
 
 const APP_ORIGINS = ["https://havruta-app.github.io"];
@@ -122,6 +122,7 @@ async function toPhone(message) {
 }
 const watch = createWatch({
   chrome,
+  renew: (site) => newToken(site, false),
   announce: async (f) => {
     if (await reminders.allowed()) await reminders.show(f);
     if (!f.local) await toPhone({ title: f.title, body: f.body, url: f.route });
@@ -164,6 +165,8 @@ const SESSION = {
   MOODLE_SESSION_STATUS: (site) => sessions.status(site),
   MOODLE_SESSION_KEEPALIVE: (site, m) => sessions.setKeepAlive(site, m.on === true),
   MOODLE_SESSION_FORGET: async (site, m) => { await sessions.forget(site, m.on === true); return {}; },
+  /** Normal token sites: the token ended, take the next one. */
+  MOODLE_TOKEN_RENEW: async (site, m) => ({ token: await newToken(site, m.tab === true) }),
 };
 
 /** Moodle's token redirect, seen on a request of our own instead of in a tab. */
@@ -178,6 +181,11 @@ function redirected(url) {
       .finally(() => setTimeout(() => { chrome.webRequest.onBeforeRedirect.removeListener(seen); resolve(link); }, 50));
   });
 }
+
+const rescue = (siteUrl) => rescueToken(siteUrl, {
+  redirected, get: sessions.get, decode: decodeTokenUrl, signed: signedFor, passport: () => String(crypto.getRandomValues(new Uint32Array(1))[0]),
+});
+const newToken = (siteUrl, tab) => nextToken(sessions, siteUrl, { tab, rescue, permitted: (u) => chrome.permissions.contains({ origins: [`${new URL(u).origin}/*`] }) });
 
 /** Session mode, after the approval: log in if needed, try for a normal token once more, else keep the site as a session. */
 async function startSession(req, tabId) {
@@ -197,9 +205,7 @@ async function completeSession(req, id) {
     let siteUrl = req.siteUrl;
     try { const w = normaliseSite(id.wwwroot); if (new URL(w).origin === new URL(siteUrl).origin) siteUrl = w; } catch { /* the address as typed */ }
     const known = await sessions.site(siteUrl);
-    const token = known ? null : await rescueToken(siteUrl, {
-      redirected, get: sessions.get, decode: decodeTokenUrl, signed: signedFor, passport: () => String(crypto.getRandomValues(new Uint32Array(1))[0]),
-    });
+    const token = known ? null : await rescue(siteUrl);
     await sessions.add(siteUrl, id, req.sso);
     await finish(req, { ok: true, session: true, siteUrl, user: { id: id.id, fullname: id.fullname }, token: token?.token });
   } finally { completing.delete(req.id); }

@@ -5,6 +5,7 @@
  * one was published, and in which course.
  */
 export const WATCH_ALARM = "watch";
+const INFO = "core_webservice_get_site_info";
 const LIVE = "watch", SEEN = "watchSeen", EVERY_MIN = 30;
 const str = (v, n) => (typeof v === "string" ? v.slice(0, n) : "");
 const num = (v) => Number.isInteger(v) && v > 0;
@@ -27,13 +28,18 @@ export const gradeMarks = (items) => items.flatMap((i) => (i.itemtype !== "cours
 /** What was not there last time. A course that is read for the first time announces nothing. */
 export const fresh = (before, now) => (before ? now.filter((x) => !before.includes(x)) : []);
 
-export function createWatch({ chrome, fetchImpl = (...a) => fetch(...a), now = Date.now, random = Math.random, announce }) {
+export function createWatch({ chrome, fetchImpl = (...a) => fetch(...a), now = Date.now, random = Math.random, announce, renew = async () => null }) {
   const live = async () => (await chrome.storage.session.get(LIVE))[LIVE] ?? null;
   async function ask(s, fn, params) {
     const body = new URLSearchParams({ ...params, wstoken: s.token, wsfunction: fn, moodlewsrestformat: "json" });
     const res = await fetchImpl(`${s.site}/webservice/rest/server.php`, { method: "POST", body, credentials: "omit" });
     const json = await res.json();
     if (json?.errorcode === "invalidtoken") throw new Error("EXPIRED");
+    if (json?.errorcode === "accessexception") {
+      // Many sites say only this for an ended key. The basic call, open to every key, tells whether it is that.
+      if (fn === INFO) throw new Error("EXPIRED");
+      await ask(s, INFO, {});
+    }
     if (json?.exception || json?.errorcode) throw new Error("REFUSED");
     return json;
   }
@@ -60,14 +66,29 @@ export function createWatch({ chrome, fetchImpl = (...a) => fetch(...a), now = D
     } catch (e) { if (e.message === "EXPIRED") throw e; }
     return found;
   }
+  /** The key ended: take the next one with the browser's login, if there is one and it is the same student. Opens nothing. */
+  async function renewed(s) {
+    try {
+      const token = await renew(s.site);
+      if (!token || (await ask({ ...s, token }, INFO, {})).userid !== s.userId) return false;
+      s.token = token;
+      return true;
+    } catch { return false; }
+  }
   let running = null;
   async function check() {
     const w = await live();
     if (!w?.sites.length) return 0;
     const seen = (await chrome.storage.local.get(SEEN))[SEEN] ?? {}, found = [], keep = [];
     for (const s of w.sites) {
-      try { found.push(...await readSite(s, seen, w.texts)); keep.push(s); }
-      catch (e) {
+      try {
+        try { found.push(...await readSite(s, seen, w.texts)); }
+        catch (e) {
+          if (e.message !== "EXPIRED" || !(await renewed(s))) throw e;
+          found.push(...await readSite(s, seen, w.texts));
+        }
+        keep.push(s);
+      } catch (e) {
         if (e.message !== "EXPIRED") { keep.push(s); continue; }
         found.push({ id: `expired|${s.site}`, title: w.texts.expired, body: w.texts.expiredBody, route: "#/settings", local: true });
       }

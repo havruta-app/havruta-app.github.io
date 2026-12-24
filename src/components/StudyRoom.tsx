@@ -286,17 +286,20 @@ function Notes({ room, groupName }: { room: StudyRoom; groupName: string }) {
   const base = useRef<BlockDoc | null>(null);
   // Take incoming edits unless I am in the middle of typing.
   useEffect(() => { if (!editing.current) setText(room.notes.text); }, [room.notes]);
-  useEffect(() => () => clearTimeout(typing.current), []);
+  const pending = useRef<(() => void) | null>(null);
+  useEffect(() => () => { clearTimeout(typing.current); pending.current?.(); }, []); // the last words before moving to another tab
   function change(v: string) {
     setText(v);
     if (!editing.current) base.current = room.doc;
     editing.current = true;
     clearTimeout(typing.current);
-    typing.current = setTimeout(() => {
+    pending.current = () => {
+      pending.current = null;
       room.setNotes(v, base.current ?? room.doc);
       editing.current = false; base.current = null;
       setText(room.notes.text);
-    }, 400);
+    };
+    typing.current = setTimeout(() => pending.current?.(), 400);
   }
   return (
     <section className="space-y-2" aria-label={t("room.notes")}>
@@ -322,8 +325,11 @@ function Notes({ room, groupName }: { room: StudyRoom; groupName: string }) {
   );
 }
 
+/** The hour, with the date for lines of another day. */
+const when = (ts: number, lang: string) => new Intl.DateTimeFormat(lang === "he" ? "he-IL" : "en-GB", { hour: "2-digit", minute: "2-digit", ...(new Date(ts).toDateString() === new Date().toDateString() ? {} : { day: "numeric", month: "numeric" }) }).format(ts);
+
 function Chat({ room }: { room: StudyRoom }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [text, setText] = useState("");
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => { end.current?.scrollIntoView({ block: "nearest" }); }, [room.chat.length]);
@@ -336,6 +342,7 @@ function Chat({ room }: { room: StudyRoom }) {
           <div key={c.id} className={c.mine ? "text-end" : ""}>
             <span className={`inline-block max-w-[85%] rounded-lg px-2 py-1 ${c.mine ? "bg-brand-700 text-white" : "bg-slate-100"}`}>
               {!c.mine && <b className="me-1 text-xs">{c.name}:</b>}{c.text}
+              <time dateTime={new Date(c.ts).toISOString()} className={`ms-2 text-xs ${c.mine ? "text-white/80" : "text-slate-500"}`}>{when(c.ts, i18n.language)}</time>
             </span>
           </div>
         ))}

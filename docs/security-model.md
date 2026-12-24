@@ -37,7 +37,8 @@ Havruta has no server. Everything runs in the student's browser, and the only pa
 - **Study groups are end-to-end encrypted.** The group key is a random 256-bit AES key that travels only in the invite link's fragment (`#join=…`).
 - **Taking a member out** (`src/social/groupSync.ts`): only the group's creator can. The group moves to a new random key, sealed for each remaining member with NIP-44 and announced under the old key. The one taken out keeps what they already have and can still read messages written with the old key by a member whose device has not caught up yet. Not possible in a group open to its course.
 - **Resending:** members keep the signed events and publish again those that fewer than two answering relays hold. The author's signature is unchanged, so a member cannot alter a message.
-- **The kept whiteboard** is an encrypted addressable event per member, without pictures.
+- **The kept whiteboard** is an encrypted addressable event per member and device, without pictures.
+- **The live room's notes and chat** are kept the same way (`src/social/roomTalk.ts`): on the device under `gtalk.*` (left out of cloud backups) and as encrypted addressable events per member and device, with a 90-day expiry, at most 200 chat lines, and without the text of deleted note lines. Relays see the group id tag, the signing key and the time, not the content. A removed member's later copies are ignored, and after a new group key they cannot read new ones.
 - **Study rooms:** audio, video, chat and notes go peer to peer over WebRTC (DTLS-SRTP). Connection messages go through Nostr, encrypted with the group key. Without a direct connection, the board, timer, notes and chat (never sound or picture) go through the same relays as ephemeral events, encrypted with the group key; the relays see sizes and times, not content. STUN servers see the participants' IP addresses; a TURN server, if configured, relays encrypted traffic.
 - **File attachments in the public feed are view links.** Anyone with the link can open the file. The app warns before the first one.
 - **Group attachments are encrypted end to end** (default on). Each file gets its own random AES-GCM-256 key and IV; the ciphertext covers the original name, type and bytes, so the cloud holds only an opaque `.hvenc` blob of similar size. The key, IV and SHA-256 of the blob travel only inside the group post, which is itself encrypted with the group key; a file key is stripped from any public post. Receivers check the hash before decrypting. Inline preview is limited to PNG, JPEG and PDF detected by their first bytes; everything else (HTML and SVG included) is only offered as a download typed `application/octet-stream`. Uploading without encryption in a group asks for confirmation every time.
@@ -163,6 +164,16 @@ A group can be announced to its course (`src/social/openGroups.ts`). The announc
 - Pages are parsed with `DOMParser`; nothing in them runs, and all text shown goes through the usual rendering.
 - What the extension keeps per site: its address, the path of the login button, the keep-alive choice and whether a login is needed. Disconnecting removes it, and the site's permission too.
 - Renewal opens at most one background tab for up to 10 seconds, with a pause between tries. The login is brought to the front only after the student's own click.
+
+## Renewing an ended Moodle key (extension 0.11.0+)
+
+Moodle ends every app key after a time each university sets (`tokenduration`, 12 weeks by default). A key can't be extended, and before it ends Moodle hands out the same one again. So when Moodle refuses the key, the page (`src/moodle/renew.ts`) asks the extension for the next one:
+
+- Only a site the student already approved. The extension uses the login in the browser; it never sees or keeps a password.
+- If the login ended too, one background tab opens for up to 10 seconds. By itself this is tried at most every 6 hours after a refusal. A login is never brought to the front.
+- The link must carry the one-time signature of this request, and the new key is kept only if Moodle says it belongs to the same user number.
+- The background check renews its key the same way, without opening any tab.
+- A phone has no extension: there the student logs in again.
 
 ## Notifications while Havruta is closed (extension 0.10.0+)
 

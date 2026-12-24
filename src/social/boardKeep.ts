@@ -7,12 +7,13 @@ import { finalizeEvent, verifyEvent, type Event } from "nostr-tools";
 import type { Group } from "../db/db";
 import { isDemo } from "../demo/mode";
 import { inflate, deflate } from "../share/codec";
+import { deviceTag } from "./roomTalk";
 import { snapshotParts, type Canvas, type Snapshot } from "./canvas";
 import { encryptForGroup, getPool, identity, openWith, relays } from "./nostr";
 
 const KIND = 30078; // addressable: my next copy replaces this one
 const MAX_PARTS = 12, PART_CHARS = 60_000, MAX_EVENT = 120_000;
-const dTag = (gid: string, i: number) => `havruta-board|${gid}|${i}`;
+const dTag = (gid: string, dev: string, i: number) => `havruta-board|${gid}|${dev}|${i}`;
 
 export function boardParts(cv: Canvas): Snapshot[] {
   const els = Object.fromEntries(Object.entries(cv.els).filter(([, e]) => e.kind !== "image"));
@@ -22,9 +23,9 @@ export function boardParts(cv: Canvas): Snapshot[] {
 
 export async function shareBoard(g: Group, cv: Canvas) {
   if (isDemo() || g.lost) return;
-  const { sk } = await identity(), urls = await relays(), now = Math.floor(Date.now() / 1000);
+  const { sk } = await identity(), urls = await relays(), now = Math.floor(Date.now() / 1000), dev = await deviceTag();
   for (const [i, part] of boardParts(cv).entries()) {
-    const ev = finalizeEvent({ kind: KIND, created_at: now, tags: [["d", dTag(g.id, i)], ["g", g.id], ["k", "board"]], content: await encryptForGroup(g.key, await deflate(JSON.stringify(part))) }, sk);
+    const ev = finalizeEvent({ kind: KIND, created_at: now, tags: [["d", dTag(g.id, dev, i)], ["g", g.id], ["k", "board"]], content: await encryptForGroup(g.key, await deflate(JSON.stringify(part))) }, sk);
     await Promise.allSettled(getPool().publish(urls, ev));
   }
 }

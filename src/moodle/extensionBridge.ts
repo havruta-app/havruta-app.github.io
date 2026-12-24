@@ -16,7 +16,7 @@ export async function quietly<T>(fn: () => Promise<T>): Promise<T> {
   try { return await fn(); } finally { quiet--; }
 }
 /** Only while the student is waiting for something they just asked for. */
-const interactive = () => quiet === 0 && document.visibilityState === "visible";
+export const interactive = () => quiet === 0 && document.visibilityState === "visible";
 
 type Answer = { ok: boolean; error?: string; detail?: string } & Record<string, unknown>;
 function ask(action: string, siteUrl: string, body: Record<string, unknown> = {}, timeoutMs = 4 * 60_000): Promise<Answer> {
@@ -67,6 +67,12 @@ export const sessionStatus = async (siteUrl: string): Promise<SessionStatus | nu
 export const setKeepAlive = (siteUrl: string, on: boolean) => ask("MOODLE_SESSION_KEEPALIVE", siteUrl, { on }, 5000);
 /** `keep`: leave the permission to the site, when it is used from now on with a normal token (files still need it). */
 export const forgetSession = async (siteUrl: string, keep = false) => { if ((await detectExtension()) && extensionSupportsSession()) await ask("MOODLE_SESSION_FORGET", siteUrl, { on: keep }, 5000); };
+
+/** The next token of a site this student is connected to, taken with the browser's own login. `tab`: a login tab may open in the background. */
+export async function askNewToken(siteUrl: string, tab: boolean): Promise<{ token?: string; error?: string }> {
+  const a = await ask("MOODLE_TOKEN_RENEW", siteUrl, { tab }, 90_000);
+  return a.ok && typeof a.token === "string" ? { token: a.token } : { error: String(a.error ?? "UNKNOWN") };
+}
 
 export interface SessionLogin { siteUrl: string; user: { id: number; fullname: string }; token?: string }
 /** Approval, login and (when the site has one after all) the normal token. The student does it in a tab of their own Moodle. */

@@ -29,7 +29,9 @@ Publishing turns installation into one click on **Add to Chrome**: no zip file a
 
 > Some universities run a Moodle that gives no key to apps. For those sites only, and only after the student presses Connect and approves that one site, the extension reads the student's own Moodle pages with the login already in the browser. It never sees or stores a password or a cookie: requests go out with the browser's own cookie jar, only to the approved Moodle address, and only to a fixed list of read-only pages and functions in `session.js`. `alarms` keeps that login from ending during the day, and a background tab of the same Moodle site may open for a few seconds to renew it. No permission is requested for any third party or for the university's identity provider, and no code is loaded from outside the package.
 
-## Next version: 0.10.0 (not submitted)
+## Next version: 0.11.0 (not submitted; includes 0.10.0)
+
+0.11.0 adds: when the university's Moodle ends the student's key (usually after 12 weeks), the extension takes the next one from the same, already approved site, with the login the browser already has. If that login ended too, one background tab may open for up to 10 seconds so the university can renew it. No new permission.
 
 New, all off until the student turns it on: reminders for deadlines while Havruta is closed, a background check for new grades and assignments, encrypted notifications to the student's own phone, a popup with the coming deadlines, and one-click opening of encrypted study group files from Google Drive.
 - **Justification for `notifications` (optional permission):** "Shown only after the student turns them on in Havruta and approves. The extension then displays reminders for the student's own deadlines, and a notice when a new grade or assignment appears in their Moodle, while the browser is open."

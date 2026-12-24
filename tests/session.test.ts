@@ -248,3 +248,29 @@ describe("staying connected", () => {
     expect(x.w.log).toEqual(["close 77"]);
   });
 });
+
+describe("the next token, when the last one ended", () => {
+  const rescue = async () => ({ token: "t2" }), permitted = async () => true;
+  it("uses the login the browser has, without opening anything", async () => {
+    const { s, w } = world();
+    expect(await X.nextToken(s, S, { tab: true, permitted, rescue })).toBe("t2");
+    expect(w.log).toEqual([]);
+  });
+  it("lets the university log in again in a background tab, only when a tab may open", async () => {
+    const x = world(); x.w.logged = false; back(3, x);
+    await expect(X.nextToken(x.s, S, { tab: false, permitted, rescue })).rejects.toMatchObject({ code: "NEEDS_LOGIN" });
+    expect(x.w.log).toEqual([]);
+    expect(await X.nextToken(x.s, S, { tab: true, permitted, rescue })).toBe("t2");
+    expect(x.w.log.some((l) => l.startsWith("front"))).toBe(false);
+    expect(x.local.m.size, "a normal site does not become a session site").toBe(0);
+  });
+  it("never shows a login, and asks nothing of a site that was not approved", async () => {
+    const x = world(); x.w.logged = false;
+    await expect(X.nextToken(x.s, S, { tab: true, permitted, rescue })).rejects.toMatchObject({ code: "NEEDS_LOGIN" });
+    expect(x.w.log.some((l) => l.startsWith("front"))).toBe(false);
+    expect(x.w.log.at(-1)).toMatch(/^close/);
+    const y = world();
+    await expect(X.nextToken(y.s, S, { tab: true, permitted: async () => false, rescue })).rejects.toMatchObject({ code: "NO_PERMISSION" });
+    expect(y.w.calls).toEqual([]);
+  });
+});

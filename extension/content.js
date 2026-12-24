@@ -16,10 +16,10 @@
     if (d?.type === "havruta:ping-extension") announce();
     // A submitted file for the grading screen: streamed in parts through a port, nothing is kept.
     // Session mode (session.js): the extension decides what may be asked and of which site.
-    if (d?.type === "havruta:session" && /^MOODLE_SESSION_(AJAX|FETCH_HTML|STATUS|KEEPALIVE|FORGET)$/.test(d.action) && typeof d.siteUrl === "string" && typeof d.requestId === "string") {
+    if (d?.type === "havruta:session" && /^MOODLE_SESSION_(AJAX|FETCH_HTML|STATUS|KEEPALIVE|FORGET)$|^MOODLE_TOKEN_RENEW$/.test(d.action) && typeof d.siteUrl === "string" && typeof d.requestId === "string") {
       const send = (m) => window.postMessage({ type: "havruta:session-result", requestId: d.requestId, ...m }, location.origin);
       try {
-        chrome.runtime.sendMessage({ type: d.action, siteUrl: d.siteUrl, method: d.method, args: d.args, url: d.url, on: d.on, interactive: d.interactive === true }, (res) => {
+        chrome.runtime.sendMessage({ type: d.action, siteUrl: d.siteUrl, method: d.method, args: d.args, url: d.url, on: d.on, tab: d.tab === true, interactive: d.interactive === true }, (res) => {
           send(chrome.runtime.lastError || !res ? { ok: false, error: "EXTENSION_ERROR" } : res);
         });
       } catch { send({ ok: false, error: "EXTENSION_ERROR" }); }

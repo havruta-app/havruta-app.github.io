@@ -6,6 +6,7 @@
  * Where the network blocks a direct connection, everything but sound and picture (board, timer, notes, chat) goes through
  * the relays instead, encrypted with the group key like the signaling.
  */
+import { chunks, cleanLines, keptLines, mergeChat, type Line, type Talk } from "./roomTalk";
 import { cleanCard, type ProfileCard } from "../profile";
 import { SimplePool, finalizeEvent, generateSecretKey, getPublicKey, verifyEvent, type Event } from "nostr-tools";
 import type { Group } from "../db/db";
@@ -129,6 +130,8 @@ type DataMsg =
   /** Through the relays only: please send me everything the room has. */
   | { t: "sync" }
   | { t: "chat"; id: string; name: string; text: string; ts: number }
+  /** Chat from before the other side came in. */
+  | { t: "chatlog"; lines: Line[] }
   /** `doc` is the per-line merge state; `notes` keeps whole text for peers on an older version. */
   | { t: "notes"; notes: NotesState; doc?: BlockDoc }
   | { t: "timer"; timer: WireTimer }
@@ -235,6 +238,8 @@ class PeerConn {
   private waiting: (RTCIceCandidateInit | null)[] = [];
   private line: Promise<unknown> = Promise.resolve();
   get direct() { return this.dc?.readyState === "open" && this.pc.connectionState !== "failed"; }
+  /** Open and answering. In between (a phone changing networks), what I send goes both ways; receiving twice does no harm. */
+  get sure() { return this.direct && this.pc.connectionState !== "disconnected"; }
   path: PeerView["path"];
   async readPath() { try { this.path = pathFromStats(await this.pc.getStats()); } catch { /* stats unsupported */ } }
   lastSeen = Date.now();
@@ -331,6 +336,8 @@ export class StudyRoom {
   readonly me = { id: crypto.randomUUID(), name: "" };
   peers = new Map<string, PeerConn>();
   chat: ChatLine[] = [];
+  /** Counts what I wrote myself (notes and chat), for roomTalk.ts. */
+  wrote = 0;
   notes: NotesState = { text: "", ts: 0, by: "" };
   /** Shared notes merged per line, so two people editing different lines do not overwrite each other. */
   doc: BlockDoc = emptyDoc();
@@ -377,8 +384,21 @@ export class StudyRoom {
   /** First message on a new data channel: what a late joiner needs to catch up. */
   private stateMsg(): DataMsg { return { t: "state", notes: this.notes, timer: toWire(this.timer), doc: this.doc }; }
   private hasBoard() { return !!(Object.keys(this.board.els).length || this.board.clearedAt || Object.keys(this.board.dead).length); }
+  private chatMsgs(): DataMsg[] { return chunks(keptLines(this.chat)).map((lines) => ({ t: "chatlog", lines })); }
+  /** Notes and chat from before, from this device, the relays or someone in the room. */
+  addTalk(x: Talk) {
+    const doc = x.doc ? sanitizeDoc(x.doc) : null;
+    if (doc) {
+      this.doc = merge(this.doc, doc);
+      const ts = typeof x.ts === "number" ? x.ts : 0, newer = ts > this.notes.ts;
+      this.notes = { text: toText(this.doc), ts: Math.max(this.notes.ts, ts), by: newer && typeof x.by === "string" ? x.by.slice(0, 60) : this.notes.by };
+    }
+    this.chat = mergeChat(this.chat, cleanLines(x.chat));
+    this.emit();
+  }
   greet(p: PeerConn) {
     this.sendTo(p, this.stateMsg());
+    for (const m of this.chatMsgs()) this.sendTo(p, m);
     if (this.card) this.sendTo(p, { t: "card", card: this.card });
     if (this.presenter?.id === this.me.id) this.sendTo(p, { t: "present", on: true, ts: this.presenter.ts });
     if (this.hasBoard()) {
@@ -488,7 +508,7 @@ export class StudyRoom {
   }
   private flush() {
     this.outTimer = undefined;
-    const to = [...this.peers.values()].filter((p) => !p.direct).map((p) => p.id), all = this.out.splice(0);
+    const to = [...this.peers.values()].filter((p) => !p.sure).map((p) => p.id), all = this.out.splice(0);
     if (!to.length) return;
     let part: DataMsg[] = [], size = 0;
     for (const m of all) {
@@ -508,6 +528,7 @@ export class StudyRoom {
         if (Date.now() - p.answeredAt < 3000) continue;
         p.answeredAt = Date.now();
         this.relayTo([p.id], [this.stateMsg(), ...(this.card ? [{ t: "card", card: this.card } as const] : [])]);
+        for (const m of this.chatMsgs()) this.relayTo([p.id], [m]);
         if (this.hasBoard()) for (const part of snapshotParts({ ...this.board, els: Object.fromEntries(Object.entries(this.board.els).filter(([, e]) => e.kind !== "image")) }, PART)) this.relayTo([p.id], [{ t: "wb2snap", ...(part as { els: El[] }) }]);
       } else if (d && d.t !== "cur" && d.t !== "present") {
         if (d.t === "state") p.synced = true;
@@ -537,7 +558,7 @@ export class StudyRoom {
   sendTo(p: PeerConn, msg: DataMsg) { if (p.dc?.readyState === "open") p.dc.send(JSON.stringify(msg)); }
   private broadcast(msg: DataMsg) {
     let others = false;
-    for (const p of this.peers.values()) if (p.direct) this.sendTo(p, msg); else others = true;
+    for (const p of this.peers.values()) { if (p.direct) this.sendTo(p, msg); if (!p.sure) others = true; }
     if (others) this.queue(msg);
   }
 
@@ -545,6 +566,8 @@ export class StudyRoom {
     p.lastSeen = Date.now();
     if (m.t === "chat" && typeof m.text === "string") {
       if (!this.chat.some((c) => c.id === m.id)) this.chat = [...this.chat, { id: m.id, from: p.id, name: p.name, text: m.text.slice(0, 2000), ts: m.ts, mine: false }].slice(-300);
+    } else if (m.t === "chatlog") {
+      this.chat = mergeChat(this.chat, cleanLines(m.lines));
     } else if (m.t === "card") {
       p.card = cleanCard(m.card) ?? undefined;
       this.emit();
@@ -657,6 +680,7 @@ export class StudyRoom {
   sendChat(text: string) {
     const line = { id: crypto.randomUUID(), text: text.slice(0, 2000), ts: Date.now() };
     this.chat = [...this.chat, { ...line, from: this.me.id, name: this.me.name, mine: true }].slice(-300);
+    this.wrote++;
     this.broadcast({ t: "chat", name: this.me.name, ...line });
     this.emit();
   }
@@ -669,6 +693,7 @@ export class StudyRoom {
     const mine = edit({ ...base, clock: Math.max(base.clock, this.doc.clock) }, text.slice(0, 100_000), this.me.id);
     this.doc = merge(this.doc, mine);
     this.notes = { text: toText(this.doc), ts: Math.max(Date.now(), this.notes.ts + 1), by: this.me.name };
+    this.wrote++;
     this.broadcast({ t: "notes", notes: this.notes, doc: this.doc });
     this.emit();
   }

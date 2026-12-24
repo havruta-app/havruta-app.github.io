@@ -34,17 +34,17 @@ describe("web push from the extension", () => {
 });
 
 describe("background check", () => {
-  function setup() {
+  function setup(renew?: () => Promise<string | null>) {
     const area = () => { const s: Record<string, unknown> = {}; return { s, get: async (k: string) => ({ [k]: s[k] }), set: async (o: object) => void Object.assign(s, structuredClone(o)), remove: async (k: string) => void delete s[k] }; };
     const local = area(), session = area(), alarms = new Set<string>(), said: { title: string; body: string; route: string }[] = [], calls: string[] = [];
-    const moodle = { items: [{ id: 1, itemtype: "mod", graderaw: 87, gradedategraded: 5 }, { id: 9, itemtype: "course", graderaw: 87 }] as object[], tasks: [{ id: 4, name: "HW 1" }], bad: "" };
+    const moodle = { items: [{ id: 1, itemtype: "mod", graderaw: 87, gradedategraded: 5 }, { id: 9, itemtype: "course", graderaw: 87 }] as object[], tasks: [{ id: 4, name: "HW 1" }], bad: "", dead: "", who: 3 };
     const fetchImpl = async (_: string, o: { body: URLSearchParams; credentials: string }) => {
       const fn = o.body.get("wsfunction")!; calls.push(fn); expect(o.credentials).toBe("omit");
-      return { json: async () => (moodle.bad ? { exception: "x", errorcode: moodle.bad } : fn.startsWith("grade") ? { usergrades: [{ gradeitems: moodle.items }] } : { courses: [{ id: 7, assignments: moodle.tasks }] }) };
+      return { json: async () => (o.body.get("wstoken") === moodle.dead ? { exception: "x", errorcode: "accessexception" } : fn === "core_webservice_get_site_info" ? (moodle.bad === "invalidtoken" ? { exception: "x", errorcode: moodle.bad } : { userid: moodle.who }) : moodle.bad ? { exception: "x", errorcode: moodle.bad } : fn.startsWith("grade") ? { usergrades: [{ gradeitems: moodle.items }] } : { courses: [{ id: 7, assignments: moodle.tasks }] }) };
     };
     const chrome = { storage: { local, session }, alarms: { get: async (n: string) => (alarms.has(n) ? {} : undefined), create: async (n: string) => alarms.add(n), clear: async (n: string) => alarms.delete(n) } };
     let hour = 12; const now = () => new Date(2026, 11, 1, hour).getTime();
-    return { local, session, alarms, said, calls, moodle, at: (h: number) => { hour = h; }, x: w.createWatch({ chrome, fetchImpl, now, random: () => 0, announce: async (f: (typeof said)[0]) => void said.push(f) }) };
+    return { local, session, alarms, said, calls, moodle, at: (h: number) => { hour = h; }, x: w.createWatch({ chrome, renew, fetchImpl, now, random: () => 0, announce: async (f: (typeof said)[0]) => void said.push(f) }) };
   }
   const token = "0123456789abcdef0123456789abcdef";
   const data = { sites: [{ site: "https://m.example/", token, userId: 3, courses: [{ id: 7, name: "Algo", route: "#/course/a%3A7" }] }], texts: { grade: "G", assign: "A", many: "M", manyBody: "{n} new", expired: "E", expiredBody: "e" } };
@@ -63,6 +63,14 @@ describe("background check", () => {
   it("an expired key is said once and forgotten; other trouble is silent", async () => {
     const t = setup(); await t.x.set(data); t.moodle.bad = "accessexception"; await t.x.checkNow(); expect(t.said).toEqual([]);
     t.moodle.bad = "invalidtoken"; await t.x.checkNow(); await t.x.checkNow(); expect(t.said.map((f) => f.title)).toEqual(["E"]); expect(JSON.stringify(t.session.s)).not.toContain(token);
+  });
+  it("an ended key is replaced quietly with the next one, only for the same student", async () => {
+    const next = "f".repeat(32), t = setup(async () => next); await t.x.set(data); await t.x.checkNow();
+    t.moodle.dead = token; t.moodle.tasks.push({ id: 8, name: "HW 3" });
+    expect(await t.x.checkNow()).toBe(1); expect(t.said.map((f) => f.title)).toEqual(["A"]);
+    expect(JSON.stringify(t.session.s)).toContain(next); expect(JSON.stringify(t.session.s)).not.toContain(token);
+    const other = setup(async () => next); await other.x.set(data); other.moodle.who = 99; other.moodle.dead = token;
+    await other.x.checkNow(); expect(other.said.map((f) => f.title)).toEqual(["E"]); expect(JSON.stringify(other.session.s)).not.toContain(next);
   });
   it("rests at night, and leaves nothing when turned off", async () => {
     const t = setup(); await t.x.set(data); t.at(3); await t.x.tick(); expect(t.calls).toEqual([]); t.at(9); await t.x.tick(); expect(t.calls.length).toBe(2);

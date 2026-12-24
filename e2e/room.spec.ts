@@ -3,6 +3,8 @@ import { expect, test, type Browser, type BrowserContext, type Page, type WebSoc
 /** A tiny message relay shared by everyone in the test, in place of the public ones. */
 type Ev = { id: string; kind: number; created_at: number; tags: string[][]; pubkey: string };
 class Relay {
+  /** Live messages get lost on the way; only what relays store arrives. */
+  deaf = false;
   stored: Ev[] = []; subs = new Map<WebSocketRoute, Map<string, Record<string, unknown>[]>>();
   match(e: Ev, f: Record<string, unknown>) {
     return (!f.kinds || (f.kinds as number[]).includes(e.kind)) && (!f.since || e.created_at >= (f.since as number))
@@ -22,6 +24,7 @@ class Relay {
         const e = m[1] as Ev;
         if (e.kind < 20000 || e.kind >= 30000) this.stored.push(e);
         ws.send(JSON.stringify(["OK", e.id, true, ""]));
+        if (this.deaf && e.kind >= 20000 && e.kind < 30000) return;
         for (const [other, subs] of this.subs) for (const [id, fs] of subs) if (fs.some((f) => this.match(e, f))) other.send(JSON.stringify(["EVENT", id, e]));
       }
     });
@@ -70,6 +73,9 @@ const tab = async (page: Page, t: "board" | "room") => {
   if (await out.isVisible()) await out.click();
   await page.getByRole("main").getByRole("tab", { name: t === "board" ? "לוח משותף" : "חדר חי" }).click();
 };
+const notes = (page: Page) => page.getByRole("region", { name: "סיכום משותף" }).getByRole("textbox");
+const chat = (page: Page) => page.getByRole("region", { name: "צ'אט" });
+const say = async (page: Page, text: string) => { await chat(page).getByRole("textbox").fill(text); await chat(page).getByRole("button", { name: "שליחה" }).click(); await expect(chat(page).getByText(text)).toBeVisible(); };
 const people = (page: Page) => page.getByRole("list", { name: /משתתפים|בחדר/ }).getByRole("listitem");
 const inkIds = (page: Page) => page.evaluate(async (id) => {
   const db = await new Promise<IDBDatabase>((r) => { const q = indexedDB.open("havruta"); q.onsuccess = () => r(q.result); });
@@ -99,12 +105,20 @@ for (const blocked of [false, true]) {
     await enter(phone.page);
     await tab(phone.page, "board"); await draw(phone.page);
     await tab(phone.page, "room");
+    await notes(phone.page).fill("נכתב לפני שנכנסו"); await say(phone.page, "מי מגיע?");
     await enter(pc.page);
     for (const x of [phone, pc]) {
       await expect(people(x.page)).toHaveCount(2, { timeout: 15_000 });
       await expect(people(x.page).and(x.page.getByTitle(blocked ? "מחובר, בלי קול ווידאו" : "מחובר", { exact: true }))).toBeVisible({ timeout: 20_000 });
       await expect(x.page.locator("[data-room-relay]")).toHaveCount(blocked ? 1 : 0);
     }
+    // Notes and chat: what was there before, and what each side writes now.
+    await expect(notes(pc.page)).toHaveValue("נכתב לפני שנכנסו", { timeout: 10_000 });
+    await expect(chat(pc.page).getByText("מי מגיע?")).toBeVisible({ timeout: 10_000 });
+    await say(pc.page, "אני כאן"); await expect(chat(phone.page).getByText("אני כאן")).toBeVisible({ timeout: 6000 });
+    await say(phone.page, "מתחילים"); await expect(chat(pc.page).getByText("מתחילים")).toBeVisible({ timeout: 6000 });
+    await notes(pc.page).fill("נכתב לפני שנכנסו\nמהמחשב"); await expect(notes(phone.page)).toHaveValue("נכתב לפני שנכנסו\nמהמחשב", { timeout: 6000 });
+    await notes(phone.page).fill("נכתב לפני שנכנסו\nמהמחשב\nמהטלפון"); await expect(notes(pc.page)).toHaveValue("נכתב לפני שנכנסו\nמהמחשב\nמהטלפון", { timeout: 6000 });
     await pc.page.getByRole("region", { name: "טיימר פומודורו" }).getByRole("button", { name: "התחלה", exact: true }).click();
     await expect(phone.page.getByRole("region", { name: "טיימר פומודורו" }).getByRole("button", { name: "עצירה" }).first()).toBeVisible({ timeout: 6000 });
     // What the phone drew before the computer came, and what the computer draws now.
@@ -124,3 +138,25 @@ for (const blocked of [false, true]) {
     await close(phone.ctx, pc.ctx);
   });
 }
+
+test("notes and chat arrive when live messages are lost, and wait for whoever comes after everyone left", async ({ browser }) => {
+  test.setTimeout(50_000);
+  const relay = new Relay(); relay.deaf = true;
+  const [phone, pc] = await Promise.all([person(browser, relay, { phone: true }), person(browser, relay, {})]);
+  await Promise.all([enter(phone.page), enter(pc.page)]);
+  await notes(phone.page).fill("מהטלפון"); await say(phone.page, "שומעים?");
+  await expect(notes(pc.page)).toHaveValue("מהטלפון", { timeout: 12_000 });
+  await expect(chat(pc.page).getByText("שומעים?")).toBeVisible({ timeout: 12_000 });
+  await say(pc.page, "הכול ברור"); await expect(chat(phone.page).getByText("הכול ברור")).toBeVisible({ timeout: 12_000 });
+  await say(pc.page, "ביי");
+  for (const x of [phone, pc]) await x.page.getByRole("main").getByRole("button", { name: /^יציאה/ }).first().click();
+  await expect.poll(() => relay.stored.filter((e) => e.tags.some((t) => t[0] === "k" && t[1] === "talk")).length).toBeGreaterThan(2);
+  await pc.page.waitForTimeout(500);
+  await close(phone.ctx, pc.ctx);
+  const late = await person(browser, relay, {});
+  await enter(late.page);
+  await expect(notes(late.page)).toHaveValue("מהטלפון", { timeout: 10_000 });
+  for (const x of ["שומעים?", "ביי"]) await expect(chat(late.page).getByText(x)).toBeVisible();
+  expect([...phone.errors, ...pc.errors, ...late.errors]).toEqual([]);
+  await close(late.ctx);
+});

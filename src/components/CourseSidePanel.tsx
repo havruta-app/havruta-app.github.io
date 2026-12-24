@@ -34,6 +34,8 @@ function Panel({ icon, title, action, children }: { icon: string; title: string;
 const more = "shrink-0 rounded-lg px-1.5 py-0.5 text-xs font-medium text-brand-700 hover:bg-brand-50";
 
 export default function CourseSidePanel({ course, recCount, onTab, onOpenMessage }: { course: Course; recCount: number; onTab: (t: Tab) => void; onOpenMessage: (id: string) => void }) {
+  // On a phone the panel sits above the whole course: grades and opinions stay in the timetable and on the computer.
+  const [phone] = useState(() => matchMedia("(max-width: 639px)").matches);
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const student = course.role !== "staff";
@@ -114,7 +116,7 @@ export default function CourseSidePanel({ course, recCount, onTab, onOpenMessage
           )}
         </Panel>
       )}
-      {campus && code && <Panel icon="chart" title={t("campus.about")}><CourseInsights institutionId={`il-${campus}`} code={code} own={false} /></Panel>}
+      {!phone && campus && code && <Panel icon="chart" title={t("campus.about")}><CourseInsights institutionId={`il-${campus}`} code={code} own={false} /></Panel>}
     </div>
   );
 }
