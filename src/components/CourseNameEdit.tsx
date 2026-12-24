@@ -29,7 +29,7 @@ export function CourseNameButton({ course, className = "" }: { course: Course; c
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} title={t("cprefs.edit")} aria-label={t("cprefs.edit")}
-        className={`inline-flex h-8 w-8 items-center justify-center rounded-lg text-base text-slate-500 hover:bg-white/70 hover:text-brand-700 ${className}`}><AppIcon n="pencil" /></button>
+        className={`inline-flex h-8 w-8 items-center justify-center rounded-lg text-base text-slate-500 hover:bg-white hover:text-brand-700 ${className}`}><AppIcon n="pencil" /></button>
       {open && <CourseNameDialog course={course} onClose={() => setOpen(false)} />}
     </>
   );

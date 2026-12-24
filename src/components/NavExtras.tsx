@@ -42,7 +42,7 @@ function FocusCard() {
   const course = useLiveQuery(async () => (run?.courseId ? db.courses.get(run.courseId) : undefined), [run?.courseId]);
   const on = !!run?.endsAt, act = t(!run ? "focus.start" : on ? "focus.pause" : "focus.resume");
   return (
-    <div className="space-y-2 rounded-xl border border-slate-200/80 bg-slate-50 p-3">
+    <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
       <div className="flex items-center justify-between gap-2 text-xs text-slate-600">
         <span className="truncate">{t(!run ? "focus.idle" : !on ? "focus.paused" : run.phase === "rest" ? "focus.phase.rest" : "focus.active")}</span>
         {run && <span aria-hidden className={`h-1.5 w-1.5 shrink-0 rounded-full ${run.phase === "rest" ? "bg-emerald-500" : "bg-sun"} ${on ? "animate-pulse" : "opacity-50"}`} />}
@@ -76,7 +76,7 @@ export default function SidebarFoot({ rail, status, attention, onLogout }: Pick<
   const [more, setMore] = useState(false);
   const me = useMe();
   return (
-    <div className="space-y-2 border-t border-slate-200/80 px-3 py-3">
+    <div className="space-y-2 border-t border-slate-200 px-3 py-3">
       {!rail && <FocusCard />}
       {attention && !rail && !more && <div className="flex items-center justify-between gap-2 px-1 text-xs">{status}</div>}
       {more && (
@@ -115,11 +115,11 @@ export function MoreDrawer({ items, active, badge, onSearch, onLogout, status, o
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end bg-slate-900/40 md:hidden" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div ref={box} role="dialog" aria-modal="true" aria-label={t("nav.more")} tabIndex={-1}
-        className="max-h-[85dvh] w-full animate-fade-up space-y-3 overflow-y-auto rounded-t-3xl bg-white p-4 shadow-xl [animation-duration:.2s]" style={{ paddingBottom: "max(1rem, env(safe-area-inset-bottom))" }}>
+        className="max-h-[85dvh] w-full animate-fade-up space-y-3 overflow-y-auto rounded-t-2xl bg-white p-4 shadow-xl [animation-duration:.2s]" style={{ paddingBottom: "max(1rem, env(safe-area-inset-bottom))" }}>
         <div className="mx-auto h-1 w-10 rounded-full bg-slate-300" aria-hidden />
         <div className="flex items-center gap-2.5">
           <Avatar me={me} />
-          {me?.name && <span className="min-w-0 max-w-[45%]"><span className="block truncate text-sm font-semibold text-slate-900">{me.name}</span>{me.place && <span className="block truncate text-xs text-slate-500">{me.place}</span>}</span>}
+          {me?.name && <span className="min-w-0 max-w-[40%]"><span className="block truncate text-sm font-semibold text-slate-900">{me.name}</span>{me.place && <span className="block truncate text-xs text-slate-500">{me.place}</span>}</span>}
           <button type="button" onClick={() => { onClose(); onSearch(); }} className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-xl border border-slate-200 px-3 text-sm text-slate-500"><AppIcon n="search" /> <span className="truncate">{t("nav.search")}</span></button>
         </div>
         <div className="grid grid-cols-3 gap-2">

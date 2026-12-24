@@ -230,7 +230,7 @@ export const families = {
     const ctx = await b.newContext({ viewport: { width: 360, height: 720 }, deviceScaleFactor: 3, locale: "he-IL", isMobile: true });
     const p = await open(b, { preset: null, context: ctx }); await p.goto(process.env.CAROUSELS_URL || "http://localhost:5173"); await sleep(2500);
     await step("welcome", () => phone(p, "welcome-phone"));
-    await step("vault", async () => { await btn(p, /מתחילים בחינם/).click(); await sleep(900); const i = p.locator("input[type=password]"); await i.nth(0).fill("Demo-2026-pass"); await i.nth(1).fill("Demo-2026-pass"); await sleep(500); await phone(p, "vault-phone"); });
+    await step("vault", async () => { await btn(p, /חברו את ה-Moodle/).click(); await sleep(900); const i = p.locator("input[type=password]"); await i.nth(0).fill("Demo-2026-pass"); await i.nth(1).fill("Demo-2026-pass"); await sleep(500); await phone(p, "vault-phone"); });
     const q = await open(b);
     await step("local", async () => { await q.evaluate(() => sessionStorage.getItem("havruta.demo")); await go(q, "#/courses"); await q.getByText("קורס אישי חדש").first().click(); await sleep(700); await q.getByPlaceholder(/למשל: חדו״א/).fill("אנגלית למבחן פטור"); await phone(q, "local-phone"); await card(q, "local-course", "css:form", { up: 0, maxH: 420 }); });
     await step("grades-lock", async () => { await go(q, "#/grades"); await btn(q, /הסתרת ציונים/).click(); await sleep(500); await phone(q, "grades-hidden"); });

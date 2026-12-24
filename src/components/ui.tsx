@@ -20,7 +20,7 @@ export function PageTitle({ n, tone = "sky", children, className = "" }: { n: Ic
 }
 
 export function Card({ children, className = "", style }: { children: ReactNode; className?: string; style?: CSSProperties }) {
-  return <section className={`rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm ${className}`} style={style}>{children}</section>;
+  return <section className={`rounded-2xl border border-slate-200 bg-white p-5 shadow-sm ${className}`} style={style}>{children}</section>;
 }
 
 export function Field({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
@@ -41,7 +41,7 @@ export const Textarea = (p: TextareaHTMLAttributes<HTMLTextAreaElement> & { ref?
 export const Select = (p: SelectHTMLAttributes<HTMLSelectElement>) => <select {...p} className={`${inputCls} ${p.className ?? ""}`} />;
 
 export function Alert({ tone = "info", children }: { tone?: "info" | "error" | "success" | "warn"; children: ReactNode }) {
-  const c = { info: "bg-sky-50 text-sky-900 border-sky-200", error: "bg-red-50 text-red-800 border-red-200", success: "bg-emerald-50 text-emerald-800 border-emerald-200", warn: "bg-amber-50 text-amber-900 border-amber-200" }[tone];
+  const c = { info: "bg-sky-50 text-sky-900 border-slate-200", error: "bg-red-50 text-red-800 border-red-200", success: "bg-emerald-50 text-emerald-800 border-emerald-200", warn: "bg-amber-50 text-amber-900 border-amber-200" }[tone];
   return <div role={tone === "error" ? "alert" : "status"} className={`rounded-lg border px-3 py-2 text-sm ${c}`}>{children}</div>;
 }
 

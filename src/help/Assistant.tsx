@@ -55,7 +55,7 @@ export default function Assistant({ info, onClose }: { info: string; onClose: ()
   const take = (a: KbArticle) => { onClose(); goTo(a); };
 
   const Card = ({ a, main }: { a: KbArticle; main?: boolean }) => (
-    <div className={`rounded-xl border bg-white p-3 ${main ? "border-brand-200 shadow-sm" : "border-slate-200"}`}>
+    <div className={`rounded-xl border bg-white p-3 ${main ? "border-slate-300 shadow-sm" : "border-slate-200"}`}>
       <p className="font-semibold text-slate-900"><span aria-hidden><AppIcon n={a.icon} /></span> {L(a).t}</p>
       <ol className="mt-1.5 list-decimal space-y-1 ps-5 text-sm leading-relaxed text-slate-700">
         {L(a).s.split(" | ").map((s, i) => <li key={i}>{s}</li>)}
@@ -88,7 +88,7 @@ export default function Assistant({ info, onClose }: { info: string; onClose: ()
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 sm:items-end sm:justify-end sm:bg-transparent sm:p-5 print:hidden" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div ref={box} role="dialog" aria-modal="true" aria-labelledby="help-title" tabIndex={-1}
-        className="flex h-[85dvh] w-full flex-col overflow-hidden rounded-t-2xl bg-slate-50 shadow-2xl ring-1 ring-slate-200 sm:h-[min(38rem,calc(100dvh-2.5rem))] sm:w-[25rem] sm:rounded-2xl">
+        className="flex h-[85dvh] w-full flex-col overflow-hidden rounded-t-2xl bg-slate-50 shadow-xl ring-1 ring-slate-200 sm:h-[min(38rem,calc(100dvh-2.5rem))] sm:w-[25rem] sm:rounded-2xl">
         <div className="flex items-center gap-2 border-b border-slate-200 bg-white px-4 py-3">
           <span aria-hidden className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-50 text-lg"><AppIcon n="compass" /></span>
           <div className="min-w-0 flex-1">

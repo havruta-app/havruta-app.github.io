@@ -63,7 +63,7 @@ export function StaffTeam({ course, account }: { course: Course; account?: Accou
         <div className="mt-2 flex flex-wrap gap-1.5">
           {ws.team.map((x) => (
             <span key={x.id} className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-sm ring-1 ${x.id === me ? "bg-brand-50 ring-brand-300" : "bg-white ring-slate-200"}`}>
-              {x.name}{x.id === me && <span className="text-[10px] text-brand-700">({t("staffTeam.me")})</span>}
+              {x.name}{x.id === me && <span className="text-[11px] text-brand-700">({t("staffTeam.me")})</span>}
               <button type="button" aria-label={t("grading.remove")} onClick={() => void updateWs(course.id, (w) => { w.team = w.team.filter((y) => y.id !== x.id); if (w.me === x.id) w.me = w.team[0]?.id; })} className="text-slate-400 hover:text-red-700"><AppIcon n="x" /></button>
             </span>
           ))}

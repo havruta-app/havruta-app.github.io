@@ -22,7 +22,7 @@ export async function newUser(browser, { lang = "he", width = 390, pin = "test-p
   await ctx.addInitScript((l) => { localStorage.setItem("havruta.lang", l); sessionStorage.setItem("havruta.tour.seen", "1"); }, lang);
   await page.goto(BASE); await page.waitForTimeout(800);
   if (!incognito) {
-    await page.getByRole("button", { name: lang === "he" ? /מתחילים בחינם/ : /Start free|Get started/i }).first().click();
+    await page.getByRole("button", { name: lang === "he" ? /חברו את ה-Moodle/ : /Connect Moodle/i }).first().click();
     const pins = page.locator('input[autocomplete="new-password"]');
     await pins.nth(0).fill(pin); await pins.nth(1).fill(pin); await page.keyboard.press("Enter");
     await page.waitForTimeout(1500);

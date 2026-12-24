@@ -857,7 +857,7 @@ export default function Whiteboard({ room, height, corner }: { room: StudyRoom; 
         })}
         {/* Who wrote it */}
         {hovered && hover && !edit && (
-          <div className="pointer-events-none absolute z-10 whitespace-nowrap rounded-lg bg-slate-900/90 px-2 py-1 text-xs text-white shadow" style={{ left: Math.max(4, Math.min(hover.sx + 14, size.current.w - 240)), top: Math.max(4, hover.sy - 30) }}>
+          <div className="pointer-events-none absolute z-10 whitespace-nowrap rounded-lg bg-slate-900 px-2 py-1 text-xs text-white shadow" style={{ left: Math.max(4, Math.min(hover.sx + 14, size.current.w - 240)), top: Math.max(4, hover.sy - 30) }}>
             <span className="me-1 inline-block h-2 w-2 rounded-full align-middle" style={{ background: hovered.by.color }} />{tagFor(hovered)}
           </div>
         )}
@@ -937,7 +937,7 @@ export default function Whiteboard({ room, height, corner }: { room: StudyRoom; 
                 {BGS.map((x) => <button key={x} type="button" role="menuitemradio" aria-checked={bg === x} className={`min-h-9 flex-1 rounded-lg px-1 text-xs ${bg === x ? "bg-brand-100 font-medium text-brand-800" : "text-slate-600 hover:bg-slate-50"}`} onClick={() => setBg(x)}>{t(`board.bg_${x}`)}</button>)}
               </div>
               <button type="button" role="menuitem" className={`${menuItem} !text-red-700 hover:!bg-red-50`} disabled={!count} onClick={() => { setMenu(null); if (confirm(t("board.clearConfirm"))) { room.clearDrawing(); hist.current = { undo: [], redo: [] }; setSel([]); } }}><AppIcon n="trash" /> {t("board.clear")}</button>
-              <p className="px-2.5 pb-1.5 pt-1 text-[11px] leading-snug text-slate-500">{t("board.note")}</p>
+              <p className="px-2.5 pb-2 pt-1 text-[11px] leading-snug text-slate-500">{t("board.note")}</p>
             </div>
           )}
           {sel.length > 0 && !menu && (

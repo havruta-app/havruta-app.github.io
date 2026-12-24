@@ -222,7 +222,7 @@ export function Connect() {
     }
   }
 
-  const linkLogin = !noKey && browserLogin && <section aria-labelledby="link-login" className="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50/60 p-4">
+  const linkLogin = !noKey && browserLogin && <section aria-labelledby="link-login" className="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4">
           <div>
             <h2 id="link-login" className="font-semibold"><AppIcon n="phone" /> {t(passwordFirst ? "connect.link.titleSso" : "connect.link.title")}</h2>
             <p className="text-xs text-slate-600">{t("connect.link.sub")}</p>

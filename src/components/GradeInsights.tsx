@@ -144,7 +144,7 @@ function TrendChart({ points, blur }: { points: { semester: string; average: num
   const line = (k: "average" | "cumulative") => points.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p[k] ?? lo).toFixed(1)}`).join(" ");
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className={`mt-1 w-full ${blur}`} role="img" aria-label={points.map((p) => `${p.semester}: ${p.average?.toFixed(1)}`).join(", ")} direction="ltr">
-      {[lo, (lo + hi) / 2, hi].map((v) => <g key={v}><line x1={P} x2={W - P} y1={y(v)} y2={y(v)} stroke="currentColor" className="text-slate-200" /><text x={2} y={y(v) + 3} fontSize="8" className="fill-slate-500">{v}</text></g>)}
+      {[lo, (lo + hi) / 2, hi].map((v) => <g key={v}><line x1={P} x2={W - P} y1={y(v)} y2={y(v)} stroke="currentColor" className="text-slate-300" /><text x={2} y={y(v) + 3} fontSize="8" className="fill-slate-500">{v}</text></g>)}
       <path d={line("cumulative")} fill="none" stroke="#94a3b8" strokeWidth="1.5" strokeDasharray="4 3" />
       <path d={line("average")} fill="none" stroke="#4338ca" strokeWidth="2.5" strokeLinejoin="round" />
       {points.map((p, i) => <g key={p.semester}>

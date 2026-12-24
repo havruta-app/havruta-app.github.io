@@ -8,7 +8,7 @@ import { CORE, CORE_KEYS, splitDict } from "../tools/i18n-split.mjs";
 /** Files the first screen loads: static imports from main.tsx, plus the lazy parts of the landing and lock screens. */
 function firstScreenFiles() {
   const seen = new Set<string>();
-  const stack = ["src/main.tsx", "src/pages/WelcomeMore.tsx", "src/components/RecoveryKey.tsx"];
+  const stack = ["src/main.tsx", "src/landing/Bento.tsx", "src/components/RecoveryKey.tsx"];
   while (stack.length) {
     const p = stack.pop()!;
     if (seen.has(p)) continue;

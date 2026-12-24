@@ -131,7 +131,7 @@ export function Feed({ courseHash, courseKey, altKey, context, groupId, showAds 
       )}
       {msg && <Alert tone="info">{msg}</Alert>}
       {top.length === 0 ? (
-        <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-slate-300 bg-white/70 px-6 py-10 text-center">
+        <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-10 text-center">
           <span className="animate-float text-4xl" aria-hidden>{exams ? <AppIcon n="layers" /> : <AppIcon n="chat" />}</span>
           <p className="text-sm text-slate-500">{exams ? t("exams.empty") : t("feed.empty")}</p>
           <div className="mt-1 flex flex-wrap justify-center gap-2">

@@ -165,7 +165,7 @@ export function QueueHost({ course }: { course: Course }) {
   );
 }
 
-const PACE_LOOK = { fast: "fill-amber-500", ok: "fill-emerald-600", slow: "fill-sky-600" } as const;
+const PACE_LOOK = { fast: "fill-amber-400", ok: "fill-emerald-600", slow: "fill-sky-600" } as const;
 export function PulseHost({ course }: { course: Course }) {
   const { t } = useTranslation();
   const h = useHost<PulseState>(course.id, "pulse", pulseMsg, pulseView, endPulse);

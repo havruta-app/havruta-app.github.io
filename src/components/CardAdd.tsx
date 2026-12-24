@@ -53,7 +53,7 @@ export function CardAdd({ courseId }: { courseId: string }) {
           <Textarea value={back} onChange={(e) => setBack(e.target.value)} rows={2} dir="auto" aria-label={t("cardAdd.back")} placeholder={cloze ? t("cardAdd.clozeNote") : t("study.cards.backPh")} />
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button type="submit" disabled={!ready}><AppIcon n="plus" /> {t("study.cards.add")} <kbd className="hidden text-[10px] opacity-70 lg:inline">Ctrl+Enter</kbd></Button>
+          <Button type="submit" disabled={!ready}><AppIcon n="plus" /> {t("study.cards.add")} <kbd className="hidden text-[11px] opacity-70 lg:inline">Ctrl+Enter</kbd></Button>
           <Button type="button" variant="subtle" onMouseDown={(e: React.MouseEvent) => e.preventDefault()} onClick={hide} title={t("cardAdd.clozeHint")}><AppIcon n="eyeOff" /> {t("cardAdd.cloze")}</Button>
           <Button type="button" variant="ghost" onClick={() => setOpen("paste")}><AppIcon n="clipboard" /> {t("cardAdd.paste")}</Button>
           <Button type="button" variant="ghost" onClick={() => setOpen("note")}><AppIcon n="notebook" /> {t("cardAdd.fromNote")}</Button>

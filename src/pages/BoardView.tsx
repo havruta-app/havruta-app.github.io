@@ -57,7 +57,7 @@ export default function BoardView({ courses, sees, onOpen, onAdd }: { sees: Sees
       {!phone && (
         <h3 className="flex items-center justify-between px-1 text-sm font-semibold text-slate-700">
           <span><AppIcon n={COL_ICON[c]} /> {colName(c)}</span>
-          <span className="rounded-full bg-white/80 px-2 text-xs font-medium text-slate-500">{cols[c].length}</span>
+          <span className="rounded-full bg-white px-2 text-xs font-medium text-slate-500">{cols[c].length}</span>
         </h3>
       )}
       {c === "todo" && <QuickAdd />}

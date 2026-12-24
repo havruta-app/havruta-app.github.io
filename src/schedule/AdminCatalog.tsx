@@ -31,7 +31,7 @@ export default function AdminCatalog({ sourceOf, current, onSource, onPick }: {
   const srcName = (src: CatalogSource) => { const inst = INSTITUTIONS.find((i) => sourceOf[i.id] === src); return inst ? (he ? inst.name.he : inst.name.en) : t(`schedule.src.${src}`); };
 
   return (
-    <div className="space-y-3 rounded-2xl border border-amber-200 bg-amber-50/60 p-4">
+    <div className="space-y-3 rounded-2xl border border-amber-200 bg-amber-50 p-4">
       <h2 className="font-semibold text-amber-900"><AppIcon n="shield" /> {t("schedule.admin.title")}</h2>
       <form onSubmit={(e) => void run(e)} className="flex gap-2">
         <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("schedule.admin.searchPh")} aria-label={t("schedule.admin.search")} className="min-w-0 flex-1" />
@@ -51,7 +51,7 @@ export default function AdminCatalog({ sourceOf, current, onSource, onPick }: {
           ))}
         </ul>
       )}
-      {failed.length > 0 && <p className="text-xs text-rose-700">{t("schedule.admin.failed", { list: failed.map(srcName).join(", ") })}</p>}
+      {failed.length > 0 && <p className="text-xs text-red-700">{t("schedule.admin.failed", { list: failed.map(srcName).join(", ") })}</p>}
       <details>
         <summary className="cursor-pointer text-sm font-medium text-amber-900">{t("schedule.admin.institutions", { count: rows.length })}</summary>
         <ul className="mt-2 grid grid-cols-1 gap-1 sm:grid-cols-2">

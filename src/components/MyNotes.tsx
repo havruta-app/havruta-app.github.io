@@ -85,7 +85,7 @@ export function MyNotes({ courseId, onToNote }: { courseId: string; onToNote: (t
         </button>
       ) : (
         <div className={`grid gap-3 lg:grid-cols-[minmax(0,280px)_minmax(0,1fr)] ${drag ? "rounded-2xl ring-2 ring-brand-300" : ""}`}>
-          <ul className="max-h-[65dvh] min-w-0 space-y-1 overflow-y-auto" aria-label={t("myNotes.title")}>
+          <ul className="max-h-[60dvh] min-w-0 space-y-1 overflow-y-auto" aria-label={t("myNotes.title")}>
             {base && <li className="truncate px-1 text-xs text-slate-500" dir="auto"><AppIcon n="folder" /> {base}</li>}
             {groups.map(([dir, list]) => (
               <li key={dir}>

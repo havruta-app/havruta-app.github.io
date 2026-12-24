@@ -182,7 +182,7 @@ export function Dashboard({ mode = "home", onSearch }: { mode?: "home" | "course
           </a>
           <ColorButton target={colorTarget(c)} className="absolute bottom-2 end-12 max-sm:hidden bg-white/95 shadow-sm ring-1 ring-slate-200 transition focus:opacity-100 sm:opacity-0 sm:group-hover/card:opacity-100" />
           <button type="button" onClick={() => hideCourse(c)} title={t("cprefs.hide")} aria-label={`${t("cprefs.hide")}: ${courseName(c)}`}
-            className="absolute bottom-2.5 end-2.5 flex h-8 w-8 items-center justify-center rounded-lg bg-white/95 text-sm text-slate-400 shadow-sm ring-1 ring-slate-200 transition hover:text-slate-700 focus:opacity-100 sm:opacity-0 sm:group-hover/card:opacity-100"><AppIcon n="eyeOff" /></button>
+            className="absolute bottom-2.5 end-2.5 flex h-8 w-8 items-center justify-center rounded-lg bg-white/95 text-sm text-slate-400 shadow-sm ring-1 ring-slate-200 transition hover:text-slate-900 focus:opacity-100 sm:opacity-0 sm:group-hover/card:opacity-100"><AppIcon n="eyeOff" /></button>
           </div>
         );
       })}
@@ -217,7 +217,7 @@ export function Dashboard({ mode = "home", onSearch }: { mode?: "home" | "course
           {onSearch && <button type="button" onClick={onSearch} aria-label={t("palette.open")} className="hidden h-10 w-56 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-500 shadow-sm transition hover:border-slate-300 lg:flex xl:w-64">
             <AppIcon n="search" /><span className="flex-1 truncate text-start">{t("brief.search")}</span><kbd dir="ltr" className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-600">{isMac() ? "⌘K" : "Ctrl+K"}</kbd>
           </button>}
-          <Button onClick={() => window.dispatchEvent(new Event("havruta:add-task"))} className="!h-10 !rounded-xl !px-5 !font-semibold"><AppIcon n="plus" /> {t("brief.addTask")}</Button>
+          <Button onClick={() => window.dispatchEvent(new Event("havruta:add-task"))} className="!h-10 !rounded-xl !px-6 !font-semibold"><AppIcon n="plus" /> {t("brief.addTask")}</Button>
         </div>
         )}
       </section>

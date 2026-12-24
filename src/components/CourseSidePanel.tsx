@@ -20,7 +20,7 @@ type Tab = "grades" | "forums" | "assignments" | "recordings";
 
 function Panel({ icon, title, action, children }: { icon: string; title: string; action?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <section className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
+    <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
       <div className="mb-2 flex items-center gap-2">
         <span aria-hidden><AppIcon n={icon} /></span>
         <h2 className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-800">{title}</h2>

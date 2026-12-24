@@ -173,7 +173,7 @@ export default function FreeWindows({ initial = [], mine = [], guest = false }: 
               {friends.map((f) => (
                 <li key={f.key} className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-xs text-slate-700">
                   <span dir="auto">{f.name}</span>
-                  <button type="button" aria-label={t("free.remove", { name: f.name })} className="text-slate-400 hover:text-rose-600" onClick={() => setFriends((x) => x.filter((y) => y.key !== f.key))}><AppIcon n="x" /></button>
+                  <button type="button" aria-label={t("free.remove", { name: f.name })} className="text-slate-400 hover:text-red-600" onClick={() => setFriends((x) => x.filter((y) => y.key !== f.key))}><AppIcon n="x" /></button>
                 </li>
               ))}
             </ul>

@@ -142,7 +142,7 @@ export default function DegreeTree({ basket, catalog, has, extra, onExtra, degre
         </div>
       )}
       {postponed && (
-        <p role="status" className={`mt-2 rounded-xl px-3 py-2 text-sm ${blocked.length ? "bg-rose-50 text-rose-800" : "bg-emerald-50 text-emerald-800"}`}>
+        <p role="status" className={`mt-2 rounded-xl px-3 py-2 text-sm ${blocked.length ? "bg-red-50 text-red-800" : "bg-emerald-50 text-emerald-800"}`}>
           {blocked.length ? <><AppIcon n="ban" /> {t("tree.blocks", { name: nameOf(postponed), count: blocked.length })}: {blocked.slice(0, 8).map((c) => c.name).join(", ")}{blocked.length > 8 && "…"}</> : <><AppIcon n="check" /> {t("tree.blocksNone", { name: nameOf(postponed) })}</>}
         </p>
       )}
@@ -156,7 +156,7 @@ export default function DegreeTree({ basket, catalog, has, extra, onExtra, degre
         </form>
         <ul className="mt-2 space-y-1">
           {extra.map((e) => <li key={`${e.from}>${e.to}`} className="flex items-center gap-2 text-xs text-slate-600">{t("tree.edge", { to: nameOf(e.to), from: nameOf(e.from) })}
-            <button type="button" aria-label={t("tree.removeEdge")} className="px-2 py-1 text-slate-500 hover:text-rose-600" onClick={() => onExtra(extra.filter((x) => x !== e))}><AppIcon n="x" /></button></li>)}
+            <button type="button" aria-label={t("tree.removeEdge")} className="px-2 py-1 text-slate-500 hover:text-red-600" onClick={() => onExtra(extra.filter((x) => x !== e))}><AppIcon n="x" /></button></li>)}
         </ul>
       </details>
     </Card>

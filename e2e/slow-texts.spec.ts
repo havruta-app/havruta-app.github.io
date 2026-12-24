@@ -16,7 +16,7 @@ test("losing the second texts file never reloads the page or shows raw keys, and
   await expect.poll(() => fails, { timeout: 15_000 }).toBe(2);
   expect(loads).toBe(1);
   expect(await page.locator("body").innerText()).not.toMatch(/\b[a-z]+\.[a-z]+[A-Z]?[a-z]*\b(?!\.)(?<!github\.io)$/m);
-  await page.getByRole("button", { name: /נסו עכשיו/ }).first().click();
+  await page.getByRole("button", { name: /נסו במצב הדגמה/ }).first().click();
   await expect(page.locator("#main h1").first()).toBeVisible({ timeout: 30_000 });
 });
 

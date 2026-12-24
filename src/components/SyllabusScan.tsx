@@ -155,7 +155,7 @@ export default function SyllabusScan({ courseId, onClose }: { courseId: string; 
         </>
       ) : (
         <>
-          {from && <p data-testid="scan-from" className="flex flex-wrap items-center gap-x-1.5 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-900"><AppIcon n="check" /> {t("scan.foundIn")} <bdi className="min-w-0 break-words font-semibold">{from.title}</bdi>{from.where && <bdi className="text-xs">({from.where})</bdi>}</p>}
+          {from && <p data-testid="scan-from" className="flex flex-wrap items-center gap-x-2 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-900"><AppIcon n="check" /> {t("scan.foundIn")} <bdi className="min-w-0 break-words font-semibold">{from.title}</bdi>{from.where && <bdi className="text-xs">({from.where})</bdi>}</p>}
           {isEmptyDraft(d) ? <Alert tone="warn">{t("scan.nothing")}</Alert> : <p className="text-sm text-slate-600">{t("scan.review")}</p>}
           {d.weights.length > 0 && <section className="space-y-1.5"><h3 className={h3}><AppIcon n="scale" /> {t("scan.weights")} <span className={sum === 100 ? "text-emerald-700" : "text-amber-800"}>· {t("scan.sum", { sum })}</span></h3>
             {d.weights.map((w, i) => <div key={i} className={row}>{box(`w${i}`, w.name)}

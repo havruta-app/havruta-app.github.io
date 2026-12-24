@@ -34,7 +34,7 @@ function StepArt({ n }: { n: 1 | 2 | 3 }) {
       </>)}
       {n === 3 && (<>
         <rect x="12" y="24" width="42" height="12" rx="4" className="fill-brand-600" />
-        <path d="M70 34h30l4 5v19H70z" className="fill-amber-300 stroke-amber-500" strokeWidth="1.5" />
+        <path d="M70 34h30l4 5v19H70z" className="fill-amber-400 stroke-amber-500" strokeWidth="1.5" />
         <path d="M58 30h8" className="stroke-slate-400" strokeWidth="2" strokeDasharray="2 2" />
       </>)}
     </svg>

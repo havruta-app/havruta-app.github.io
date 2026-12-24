@@ -82,7 +82,7 @@ export function CardReview({ mode: startMode, queue: start, onDone, source }: { 
   );
   const cram = mode === "cram", face = `flex min-h-48 flex-col items-center justify-center rounded-2xl border bg-white p-5 text-center shadow-sm ${cram ? "border-amber-200" : "border-slate-200"}`;
   const edge = { borderTop: "4px solid var(--course-accent, var(--color-slate-200))" };
-  const key = (n: number) => <kbd className="hidden text-[10px] opacity-60 lg:inline">{n}</kbd>;
+  const key = (n: number) => <kbd className="hidden text-[11px] opacity-60 lg:inline">{n}</kbd>;
   return (
     <Card className="space-y-3">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-600">
@@ -97,7 +97,7 @@ export function CardReview({ mode: startMode, queue: start, onDone, source }: { 
           <div role="button" tabIndex={0} aria-label={t("study.cards.flip")} aria-pressed={flipped} onClick={(e) => { if (!(e.target as HTMLElement).closest("a,button")) setFlipped(!flipped); }}
             onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); setFlipped(!flipped); } }} className="flip-in cursor-pointer rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-brand-400">
             <div className={face} style={edge} aria-hidden={flipped}><Markdown text={c.front} className="text-base" /><p className="mt-3 text-xs text-slate-500">{t("study.cards.tapToFlip")}</p></div>
-            <div className={`${face} bg-brand-50/60`} style={edge} aria-hidden={!flipped}><Markdown text={c.back} className="text-base" />{c.source && source && <div className="mt-2 text-xs text-slate-500">{source(c.source)}</div>}</div>
+            <div className={`${face} bg-brand-50`} style={edge} aria-hidden={!flipped}><Markdown text={c.back} className="text-base" />{c.source && source && <div className="mt-2 text-xs text-slate-500">{source(c.source)}</div>}</div>
           </div>
         </div>
       </div>

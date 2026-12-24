@@ -159,7 +159,7 @@ export function MailPage() {
             <hr className="border-slate-200" />
             <button type="button" className="block w-full rounded-lg px-2 py-1.5 text-start text-sm text-slate-700 hover:bg-slate-100"
               onClick={async (e) => { (e.currentTarget.closest("details") as HTMLDetailsElement).open = false; try { switched(await mailSignIn()); } catch (er) { fail(er); } }}><AppIcon n="plus" /> {t("mail.addAccount")}</button>
-            <button type="button" className="block w-full rounded-lg px-2 py-1.5 text-start text-sm text-rose-700 hover:bg-rose-50"
+            <button type="button" className="block w-full rounded-lg px-2 py-1.5 text-start text-sm text-red-700 hover:bg-red-50"
               onClick={async (e) => { (e.currentTarget.closest("details") as HTMLDetailsElement).open = false; if (!confirm(t("mail.signOutConfirm", { a: account }))) return; await mailSignOut(); switched(await mailAccount()); }}><AppIcon n="logout" /> {t("mail.signOut")}</button>
           </div>
         </details>

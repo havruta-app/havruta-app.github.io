@@ -302,7 +302,7 @@ function Editor({ note, all, onOpen, compact, onSheet, onList, onUnfold, courseN
       <div className={`grid gap-3 ${mode === "split" ? "lg:grid-cols-2" : ""}`}>
         {mode !== "preview" && (
           <div className="relative min-w-0">
-            <div className="sticky top-14 z-10 -mx-1 mb-1 flex bg-slate-50/95 px-1 py-1 lg:top-0" role="toolbar" aria-label={t("notes.toolbar")}>
+            <div className="sticky top-14 z-10 -mx-1 mb-1 flex bg-slate-50 px-1 py-1 lg:top-0" role="toolbar" aria-label={t("notes.toolbar")}>
               <div className="flex min-w-0 flex-1 gap-1 overflow-x-auto p-0.5 lg:flex-wrap">
               {TOOLS.map(([k, icon, l, run]) => (
                 <button key={k} type="button" onMouseDown={(e) => e.preventDefault()} onClick={run} title={t(`notes.tool.${k}`)} aria-label={t(`notes.tool.${k}`)}

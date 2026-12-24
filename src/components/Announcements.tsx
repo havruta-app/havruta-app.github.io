@@ -91,14 +91,14 @@ export function Announcements({ courseId, initialOpen }: { courseId?: string; in
           {shown.map((d) => (
             <li key={d.id}>
               <button type="button" onClick={() => { setOpenId(d.id); if (!d.read) void markRead(d.id); }}
-                className={`flex w-full items-start gap-3 px-4 py-3 text-start transition hover:bg-slate-50 ${openId === d.id ? "bg-brand-50/60" : ""}`}>
+                className={`flex w-full items-start gap-3 px-4 py-3 text-start transition hover:bg-slate-50 ${openId === d.id ? "bg-brand-50" : ""}`}>
                 <span className="relative mt-0.5 text-lg" aria-hidden>{d.kind === "announcement" ? <AppIcon n="megaphone" /> : <AppIcon n="chat" />}
                   {!d.read && <span className="absolute -end-1 -top-0.5 h-2.5 w-2.5 rounded-full bg-brand-600 ring-2 ring-white" />}</span>
                 <span className="min-w-0 flex-1">
                   <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                     <span className={`break-words ${d.read ? "text-slate-700" : "font-semibold text-slate-900"}`}>{d.subject}</span>
                     {d.pinned && <span className="text-xs" title={t("forums.pinned")}><AppIcon n="pin" /></span>}
-                    {d.kind === "announcement" && <span className="rounded-full bg-sky-50 px-1.5 py-0.5 text-[11px] text-sky-800 ring-1 ring-sky-200">{t("forums.staff")}</span>}
+                    {d.kind === "announcement" && <span className="rounded-full bg-sky-50 px-1.5 py-0.5 text-[11px] text-sky-800 ring-1 ring-slate-200">{t("forums.staff")}</span>}
                   </span>
                   <span className="mt-0.5 line-clamp-2 block text-xs text-slate-500" dir="auto">{htmlText(d.message)}</span>
                   <span className="mt-1 block text-[11px] text-slate-400">

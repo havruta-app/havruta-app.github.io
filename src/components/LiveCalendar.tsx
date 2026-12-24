@@ -43,7 +43,7 @@ function AccountFeed({ account, multi }: { account: Account; multi: boolean }) {
     } finally { setBusy(false); }
   }
 
-  const btn = "flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-medium transition hover:border-brand-600 hover:text-brand-700 active:scale-[0.98]";
+  const btn = "flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-medium transition hover:border-slate-400 hover:text-brand-700 active:scale-[0.98]";
   return (
     <div className="space-y-3 rounded-2xl bg-slate-50 p-4">
       {multi && <div className="text-sm font-semibold"><AppIcon n="building" /> {inst}</div>}

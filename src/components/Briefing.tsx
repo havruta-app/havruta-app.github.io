@@ -68,7 +68,7 @@ function Widget({ icon, tone, title, sub, action, children, className = "", tour
 }
 
 /** A row in a soft box, the shape all four cards share. */
-const ROW = "rounded-xl border border-slate-200/80 bg-slate-50/70 transition hover:border-slate-300";
+const ROW = "rounded-xl border border-slate-200 bg-slate-50/70 transition hover:border-slate-300";
 const Stripe = ({ dim }: { dim?: boolean }) => <span aria-hidden className={`h-8 w-1 shrink-0 rounded-full ${dim ? "opacity-40" : ""}`} style={{ background: "var(--course-accent)" }} />;
 /** The course's colors as CSS variables; neutral for items without a course. */
 const varsOf = (c: Course | undefined, tone: Tone = "slate") => (c ? courseLook(c).vars : toneVars(tone));
@@ -195,7 +195,7 @@ function DeadlinesWidget({ lens }: { lens: Lens }) {
       {elsewhere > 0 && <button type="button" data-other-degrees onClick={() => void lens.setView(ALL)} className="mt-2 self-start text-start text-xs font-medium text-brand-700 hover:underline"><AppIcon n="cap" /> {t("degrees.elsewhere", { count: elsewhere })}</button>}
       {older.length > 0 && (
         <div className="mt-auto pt-3">
-          <button type="button" onClick={() => setShowDone(!showDone)} aria-expanded={showDone} className="flex w-full items-center gap-2 text-start text-xs font-medium text-slate-500 hover:text-slate-700">
+          <button type="button" onClick={() => setShowDone(!showDone)} aria-expanded={showDone} className="flex w-full items-center gap-2 text-start text-xs font-medium text-slate-500 hover:text-slate-900">
             <span aria-hidden className={`inline-block transition ${showDone ? "" : "ltr:-rotate-90 rtl:rotate-90"}`}><AppIcon n="chevron" /></span>
             {t("brief.submitted", { count: older.length })}
           </button>
@@ -396,7 +396,7 @@ function MessagesWidget({ sees }: { sees: Lens["sees"] }) {
             <li key={d.id} style={varsOf(courses.get(d.courseId))} className={`${ROW} group/msg relative ${dismissed.includes(d.id) ? "opacity-60" : ""}`}>
               {!dismissed.includes(d.id) && (
                 <button type="button" onClick={() => dismiss(d.id)} title={t("brief.markRead")} aria-label={`${t("brief.markRead")}: ${decodeEntities(d.subject)}`}
-                  className="absolute bottom-1 end-1 z-10 flex h-8 w-8 items-center justify-center rounded-lg text-sm text-slate-400 transition hover:bg-emerald-50 hover:text-emerald-700 focus:opacity-100 sm:opacity-0 sm:group-hover/msg:opacity-100"><AppIcon n="check" /></button>
+                  className="absolute bottom-1 end-1 z-10 flex h-8 w-8 items-center justify-center rounded-lg text-sm text-slate-400 transition hover:bg-emerald-50 hover:text-slate-900 focus:opacity-100 sm:opacity-0 sm:group-hover/msg:opacity-100"><AppIcon n="check" /></button>
               )}
               <a href={`#/course/${encodeURIComponent(d.courseId)}?tab=forums&d=${encodeURIComponent(d.id)}`} onClick={() => { if (!dismissed.includes(d.id)) save([...dismissed, d.id]); }} className="block px-3 py-2.5">
                 <span className="flex items-center gap-2 text-xs">
@@ -504,7 +504,7 @@ function GradesWidget({ lens }: { lens: Lens }) {
           <div className="grid grid-cols-1 flex-1 gap-4 sm:grid-cols-[repeat(auto-fit,minmax(13rem,1fr))]">
             <div className={`${ROW} flex flex-col justify-center gap-3 px-3 py-4 text-center`}>
               <div><Ring value={v.avg.average} blur={blur} /><div className="mt-1 text-xs text-slate-500">{t("grades.weightedAvg")}</div>
-                {track && next && <button type="button" data-dash-degree onClick={() => { if (lens.all) setPeek(next.id); else void lens.setView(next.id); }} title={t("degrees.next", { name: next.name })} aria-label={`${track.name}. ${t("degrees.next", { name: next.name })}`} className="mx-auto mt-1 inline-flex min-h-7 max-w-full items-center gap-1 rounded-full bg-violet-50 px-2.5 text-xs font-medium text-violet-800"><AppIcon n="cap" /> <span className="truncate">{track.name}</span> <AppIcon n="next" /></button>}{changePill("mx-auto mt-2 w-fit sm:hidden")}</div>
+                {track && next && <button type="button" data-dash-degree onClick={() => { if (lens.all) setPeek(next.id); else void lens.setView(next.id); }} title={t("degrees.next", { name: next.name })} aria-label={`${track.name}. ${t("degrees.next", { name: next.name })}`} className="mx-auto mt-1 inline-flex min-h-8 max-w-full items-center gap-1 rounded-full bg-violet-50 px-2.5 text-xs font-medium text-violet-800"><AppIcon n="cap" /> <span className="truncate">{track.name}</span> <AppIcon n="next" /></button>}{changePill("mx-auto mt-2 w-fit sm:hidden")}</div>
               <div className="flex">
                 {stat(v.avg.earnedCredits || "–", t("brief.credits"))}
                 {v.rate != null && stat(`${v.rate}%`, t("brief.onTime"))}
@@ -580,7 +580,7 @@ function CoursesStrip({ courses }: { courses: Course[] }) {
                 {x?.pct != null && <span title={t("brief.handedIn", { done: x.done, count: x.all })} aria-label={t("brief.handedIn", { done: x.done, count: x.all })} className="shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold tabular-nums" style={{ background: "var(--course-bg)", color: "var(--course-text)" }}>{x.pct}%</span>}
               </a>
               <span aria-hidden className={`only-dark mt-3 h-1 overflow-hidden rounded-full bg-slate-200 ${x?.pct == null ? "invisible" : ""}`}><span className="block h-full rounded-full" style={{ width: `${x?.pct ?? 0}%`, background: "var(--course-accent)" }} /></span>
-              <div className="mt-3 flex items-center gap-0.5 border-t border-slate-200/80 pt-2 text-xs text-slate-500">
+              <div className="mt-3 flex items-center gap-0.5 border-t border-slate-200 pt-2 text-xs text-slate-500">
                 <span className="min-w-0 flex-1 truncate">{x?.next || " "}</span>
                 <button type="button" className={`${quick} focus:opacity-100 sm:opacity-0 sm:group-hover/c:opacity-100`} title={t("brief.hideCourse")} aria-label={`${t("brief.hideCourse")}: ${courseName(c, prefs)}`}
                   onClick={async () => { await setHidden(c.id, true); toast(t("brief.courseHidden"), 4000, { label: t("dnd.undo"), run: () => void setHidden(c.id, false) }); }}><AppIcon n="eyeOff" /></button>

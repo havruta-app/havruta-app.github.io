@@ -1,0 +1,11 @@
+/* Print: only the page's own content, on white, no app chrome. Pages mark extra bits with .no-print. */
+@media print {
+  header, nav, footer, .no-print, [data-ad-slot] { display: none !important; }
+  html, body { background: #fff !important; color: #000 !important; }
+  main { padding: 0 !important; max-width: none !important; }
+  .print-plain, .print-plain * { box-shadow: none !important; background: #fff !important; color: #000 !important; }
+  .blur-sm { filter: none !important; }
+  a { text-decoration: none !important; color: inherit !important; }
+  details:not([open]) { display: none !important; }
+}
+

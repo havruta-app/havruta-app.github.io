@@ -6,7 +6,7 @@
  */
 export const CORE = ["a11y", "app", "cloud", "common", "courses", "crash", "demo", "focus", "footer", "lock", "modules", "nav", "outbox", "palette", "recovery", "settings", "update", "vault", "welcome"];
 /** Single texts the first screen needs from big groups. */
-export const CORE_KEYS = ["pair.unlockFirst", "forums.allTitle"];
+export const CORE_KEYS = ["pair.unlockFirst", "forums.allTitle", "look.theme"];
 
 export function splitDict(dict) {
   const core = {}, rest = {};

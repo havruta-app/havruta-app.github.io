@@ -169,7 +169,7 @@ function Floating({ room, groupId, groupName }: { room: StudyRoom; groupId: stri
   if (pip) return createPortal(<div className="h-screen p-2" dir={rtl ? "rtl" : "ltr"}>{body}</div>, pip.document.body);
   return createPortal(
     <div ref={box} role="region" aria-label={t("room.dock.label")} onPointerDown={drag}
-      className="fixed z-40 cursor-grab touch-none select-none rounded-2xl bg-white/95 p-2 shadow-2xl ring-1 ring-slate-200 backdrop-blur-sm active:cursor-grabbing print:hidden"
+      className="fixed z-40 cursor-grab touch-none select-none rounded-2xl bg-white/95 p-2 shadow-xl ring-1 ring-slate-200 backdrop-blur-sm active:cursor-grabbing print:hidden"
       style={{ left: pos.x, top: pos.y, width: w }}>
       {body}
       {/* The box is placed by its left edge, so the width handle sits at the bottom-right in both directions. */}

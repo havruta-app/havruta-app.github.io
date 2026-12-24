@@ -35,7 +35,7 @@ export async function demoPage(browser, { demo = true, lang = "he" } = {}) {
   }, [lang, HIDE, CURSOR]);
   await page.goto(BASE);
   if (demo) {
-    await page.getByRole("button", { name: /נסו עכשיו/ }).first().click();
+    await page.getByRole("button", { name: /נסו במצב הדגמה/ }).first().click();
     await page.waitForTimeout(2500);
   }
   return { ctx, page };

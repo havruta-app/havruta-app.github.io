@@ -37,7 +37,7 @@ function shades(tone: Tone): (typeof C)[Preset] {
   if (Object.hasOwn(C, tone)) return C[tone as Preset];
   let s = mixed.get(tone);
   if (!s) {
-    const bg = mix(tone, "#ffffff", 0.9), dark = mix("#131e33", tone, 0.14);
+    const bg = mix(tone, "#ffffff", 0.9), dark = mix("#0f182e", tone, 0.14);
     mixed.set(tone, s = [bg, readable(tone, "#ffffff", "#000000", 1.8), readable(tone, bg, "#000000", 4.6), readable(tone, dark, "#ffffff", 3), readable(tone, dark, "#ffffff", 6)]);
   }
   return s;
@@ -48,7 +48,7 @@ export const isTone = (x: unknown): x is Tone => typeof x === "string" && (Objec
 export const ld = (light: string, dark: string) => `var(--L,${light})var(--D,${dark})`;
 /** A gradient as an inline style: theme colors ("sky-100"), or any CSS color. "white" follows the card surface in dark mode. */
 export const grad = (to: string, ...stops: string[]): CSSProperties => ({
-  backgroundImage: `linear-gradient(to ${to}, ${stops.map((s) => (s.startsWith("white") ? s.replace("white", ld("#fff", "#131e33")) : /^[a-z]+-\d+$/.test(s) ? `var(--color-${s})` : s)).join(", ")})`,
+  backgroundImage: `linear-gradient(to ${to}, ${stops.map((s) => (s.startsWith("white") ? s.replace("white", ld("#fff", "#0f182e")) : /^[a-z]+-\d+$/.test(s) ? `var(--color-${s})` : s)).join(", ")})`,
 });
 export function toneVars(tone: Tone): CSSProperties {
   const [bg, accent, text, accentDark, textDark] = shades(tone);

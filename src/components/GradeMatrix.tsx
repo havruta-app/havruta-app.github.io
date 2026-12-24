@@ -40,7 +40,7 @@ export function GradeMatrix({ base }: { base: Omit<NeedInput, "target" | "assume
                 <th scope="row" className="px-1 text-start font-semibold">{e}</th>
                 {m.cells[i].map((c, j) => (
                   <td key={j} className={`rounded px-1 py-1 ${TONE[c.state]}`} title={t(`analytics.state.${c.state}`)}>
-                    {c.final}{MARK[c.state] && <span aria-hidden className="ms-0.5 text-[10px]"><AppIcon n={MARK[c.state]} /></span>}
+                    {c.final}{MARK[c.state] && <span aria-hidden className="ms-0.5 text-[11px]"><AppIcon n={MARK[c.state]} /></span>}
                     <span className="sr-only"> {t(`analytics.state.${c.state}`)}</span>
                   </td>
                 ))}

@@ -28,7 +28,7 @@ export function PollView({ post }: { post: Post }) {
         <ul className="space-y-1.5" aria-live="polite">
           {poll.options.map((o, i) => (
             <li key={i} className="relative overflow-hidden rounded-lg bg-slate-100 px-3 py-1.5 text-sm">
-              <div className={`absolute inset-y-0 start-0 ${mine.includes(i) ? "bg-brand-200" : "bg-slate-200"} transition-all`} style={{ width: `${pct[i]}%` }} aria-hidden />
+              <div className={`absolute inset-y-0 start-0 ${mine.includes(i) ? "bg-brand-100" : "bg-slate-200"} transition-all`} style={{ width: `${pct[i]}%` }} aria-hidden />
               <div className="relative flex justify-between gap-2">
                 <span>{mine.includes(i) ? <><AppIcon n="check" />{" "}</> : ""}{o}</span>
                 <span className="tabular-nums text-slate-600">{pct[i]}% <span className="text-xs">({counts[i]})</span></span>

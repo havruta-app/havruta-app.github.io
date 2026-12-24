@@ -7,7 +7,7 @@ import { AppIcon } from "./ui/AppIcons";
 
 const ToComputer = lazy(() => import("./ToComputer"));
 
-const btn = "min-h-9 whitespace-nowrap rounded-lg border border-violet-200 bg-white/70 px-3 text-xs font-medium transition hover:bg-violet-100 active:scale-[0.98]";
+const btn = "min-h-9 whitespace-nowrap rounded-lg border border-violet-200 bg-white px-3 text-xs font-medium transition hover:bg-violet-100 active:scale-[0.98]";
 
 /**
  * Always-visible strip while the sample data is shown: the tour, a fresh start, and the ways out.
@@ -29,7 +29,7 @@ export function DemoBanner() {
   );
   return (
     <div role="region" aria-label={t("demo.banner")} className="border-b border-violet-200 bg-violet-50 text-violet-900">
-      <div className="mx-auto flex max-w-6xl items-center gap-x-3 gap-y-1.5 px-4 py-1.5 text-sm md:flex-wrap md:py-2">
+      <div className="mx-auto flex max-w-6xl items-center gap-x-3 gap-y-2 px-4 py-1.5 text-sm md:flex-wrap md:py-2">
         <span aria-hidden><AppIcon n="flask" /></span>
         <span className="min-w-0 truncate font-semibold">{t("demo.banner")}</span>
         <span className="hidden text-violet-800 lg:inline">{t("demo.bannerHint")}</span>
@@ -37,7 +37,7 @@ export function DemoBanner() {
           <span className="hidden flex-wrap gap-2 md:flex">{extra}</span>
           <button type="button" onClick={() => (onPhone() ? setSend(true) : void exitDemo("#/"))} className="min-h-9 whitespace-nowrap rounded-lg bg-violet-700 px-3 text-xs font-semibold text-white transition hover:opacity-90 active:scale-[0.98]">{t("demo.connect")}</button>
           <button type="button" onClick={() => setMore((m) => !m)} aria-expanded={more} aria-controls="demo-more" aria-label={t("demo.more")} title={t("demo.more")}
-            className="min-h-9 min-w-9 rounded-lg border border-violet-200 bg-white/70 text-base leading-none hover:bg-violet-100 md:hidden"><AppIcon n="dots" /></button>
+            className="min-h-9 min-w-9 rounded-lg border border-violet-200 bg-white text-base leading-none hover:bg-violet-100 md:hidden"><AppIcon n="dots" /></button>
         </span>
       </div>
       {more && <div id="demo-more" className="flex flex-wrap gap-2 px-4 pb-2 md:hidden">{extra}</div>}

@@ -92,7 +92,7 @@ export function MoodleDropDialog({ item, day, onClose }: { item: Extract<DragPay
         <button type="button" onClick={() => void extend()} className="block w-full rounded-xl border border-slate-200 p-3 text-start hover:border-brand-300 hover:bg-brand-50">
           <div className="font-semibold text-slate-800"><AppIcon n="hourglass" /> {t("dnd.extend")}</div><div className="text-xs text-slate-500">{t("dnd.extendHint")}</div>
         </button>
-        <button type="button" onClick={() => void study()} className="block w-full rounded-xl border border-slate-200 p-3 text-start hover:border-violet-300 hover:bg-violet-50">
+        <button type="button" onClick={() => void study()} className="block w-full rounded-xl border border-slate-200 p-3 text-start hover:border-slate-400 hover:bg-violet-50">
           <div className="font-semibold text-slate-800"><AppIcon n="book" /> {t("dnd.study")}</div><div className="text-xs text-slate-500">{t("dnd.studyHint")}</div>
         </button>
         <div className="text-end"><Button variant="ghost" onClick={onClose}>{t("common.cancel")}</Button></div>
@@ -103,7 +103,7 @@ export function MoodleDropDialog({ item, day, onClose }: { item: Extract<DragPay
 }
 
 /** A day (or a time column) that accepts dragged items. */
-export function DropZone({ day, onMoodle, timeAt, className = "", overClass = "ring-2 ring-inset ring-brand-400 bg-brand-50/60", children, ...rest }: {
+export function DropZone({ day, onMoodle, timeAt, className = "", overClass = "ring-2 ring-inset ring-brand-400 bg-brand-50", children, ...rest }: {
   day: Date; onMoodle: (m: Extract<DragPayload, { moodle: unknown }>["moodle"], day: Date) => void; timeAt?: (e: DragEvent) => string | undefined; className?: string; overClass?: string; children?: ReactNode;
 } & Omit<HTMLAttributes<HTMLDivElement>, "className" | "children">) {
   const { over, props } = useDropTarget(day, onMoodle, timeAt);

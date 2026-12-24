@@ -143,7 +143,7 @@ export function RoomView({ room, groupName, onBoard }: { room: StudyRoom; groupN
       {crowded && <Alert tone="warn">{t("room.crowded", { max: MESH_LIMIT })}</Alert>}
       {room.screenTakenBy && <Alert tone="info"><AppIcon n="monitor" /> {t("room.screenTaken", { name: room.screenTakenBy })}</Alert>}
       <VideoGrid room={room} peers={peers} />
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_17rem] xl:grid-cols-[minmax(0,1fr)_19rem]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_17rem] xl:grid-cols-[minmax(0,1fr)_18rem]">
         <Card><Notes room={room} groupName={groupName} /></Card>
         <div className="flex min-w-0 flex-col gap-4">
           <Timer room={room} />
@@ -177,7 +177,7 @@ function Participants({ room, peers }: { room: StudyRoom; peers: PeerView[] }) {
         {peers.map((p) => (
           <li key={p.id} className={`flex items-center gap-1 rounded-full py-1 ps-3 pe-1 ${room.mutedPeers.has(p.id) ? "bg-slate-200 text-slate-500" : "bg-slate-100"}`} title={t(`room.status.${p.status}`)}>
             <span className={`h-2 w-2 rounded-full ${dot(p.status)}`} /> {p.card && <ProfileAvatar card={p.card} name={p.name} size={24} />}{p.name}{p.stream?.getAudioTracks().length ? <span role="img" aria-label={t("room.micOn")}><AppIcon n="volume" /></span> : ""}
-            {p.status === "connected" && p.path && <span className="rounded bg-white px-1 text-[10px] text-slate-500" title={t(`room.path.${p.path}Hint`)}>{t(`room.path.${p.path}`)}</span>}
+            {p.status === "connected" && p.path && <span className="rounded bg-white px-1 text-[11px] text-slate-500" title={t(`room.path.${p.path}Hint`)}>{t(`room.path.${p.path}`)}</span>}
             {p.stream?.getAudioTracks().length ? (
               <button className="ms-1 rounded-full px-1.5 py-0.5 text-xs hover:bg-white" onClick={() => room.togglePeerMute(p.id)} aria-pressed={room.mutedPeers.has(p.id)}
                 aria-label={room.mutedPeers.has(p.id) ? t("room.unmutePeer", { name: p.name }) : t("room.mutePeer", { name: p.name })} title={room.mutedPeers.has(p.id) ? t("room.unmutePeer", { name: p.name }) : t("room.mutePeer", { name: p.name })}>

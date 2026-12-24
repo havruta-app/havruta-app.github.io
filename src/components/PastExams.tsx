@@ -91,7 +91,7 @@ export default function PastExams({ courseId }: { courseId: string }) {
 
   if (!sections) return null;
   return (
-    <section data-tour="exams" className="space-y-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm sm:p-5">
+    <section data-tour="exams" className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
       <div className="flex flex-wrap items-start gap-2">
         <div className="min-w-0 flex-1">
           <h2 className="font-semibold text-slate-900"><AppIcon n="history" /> {t("pexams.title")}</h2>

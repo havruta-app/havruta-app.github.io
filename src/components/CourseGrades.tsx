@@ -65,7 +65,7 @@ export function CourseGrades({ courseId }: { courseId: string }) {
       <SchemeLine courseId={courseId} />
 
       {!leaves.length ? (
-        <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-slate-300 bg-white/70 px-6 py-10 text-center">
+        <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-10 text-center">
           <IconBadge n="chart" tone="mint" size={56} className="animate-float" />
           <p className="max-w-sm text-sm text-slate-500">{t("grades.emptyCourse")}</p>
         </div>
@@ -123,7 +123,7 @@ function GradeRow({ g, weight, dropped, inCategory, blur, lang }: { g: Grade; we
   const fb = text(g.feedback);
   const [appeal, setAppeal] = useState(false);
   return (
-    <li className={`px-4 py-3 ${inCategory ? "ps-8" : ""} ${g.isNew ? "bg-amber-50/60" : ""}`}>
+    <li className={`px-4 py-3 ${inCategory ? "ps-8" : ""} ${g.isNew ? "bg-amber-50" : ""}`}>
       <div className="flex flex-wrap items-center gap-2">
         <span aria-hidden className="text-lg"><AppIcon n={MODULE_ICON[g.itemmodule ?? ""] ?? "pencil"} /></span>
         <span className="min-w-0 flex-1 font-medium">{g.name || t("grades.item")}</span>

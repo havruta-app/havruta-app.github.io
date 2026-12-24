@@ -22,7 +22,7 @@ for (const [w, lang, theme] of combos) {
   const page = await browser.newPage({ viewport: { width: w, height: w < 600 ? 812 : 900 } });
   await page.addInitScript(([l, t]) => { localStorage.setItem("havruta.lang", l); sessionStorage.setItem("havruta.tour.seen", "1"); localStorage.setItem("havruta.theme", t); }, [lang, theme]);
   await page.goto(BASE);
-  await page.getByText(lang === "he" ? /נסו עכשיו/ : /Try it now|Try now/i).first().click({ timeout: 10000 }).catch(() => {});
+  await page.getByText(lang === "he" ? /נסו במצב הדגמה/ : /Try the demo/i).first().click({ timeout: 10000 }).catch(() => {});
   await page.waitForTimeout(2500);
   for (const r of ROUTES) {
     let hash = r ? `#/${r}` : "#/";

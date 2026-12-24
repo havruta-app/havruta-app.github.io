@@ -138,7 +138,7 @@ function CourseHealth({ course, account }: { course: Course; account?: Account }
                 return (
                   <g key={i}>
                     <rect x={i * 40 + 4} y={115 - h} width={32} height={h} rx={3} className="fill-brand-500" />
-                    {b.count > 0 && <text x={i * 40 + 20} y={110 - h} textAnchor="middle" className="fill-slate-600 text-[10px]">{b.count}</text>}
+                    {b.count > 0 && <text x={i * 40 + 20} y={110 - h} textAnchor="middle" className="fill-slate-600 text-[11px]">{b.count}</text>}
                     <text x={i * 40 + 20} y={132} textAnchor="middle" className="fill-slate-500 text-[9px]">{b.from}</text>
                   </g>
                 );

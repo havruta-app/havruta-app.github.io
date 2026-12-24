@@ -1,6 +1,5 @@
 /** Small, dependency-free motion helpers. All of them respect "reduce motion" (see index.css and reducedMotion()). */
-import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { IconBadge } from "./ui/AppIcons";
+import { useEffect, useRef } from "react";
 
 export const reducedMotion = () => typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -13,23 +12,6 @@ export function AnimatedLogo({ size = 64, animate = true, className = "" }: { si
       <circle className="head-b" cx="40" cy="26" r="8" fill="#7dd3fc" />
       <path d="M12 50c2-9 8-13 12-13s7 2 8 4c1-2 4-4 8-4s10 4 12 13" fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round" />
     </svg>
-  );
-}
-
-/** Cycles through words with a soft flip-in. Width follows the current word. */
-export function RotatingWord({ words, every = 2200, className = "", wordClassName = "", wordStyle }: { words: string[]; every?: number; className?: string; wordClassName?: string; wordStyle?: CSSProperties }) {
-  const [i, setI] = useState(0);
-  useEffect(() => {
-    if (words.length < 2 || reducedMotion()) return;
-    const id = setInterval(() => setI((x) => (x + 1) % words.length), every);
-    return () => clearInterval(id);
-  }, [words.length, every]);
-  return (
-    <span className={`relative inline-block [perspective:400px] ${className}`} aria-live="off">
-      {/* The gradient sits on the moving element itself: background-clip text does not reach into transformed children. */}
-      <span key={i} className={`inline-block animate-word-in ${wordClassName}`} style={wordStyle}>{words[i]}</span>
-      <span className="sr-only">{words.join(", ")}</span>
-    </span>
   );
 }
 
@@ -48,22 +30,6 @@ export function useReveal<T extends HTMLElement>() {
     return () => io.disconnect();
   }, []);
   return ref;
-}
-
-/** Soft brand-colored blobs and drifting study emoji, for behind a hero. */
-export function HeroBackdrop() {
-  // Few, small and faint: they drift at the edges so they never sit on the text.
-  const icons = ["book", "pencil", "bulb", "cap"] as const;
-  return (
-    <div className="pointer-events-none absolute -inset-x-4 -inset-y-8 sm:-inset-x-16 -z-10 overflow-hidden [mask-image:radial-gradient(closest-side,#000_55%,transparent)]" aria-hidden>
-      <div className="blob" style={{ width: 340, height: 340, background: "#7dd3fc", top: -60, insetInlineStart: "8%" }} />
-      <div className="blob" style={{ width: 300, height: 300, background: "#fbbf24", top: 80, insetInlineEnd: "6%", animationDelay: "-6s", opacity: 0.3 }} />
-      <div className="blob" style={{ width: 260, height: 260, background: "#a78bfa", top: 260, insetInlineStart: "40%", animationDelay: "-12s", opacity: 0.25 }} />
-      {icons.map((e, i) => (
-        <span key={e} className="drift hidden text-2xl opacity-40 sm:inline" style={{ insetInlineStart: `${[3, 12, 84, 93][i]}%`, animationDuration: `${16 + (i % 4) * 4}s`, animationDelay: `${-i * 2.7}s` }}><IconBadge n={e} tone={(["sky", "amber", "violet", "mint"] as const)[i]} size={40} /></span>
-      ))}
-    </div>
-  );
 }
 
 /** A short burst of confetti in the brand colors, drawn on a throwaway canvas. */

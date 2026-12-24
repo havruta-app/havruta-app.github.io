@@ -1,4 +1,5 @@
 /** The top of the home screen: hello with a small drawing, one line about right now, and the date. */
+import "./greeting.css";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -95,7 +96,7 @@ export function Greeting({ name, meta, accounts, courses, week }: { name?: strin
         <span className="min-w-0">{name ? t(`dash.greeting.${hour}`, { name }) : t(`dash.greetingNoName.${hour}`)}</span>
       </h1>
       <button type="button" data-greet={shown?.key} title={t("greet.more")} disabled={!shown} onClick={() => setTap((x) => ({ seed, n: (x.seed === seed ? x.n : 0) + 1 }))}
-        className="-ms-1 mt-0.5 block min-h-7 max-w-full rounded-lg px-1 text-start text-sm text-slate-600 transition hover:text-slate-900">
+        className="-ms-1 mt-0.5 block min-h-8 max-w-full rounded-lg px-1 text-start text-sm text-slate-600 transition hover:text-slate-900">
         {shown && <span key={shown.key} className="em-line inline-block" aria-live="polite">{t(`greet.${shown.key}`, shown.vars)}</span>}
       </button>
       <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">

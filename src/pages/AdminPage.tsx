@@ -219,7 +219,7 @@ function Reports({ sk, draft, save }: { sk: Uint8Array; draft: GlobalModerationL
           const st = status[id] ?? "new";
           const reason = (REASON_CODES.includes(r.category as ReasonCode) ? r.category : "other") as ReasonCode;
           return (
-            <li key={id} className={`rounded-lg border p-3 text-sm ${st === "new" ? "border-amber-300 bg-amber-50/60" : "border-slate-200"}`}>
+            <li key={id} className={`rounded-lg border p-3 text-sm ${st === "new" ? "border-amber-300 bg-amber-50" : "border-slate-200"}`}>
               <div className="flex flex-wrap gap-2 text-xs text-slate-500">
                 <span className="rounded bg-slate-100 px-1.5">{t(`admin.status.${st}`)}</span>
                 <span>{t(`mod.reason.${reason}`)}</span><span>·</span><span>{r.targetType}</span><span>·</span>
@@ -416,7 +416,7 @@ function Ads() {
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {parsed.campaigns.slice(0, 4).map((c) => (
             <div key={c.id} className="rounded-xl border border-slate-200 p-3 text-sm">
-              <span className="text-[10px] uppercase text-slate-400">{c.kind === "sponsored" ? t("ads.sponsored") : t("ads.tip")}</span>
+              <span className="text-[11px] uppercase text-slate-400">{c.kind === "sponsored" ? t("ads.sponsored") : t("ads.tip")}</span>
               <p className="font-semibold">{c.title?.[lang]}</p><p className="text-slate-600">{c.body?.[lang]}</p><p className="text-brand-700">{c.cta?.[lang]} →</p>
             </div>
           ))}

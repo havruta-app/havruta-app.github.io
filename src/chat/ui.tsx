@@ -42,7 +42,7 @@ export function SourceBar({ sources, onToggle, onAll, unread, onRead, hint }: { 
             <label key={s.id} className="flex min-h-10 cursor-pointer items-center gap-2 rounded-lg px-1.5 hover:bg-slate-50">
               <input type="checkbox" checked={!s.off} onChange={() => onToggle(s.id)} className="h-4 w-4 shrink-0 accent-brand-700" />
               <AppIcon n={KIND_ICONS[s.kind]} /><bdi className="min-w-0 flex-1 truncate text-slate-700">{s.label}</bdi>
-              {s.personal && <span className="shrink-0 rounded-full bg-amber-50 px-1.5 text-[10px] font-medium text-amber-800">{t("chat.personal")}</span>}
+              {s.personal && <span className="shrink-0 rounded-full bg-amber-50 px-1.5 text-[11px] font-medium text-amber-800">{t("chat.personal")}</span>}
             </label>
           ))}
           {onRead && unread.length > 0 && <>

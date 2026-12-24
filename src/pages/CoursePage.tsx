@@ -172,24 +172,24 @@ export function CoursePage({ courseId }: { courseId: string }) {
         <div className="relative flex flex-wrap items-start gap-4">
           <CourseAvatar course={course} size={48} />
           <div className="min-w-0 flex-1 pe-10 sm:pe-0">
-            <h1 className="flex flex-wrap items-center gap-2 text-xl font-extrabold text-slate-900 sm:text-2xl">{courseName(course)} <span className="inline-flex items-center"><CourseNameButton course={course} /><ColorButton target={colorTarget(course)} className="hover:!bg-white/70" /></span> {!local && <RoleBadge role={course.role} names={course.roleNames} />}{course.role !== "staff" && <DegreeTag of={course} tracks={degreeTracks} />}</h1>
+            <h1 className="flex flex-wrap items-center gap-2 text-xl font-extrabold text-slate-900 sm:text-2xl">{courseName(course)} <span className="inline-flex items-center"><CourseNameButton course={course} /><ColorButton target={colorTarget(course)} className="hover:!bg-white" /></span> {!local && <RoleBadge role={course.role} names={course.roleNames} />}{course.role !== "staff" && <DegreeTag of={course} tracks={degreeTracks} />}</h1>
           </div>
           {!isLocalCourse(course) && <Button variant="subtle" className="absolute -top-1 -end-1  !px-2.5 backdrop-blur-sm sm:static sm:!px-3.5" onClick={refresh} disabled={busy} title={t("course.refresh")}>
             <span aria-hidden className={busy ? "inline-block animate-spin" : ""}><AppIcon n="refresh" /></span>
             <span className="sr-only sm:not-sr-only">{busy ? t("common.syncing") : t("course.refresh")}</span>
           </Button>}
             <div className="flex w-full flex-wrap items-center gap-1.5 text-xs">
-              {!local && <span className="rounded-full bg-white/70 px-2 py-0.5 text-slate-700"><bdi>{course.shortname}</bdi></span>}
+              {!local && <span className="rounded-full bg-white px-2 py-0.5 text-slate-700"><bdi>{course.shortname}</bdi></span>}
               {!local && <StaffContacts courseId={courseId} />}
               {verified && <span className="rounded-full bg-emerald-100 px-2 py-0.5 font-medium text-emerald-800" title={`${t("course.members")}: ${course.courseHash.slice(0, 10)}`}><AppIcon n="check" /> {t("course.verified")}</span>}
-              {nextDue && <span className="rounded-full bg-white/70 px-2 py-0.5 text-slate-700"><AppIcon n="alarm" /> {t("course.nextDue", { when: timeLeftText(nextDue.duedate - Date.now() / 1000, i18n.language) })}</span>}
+              {nextDue && <span className="rounded-full bg-white px-2 py-0.5 text-slate-700"><AppIcon n="alarm" /> {t("course.nextDue", { when: timeLeftText(nextDue.duedate - Date.now() / 1000, i18n.language) })}</span>}
               {!local && <a href={whatsappUrl(t("share.courseText", { course: courseName(course), url: SITE_URL }))} target="_blank" rel="noopener noreferrer"
-                className="rounded-full bg-white/70 px-2 py-0.5 font-medium text-emerald-800 hover:bg-white"><AppIcon n="chat" /> {t("share.whatsappCourse")}</a>}
-              {!local && (isDemo() || localStorage.getItem("havruta.mail.used") === "1") && <a href={`#/mail?course=${encodeURIComponent(courseId)}`} className="rounded-full bg-white/70 px-2 py-0.5 font-medium text-brand-700 hover:bg-white"><AppIcon n="mail" /> {t("mail.courseLink")}</a>}
-              {nbUrl && <a href={nbUrl} target="_blank" rel="noopener noreferrer" className="rounded-full bg-white/70 px-2 py-0.5 font-medium text-brand-700 hover:bg-white"><AppIcon n="external" /> {t("nbLink.open", { name: prefs[courseId]?.externalNotebookLabel || notebookLabel(nbUrl) || t("nbLink.other") })}</a>}
-              <button type="button" onClick={() => setPack(true)} className="rounded-full bg-white/70 px-2 py-0.5 font-medium text-brand-700 hover:bg-white"><AppIcon n="box" /> {t("starter.button")}</button>
-              {isLocalCourse(course) && <span className="rounded-full bg-white/70 px-2 py-0.5 text-slate-700"><AppIcon n="notebook" /> {t("local.badge")}</span>}
-              {isLocalCourse(course) && <button type="button" className="rounded-full bg-white/70 px-2 py-0.5 text-red-700 hover:bg-white" onClick={async () => {
+                className="rounded-full bg-white px-2 py-0.5 font-medium text-emerald-800 hover:bg-white"><AppIcon n="chat" /> {t("share.whatsappCourse")}</a>}
+              {!local && (isDemo() || localStorage.getItem("havruta.mail.used") === "1") && <a href={`#/mail?course=${encodeURIComponent(courseId)}`} className="rounded-full bg-white px-2 py-0.5 font-medium text-brand-700 hover:bg-white"><AppIcon n="mail" /> {t("mail.courseLink")}</a>}
+              {nbUrl && <a href={nbUrl} target="_blank" rel="noopener noreferrer" className="rounded-full bg-white px-2 py-0.5 font-medium text-brand-700 hover:bg-white"><AppIcon n="external" /> {t("nbLink.open", { name: prefs[courseId]?.externalNotebookLabel || notebookLabel(nbUrl) || t("nbLink.other") })}</a>}
+              <button type="button" onClick={() => setPack(true)} className="rounded-full bg-white px-2 py-0.5 font-medium text-brand-700 hover:bg-white"><AppIcon n="box" /> {t("starter.button")}</button>
+              {isLocalCourse(course) && <span className="rounded-full bg-white px-2 py-0.5 text-slate-700"><AppIcon n="notebook" /> {t("local.badge")}</span>}
+              {isLocalCourse(course) && <button type="button" className="rounded-full bg-white px-2 py-0.5 text-red-700 hover:bg-white" onClick={async () => {
                 if (!confirm(t("local.deleteConfirm", { name: courseName(course) }))) return;
                 const { deleteLocalCourse } = await import("../courses/local"); await deleteLocalCourse(course.id); go("");
               }}><AppIcon n="trash" /> {t("local.delete")}</button>}
@@ -198,12 +198,12 @@ export function CoursePage({ courseId }: { courseId: string }) {
       </header>
       {pack && <Suspense fallback={null}><StarterDialog course={course} onClose={() => { setPack(false); if (/[?&]pack=1/.test(location.hash)) history.replaceState(history.state, "", location.hash.replace(/([?&])pack=1&?/, "$1").replace(/[?&]$/, "")); }} /></Suspense>}
       {err && <Alert tone="error">{err}</Alert>}
-      <div data-course-grid className={local ? "" : "grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_17rem] xl:grid-cols-[minmax(0,1fr)_19rem]"}>
+      <div data-course-grid className={local ? "" : "grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_17rem] xl:grid-cols-[minmax(0,1fr)_18rem]"}>
       <div className="min-w-0 space-y-4">
       {realStaff && (asStudent ? (
         <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-200" role="status" data-tour="staff-preview">
           <span><AppIcon n="eye" /> {t("staffMode.previewing")}</span>
-          <button type="button" onClick={() => setAsStudent(false)} className="ms-auto rounded-lg bg-white px-2.5 py-1 text-xs font-medium ring-1 ring-amber-300 hover:bg-amber-100"><AppIcon n="cap" /> {t("staffMode.back")}</button>
+          <button type="button" onClick={() => setAsStudent(false)} className="ms-auto rounded-lg bg-white px-2.5 py-1 text-xs font-medium ring-1 ring-amber-200 hover:bg-amber-100"><AppIcon n="cap" /> {t("staffMode.back")}</button>
         </div>
       ) : (
         <div className="flex items-center gap-2 text-xs" data-tour="staff-preview">
@@ -396,7 +396,7 @@ function DueChip({ due, lang, submitted }: { due: number; lang: string; submitte
   if (!due) return <span className="rounded-full bg-slate-100 px-2 py-0.5 text-slate-600">{t("assign.noDue")}</span>;
   const left = due - Date.now() / 1000;
   // Submitted work is never shown as urgent or late, whether its date has passed or not.
-  const cls = submitted ? "bg-slate-100 text-slate-600" : left < 0 ? "bg-rose-50 text-rose-800" : left < 86400 ? "bg-rose-50 text-rose-800" : left < 3 * 86400 ? "bg-amber-50 text-amber-800" : "bg-sky-50 text-sky-800";
+  const cls = submitted ? "bg-slate-100 text-slate-600" : left < 0 ? "bg-red-50 text-red-800" : left < 86400 ? "bg-red-50 text-red-800" : left < 3 * 86400 ? "bg-amber-50 text-amber-800" : "bg-sky-50 text-sky-800";
   return <span className={`rounded-full px-2 py-0.5 ${cls}`} title={formatDate(due * 1000, lang)}><AppIcon n="alarm" /> {formatDate(due * 1000, lang)}{left > 0 && !submitted ? ` · ${timeLeftText(left, lang)}` : left < 0 && !submitted ? ` · ${t("assign.late")}` : ""}</span>;
 }
 
@@ -409,7 +409,7 @@ function StatusChip({ status }: { status: string }) {
 
 export function EmptyState({ icon, text }: { icon: string; text: string }) {
   return (
-    <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-slate-300 bg-white/70 px-6 py-10 text-center">
+    <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-10 text-center">
       {/* A soft halo with two orbiting dots around the icon: friendlier than an empty box. */}
       <div className="relative grid h-24 w-24 place-items-center" aria-hidden>
         <svg viewBox="0 0 96 96" className="absolute inset-0 text-brand-400">

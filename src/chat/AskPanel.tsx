@@ -28,9 +28,9 @@ export default function AskPanel({ ask, onClose }: { ask: AskDetail; onClose: ()
   const staff = course?.role === "staff", place = staff && ask.place !== "pdf" ? "staff" : ask.place;
   const title = course ? courseName(course) : t(ask.place === "help" ? "chat.helpTitle" : "chat.allCourses");
   return createPortal(
-    <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/30 print:hidden" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/40 print:hidden" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div ref={box} role="dialog" aria-modal="true" aria-labelledby="ask-title" tabIndex={-1} data-ask-panel
-        className="ask-panel flex h-[100dvh] w-full flex-col bg-white shadow-2xl outline-none sm:w-[30rem]">
+        className="ask-panel flex h-[100dvh] w-full flex-col bg-white shadow-xl outline-none sm:w-[30rem]">
         <div className="flex items-center gap-2 border-b border-slate-200 px-3 py-2" style={{ paddingTop: "max(.5rem, env(safe-area-inset-top))" }}>
           <div className="min-w-0 flex-1"><h2 id="ask-title" className="truncate font-bold text-slate-900">{title}</h2><p className="truncate text-xs text-slate-500">{t(`chat.place.${place}`)}</p></div>
           <button type="button" onClick={onClose} aria-label={t("common.close")} className="flex min-h-11 min-w-11 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100"><AppIcon n="x" /></button>

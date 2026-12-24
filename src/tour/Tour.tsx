@@ -110,7 +110,7 @@ function Stops({ steps, onClose }: { steps: ReturnType<typeof stepsFor>; onClose
       ) : <div aria-hidden className="fixed inset-0" style={{ background: "rgba(15, 23, 42, 0.55)" }} />}
       <div className="fixed inset-0" onClick={(e) => e.stopPropagation()} />
       <div ref={card} role="dialog" aria-modal="true" aria-labelledby="tour-title" data-tour-step={`${i + 1}/${steps.length}`} dir={rtl ? "rtl" : "ltr"}
-        className={`fixed rounded-2xl bg-white p-5 shadow-2xl ring-1 ring-slate-200 transition-opacity duration-200 ${ready ? "opacity-100" : "opacity-0"}`} style={style}>
+        className={`fixed rounded-2xl bg-white p-5 shadow-xl ring-1 ring-slate-200 transition-opacity duration-200 ${ready ? "opacity-100" : "opacity-0"}`} style={style}>
         {pos && (pos.side === "below" || pos.side === "above") && <span aria-hidden className="absolute h-0 w-0"
           style={{ left: pos.arrow - 9, borderLeft: "9px solid transparent", borderRight: "9px solid transparent", ...(pos.side === "below" ? { top: -9, borderBottom: "9px solid var(--color-white)" } : { bottom: -9, borderTop: "9px solid var(--color-white)" }) }} />}
         <div className="mb-1 flex min-h-8 items-center gap-2">

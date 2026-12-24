@@ -43,7 +43,7 @@ export function StaffKeyCard({ courseId, courseHash, moodleUserId, siteUrl }: { 
   };
 
   return (
-    <section className="rounded-2xl border border-violet-200 bg-violet-50/60 p-4 text-sm">
+    <section className="rounded-2xl border border-violet-200 bg-violet-50 p-4 text-sm">
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="font-semibold text-violet-900"><AppIcon n="cap" /> {t("staffKey.title")}</h3>
         {verified

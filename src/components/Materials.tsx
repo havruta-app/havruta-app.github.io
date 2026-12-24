@@ -80,7 +80,7 @@ export function ViewToggle({ view, onChange }: { view: MaterialsView; onChange: 
     <div role="radiogroup" aria-label={t("materials.view")} className="inline-flex rounded-xl bg-slate-100 p-1 text-xs">
       {(["normal", "compact"] as const).map((v) => (
         <button key={v} type="button" role="radio" aria-checked={view === v} onClick={() => { onChange(v); try { localStorage.setItem(VIEW_KEY, v); } catch { /* storage blocked */ } }}
-          className={`min-h-8 rounded-lg px-3 font-medium transition ${view === v ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-700"}`}>
+          className={`min-h-8 rounded-lg px-3 font-medium transition ${view === v ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-900"}`}>
           {v === "normal" ? <><AppIcon n="menu" /> {t("materials.normal")}</> : <><AppIcon n="rows" /> {t("materials.compact")}</>}
         </button>
       ))}
@@ -121,7 +121,7 @@ export function Materials({ courseId, sections, view, doneCmids, eyes, onBulk }:
     <div ref={root} className={compact ? "space-y-2" : "space-y-3"}>
       {source && <Suspense fallback={null}><StudyStudio courseId={courseId} courseName={name} source={source} onClose={() => setStudio(null)} /></Suspense>}
       {sections.map((s, i) => (
-        <details key={s.id} open={i < 4} className="group animate-fade-up rounded-2xl border border-slate-200/80 bg-white shadow-sm" style={{ animationDelay: `${Math.min(i, 8) * 50}ms` }}>
+        <details key={s.id} open={i < 4} className="group animate-fade-up rounded-2xl border border-slate-200 bg-white shadow-sm" style={{ animationDelay: `${Math.min(i, 8) * 50}ms` }}>
           <summary className={`flex cursor-pointer list-none items-center gap-3 [&::-webkit-details-marker]:hidden ${compact ? "px-3 py-2" : "p-4"}`}>
             <span className={`flex shrink-0 items-center justify-center rounded-lg text-sm font-bold ${compact ? "h-6 w-6 text-xs" : "h-8 w-8"}`} style={{ background: "var(--course-bg)", color: "var(--course-text)" }}>{i + 1}</span>
             <div className="min-w-0 flex-1">
@@ -210,7 +210,7 @@ function ModuleRow({ m, courseId, compact, done, eyes, vis, onStudio }: { onStud
         ) : <a href={eyes.moodleUrl(m.id)} target="_blank" rel="noopener noreferrer" title={eyeLabel} aria-label={`${m.name}: ${eyeLabel}`} className={eyeCls}><AppIcon n={vis === "shown" ? "eye" : "eyeOff"} /></a>)}
         {isFolder && (
           <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-label={open ? t("materials.closeFolder") : t("materials.openFolder")}
-            className="shrink-0 rounded-md px-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"><span aria-hidden className={`inline-block transition ${open ? "rotate-180" : ""}`}><AppIcon n="chevron" /></span></button>
+            className="shrink-0 rounded-md px-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-900"><span aria-hidden className={`inline-block transition ${open ? "rotate-180" : ""}`}><AppIcon n="chevron" /></span></button>
         )}
       </div>
       {isFolder && open && (

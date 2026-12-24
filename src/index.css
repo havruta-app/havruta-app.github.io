@@ -3,28 +3,33 @@
 @source "../index.html";
 @source not inline("container");
 
-/* Rubik, Hebrew and Latin. The other alphabets are in fonts-extra.css. */
+/* Rubik for headlines, IBM Plex Sans Hebrew for everything else. Other alphabets are in fonts-extra.css. */
 @font-face { font-family: 'Rubik Variable'; font-style: normal; font-display: swap; font-weight: 300 900; src: url(@fontsource-variable/rubik/files/rubik-hebrew-wght-normal.woff2) format('woff2-variations'); unicode-range: U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F; }
 @font-face { font-family: 'Rubik Variable'; font-style: normal; font-display: swap; font-weight: 300 900; src: url(@fontsource-variable/rubik/files/rubik-latin-wght-normal.woff2) format('woff2-variations'); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+@font-face { font-family: 'Plex'; font-display: swap; font-weight: 400; src: url(@fontsource/ibm-plex-sans-hebrew/files/ibm-plex-sans-hebrew-hebrew-400-normal.woff2) format('woff2'); unicode-range: U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F; }
+@font-face { font-family: 'Plex'; font-display: swap; font-weight: 400; src: url(@fontsource/ibm-plex-sans-hebrew/files/ibm-plex-sans-hebrew-latin-400-normal.woff2) format('woff2'); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+@font-face { font-family: 'Plex'; font-display: swap; font-weight: 500; src: url(@fontsource/ibm-plex-sans-hebrew/files/ibm-plex-sans-hebrew-hebrew-500-normal.woff2) format('woff2'); unicode-range: U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F; }
+@font-face { font-family: 'Plex'; font-display: swap; font-weight: 500; src: url(@fontsource/ibm-plex-sans-hebrew/files/ibm-plex-sans-hebrew-latin-500-normal.woff2) format('woff2'); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+@font-face { font-family: 'Plex'; font-display: swap; font-weight: 600; src: url(@fontsource/ibm-plex-sans-hebrew/files/ibm-plex-sans-hebrew-hebrew-600-normal.woff2) format('woff2'); unicode-range: U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F; }
+@font-face { font-family: 'Plex'; font-display: swap; font-weight: 600; src: url(@fontsource/ibm-plex-sans-hebrew/files/ibm-plex-sans-hebrew-latin-600-normal.woff2) format('woff2'); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
 
 @theme {
-  --font-sans: "Rubik Variable", "Rubik", "Assistant", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+  --font-sans: "Plex", "Rubik Variable", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+  --font-display: "Rubik Variable", "Plex", system-ui, sans-serif;
   /* Light: cool mist canvas, white cards, deep navy as the main action, six pastel course colors (ui/palette.ts).
    * Tailwind's own scales are retuned here, so every screen picks it up without per-component changes. */
   --color-brand-50: #edf4ff; --color-brand-100: #dbe8fe; --color-brand-200: #bfd5fb; --color-brand-300: #93b7f5; --color-brand-400: #6096f0;
-  --color-brand-500: #3b82f6; --color-brand-600: #2f66d0; --color-brand-700: #22509f; --color-brand-800: #1c3f7c; --color-brand-900: #132442;
-  --color-navy: #132442;
+  --color-brand-500: #3b82f6; --color-brand-600: #2f66d0; --color-brand-700: #22509f; --color-brand-800: #1c3f7c; --color-brand-900: #0f2142;
+  --color-navy: #0f2142;
   --color-sun: #f5b82e;
   --color-sky: #a9cbe9;
 
-  --color-slate-50: #f3f5f9; --color-slate-100: #ebeff5; --color-slate-200: #e1e6ee; --color-slate-300: #c8d0dc;
-  --color-slate-400: #64748b; --color-slate-500: #586880; --color-slate-600: #475569; --color-slate-700: #334155;
-  --color-slate-800: #1c2a42; --color-slate-900: #0f1d36; --color-slate-950: #0a1428;
+  --color-slate-50: #f3f6fc; --color-slate-100: #e9eef7; --color-slate-200: #dfe5f0; --color-slate-300: #c3cddd;
+  --color-slate-400: #64748b; --color-slate-500: #5b6b85; --color-slate-600: #46556e; --color-slate-700: #31415c;
+  --color-slate-800: #182643; --color-slate-900: #0a162e; --color-slate-950: #060f22;
 
   --color-red-50: #fff0f3; --color-red-100: #ffe1e7; --color-red-200: #fccdd6; --color-red-300: #f7a8b7; --color-red-400: #ec7189;
   --color-red-500: #e23b5a; --color-red-600: #cc2b4b; --color-red-700: #b3173a; --color-red-800: #981434; --color-red-900: #70132a;
-  --color-rose-50: #fff0f3; --color-rose-100: #ffe1e7; --color-rose-200: #fccdd6; --color-rose-500: #e23b5a; --color-rose-600: #cc2b4b;
-  --color-rose-700: #b3173a; --color-rose-800: #981434;
   --color-amber-50: #fef6e6; --color-amber-100: #fcebc8; --color-amber-200: #f8dda4; --color-amber-300: #f4ca70; --color-amber-400: #f5b82e;
   --color-amber-500: #e69a17; --color-amber-600: #c27a0e; --color-amber-700: #a5530a; --color-amber-800: #8a430d; --color-amber-900: #68330c;
   --color-emerald-50: #e9f8f0; --color-emerald-100: #d3f1e1; --color-emerald-200: #b7e6cf; --color-emerald-300: #87d4b0; --color-emerald-400: #45bd8c;
@@ -34,10 +39,10 @@
   --color-violet-50: #f3eeff; --color-violet-100: #e8dffe; --color-violet-200: #d7c9fc; --color-violet-500: #8b5cf6; --color-violet-600: #7a49e6;
   --color-violet-700: #6430c9; --color-violet-800: #5226a5; --color-violet-900: #3f2080;
 
-  --radius-xl: 0.875rem; --radius-2xl: 1.125rem;
+  --radius-lg: 0.625rem; --radius-xl: 0.875rem; --radius-2xl: 1.125rem;
 
   /* Soft, ambient shadows instead of heavy drops. */
-  --shadow-sm: 0 1px 2px rgb(15 23 42 / 0.04), 0 6px 20px -6px rgb(15 23 42 / 0.06);
+  --shadow-sm: 0 1px 2px rgb(15 23 42 / 0.04), 0 10px 28px -8px rgb(15 35 80 / 0.08);
   --shadow: 0 1px 3px 0 rgb(15 23 42 / 0.05), 0 1px 2px -1px rgb(15 23 42 / 0.04);
   --shadow-md: 0 4px 12px -2px rgb(15 23 42 / 0.06), 0 2px 4px -2px rgb(15 23 42 / 0.04);
   --shadow-lg: 0 12px 28px -8px rgb(15 23 42 / 0.10), 0 4px 8px -4px rgb(15 23 42 / 0.05);
@@ -48,7 +53,6 @@
   --animate-float: float 6s ease-in-out infinite;
   --animate-shake: shake 0.45s cubic-bezier(0.36, 0.07, 0.19, 0.97) backwards;
   --animate-wiggle: wiggle 0.6s ease-in-out;
-  --animate-word-in: word-in 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
 }
 
 @keyframes help-flash { 0%, 100% { box-shadow: 0 0 0 0 rgb(59 91 219 / 0); } 30%, 70% { box-shadow: 0 0 0 6px rgb(59 91 219 / 0.35); } }
@@ -58,45 +62,28 @@
 @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
 @keyframes shake { 10%, 90% { transform: translateX(-2px); } 20%, 80% { transform: translateX(4px); } 30%, 50%, 70% { transform: translateX(-8px); } 40%, 60% { transform: translateX(8px); } }
 @keyframes wiggle { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-12deg) scale(1.15); } 75% { transform: rotate(10deg) scale(1.1); } }
-@keyframes word-in { from { opacity: 0; transform: translateY(0.6em) rotateX(-60deg); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
-@keyframes blob { 0%, 100% { transform: translate(0, 0) scale(1); } 33% { transform: translate(40px, -30px) scale(1.1); } 66% { transform: translate(-30px, 25px) scale(0.92); } }
-@keyframes drift { 0% { transform: translateY(0) rotate(0); opacity: 0; } 10% { opacity: 0.9; } 90% { opacity: 0.9; } 100% { transform: translateY(-110vh) rotate(25deg); opacity: 0; } }
 @keyframes head-a { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2.5px); } }
 @keyframes head-b { 0%, 100% { transform: translateY(-2.5px); } 50% { transform: translateY(0); } }
 @keyframes shimmer { from { transform: translateX(-120%) skewX(-20deg); } to { transform: translateX(220%) skewX(-20deg); } }
-/* The drawing next to the greeting (src/greeting): barely moves, and not at all with reduced motion. */
-@keyframes em-twinkle { 50% { opacity: .35; } }
-@keyframes em-drift { 50% { transform: translateY(-1px); } }
-@keyframes em-drop { 0% { opacity: 0; transform: translateY(-1.5px); } 40% { opacity: 1; } 100% { opacity: 0; transform: translateY(2px); } }
-.em-twinkle, .em-glow { animation: em-twinkle 3.6s ease-in-out infinite; }
-.em-glow { animation-duration: 6s; }
-.em-drift { animation: em-drift 4s ease-in-out infinite; }
-.em-drop { animation: em-drop 2.4s ease-in infinite; }
-.em-late { animation-delay: 1.1s; }
-.em-cloud { fill: #94a3b8; }
-.em-line { animation: fade-up .35s ease-out; }
-@media (prefers-reduced-motion: reduce) { .em-twinkle, .em-glow, .em-drift, .em-drop, .em-line { animation: none; } }
 @keyframes draw { to { stroke-dashoffset: 0; } }
-@keyframes underline { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
 
 /* Decorative backdrops bleed past the edges; clip them so phones never zoom the page out to fit. */
 html, body { overflow-x: clip; }
 /* --L / --D: a value for light and a value for dark in one inline style (ld() in ui/palette.ts). */
 html { color-scheme: light; --L: initial; --D: ; --now: #e8604f; --now-ink: #c0392f; --now-glow: transparent; }
 html { -webkit-text-size-adjust: 100%; }
-body { font-family: var(--font-sans); line-height: 1.55; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+body { font-family: var(--font-sans); font-variant-numeric: tabular-nums; line-height: 1.55; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+@layer base {
+  :where(h1, h2, h3, .font-bold, .font-extrabold) { font-family: var(--font-display); }
+  :where(h1, h2, h3) { letter-spacing: -0.022em; }
+}
 ::selection { background: #bfd5fb; }
 /* One calm focus ring for everything a keyboard can reach. */
 :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible { outline: 2px solid color-mix(in oklab, var(--color-brand-600) 70%, transparent); outline-offset: 2px; border-radius: 0.5rem; }
 /* Quick, gentle state changes. */
 :where(button, a, summary) { transition-duration: 160ms; }
 .prose-pre { white-space: pre-wrap; word-break: break-word; }
-
-/* Soft colored blobs behind the landing hero */
-.blob { position: absolute; border-radius: 9999px; filter: blur(60px); opacity: 0.45; animation: blob 18s ease-in-out infinite; pointer-events: none; }
-
-/* Emoji that drift up behind the hero */
-.drift { position: absolute; bottom: -2rem; animation: drift linear infinite; pointer-events: none; user-select: none; }
 
 /* The two heads in the logo sway like a pair studying together */
 .logo-anim .head-a { animation: head-a 2.4s ease-in-out infinite; transform-box: fill-box; }
@@ -116,9 +103,6 @@ body { font-family: var(--font-sans); line-height: 1.55; -webkit-font-smoothing:
 .lift:hover .wiggle-on-hover { animation: var(--animate-wiggle); }
 
 .check-draw { stroke-dasharray: 24; stroke-dashoffset: 24; animation: draw 0.4s 0.05s ease-out forwards; }
-.underline-grow { transform-origin: right; animation: underline 0.8s 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
-[dir="ltr"] .underline-grow { transform-origin: left; }
-
 /* Phones: 16px form text, so iOS Safari doesn't zoom in on focus and shift the page sideways. */
 @media (max-width: 639px) {
   input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]), select, textarea { font-size: 16px; }
@@ -140,7 +124,7 @@ body { font-family: var(--font-sans); line-height: 1.55; -webkit-font-smoothing:
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
   .reveal { opacity: 1; transform: none; }
-  .blob, .drift, .shine::after { display: none; }
+  .shine::after { display: none; }
 }
 
 /* ───────────── Dark theme ─────────────
@@ -152,10 +136,10 @@ body { font-family: var(--font-sans); line-height: 1.55; -webkit-font-smoothing:
  * it outranks Tailwind's utilities layer. */
 html.dark {
   color-scheme: dark; --L: ; --D: initial;
-  --color-navy: #253451; --now: #3b82f6; --now-ink: #7db4fb; --now-glow: #3b82f6;
-  /* Midnight navy, low glare: canvas, card surface, raised surface. */
-  --surface: #131e33;
-  --color-slate-50: #0b1324; --color-slate-100: #1a2742; --color-slate-200: #253451; --color-slate-300: #394a6a;
+  --color-navy: #22304f; --now: #3b82f6; --now-ink: #7db4fb; --now-glow: #3b82f6;
+  /* Cosmic midnight: canvas, card surface, raised surface. */
+  --surface: #0f182e;
+  --color-slate-50: #080f1e; --color-slate-100: #18233f; --color-slate-200: #22304f; --color-slate-300: #374769;
   --color-slate-400: #8493ab; --color-slate-500: #94a3b8; --color-slate-600: #a7b4c8; --color-slate-700: #c5cfde;
   --color-slate-800: #dbe3ee; --color-slate-900: #f1f5f9; --color-slate-950: #f8fafc;
   --color-brand-50: rgb(59 130 246 / 0.14); --color-brand-100: rgb(59 130 246 / 0.22); --color-brand-200: rgb(96 165 250 / 0.32); --color-brand-300: rgb(96 165 250 / 0.5);
@@ -164,7 +148,6 @@ html.dark {
   --color-amber-600: #f5b82e; --color-amber-700: #fbc64a; --color-amber-800: #fcd34d; --color-amber-900: #fde9a9;
   --color-red-50: rgb(244 63 94 / 0.12); --color-red-100: rgb(244 63 94 / 0.18); --color-red-200: rgb(244 63 94 / 0.26); --color-red-300: rgb(244 63 94 / 0.4);
   --color-red-600: #fb8196; --color-red-700: #fd9bab; --color-red-800: #fda4af; --color-red-900: #fecdd3;
-  --color-rose-50: rgb(244 63 94 / 0.12); --color-rose-200: rgb(244 63 94 / 0.26); --color-rose-700: #fd9bab; --color-rose-800: #fda4af; --color-rose-900: #fecdd3;
   --color-emerald-50: rgb(16 185 129 / 0.12); --color-emerald-100: rgb(16 185 129 / 0.18); --color-emerald-200: rgb(16 185 129 / 0.26); --color-emerald-300: rgb(16 185 129 / 0.4);
   --color-emerald-600: #34d399; --color-emerald-700: #5fe0b0; --color-emerald-800: #6ee7b7; --color-emerald-900: #a7f3d0;
   --color-violet-50: rgb(139 92 246 / 0.14); --color-violet-100: rgb(139 92 246 / 0.2); --color-violet-200: rgb(139 92 246 / 0.3);
@@ -176,7 +159,7 @@ html.dark {
   --shadow-md: 0 4px 12px -2px rgb(0 0 0 / 0.35);
   --shadow-lg: 0 12px 28px -8px rgb(0 0 0 / 0.45);
 }
-html.dark body { background-color: var(--color-slate-50); color: var(--color-slate-900); }
+html.dark body { color: var(--color-slate-900); }
 html.dark .bg-white, html.dark .hover\:bg-white:hover { background-color: var(--surface); }
 html.dark [class*="bg-white/"]:not([class*="bg-white/1"]):not([class*="bg-white/2"]) {
   background-color: color-mix(in oklab, var(--surface) 88%, transparent);
@@ -186,8 +169,9 @@ html.dark .border-white\/40 { border-color: color-mix(in oklab, var(--color-slat
 .bg-brand-700 { background-color: var(--color-navy); }
 .hover\:bg-brand-800:hover { background-color: #1c3359; }
 html.dark .bg-brand-700, html.dark .bg-brand-800 { background-color: #2a4d8f; }
-html.dark .hover\:bg-brand-800:not(:disabled) { background-color: #f5b82e; color: #0f172a; }
-html.dark .hover\:bg-brand-800:hover:not(:disabled) { background-color: #fbc64a; }
+html.dark .hover\:bg-brand-800:not(:disabled) { background-color: #f5b82e; color: #07101f; }
+html.dark .hover\:bg-brand-800:hover:not(:disabled) { background-color: #fbc94a; box-shadow: 0 0 0 1px rgb(251 201 74 / .35), 0 8px 28px -6px rgb(245 184 46 / .45); }
+.hover\:bg-brand-800:not(:disabled) { box-shadow: inset 0 1px 0 rgb(255 255 255 / .16), 0 6px 18px -8px rgb(15 33 66 / .5); }
 html .bg-brand-700:disabled { background-color: var(--color-slate-300); }
 /* Solid fills under white text keep a dark enough color. */
 html.dark .bg-slate-900, html.dark .bg-slate-800, html.dark .bg-slate-700, html.dark .hover\:bg-slate-700:hover { background-color: #2b3b5b; }
@@ -210,17 +194,6 @@ html.compact .space-y-4 > :not(:last-child) { margin-block-end: 0.65rem; }
 html.compact .space-y-6 > :not(:last-child) { margin-block-end: 1rem; }
 html.compact body { font-size: 0.95rem; }
 
-/* Print: only the page's own content, on white, no app chrome. Pages mark extra bits with .no-print. */
-@media print {
-  header, nav, footer, .no-print, [data-ad-slot] { display: none !important; }
-  html, body { background: #fff !important; color: #000 !important; }
-  main { padding: 0 !important; max-width: none !important; }
-  .print-plain, .print-plain * { box-shadow: none !important; background: #fff !important; color: #000 !important; }
-  .blur-sm { filter: none !important; }
-  a { text-decoration: none !important; color: inherit !important; }
-  details:not([open]) { display: none !important; }
-}
-
 /* Important (!) white glass fills, e.g. buttons over a course header, follow the dark surface too. */
 html.dark [class*="!bg-white/"] { background-color: color-mix(in oklab, var(--surface) 85%, transparent) !important; }
 
@@ -239,21 +212,39 @@ html.dark .ib { background: rgb(255 255 255 / 0.06); box-shadow: inset 0 0 0 1px
 .tick { appearance: none; width: 1.125rem; height: 1.125rem; flex: none; border: 1.5px solid var(--color-slate-300); border-radius: 50%; }
 input.tick { cursor: pointer; background: var(--surface, #fff); }
 input.tick:checked { border-color: transparent; background: #087f5b url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12.5l4 4L18 8'/%3E%3C/svg%3E") center / 80% no-repeat; }
-/* The current screen in the menu: a navy pill in light, translucent blue in dark. */
-.nav-on { background: var(--color-navy); color: #fff; }
-.nav-on .ib { background: rgb(255 255 255 / 0.14); color: var(--color-sun); }
-html.dark .nav-on { background: rgb(59 130 246 / 0.16); color: #8ab9fb; box-shadow: inset 0 0 0 1px rgb(96 165 250 / 0.25); }
-html.dark .nav-on .ib { color: #60a5fa; }
-html.dark .nav-on > .bg-sun { background: #60a5fa; }
+/* The current screen in the menu: a lit pill with a spectrum bar on its start edge. Idle icons are plain strokes. */
+.nav-on { position: relative; color: var(--color-slate-900); background: var(--surface, #fff); box-shadow: inset 0 0 0 1px rgb(15 23 42 / .06), 0 1px 2px rgb(15 23 42 / .05), 0 8px 20px -10px rgb(15 35 80 / .25); }
+.nav-on::before { content: ""; position: absolute; inset-block: 22%; inset-inline-start: 0; width: 3px; border-radius: 3px; background: var(--spectrum); }
+html.dark .nav-on { background: linear-gradient(100deg, rgb(96 165 250 / .2), rgb(139 92 246 / .1)); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .1), inset 0 1px 0 rgb(255 255 255 / .1), 0 8px 24px -12px rgb(56 189 248 / .5); }
+.nav-i { display: grid; place-items: center; flex: none; width: 1.75rem; height: 1.75rem; border-radius: 30%; font-size: .95rem; color: var(--course-text); }
+.nav-i path, .ib path { fill: currentColor; fill-opacity: .14; }
+html.dark .nav-i { color: var(--course-accent); }
+.nav-on .nav-i { background: var(--course-bg); }
+.glass { background: rgb(243 246 252 / .78); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+html.dark .glass { background: rgb(8 15 30 / .72); }
 html:not(.dark) .only-dark, html.dark .only-light { display: none; }
-/* Cards. Dark: slate glass with a thin light edge on top. The surface is solid (not a blur): a page of
-   blurred cards is slow on phones, and dialogs share the style and must hide what is under them. */
-.card { border: 1px solid rgb(15 23 42 / 0.06); }
-html.dark .bg-white.rounded-2xl, html.dark .card { border-color: rgb(255 255 255 / 0.08); background-image: linear-gradient(rgb(255 255 255 / 0.035), transparent 9rem); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06), var(--shadow-sm); }
-/* A soft light at the top of the page. */
-body { --at: 15%; background-image: radial-gradient(60rem 26rem at var(--at) -8rem, #fff, transparent), radial-gradient(40rem 22rem at calc(100% - var(--at)) -10rem, #e4efff, transparent); background-repeat: no-repeat; }
+/* Cards. The edge light follows the pointer (components/spotlight.ts): a sheen on the surface and a brighter
+   border near it. In dark the surface lets the aurora through; blur is only for what floats over content. */
+@property --lit { syntax: "<number>"; inherits: false; initial-value: 0; }
+.card, .spot { --lit: 0; transition: --lit .25s, transform .25s, box-shadow .25s; }
+.card { border: 1px solid transparent; background: radial-gradient(20rem circle at var(--mx, 50%) var(--my, 0), rgb(59 130 246 / calc(var(--lit) * .055)), transparent) padding-box, linear-gradient(var(--card), var(--card)) padding-box, radial-gradient(13rem circle at var(--mx, 50%) var(--my, 0), rgb(59 130 246 / calc(var(--lit) * .55)), transparent) border-box, var(--edge) border-box; }
+html { --card: #fff; --edge: linear-gradient(rgb(15 23 42 / .06), rgb(15 23 42 / .06)); --spectrum: linear-gradient(to bottom, #a78bfa, #38bdf8 55%, #fbbf24); }
+html.dark { --card: var(--surface); --edge: linear-gradient(rgb(255 255 255 / .13), rgb(255 255 255 / .06) 30%); }
+html.dark main :not([role="dialog"]) > .card { --card: rgb(15 24 46 / .72); }
+html.dark .card { background-color: transparent; box-shadow: inset 0 1px 0 rgb(255 255 255 / .09), var(--shadow-sm); }
+html.dark .bg-white.rounded-2xl:not(.card) { border-color: rgb(255 255 255 / .08); box-shadow: inset 0 1px 0 rgb(255 255 255 / .07), var(--shadow-sm); }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) { .card:hover, .spot:hover { --lit: 1; } }
+/* Rows inside a card: separated by a hairline, not boxed. */
+.rows > * + * { border-top: 1px solid var(--color-slate-100); }
+.row { transition: background-color .15s; border-radius: .625rem; }
+.row:hover { background: rgb(59 130 246 / .05); }
+/* The sky behind every screen: fixed, so the page scrolls over it. */
+body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(56rem 26rem at var(--at) -9rem, #fffaf0, transparent), radial-gradient(48rem 26rem at calc(100% - var(--at)) -10rem, #dcebff, transparent), radial-gradient(40rem 30rem at 50% 115%, #ebe7ff99, transparent); }
+body { --at: 15%; }
 [dir="rtl"] body { --at: 85%; }
-html.dark body { background-image: radial-gradient(64rem 36rem at var(--at) -10rem, #1a3059, transparent); }
+html.dark body::before { background: radial-gradient(60rem 38rem at var(--at) -12rem, #14274e, transparent 72%), radial-gradient(46rem 34rem at calc(100% - var(--at)) 12%, #312e8159, transparent 70%), radial-gradient(38rem 26rem at 70% 112%, #f5b82e12, transparent), linear-gradient(#0a1224, #060b18); }
+html { background-color: #f3f6fc; }
+html.dark { background-color: #060b18; }
 
 /* Screen change: a short cross-fade (View Transitions). */
 ::view-transition-old(root) { animation: 0.14s ease-out both vt-out; }

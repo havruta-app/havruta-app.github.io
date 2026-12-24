@@ -76,7 +76,7 @@ export function Sidebar({ items, active, badge, onSearch, onLogout, status, atte
   };
   const iconBtn = "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-800";
   return (
-    <aside className={`sticky top-0 hidden h-dvh shrink-0 flex-col border-e border-slate-200/80 bg-white/80 backdrop-blur-sm transition-[width] duration-200 md:flex ${rail ? "w-[68px]" : "w-60"}`}>
+    <aside className={`sticky top-0 hidden h-dvh shrink-0 flex-col border-e border-slate-200 bg-white backdrop-blur-sm transition-[width] duration-200 md:flex ${rail ? "w-[68px]" : "w-60"}`}>
       <div className={`flex items-center gap-0.5 px-3 pb-3 pt-4 ${rail ? "flex-col gap-2" : ""}`}>
         <a href="#/" className="group flex min-h-10 min-w-0 flex-1 items-center gap-2.5">
           <AnimatedLogo size={34} animate={false} className="shrink-0 transition group-hover:scale-105" />
@@ -92,7 +92,7 @@ export function Sidebar({ items, active, badge, onSearch, onLogout, status, atte
         <div className="px-2 pb-1 pt-3 text-[11px] font-semibold text-slate-400">{rail ? <span className="block border-t border-slate-200" aria-hidden /> : t("nav.tools")}</div>
         {items.filter((n) => n.group !== "main").map(link)}
       </nav>
-      <Suspense fallback={<div className="h-[164px] border-t border-slate-200/80" />}><SidebarFoot rail={rail} status={status} attention={attention} onLogout={onLogout} /></Suspense>
+      <Suspense fallback={<div className="h-[164px] border-t border-slate-200" />}><SidebarFoot rail={rail} status={status} attention={attention} onLogout={onLogout} /></Suspense>
     </aside>
   );
 }

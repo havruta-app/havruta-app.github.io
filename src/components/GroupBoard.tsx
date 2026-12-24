@@ -127,7 +127,7 @@ function CardRow({ c, me, lang, open, listId, insert, first, last, onOpen, onEdi
     <li ref={ref} {...drop} draggable={!open} onDragStart={(e) => { e.dataTransfer.setData(TYPE, c.id); e.dataTransfer.effectAllowed = "move"; }}
       className={`rounded-xl bg-white p-2.5 text-sm shadow-sm ring-1 ring-slate-200 transition hover:shadow-md ${open ? "" : "cursor-grab active:cursor-grabbing"} ${insert ? "border-t-2 border-brand-500" : ""}`}>
       <button type="button" className={`w-full break-words text-start font-medium leading-snug hover:text-brand-700 ${col === "done" ? "text-slate-500 line-through" : "text-slate-900"}`} aria-expanded={open} onClick={onOpen}>{c.title.v}</button>
-      <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-slate-500">
+      <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
         {c.assignee.v && <span className="inline-flex items-center gap-1"><AppIcon n="user" /> {c.assignee.v}</span>}
         {c.due.v && <span className={`inline-flex items-center gap-1 ${late ? "font-semibold text-red-700" : ""}`}><AppIcon n="calendar" /> {new Date(c.due.v * 1000).toLocaleDateString(lang, { day: "numeric", month: "short" })}</span>}
         {href && <a href={href} target={c.link.v.startsWith("#") ? undefined : "_blank"} rel="noopener noreferrer" className="inline-flex items-center gap-1 text-brand-700 hover:underline"><AppIcon n="link" /> {t("kanban.link")}</a>}
@@ -135,7 +135,7 @@ function CardRow({ c, me, lang, open, listId, insert, first, last, onOpen, onEdi
           className="ms-auto inline-flex min-h-8 items-center gap-1 rounded-lg px-2 font-medium text-brand-700 hover:bg-brand-50">{t(`kanban.col.${next}`)} <AppIcon n={next === "done" ? "check" : "next"} /></button>}
       </div>
       {open && (
-        <div className="mt-2.5 grid grid-cols-1 gap-2.5 border-t border-slate-100 pt-2.5">
+        <div className="mt-2.5 grid grid-cols-1 gap-2.5 border-t border-slate-100 pt-2">
           <div role="radiogroup" aria-label={t("kanban.status")} className="grid grid-cols-2 gap-1">
             {COLUMNS.map((x) => <button key={x} type="button" role="radio" aria-checked={x === col} onClick={() => x !== col && onMove(x)} style={x === col ? { ...toneVars(COL_TONE[x]), background: "var(--course-bg)", color: "var(--course-text)" } : undefined}
               className={`min-h-9 rounded-lg px-2 text-xs ${x === col ? "font-semibold" : "text-slate-600 hover:bg-slate-100"}`}>{t(`kanban.col.${x}`)}</button>)}

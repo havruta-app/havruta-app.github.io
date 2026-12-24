@@ -169,8 +169,8 @@ export const families = {
   },
   async privacy(b) {
     const p = await page(b, { preset: null }); await visit(p, BASE); await park(p);
-    await record(p, "welcome", async () => { await sleep(900); await scrollTo(p, btn(p, /מתחילים בחינם/), 200, 1100); await sleep(1100); });
-    await btn(p, /מתחילים בחינם/).click(); await sleep(900); await at(p, "יצירת כספת", 40);
+    await record(p, "welcome", async () => { await sleep(900); await scrollTo(p, btn(p, /חברו את ה-Moodle/), 200, 1100); await sleep(1100); });
+    await btn(p, /חברו את ה-Moodle/).click(); await sleep(900); await at(p, "יצירת כספת", 40);
     await record(p, "vault", async () => { const i = p.locator("input[type=password]"); await write(p, i.nth(0), "Demo-2026-pass", 70); await sleep(700); await scrollTo(p, i.nth(1), 220, 500); await write(p, i.nth(1), "Demo-2026-pass", 35); await sleep(500); });
     const q = await page(b); await go(q, "#/settings"); await q.getByText("מכשירים, ענן וגיבוי").first().click(); await sleep(700); await at(q, "בחרו איפה חברותא", 90); await park(q);
     await record(q, "cloud", async () => { await sleep(500); const { moveTo } = await import("../reels/lib.mjs"); for (const n of ["Google Drive", "OneDrive", "Dropbox"]) { const x = await q.locator("main").getByText(n, { exact: false }).first().boundingBox(); if (x) await moveTo(q, 200, x.y + 16, 450); await sleep(350); } await sleep(500); });

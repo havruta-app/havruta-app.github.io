@@ -96,7 +96,7 @@ function CiteLink({ n }: { n: number }) {
   const name = names?.(n);
   if (!open || (names && !name)) return <>{`[${n}]`}</>;
   if (name) return <button type="button" onClick={() => open(n)} title={t("cite.open", { n })} className="mx-0.5 inline-block max-w-full truncate rounded-full bg-brand-50 px-2 align-baseline text-[0.78em] font-medium leading-5 text-brand-800 ring-1 ring-brand-100 hover:bg-brand-100"><bdi>{name}</bdi></button>;
-  return <button type="button" onClick={() => open(n)} aria-label={t("cite.open", { n })} className="mx-0.5 rounded bg-brand-100 px-1 align-super text-[0.7em] font-semibold text-brand-800 hover:bg-brand-200">{n}</button>;
+  return <button type="button" onClick={() => open(n)} aria-label={t("cite.open", { n })} className="mx-0.5 rounded bg-brand-100 px-1 align-super text-[0.78em] font-semibold text-brand-800 hover:bg-brand-100">{n}</button>;
 }
 function WikiLink({ title }: { title: string }) {
   const open = useContext(WikiContext);

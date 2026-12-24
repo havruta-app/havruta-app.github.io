@@ -85,7 +85,7 @@ export default function StudyStudio({ courseId, courseName, source, onClose }: {
         <div className="min-w-0" style={wide ? { width: `${pct}%` } : { width: "100%", display: pane === "pdf" ? undefined : "none" }}>{pdf}</div>
         {wide && <div role="separator" aria-orientation="vertical" aria-label={t("studio.resize")} aria-valuenow={Math.round(pct)} aria-valuemin={25} aria-valuemax={75} tabIndex={0} onPointerDown={drag}
           onKeyDown={(e) => { const d = e.key === "ArrowRight" ? 5 : e.key === "ArrowLeft" ? -5 : 0; if (d) { e.preventDefault(); setPct((p) => Math.min(75, Math.max(25, p + (i18n.dir() === "rtl" ? -d : d)))); } }}
-          className="w-2 shrink-0 touch-none bg-slate-200 hover:bg-brand-300 focus-visible:bg-brand-400" style={{ cursor: "col-resize" }} />}
+          className="w-2 shrink-0 touch-none bg-slate-200 hover:bg-brand-100 focus-visible:bg-brand-400" style={{ cursor: "col-resize" }} />}
         <div className="min-w-0 flex-1 overflow-y-auto p-3" style={wide || pane === "side" ? undefined : { display: "none" }}>
           <Suspense fallback={<div className="h-40 animate-pulse rounded-2xl bg-slate-100" />}>
             {side === "notes" ? <NotesTab courseId={courseId} courseName={courseName} compact /> : <StudyTab courseId={courseId} files={[]} courseName={courseName} />}

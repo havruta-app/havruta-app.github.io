@@ -7,11 +7,12 @@ import { BottomNav, FocusPill, LangSelect, Sidebar, type NavItem } from "./compo
 import { useAllTexts } from "./i18n";
 import { setFocusWords } from "./planner/focusRun";
 import { vault } from "./crypto/vault";
+import { resolvedDark, setTheme } from "./theme";
 import { go, useOnline, useRoute, useUnlocked, fromUrl, usePageTitle } from "./components/hooks";
 import { parseInvite } from "./social/groups";
 import type { Group } from "./db/db";
 import { LockScreen } from "./pages/LockScreen";
-import { Welcome } from "./pages/Welcome";
+import { Landing } from "./pages/LockScreen";
 
 // Pages load on demand, so the first screen downloads less.
 const DemoOpening = lazy(() => import("./demo/DemoOpening"));
@@ -221,7 +222,7 @@ export default function App() {
     const [due, fresh] = await Promise.all([upcoming(1), db.grades.filter((g) => !!g.isNew).count()]);
     return { "": due.length, grades: fresh } as Record<string, number>;
   }, [unlocked]) ?? {};
-  const badge = (id: string) => (badges[id] ? <span className="ms-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold leading-none text-white" aria-label={t("nav.badge", { count: badges[id] })}>{badges[id] > 9 ? "9+" : badges[id]}</span> : null);
+  const badge = (id: string) => (badges[id] ? <span className="ms-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[11px] font-bold leading-none text-white" aria-label={t("nav.badge", { count: badges[id] })}>{badges[id] > 9 ? "9+" : badges[id]}</span> : null);
   const active = (id: string) => (route[0] ?? "") === id || (id === "courses" && route[0] === "course");
 
   // On the home screen, by itself: at every entry to the demo and once in a new Havruta. A shared item, invite or pairing goes first.
@@ -239,7 +240,7 @@ export default function App() {
   // The admin key setup needs no vault and no Moodle: it only makes a key pair in this browser.
   if (route[0] === "admin" && !ownerEnabled()) page = <AdminSetup />;
   else if (route[0] === "s") page = <GuestView route={route} />;
-  else if (route[0] === "about") page = <Welcome started onStart={() => go("")} />;
+  else if (route[0] === "about") page = <Landing started onStart={() => go("")} />;
   else if (route[0] === "news") page = <NewsPage />;
   else if (!unlocked && isDemo()) page = <DemoOpening />;
   else if (!unlocked) page = <>{pair && <div className="mx-auto mb-4 max-w-md"><Alert tone="info"><AppIcon n="phone" /> {t("pair.unlockFirst")}</Alert></div>}<LockScreen /></>;
@@ -285,7 +286,7 @@ export default function App() {
       <a href="#main" onClick={(e) => { e.preventDefault(); document.getElementById("main")?.focus(); }} className="sr-only focus:not-sr-only focus:fixed focus:start-2 focus:top-2 focus:z-50 focus:rounded-lg focus:bg-brand-700 focus:px-4 focus:py-2 focus:text-white">{t("a11y.skip")}</a>
       {shell && <Sidebar {...navProps} />}
       <div className="min-w-0 flex-1">
-        <header className={`sticky top-0 z-20 border-b border-slate-200/80 bg-white/80 backdrop-blur-sm ${shell ? "md:hidden" : ""}`}>
+        <header className={`glass sticky top-0 z-20 border-b border-slate-200/70 ${shell ? "md:hidden" : ""}`}>
           <div className="mx-auto flex max-w-6xl items-center gap-2 px-4 py-2.5 sm:gap-3">
             <a href="#/" className="group flex min-h-11 items-center gap-2 font-extrabold text-slate-900">
               <AnimatedLogo size={30} animate={false} className="transition group-hover:scale-110 group-hover:-rotate-6" />
@@ -306,6 +307,7 @@ export default function App() {
                   <span className={`flex items-center gap-1 ${online ? "text-emerald-700" : "text-amber-700"}`}>
                     <span className={`h-2 w-2 rounded-full ${online ? "bg-emerald-500" : "animate-pulse bg-amber-500"}`} /><span className={online ? "hidden sm:inline" : ""}>{online ? t("nav.online") : t("nav.offline")}</span>
                   </span>
+                  <button type="button" onClick={() => setTheme(resolvedDark() ? "light" : "dark")} aria-label={t("look.theme")} title={t("look.theme")} className="grid h-10 w-10 place-items-center rounded-xl text-base text-slate-600 transition hover:bg-slate-100"><AppIcon n="moon" className="only-light" /><AppIcon n="sun" className="only-dark" /></button>
                   <LangSelect />
                 </>
               )}

@@ -5,11 +5,14 @@ import { vault } from "../crypto/vault";
 import { Alert, Button, Field, Input, errMsg } from "../components/ui";
 import type { CloudProvider } from "../cloud";
 import { getKV, setKV } from "../db/db";
-import { AnimatedLogo, HeroBackdrop, codeStrength, confetti, toast } from "../components/fx";
-import { Welcome } from "./Welcome";
+import { AnimatedLogo, codeStrength, confetti, toast } from "../components/fx";
 const RecoverForm = lazy(() => import("../components/RecoveryKey").then((m) => ({ default: m.RecoverForm })));
 import { ensurePersistentStorage } from "../pwa/install";
 import { AppIcon } from "../components/ui/AppIcons";
+
+/** Its own chunk: only new visitors download it. */
+const loadLanding = () => import("../landing/Landing");
+export const Landing = lazy(loadLanding);
 
 const STRENGTH_COLORS = ["bg-slate-200", "bg-red-400", "bg-amber-400", "bg-emerald-400", "bg-emerald-500"];
 
@@ -27,6 +30,7 @@ export function LockScreen() {
   const [restorable, setRestorable] = useState<CloudProvider[]>([]);
   const [showRestore, setShowRestore] = useState(false);
   const [started, setStarted] = useState(false);
+  const way = useRef<string>(undefined); // "moodle": straight to connecting once the code is chosen
   const [name, setName] = useState("");
   const [forgot, setForgot] = useState(false);
   const [hasRecovery, setHasRecovery] = useState(false);
@@ -59,6 +63,7 @@ export function LockScreen() {
       } else {
         if (name.trim()) await setKV("settings.displayName", name.trim().slice(0, 60));
         tourOnFirstEntry();
+        if (way.current === "moodle" && !location.hash.replace(/^#\/?/, "")) location.hash = "#/connect";
         await vault.create(pin);
         confetti();
         toast(name.trim() ? t("lock.welcomeName", { name: name.trim() }) : t("lock.welcome"), 3200);
@@ -82,7 +87,7 @@ export function LockScreen() {
   }
 
   if (exists === null) return null;
-  if (!exists && !started) return <Welcome onStart={() => { setStarted(true); scrollTo(0, 0); }} />;
+  if (!exists && !started) return <Suspense fallback={<div className="min-h-dvh" />}><Landing onStart={(w) => { way.current = w; setStarted(true); scrollTo(0, 0); }} /></Suspense>;
 
   const strength = codeStrength(pin);
   const match = !exists && pin2.length > 0 && pin2 === pin;
@@ -91,13 +96,12 @@ export function LockScreen() {
 
   return (
     <div className="relative isolate mx-auto max-w-md pt-6">
-      <HeroBackdrop />
-      <div className="mb-6 text-center">
+      <div className="mb-8 text-center">
         <div className="mx-auto mb-3 w-fit animate-pop"><AnimatedLogo size={64} className="animate-float rounded-2xl shadow-xl" /></div>
         <h1 className="animate-fade-up text-2xl font-extrabold text-brand-700">{exists ? t("lock.welcomeBack") : t("app.name")}</h1>
         <p className="animate-fade-up text-slate-600 [animation-delay:120ms]">{exists ? t("lock.welcomeBackSub") : t("app.tagline")}</p>
       </div>
-      <div key={shake} className={`rounded-3xl bg-white/95 p-6 shadow-xl ring-1 ring-slate-200 backdrop-blur-sm ${shake ? "animate-shake" : "animate-pop [animation-delay:150ms]"}`}>
+      <div key={shake} className={`rounded-2xl bg-white/95 p-6 shadow-xl ring-1 ring-slate-200 backdrop-blur-sm ${shake ? "animate-shake" : "animate-pop [animation-delay:150ms]"}`}>
         <form onSubmit={submit} className="space-y-4">
           <h2 className="text-lg font-semibold">{exists ? t("lock.unlockTitle") : t("lock.createTitle")}</h2>
           {!exists && <p className="text-sm text-slate-600">{t("lock.createBody")}</p>}
@@ -120,9 +124,9 @@ export function LockScreen() {
           {!exists && (
             <Field label={t("lock.confirm")}>
               <div className="relative">
-                <Input type={pinType} autoComplete="new-password" value={pin2} onChange={(e) => { setPin2(e.target.value); setErr(""); }} className={`pe-11 transition ${match ? "!border-emerald-400 !ring-emerald-200" : mismatch ? "!border-red-300" : ""}`} />
+                <Input type={pinType} autoComplete="new-password" value={pin2} onChange={(e) => { setPin2(e.target.value); setErr(""); }} className={`pe-11 transition ${match ? "!border-emerald-400 !ring-slate-200" : mismatch ? "!border-red-300" : ""}`} />
                 {match && (
-                  <svg className="absolute end-3 top-1/2 h-5 w-5 -translate-y-1/2 animate-pop text-emerald-500" viewBox="0 0 24 24" fill="none" aria-label={t("lock.matches")}>
+                  <svg className="absolute end-3 top-1/2 h-5 w-5 -translate-y-1/2 animate-pop text-emerald-700" viewBox="0 0 24 24" fill="none" aria-label={t("lock.matches")}>
                     <circle cx="12" cy="12" r="11" fill="currentColor" opacity=".15" />
                     <path className="check-draw" d="M6.5 12.5l3.5 3.5 7.5-8" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
                   </svg>

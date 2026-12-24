@@ -148,11 +148,11 @@ export function MonthView({ sees, month, onPickDay, onOpenItem, onOpenWeek, onMo
             const more = rows.length - SHOWN;
             const shown = more > 1 ? rows.slice(0, SHOWN) : rows; // "+1" would take the room of the item itself
             return (
-              <DropZone key={k} day={d} onMoodle={onMoodleDrop} data-day={k} className={`group/cell relative flex min-h-24 min-w-0 flex-col rounded-lg border p-0.5 text-start sm:min-h-28 sm:p-1 ${k === today ? "border-brand-300" : "border-slate-100"} bg-white`}>
+              <DropZone key={k} day={d} onMoodle={onMoodleDrop} data-day={k} className={`group/cell relative flex min-h-24 min-w-0 flex-col rounded-lg border p-0.5 text-start sm:min-h-28 sm:p-1 ${k === today ? "border-brand-400" : "border-slate-100"} bg-white`}>
                 <div className="flex items-center gap-1">
                   <button type="button" onClick={() => onOpenWeek(d)} title={t("planner.openWeek")}
                     className={`text-xs font-semibold hover:underline ${k === today ? "inline-flex h-5 w-5 items-center justify-center rounded-full bg-brand-700 text-white" : other ? "px-0.5 text-slate-400" : "px-0.5 text-slate-700"}`}>{d.getDate()}</button>
-                  {crunchDays.has(k) && <span role="img" aria-label={t("cal.busyDay")} title={t("cal.busyDay")} className="text-[10px] text-red-600"><AppIcon n="flame" /></span>}
+                  {crunchDays.has(k) && <span role="img" aria-label={t("cal.busyDay")} title={t("cal.busyDay")} className="text-[11px] text-red-600"><AppIcon n="flame" /></span>}
                   <button type="button" onClick={() => onPickDay(d)} aria-label={`${t("pitem.add")}: ${d.toLocaleDateString(i18n.language, { dateStyle: "full" })} (${t("cal.items", { count: rows.length })})`}
                     className="ms-auto hidden h-5 w-5 items-center justify-center rounded text-slate-400 opacity-0 transition hover:bg-slate-100 hover:text-brand-700 focus:opacity-100 group-hover/cell:opacity-100 sm:flex"><AppIcon n="plus" /></button>
                 </div>
@@ -161,12 +161,12 @@ export function MonthView({ sees, month, onPickDay, onOpenItem, onOpenWeek, onMo
                     // Not a <button>: Firefox does not let buttons be dragged.
                     <div key={r.key} role="button" tabIndex={0} {...(r.drag ? dragProps(r.drag) : {})} onClick={() => setSheet(d)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSheet(d); } }} data-type={r.look.type} data-tone={r.look.tone} style={calStyle(r.look)}
                       title={[t(`cal.type.${r.look.type}`), r.time, r.name, r.where].filter(Boolean).join(" · ")}
-                      className={`flex w-full min-w-0 items-center gap-1 rounded px-0.5 py-px text-start text-[10px] font-medium leading-tight transition hover:shadow-sm sm:px-1 sm:py-0.5 sm:text-[11px] cursor-pointer ${r.drag ? "active:cursor-grabbing" : ""}`}>
+                      className={`flex w-full min-w-0 items-center gap-1 rounded px-0.5 py-px text-start text-[11px] font-medium leading-tight transition hover:shadow-sm sm:px-1 sm:py-0.5 sm:text-[11px] cursor-pointer ${r.drag ? "active:cursor-grabbing" : ""}`}>
                       <span aria-hidden className="hidden shrink-0 sm:inline"><AppIcon n={r.done ? "check" : r.look.icon} /></span>
                       <span className={`min-w-0 flex-1 overflow-hidden whitespace-nowrap sm:truncate ${r.done || r.late ? "line-through" : ""}`}>{r.name}</span>
                     </div>
                   ))}
-                  {rows.length > shown.length && <button type="button" onClick={() => setSheet(d)} aria-label={t("cal.moreItems", { count: more })} className="flex w-full items-center gap-0.5 rounded px-0.5 text-[10px] font-medium text-slate-600 hover:bg-slate-100 sm:gap-1 sm:px-1 sm:text-[11px]">
+                  {rows.length > shown.length && <button type="button" onClick={() => setSheet(d)} aria-label={t("cal.moreItems", { count: more })} className="flex w-full items-center gap-0.5 rounded px-0.5 text-[11px] font-medium text-slate-600 hover:bg-slate-100 sm:gap-1 sm:px-1 sm:text-[11px]">
                     <bdi dir="ltr">+{more}</bdi>
                     {rows.slice(shown.length, shown.length + 3).map((r) => <span key={r.key} aria-hidden style={calStyle({ ...r.look, type: "other" })} className="h-2.5 w-1 rounded-full" />)}
                   </button>}
@@ -386,7 +386,7 @@ function ExternalRow({ p, courses }: { p: PlannerItem; courses: Course[] }) {
   const course = courseName(courses.find((c) => c.id === p.courseId)) || undefined;
   const late = p.due * 1000 < Date.now() && p.status !== "done";
   return (
-    <li className={`space-y-2 rounded-xl border p-3 ${p.status === "done" ? "border-emerald-200 bg-emerald-50/60" : late ? "border-red-200 bg-red-50/50" : "border-slate-200 bg-white"}`}>
+    <li className={`space-y-2 rounded-xl border p-3 ${p.status === "done" ? "border-emerald-200 bg-emerald-50" : late ? "border-red-200 bg-red-50/50" : "border-slate-200 bg-white"}`}>
       <div className="flex flex-wrap items-start gap-2">
         <div className="min-w-0 flex-1">
           <p className={`font-medium ${p.status === "done" ? "text-slate-600 line-through" : ""}`}><AppIcon n="file" /> {p.title}</p>

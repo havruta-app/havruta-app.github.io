@@ -408,7 +408,7 @@ export function SchedulePage() {
                       <ColorButton target={codeTarget(c.code, c.name)} tone={tones.get(c.code)} className="-my-1.5 -ms-1.5" />
                       <span className="min-w-0 flex-1 truncate font-medium">{c.name}</span>
                       {c.manual && <button type="button" className="text-xs text-brand-700 hover:underline" onClick={() => setEditing(c)}>{t("schedule.edit")}</button>}
-                      <button type="button" aria-label={t("schedule.remove")} className="text-slate-400 hover:text-rose-600" onClick={() => remove(c.code)}><AppIcon n="x" /></button>
+                      <button type="button" aria-label={t("schedule.remove")} className="text-slate-400 hover:text-red-600" onClick={() => remove(c.code)}><AppIcon n="x" /></button>
                     </div>
                     <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
                       {!c.manual && <span dir="ltr">{c.code}</span>}
@@ -521,7 +521,7 @@ export function SchedulePage() {
                   const clashes = (["A", "B"] as const).flatMap((w) => examTable(shownCourses, w).filter((r) => r.clash).map((r) => ({ w, r })));
                   return (<>
                     {clashes.length > 0 && (
-                      <div role="alert" className="mb-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">
+                      <div role="alert" className="mb-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
                         <AppIcon n="alert" /> {t("schedule.examClashBanner")}: {clashes.map(({ w, r }) => `${t(`schedule.moed${w}`)} · ${r.name}`).join(" · ")}
                       </div>
                     )}
@@ -593,7 +593,7 @@ export function SchedulePage() {
                       <h3 className="mb-1 text-sm font-semibold text-slate-700">{t(`schedule.moed${w}`)}</h3>
                       <ul className="space-y-1 text-sm">
                         {rows.map((r) => (
-                          <li key={r.code} className={`flex items-center gap-2 rounded-lg px-2 py-1 ${r.clash ? "bg-rose-50 text-rose-800" : r.gapDays !== null && r.gapDays <= 2 ? "bg-amber-50 text-amber-800" : ""}`}>
+                          <li key={r.code} className={`flex items-center gap-2 rounded-lg px-2 py-1 ${r.clash ? "bg-red-50 text-red-800" : r.gapDays !== null && r.gapDays <= 2 ? "bg-amber-50 text-amber-800" : ""}`}>
                             <span className="w-20 shrink-0 tabular-nums">{new Intl.DateTimeFormat(i18n.language, { day: "numeric", month: "numeric", weekday: "short" }).format(r.when)}</span>
                             <span className="flex-1 truncate">{r.name}</span>
                             <span className="shrink-0 text-xs">{r.clash ? t("schedule.sameDay") : r.gapDays !== null ? t("schedule.gapDays", { count: r.gapDays }) : ""}</span>
@@ -703,7 +703,7 @@ function ManualEditor({ course, onClose, onSave }: { course: PlanCourse; onClose
   };
   return (
     <div ref={box} role="dialog" aria-modal="true" aria-label={t("schedule.addCourse")} className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center sm:p-4" onClick={onClose}>
-      <div className="max-h-[88dvh] w-full max-w-2xl space-y-3 overflow-y-auto rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl" onClick={(e) => e.stopPropagation()}>
+      <div className="max-h-[90dvh] w-full max-w-2xl space-y-3 overflow-y-auto rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl" onClick={(e) => e.stopPropagation()}>
         <h2 className="text-lg font-semibold">{course.name ? t("schedule.edit") : t("schedule.addCourse")}</h2>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_7rem]">
           <Input value={c.name} onChange={(e) => setC({ ...c, name: e.target.value })} placeholder={t("schedule.namePh")} aria-label={t("schedule.namePh")} />
@@ -715,7 +715,7 @@ function ManualEditor({ course, onClose, onSave }: { course: PlanCourse; onClose
             <div className="flex items-center gap-2">
               <span className="text-sm font-semibold">{t("schedule.group")}</span>
               <Input value={g.id} onChange={(e) => setC({ ...c, groups: c.groups.map((x, i) => (i === gi ? { ...x, id: e.target.value || String(gi + 1) } : x)) })} className="!w-20" aria-label={t("schedule.group")} />
-              {c.groups.length > 1 && <button type="button" className="ms-auto text-xs text-rose-600 hover:underline" onClick={() => setC({ ...c, groups: c.groups.filter((_, i) => i !== gi) })}>{t("schedule.removeGroup")}</button>}
+              {c.groups.length > 1 && <button type="button" className="ms-auto text-xs text-red-700 hover:underline" onClick={() => setC({ ...c, groups: c.groups.filter((_, i) => i !== gi) })}>{t("schedule.removeGroup")}</button>}
             </div>
             {g.lessons.map((l, li) => (
               <div key={li} className="flex flex-wrap items-center gap-2 text-sm">
@@ -729,7 +729,7 @@ function ManualEditor({ course, onClose, onSave }: { course: PlanCourse; onClose
                 <span>–</span>
                 <input type="time" step={900} value={hhmm(l.end)} onChange={(e) => setLesson(gi, li, { end: toMin(e.target.value) })} className="rounded-lg border border-slate-300 px-2 py-1" aria-label={t("schedule.to")} />
                 <input value={l.where ?? ""} onChange={(e) => setLesson(gi, li, { where: e.target.value || undefined })} placeholder={t("schedule.wherePh")} className="w-28 rounded-lg border border-slate-300 px-2 py-1" aria-label={t("schedule.wherePh")} />
-                {g.lessons.length > 1 && <button type="button" aria-label={t("schedule.remove")} className="text-slate-400 hover:text-rose-600" onClick={() => setC({ ...c, groups: c.groups.map((x, i) => (i === gi ? { ...x, lessons: x.lessons.filter((_, j) => j !== li) } : x)) })}><AppIcon n="x" /></button>}
+                {g.lessons.length > 1 && <button type="button" aria-label={t("schedule.remove")} className="text-slate-400 hover:text-red-600" onClick={() => setC({ ...c, groups: c.groups.map((x, i) => (i === gi ? { ...x, lessons: x.lessons.filter((_, j) => j !== li) } : x)) })}><AppIcon n="x" /></button>}
               </div>
             ))}
             <button type="button" className="text-xs font-medium text-brand-700 hover:underline" onClick={() => setC({ ...c, groups: c.groups.map((x, i) => (i === gi ? { ...x, lessons: [...x.lessons, { type: types[1], day: 1, start: 600, end: 720 }] } : x)) })}><AppIcon n="plus" /> {t("schedule.addLesson")}</button>
@@ -774,7 +774,7 @@ function SelfBuilder({ built, tones, prefs, dayName, onPick, onClear, actions }:
         <span className="text-sm font-semibold">{t("schedule.selfProgress", { done: doneN, n: built.length })}</span>
         {m && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">{t("schedule.daysOn", { n: m.days })}</span>}
         {m && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">{t("schedule.gaps", { h: (m.gaps / 60).toFixed(1).replace(/\.0$/, "") })}</span>}
-        {clashes.size > 0 && <span className="rounded-full bg-rose-50 px-2 py-0.5 text-xs font-medium text-rose-700"><AppIcon n="alert" /> {t("schedule.selfClash")}</span>}
+        {clashes.size > 0 && <span className="rounded-full bg-red-50 px-2 py-0.5 text-xs font-medium text-red-700"><AppIcon n="alert" /> {t("schedule.selfClash")}</span>}
         <div className="ms-auto flex flex-wrap gap-2">
           {actions}
           {chosen.length > 0 && <Button variant="subtle" onClick={onClear}><AppIcon n="eraser" /> {t("schedule.selfReset")}</Button>}
@@ -804,7 +804,7 @@ function SelfBuilder({ built, tones, prefs, dayName, onPick, onClear, actions }:
                   <button key={i} type="button" aria-pressed={l.chosen} data-self={l.chosen ? "on" : "off"}
                     title={`${l.name} · ${l.type} · ${hhmm(l.start)}–${hhmm(l.end)}${l.where ? ` · ${l.where}` : ""}${l.who ? ` · ${l.who}` : ""}`}
                     onClick={() => onPick(l.code, l.type, l.chosen ? null : l.key)}
-                    className={`absolute overflow-hidden rounded-md px-1 py-0.5 text-start text-[10px] leading-tight transition ${l.chosen ? "shadow-sm" : "hover:shadow-sm"} ${clash ? "ring-2 ring-rose-500" : ""}`}
+                    className={`absolute overflow-hidden rounded-md px-1 py-0.5 text-start text-[11px] leading-tight transition ${l.chosen ? "shadow-sm" : "hover:shadow-sm"} ${clash ? "ring-2 ring-red-500" : ""}`}
                     style={{ ...courseBlock(tones.get(l.code) ?? "slate"), top, height: h, insetInlineStart: `calc(${(l.lane / l.of) * 100}% + 1px)`, width: `calc(${100 / l.of}% - 2px)`,
                       ...(l.chosen ? {} : { background: "var(--surface, #fff)", outline: "1px dashed var(--course-border)", outlineOffset: -1 }) }}>
                     <div className="truncate font-semibold">{l.chosen ? <><AppIcon n="check" />{" "}</> : ""}{l.name}</div>

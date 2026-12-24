@@ -716,16 +716,9 @@
     "privacy": "The report has no IP addresses, keys or content."
   },
   "welcome": {
-    "subtitle": "Courses, deadlines and recordings from Moodle, a timetable builder, calendar and grades, exam prep and live study rooms with friends. Free, with no server, and your data stays with you.",
-    "cta": "Get started free",
+    "subtitle": "Your courses, deadlines, recordings and grades on one fast screen. Connect your university's Moodle, and everything stays on your device.",
+    "cta": "Connect Moodle",
     "back": "Back to Havruta",
-    "how": "How does it work?",
-    "badges": {
-      "free": "100% free",
-      "noServer": "No server, no sign-up",
-      "languages": "Hebrew and English",
-      "moodle": "Technion, Haifa, Tel Aviv and more"
-    },
     "featuresTitle": "What's in Havruta",
     "features": {
       "courses": {
@@ -766,13 +759,6 @@
       }
     },
     "privacyTitle": "Privacy isn't a clause in the terms. It's how it's built.",
-    "privacyBody": "Havruta has no server and no database. The site runs entirely in your browser and talks directly to Moodle, your cloud and your group members.",
-    "privacy": {
-      "p1": "Your Moodle token and AI keys are encrypted on your device with a code only you know",
-      "p2": "We have no access to your password, courses or files",
-      "p3": "Study groups and study rooms are end-to-end encrypted",
-      "p4": "The code is open on GitHub for anyone to check"
-    },
     "howTitle": "Start in three minutes",
     "steps": {
       "s1": {
@@ -792,16 +778,98 @@
     "staffBody": "Havruta sees in Moodle that you're on the teaching staff and adds tools of your own: grading with notes on the PDF, showing and hiding materials, a staff badge in the feed, marking correct answers and preparing exercises with AI.",
     "finalTitle": "Ready? It takes three minutes.",
     "install": "On your phone, add Havruta to the Home Screen and use it like an app: on iPhone Share → Add to Home Screen, on Android ⋮ → Install app.",
-    "heroPre": "All your",
-    "heroWords": [
-      "courses",
-      "deadlines",
-      "questions",
-      "summaries",
-      "classmates"
-    ],
-    "heroPost": "in one place,",
-    "heroLine2": "learning together"
+    "heroA": "Moodle is stuck in 2009.",
+    "heroB": "Havruta just landed.",
+    "solo": "Use it without Moodle",
+    "proof": {
+      "server": "Zero servers",
+      "aes": "AES-256 encryption",
+      "open": "Open source",
+      "free": "Free"
+    },
+    "course": {
+      "calc": "Calculus 2",
+      "ds": "Data Structures 1",
+      "sig": "Signals and Systems",
+      "phys": "Physics 1"
+    },
+    "kind": {
+      "lecture": "Lecture",
+      "tutorial": "Tutorial",
+      "lab": "Lab"
+    },
+    "stage": {
+      "label": "A look at Havruta",
+      "today": "My day",
+      "grades": "Grades",
+      "vault": "Reserve duty",
+      "hello": "Good morning, Noa",
+      "date": "Tuesday · Week 8",
+      "due": "Due soon",
+      "hw": "Homework 5, integrals",
+      "lab": "Lab report 2",
+      "proj": "Project hand-in",
+      "d1": "Tomorrow",
+      "d2": "4 days",
+      "d3": "A week",
+      "week": "12 study hours this week",
+      "calc": "What do I need on the exam?",
+      "final": "Final grade",
+      "exam": "Exam grade · 70%",
+      "homework": "Homework · 30%",
+      "magen": "Magen: homework counts only if it helps",
+      "saved": "The magen rule added {{n}} points",
+      "helps": "Homework lifts this grade, so it counts.",
+      "off": "Without magen, homework always counts.",
+      "dossier": "Reserve duty file",
+      "dossierSub": "Prepares extension requests, stays on the device",
+      "v1k": "Dates",
+      "v1": "January 12 to 19",
+      "v2k": "Work",
+      "v2": "3 deadlines moved",
+      "v3k": "Request",
+      "v3": "Email to the lecturer, ready",
+      "v4k": "Document",
+      "v4": "Service confirmation",
+      "vaultNote": "This is how saved data looks without your code.",
+      "lock": "Lock",
+      "unlock": "Unlock"
+    },
+    "bento": {
+      "title": "Not another website. A whole place to study.",
+      "gradesT": "Your average, live",
+      "gradesB": "Grades from every course, credits and magen. Move one grade and see at once what happens to the average.",
+      "avg": "Weighted average",
+      "vaultB": "Havruta has no server and no database. Everything is encrypted on your device with a code only you know.",
+      "secret": "My Moodle access token",
+      "shareT": "Study material in one link",
+      "shareB": "Send flashcards, a quiz or a formula sheet on WhatsApp. It opens right away, even for someone without Havruta.",
+      "q": "What is the derivative of ln x?",
+      "a": "1/x",
+      "tap": "Tap to flip",
+      "noSign": "No sign-up",
+      "cmdT": "Everything is a few letters away",
+      "cmdB": "One search for courses, materials, deadlines and actions. Try typing here.",
+      "search": "What are you looking for?",
+      "typed": "exam",
+      "cmd": [
+        "When is the Calculus exam",
+        "What I need on the Signals exam",
+        "Past exams, Data Structures",
+        "Flashcards to review today",
+        "Start a focus session",
+        "Open a study room"
+      ],
+      "none": "Nothing in this sample. The app has much more.",
+      "plan0": "Timetable 1: early finish",
+      "plan1": "Timetable 2: Mondays off",
+      "plan2": "Timetable 3: Tuesdays off",
+      "next": "Next timetable",
+      "campusT": "Works with your university's Moodle",
+      "campusB": "Universities and colleges across Israel. You can connect several at once.",
+      "p1": "Dana",
+      "p2": "Yoav"
+    }
   },
   "footer": {
     "about": "About Havruta",
@@ -2211,7 +2279,7 @@
     }
   },
   "demo": {
-    "try": "Try it now without connecting (demo)",
+    "try": "Try the demo in one click",
     "banner": "Demo mode",
     "bannerHint": "Sample data only. Nothing is sent or saved to your account.",
     "connect": "Connect my Moodle",

@@ -76,7 +76,7 @@ export function PairPhoneCard() {
             {(["prefs", "groups", "keys"] as const).map((k) => (
               <label key={k} className="flex items-start gap-2">
                 <input type="checkbox" className="mt-1" checked={choice[k]} onChange={(e) => setChoice({ ...choice, [k]: e.target.checked })} />
-                <span>{t(`pair.opt.${k}`)}{k === "keys" && choice.keys && <span className="mt-1 block rounded-md bg-red-50 px-2 py-1 text-xs text-red-700 ring-1 ring-red-200"><AppIcon n="alert" /> {t("pair.keysWarn")}</span>}</span>
+                <span>{t(`pair.opt.${k}`)}{k === "keys" && choice.keys && <span className="mt-1 block rounded-md bg-red-50 px-2 py-1 text-xs text-red-700 ring-1 ring-slate-200"><AppIcon n="alert" /> {t("pair.keysWarn")}</span>}</span>
               </label>
             ))}
           </fieldset>

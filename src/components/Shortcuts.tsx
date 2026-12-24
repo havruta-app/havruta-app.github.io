@@ -39,7 +39,7 @@ export function Shortcuts() {
   ];
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-sm" onMouseDown={(e) => e.target === e.currentTarget && setHelp(false)}>
-      <div ref={box} role="dialog" aria-modal="true" aria-label={t("keys.title")} className="max-h-[90dvh] w-full max-w-sm overflow-y-auto animate-pop rounded-2xl bg-white p-5 shadow-2xl ring-1 ring-slate-200 [animation-duration:.2s]">
+      <div ref={box} role="dialog" aria-modal="true" aria-label={t("keys.title")} className="max-h-[90dvh] w-full max-w-sm overflow-y-auto animate-pop rounded-2xl bg-white p-5 shadow-xl ring-1 ring-slate-200 [animation-duration:.2s]">
         <div className="mb-3 flex items-center justify-between">
           <h2 className="font-semibold">{t("keys.title")}</h2>
           <button className="min-h-9 rounded-lg px-2 text-slate-500 hover:bg-slate-100" onClick={() => setHelp(false)} aria-label={t("keys.close")}><AppIcon n="x" /></button>

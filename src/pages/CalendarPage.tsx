@@ -340,8 +340,8 @@ export function CalendarPage() {
           {days.map((d) => {
             const today = isThisWeek && d === now.getDay();
             return (
-              <DropZone key={d} day={addDays(anchor, d)} onMoodle={onMoodle} timeAt={slotAt} overClass="bg-brand-50/60"
-                data-daycol="1" className={`group relative cursor-cell border-s border-slate-200 ${today ? "bg-brand-50/60" : ""}`} style={{ height: hours.length * HOUR_PX }}
+              <DropZone key={d} day={addDays(anchor, d)} onMoodle={onMoodle} timeAt={slotAt} overClass="bg-brand-50"
+                data-daycol="1" className={`group relative cursor-cell border-s border-slate-200 ${today ? "bg-brand-50" : ""}`} style={{ height: hours.length * HOUR_PX }}
                 onClick={(e) => { if (e.target === e.currentTarget || (e.target as HTMLElement).dataset.slot) setPdraft(newPersonal(addDays(anchor, d), slotAt(e))); }}>
                 {hours.map((h, i) => <div key={h} data-slot="1" className="absolute inset-x-0 border-t border-slate-100" style={{ top: i * HOUR_PX, height: HOUR_PX }} />)}
                 {layoutDay(classesByDay(d)).map(({ slot, col, cols }) => {

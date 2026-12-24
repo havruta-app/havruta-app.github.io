@@ -46,7 +46,7 @@ function useCite(courseId: string) {
 function SourceRef({ text, onOpen }: { text: string; onOpen: (ref: string) => void }) {
   const { t } = useTranslation();
   if (!parseSourceRef(text)) return <bdi>{text}</bdi>;
-  return <button type="button" onClick={(e) => { e.stopPropagation(); onOpen(text); }} className="text-brand-700 underline decoration-dotted hover:text-brand-900" title={t("cite.source")}><AppIcon n="file" /> <bdi>{text}</bdi></button>;
+  return <button type="button" onClick={(e) => { e.stopPropagation(); onOpen(text); }} className="text-brand-700 underline decoration-dotted hover:text-slate-900" title={t("cite.source")}><AppIcon n="file" /> <bdi>{text}</bdi></button>;
 }
 
 const money = (usd: number) => (usd < 0.01 ? "<$0.01" : `~$${usd.toFixed(2)}`);
@@ -208,7 +208,7 @@ function Ask({ courseId }: { courseId: string }) {
         </div>
       )}
       {busy && !answer && <p className="text-sm text-slate-500">{t("common.loading")}</p>}
-      {answer && <div className="rounded-xl bg-brand-50/60 p-3"><CiteContext.Provider value={(n) => { const h = hits?.[n - 1]; if (h) cite.open({ courseId, docId: h.chunk.docId, title: h.chunk.docTitle, page: h.chunk.page, chunkId: h.chunk.id }); }}><Markdown text={answer} /></CiteContext.Provider></div>}
+      {answer && <div className="rounded-xl bg-brand-50 p-3"><CiteContext.Provider value={(n) => { const h = hits?.[n - 1]; if (h) cite.open({ courseId, docId: h.chunk.docId, title: h.chunk.docTitle, page: h.chunk.page, chunkId: h.chunk.id }); }}><Markdown text={answer} /></CiteContext.Provider></div>}
       {cite.panel}
       {busy && <Button variant="ghost" onClick={() => abort.current?.abort()}>{t("study.stop")}</Button>}
       {err && <Alert tone="error">{err}</Alert>}
@@ -395,7 +395,7 @@ function CardRow({ c }: { c: FlashCard }) {
   return (
     <li className="flex items-start gap-1 py-2 text-sm">
       <div className="min-w-0 flex-1"><Markdown text={c.front} /><div className="text-slate-500"><Markdown text={c.back} className="text-xs" /></div></div>
-      <button type="button" className={`${btn} ${c.marked ? "text-amber-600" : "text-slate-400"}`} onClick={() => void db.flashcards.update(c.id, { marked: !c.marked, updatedAt: Date.now() })} aria-pressed={!!c.marked} aria-label={t("study.cards.mark")} title={t("study.cards.mark")}><AppIcon n="star" /></button>
+      <button type="button" className={`${btn} ${c.marked ? "text-amber-700" : "text-slate-400"}`} onClick={() => void db.flashcards.update(c.id, { marked: !c.marked, updatedAt: Date.now() })} aria-pressed={!!c.marked} aria-label={t("study.cards.mark")} title={t("study.cards.mark")}><AppIcon n="star" /></button>
       <button type="button" className={`${btn} text-slate-500`} onClick={() => setEdit({ front: c.front, back: c.back })} aria-label={t("study.cards.edit")} title={t("study.cards.edit")}><AppIcon n="pencil" /></button>
       <button type="button" className={`${btn} text-slate-500 hover:text-red-700`} onClick={() => void db.flashcards.delete(c.id).then(() => toast(t("study.cards.deleted"), 6000, { label: t("feedback.undo"), run: () => void db.flashcards.put(c) }))} aria-label={t("common.delete")} title={t("common.delete")}><AppIcon n="trash" /></button>
     </li>

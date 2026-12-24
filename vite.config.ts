@@ -92,7 +92,7 @@ export default defineConfig(({ command }) => ({
         description: "כל הקורס במקום אחד, ולומדים יחד: Moodle, תזכורות להגשות, פיד לכל קורס, חדרי לימוד ו-AI.",
         lang: "he",
         dir: "rtl",
-        theme_color: "#132442",
+        theme_color: "#0f2142",
         background_color: "#f3f5f9",
         display: "standalone",
         start_url: ".",
@@ -111,7 +111,7 @@ export default defineConfig(({ command }) => ({
         ],
       },
       workbox: {
-        globPatterns: ["**/*.{js,css,html,svg,json}", "icon-*.png", "apple-touch-icon.png", "**/rubik-{hebrew,latin}-wght-normal-*.woff2"],
+        globPatterns: ["**/*.{js,css,html,svg,json}", "icon-*.png", "apple-touch-icon.png", "**/rubik-{hebrew,latin}-wght-normal-*.woff2", "**/ibm-plex-sans-hebrew-*.woff2"],
         // Never cache Moodle / AI / Graph calls in the SW: they carry tokens.
         // Heavy chunks that only some users need are not part of the first
         // download: they are cached the first time a page uses them.

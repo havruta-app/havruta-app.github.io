@@ -50,13 +50,13 @@ export function AdSlot({ context, seed, variant = "card", networkSrc }: { contex
 
   const isExternal = campaign.url.startsWith("http");
   return (
-    <div ref={ref} data-ad-slot className={variant === "banner" ? "rounded-2xl border border-slate-200 bg-white/70 px-4 py-3 text-sm" : "rounded-xl border border-amber-200 bg-amber-50/60 p-4"}>
+    <div ref={ref} data-ad-slot className={variant === "banner" ? "rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm" : "rounded-xl border border-amber-200 bg-amber-50 p-4"}>
       <div className="flex items-center justify-between gap-2">
         <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[11px] font-medium text-slate-700">{label}{campaign.sponsor ? ` · ${campaign.sponsor}` : ""}</span>
       </div>
       <div className="mt-1 font-semibold">{campaign.title[lang] ?? campaign.title.en}</div>
       <p className="text-sm text-slate-600">{campaign.body[lang] ?? campaign.body.en}</p>
-      <a href={campaign.url} {...(isExternal ? { target: "_blank", rel: "noopener noreferrer sponsored" } : {})} className="mt-1 inline-block text-sm font-medium text-sky-700 hover:underline">
+      <a href={campaign.url} {...(isExternal ? { target: "_blank", rel: "noopener noreferrer sponsored" } : {})} className="mt-1 inline-block text-sm font-medium text-sky-800 hover:underline">
         {campaign.cta[lang] ?? campaign.cta.en}
       </a>
     </div>

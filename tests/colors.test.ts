@@ -29,7 +29,7 @@ describe("a color the student chose", () => {
     for (const t of ["#ffffff", "#000000", "#ffff00", "#0000ff", "#7f7f7f", "#ff00ff"] as Tone[]) {
       const v = toneVars(t) as Record<string, string>, [, L, D] = v["--course-text"].match(/L,(#\w{6}).*D,(#\w{6})/)!, bg = v["--course-bg"].match(/L,(#\w{6})/)![1];
       expect(contrast(L, bg), t).toBeGreaterThanOrEqual(4.5);
-      expect(contrast(D, "#131e33"), t).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(D, "#0f182e"), t).toBeGreaterThanOrEqual(4.5);
     }
     for (const t of EXTRA_TONES) { const v = toneVars(t) as Record<string, string>, g = (k: string) => v[k].match(/L,(#\w{6})/)![1]; expect(contrast(g("--course-text"), g("--course-bg")), t).toBeGreaterThanOrEqual(4.5); }
   });

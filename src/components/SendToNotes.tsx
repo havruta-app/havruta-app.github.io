@@ -63,7 +63,7 @@ export function SendToNotes({ title, markdown, className = "" }: { title: string
       {open && pos && createPortal(
         <div ref={menu} role="menu" aria-label={t("sendNotes.button")} style={{ top: pos.top, left: pos.left }}
           className="fixed z-[80] w-[260px] rounded-2xl bg-white p-1.5 text-sm shadow-xl ring-1 ring-slate-200 animate-[pop_.15s_ease-out]">
-          <p className="px-2.5 pb-1 pt-1.5 text-[11px] text-slate-500">{t("sendNotes.apps")}</p>
+          <p className="px-2.5 pb-1 pt-2 text-[11px] text-slate-500">{t("sendNotes.apps")}</p>
           {items.map((it) => (
             <button key={it.k} role="menuitem" type="button" disabled={busy} onClick={() => void run(it.k)}
               className="flex w-full items-start gap-2.5 rounded-xl px-2.5 py-2 text-start hover:bg-slate-50 disabled:opacity-50">

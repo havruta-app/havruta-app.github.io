@@ -53,7 +53,7 @@ export function GroupsPage({ groupId }: { groupId?: string }) {
       </div>
       {myLock && <Alert tone="error"><AppIcon n="ban" /> {t("groups.locked")}</Alert>}
       {!groups?.length ? (
-        <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-slate-300 bg-white/70 px-6 py-12 text-center">
+        <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
           <IconBadge n="users" tone="teal" size={56} />
           <p className="max-w-sm text-sm text-slate-500">{t("groups.empty")}</p>
           {newBtn}
@@ -103,7 +103,7 @@ function CreateGroupDialog({ onClose }: { onClose: () => void }) {
   const c = GROUP_COLORS[color];
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 p-0 backdrop-blur-sm sm:items-center sm:p-4" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div ref={box} role="dialog" aria-modal="true" aria-labelledby="new-group-title" className="max-h-[92dvh] w-full max-w-lg animate-pop overflow-y-auto rounded-t-3xl bg-white shadow-xl sm:rounded-3xl">
+      <div ref={box} role="dialog" aria-modal="true" aria-labelledby="new-group-title" className="max-h-[92dvh] w-full max-w-lg animate-pop overflow-y-auto rounded-t-2xl bg-white shadow-xl sm:rounded-2xl">
         <div className="flex items-center gap-3 p-5 pb-3" style={{ background: `linear-gradient(to bottom, ${c.bg}, transparent)` }}>
           <span aria-hidden className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-2xl shadow-sm" style={{ boxShadow: `inset 0 0 0 1px ${c.ring}` }}><AppIcon n={GROUP_ICONS[icon]} /></span>
           <div className="min-w-0 flex-1">

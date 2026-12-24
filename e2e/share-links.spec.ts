@@ -17,7 +17,7 @@ test.describe("on a phone", () => {
     await expectNoOverflow(page, "send to computer");
     if (process.env.SHARE_SHOT) await page.screenshot({ path: process.env.SHARE_SHOT });
     await box.getByRole("button", { name: "להתחבר בכל זאת מהטלפון" }).click();
-    await expect(page.getByRole("button", { name: /מתחילים בחינם/ }).first()).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole("button", { name: /חברו את ה-Moodle/ }).first()).toBeVisible({ timeout: 20_000 });
   });
   test("Ben-Gurion students can connect right on the phone", async ({ page, errors }) => {
     void errors;
@@ -25,7 +25,7 @@ test.describe("on a phone", () => {
     await page.getByRole("dialog", { name: "ברוכים הבאים לחברותא" }).getByRole("button", { name: "דלג" }).click({ timeout: 25_000 });
     await page.getByRole("button", { name: "חיבור ה-Moodle שלי" }).click();
     await page.getByRole("button", { name: "להתחבר עכשיו מהטלפון" }).click();
-    await expect(page.getByRole("button", { name: /מתחילים בחינם/ }).first()).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole("button", { name: /חברו את ה-Moodle/ }).first()).toBeVisible({ timeout: 20_000 });
     expect(await page.evaluate(() => sessionStorage.getItem("havruta.from"))).toBe("bgu");
   });
   test("the tour ends with the same offer", async ({ page, errors }) => {
@@ -44,7 +44,7 @@ test("Ben-Gurion: chosen already, password first, no extension offered", async (
   await page.addInitScript(() => sessionStorage.setItem("havruta.tour.seen", "1"));
   await page.goto("./bgu.html");
   await page.getByRole("link", { name: "מתחילים בחינם" }).first().click();
-  await page.getByRole("button", { name: /מתחילים בחינם/ }).first().click();
+  await page.getByRole("button", { name: /חברו את ה-Moodle/ }).first().click();
   for (const i of [0, 1]) await page.locator('input[autocomplete="new-password"]').nth(i).fill("sod-1234-x");
   await page.locator("form button:not([type=button])").first().click();
   await expect(page.locator("form input[autocomplete='new-password']")).toHaveCount(0, { timeout: 20_000 });
@@ -65,7 +65,7 @@ test("Haifa: chosen already, the copied link first, no extension that would fail
   await page.addInitScript(() => sessionStorage.setItem("havruta.tour.seen", "1"));
   await page.goto("./haifa.html");
   await page.getByRole("link", { name: "מתחילים בחינם" }).first().click();
-  await page.getByRole("button", { name: /מתחילים בחינם/ }).first().click();
+  await page.getByRole("button", { name: /חברו את ה-Moodle/ }).first().click();
   for (const i of [0, 1]) await page.locator('input[autocomplete="new-password"]').nth(i).fill("sod-1234-x");
   await page.locator("form button:not([type=button])").first().click();
   await expect(page.locator("form input[autocomplete='new-password']")).toHaveCount(0, { timeout: 20_000 });

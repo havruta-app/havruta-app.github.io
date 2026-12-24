@@ -11,7 +11,7 @@ import { AppIcon } from "./ui/AppIcons";
 const SyllabusScan = lazy(() => import("./SyllabusScan"));
 const LinkList = lazy(() => import("../share/StarterCard").then((m) => ({ default: m.LinkList })));
 
-const TONE: Record<TopicStatus, string> = { none: "bg-white text-slate-600 ring-1 ring-slate-300", started: "bg-amber-100 text-amber-900", reviewed: "bg-sky-100 text-sky-900", mastered: "bg-emerald-600 text-white" };
+const TONE: Record<TopicStatus, string> = { none: "bg-white text-slate-600 ring-1 ring-slate-300", started: "bg-amber-100 text-amber-900", reviewed: "bg-sky-50 text-sky-900", mastered: "bg-emerald-600 text-white" };
 const ICON: Record<TopicStatus, string> = { none: "circle", started: "half", reviewed: "half", mastered: "dot" };
 const empty: SyllabusState = { items: {}, custom: [] };
 const toDateInput = (ms?: number) => (ms ? new Date(ms - new Date(ms).getTimezoneOffset() * 60_000).toISOString().slice(0, 10) : "");
@@ -50,7 +50,7 @@ export function Syllabus({ courseId }: { courseId: string }) {
       <div className="rounded-2xl border border-slate-200 bg-white p-4">
         <div className="flex flex-wrap items-center gap-4">
           <div className="relative h-20 w-20 shrink-0" role="img" aria-label={t("syllabus.readyAria", { pct: r.pct })}>
-            <svg viewBox="0 0 36 36" className="h-20 w-20 -rotate-90"><circle cx="18" cy="18" r="15.5" fill="none" stroke="currentColor" strokeWidth="3.5" className="text-slate-100" /><circle cx="18" cy="18" r="15.5" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeDasharray={`${(r.pct / 100) * 97.4} 97.4`} className={r.pct >= 80 ? "text-emerald-600" : r.pct >= 40 ? "text-brand-600" : "text-amber-500"} /></svg>
+            <svg viewBox="0 0 36 36" className="h-20 w-20 -rotate-90"><circle cx="18" cy="18" r="15.5" fill="none" stroke="currentColor" strokeWidth="3.5" className="text-slate-100" /><circle cx="18" cy="18" r="15.5" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeDasharray={`${(r.pct / 100) * 97.4} 97.4`} className={r.pct >= 80 ? "text-emerald-600" : r.pct >= 40 ? "text-brand-700" : "text-amber-700"} /></svg>
             <span className="absolute inset-0 grid place-items-center text-lg font-extrabold tabular-nums">{r.pct}%</span>
           </div>
           <div className="min-w-0 flex-1 space-y-1 text-sm">

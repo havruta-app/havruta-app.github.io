@@ -312,7 +312,7 @@ export function AiChat({ scope, about, who = "student", courseId, everything, co
       </div>
 
       <div ref={scroller} onScroll={(e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60; }}
-        className={`relative min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain ${showHistory ? "" : "p-3"} ${fill ? "" : compact ? "max-h-[50dvh]" : "max-h-[62dvh]"}`}>
+        className={`relative min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain ${showHistory ? "" : "p-3"} ${fill ? "" : compact ? "max-h-[50dvh]" : "max-h-[60dvh]"}`}>
         {showHistory ? (
           <HistoryList list={chats} current={chatId} onOpen={openChat}
             onRename={(id, title) => void renameChat(scope, id, title).then(() => listChats(scope)).then(setChats)}
@@ -337,7 +337,7 @@ export function AiChat({ scope, about, who = "student", courseId, everything, co
           {turns.map((m, i) => (
             <div key={`${m.at}-${i}`} className={`flex ${m.role === "user" ? "justify-start" : "justify-end"}`}>
               {m.role === "user" ? (
-                <div className="group/me flex max-w-[92%] items-end gap-1">
+                <div className="group/me flex max-w-[95%] items-end gap-1">
                   <div className="min-w-0 rounded-2xl rounded-ss-sm bg-brand-700 px-3.5 py-2 text-sm text-white shadow-sm" dir="auto">
                     {m.attachments?.length ? <div className="mb-1 flex flex-wrap gap-1">{m.attachments.map((a) => <span key={a.name} className="max-w-full truncate rounded-full bg-white/20 px-2 py-0.5 text-[11px]"><AppIcon n="clip" /> {a.name}</span>)}</div> : null}
                     <p className="whitespace-pre-wrap break-words">{m.text}</p>
@@ -372,7 +372,7 @@ export function AiChat({ scope, about, who = "student", courseId, everything, co
           <div className="flex flex-wrap gap-1">
             {attach.map((a) => (
               <span key={a.name} className="inline-flex max-w-full items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-xs"><AppIcon n="clip" /> <bdi className="max-w-48 truncate">{a.name}</bdi>
-                <button type="button" aria-label={t("chat.removeFile", { name: a.name })} onClick={() => setAttach((x) => x.filter((y) => y !== a))} className="text-slate-500 hover:text-red-600"><AppIcon n="x" /></button>
+                <button type="button" aria-label={t("chat.removeFile", { name: a.name })} onClick={() => setAttach((x) => x.filter((y) => y !== a))} className="text-slate-500 hover:text-red-700"><AppIcon n="x" /></button>
               </span>
             ))}
           </div>

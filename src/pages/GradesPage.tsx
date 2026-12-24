@@ -108,7 +108,7 @@ export function GradesPage() {
           {tracks.map((d) => <DegreeCard key={d.id} d={d} blur={blur} rows={visible.filter((r) => degreeOf(r.c, tracks) === d.id)} manual={visibleManual.filter((m) => degreeOf(m, tracks) === d.id)} onOpen={() => { setSem("all"); void setView(d.id); }} />)}
         </div>
       ) : (
-      <section data-tour="grades" className="print-plain relative overflow-hidden rounded-3xl p-6 text-white shadow-lg" style={{ background: "linear-gradient(135deg, #132442, #1b3764 50%, #2a5298)" }}>
+      <section data-tour="grades" className="print-plain relative overflow-hidden rounded-2xl p-6 text-white shadow-lg" style={{ background: "linear-gradient(135deg, #132442, #1b3764 50%, #2a5298)" }}>
         <div className="text-sm text-white/80">{t("grades.weightedAvg")}{track && <span data-hero-degree> · {track.name}</span>}</div>
         {/* The gauge has a place of its own beside the number, and moves under it when there is no room (large text). */}
         <div className="mt-1 flex flex-wrap items-center justify-between gap-x-5 gap-y-3">
@@ -124,7 +124,7 @@ export function GradesPage() {
       )}
 
       {!rows.length && !manual.length ? (
-        <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-slate-300 bg-white/70 px-6 py-10 text-center">
+        <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-10 text-center">
           <IconBadge n="chart" tone="mint" size={56} className="animate-float" />
           <p className="max-w-sm text-sm text-slate-500">{t("grades.empty")}</p>
           <a href="#/connect" className="mt-1 inline-flex min-h-9 items-center rounded-lg bg-brand-700 px-3 text-xs font-semibold text-white hover:bg-brand-800"><AppIcon n="building" /> {t("palette.act.connect")}</a>
@@ -213,7 +213,7 @@ function DegreeCard({ d, rows, manual, blur, onOpen }: { d: DegreeTrack; rows: R
         <span><span className={`block text-3xl font-extrabold tabular-nums text-slate-900 ${blur}`}>{fmt(a.average, 2)}</span><span className="text-xs text-slate-500">{t("grades.weightedAvg")}</span></span>
         <span className="text-end text-xs text-slate-600"><span className="block tabular-nums">{target ? t("analytics.degreeOf", { earned: fmt(a.earnedCredits), target, pct: Math.round((a.earnedCredits / target) * 100) }) : t("analytics.degreeNoTarget", { earned: fmt(a.earnedCredits) })}</span>{t("degrees.summary", { count: rows.length + manual.length })}</span>
       </span>
-      {target > 0 && <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-slate-100"><span className="block h-full rounded-full bg-violet-500" style={{ width: `${Math.min(100, (a.earnedCredits / target) * 100)}%` }} /></span>}
+      {target > 0 && <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-slate-100"><span className="block h-full rounded-full bg-violet-700" style={{ width: `${Math.min(100, (a.earnedCredits / target) * 100)}%` }} /></span>}
     </button>
   );
 }
@@ -259,7 +259,7 @@ function ManualRow({ m, blur }: { m: ManualCourse; blur: string }) {
   const { t } = useTranslation();
   const remove = async () => setKV("grades.manual", (await getKV<ManualCourse[]>("grades.manual", [])).filter((x) => x.id !== m.id));
   return (
-    <li className="flex items-center gap-3 rounded-2xl border border-dashed border-violet-200 bg-violet-50/60 p-4">
+    <li className="flex items-center gap-3 rounded-2xl border border-dashed border-violet-200 bg-violet-50 p-4">
       <span className="text-2xl" aria-hidden><AppIcon n="write" /></span>
       <div className="min-w-0 flex-1">
         <div className="font-semibold">{m.name}</div>

@@ -177,15 +177,15 @@ export default function CommandPalette({ onClose }: { onClose: () => void }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center bg-slate-900/40 p-4 pt-[12vh] backdrop-blur-sm" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div ref={box} role="dialog" aria-modal="true" aria-label={t("palette.title")} className="w-full max-w-xl animate-pop overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-slate-200 [animation-duration:.2s]" onKeyDown={onKey}>
+      <div ref={box} role="dialog" aria-modal="true" aria-label={t("palette.title")} className="w-full max-w-xl animate-pop overflow-hidden rounded-2xl bg-white shadow-xl ring-1 ring-slate-200 [animation-duration:.2s]" onKeyDown={onKey}>
         <div className="flex items-center gap-2 border-b border-slate-100 px-4">
           <span aria-hidden className="text-slate-400"><AppIcon n="search" /></span>
           <input ref={input} value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("palette.placeholder")}
             role="combobox" aria-expanded="true" aria-controls="palette-list" aria-activedescendant={shown[sel] ? `pal-${sel}` : undefined} aria-autocomplete="list"
             className="min-h-12 flex-1 bg-transparent py-3 text-base outline-none placeholder:text-slate-400" />
-          <kbd className="hidden rounded border border-slate-200 px-1.5 text-[10px] text-slate-500 sm:inline">Esc</kbd>
+          <kbd className="hidden rounded border border-slate-200 px-1.5 text-[11px] text-slate-500 sm:inline">Esc</kbd>
         </div>
-        <ul id="palette-list" ref={list} role="listbox" className="max-h-[55dvh] overflow-y-auto p-2">
+        <ul id="palette-list" ref={list} role="listbox" className="max-h-[60dvh] overflow-y-auto p-2">
           {shown.length === 0 && <li className="p-6 text-center text-sm text-slate-500">{data.length ? t("palette.none") : t("palette.loading")}</li>}
           {shown.map((it, i) => (
             <li key={it.id}>
@@ -199,7 +199,7 @@ export default function CommandPalette({ onClose }: { onClose: () => void }) {
                   <span className="block truncate text-sm font-medium"><Highlight text={it.title} q={q} /></span>
                   {it.extra && !it.id.startsWith("x:") && <span className="block truncate text-xs text-slate-500">{it.extra}</span>}
                 </span>
-                <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] text-slate-500">{it.kind}</span>
+                <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-slate-500">{it.kind}</span>
               </div>
             </li>
           ))}
