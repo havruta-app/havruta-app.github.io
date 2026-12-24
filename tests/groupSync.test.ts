@@ -70,6 +70,20 @@ describe("taking a member out", () => {
     expect((await groupMembers(now)).map((m) => m.pk)).toEqual([stays.pk]);
     await expect(removeMembers({ ...now, open: true }, [stays.pk])).rejects.toThrow("OPEN_GROUP");
   });
+  it("two devices of one person are one member, whatever the order they said so", async () => {
+    me = owner.sk; const g = group({ owner: owner.pk }); await db.groups.put(g);
+    const say = async (dev: string, at: number) => nostr.ingest(await post(stays.sk, g.key, "", at, "member", JSON.stringify({ name: "S", dev })), owner.pk);
+    await say("phone", 60); await say("pc", 50); await say("phone", 70);
+    expect(await groupMembers(g)).toEqual([{ pk: stays.pk, name: "S", at: 70, devs: ["phone", "pc"] }]);
+  });
+  it("someone taken out and invited again is back in the list", async () => {
+    me = owner.sk; const g = group({ owner: owner.pk }); await db.groups.put(g);
+    await nostr.ingest(await post(out.sk, g.key, "", 50, "member", JSON.stringify({ name: "O" })), owner.pk);
+    await removeMembers(g, [out.pk]);
+    const now = (await db.groups.get("g1"))!;
+    await nostr.ingest(await post(out.sk, now.key, "", now.keyAt! + 5, "member", JSON.stringify({ name: "O" })), owner.pk);
+    expect((await groupMembers((await db.groups.get("g1"))!)).map((m) => m.pk)).toContain(out.pk);
+  });
   it("a new link mends a lost group, an old link does not take the key back, and devices merge to the later key", async () => {
     const a = group({ owner: owner.pk }), b = { ...a, key: key(), keyAt: 200 };
     await db.groups.put({ ...a, lost: true }); await joinGroup(b);

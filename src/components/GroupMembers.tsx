@@ -35,11 +35,13 @@ export default function GroupMembers({ g }: { g: Group }) {
               {can && m.pk !== me && <input type="checkbox" checked={out.includes(m.pk)} onChange={(e) => setOut(e.target.checked ? [...out, m.pk] : out.filter((x) => x !== m.pk))} />}
               <span className="min-w-0 truncate" dir="auto">{nameOf(m)}</span>
               {m.pk === me && <span className="text-xs text-slate-500">{t("group.members.you")}</span>}
+              {(m.devs?.length ?? 0) > 1 && <span className="text-xs text-slate-500">{t("group.members.devices", { count: m.devs!.length })}</span>}
               {m.pk === g.owner && <span className="text-xs text-slate-500">{t("group.members.owner")}</span>}
             </label>
           </li>
         ))}
       </ul>
+      {(list.find((m) => m.pk === me)?.devs?.length ?? 0) > 1 && <p className="text-xs text-slate-500">{t("group.members.sameMe")}</p>}
       <p className="text-xs text-slate-500">{t(g.open ? "group.members.openNote" : can ? "group.members.note" : "group.members.onlyOwner")}</p>
       {out.length > 0 && <Button variant="danger" disabled={busy} onClick={() => void remove()}>{t("group.members.remove", { count: out.length })}</Button>}
       {err && <Alert tone="error">{err}</Alert>}

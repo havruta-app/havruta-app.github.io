@@ -12,12 +12,14 @@ import { db, getKV, setKV, type Group } from "../db/db";
 import { b64 } from "../crypto/vault";
 import { isDemo } from "../demo/mode";
 import { enqueue } from "../sync/outbox";
-import { encryptForGroup, getPool, identity, keepEvent, openWith, relays, type GroupEvents } from "./nostr";
+import { encryptForGroup, getPool, identity, ingest, keepEvent, openWith, relays, type GroupEvents } from "./nostr";
+import { deviceTag } from "./roomTalk";
 
 export const PAGE = 500, MAX_PAGES = 20, RESEND = 100;
 const DAY = 24 * 3600_000;
 export const MEMBER = "member", REKEY = "rekey";
-export interface Member { pk: string; name: string; at: number }
+/** `devs`: the devices that said so; two of mine that share one Havruta identity are one member. */
+export interface Member { pk: string; name: string; at: number; devs?: string[] }
 export const membersKey = (gid: string) => `group.members.${gid}`;
 
 type Query = (relay: string, filter: { kinds: number[]; "#g": string[]; limit: number; until?: number }) => Promise<Event[]>;
@@ -78,11 +80,11 @@ const nowSec = () => Math.floor(Date.now() / 1000);
 /** Say once per key that I am in this group, with the name I use in posts. */
 export async function sayImIn(g: Group) {
   if (isDemo() || g.lost) return;
-  const mark = `gsync.in.${g.id}`, name = (await getKV<string>("settings.displayName", "")).slice(0, 60), stamp = `${g.keyAt ?? 0}|${name}`;
+  const mark = `gsync.in.${g.id}`, name = (await getKV<string>("settings.displayName", "")).slice(0, 60), dev = await deviceTag(), stamp = `${g.keyAt ?? 0}|${name}|${dev}`;
   if ((await getKV<string>(mark, "")) === stamp) return;
   const { sk, pk } = await identity();
-  const ev = finalizeEvent({ kind: 1, created_at: nowSec(), tags: tags(g, MEMBER), content: await encryptForGroup(g.key, JSON.stringify({ name })) }, sk);
-  await addMember(g.id, { pk, name, at: ev.created_at });
+  const ev = finalizeEvent({ kind: 1, created_at: nowSec(), tags: tags(g, MEMBER), content: await encryptForGroup(g.key, JSON.stringify({ name, dev })) }, sk);
+  await addMember(g.id, { pk, name, at: ev.created_at, devs: [dev] });
   await keepEvent(ev, g.id);
   await enqueue("nostr-publish", ev);
   await setKV(mark, stamp);
@@ -91,8 +93,29 @@ export async function sayImIn(g: Group) {
 export async function addMember(gid: string, m: Member) {
   await db.transaction("rw", db.kv, async () => {
     const all = await getKV<Record<string, Member>>(membersKey(gid), {});
-    if ((all[m.pk]?.at ?? 0) < m.at) await setKV(membersKey(gid), { ...all, [m.pk]: m });
+    const cur = all[m.pk], devs = [...new Set([...(cur?.devs ?? []), ...(m.devs ?? [])])].slice(-10);
+    if ((cur?.at ?? 0) < m.at || devs.length !== (cur?.devs?.length ?? 0)) await setKV(membersKey(gid), { ...all, [m.pk]: { ...(cur && cur.at >= m.at ? cur : m), ...(devs.length ? { devs } : {}) } });
   });
+}
+
+/**
+ * While a group or its room is open, on any tab: say I am in, hear who else is, and take a new key when one is made.
+ * Returns a function that stops.
+ */
+export function watchMembers(gid: string): () => void {
+  if (isDemo()) return () => {};
+  let stopped = false, close: (() => void) | undefined;
+  void (async () => {
+    const g = await db.groups.get(gid), { pk } = await identity();
+    if (!g || stopped) return;
+    const sub = getPool().subscribeMany(await relays(), { kinds: [1], "#g": [gid], "#k": [MEMBER, REKEY], limit: 300 }, {
+      onevent: (ev: Event) => { void ingest(ev, pk).catch(() => {}); },
+      // After the stored ones, so that a new key is known by then.
+      oneose: () => { setTimeout(() => { void db.groups.get(gid).then((now) => now && sayImIn(now)).catch(() => {}); }, 500); },
+    });
+    if (stopped) sub.close(); else close = () => sub.close();
+  })().catch(() => {});
+  return () => { stopped = true; close?.(); };
 }
 
 /** Everyone known to be in the group: those who said so, and whoever wrote in it. */

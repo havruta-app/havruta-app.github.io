@@ -12,6 +12,7 @@ import { StudyRoom, nostrTransport } from "./rtc";
 import { boardKey } from "./boardKey";
 import { shareBoard, watchBoard } from "./boardKeep";
 import { keepTalk } from "./roomTalk";
+import { watchMembers } from "./groupSync";
 
 const SAVE_MS = 1500, SHARE_MS = 45_000, QUICK_MS = 5_000;
 export const toSaved = (b: Canvas): Snapshot => ({ els: Object.values(b.els), clearedAt: b.clearedAt, dead: Object.entries(b.dead) });
@@ -51,9 +52,10 @@ export async function joinRoom(group: Group, name: string): Promise<StudyRoom> {
     theirs = true; room.refreshBoard(); theirs = false;
   }, () => { if (Object.values(room.board.els).some((e) => e.kind !== "image" && !there.has(e.id))) changed = true; })) // what I kept and nobody has yet goes out too
     .then((f) => { if (stopped) f(); else stopWatch = f; }).catch(() => {});
+  const stopMembers = watchMembers(group.id);
   const every = setInterval(leaveCopy, SHARE_MS), onHide = () => { if (document.hidden) leaveCopy(); };
   document.addEventListener("visibilitychange", onHide);
-  const stop = () => { stopped = true; stopWatch?.(); clearInterval(every); document.removeEventListener("visibilitychange", onHide); offShare(); stopSaving(); stopTalk(); leaveCopy(); };
+  const stop = () => { stopped = true; stopWatch?.(); clearInterval(every); document.removeEventListener("visibilitychange", onHide); offShare(); stopSaving(); stopTalk(); stopMembers(); leaveCopy(); };
   await room.start();
   setActiveRoom({ room, groupId: group.id, groupName: group.name, stop });
   return room;

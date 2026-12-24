@@ -44,6 +44,8 @@ export function GroupView({ g, courseName }: { g: Group; courseName: string }) {
   const room = active?.groupId === g.id ? active.room : null;
   useRoom(room);
   const present = usePresence(g, !!room);
+  // On every tab, not only the discussion: who is in the group, and a new key.
+  useEffect(() => { let stop: (() => void) | undefined, gone = false; void import("../social/groupSync").then((m) => { if (!gone) stop = m.watchMembers(g.id); }).catch(() => {}); return () => { gone = true; stop?.(); }; }, [g.id]);
   const [tab, setTabState] = useState<Tab>(tabFromHash);
   const [dialog, setDialog] = useState<"invite" | "settings" | null>(null);
   // The address keeps the tab, so a refresh or the back button lands in the same place.

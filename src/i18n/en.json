@@ -5052,7 +5052,10 @@
       "remove_other": "Take out {{count}} members",
       "confirm": "Take {{names}} out of the group? It moves to a new key, and everyone else gets it by themselves.",
       "done": "Done. The group moved to a new key.",
-      "failed": "That did not work. Try again."
+      "failed": "That did not work. Try again.",
+      "devices_one": "1 device",
+      "devices_other": "{{count}} devices",
+      "sameMe": "Devices that share your groups or your backup count as one person, so one of them cannot be taken out alone. To remove a device, leave the group on it."
     },
     "lost": "This group moved to a new key, so new messages do not open here. Ask the person who opened it for a new invite link."
   },

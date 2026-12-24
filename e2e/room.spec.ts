@@ -87,6 +87,12 @@ const inkIds = (page: Page) => page.evaluate(async (id) => {
   const row = all.find((x) => x.key.includes("board") && x.key.includes(id));
   return ((row?.value as { els?: { id: string }[] })?.els ?? []).map((e) => e.id).sort();
 }, group.i);
+const kv = (page: Page, prefix: string) => page.evaluate(async (p) => {
+  const db = await new Promise<IDBDatabase>((r) => { const q = indexedDB.open("havruta"); q.onsuccess = () => r(q.result); });
+  const all = await new Promise<{ key: string; value: unknown }[]>((r) => { const q = db.transaction("kv").objectStore("kv").getAll(); q.onsuccess = () => r(q.result); });
+  db.close();
+  return all.find((x) => x.key.startsWith(p))?.value;
+}, prefix);
 /** One line on the board, and it is really there on this device. */
 async function draw(page: Page) {
   const before = (await inkIds(page)).length, c = page.locator("[data-board] canvas").first();
@@ -184,6 +190,52 @@ test("a new group key while the room is open: whoever was in it and whoever come
   for (const x of [phone, pc]) await expect(people(x.page)).toHaveCount(2, { timeout: 15_000 });
   await say(phone.page, "רואים אותי?");
   await expect(chat(pc.page).getByText("רואים אותי?")).toBeVisible({ timeout: 8000 });
+  expect([...phone.errors, ...pc.errors]).toEqual([]);
+  await close(phone.ctx, pc.ctx);
+});
+
+test("whoever came by link straight to the room is in the member list, can be taken out, and can come back", async ({ browser }) => {
+  test.setTimeout(60_000);
+  const relay = new Relay();
+  const [phone, pc] = await Promise.all([person(browser, relay, { phone: true }), person(browser, relay, {})]);
+  // The computer is the one that opened the group (its own key as the owner).
+  await expect.poll(() => kv(pc.page, "group.members.")).toBeTruthy();
+  const dev = await kv(pc.page, "gtalk.device") as string, known = await kv(pc.page, "group.members.") as Record<string, { devs?: string[] }>;
+  const owner = Object.keys(known).find((pk) => known[pk].devs?.includes(dev))!;
+  await Promise.all([phone, pc].map(async ({ page }) => {
+    await page.evaluate((h) => { location.hash = h; }, linkOf({ ...group, o: owner }));
+    await page.getByRole("main").getByRole("button", { name: /הצטרפות ל/ }).click();
+    await page.waitForTimeout(300);
+    await page.evaluate((id) => { location.hash = `#/groups/${id}?tab=room`; }, group.i);
+  }));
+  await Promise.all([enter(phone.page), enter(pc.page)]);
+  await expect(people(pc.page)).toHaveCount(2, { timeout: 15_000 });
+  const settings = async () => { await pc.page.getByRole("main").getByRole("button", { name: "עוד", exact: true }).first().click(); await pc.page.getByRole("menuitem", { name: "הגדרות הקבוצה" }).click(); };
+  await settings();
+  const list = pc.page.locator("[data-group-members]");
+  await expect(list.getByRole("listitem")).toHaveCount(2, { timeout: 8000 });
+  await expect(list.getByRole("checkbox")).toHaveCount(1);
+  if (process.env.ROOM_SHOTS) await pc.page.screenshot({ path: `${process.env.ROOM_SHOTS}/members.png` });
+  await list.getByRole("checkbox").check();
+  pc.page.once("dialog", (d) => void d.accept());
+  await list.getByRole("button", { name: "להוציא חבר אחד" }).click();
+  await expect(list.getByRole("listitem")).toHaveCount(1);
+  await pc.page.keyboard.press("Escape");
+  await expect(people(pc.page)).toHaveCount(1, { timeout: 15_000 });
+  await expect(phone.page.getByText("הקבוצה עברה למפתח חדש")).toBeVisible({ timeout: 10_000 });
+  await expect(people(phone.page)).toHaveCount(1, { timeout: 35_000 });
+  // A new invitation brings the phone back, to the room and to the list.
+  const now = await pc.page.evaluate(async (id) => {
+    const db = await new Promise<IDBDatabase>((r) => { const q = indexedDB.open("havruta"); q.onsuccess = () => r(q.result); });
+    const g = await new Promise<{ key: string; keyAt: number; owner: string }>((r) => { const q = db.transaction("groups").objectStore("groups").get(id); q.onsuccess = () => r(q.result); }); db.close(); return g;
+  }, group.i);
+  await phone.page.evaluate((h) => { location.hash = h; }, linkOf({ ...group, k: now.key, t: now.keyAt, o: now.owner }));
+  await phone.page.getByRole("main").getByRole("button", { name: /הצטרפות ל/ }).click();
+  await phone.page.waitForTimeout(300);
+  await phone.page.evaluate((id) => { location.hash = `#/groups/${id}?tab=room`; }, group.i);
+  for (const x of [phone, pc]) await expect(people(x.page)).toHaveCount(2, { timeout: 15_000 });
+  await settings();
+  await expect(list.getByRole("listitem")).toHaveCount(2, { timeout: 8000 });
   expect([...phone.errors, ...pc.errors]).toEqual([]);
   await close(phone.ctx, pc.ctx);
 });

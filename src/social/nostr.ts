@@ -240,10 +240,10 @@ async function ingestGroup(ev: Event, g: Group, what: string | undefined, raw: s
     return true;
   }
   if (what !== "kanban" && what !== "partner" && what !== "member") return false;
-  let p: { a?: unknown; cards?: unknown; name?: unknown };
+  let p: { a?: unknown; cards?: unknown; name?: unknown; dev?: unknown };
   try { p = JSON.parse(raw); } catch { return true; }
   if (what === "member") {
-    await (await import("./groupSync")).addMember(g.id, { pk: ev.pubkey, name: typeof p.name === "string" ? p.name.slice(0, 60) : "", at: ev.created_at });
+    await (await import("./groupSync")).addMember(g.id, { pk: ev.pubkey, name: typeof p.name === "string" ? p.name.slice(0, 60) : "", at: ev.created_at, ...(typeof p.dev === "string" && p.dev ? { devs: [p.dev.slice(0, 16)] } : {}) });
     return true;
   }
   const cards = Array.isArray(p.cards) ? p.cards.slice(0, 50).map(cleanCard).filter((c): c is KCard => !!c) : [];
