@@ -57,8 +57,10 @@ export const onFull = (f: () => void) => { full = f; };
 const go = (next: WorkspaceState | null) => (next ? apply(next) : full());
 
 export const openTab = (route: string, o?: OpenOptions) => { if (!outside(route)) go(open(getState(), route, o)); };
-export const closeTab = (id: string) => apply(close(getState(), id), false);
-export const closeOtherTabs = (id: string) => apply(closeOthers(getState(), id), false);
+/** The tab in use may have moved a moment ago, before the store heard of it: what is remembered is where it really is. */
+const upToDate = () => { const s = getState(), id = focusedId(s); return outside(location.hash) || tabOf(s, id)?.route === here() ? s : setTab(s, id, { route: here() }); };
+export const closeTab = (id: string) => apply(close(upToDate(), id), false);
+export const closeOtherTabs = (id: string) => apply(closeOthers(upToDate(), id), false);
 export const swapPanes = () => apply(swap(getState()));
 export const reorderTabs = (from: number, to: number) => put(reorder(getState(), from, to));
 export const duplicateTab = (id: string) => { const t = tabOf(getState(), id); if (t) openTab(id === focusedId(getState()) ? here() : t.route, { duplicate: true }); };
