@@ -7,7 +7,7 @@ import { lazy, Suspense, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAllTexts } from "../i18n";
 import { SITE_URL, whatsappUrl } from "../social/share";
-import { INSTITUTIONS } from "../moodle/institutions";
+import { INSTITUTIONS, pickedOnMap } from "../moodle/institutions";
 import { isTestSite, storeHas } from "../moodle/extensionLinks";
 import { track } from "../usageLazy";
 import { Button } from "./ui";
@@ -22,7 +22,7 @@ export function computerLink(from = cameFrom()): string {
   return (isTestSite() ? `${location.origin}/` : SITE_URL) + (/^[a-z]{2,20}$/.test(from) ? from : "");
 }
 /** There a username and password are enough, so nothing has to wait for a computer. */
-const from = (id?: string) => INSTITUTIONS.find((i) => i.id === (id ?? `il-${cameFrom()}`));
+const from = (id?: string) => INSTITUTIONS.find((i) => i.id === (id ?? pickedOnMap() ?? `il-${cameFrom()}`));
 export const phoneIsFine = (id?: string) => !!from(id)?.passwordFirst;
 /** Its Moodle needs a newer extension than the store has: on the computer too it is a copied link for now, so no "one click" is promised. */
 export const linkOnly = (id?: string) => !!from(id)?.launchNeedsRelogin && !storeHas("0.9.0");

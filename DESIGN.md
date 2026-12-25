@@ -28,6 +28,7 @@ The visual language of Havruta. This file wins over any older design note in the
 - Ink `#0A162E`, metadata `#56657F`. Main action: Midnight Navy `#0F2142` with a gold detail.
 
 ## The front door
+- **The map of institutions** (`CountryMap.tsx`, `country.ts`): the country as a lit slab, drawn on a 2D canvas from `places.json` (`python tools/campus-map/country.py`). Gold pin: in our list. Blue pin: connected by its Moodle address. One finger turns it and never traps the page's scroll until it is zoomed in. No borders, no place names, no tiles from a server.
 - `orbit.ts` draws the core on two canvases, one behind the pair and one in front of it: a point sphere, arcs, three gyroscope rings. Our own projection on Canvas 2D, no library. 132 points on a phone, 200 on a computer; it stops when out of sight or when the tab is hidden, and is one still drawing with reduced motion.
 - **The phone is the flagship.** The core, the pair, the headline and both buttons are inside 375×812. Nothing 3D is hidden on a phone or waits for a mouse. A sideways swipe spins it; `touch-action: pan-y` leaves the page free to scroll.
 - **Two drawings, not one dimmed.** Night adds light on midnight; day uses solid ink (navy, sapphire, amber) on a studio canvas.

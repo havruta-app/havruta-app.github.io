@@ -9,7 +9,7 @@ import { AddressCheck } from "../components/AddressCheck";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { StuckHelp } from "../components/StuckHelp";
-import { INSTITUTIONS, resolveBaseUrl, accountLabel } from "../moodle/institutions";
+import { INSTITUTIONS, pickedOnMap, resolveBaseUrl, accountLabel } from "../moodle/institutions";
 import { connectAccount, connectSession, syncAccount } from "../moodle/sync";
 import { probe, type Capabilities } from "../moodle/capabilities";
 import { MoodleError } from "../moodle/client";
@@ -39,19 +39,20 @@ const SessionConnect = lazy(() => import("../components/SessionMode").then((m) =
 const cameFrom = () => { try { return sessionStorage.getItem("havruta.from"); } catch { return null; } };
 
 export function Connect() {
-  const [FIRST] = useState(() => INSTITUTIONS.find((i) => i.id === `il-${cameFrom()}`) ?? INSTITUTIONS[0]);
+  const [FIRST] = useState(() => INSTITUTIONS.find((i) => i.id === pickedOnMap()) ?? INSTITUTIONS.find((i) => i.id === `il-${cameFrom()}`) ?? INSTITUTIONS[0]);
+  const byAddress = pickedOnMap() === "custom";
   const { t, i18n } = useTranslation();
   const [send, setSend] = useState(false);
   const lang = i18n.language as "he" | "en";
-  const [instId, setInstId] = useState(FIRST.id);
+  const [instId, setInstId] = useState(byAddress ? "custom" : FIRST.id);
   const inst = INSTITUTIONS.find((i) => i.id === instId);
   // On a phone the easier way comes first, once: from a computer, or a code or backup from it. Connecting here stays one tap away.
-  const [bridge, setBridge] = useState(() => onPhone() && !staysOnPhone() && !hasReconnect() && !FIRST.passwordFirst);
+  const [bridge, setBridge] = useState(() => onPhone() && !staysOnPhone() && !hasReconnect() && (byAddress || !FIRST.passwordFirst));
   const [join, setJoin] = useState(false); // a backup was found: its code is asked for here
   const google = useLiveQuery(() => gdrive.available(), [], false);
   const [editUrl, setEditUrl] = useState(false);
   const [done, setDone] = useState<number | null>(null); // connected: how many courses, shown with "bring it to the phone"
-  const [siteUrl, setSiteUrl] = useState(resolveBaseUrl(FIRST));
+  const [siteUrl, setSiteUrl] = useState(byAddress ? "https://" : resolveBaseUrl(FIRST));
   const [method, setMethod] = useState<"password" | "token">(FIRST.auth.includes("password") ? "password" : "token");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");

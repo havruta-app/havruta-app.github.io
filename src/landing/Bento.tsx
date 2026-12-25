@@ -1,11 +1,12 @@
 /** Below the landing's first screen: working samples of the app, then the full list, how to start, and staff. */
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { reducedMotion, useReveal } from "../components/fx";
 import { AppIcon, IconBadge } from "../components/ui/AppIcons";
 import type { Tone } from "../components/ui/palette";
-import { INSTITUTIONS } from "../moodle/institutions";
 import { Compare } from "./Compare";
+
+const CountryMap = lazy(() => import("./CountryMap"));
 
 const v = (o: Record<string, string | number>) => o as CSSProperties;
 const MORE = "courses book sky,reminders alarm amber,exams target rose,ai sparkles violet,rooms headphones teal,feed chat mint,mail mail sky,cloud cloud violet".split(",").map((x) => x.split(" "));
@@ -122,13 +123,6 @@ function Timetable() {
   );
 }
 
-function Campuses() {
-  const { i18n } = useTranslation();
-  const names = useMemo(() => INSTITUTIONS.filter((x) => x.country === "IL").slice(0, 14).map((x) => x.name[i18n.language === "he" ? "he" : "en"]), [i18n.language]);
-  const row = (hidden?: boolean) => <ul className="flex shrink-0 gap-3 pe-3 l-inh" aria-hidden={hidden || undefined}>{names.map((n) => <li key={n} className="flex min-h-12 items-center gap-2.5 whitespace-nowrap rounded-full px-5 font-medium l-i l-ring"><AppIcon n="building" className="l-c4" />{n}</li>)}</ul>;
-  return <div className="l-bleed2 mt-6 overflow-hidden l-fade"><div className="l-marquee">{row()}{row(true)}</div></div>;
-}
-
 /** Everything marked .l-kin lies back in space and stands up as it is scrolled in: --p goes from 0 to 1. */
 function kinetic(root: HTMLElement | null) {
   if (!root || reducedMotion()) return;
@@ -139,7 +133,7 @@ function kinetic(root: HTMLElement | null) {
   return () => { cancelAnimationFrame(id); removeEventListener("scroll", ask); removeEventListener("resize", ask); };
 }
 
-export default function Bento({ actions }: { actions: ReactNode }) {
+export default function Bento({ actions, onPick }: { actions: ReactNode; onPick?: (id: string) => void }) {
   const { t } = useTranslation();
   const ref = useReveal<HTMLDivElement>();
   useEffect(() => kinetic(ref.current), [ref]);
@@ -155,7 +149,7 @@ export default function Bento({ actions }: { actions: ReactNode }) {
           <Tile w="l-w7" i={1} title={t("welcome.bento.cmdT")} body={t("welcome.bento.cmdB")}><Spotlight /></Tile>
           <Tile w="l-w7" title={t("welcome.features.schedule.title")} body={t("welcome.features.schedule.body")}><Timetable /></Tile>
           <Tile w="l-w5" i={1} title={t("welcome.features.rooms.title")} body={t("welcome.features.rooms.body")}><Room /></Tile>
-          <Tile w="l-w12" title={t("welcome.bento.campusT")} body={t("welcome.bento.campusB")}><Campuses /></Tile>
+          <Tile w="l-w12" title={t("welcome.bento.campusT")} body={t("welcome.bento.campusB")}><Suspense fallback={<div className="l-map-wait" />}><CountryMap onPick={onPick} /></Suspense></Tile>
         </div>
       </section>
 
