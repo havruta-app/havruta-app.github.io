@@ -100,7 +100,7 @@ export default function BoardView({ courses, sees, onOpen, onAdd }: { sees: Sees
           {COLUMNS.map((c) => (
             <button key={c} type="button" role="tab" aria-selected={phoneCol === c} onClick={() => setPhoneCol(c)} {...drop(c)}
               className={`min-h-11 rounded-lg px-1 text-xs leading-tight ${phoneCol === c ? "bg-white font-semibold text-brand-700 shadow-sm" : "text-slate-600"}`}>
-              <span aria-hidden><AppIcon n={COL_ICON[c]} /></span> {colName(c)} <span className="text-slate-400">({cols[c].length})</span>
+              <span aria-hidden><AppIcon n={COL_ICON[c]} /></span> {colName(c)} <span className="font-normal">({cols[c].length})</span>
             </button>
           ))}
         </div>

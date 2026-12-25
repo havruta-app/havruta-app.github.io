@@ -74,7 +74,7 @@ function CodeBlock({ code, lang }: { code: string; lang: string }) {
           {copied ? <><AppIcon n="check" /> {t("md.copied")}</> : <><AppIcon n="copy" /> {t("md.copy")}</>}
         </button>
       </div>
-      <pre className="overflow-x-auto p-3 text-start text-xs leading-relaxed"><code>{highlight(code, lang)}</code></pre>
+      <pre tabIndex={0} className="overflow-x-auto p-3 text-start text-xs leading-relaxed"><code>{highlight(code, lang)}</code></pre>
     </div>
   );
 }

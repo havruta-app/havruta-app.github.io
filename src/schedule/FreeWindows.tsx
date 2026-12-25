@@ -120,11 +120,13 @@ export default function FreeWindows({ initial = [], mine = [], guest = false }: 
                 if (!to) return;
                 e.preventDefault(); e.currentTarget.querySelector<HTMLElement>(`[data-day="${to[0]}"][data-slot="${to[1]}"]`)?.focus();
               }}>
-              <div />
-              {Array.from({ length: DAYS }, (_, d) => <div key={d} className="pb-1 text-center text-xs font-semibold text-slate-600" role="columnheader">{dayShort(d)}</div>)}
+              <div className="contents" role="row">
+                <div role="columnheader" aria-label={t("free.hour")} />
+                {Array.from({ length: DAYS }, (_, d) => <div key={d} className="pb-1 text-center text-xs font-semibold text-slate-600" role="columnheader">{dayShort(d)}</div>)}
+              </div>
               {Array.from({ length: SLOTS_PER_DAY }, (_, s) => (
                 <div key={s} className="contents" role="row">
-                  <div className="pe-1 text-end text-slate-500" style={{ fontSize: 10, lineHeight: "14px" }}>{s % 2 === 0 ? hhmm(DAY_START + s * SLOT) : ""}</div>
+                  <div role="rowheader" aria-label={hhmm(DAY_START + s * SLOT)} className="pe-1 text-end text-slate-500" style={{ fontSize: 10, lineHeight: "14px" }}>{s % 2 === 0 ? hhmm(DAY_START + s * SLOT) : ""}</div>
                   {Array.from({ length: DAYS }, (_, d) => {
                     const free = counts[d][s], meBusy = isBusy(myMask, d, s);
                     return (

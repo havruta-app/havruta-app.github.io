@@ -27,8 +27,8 @@ export default function HoursPage() {
         <PageTitle n="heart" tone="rose">{t("hours.title")}</PageTitle>
         <p className="mt-1 text-sm text-slate-600">{t("hours.intro")}</p>
       </div>
-      {programs.length > 0 && <div className="no-print flex flex-wrap gap-2" role="tablist" aria-label={t("hours.programs")}>
-        {programs.map((x) => <button key={x.id} type="button" role="tab" aria-selected={x.id === p?.id && !adding} onClick={() => { setPicked(x.id); setAdding(false); }} className={`min-h-10 max-w-full truncate rounded-full px-4 text-sm font-medium ${x.id === p?.id && !adding ? "bg-brand-700 text-white" : "bg-white text-slate-700 ring-1 ring-slate-200"}`}>{x.name}</button>)}
+      {programs.length > 0 && <div className="no-print flex flex-wrap gap-2">
+        <div className="contents" role="tablist" aria-label={t("hours.programs")}>{programs.map((x) => <button key={x.id} type="button" role="tab" aria-selected={x.id === p?.id && !adding} onClick={() => { setPicked(x.id); setAdding(false); }} className={`min-h-10 max-w-full truncate rounded-full px-4 text-sm font-medium ${x.id === p?.id && !adding ? "bg-brand-700 text-white" : "bg-white text-slate-700 ring-1 ring-slate-200"}`}>{x.name}</button>)}</div>
         <button type="button" onClick={() => setAdding(true)} className="act rounded-full px-3"><AppIcon n="plus" /> {t("hours.add")}</button>
       </div>}
       {(adding || !p) && <NewProgram onSave={(x) => { setPicked(x.id); setAdding(false); }} onCancel={p ? () => setAdding(false) : undefined} />}

@@ -137,7 +137,7 @@ export function StaffGrading({ course, account }: { course: Course; account?: Ac
               {fromMoodle > 0 && <span className="text-xs text-slate-500" title={t("grading.moodleGradesHint")}><AppIcon n="cap" /> {t("grading.moodleGrades", { count: fromMoodle })}</span>}
               <Button className="ms-auto" onClick={cont}><AppIcon n="play" /> {t("grading.continue")}</Button>
             </div>
-            <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-valuemin={0} aria-valuemax={prog.assigned} aria-valuenow={prog.done}>
+            <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label={t("grading.progress", { done: prog.done, total: prog.assigned })} aria-valuemin={0} aria-valuemax={prog.assigned} aria-valuenow={prog.done}>
               <div className="h-full rounded-full bg-emerald-500 transition-[width]" style={{ width: `${prog.assigned ? (prog.done / prog.assigned) * 100 : 0}%` }} />
             </div>
             {editable.length > 1 && <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">

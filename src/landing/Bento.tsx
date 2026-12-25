@@ -155,10 +155,10 @@ export default function Bento({ actions, onPick }: { actions: ReactNode; onPick?
 
       <section aria-labelledby="l-all">
         <h2 id="l-all" className="reveal">{t("welcome.featuresTitle")}</h2>
-        <dl className="mt-6 grid grid-cols-1 gap-x-12 md:grid-cols-2">{MORE.filter(([k]) => k !== "rooms").map(([k, icon, tone]) => (
-          <div key={k} className="reveal flex gap-4 border-t l-hl py-5"><IconBadge n={icon} tone={tone as Tone} size={42} /><div className="min-w-0"><dt className="font-bold l-i">{t(`welcome.features.${k}.title`)}</dt><dd className="mt-1 text-sm l-m">{t(`welcome.features.${k}.body`)}</dd></div></div>))}
-          <div className="reveal flex gap-4 border-t l-hl py-5"><IconBadge n="cap" tone="violet" size={42} /><div className="min-w-0"><dt className="font-bold l-i">{t("welcome.staffTitle")}</dt><dd className="mt-1 text-sm l-m">{t("welcome.staffBody")}</dd></div></div>
-        </dl>
+        <ul className="mt-6 grid grid-cols-1 gap-x-12 md:grid-cols-2">{MORE.filter(([k]) => k !== "rooms").map(([k, icon, tone]) => (
+          <li key={k} className="reveal flex gap-4 border-t l-hl py-5"><IconBadge n={icon} tone={tone as Tone} size={42} /><div className="min-w-0"><h3 className="font-bold l-i">{t(`welcome.features.${k}.title`)}</h3><p className="mt-1 text-sm l-m">{t(`welcome.features.${k}.body`)}</p></div></li>))}
+          <li className="reveal flex gap-4 border-t l-hl py-5"><IconBadge n="cap" tone="violet" size={42} /><div className="min-w-0"><h3 className="font-bold l-i">{t("welcome.staffTitle")}</h3><p className="mt-1 text-sm l-m">{t("welcome.staffBody")}</p></div></li>
+        </ul>
       </section>
 
       <section id="how" className="scroll-mt-20">

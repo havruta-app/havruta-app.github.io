@@ -591,22 +591,22 @@ export function SchedulePage() {
           )}
           {plan.source === "tau" && (
             <p className="text-xs text-slate-500">
-              {t("schedule.creditTau")} <a href={TAU_SOURCE_URL} target="_blank" rel="noopener noreferrer" className="text-brand-700 hover:underline">tau-tools</a>. {t("schedule.verify")}
+              {t("schedule.creditTau")} <a href={TAU_SOURCE_URL} target="_blank" rel="noopener noreferrer" className="text-brand-700 underline">tau-tools</a>. {t("schedule.verify")}
             </p>
           )}
           {isStaticSource(plan.source) && (
             <p className="text-xs text-slate-500">
-              {t("schedule.creditStatic")} <a href={STATIC_SOURCES[plan.source].site} target="_blank" rel="noopener noreferrer" className="text-brand-700 hover:underline">{t(`schedule.catalogOf.${plan.source}`)}</a>. {t("schedule.verify")}
+              {t("schedule.creditStatic")} <a href={STATIC_SOURCES[plan.source].site} target="_blank" rel="noopener noreferrer" className="text-brand-700 underline">{t(`schedule.catalogOf.${plan.source}`)}</a>. {t("schedule.verify")}
             </p>
           )}
           {plan.source === "bgu" && (
             <p className="text-xs text-slate-500">
-              {t("schedule.creditBgu")} <a href={BGU_SOURCE_URL} target="_blank" rel="noopener noreferrer" className="text-brand-700 hover:underline">bgu-schedule</a>. {t("schedule.verify")}
+              {t("schedule.creditBgu")} <a href={BGU_SOURCE_URL} target="_blank" rel="noopener noreferrer" className="text-brand-700 underline">bgu-schedule</a>. {t("schedule.verify")}
             </p>
           )}
           {plan.source === "technion" && (
             <p className="text-xs text-slate-500">
-              {t("schedule.credit")} <a href={SOURCE_URL} target="_blank" rel="noopener noreferrer" className="text-brand-700 hover:underline">technion-sap-info-fetcher</a>. {t("schedule.verify")}
+              {t("schedule.credit")} <a href={SOURCE_URL} target="_blank" rel="noopener noreferrer" className="text-brand-700 underline">technion-sap-info-fetcher</a>. {t("schedule.verify")}
             </p>
           )}
         </div>

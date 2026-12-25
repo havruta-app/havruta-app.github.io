@@ -4514,7 +4514,8 @@
     "someone": "Friend",
     "waText": "When is everyone free this week? Here are my hours, add yours:",
     "guestTitle": "{{name}}'s free time",
-    "without": "without {{name}}"
+    "without": "without {{name}}",
+    "hour": "Hour"
   },
   "tree": {
     "title": "Degree and prerequisites tree",

@@ -1,7 +1,7 @@
 /** Accessibility basics on every screen: icon-only buttons and links have a name, images have alt, inputs have labels. */
 import { demoTable, enterDemo, go, test, expect } from "./fixtures";
 
-const ROUTES = ["#/", "#/courses", "#/calendar?view=week", "#/calendar?view=board", "#/schedule", "#/grades", "#/recordings", "#/groups", "#/groups/demo-group-ds", "#/groups/demo-group-ds?tab=tasks", "#/mail", "#/cards", "#/notes", "#/focus", "#/messages", "#/settings"];
+const ROUTES = ["#/", "#/courses", "#/calendar?view=week", "#/calendar?view=board", "#/schedule", "#/free", "#/hours", "#/grades", "#/recordings", "#/groups", "#/groups/demo-group-ds", "#/groups/demo-group-ds?tab=tasks", "#/mail", "#/cards", "#/notes", "#/focus", "#/messages", "#/settings"];
 
 async function problems(page: import("@playwright/test").Page) {
   return page.evaluate(() => {
@@ -15,6 +15,14 @@ async function problems(page: import("@playwright/test").Page) {
       const text = (el.textContent || "").trim();
       if (!name && (!text || onlySymbols(text))) out.push(`${el.tagName.toLowerCase()} "${text.slice(0, 12)}" ${(el as HTMLElement).outerHTML.slice(0, 120)}`);
     }
+    // Reachable with Tab but nothing drawn in it: the focus disappears there.
+    for (const el of document.querySelectorAll<HTMLElement>("a[href], button")) {
+      if (visible(el) || !el.checkVisibility({ visibilityProperty: true }) || el.tabIndex < 0 || el.closest("[aria-hidden=true], [inert]")) continue;
+      if (!(el.textContent || "").trim() && !el.getAttribute("aria-label")) out.push(`empty ${el.outerHTML.slice(0, 120)}`);
+    }
+    for (const el of document.querySelectorAll("[role=progressbar]")) if (visible(el) && !el.getAttribute("aria-label") && !el.getAttribute("aria-labelledby")) out.push(`progressbar ${el.outerHTML.slice(0, 100)}`);
+    for (const el of document.querySelectorAll("[role=columnheader], [role=gridcell]")) if (!el.closest("[role=row], tr")) { out.push(`cell outside a row ${el.outerHTML.slice(0, 100)}`); break; }
+    for (const el of document.querySelectorAll("[role=tablist] button")) if (el.getAttribute("role") !== "tab") out.push(`button inside tabs ${el.outerHTML.slice(0, 100)}`);
     for (const el of document.querySelectorAll("input:not([type=hidden]), select, textarea")) {
       if (!visible(el)) continue;
       const id = el.id;

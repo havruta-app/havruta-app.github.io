@@ -25,16 +25,18 @@ const COLLAPSE_KEY = "havruta.sidebar.collapsed";
 export const isMac = () => /Mac|iPhone|iPad/.test(navigator.platform);
 
 /** The live countdown pill, e.g. 18:42 (green during a break). */
-export function FocusPill({ compact = false }: { compact?: boolean }) {
+/** The running focus timer. With `link`, also the way to it; nothing at all is drawn (or reached with Tab) while no timer runs. */
+export function FocusPill({ compact = false, link = false }: { compact?: boolean; link?: boolean }) {
   const { t } = useTranslation();
   const { run, left } = useFocusRun();
   if (!run) return null;
-  return (
+  const pill = (
     <span dir="ltr" title={t(`focus.phase.${run.phase}`)}
       className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums ${run.phase === "rest" ? "bg-emerald-50 text-emerald-700" : "bg-brand-50 text-brand-700"} ${run.endsAt ? "" : "opacity-60"}`}>
       {!compact && <span aria-hidden>{run.endsAt ? <AppIcon n="timer" /> : <AppIcon n="pause" />}</span>}{mmss(left)}
     </span>
   );
+  return link ? <a href="#/focus" className="no-underline" aria-label={`${t("focus.title")}: ${t(`focus.phase.${run.phase}`)}`}>{pill}</a> : pill;
 }
 
 function RailDot() {

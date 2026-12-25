@@ -68,3 +68,17 @@ test("with reduced motion the scene is still drawn, and stays still", async ({ p
   await expect.poll(async () => (await look(page)).part).toBeGreaterThan(0.15);
   const a = await look(page); await page.waitForTimeout(300); expect((await look(page)).sum).toBe(a.sum);
 });
+
+test("the page does not jump while it loads", async ({ page }) => {
+  for (const [width, height] of [[1350, 940], [375, 812]]) {
+    await page.setViewportSize({ width, height });
+    await page.addInitScript(() => {
+      const w = window as unknown as { __cls: number }; w.__cls = 0;
+      new PerformanceObserver((l) => { for (const e of l.getEntries() as (PerformanceEntry & { value: number; hadRecentInput: boolean })[]) if (!e.hadRecentInput) w.__cls += e.value; }).observe({ type: "layout-shift", buffered: true });
+    });
+    await page.goto("./");
+    await page.waitForSelector("main h1");
+    await page.waitForTimeout(1500);
+    expect(await page.evaluate(() => (window as unknown as { __cls: number }).__cls), `${width}px`).toBeLessThan(0.05);
+  }
+});

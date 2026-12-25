@@ -341,7 +341,7 @@ export default function App() {
                     <span className={`h-2 w-2 rounded-full ${online ? "bg-emerald-500" : "animate-pulse bg-amber-500"}`} />
                     {!online && t("nav.offline")}<span className="sr-only">{online ? t("nav.online") : ""}</span>
                   </span>
-                  <a href="#/focus" className="no-underline"><FocusPill compact /></a>
+                  <FocusPill compact link />
                   <span id="ask-slot" />
                   <button type="button" data-tour="assistant" onClick={() => dispatchEvent(new Event("havruta:feedback-open"))} className="grid h-11 w-10 place-items-center rounded-xl text-lg text-slate-600 transition hover:bg-slate-100" title={t("feedback.open")} aria-label={t("feedback.open")}><AppIcon n="help" /></button>
                   <a href="#/settings" aria-current={active("settings") ? "page" : undefined} className={`grid h-11 w-10 place-items-center rounded-xl text-lg transition hover:bg-slate-100 ${active("settings") ? "text-brand-700" : "text-slate-600"}`} title={t("nav.settings")} aria-label={t("nav.settings")}><AppIcon n="gear" /></a>
@@ -363,7 +363,7 @@ export default function App() {
               <button type="button" onClick={openPalette} aria-label={t("palette.open")} className="flex h-9 w-full max-w-sm items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-500 transition hover:border-slate-300 hover:text-slate-800">
                 <AppIcon n="search" /><span className="min-w-0 flex-1 truncate text-start">{t("palette.placeholder")}</span><kbd dir="ltr" className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-600">{isMac() ? "⌘K" : "Ctrl K"}</kbd>
               </button>
-              <span className="ms-auto flex items-center gap-3"><a href="#/focus"><FocusPill /></a>{status}{tabbed && <Suspense fallback={<span className="w-16" />}><WorkspaceTabBar part="buttons" /></Suspense>}</span>
+              <span className="ms-auto flex items-center gap-3"><FocusPill link />{status}{tabbed && <Suspense fallback={<span className="w-16" />}><WorkspaceTabBar part="buttons" /></Suspense>}</span>
             </div>
             {tabbed && bar && <Suspense fallback={<div className="h-9" />}><WorkspaceTabBar part="bar" /></Suspense>}
           </div>
@@ -377,7 +377,8 @@ export default function App() {
         {home && since && !tour && <Suspense fallback={null}><WhatsNewBanner since={since} onDone={() => setSince(null)} /></Suspense>}
         {unlocked && <Suspense fallback={null}><AnnouncementBanner /><LockNotice /></Suspense>}
         <p className="sr-only" aria-live="polite">{unlocked && (!route.length || route[0] === "course" || (TITLED as readonly string[]).includes(route[0])) ? pageName : ""}</p>
-        <main id="main" tabIndex={-1} className={view.split ? "min-h-0 flex-1 outline-none" : "mx-auto max-w-6xl px-4 pb-24 pt-3 outline-none sm:pt-5 md:px-8"}>
+        {/* The first screens are long: the footer waits below the fold instead of being pushed down as they fill. */}
+        <main id="main" tabIndex={-1} className={view.split ? "min-h-0 flex-1 outline-none" : `mx-auto max-w-6xl px-4 pb-24 pt-3 outline-none sm:pt-5 md:px-8 ${!route.length || !unlocked ? "min-h-dvh" : ""}`}>
           <WorkspaceViewport view={view}>{(p) => (
             <ErrorBoundary resetKey={p.route.join("/")}>
               <Suspense fallback={<PageSkeleton />}>
