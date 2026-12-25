@@ -1,7 +1,7 @@
 import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState, useMemo, useSyncExternalStore } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { COLORS_KEY, useCoursePrefs } from "./courses/prefs";
-import { db, getKV } from "./db/db";
+import { setNames, useCoursePrefs } from "./courses/prefsCache";
+import { COLORS_KEY, db, getKV } from "./db/db";
 import { useTranslation } from "react-i18next";
 import { BottomNav, FocusPill, LangSelect, Sidebar, isMac, type NavItem } from "./components/AppNav";
 import { useAllTexts } from "./i18n";
@@ -98,7 +98,7 @@ export default function App() {
   // Every screen gives a course the same color.
   const all = useLiveQuery(() => (unlocked ? db.courses.toArray() : []), [unlocked]);
   const colors = useLiveQuery(() => getKV<CourseColors>(COLORS_KEY, NO_COLORS), []) ?? NO_COLORS;
-  useMemo(() => setCourseTones(all ?? [], colors), [all, colors]);
+  useMemo(() => { setCourseTones(all ?? [], colors); setNames(all ?? []); }, [all, colors]);
   useEffect(watchSpotlight, []);
   useEffect(() => { const id = setTimeout(() => void loadIcons(), 1500); return () => clearTimeout(id); }, []);
   useCoursePrefs(); // keeps course names of your own and hidden courses fresh across the app
@@ -223,7 +223,7 @@ export default function App() {
   const hasCampus = useLiveQuery(async () => {
     const accounts = unlocked && !isDemo() ? await db.accounts.toArray() : [];
     return accounts.length ? import("./campus/registry").then((m) => accounts.some((a) => m.campusOf(a.institutionId, a.siteUrl)), () => false) : unlocked && isDemo();
-  }, [unlocked]) ?? false;
+  }, [unlocked]) ?? (unlocked && isDemo());
 
   const nav: NavItem[] = [
     { id: "", label: t("nav.dashboard"), icon: "sun", tone: "amber", group: "main" },
@@ -368,7 +368,7 @@ export default function App() {
             {tabbed && bar && <Suspense fallback={<div className="h-9" />}><WorkspaceTabBar part="bar" /></Suspense>}
           </div>
         )}
-        {isDemo() && <Suspense fallback={<div className="h-[50px]" />}><DemoBanner /></Suspense>}
+        {isDemo() && <Suspense fallback={<div className="h-[50px] md:h-[53px]" />}><DemoBanner /></Suspense>}
         {palette && <Suspense fallback={null}><CommandPalette onClose={closePalette} /></Suspense>}
         {importing && unlocked && <Suspense fallback={null}><ImportDialog onDone={() => setImporting(false)} /></Suspense>}
         {unlocked && <Suspense fallback={null}><Shortcuts /></Suspense>}

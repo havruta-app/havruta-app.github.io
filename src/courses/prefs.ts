@@ -3,26 +3,24 @@
  * Kept in the kv table (so backups carry them) under one key; the original Moodle name is never changed.
  * A synchronous cache, refreshed by useCoursePrefs at the top of the app, lets any component call courseName().
  */
-import { useLiveQuery } from "dexie-react-hooks";
 import { COLORS_AT, COLORS_KEY, db, getKV, setKV, type Course } from "../db/db";
 import { notebookUrl } from "./notebook";
+import { shortName, twinNames } from "./shortName";
+import { PREFS_KEY, allCourses, cached, setNames, setPrefsCache, useCoursePrefs, type CoursePref, type CoursePrefs } from "./prefsCache";
 import { isTone, type CourseColors, type Tone } from "../components/ui/palette";
 
-export const PREFS_KEY = "courses.prefs";
-/** removed: the course was deleted by the student (its name then), and sync leaves it out. */
-export type CoursePref = { alias?: string; hidden?: boolean; /** The semester the student put the course in ("2026A"). */ semester?: string; removed?: string; /** The student's own notebook elsewhere (https only), and what to call it. */ externalNotebookUrl?: string; /** Last change (ms): two devices merge course by course. */ at?: number; externalNotebookLabel?: string };
-export type CoursePrefs = Record<string, CoursePref>;
+export { PREFS_KEY, setNames, setPrefsCache, useCoursePrefs, type CoursePref, type CoursePrefs };
 
-let cache: CoursePrefs = {};
-export const setPrefsCache = (p: CoursePrefs) => { cache = p ?? {}; };
-
-/** The name to show: the student's own, else Moodle's. */
-export function courseName(c: Pick<Course, "id" | "fullname"> | undefined | null, prefs: CoursePrefs = cache): string {
+let from: unknown, numbered = new Set<string>();
+/** Courses that need their number to be told apart. */
+const twins = () => { if (from !== allCourses()) numbered = twinNames((from = allCourses()) as ReturnType<typeof allCourses>); return numbered; };
+/** The name to show: the student's own, else Moodle's without the course number (the full one is in the name dialog). */
+export function courseName(c: Pick<Course, "id" | "fullname"> | undefined | null, prefs: CoursePrefs = cached()): string {
   if (!c) return "";
-  return prefs[c.id]?.alias?.trim() || c.fullname;
+  return prefs[c.id]?.alias?.trim() || (twins().has(c.fullname) ? c.fullname : shortName(c.fullname));
 }
-export const isHidden = (id: string, prefs: CoursePrefs = cache) => !!prefs[id]?.hidden || !!prefs[id]?.removed;
-export const visibleCourses = <T extends Pick<Course, "id">>(list: T[], prefs: CoursePrefs = cache) => list.filter((c) => !isHidden(c.id, prefs));
+export const isHidden = (id: string, prefs: CoursePrefs = cached()) => !!prefs[id]?.hidden || !!prefs[id]?.removed;
+export const visibleCourses = <T extends Pick<Course, "id">>(list: T[], prefs: CoursePrefs = cached()) => list.filter((c) => !isHidden(c.id, prefs));
 
 async function update(id: string, change: (p: CoursePref) => CoursePref) {
   const all = { ...(await getKV<CoursePrefs>(PREFS_KEY, {})) };
@@ -63,11 +61,4 @@ export async function setCourseColor(key: string, tone: Tone | null) {
   });
 }
 /** Courses the student deleted, for "restore". */
-export const removedCourses = (prefs: CoursePrefs = cache) => Object.entries(prefs).filter(([, p]) => p.removed).map(([id, p]) => ({ id, name: p.removed! }));
-
-/** Subscribe once near the root: keeps the cache fresh and re-renders on change. */
-export function useCoursePrefs(): CoursePrefs {
-  const p = useLiveQuery(() => getKV<CoursePrefs>(PREFS_KEY, {}), []) ?? cache;
-  setPrefsCache(p);
-  return p;
-}
+export const removedCourses = (prefs: CoursePrefs = cached()) => Object.entries(prefs).filter(([, p]) => p.removed).map(([id, p]) => ({ id, name: p.removed! }));

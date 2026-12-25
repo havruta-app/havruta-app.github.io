@@ -10,14 +10,14 @@ const assign = (courseId: string, due: number) => ({ id: `${courseId}:a`, course
 describe("course names of your own and hiding", () => {
   beforeEach(async () => { await setKV(PREFS_KEY, {}); setPrefsCache({}); });
 
-  it("shows the alias, and the Moodle name when there is none", async () => {
+  it("shows the alias, and Moodle's name without the long number when there is none", async () => {
     const c = course("x", "0368-2160-01 אלגוריתמים - סמסטר א׳");
-    expect(courseName(c)).toBe(c.fullname);
+    expect(courseName(c)).toBe("אלגוריתמים - סמסטר א׳");
     await setAlias("x", "  אלגוריתמים  ");
     expect(courseName(c)).toBe("אלגוריתמים");
     expect((await getKV<Record<string, unknown>>(PREFS_KEY, {})).x).toMatchObject({ alias: "אלגוריתמים" });
     await setAlias("x", "");
-    expect(courseName(c)).toBe(c.fullname);
+    expect(courseName(c)).toBe("אלגוריתמים - סמסטר א׳");
     expect((await getKV<Record<string, object>>(PREFS_KEY, {})).x).toEqual({ at: expect.any(Number) }); // cleared, and the other devices will know
   });
 

@@ -57,6 +57,9 @@ npm run check:bundle  # initial JS ≤ 480,000 B raw / 155,000 B gzip; CSS ≤ 1
 - `src/schedule/` timetable sources; data from the `data` branch via raw.githubusercontent.com, collected weekly by `.github/workflows/schedule-data.yml` (one job per source, each publishes itself with `tools/publish-data.sh`). Collectors in `tools/`. When GitHub's raw files don't answer, `source.ts` takes the same files from jsDelivr.
 - Merging two devices: `src/db/merge.ts` + `snapshot.ts`; a copy from before a merge is kept for 3 days (`src/backup/copies.ts`). The cloud backup is uploaded only when its content changed (`contentMark`), and a damaged one is replaced on the second sync that finds it so.
 - Every request has a time limit (`src/util/timeout.ts`). Days are counted by the calendar (`daysOn`, `studyDay`), never by adding 24 hours: the clock changes twice a year.
+- **Nothing jumps on the home screen**: every card that reads data calls `useHold(!read)` (`src/components/settle.tsx`), and `Settle` shows them together. A new home card must do the same (`e2e/solo.spec.ts` measures CLS).
+- **Course names**: always `courseName(c)` from `src/courses/prefs.ts` (the student's own name, else Moodle's without its long number, `shortName.ts`). Never print `c.fullname` on screen. App.tsx imports only `prefsCache.ts` (first-load size).
+- Landing texts used below the fold are in `LATER_KEYS` (`tools/i18n-split.mjs`) and load after the first screen. `public/haifa.html` is a redirect (`off: true` in `scripts/share-pages/build.mjs`).
 - Home cards are in `src/components/briefing/`, the room's signalling and connections in `src/social/signal.ts` and `peerConn.ts`, board drawing in `src/components/board/draw.ts`.
 - `src/demo/` demo mode (`HavrutaDemoDB`, `isDemo()`); use it for screenshots and tests, never real data.
 - `src/pages/AdminPage.tsx` owner panel (`#/admin`, needs the admin key).

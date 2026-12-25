@@ -6,6 +6,10 @@ test("a provider without a price list says that the budget is not kept", async (
   const ai = page.locator("#set-ai"), budget = ai.locator('input[type="number"]').last();
   await expect(budget).toBeEnabled(); await expect(ai).toContainText("הוצאה משוערת החודש");
   await ai.locator("select").first().selectOption("openai");
+  // OpenAI starts with an estimate that is marked and can be changed; a model we know nothing about has no price.
+  await expect(budget).toBeEnabled(); await expect(ai.locator("[data-estimated]")).toContainText("מחיר משוער");
+  await expect(ai.getByLabel("מחיר קלט")).toHaveValue("2");
+  await ai.locator('input[dir="ltr"]').first().fill("my-own-model");
   await expect(budget).toBeDisabled(); await expect(ai).toContainText("לא עוצר בקשות");
   // With the provider's own prices written, it is kept.
   await ai.getByLabel("מחיר קלט").fill("1.25"); await ai.getByLabel("מחיר פלט").fill("10");

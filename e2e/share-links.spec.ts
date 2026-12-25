@@ -64,9 +64,9 @@ test("Ben-Gurion: chosen already, password first, no extension offered", async (
 
 test("Haifa: chosen already, the copied link first, no extension that would fail there", async ({ page, errors }) => {
   void errors;
-  await page.addInitScript(() => sessionStorage.setItem("havruta.tour.seen", "1"));
-  await page.goto("./haifa.html");
-  await page.getByRole("link", { name: "מתחילים בחינם" }).first().click();
+  await page.addInitScript(() => { sessionStorage.setItem("havruta.tour.seen", "1"); sessionStorage.setItem("havruta.from", "haifa"); localStorage.setItem("havruta.lang", "he"); });
+  await page.goto("./haifa.html"); // no page of its own now: it leads to the app
+  await expect(page).not.toHaveURL(/haifa/);
   await page.getByRole("button", { name: /חברו את ה-Moodle/ }).first().click();
   for (const i of [0, 1]) await page.locator('input[autocomplete="new-password"]').nth(i).fill("sod-1234-x");
   await page.locator("form button:not([type=button])").first().click();
