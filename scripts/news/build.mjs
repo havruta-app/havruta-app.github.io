@@ -85,5 +85,5 @@ const posts = carousels.filter((c) => POSTS[c.id]).map((c) => (!wanted(c.id) && 
 });
 const videos = Object.entries(VIDEOS).map(([id, [date, he, en]]) => (!wanted(id) && old.videos.find((v) => v.id === id)) || { id, date, he, en, hook: plain(reels[id].hook), text: reels[id].b.map(plain) });
 const newest = (a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id);
-fs.writeFileSync(DATA, JSON.stringify({ posts: [...old.posts.filter((p) => p.fresh), ...posts.sort(newest)], videos: videos.sort(newest) }, null, 1) + "\n");
+fs.writeFileSync(DATA, JSON.stringify({ posts: [...old.posts.filter((p) => p.fresh), ...posts.sort(newest)], videos: [...old.videos.filter((v) => v.fresh), ...videos.sort(newest)] }, null, 1) + "\n");
 console.log(`${posts.length} posts, ${videos.length} videos, ${(fs.readdirSync(OUT).reduce((n, f) => n + fs.statSync(path.join(OUT, f)).size, 0) / 1e6).toFixed(1)} MB in public/news`);

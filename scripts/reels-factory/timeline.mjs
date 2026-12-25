@@ -8,11 +8,11 @@ export const VOICE = path.join(OUT, "_voice");
 const GAP = 0.2, LEAD = 0.12, TAIL = 1.7, MIN = 25.2;
 const round = (x) => Math.round(x * 1000) / 1000;
 
-export function timeline(reel, { url = (f) => `file://${f}`, draft = false } = {}) {
-  const lines = reel.lines.map((l, i) => { const f = path.join(VOICE, `${reel.n}-${i}`); return { ...l, i, wav: `${f}.wav`, voice: draft && !fs.existsSync(`${f}.json`) ? { dur: spoken(l).split(/\s+/).length / 2.3, words: [] } : JSON.parse(fs.readFileSync(`${f}.json`, "utf8")) }; });
+export function timeline(reel, { url = (f) => `file://${f}`, draft = false, min = MIN } = {}) {
+  const lines = reel.lines.map((l, i) => { const f = path.join(VOICE, `${reel.n}-${l.at ?? i}`); return { ...l, i, wav: `${f}.wav`, voice: draft && !fs.existsSync(`${f}.json`) ? { dur: spoken(l).split(/\s+/).length / 2.3, words: [] } : JSON.parse(fs.readFileSync(`${f}.json`, "utf8")) }; });
   const raw = LEAD + TAIL + lines.reduce((s, l) => s + l.voice.dur, 0) + GAP * (lines.length - 1);
   // A short reel gets a little more air between the lines, never slower speech.
-  const gap = GAP + Math.max(0, (MIN - raw) / (lines.length - 1));
+  const gap = GAP + Math.max(0, (min - raw) / (lines.length - 1));
   let t = LEAD; const visuals = [], captions = [], sfx = [], said = [];
   lines.forEach((l, i) => {
     const t0 = t, t1 = t + l.voice.dur, last = i === lines.length - 1; t = t1 + gap;

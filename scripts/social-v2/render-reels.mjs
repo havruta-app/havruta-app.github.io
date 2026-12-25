@@ -4,9 +4,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { execFileSync, spawn } from "node:child_process";
 import { icon, ICONS } from "./icons.mjs";
-import { reels } from "./reels.mjs";
+import { reels, siteReel } from "./reels.mjs";
 const { OUT, launch } = await import("../reels-factory/lib.mjs"), { stamp, timeline } = await import("../reels-factory/timeline.mjs");
-const args = process.argv.slice(2), only = args.find((a) => a.startsWith("--only="))?.slice(7).split(","), list = reels.filter((r) => !only || only.includes(r.n)), stills = args.includes("--stills");
+const args = process.argv.slice(2), only = args.find((a) => a.startsWith("--only="))?.slice(7).split(","), list = reels.filter((r) => !only || only.includes(r.n)), stills = args.includes("--stills"), site = args.includes("--site"); // --site: for the About us screen (site-videos.mjs)
 const FPS = 30, PY = process.env.REELS_PYTHON || "python3", OLD = path.join(ROOT, "scripts/reels-factory"), HERE = path.join(ROOT, "scripts/social-v2");
 const b64 = (f) => fs.readFileSync(f).toString("base64"), fd = path.join(ROOT, "node_modules/@fontsource-variable/rubik/files");
 export const fonts = [["hebrew", "U+0590-05FF,U+20AA,U+FB1D-FB4F"], ["latin", "U+0000-00FF,U+2000-206F,U+20AC,U+2190-2193,U+2212"]].map(([s, u]) => `@font-face{font-family:R;font-weight:300 900;unicode-range:${u};src:url(data:font/woff2;base64,${b64(path.join(fd, fs.readdirSync(fd).find((f) => f.startsWith(`rubik-${s}-wght`) && f.endsWith("normal.woff2"))))}) format("woff2")}`).join("");
@@ -26,13 +26,13 @@ async function cover(r, dir) {
   await p.waitForTimeout(150); await p.screenshot({ path: path.join(dir, "cover.png") }); await p.context().close();
 }
 /** A last word never stands alone on screen: it joins the phrase before it. */
-function tidy(T) { const out = []; for (const c of T.captions) { const p = out.at(-1); if (p && c.words.length === 1 && c.t0 - p.t1 < 0.05) { p.words.push(...c.words); p.t1 = c.t1; } else out.push(c); } T.captions = out; if (SOON) for (const v of T.visuals) if (v.clip || v.still) v.note = SOON; return T; }
+function tidy(T) { const out = []; for (const c of T.captions) { const p = out.at(-1); if (p && c.words.length === 1 && c.t0 - p.t1 < 0.05) { p.words.push(...c.words); p.t1 = c.t1; } else out.push(c); } T.captions = out; if (SOON && !site) for (const v of T.visuals) if (v.clip || v.still) v.note = SOON; return T; }
 async function one(r) {
-  const T = tidy(timeline(r, { draft: stills })), dir = path.join(OUT, `${r.n}-${r.slug}`), base = path.join(dir, `reel-${r.n}-${r.slug}`); fs.mkdirSync(dir, { recursive: true });
-  await cover(r, dir);
+  const T = tidy(site ? timeline(siteReel(r), { min: 0 }) : timeline(r, { draft: stills })), dir = path.join(OUT, site ? "_site" : `${r.n}-${r.slug}`), base = path.join(dir, `reel-${r.n}-${r.slug}`); fs.mkdirSync(dir, { recursive: true });
+  if (!site) await cover(r, dir);
   const p = await open(page(`<div id="track"><div id="bar"></div></div><div id="stage"></div><div id="cap"></div>`), r.n); await p.evaluate((T) => window.setup(T), T);
   if (stills) { const c = path.join(OUT, "_check"); fs.mkdirSync(c, { recursive: true }); for (const [i, v] of T.visuals.entries()) { await p.evaluate((t) => window.seek(t), v.t0 + (v.t1 - v.t0) * 0.8); await p.screenshot({ path: path.join(c, `${r.n}-${i}.jpg`), type: "jpeg", quality: 80 }); } await p.context().close(); console.log(r.n, T.dur.toFixed(1), "s (draft)"); return; }
-  const tj = path.join(dir, "timeline.json"), silent = path.join(OUT, `_${r.n}.mp4`), wv = path.join(OUT, `_${r.n}v.wav`), wc = path.join(OUT, `_${r.n}c.wav`); fs.writeFileSync(tj, JSON.stringify(T));
+  const tj = path.join(dir, site ? `${r.n}.json` : "timeline.json"), silent = path.join(OUT, `_${r.n}.mp4`), wv = path.join(OUT, `_${r.n}v.wav`), wc = path.join(OUT, `_${r.n}c.wav`); fs.writeFileSync(tj, JSON.stringify(T));
   execFileSync(PY, [path.join(OLD, "audio.py"), tj, wv, wc]);
   const ff = spawn("ffmpeg", ["-v", "error", "-y", "-f", "image2pipe", "-c:v", "mjpeg", "-r", String(FPS), "-i", "-", "-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p", "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-threads", "2", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", silent], { stdio: ["pipe", "inherit", "inherit"] }), done = new Promise((ok, no) => ff.on("close", (c) => (c ? no(new Error(`ffmpeg ${c}`)) : ok())));
   const cdp = await p.context().newCDPSession(p);
@@ -41,6 +41,11 @@ async function one(r) {
   const e = execFileSync("sh", ["-c", `ffmpeg -hide_banner -i "${wv}" -af loudnorm=I=-14:TP=-1.5:LRA=7:print_format=json -f null - 2>&1`]).toString(), m = JSON.parse(e.slice(e.lastIndexOf("{"), e.lastIndexOf("}") + 1));
   const norm = `loudnorm=I=-14:TP=-2:LRA=7:measured_I=${m.input_i}:measured_TP=${m.input_tp}:measured_LRA=${m.input_lra}:measured_thresh=${m.input_thresh}:offset=${m.target_offset},alimiter=limit=0.72:attack=2:release=60:level=disabled`;
   const mux = (w, af, out) => execFileSync("ffmpeg", ["-v", "error", "-y", "-i", silent, "-i", w, "-c:v", "copy", "-af", af, "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-movflags", "+faststart", out]);
+  if (site) {
+    // Small enough for a phone's connection: 720 wide, one sound channel.
+    execFileSync("ffmpeg", ["-v", "error", "-y", "-i", silent, "-i", wv, "-vf", "scale=720:-2", "-af", `${norm},afade=t=out:st=${T.dur - 0.3}:d=0.3`, "-c:v", "libx264", "-preset", "slow", "-crf", "30", "-threads", "2", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "72k", "-ac", "1", "-ar", "48000", "-map_metadata", "-1", "-movflags", "+faststart", path.join(dir, `${r.n}.mp4`)]);
+    for (const f of [silent, wv, wc]) fs.rmSync(f); console.log(r.n, "site", T.dur, "s"); return;
+  }
   mux(wv, norm, `${base}-voiced.mp4`); mux(wc, "anull", `${base}-clean.mp4`);
   fs.writeFileSync(path.join(dir, "subtitles.srt"), T.captions.map((c, i) => `${i + 1}\n${stamp(Math.max(0, c.t0), 1)} --> ${stamp(c.t1, 1)}\n\u200F${c.words.map((w) => w.w).join(" ")}\n`).join("\n"));
   fs.writeFileSync(path.join(dir, "voiceover-script.txt"), T.said.map((s) => `[${stamp(s.t)}–${stamp(s.t1)}] ${s.text}`).join("\n"));
