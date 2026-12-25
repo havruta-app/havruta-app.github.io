@@ -194,7 +194,7 @@ export function Connect() {
     setBusy(true);
     setMsg({ tone: "info", text: t("connect.autoWaiting") });
     try {
-      const res = await requestTokenViaExtension(siteUrl.trim().replace(/\/+$/, ""));
+      const res = await requestTokenViaExtension(siteUrl.trim().replace(/\/+$/, ""), inst?.ssoWantsUrl);
       setToken(res.token);
       if (!res.verified) setMsg({ tone: "info", text: t("connect.extUnverified") });
       await connect({ token: res.token });

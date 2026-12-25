@@ -28,10 +28,11 @@
  */
 import { decodeTokenUrl, signedFor } from "./token.js";
 import { MAX_PAGES, PORTALS, readPage, portalPage, selectorsOk, SELECTORS_URL } from "./portals.js";
+import { launchUrl, logoutUrl, nextStep, pageKind, ssoBack } from "./relogin.js";
 import { createReminders, REMIND_ALARM } from "./reminders.js";
 import { createWatch, WATCH_ALARM } from "./watch.js";
 import { cleanPhone, sendPush } from "./webpush.js";
-import { ALARM, createSessions, nextToken, rescueToken, ssoStart } from "./session.js";
+import { ALARM, createSessions, nextToken, rescueToken, ssoPath, ssoStart } from "./session.js";
 export { parseLaunchRedirect, siteVariants } from "./token.js";
 
 const APP_ORIGINS = ["https://havruta-app.github.io"];
@@ -277,13 +278,43 @@ async function finish(req, payload, { closeLaunchTab = true } = {}) {
   chrome.tabs.update(req.replyTabId, { active: true }).catch(() => {});
 }
 
-/** Save which tab is doing the login *before* navigating, so a fast redirect can't be missed. */
-async function startLaunch(req, tabId) {
+/**
+ * In the approval page's tab, or in a new one. The passport is saved *before* the page opens, so a fast redirect is
+ * recognised by its signature. A new tab opens straight at the address: an empty tab that is sent on at once sometimes stays empty.
+ */
+async function startLaunch(req, tabId, openerTabId) {
   req.passport = String(crypto.getRandomValues(new Uint32Array(1))[0]);
   req.launchTabId = tabId;
   await setReq(req);
-  const url = `${req.siteUrl}/admin/tool/mobile/launch.php?service=moodle_mobile_app&passport=${req.passport}&urlscheme=moodlemobile`;
-  await chrome.tabs.update(tabId, { url });
+  if (tabId) return void (await chrome.tabs.update(tabId, { url: launchUrl(req) }));
+  const tab = await chrome.tabs.create({ url: launchUrl(req), openerTabId });
+  if (!(await getReq(req.id))) return; // the key is already here
+  await setReq({ ...req, launchTabId: tab.id });
+  void inTurn(tab.id, () => readLaunchPage(tab.id)); // it may have loaded before we knew its number
+}
+
+/** One thing at a time for each tab: two "loaded" events in a row must not act twice, and none may get lost. */
+const queue = new Map();
+function inTurn(tabId, job) {
+  const next = (queue.get(tabId) ?? Promise.resolve()).then(job).catch(() => {});
+  queue.set(tabId, next);
+  void next.then(() => { if (queue.get(tabId) === next) queue.delete(tabId); });
+  return next;
+}
+/** The app login did not hand over a key: renew the login by itself (relogin.js), or say that this site refuses. */
+async function step(tabId, at, logoutHref) {
+  const req = await findByLaunchTab(tabId);
+  if (!req || req.session || req.files) return;
+  const sso = at === "blocked" && !req.step ? ssoBack(req, req.sso ?? (await sessions.site(req.siteUrl))?.sso ?? (await sessions.onlySso(req.siteUrl))) : null;
+  const logout = logoutUrl(req.siteUrl, logoutHref);
+  const next = nextStep(req, at, { sso: !!sso, logout: !!logout });
+  if (!next) return;
+  if (next === "fail") return finish(req, { ok: false, error: "LAUNCH_BLOCKED" });
+  const last = req.step === "logout";
+  await setReq({ ...req, step: next === "launch" ? (last ? "last" : req.step) : next, homed: req.homed || (next === "launch" && !last) });
+  await chrome.tabs.update(tabId, { url: next === "sso" ? sso : next === "logout" ? logout : launchUrl(req) }).catch(() => {});
+  // Some universities end their own login too and stay on a page of theirs, which the extension cannot see.
+  if (next === "logout") setTimeout(() => void inTurn(tabId, async () => { if ((await getReq(req.id))?.step === "logout") await step(tabId, "out"); }), 6000);
 }
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
@@ -302,14 +333,14 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       try { siteUrl = normaliseSite(msg.siteUrl); } catch (e) { return sendResponse({ ok: false, error: e.message }); }
       for (const old of await pending()) if (Date.now() - old.created > TIMEOUT_MS) await delReq(old.id);
       const id = crypto.randomUUID();
-      const req = { id, siteUrl, requestId: msg.requestId, replyTabId: sender.tab.id, created: Date.now(), files, session, portal: files && msg.portal === true, cloud: files && msg.cloud === true && siteUrl === CLOUD };
+      const req = { id, siteUrl, requestId: msg.requestId, replyTabId: sender.tab.id, created: Date.now(), files, session, sso: ssoPath(siteUrl, `${siteUrl}${typeof msg.sso === "string" ? msg.sso : ""}`), portal: files && msg.portal === true, cloud: files && msg.cloud === true && siteUrl === CLOUD };
       await setReq(req);
       // Already approved this Moodle site before: skip the approval page and go straight to Moodle.
       // Session mode has its own approval, also where the site itself was approved for something else.
       if ((await chrome.permissions.contains({ origins: [`${new URL(siteUrl).origin}/*`] })) && (!session || (await sessions.site(siteUrl)))) {
         if (files) { await finish(req, { ok: true }); return sendResponse({ ok: true }); }
-        const tab = await chrome.tabs.create({ url: "about:blank", openerTabId: sender.tab.id });
-        await (session ? startSession(req, tab.id) : startLaunch(req, tab.id));
+        if (session) await startSession(req, (await chrome.tabs.create({ url: "about:blank", openerTabId: sender.tab.id })).id);
+        else await startLaunch(req, undefined, sender.tab.id);
       } else {
         await chrome.tabs.create({ url: chrome.runtime.getURL(`connect.html?id=${id}`), openerTabId: sender.tab.id });
       }
@@ -422,23 +453,28 @@ const isLaunchPage = (url) => { try { return new URL(url).pathname.endsWith("/ad
 /** Read the token link from Moodle's launch page, for logins that end with a page instead of a redirect. */
 async function readLaunchPage(tabId) {
   if (!(await pending()).length) return;
+  // The tab as it is now: if it has already moved on, the next page brings an event of its own.
+  const tab = await chrome.tabs.get(tabId).catch(() => null), url = tab?.url;
+  if (!url || tab.status !== "complete" || tab.pendingUrl) return;
+  const mine = await findByLaunchTab(tabId), kind = mine && !mine.session && !mine.files ? pageKind(mine.siteUrl, url) : null;
+  if (kind && mine.step === "logout") return step(tabId, "out");
+  if (!isLaunchPage(url) && kind !== "home") return;
   try {
     const [res] = await chrome.scripting.executeScript({
       target: { tabId },
       func: () => {
         const a = document.getElementById("launchapp") || document.querySelector('a[href*="://token="]');
+        const logout = document.querySelector('a[href*="/login/logout.php"]')?.href ?? "";
         if (a) return { link: a.getAttribute("href") };
         // Moodle's own error page here: the app service is off, or not set up for logging in through a browser.
         const text = document.body?.innerText ?? "";
-        return { blocked: !document.querySelector('input[name="logintoken"], input[type="password"]') && (!!document.querySelector('[data-rel="fatalerror"], .errorbox, #page-admin-tool-mobile-launch .errormessage')
+        return { logout, blocked: !document.querySelector('input[name="logintoken"], input[type="password"]') && (!!document.querySelector('[data-rel="fatalerror"], .errorbox, #page-admin-tool-mobile-launch .errormessage')
           || /התוסף לא הוגדר|plugin is not (enabled|configured)|not enabled or configured|enablemobilewebservice/i.test(text)) };
       },
     });
     if (res?.result?.link) await handleTokenUrl(tabId, res.result.link);
-    else if (res?.result?.blocked) {
-      const req = await findByLaunchTab(tabId);
-      if (req && !req.session) await finish(req, { ok: false, error: "LAUNCH_BLOCKED" });
-    }
+    else if (kind === "home") { if (res?.result?.logout) await step(tabId, "home", res.result.logout); }
+    else if (res?.result?.blocked) await step(tabId, "blocked", res.result.logout);
   } catch {
     // No permission for this host (not a Moodle site we were allowed on): ignore.
   }
@@ -450,7 +486,7 @@ chrome.webRequest.onBeforeRedirect.addListener((d) => { if (d.tabId < 0) return;
 chrome.tabs.onUpdated.addListener((tabId, info, tab) => {
   // Some setups surface the custom-scheme URL as a navigation of the tab.
   if (info.url) void handleTokenUrl(tabId, info.url);
-  if (info.status === "complete" && tab?.url && isLaunchPage(tab.url)) void readLaunchPage(tabId);
+  if (info.status === "complete" && tab?.url) void inTurn(tabId, () => readLaunchPage(tabId));
   if (info.status === "complete" && tab?.url) void sessionTab(tabId, tab.url);
 });
 

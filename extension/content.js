@@ -52,7 +52,7 @@
       catch { send({ ok: false, error: "EXTENSION_ERROR" }); }
     }
     if ((d?.type === "havruta:request-token" || d?.type === "havruta:request-access" || d?.type === "MOODLE_SESSION_LOGIN") && typeof d.siteUrl === "string" && typeof d.requestId === "string") {
-      chrome.runtime.sendMessage({ type: d.type, siteUrl: d.siteUrl, requestId: d.requestId, portal: d.portal === true, cloud: d.cloud === true }, (res) => {
+      chrome.runtime.sendMessage({ type: d.type, siteUrl: d.siteUrl, requestId: d.requestId, sso: typeof d.sso === "string" ? d.sso : "", portal: d.portal === true, cloud: d.cloud === true }, (res) => {
         if (!res?.ok) window.postMessage({ type: "havruta:token-result", requestId: d.requestId, ok: false, error: res?.error ?? "EXTENSION_ERROR" }, location.origin);
       });
     }
