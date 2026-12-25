@@ -4,7 +4,7 @@
  * - Phone: a bottom bar with the four main places and "More", which opens a drawer with the rest.
  * The focus timer shows a small live countdown next to its item while a session runs.
  */
-import { Suspense, lazy, useState, type ReactNode } from "react";
+import { Suspense, lazy, useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { LANGUAGES, setLanguage } from "../i18n";
 import { mmss, useFocusRun } from "../planner/focusRun";
@@ -60,12 +60,17 @@ export interface NavProps {
   status: ReactNode;
   /** Offline, or something is waiting to be sent: the status shows without opening the profile. */
   attention?: boolean;
+  /** Split view: the sidebar folds to icons on windows under 1600px, and opens again afterwards. */
+  narrow?: boolean;
 }
 
-export function Sidebar({ items, active, badge, onLogout, status, attention }: NavProps) {
+export function Sidebar({ items, active, badge, onLogout, status, attention, narrow }: NavProps) {
   const { t } = useTranslation();
-  const [rail, setRail] = useState(() => localStorage.getItem(COLLAPSE_KEY) === "1");
-  const toggle = () => { const r = !rail; setRail(r); localStorage.setItem(COLLAPSE_KEY, r ? "1" : "0"); };
+  const [folded, setFolded] = useState(() => localStorage.getItem(COLLAPSE_KEY) === "1");
+  const [opened, setOpened] = useState(false); // opened by hand during split view
+  useEffect(() => { if (!narrow) setOpened(false); }, [narrow]);
+  const tight = !!narrow && innerWidth < 1600, rail = tight ? !opened : folded;
+  const toggle = () => { if (tight) { setOpened(!opened); return; } setFolded(!folded); localStorage.setItem(COLLAPSE_KEY, folded ? "0" : "1"); };
   const link = (n: NavItem) => {
     const on = active(n.id), b = badge(n.id);
     return (

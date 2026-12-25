@@ -1,2 +1,4 @@
 /* The course's own light behind its name, fading into the page instead of ending in a box. */
 .course-sky::before { content: ""; position: absolute; z-index: -1; inset: -3.9rem -50vw -9rem; pointer-events: none; background: radial-gradient(46rem 24rem at var(--sx) 0, color-mix(in srgb, var(--course-accent) 26%, transparent), transparent); mask-image: linear-gradient(#000 40%, transparent); -webkit-mask-image: linear-gradient(#000 40%, transparent); }
+/* In split view the glow stays inside its pane. */
+[data-side] .course-sky::before { inset-inline: -1rem; }

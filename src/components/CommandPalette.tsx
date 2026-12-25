@@ -9,6 +9,8 @@ import { vault } from "../crypto/vault";
 import { LANGUAGES, setLanguage } from "../i18n";
 import { resolvedDark, setTheme } from "../theme";
 import { go } from "./hooks";
+import { NEW_TAB, openTab, swapPanes, toggleSplitView } from "../workspace/actions";
+import { isEnabled, isSplit } from "../workspace/workspaceStore";
 import { isDemo } from "../demo/mode";
 import { askAi } from "../chat/open";
 import { normalize, rank, type Searchable } from "../search/fuzzy";
@@ -118,6 +120,14 @@ export default function CommandPalette({ onClose }: { onClose: () => void }) {
       const off = await modulesOff();
       const act = (id: string, icon: string, title: string, extra: string, hash: string): Item => ({ id: `x:${id}`, icon, kind: t("palette.kind.action"), group: "actions", title, extra, run: () => openHash(hash) });
       const at = (id: string) => `#/course/${encodeURIComponent(id)}`;
+      if (isEnabled()) {
+        const split = isSplit(), step = (id: string, icon: string, title: string, extra: string, run: () => void): Item => ({ id: `x:${id}`, icon, kind: t("palette.kind.action"), group: "actions", title, extra, run });
+        items.push(
+          step("newtab", "plus", t("workspace.openNew"), "new tab לשונית חדשה טאב", () => openTab(NEW_TAB)),
+          step("split", "split", t(split ? "workspace.unsplit" : "workspace.split"), "split view side by side screen פיצול מסך שני חלונות", () => toggleSplitView()),
+          ...(split ? [step("swap", "swap", t("workspace.swap"), "swap sides panes החלפת צדדים", swapPanes)] : []),
+        );
+      }
       items.push(
         act("timetable", "grid", t("nav.schedule"), "timetable weekly schedule מערכת שעות", "#/schedule"),
         act("mail", "mail", t("nav.mail"), "mail inbox outlook email דואר מייל תיבת דואר", "#/mail"),

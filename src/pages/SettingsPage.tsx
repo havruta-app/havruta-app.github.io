@@ -1,3 +1,4 @@
+import { usePane } from "../workspace/pane";
 import { MODULES, setModule, useModulesOff } from "../modules";
 import { useLiveQuery } from "dexie-react-hooks";
 import { CoursePrefsCard } from "../components/CourseNameEdit";
@@ -77,6 +78,7 @@ function CourseSettings() {
 }
 
 export function SettingsPage() {
+  const pane = usePane();
   const modsOff = useModulesOff();
   const { t, i18n } = useTranslation();
   const [openIds, setOpenIds] = useState<GroupId[]>(() => { try { const v: unknown = JSON.parse(localStorage.getItem(OPEN_KEY) ?? "[]"); return Array.isArray(v) ? v as GroupId[] : []; } catch { return []; } });
@@ -87,7 +89,7 @@ export function SettingsPage() {
   // Other screens ask for a card ("set-cloud", or a link to #/settings#set-cloud): open its group and scroll to it.
   useEffect(() => {
     const jump = () => {
-      const id = sessionStorage.getItem("havruta.scrollTo") ?? /^#\/settings#([\w-]+)$/.exec(location.hash)?.[1];
+      const id = sessionStorage.getItem("havruta.scrollTo") ?? /^#\/settings#([\w-]+)$/.exec(pane.hash())?.[1];
       if (!id) return;
       sessionStorage.removeItem("havruta.scrollTo");
       const g = GROUPS.find((x) => (x.ids as readonly string[]).includes(id));
@@ -96,8 +98,8 @@ export function SettingsPage() {
     };
     jump();
     addEventListener("havruta:settings-jump", jump);
-    addEventListener("hashchange", jump);
-    return () => { removeEventListener("havruta:settings-jump", jump); removeEventListener("hashchange", jump); };
+    const off = pane.listen(jump);
+    return () => { removeEventListener("havruta:settings-jump", jump); off(); };
   }, []);
   return (
     <div className="mx-auto max-w-2xl space-y-4">
@@ -334,7 +336,7 @@ function DataSettings() {
             try { const j = JSON.parse(await f.text()); await importSnapshot(j.snapshot ?? j); setMsg(t("settings.imported")); } catch (err) { setMsg(errMsg(err)); }
           }} />
         </label>
-        <Button variant="subtle" className="!border-red-200 !text-red-700 hover:!bg-red-50" onClick={async () => { if (confirm(t("settings.wipeAllConfirm"))) { await db.delete(); localStorage.clear(); location.reload(); } }}>{t("settings.wipeAll")}</Button>
+        <Button variant="subtle" className="!border-red-200 !text-red-700 hover:!bg-red-50" onClick={async () => { if (confirm(t("settings.wipeAllConfirm"))) { await db.delete(); localStorage.clear(); sessionStorage.clear(); location.reload(); } }}>{t("settings.wipeAll")}</Button>
       </div>
       {msg && <Alert tone="info">{msg}</Alert>}
     </Card>

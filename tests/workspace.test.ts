@@ -1,7 +1,8 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { conditioned, paneRule } from "../src/workspace/paneStyles";
 import { NEW_TAB, close, closeOthers, open, reorder, swap } from "../src/workspace/actions";
-import { MAX_TABS, cleanRoute, closeSplitIn, focusedId, fresh, outside, parse, show, type WorkspaceState } from "../src/workspace/workspaceStore";
+import { MAX_TABS, clampRatio, cleanRoute, closeSplitIn, focusedId, fresh, outside, parse, show, type WorkspaceState } from "../src/workspace/workspaceStore";
+import { clickMeans, ratioAt } from "../src/workspace/WorkspaceTabBar";
 
 const routes = (s: WorkspaceState) => s.tabs.map((t) => t.route);
 const at = (s: WorkspaceState, route: string) => s.tabs.find((t) => t.route === route)!.id;
@@ -79,7 +80,11 @@ describe("split view", () => {
     expect([main(t), side(t)]).toEqual(["#/calendar", "#/grades"]);
     expect(focusedId(t)).toBe(focusedId(s));
   });
-
+  it("measures the divider from the right in Hebrew and from the left in English", () => {
+    const box = { left: 100, right: 1100 };
+    expect(ratioAt(400, box, false)).toBeCloseTo(0.3); expect(ratioAt(400, box, true)).toBeCloseTo(0.7);
+    expect(ratioAt(0, box, false)).toBe(0.28); expect(clampRatio(NaN)).toBe(0.5);
+  });
 });
 
 describe("what is saved", () => {
@@ -94,6 +99,14 @@ describe("what is saved", () => {
     for (const h of ["#/", "#", "", "#/schedule", "#/settings#set-cloud", "#/course/a%3A1?tab=notes"]) expect(outside(h)).toBe(false);
     expect(parse(JSON.stringify({ ...three, tabs: [...three.tabs, { id: "z", route: "#/s/secret" }] }))!.tabs).toHaveLength(3);
     expect(cleanRoute("#")).toBe("#/");
+  });
+});
+
+describe("clicks on links", () => {
+  const e = { button: 0, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false };
+  it("Ctrl, Cmd and the middle button open a tab, Alt splits, anything else is a plain click", () => {
+    expect([clickMeans({ ...e, ctrlKey: true }), clickMeans({ ...e, metaKey: true }), clickMeans({ ...e, button: 1 }), clickMeans({ ...e, altKey: true }), clickMeans(e), clickMeans({ ...e, shiftKey: true }), clickMeans({ ...e, button: 2 })])
+      .toEqual(["tab", "tab", "tab", "split", null, null, null]);
   });
 });
 

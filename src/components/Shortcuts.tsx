@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { GO_KEYS, goTarget, isHelpKey, isTyping, keyLetter } from "../lib/keys";
 import { useFocusTrap } from "./useFocusTrap";
 import { AppIcon } from "./ui/AppIcons";
+import { isEnabled } from "../workspace/workspaceStore";
 
 /** Keyboard shortcuts: "g" then a letter to move between pages, "?" for the list. Off while typing. */
 export function Shortcuts() {
@@ -34,6 +35,10 @@ export function Shortcuts() {
   const rows: [string, string][] = [
     ["Ctrl / ⌘ + K", t("keys.palette")],
     ...Object.keys(GO_KEYS).map((k) => [`g ${k}`, t(`keys.go.${k}`)] as [string, string]),
+    ...(isEnabled() ? [
+      ["Alt + T", t("workspace.openNew")], ["Alt + W", t("workspace.close")], ["Alt + Shift + T", t("workspace.reopen")], ["Alt + 1–9", t("workspace.goTab")],
+      ["Alt + \\", t("workspace.splitToggle")], ["Ctrl / ⌘ + click", t("workspace.linkTab")], ["Alt + click", t("workspace.linkSplit")],
+    ] as [string, string][] : []),
     ["?", t("keys.help")],
     ["Esc", t("keys.close")],
   ];

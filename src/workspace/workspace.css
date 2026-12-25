@@ -1,0 +1,42 @@
+/* Tabs and split view. Loaded only on wide screens, once the app is open. */
+/* What sticks below the header sticks below the tabs, and in a pane below its heading. */
+.ws-bar .top-14 { top: 5.75rem; }
+.ws-bar .lg\:top-20 { top: 7.25rem; }
+[data-split-pane] .top-14 { top: 2rem; }
+[data-split-pane] .lg\:top-20 { top: 3rem; }
+.ws-tabs { border-top: 1px solid rgb(148 163 184 / .16); animation: ws-in .22s ease-out; }
+@keyframes ws-in { from { height: 0; opacity: 0; } }
+.ws-tab { display: flex; align-items: center; flex: 0 1 auto; width: 10.5rem; min-width: 5.5rem; height: 1.75rem; border-radius: .6rem; color: var(--color-slate-600); transition: background-color .15s, color .15s; }
+.ws-tab:hover { background: rgb(148 163 184 / .14); color: var(--color-slate-900); }
+.ws-tab[data-up] { background: rgb(148 163 184 / .16); }
+.ws-tab[data-on] { background: var(--surface, #fff); color: var(--color-slate-900); font-weight: 600; box-shadow: 0 0 0 1px rgb(148 163 184 / .28), 0 1px 3px rgb(15 23 42 / .08); }
+.ws-tabs ul { scrollbar-width: none; }
+.ws-btn { display: grid; place-items: center; flex: none; width: 2rem; height: 2rem; border-radius: .6rem; font-size: 1rem; color: var(--color-slate-500); transition: background-color .15s, color .15s; }
+.ws-btn:hover { background: rgb(148 163 184 / .2); color: var(--color-slate-900); }
+.ws-btn[aria-pressed="true"] { color: var(--color-brand-700); }
+.ws-tiny { width: 1.5rem; height: 1.5rem; border-radius: .45rem; font-size: .75rem; }
+.ws-x { opacity: 0; }
+.ws-tab:hover .ws-x, .ws-tab[data-on] .ws-x, .ws-x:focus-visible { opacity: 1; }
+@media (pointer: coarse) { .ws-x { opacity: 1; } }
+.ws-dot { flex: none; width: .5rem; height: .5rem; border-radius: 50%; background: var(--course-accent, var(--color-slate-400)); }
+
+.ws-tiles { display: grid; gap: .625rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 11.5rem), 1fr)); }
+.ws-tile { display: flex; align-items: center; gap: .75rem; min-width: 0; min-height: 3.5rem; padding: .5rem .75rem; border: 1px solid var(--color-slate-200); border-radius: 1rem; background: var(--surface, #fff); font-size: .875rem; font-weight: 500; color: var(--color-slate-800); transition: border-color .15s, box-shadow .15s; }
+.ws-tile:hover { border-color: var(--color-brand-500); box-shadow: 0 6px 16px -10px rgb(15 23 42 / .35); }
+
+.ws-split { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }
+.ws-grid { display: grid; height: 100%; grid-template-columns: minmax(330px, var(--a, 1fr)) 6px minmax(330px, var(--b, 1fr)); grid-template-rows: minmax(0, 1fr); }
+[data-side] { position: relative; grid-row: 1; min-width: 0; overflow: hidden auto; overscroll-behavior: contain; }
+[data-side="primary"] { grid-column: 1; }
+[data-side="secondary"] { grid-column: 3; }
+.ws-page { padding: .75rem 1rem 5rem; }
+.ws-head { position: sticky; top: 0; z-index: 15; display: flex; align-items: center; gap: .4rem; height: 2rem; padding-inline: 1rem .5rem; font-size: .75rem; color: var(--color-slate-600); background: color-mix(in oklab, var(--color-slate-50) 92%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid rgb(148 163 184 / .2); }
+.ws-head::before { content: ""; position: absolute; inset: 0 0 auto; height: 2px; background: var(--spectrum); opacity: 0; transition: opacity .15s; }
+[data-pane-in-use] .ws-head { color: var(--color-slate-900); font-weight: 600; }
+[data-pane-in-use] .ws-head::before { opacity: 1; }
+.ws-divider { grid-column: 2; grid-row: 1; position: relative; cursor: col-resize; touch-action: none; background: rgb(148 163 184 / .2); transition: background-color .15s; }
+.ws-divider::before { content: ""; position: absolute; inset-block: 0; inset-inline: -4px; z-index: 16; }
+.ws-divider::after { content: ""; position: absolute; top: calc(50% - 1.25rem); inset-inline: 1.5px; height: 2.5rem; border-radius: 9px; background: var(--color-slate-400); }
+.ws-divider:hover, .ws-divider:focus-visible, .ws-divider[data-held] { background: color-mix(in oklab, var(--color-brand-600) 45%, transparent); }
+@media (prefers-reduced-motion: reduce) { .ws-tabs { animation: none; } }
+@media print { .ws-split { display: block; height: auto; overflow: visible; } .ws-grid { display: block; height: auto; } [data-side]:not([data-pane-in-use]), .ws-head, .ws-divider { display: none; } [data-side] { overflow: visible; } }

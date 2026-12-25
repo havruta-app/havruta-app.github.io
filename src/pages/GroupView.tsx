@@ -2,6 +2,8 @@
  * Inside a study group: one calm header, one row of tabs, and only one thing on screen at a time.
  * Inviting, naming and leaving wait behind buttons.
  */
+import { useClaim } from "../workspace/claim";
+import { usePane } from "../workspace/pane";
 import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
@@ -31,7 +33,7 @@ const Whiteboard = lazy(() => import("../components/Whiteboard"));
 
 const TABS = [["chat", "chat"], ["board", "shapes"], ["tasks", "checkSquare"], ["room", "headphones"], ["ai", "sparkles"]] as const;
 type Tab = (typeof TABS)[number][0];
-const tabFromHash = (): Tab => { const v = new URLSearchParams(location.hash.split("?")[1] ?? "").get("tab"); return TABS.find(([id]) => id === v)?.[0] ?? "chat"; };
+const tabFromHash = (hash: string): Tab => { const v = new URLSearchParams(hash.split("?")[1] ?? "").get("tab"); return TABS.find(([id]) => id === v)?.[0] ?? "chat"; };
 
 export function GroupView({ g, courseName }: { g: Group; courseName: string }) {
   const { t } = useTranslation();
@@ -46,10 +48,11 @@ export function GroupView({ g, courseName }: { g: Group; courseName: string }) {
   const present = usePresence(g, !!room);
   // On every tab, not only the discussion: who is in the group, and a new key.
   useEffect(() => { let stop: (() => void) | undefined, gone = false; void import("../social/groupSync").then((m) => { if (!gone) stop = m.watchMembers(g.id); }).catch(() => {}); return () => { gone = true; stop?.(); }; }, [g.id]);
-  const [tab, setTabState] = useState<Tab>(tabFromHash);
+  const pane = usePane();
+  const [tab, setTabState] = useState<Tab>(() => tabFromHash(pane.hash()));
   const [dialog, setDialog] = useState<"invite" | "settings" | null>(null);
   // The address keeps the tab, so a refresh or the back button lands in the same place.
-  const setTab = (x: Tab) => { setTabState(x); history.replaceState(history.state, "", `#/groups/${g.id}${x === "chat" ? "" : `?tab=${x}`}`); };
+  const setTab = (x: Tab) => { setTabState(x); pane.replace(`#/groups/${g.id}${x === "chat" ? "" : `?tab=${x}`}`); };
   const here = room ? room.view().length + 1 : present.length;
 
   const tabs = (
@@ -92,14 +95,27 @@ export function GroupView({ g, courseName }: { g: Group; courseName: string }) {
         {tab === "chat" && <Feed courseHash={g.courseHash} groupId={g.id} context={courseName} showAds={false} staffName={staffName} />}
         {tab === "tasks" && <GroupBoard g={g} />}
         {tab === "ai" && <GroupAi g={g} courseName={courseName} />}
-        {tab === "room" && (room ? <RoomView room={room} groupName={g.name} onBoard={() => setTab("board")} />
+        {tab === "room" && (room ? <Once what={`room:${g.id}`}><RoomView room={room} groupName={g.name} onBoard={() => setTab("board")} /></Once>
           : <Enter g={g} staffName={staffName} icon="headphones" title={t("room.title")} body={present.length ? t("room.presentNow", { count: present.length, names: present.join(", ") }) : t("group.roomEmpty")} cta={t("room.join")} />)}
         {tab === "board" && (room
-          ? <Fill>{(h) => <Suspense fallback={<div className="skeleton rounded-2xl" style={{ height: h }} />}><Whiteboard room={room} height={h} corner={<RoomStrip room={room} bare />} /></Suspense>}</Fill>
+          ? <Once what={`board:${g.id}`} board><Fill>{(h) => <Suspense fallback={<div className="skeleton rounded-2xl" style={{ height: h }} />}><Whiteboard room={room} height={h} corner={<RoomStrip room={room} bare />} /></Suspense>}</Fill></Once>
           : <Enter g={g} staffName={staffName} icon="shapes" title={t("board.title")} body={t("group.boardEmpty")} cta={t("group.openBoard")} />)}
       </div>
       {dialog === "invite" && <InviteDialog g={g} courseName={courseName} ring={look.color.ring} onClose={() => setDialog(null)} />}
       {dialog === "settings" && <SettingsDialog g={g} onClose={() => setDialog(null)} />}
+    </div>
+  );
+}
+
+/** A live room or its board is drawn in one pane at a time; the other pane offers the way to it. */
+function Once({ what, board, children }: { what: string; board?: boolean; children: ReactNode }) {
+  const { t } = useTranslation(), { takenBy, goThere } = useClaim(what);
+  if (!takenBy) return children;
+  return (
+    <div className="flex min-h-80 flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-slate-300 px-6 py-12 text-center" data-room-taken>
+      <IconBadge n={board ? "shapes" : "headphones"} tone="teal" size={44} />
+      <p className="font-semibold text-slate-900">{t(board ? "workspace.boardOpen" : "workspace.roomOpen")}</p>
+      <Button onClick={goThere}>{t("workspace.goToPane")}</Button>
     </div>
   );
 }

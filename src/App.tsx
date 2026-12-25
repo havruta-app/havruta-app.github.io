@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useRef, useState, useMemo } from "react";
+import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState, useMemo, useSyncExternalStore } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { COLORS_KEY, useCoursePrefs } from "./courses/prefs";
 import { db, getKV } from "./db/db";
@@ -9,8 +9,11 @@ import { setFocusWords } from "./planner/focusRun";
 import { vault } from "./crypto/vault";
 import { resolvedDark, setTheme } from "./theme";
 import { watchSpotlight } from "./components/spotlight";
-import { go, useOnline, useRoute, useUnlocked, fromUrl, usePageTitle } from "./components/hooks";
-import { parseInvite } from "./social/groups";
+import { go, useOnline, useUnlocked, fromUrl, usePageTitle } from "./components/hooks";
+import { useView } from "./workspace/useView";
+import { WorkspaceViewport } from "./workspace/WorkspaceViewport";
+import { closeSplit, getState, hashOf, isSplit, setEnabled, subscribe } from "./workspace/workspaceStore";
+import { parseInvite } from "./social/invite";
 import type { Group } from "./db/db";
 import { LockScreen } from "./pages/LockScreen";
 import { Landing } from "./pages/LockScreen";
@@ -52,7 +55,6 @@ const InstallBanner = lazy(() => import("./components/InstallBanner").then((m) =
 // Only the sample data shows it.
 const DemoBanner = lazy(() => import("./components/DemoBanner").then((m) => ({ default: m.DemoBanner })));
 import { modulesOff } from "./modules";
-import { campusOf } from "./campus/registry";
 import { isDemo } from "./demo/mode";
 const AnnouncementBanner = lazy(() => import("./components/ModerationUI").then((m) => ({ default: m.AnnouncementBanner })));
 const LockNotice = lazy(() => import("./components/ModerationUI").then((m) => ({ default: m.LockNotice })));
@@ -62,6 +64,8 @@ import { setCountedHere, startAnalytics } from "./analytics";
 import { screenOf, trackScreen } from "./usageLazy";
 const Shortcuts = lazy(() => import("./components/Shortcuts").then((m) => ({ default: m.Shortcuts })));
 const CommandPalette = lazy(() => import("./components/CommandPalette"));
+const WorkspaceTabBar = lazy(() => import("./workspace/WorkspaceTabBar"));
+const Launcher = lazy(() => import("./workspace/Launcher"));
 const Tour = lazy(() => import("./tour/Tour"));
 const RoomDock = lazy(() => import("./components/RoomDock"));
 import { useActiveRoom } from "./social/activeRoom";
@@ -93,7 +97,7 @@ export default function App() {
   useEffect(watchSpotlight, []);
   useEffect(() => { const id = setTimeout(() => void loadIcons(), 1500); return () => clearTimeout(id); }, []);
   useCoursePrefs(); // keeps course names of your own and hidden courses fresh across the app
-  const route = useRoute();
+  const view = useView(), route = view.route;
   const pageName = !unlocked || !texts ? "" : t(`nav.${(TITLED as readonly string[]).includes(route[0] ?? "") ? route[0] : route[0] === "course" ? "courses" : route.length ? "main" : "dashboard"}`);
   usePageTitle(unlocked && route[0] === "course" ? null : route.length && !(TITLED as readonly string[]).includes(route[0]) ? "" : pageName, t("app.name"));
   // For returning to a scroll position (scroll.ts): which page is really on the screen.
@@ -141,7 +145,7 @@ export default function App() {
   // The guided tour: started from the demo banner, Settings or the help bubble, and by itself (below).
   const [tour, setTour] = useState(false);
   useEffect(() => {
-    const h = () => setTour(true);
+    const h = () => { if (isSplit()) closeSplit(); setTour(true); }; // it points at things across the whole window
     window.addEventListener("havruta:tour", h);
     return () => window.removeEventListener("havruta:tour", h);
   }, []);
@@ -197,7 +201,10 @@ export default function App() {
   const hasHours = useLiveQuery(async () => unlocked && !(await modulesOff()).includes("hours") && (await db.kv.where("key").startsWith("private.hours.p.").filter((r) => !!r.value).count()) > 0, [unlocked]) ?? false;
 
   // For universities and colleges that have a Campus Pack, for the site's owner, and in demo mode.
-  const hasCampus = useLiveQuery(async () => unlocked && (isDemo() || (await db.accounts.toArray()).some((a) => campusOf(a.institutionId, a.siteUrl))), [unlocked]) ?? false;
+  const hasCampus = useLiveQuery(async () => {
+    const accounts = unlocked && !isDemo() ? await db.accounts.toArray() : [];
+    return accounts.length ? import("./campus/registry").then((m) => accounts.some((a) => m.campusOf(a.institutionId, a.siteUrl)), () => false) : unlocked && isDemo();
+  }, [unlocked]) ?? false;
 
   const nav: NavItem[] = [
     { id: "", label: t("nav.dashboard"), icon: "sun", tone: "amber", group: "main" },
@@ -235,39 +242,50 @@ export default function App() {
     return () => clearTimeout(id);
   }, [home]);
 
+  const shell = unlocked && route[0] !== "s" && route[0] !== "about";
+  // Tabs and split view: on wide screens, once unlocked, and never over an invitation or a pairing.
+  const wide = useSyncExternalStore((f) => { const m = matchMedia("(min-width: 1024px)"); m.addEventListener("change", f); return () => m.removeEventListener("change", f); }, () => matchMedia("(min-width: 1024px)").matches);
+  const tabbed = shell && wide && texts && !pair && !invite;
+  useLayoutEffect(() => setEnabled(tabbed), [tabbed]);
+  const bar = useSyncExternalStore(subscribe, () => getState().tabs.length > 1) && tabbed || view.split;
+
   const firstScreen = !unlocked && (route[0] === "about" || (!isDemo() && route[0] !== "s" && route[0] !== "news" && route[0] !== "admin"));
   if (!texts && !firstScreen) return <WaitForTexts />;
 
-  let page;
-  // The admin key setup needs no vault and no Moodle: it only makes a key pair in this browser.
-  if (route[0] === "admin" && !ownerEnabled()) page = <AdminSetup />;
-  else if (route[0] === "s") page = <GuestView route={route} />;
-  else if (route[0] === "about") page = <Landing started onStart={() => go("")} />;
-  else if (route[0] === "news") page = <NewsPage />;
-  else if (!unlocked && isDemo()) page = <DemoOpening />;
-  else if (!unlocked) page = <>{pair && <div className="mx-auto mb-4 max-w-md"><Alert tone="info"><AppIcon n="phone" /> {t("pair.unlockFirst")}</Alert></div>}<LockScreen /></>;
-  else if (pair) page = <PairReceive blob={pair.blob} onDone={() => setPair(null)} />;
-  else if (invite) page = <JoinGroup group={invite} onDone={() => { setInvite(null); go("groups"); }} />;
-  else if (route[0] === "connect") page = <Connect />;
-  else if (route[0] === "course" && route[1]) page = <CoursePage key={route[1]} courseId={fromUrl(route[1])} />;
-  else if (route[0] === "groups") page = <GroupsPage groupId={route[1]} />;
-  else if (route[0] === "settings") page = <SettingsPage />;
-  else if (route[0] === "grades") page = <GradesPage />;
-  else if (route[0] === "calendar") page = <CalendarPage />;
-  else if (route[0] === "focus") page = <FocusPage />;
-  else if (route[0] === "mail") page = <MailPage />;
-  else if (route[0] === "schedule") page = <SchedulePage />;
-  else if (route[0] === "free") page = <FreePage />;
-  else if (route[0] === "campus") page = <CampusPage />;
-  else if (route[0] === "miluim") page = <MiluimPage />;
-  else if (route[0] === "hours") page = <HoursPage />;
-  else if (route[0] === "courses") page = <Dashboard mode="courses" />;
-  else if (route[0] === "messages") page = <div className="mx-auto max-w-4xl space-y-4"><PageTitle n="megaphone" tone="violet">{t("forums.allTitle")}</PageTitle><Announcements initialOpen={new URLSearchParams(location.hash.split("?")[1] ?? "").get("d") ?? undefined} /></div>;
-  else if (route[0] === "recordings") page = <RecordingsPage />;
-  else if (route[0] === "cards") page = <StudyToolsPage kind="cards" />;
-  else if (route[0] === "notes") page = <StudyToolsPage kind="notes" />;
-  else if (route[0] === "admin") page = <AdminPage />;
-  else page = <Dashboard />;
+  const render = (route: string[], id: string) => {
+    let page;
+    // The admin key setup needs no vault and no Moodle: it only makes a key pair in this browser.
+    if (route[0] === "admin" && !ownerEnabled()) page = <AdminSetup />;
+    else if (route[0] === "s") page = <GuestView route={route} />;
+    else if (route[0] === "about") page = <Landing started onStart={() => go("")} />;
+    else if (route[0] === "news") page = <NewsPage />;
+    else if (!unlocked && isDemo()) page = <DemoOpening />;
+    else if (!unlocked) page = <>{pair && <div className="mx-auto mb-4 max-w-md"><Alert tone="info"><AppIcon n="phone" /> {t("pair.unlockFirst")}</Alert></div>}<LockScreen /></>;
+    else if (pair) page = <PairReceive blob={pair.blob} onDone={() => setPair(null)} />;
+    else if (invite) page = <JoinGroup group={invite} onDone={() => { setInvite(null); go("groups"); }} />;
+    else if (route[0] === "new") page = <Launcher />;
+    else if (route[0] === "connect") page = <Connect />;
+    else if (route[0] === "course" && route[1]) page = <CoursePage key={route[1]} courseId={fromUrl(route[1])} />;
+    else if (route[0] === "groups") page = <GroupsPage groupId={route[1]} />;
+    else if (route[0] === "settings") page = <SettingsPage />;
+    else if (route[0] === "grades") page = <GradesPage />;
+    else if (route[0] === "calendar") page = <CalendarPage />;
+    else if (route[0] === "focus") page = <FocusPage />;
+    else if (route[0] === "mail") page = <MailPage />;
+    else if (route[0] === "schedule") page = <SchedulePage />;
+    else if (route[0] === "free") page = <FreePage />;
+    else if (route[0] === "campus") page = <CampusPage />;
+    else if (route[0] === "miluim") page = <MiluimPage />;
+    else if (route[0] === "hours") page = <HoursPage />;
+    else if (route[0] === "courses") page = <Dashboard mode="courses" />;
+    else if (route[0] === "messages") page = <div className="mx-auto max-w-4xl space-y-4"><PageTitle n="megaphone" tone="violet">{t("forums.allTitle")}</PageTitle><Announcements initialOpen={new URLSearchParams(hashOf(id).split("?")[1] ?? "").get("d") ?? undefined} /></div>;
+    else if (route[0] === "recordings") page = <RecordingsPage />;
+    else if (route[0] === "cards") page = <StudyToolsPage kind="cards" />;
+    else if (route[0] === "notes") page = <StudyToolsPage kind="notes" />;
+    else if (route[0] === "admin") page = <AdminPage />;
+    else page = <Dashboard />;
+    return page;
+  };
 
   const status = (
     <>
@@ -279,15 +297,14 @@ export default function App() {
       )}
     </>
   );
-  const shell = unlocked && route[0] !== "s" && route[0] !== "about";
   const logout = unlocked && !isDemo() ? () => vault.lock() : undefined;
   const navProps = { items: nav, active, badge, onSearch: openPalette, onLogout: logout, status, attention: !online || queued > 0 };
 
   return (
     <div className="min-h-dvh md:flex">
       <a href="#main" onClick={(e) => { e.preventDefault(); document.getElementById("main")?.focus(); }} className="sr-only focus:not-sr-only focus:fixed focus:start-2 focus:top-2 focus:z-50 focus:rounded-lg focus:bg-brand-700 focus:px-4 focus:py-2 focus:text-white">{t("a11y.skip")}</a>
-      {shell && <Sidebar {...navProps} />}
-      <div className="min-w-0 flex-1">
+      {shell && <Sidebar {...navProps} narrow={view.split} />}
+      <div className={`min-w-0 flex-1 ${bar ? "ws-bar" : ""} ${view.split ? "ws-split" : ""}`}>
         <header className={`glass sticky top-0 z-20 border-b border-slate-200/70 ${shell ? "md:hidden" : ""}`}>
           <div className="mx-auto flex max-w-6xl items-center gap-2 px-4 py-2.5 sm:gap-3">
             <a href="#/" className="group flex min-h-11 items-center gap-2 font-extrabold text-slate-900">
@@ -316,13 +333,14 @@ export default function App() {
           </div>
         </header>
         {shell && (
-          <div className="glass no-print sticky top-0 z-20 hidden h-14 border-b border-slate-200/70 md:block">
-            <div className="mx-auto flex h-full max-w-6xl items-center gap-4 px-8 text-xs">
+          <div className="glass no-print sticky top-0 z-20 hidden border-b border-slate-200/70 md:block">
+            <div className="mx-auto flex h-14 max-w-6xl items-center gap-4 px-8 text-xs">
               <button type="button" onClick={openPalette} aria-label={t("palette.open")} className="flex h-9 w-full max-w-sm items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-500 transition hover:border-slate-300 hover:text-slate-800">
                 <AppIcon n="search" /><span className="min-w-0 flex-1 truncate text-start">{t("palette.placeholder")}</span><kbd dir="ltr" className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-600">{isMac() ? "⌘K" : "Ctrl K"}</kbd>
               </button>
-              <span className="ms-auto flex items-center gap-3"><a href="#/focus"><FocusPill /></a>{status}</span>
+              <span className="ms-auto flex items-center gap-3"><a href="#/focus"><FocusPill /></a>{status}{tabbed && <Suspense fallback={<span className="w-16" />}><WorkspaceTabBar part="buttons" /></Suspense>}</span>
             </div>
+            {tabbed && bar && <Suspense fallback={<div className="h-9" />}><WorkspaceTabBar part="bar" /></Suspense>}
           </div>
         )}
         {isDemo() && <Suspense fallback={<div className="h-[50px]" />}><DemoBanner /></Suspense>}
@@ -333,14 +351,16 @@ export default function App() {
         <UpdateBanner />
         {unlocked && <Suspense fallback={null}><AnnouncementBanner /><LockNotice /></Suspense>}
         <p className="sr-only" aria-live="polite">{unlocked && (!route.length || route[0] === "course" || (TITLED as readonly string[]).includes(route[0])) ? pageName : ""}</p>
-        <main id="main" tabIndex={-1} className="mx-auto max-w-6xl px-4 pb-24 pt-3 outline-none sm:pt-5 md:px-8">
-          <ErrorBoundary resetKey={route.join("/")}>
-            <Suspense fallback={<PageSkeleton />}>
-              <div key={route.join("/")} className="animate-fade-up [animation-duration:.35s]">{page}</div>
-            </Suspense>
-          </ErrorBoundary>
+        <main id="main" tabIndex={-1} className={view.split ? "min-h-0 flex-1 outline-none" : "mx-auto max-w-6xl px-4 pb-24 pt-3 outline-none sm:pt-5 md:px-8"}>
+          <WorkspaceViewport view={view}>{(p) => (
+            <ErrorBoundary resetKey={p.route.join("/")}>
+              <Suspense fallback={<PageSkeleton />}>
+                <div key={p.route.join("/")} className="animate-fade-up [animation-duration:.35s]">{render(p.route, p.id)}</div>
+              </Suspense>
+            </ErrorBoundary>
+          )}</WorkspaceViewport>
         </main>
-        <footer className={`mx-auto max-w-6xl space-y-4 px-4 md:px-8 ${shell ? "pb-36 md:pb-8" : "pb-8"}`}>
+        <footer hidden={view.split} className={`mx-auto max-w-6xl space-y-4 px-4 md:px-8 ${shell ? "pb-36 md:pb-8" : "pb-8"}`}>
           {unlocked && <Suspense fallback={null}><AdSlot variant="banner" context="general" seed={new Date().getDate()} /></Suspense>}
           <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 border-t border-slate-200 pt-4 text-xs text-slate-500">
             <a href="#/about" className="hover:underline">{t("footer.about")}</a>
