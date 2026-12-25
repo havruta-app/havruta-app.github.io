@@ -316,7 +316,7 @@ function AgendaWidget({ onAdd, sees }: { sees: Lens["sees"]; onAdd: (d: Personal
     </li>
   );
   // A phone starts with what is still ahead; the whole day and tomorrow open with one tap.
-  const phone = useNarrow(640), [whole, setWhole] = useState(!phone);
+  const phone = useNarrow(640), [opened, setWhole] = useState(false), whole = opened || !phone; // follows the width: a split pane or a turned phone starts narrow
   const long = todayRows.length + tomorrowRows.length > 4, ahead = todayRows.filter((r) => !r.personal?.done && (r.end ?? r.start ?? 1e4) > nowMin).slice(0, 3);
   const short = long && !whole && ahead.length > 0, rows = short ? ahead : todayRows;
   // The line sits before the first item that hasn't started yet.
@@ -382,7 +382,7 @@ function AgendaWidget({ onAdd, sees }: { sees: Lens["sees"]; onAdd: (d: Personal
       </div>}
       <div className="mt-auto flex items-center justify-between gap-3 pt-2">
         <a href="#/calendar" className="act">{t("brief.fullCalendar")}</a>
-        {long && ahead.length > 0 && <button type="button" data-whole-day aria-expanded={!short} onClick={() => setWhole(!whole)} className="act sm:hidden">{t(short ? "brief.wholeDay" : "brief.lessDay")}</button>}
+        {long && ahead.length > 0 && <button type="button" data-whole-day aria-expanded={!short} onClick={() => setWhole(!opened)} className="act sm:hidden">{t(short ? "brief.wholeDay" : "brief.lessDay")}</button>}
       </div>
     </Widget>
   );
