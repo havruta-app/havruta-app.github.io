@@ -26,7 +26,7 @@ export function GradeMatrix({ base }: { base: Omit<NeedInput, "target" | "assume
         {t("analytics.step")}
         {[5, 10].map((s) => <button key={s} type="button" onClick={() => setStep(s)} className={`rounded-lg px-2 py-0.5 ${step === s ? "bg-brand-700 text-white" : "ring-1 ring-slate-200"}`}>{s}</button>)}
       </div>
-      <div className="mt-2 max-w-full overflow-x-auto">
+      <div className="relative mt-2 max-w-full overflow-x-auto">
         <table className="w-full min-w-[22rem] border-separate border-spacing-0.5 text-center text-xs tabular-nums">
           <thead>
             <tr>
