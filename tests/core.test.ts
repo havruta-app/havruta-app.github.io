@@ -337,7 +337,7 @@ describe("vault recovery and migration", () => {
     vault.lock();
     await vault.recover(code, "third-pin-3"); // the recovery key keeps working
     expect(await vault.get("llm:anthropic")).toBe("sk-ant-keep");
-  });
+  }, 20_000); // eight slow key derivations
 });
 
 describe("copy-the-app-link login", () => {

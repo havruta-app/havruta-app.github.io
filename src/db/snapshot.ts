@@ -104,6 +104,22 @@ export function mergeColors(a: Timed, b: Timed): { value: Record<string, string>
   return { value, at };
 }
 
+/**
+ * The same Moodle connection on two devices. Whether the key still works, and what the last read missed, is about this
+ * device's own key: the other device's "login ended" must not show here. A site read through the extension has no key of
+ * its own on a phone, so there the later read counts.
+ */
+export function mergeAccount(mine: Account | undefined, theirs: Account): Account {
+  if (!mine) {
+    if (!theirs.tokenRef) return theirs;
+    // Its courses came along but not its calendar: until this device reads Moodle itself, it must not look as if it had.
+    const { lastSyncOk: _a, partial: _b, ...rest } = theirs;
+    return rest;
+  }
+  const keep = mine.tokenRef || theirs.tokenRef ? !!mine.tokenRef : (mine.lastSyncOk ?? 0) > (theirs.lastSyncOk ?? 0);
+  return { ...theirs, ...(keep ? { tokenRef: mine.tokenRef, authMode: mine.authMode, status: mine.status, partial: mine.partial, lastSyncOk: mine.lastSyncOk } : {}), createdAt: Math.max(mine.createdAt, theirs.createdAt) };
+}
+
 export async function importSnapshot(raw: Snapshot) {
   const s = await validateSnapshot(raw);
   // Clock-skew guard: a row stamped more than a day ahead would win every merge forever.
@@ -156,17 +172,22 @@ export async function importSnapshot(raw: Snapshot) {
     const sessions = (s.studySessions ?? []).filter(sane), mine = await db.studySessions.bulkGet(sessions.map((x) => x.id));
     await db.studySessions.bulkPut(sessions.filter((_, i) => !mine[i]));
     // A deletion wins over rows created before it; connecting again (newer createdAt) wins over the deletion.
-    await db.accounts.bulkPut(s.accounts.filter((a) => !(deleted.accounts[a.id] >= a.createdAt)));
+    const accounts = s.accounts.filter((a) => !(deleted.accounts[a.id] >= a.createdAt)), known = await db.accounts.bulkGet(accounts.map((a) => a.id));
+    await db.accounts.bulkPut(accounts.map((a, i) => mergeAccount(known[i], a)));
     // Deleted personal courses stay deleted (a newer copy, synced after the deletion, wins).
     // ...and so do the courses of a disconnected institution, unless synced again after it.
     const goneAccount = (accountId: string, at: number) => deleted.accounts[accountId] >= at;
     const courses = s.courses.filter((c) => !(deleted.courses[c.id] >= c.lastSync) && !goneAccount(c.accountId, c.lastSync));
     const here = new Map((await db.courses.bulkGet(courses.map((c) => c.id))).flatMap((c) => (c ? [[c.id, c] as const] : [])));
-    await db.courses.bulkPut(courses.map((c) => mergeDegree(here.get(c.id), c)));
+    // Read from Moodle here after the other device did: what is here stays, and only what is missing is added.
+    const fresher = new Set(courses.filter((c) => (here.get(c.id)?.lastSync ?? 0) > c.lastSync).map((c) => c.id));
+    await db.courses.bulkPut(courses.map((c) => (fresher.has(c.id) ? mergeDegree(c, here.get(c.id)!) : mergeDegree(here.get(c.id), c))));
     const kept = new Set(courses.map((c) => c.id));
     const isGone = (courseId: string) => !kept.has(courseId) && !!deleted.accounts[courseId.slice(0, courseId.lastIndexOf(":"))];
-    await db.sections.bulkPut(s.sections.filter((x) => !isGone(x.courseId)));
-    await db.assignments.bulkPut(s.assignments.filter((x) => !isGone(x.courseId)));
+    const sections = s.sections.filter((x) => !isGone(x.courseId)), assignments = s.assignments.filter((x) => !isGone(x.courseId));
+    const haveS = await db.sections.bulkGet(sections.map((x) => x.id)), haveA = await db.assignments.bulkGet(assignments.map((x) => x.id));
+    await db.sections.bulkPut(sections.filter((x, i) => !haveS[i] || !fresher.has(x.courseId)));
+    await db.assignments.bulkPut(assignments.filter((x, i) => !haveA[i] || !fresher.has(x.courseId)));
     const local = await db.posts.bulkGet(s.posts.map((p) => p.id));
     await db.posts.bulkPut(s.posts.map((p, i) => {
       const cur = local[i];
