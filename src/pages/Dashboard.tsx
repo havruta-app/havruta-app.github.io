@@ -97,7 +97,8 @@ export function Dashboard({ mode = "home" }: { mode?: "home" | "courses" }) {
     void (async () => {
       const moodle = courses.filter((c) => !isLocalCourse(c)); // personal courses never sync
       const undetected = moodle.some((c) => !c.role || c.role === "unknown");
-      const stale = moodle.length === 0 || moodle.every((c) => Date.now() - c.lastSync > 6 * 3600_000);
+      const stale = moodle.length === 0 || moodle.every((c) => Date.now() - c.lastSync > 6 * 3600_000)
+        || accounts.some((a) => !!a.tokenRef && !a.lastSyncOk && a.status !== "expired"); // came from a backup, never read here
       const newVersion = (await getKV<string>("app.syncedVersion", "")) !== __APP_VERSION__;
       if (undetected || stale || newVersion) { const { quietly } = await import("../moodle/extensionBridge"); await quietly(() => syncAll(true)); }
     })();

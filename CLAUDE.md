@@ -54,7 +54,7 @@ npm run check:bundle  # initial JS ≤ 480,000 B raw / 155,000 B gzip; CSS ≤ 1
 `npx vite --port 5173`, then Playwright (preinstalled; in this container launch with `executablePath: '/opt/pw-browsers/chromium'` if versions differ). Set localStorage `havruta.lang=he` and sessionStorage `havruta.tour.seen=1`, click "נסו עכשיו" for demo mode. Playwright MCP is configured in `.mcp.json`; GitHub MCP is off by default (turn on with `/mcp`).
 
 ## CodeRabbit review loop
-Rules for the reviewer are in `.coderabbit.yaml`. After a large change, on `dev`:
+The CLI needs a CodeRabbit plan and key, which this project does not have: without them, do the same review by hand, by the same rules, and say so in the report. Rules for the reviewer are in `.coderabbit.yaml`. After a large change, on `dev`:
 1. `coderabbit review --agent --base main` (or `--uncommitted` before a commit).
 2. Fix only real defects: bugs, races, leaks, security and privacy, accessibility and RTL, bundle growth, broken tests. Check each finding against the code first. Skip style, naming and anything that adds a server or a heavy library.
 3. `npm run verify`, then run it again. At most 4 rounds. Never push to `main` because of it.
