@@ -6,24 +6,14 @@
 import { finalizeEvent, getPublicKey, verifyEvent, type Event } from "nostr-tools";
 import { db, getKV, setKV } from "../db/db";
 import { isDemo } from "../demo/mode";
+import { cleanReview, reviewsKey, type ReviewBody } from "./reviewBody";
+export { cleanReview, reviewsKey, type ReviewBody };
 
 export const REVIEW_KIND = 30078; // addressable: a new one replaces the old one of the same key
 const TAG = "havruta-review", MAX = 500;
-export const reviewsKey = (courseKey: string) => `reviews.${courseKey}`;
 
-export interface ReviewBody { hours: number; fair: number; material: number; rec: boolean; tip?: string; sem?: string }
 export interface Review extends ReviewBody { id: string; author: string; at: number }
 type Store = Record<string, Review | { at: number; gone: true }>;
-
-const line = (v: unknown, n: number) => (typeof v === "string" ? v.replace(/[\u0000-\u001f\u202a-\u202e\u2066-\u2069]/g, " ").replace(/\s+/g, " ").trim().slice(0, n) : "");
-/** null unless every number is there and in range. */
-export function cleanReview(raw: unknown): ReviewBody | null {
-  const o = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
-  const num = (v: unknown, a: number, b: number) => typeof v === "number" && Number.isInteger(v) && v >= a && v <= b;
-  if (!num(o.hours, 0, 40) || !num(o.fair, 1, 5) || !num(o.material, 1, 5) || typeof o.rec !== "boolean") return null;
-  const tip = line(o.tip, 280), sem = line(o.sem, 12);
-  return { hours: o.hours as number, fair: o.fair as number, material: o.material as number, rec: o.rec, ...(tip ? { tip } : {}), ...(/^\d{4}-?[ABS]$/i.test(sem) ? { sem: sem.replace("-", "").toUpperCase() } : {}) };
-}
 
 export async function reviewKey(sk: Uint8Array, courseKey: string): Promise<Uint8Array> {
   const mac = await crypto.subtle.importKey("raw", sk.slice(), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);

@@ -665,7 +665,7 @@
     "controls": "Room controls",
     "inRoom_one": "1 in the room",
     "inRoom_other": "{{count}} in the room",
-    "relayHint": "This network blocks a direct connection between the devices. The board, timer, notes and chat still work, encrypted, a second or two behind. Voice, camera and screen sharing need a direct connection: try putting the devices on the same Wi-Fi, or set up a TURN server in Settings → Network."
+    "relayHint": "This network blocks a direct connection between the devices. The board, timer, notes and chat still work, encrypted, a second or two behind. Pictures and PDFs on the board, voice, camera and screen sharing need a direct connection: try putting the devices on the same Wi-Fi, or set up a TURN server in Settings → Network."
   },
   "remind": {
     "title": "{{name}}",
@@ -2213,7 +2213,7 @@
     "undo": "Undo",
     "redo": "Redo",
     "clear": "Clear board",
-    "clearConfirm": "Clear the board for everyone in the room?",
+    "clearConfirm": "Clear every page of the board for everyone in the room?",
     "note": "Every change reaches everyone in the room right away. The board is kept on the devices of the people who were in it, not on any server.",
     "tool": {
       "select": "Select and move",
@@ -2260,7 +2260,7 @@
     "back": "Send to back",
     "delete": "Delete",
     "imageTooBig": "That image is too big for the shared board. Try a smaller image or a screenshot of part of it.",
-    "emptyHint": "Pick a tool and start drawing.",
+    "emptyHint": "Pick a tool and start drawing. A crooked circle? Rest the pen for a moment and it straightens.",
     "textPlaceholder": "Type here…",
     "frameName": "Frame",
     "aria": "Shared whiteboard, {{n}} items",
@@ -2291,7 +2291,44 @@
     "shapes": "Shapes",
     "picture": "Picture",
     "savePng": "Save as image (PNG)",
-    "saveSvg": "Save as SVG"
+    "saveSvg": "Save as SVG",
+    "math": "Formula",
+    "mathInput": "Formula in LaTeX",
+    "mathAdd": "Add to the board",
+    "insert": "Add",
+    "pictureOrPdf": "Picture or PDF",
+    "template": {
+      "axes": "Axes",
+      "tree": "Tree",
+      "table": "Table",
+      "venn": "Venn"
+    },
+    "pages": "Board pages",
+    "page": "Page",
+    "pageOf": "{{n}} of {{all}}",
+    "prevPage": "Previous page",
+    "nextPage": "Next page",
+    "newPage": "New page",
+    "tidy": "Make it a {{shape}}",
+    "shape": {
+      "ellipse": "circle",
+      "rect": "rectangle",
+      "diamond": "diamond",
+      "triangle": "triangle",
+      "line": "straight line"
+    },
+    "lock": "Lock in place",
+    "locked": "Locked in place. To release it: ⋯, then \"Unlock\".",
+    "unlock": "Unlock what is locked ({{n}})",
+    "clearPage": "Clear this page",
+    "pdfFailed": "Couldn't open the PDF. If it has a password, save a copy without one and try again.",
+    "pdfWhich": "The file has {{n}} pages. Which ones? Up to {{max}} at a time.",
+    "pdf_from": "From",
+    "pdf_to": "to",
+    "pdfAdd": "Add to the board",
+    "pdfBusy": "Adding page {{n}}…",
+    "pdfAdded_one": "The page is on the board, locked in place. Write on it.",
+    "pdfAdded_other": "{{count}} pages are on the board, locked in place. Write on them."
   },
   "semesters": {
     "examsNote": "Exams from every year of the course appear here, not only this semester.",
@@ -6223,8 +6260,8 @@
         "body": "When your Moodle connection ends, Havruta usually renews it by itself."
       },
       "groups": {
-        "title": "The study room remembers",
-        "body": "Its summary and chat are kept for the group, also for people who join later."
+        "title": "A board to solve on together",
+        "body": "Pages, formulas, an exam PDF to write on, and crooked circles that straighten. The notes and chat are kept for people who join later."
       },
       "devices": {
         "title": "Easier moves between devices",

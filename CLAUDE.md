@@ -33,6 +33,8 @@ npm run build       # also tsc --noEmit
 npm run check:bundle  # initial JS ≤ 480,000 B raw / 155,000 B gzip; CSS ≤ 104,000 / 19,000
 ```
 - Keep heavy code out of the first load: `React.lazy` / dynamic `import()` (see `src/usageLazy.ts`). Prefer browser APIs over new libraries.
+- First screen speed: `vite.config.ts` keeps the home screen and what a session starts right after it in one chunk (`HOME` list, group "home"); a module added there must not be needed by the landing page or lock screen. `index.html` preloads the landing (first visit) or the home screen and texts (demo), and shows an outline (`.boot-frame`) until React paints. `src/App.tsx` readies the next five screens when idle. A `?demo=` link is read in `src/demo/mode.ts` before the database opens, so there is no second page load.
+- Whiteboard: `src/social/canvas.ts` is the shared model (everything from others goes through `cleanEl`), `boardTools.ts` has pages (a page = a stretch of the same board, 20,000 apart), held arrows (`from`/`to`), alignment, `recognise()` and templates, `mathBox.ts` lays out formulas for canvas and SVG, `boardPdf.ts` turns PDF pages into locked pictures. Pictures are not kept on relays.
 - Every new label in both `src/i18n/he.json` and `en.json` (plural keys `_one` / `_other`).
 - Never commit or push to `main`: people already use the live site, and every push there publishes it. All work goes to the `dev` branch (small commits per milestone, then `git push origin dev`). Merge to `main` only when the user explicitly asks to publish, each time anew. Commit messages end with the session's attribution lines.
 

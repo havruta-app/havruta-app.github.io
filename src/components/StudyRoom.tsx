@@ -83,7 +83,7 @@ export function RoomStrip({ room, onOpen, bare }: { room: StudyRoom; onOpen?: ()
   useRoom(room);
   const { mic, err } = useVoice(room);
   const n = room.view().length + 1;
-  const count = <><span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-emerald-500" /><span className="truncate">{t("room.inRoom", { count: n })}</span></>;
+  const count = <><span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-emerald-500" />{bare && <span aria-hidden className="text-xs tabular-nums sm:hidden">{n}</span>}<span className={bare ? "truncate max-sm:sr-only" : "truncate"}>{t("room.inRoom", { count: n })}</span></>;
   return (
     <div className={`flex items-center gap-0.5 card rounded-2xl bg-white/95 p-1 ${bare ? "shadow-lg" : "shadow-sm"}`}>
       {onOpen ? <button type="button" onClick={onOpen} className={`${ctl} me-auto min-w-0 ${ctlOff}`}>{count}</button>

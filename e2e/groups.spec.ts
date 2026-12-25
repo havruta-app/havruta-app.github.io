@@ -26,7 +26,6 @@ for (const [w, h] of [[1440, 900], [375, 812]] as const) {
 
     await tab("לוח משותף").click();
     await expect(page).toHaveURL(/tab=board/);
-    await page.getByRole("button", { name: "פתיחת הלוח" }).click();
     const canvas = page.locator("[data-board] canvas").first();
     await expect(canvas).toBeVisible(); await settle(page);
     const box = (await canvas.boundingBox())!;

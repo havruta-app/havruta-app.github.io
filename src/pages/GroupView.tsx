@@ -39,12 +39,16 @@ export function GroupView({ g, courseName }: { g: Group; courseName: string }) {
   const { t } = useTranslation();
   const staffName = useLiveQuery(async () => {
     const c = await db.courses.where("courseHash").equals(g.courseHash).first();
-    return c?.role === "staff" ? (await db.accounts.get(c.accountId))?.fullname : undefined;
-  }, [g.courseHash]);
+    return (c?.role === "staff" ? (await db.accounts.get(c.accountId))?.fullname : null) ?? null;
+  }, [g.courseHash]); // undefined: not known yet
   const look = lookOf(g.id, useGroupLooks());
   const active = useActiveRoom();
+  const left = useRef(false); // left the room on purpose: the board does not walk back in by itself
   const room = active?.groupId === g.id ? active.room : null;
   useRoom(room);
+  const was = useRef(room);
+  if (was.current && !room) left.current = true;
+  was.current = room;
   const present = usePresence(g, !!room);
   // On every tab, not only the discussion: who is in the group, and a new key.
   useEffect(() => { let stop: (() => void) | undefined, gone = false; void import("../social/groupSync").then((m) => { if (!gone) stop = m.watchMembers(g.id); }).catch(() => {}); return () => { gone = true; stop?.(); }; }, [g.id]);
@@ -94,14 +98,14 @@ export function GroupView({ g, courseName }: { g: Group; courseName: string }) {
       {room && tab !== "room" && tab !== "board" && <RoomStrip room={room} onOpen={() => setTab("room")} />}
 
       <div role="tabpanel" aria-label={t(`group.tab.${tab}`)}>
-        {tab === "chat" && <Feed courseHash={g.courseHash} groupId={g.id} context={courseName} showAds={false} staffName={staffName} />}
+        {tab === "chat" && <Feed courseHash={g.courseHash} groupId={g.id} context={courseName} showAds={false} staffName={staffName ?? undefined} />}
         {tab === "tasks" && <GroupBoard g={g} />}
         {tab === "ai" && <GroupAi g={g} courseName={courseName} />}
         {tab === "room" && (room ? <Once what={`room:${g.id}`}><RoomView room={room} groupName={g.name} onBoard={() => setTab("board")} /></Once>
           : <Enter g={g} staffName={staffName} icon="headphones" title={t("room.title")} body={present.length ? t("room.presentNow", { count: present.length, names: present.join(", ") }) : t("group.roomEmpty")} cta={t("room.join")} />)}
         {tab === "board" && (room
           ? <Once what={`board:${g.id}`} board><Fill>{(h) => <Suspense fallback={<div className="skeleton rounded-2xl" style={{ height: h }} />}><Whiteboard room={room} height={h} corner={<RoomStrip room={room} bare />} /></Suspense>}</Fill></Once>
-          : <Enter g={g} staffName={staffName} icon="shapes" title={t("board.title")} body={t("group.boardEmpty")} cta={t("group.openBoard")} />)}
+          : <Enter g={g} staffName={staffName} auto={!active && !left.current} icon="shapes" title={t("board.title")} body={t("group.boardEmpty")} cta={t("group.openBoard")} />)}
       </div>
       {dialog === "invite" && <InviteDialog g={g} courseName={courseName} ring={look.color.ring} onClose={() => setDialog(null)} />}
       {dialog === "settings" && <SettingsDialog g={g} onClose={() => setDialog(null)} />}
@@ -142,8 +146,12 @@ function Fill({ children }: { children: (height: number) => ReactNode }) {
 }
 
 /** What the board and the live room show before you enter: one line and one button. */
-function Enter({ g, staffName, icon, title, body, cta }: { g: Group; staffName?: string; icon: string; title: string; body: string; cta: string }) {
-  const { join, busy, err } = useJoin(g, staffName);
+function Enter({ g, staffName, auto, icon, title, body, cta }: { g: Group; staffName?: string | null; auto?: boolean; icon: string; title: string; body: string; cta: string }) {
+  const { join, busy, err } = useJoin(g, staffName ?? undefined);
+  // The board opens at once. The microphone and camera stay off until someone turns them on.
+  const [direct] = useState(!!auto), went = useRef(false);
+  useEffect(() => { if (direct && staffName !== undefined && !went.current) { went.current = true; void join(); } }, [direct, staffName]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (direct && !err) return <div role="status" aria-label={title} className="skeleton min-h-80 rounded-2xl" />;
   return (
     <div className="flex min-h-80 flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-slate-300 px-6 py-12 text-center">
       <IconBadge n={icon} tone="teal" size={56} />

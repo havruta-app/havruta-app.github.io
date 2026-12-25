@@ -22,7 +22,8 @@ test("deleting everything in the demo leaves the browser's real settings alone",
 test("a tool that was switched off is gone from the settings too", async ({ page }) => {
   await enterDemo(page); await go(page, "#/settings#set-courses");
   const link = page.locator('#grp-courses a[href="#/hours"]'); await expect(link).toBeVisible();
-  await page.locator("#grp-courses").getByLabel("מעקב שעות מלגה").uncheck(); await expect(link).toHaveCount(0);
+  await page.locator("#grp-courses").getByLabel("מעקב שעות מלגה").click(); // saved first, then shown: uncheck() looks too early
+  await expect(link).toHaveCount(0);
 });
 
 test("deleting everything really empties the browser, also outside the database", async ({ page }) => {

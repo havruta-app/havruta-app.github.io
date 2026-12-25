@@ -9,7 +9,9 @@ import { db, setKV, type Assignment, type Course, type Grade, type Post } from "
 import { vault } from "../crypto/vault";
 import { newCard } from "../study/srs";
 import { OVERRIDES_KEY } from "../reminders";
-import { DEMO_DB, demoPin, demoPreset, isDemo } from "./mode";
+import { demoDocs } from "./chat";
+import { DEMO_BASKET } from "./catalog";
+import { DEMO_DB, demoPin, demoPreset, hasDemoPin, isDemo } from "./mode";
 
 const ACC = "demo-technion:1";
 const DAY = 86400;
@@ -29,9 +31,10 @@ export const DEMO_COURSES = [
 
 /** Opens the demo vault (creating it and the data the first time). Called before the first render. */
 export async function startDemo(lang: string): Promise<void> {
+  const fresh = !hasDemoPin(); // a new demo: what an earlier one left has a PIN nobody knows any more
   const pin = demoPin();
   if (await vault.exists()) {
-    try { await vault.unlock(pin); return; } catch {
+    try { if (fresh) throw new Error("FRESH"); await vault.unlock(pin); return; } catch {
       // Left by a demo tab that was closed: its throwaway PIN went with it. Start over instead of asking for a password nobody has.
       if (!isDemo() || db.name !== DEMO_DB) throw new Error("NOT_DEMO"); // never touch the real database
       await db.transaction("rw", db.tables, () => Promise.all(db.tables.map((x) => x.clear())));
@@ -207,7 +210,7 @@ async function seed(lang: "he" | "en") {
   // Set up from a syllabus, so there is something to share as a starter pack.
   await setKV(`grades.scheme.${cid(1)}`, { weights: [{ name: he ? "תרגילי בית" : "Homework", kind: "homework", pct: 20 }, { name: he ? "מבחן" : "Exam", kind: "exam", pct: 80 }], magen: true, minExam: 55 });
   await setKV(`course.links.${cid(1)}`, [{ title: he ? "ויזואליזציה של מבני נתונים" : "Data structure visualizations", url: "https://visualgo.net/en" }, { title: he ? "הקורס של MIT" : "The MIT course", url: "https://ocw.mit.edu/courses/6-006-introduction-to-algorithms-spring-2020/" }]);
-  { const { cleanReview, reviewsKey } = await import("../social/reviews"), ck = courses[0].courseKey;
+  { const { cleanReview, reviewsKey } = await import("../social/reviewBody"), ck = courses[0].courseKey;
     const tips = he ? ["להתחיל את תרגילי הבית ביום שהם עולים, במיוחד הרטובים.", "המבחנים משחזורים של 3 השנים האחרונות הכי דומים.", "התרגולים מוקלטים וברורים מאוד, שווה לראות לפני ההרצאה.", "לא להזניח את ההוכחות, הן חצי מהמבחן.", "", "דף נוסחאות מסודר חוסך המון זמן במבחן."]
       : ["Start homework the day it is posted, especially the programming ones.", "Reconstructed exams from the last 3 years are the closest.", "The recorded tutorials are very clear; watch them before the lecture.", "Don't neglect the proofs, they are half the exam.", "", "A tidy formula sheet saves a lot of time in the exam."];
     if (ck) await setKV(reviewsKey(ck), Object.fromEntries(tips.map((tip, i) => { const author = fakeKey(200 + i); return [author, { ...cleanReview({ hours: [8, 10, 7, 12, 9, 8][i], fair: [4, 3, 4, 3, 5, 4][i], material: [5, 4, 5, 4, 4, 5][i], rec: i !== 3, tip, sem: ["2026A", "2025B", "2025A"][i % 3] }), id: `demo-review-${i}`, author, at: t - (i + 1) * 9 * DAY }]; })));
@@ -237,7 +240,7 @@ async function seed(lang: "he" | "en") {
     note("demo-note-2", 1, "BFS", he ? "מרחקים בגרף לא ממושקל: $O(V+E)$.\n\n```python\nq = deque([s]); dist[s] = 0\n```" : "Distances in an unweighted graph: $O(V+E)$.\n\n```python\nq = deque([s]); dist[s] = 0\n```", { unit: he ? "גרפים" : "Graphs", pinToCheatSheet: true }),
     note("demo-note-3", 1, he ? "משפט המאסטר" : "Master theorem", "$T(n)=aT(n/b)+f(n)$\n\n$$T(n)=\\Theta(n^{\\log_b a})\\text{ if } f(n)=O(n^{\\log_b a-\\epsilon})$$", { unit: he ? "רקורסיה" : "Recursion", pinToCheatSheet: true }),
   ]);
-  { const { demoDocs } = await import("./chat");
+  { 
     for (const d of demoDocs(he)) {
       const id = `${cid(1)}:moodle:${d.title}`, meta = { docId: id, courseId: cid(1), docTitle: d.title };
       await db.studyDocs.put({ id, courseId: cid(1), title: d.title, kind: "pdf", pages: d.pages.length, emptyPages: 0, chars: d.pages.reduce((n, [, x]) => n + x.length, 0), visualHebrew: false, fixedHebrew: false, source: "moodle", addedAt: Date.now() });
@@ -325,7 +328,7 @@ async function seed(lang: "he" | "en") {
 
   // Today's schedule: a tutorial on today's weekday, a meeting and a task (one already done).
   const today = new Date(); const at = (dayOff: number, h: number, m = 0) => { const d = new Date(today); d.setDate(d.getDate() + dayOff); d.setHours(h, m, 0, 0); return Math.floor(d.getTime() / 1000); };
-  { const { DEMO_BASKET } = await import("./catalog"); await setKV("schedule.plan", { source: "technion", sem: "2026_201", codes: DEMO_BASKET, manual: [], locked: {}, done: ["01040031", "01040166", "02340129"] }); }
+  { await setKV("schedule.plan", { source: "technion", sem: "2026_201", codes: DEMO_BASKET, manual: [], locked: {}, done: ["01040031", "01040166", "02340129"] }); }
   await db.classes.put(day(today.getDay(), "16:30", "18:30", 2, "tutorial"));
   await db.plannerItems.bulkPut([
     { id: "demo-meet-1", kind: "meeting", title: he ? "שעת קבלה עם המתרגל" : "Office hours with the TA", courseId: cid(1), due: at(0, 13), endAt: at(0, 14), checklist: [], status: "todo", updatedAt: Date.now() },

@@ -72,7 +72,7 @@ async function login(p: Page, done: string) {
   for (let i = 0; i < 6; i++) {
     await expect(pin.or(p.locator(done)).or(p.getByRole("alert")).first()).toBeVisible({ timeout: 30_000 });
     if (!(await pin.isVisible())) break;
-    times++; await pin.fill("test-pin-1"); await pin.press("Enter"); await expect(pin).toBeHidden(); await p.waitForTimeout(2500);
+    times++; await pin.fill("test-pin-1"); await pin.press("Enter"); await expect.poll(async () => ((await pin.isVisible()) ? pin.inputValue().catch(() => "") : ""), { timeout: 20_000 }).toBe(""); await p.waitForTimeout(2500); // in, or a repaired page asking again
   }
   return times;
 }
@@ -83,7 +83,7 @@ async function withPassword(p: Page, url: string) {
   await expect(pin.first().or(begin).first()).toBeVisible();
   if (!(await pin.first().isVisible())) await begin.click();
   await pin.first().fill("test-pin-1"); await pin.nth(1).fill("test-pin-1"); await pin.nth(1).press("Enter");
-  await expect(p.locator("select").first()).toBeVisible();
+  await expect(p.locator('a[href="#/settings"]').first()).toBeVisible({ timeout: 30_000 }); // inside: the password was saved
   await p.evaluate(async () => { await navigator.serviceWorker.ready; });
 }
 

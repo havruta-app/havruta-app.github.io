@@ -156,6 +156,17 @@ export default function App() {
   const [since, setSince] = useState<string | null>(null);
   useEffect(() => { void unseenSince().then(setSince); }, []);
 
+  // Once the first screen has settled, the screens people open most are made ready one by one, so a tap shows them at once.
+  useEffect(() => {
+    if (!unlocked || !texts || (navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return;
+    const next = [() => import("./pages/CoursePage"), () => import("./pages/CalendarPage"), () => import("./pages/GradesPage"), () => import("./pages/SchedulePage"), () => import("./pages/GroupsPage")];
+    const idle = (f: () => void) => { if ("requestIdleCallback" in window) requestIdleCallback(f, { timeout: 4000 }); else setTimeout(f, 300); };
+    let on = true;
+    const step = () => { const load = next.shift(); if (on && load) void load().then(() => idle(step), () => {}); };
+    const id = setTimeout(() => idle(step), 3000);
+    return () => { on = false; clearTimeout(id); };
+  }, [unlocked, texts]);
+
   // Timetable classes from older versions could run past the semester.
   useEffect(() => { if (unlocked) void import("./schedule/cleanup").then((m) => m.trimTimetable()).catch(() => {}); }, [unlocked]);
 

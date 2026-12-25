@@ -1,14 +1,21 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import {
-  authors, bottomZ, bounds, constrain, ERASE, fitCam, hhmm, INK, INK_DARK0, intersects, MAX_IMAGE, moved, normBox, PAPER, resized,
+  authors, bottomZ, bounds, constrain, ERASE, fitCam, hhmm, INK, INK_DARK0, intersects, moved, normBox, PAPER, resized,
   sorted, STICKY, strokeFrom, textDir, thinPts, toScreen, topAt, topZ, toSVG, toWorld, union, viewBox, wrapText, zoomAt,
   type Box, type Cam, type El, type Kind,
 } from "../social/canvas";
+import { boxOf, followers, type Guide, holdAt, holdPoint, linesUp, lineUp, MAX_PAGES, PAGE_W, pageCount, pageOf, pageX, pulled, recognise, type Shape, template, TEMPLATES, type Template } from "../social/boardTools";
+import { drawMath, mathSize, mathSvg } from "../social/mathBox";
+import { PDF_PAGES, pdfLength, pdfPictures, squeeze } from "../social/boardPdf";
 import type { StudyRoom } from "../social/rtc";
+import { mathMeasure } from "./BoardMath";
 import { toast } from "./fx";
 import { AppIcon } from "./ui/AppIcons";
+import { Button } from "./ui";
+
+const BoardMath = lazy(() => import("./BoardMath"));
 
 type Tool = "select" | "hand" | "pen" | "hl" | "eraser" | "rect" | "ellipse" | "diamond" | "line" | "arrow" | "frame" | "text" | "sticky";
 type Bg = "dots" | "grid" | "lines" | "blank";
@@ -124,7 +131,7 @@ function drawEl(ctx: CanvasRenderingContext2D, e: El, dark: boolean, redraw: () 
       }
       break;
     }
-    case "text": drawText(ctx, e, e.x, e.y, Math.max(20, e.w), c); break;
+    case "text": if (e.tex) drawMath(ctx, e.text ?? "", e.x, e.y, e.fs ?? 20, c, mathMeasure); else drawText(ctx, e, e.x, e.y, Math.max(20, e.w), c); break;
     case "sticky":
       ctx.save(); ctx.shadowColor = "rgba(15,23,42,0.18)"; ctx.shadowBlur = 8; ctx.shadowOffsetY = 2;
       ctx.fillStyle = STICKY[e.c] ?? STICKY[0]; ctx.beginPath(); ctx.roundRect(e.x, e.y, e.w, e.h, 6); ctx.fill(); ctx.restore();
@@ -132,7 +139,7 @@ function drawEl(ctx: CanvasRenderingContext2D, e: El, dark: boolean, redraw: () 
       break;
     case "image": {
       const img = imageFor(e, redraw);
-      if (img) ctx.drawImage(img, e.x, e.y, e.w, e.h);
+      if (img) { ctx.drawImage(img, e.x, e.y, e.w, e.h); if (e.lock) { ctx.lineWidth = 1; ctx.strokeStyle = dark ? "#475569" : "#cbd5e1"; ctx.strokeRect(e.x, e.y, e.w, e.h); } }
       else { ctx.save(); ctx.fillStyle = dark ? "#2b3140" : "#f1f5f9"; ctx.fillRect(e.x, e.y, e.w, e.h); ctx.restore(); }
       break;
     }
@@ -151,17 +158,7 @@ async function shrinkImage(file: Blob): Promise<{ src: string; w: number; h: num
   const url = URL.createObjectURL(file);
   try {
     const img = await new Promise<HTMLImageElement>((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = bad; i.src = url; });
-    for (const [max, q] of [[1280, 0.82], [960, 0.75], [720, 0.7], [520, 0.65]] as const) {
-      const s = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
-      const cv = document.createElement("canvas");
-      cv.width = Math.max(1, Math.round(img.naturalWidth * s)); cv.height = Math.max(1, Math.round(img.naturalHeight * s));
-      const ctx = cv.getContext("2d")!;
-      ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, cv.width, cv.height);
-      ctx.drawImage(img, 0, 0, cv.width, cv.height);
-      const src = cv.toDataURL("image/jpeg", q);
-      if (src.length <= MAX_IMAGE) return { src, w: cv.width, h: cv.height };
-    }
-    return null;
+    return squeeze(img, img.naturalWidth, img.naturalHeight, [[1280, 0.82], [960, 0.75], [720, 0.7], [520, 0.65]]);
   } catch { return null; } finally { URL.revokeObjectURL(url); }
 }
 
@@ -172,8 +169,22 @@ type Gesture = {
   pts: number[]; start: [number, number]; orig: El[]; handle: number; live: El | null; marquee: Box | null;
   preview: Map<string, El>; erased: Set<string>; pan: { sx: number; sy: number; cam: Cam } | null;
   pinch: { d: number; mx: number; my: number; cam: Cam } | null; moved: boolean;
+  /** Lines to show while something lines up; items an arrow holds on to; the shape a held pen was turned into; the pen's hold timer. */
+  guides: Guide[]; holds: string[]; fixed: Shape | null; timer: number; rest: [number, number];
 };
-const idle = (): Gesture => ({ mode: null, pts: [], start: [0, 0], orig: [], handle: -1, live: null, marquee: null, preview: new Map(), erased: new Set(), pan: null, pinch: null, moved: false });
+const idle = (): Gesture => ({ mode: null, pts: [], start: [0, 0], orig: [], handle: -1, live: null, marquee: null, preview: new Map(), erased: new Set(), pan: null, pinch: null, moved: false, guides: [], holds: [], fixed: null, timer: 0, rest: [0, 0] });
+/** A drawn path as the clean shape it was meant to be. */
+const tidy = (s: Shape, like: El): El => {
+  const { pts: _p, hl, ...b } = like;
+  if (s.kind === "triangle") return strokeFrom(s.pts, like);
+  return hl ? strokeFrom([s.x, s.y, s.x + s.w, s.y + s.h], like) : { ...b, kind: s.kind, x: s.x, y: s.y, w: s.w, h: s.h };
+};
+const HOLD_MS = 550;
+const pic = (d: string) => <svg viewBox="0 0 24 24" aria-hidden className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>;
+const TEMPLATE_ICON: Record<Template, ReactNode> = {
+  axes: pic("M12 21V3M9.5 5.5L12 3l2.5 2.5M3 14h18M18.500 11.500L21 14l-2.500 2.500"), tree: pic("M12 7l-5 7M12 7l5 7M12 7a2 2 0 1 0 0-4 2 2 0 0 0 0 4M7 18a2 2 0 1 0 0-4 2 2 0 0 0 0 4M17 18a2 2 0 1 0 0-4 2 2 0 0 0 0 4"),
+  table: pic("M3 5h18v14H3zM3 10h18M9 5v14M15 5v14"), venn: pic("M9 18a6 6 0 1 0 0-12 6 6 0 0 0 0 12M15 18a6 6 0 1 0 0-12 6 6 0 0 0 0 12"),
+};
 
 /**
  * Shared infinite whiteboard for a study room. Every change goes to everyone in the room over the data
@@ -202,6 +213,11 @@ export default function Whiteboard({ room, height, corner }: { room: StudyRoom; 
   const [menu, setMenu] = useState<null | "shapes" | "style" | "more">(null);
   const [minimap, setMinimap] = useState(false);
   const [edit, setEdit] = useState<{ el: El; isNew: boolean; text: string } | null>(null);
+  const [page, setPage] = useState(0);
+  const [added, setAdded] = useState(1); // pages opened here that nobody has drawn on yet
+  const [offer, setOffer] = useState<{ id: string; shape: Shape } | null>(null);
+  const [math, setMath] = useState<{ el: El | null } | null>(null);
+  const [pdf, setPdf] = useState<{ bytes: Uint8Array; n: number; from: number; to: number; busy: number } | null>(null);
   const [hover, setHover] = useState<{ id: string; sx: number; sy: number } | null>(null);
   const [cam, setCamState] = useState<Cam>({ x: 0, y: 0, z: 1 });
   const [, force] = useState(0);
@@ -222,13 +238,19 @@ export default function Whiteboard({ room, height, corner }: { room: StudyRoom; 
   const pasteN = useRef(0);
   const lastCursor = useRef(0);
   const raf = useRef(0);
-  const opts = useRef({ tool, color, width, fill, bg, showAuthors, filter, sel, edit });
-  opts.current = { tool, color, width, fill, bg, showAuthors, filter, sel, edit };
+  const opts = useRef({ tool, color, width, fill, bg, showAuthors, filter, sel, edit, page });
+  opts.current = { tool, color, width, fill, bg, showAuthors, filter, sel, edit, page };
 
-  const setCam = useCallback((c: Cam) => { camRef.current = c; setCamState(c); }, []);
+  // The view stays inside the page it shows, so nothing drawn here lands on the next one.
+  const setCam = useCallback((c: Cam) => {
+    const w = size.current.w / c.z, room = Math.max(0, (PAGE_W - w) / 2 - 200), mid = c.x + w / 2, x0 = pageX(opts.current.page);
+    const next = { ...c, x: Math.min(x0 + room, Math.max(x0 - room, mid)) - w / 2 };
+    camRef.current = next; setCamState(next);
+  }, []);
   const setTool = (x: Tool) => { setToolState(x); if (x !== "select") setSel([]); setMenu(null); };
   const isDark = () => document.documentElement.classList.contains("dark");
-  const list = () => sorted(room.board);
+  const list = () => sorted(room.board).filter((e) => pageOf(e) === opts.current.page);
+  const pageBox = (p = opts.current.page) => union(Object.values(room.board.els).filter((e) => pageOf(e) === p).map(bounds));
 
   // ---------- drawing ----------
   const drawRef = useRef<() => void>(() => {});
@@ -264,16 +286,18 @@ export default function Whiteboard({ room, height, corner }: { room: StudyRoom; 
     }
     // Elements, in world space.
     const view = viewBox(c, w, h);
-    ctx.setTransform(dpr * c.z, 0, 0, dpr * c.z, -c.x * c.z * dpr, -c.y * c.z * dpr);
+    // Drawn from the page's own zero: far-off numbers would lose precision on the canvas.
+    const ox = pageX(o.page), near = (e: El) => (ox ? { ...e, x: e.x - ox } : e);
+    ctx.setTransform(dpr * c.z, 0, 0, dpr * c.z, -(c.x - ox) * c.z * dpr, -c.y * c.z * dpr);
     const els = list().map((e) => st.preview.get(e.id) ?? e).filter((e) => !st.erased.has(e.id) && e.id !== o.edit?.el.id);
     const visible = els.filter((e) => intersects(bounds(e), view));
     for (const e of visible) {
       ctx.save();
       if (o.filter && (e.by.id || "?") !== o.filter) ctx.globalAlpha = 0.15;
-      drawEl(ctx, e, dark, schedule);
+      drawEl(ctx, near(e), dark, schedule);
       ctx.restore();
     }
-    if (st.live) drawEl(ctx, st.live, dark, schedule);
+    if (st.live) drawEl(ctx, near(st.live), dark, schedule);
     // Screen-space overlays.
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (o.showAuthors) {
@@ -289,9 +313,21 @@ export default function Whiteboard({ room, height, corner }: { room: StudyRoom; 
     const brand = dark ? "#7f9ad6" : "#3e63ad";
     const chosen = els.filter((e) => o.sel.includes(e.id));
     ctx.strokeStyle = brand; ctx.lineWidth = 1.5;
-    for (const e of chosen) {
-      const b = bounds(e), [sx0, sy0] = toScreen(c, b.x0, b.y0), [sx1, sy1] = toScreen(c, b.x1, b.y1);
+    // Many things picked together: one frame around them all.
+    for (const b of chosen.length > 1 ? [union(chosen.map(bounds))!] : chosen.map(bounds)) {
+      const [sx0, sy0] = toScreen(c, b.x0, b.y0), [sx1, sy1] = toScreen(c, b.x1, b.y1);
       ctx.strokeRect(sx0 - 4, sy0 - 4, sx1 - sx0 + 8, sy1 - sy0 + 8);
+    }
+    // What an arrow holds on to, and what the moving item lines up with.
+    ctx.fillStyle = brand;
+    for (const id of st.holds) {
+      const e = els.find((x) => x.id === id); if (!e) continue;
+      for (const [u, v] of [[0.5, 0], [1, 0.5], [0.5, 1], [0, 0.5]]) { const [hx, hy] = toScreen(c, ...holdPoint(e, [id, u, v])); ctx.beginPath(); ctx.arc(hx, hy, 4, 0, Math.PI * 2); ctx.fill(); }
+    }
+    if (st.guides.length) {
+      ctx.save(); ctx.strokeStyle = "#db2777"; ctx.lineWidth = 1; ctx.beginPath();
+      for (const q of st.guides) { const [ax, ay] = toScreen(c, q.v ? q.at : q.a, q.v ? q.a : q.at), [bx, by] = toScreen(c, q.v ? q.at : q.b, q.v ? q.b : q.at); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); }
+      ctx.stroke(); ctx.restore();
     }
     if (chosen.length === 1 && !st.mode) {
       ctx.fillStyle = "#ffffff";
@@ -348,7 +384,7 @@ export default function Whiteboard({ room, height, corner }: { room: StudyRoom; 
       cv.width = Math.max(1, Math.round(r.width * dpr)); cv.height = Math.max(1, Math.round(r.height * dpr));
       if (!fitted.current && r.width > 0) {
         fitted.current = true;
-        const b = union(Object.values(room.board.els).map(bounds));
+        const b = pageBox();
         setCam(b ? fitCam(b, r.width, r.height) : { x: 0, y: 0, z: 1 });
       } else if (r.width > 0 && was.w > 0 && (was.w !== r.width || was.h !== r.height)) {
         // Full screen on or off, a turned phone: what was in the middle stays in the middle.
@@ -393,8 +429,22 @@ export default function Whiteboard({ room, height, corner }: { room: StudyRoom; 
     hist.current.redo = [];
     force((n) => n + 1);
   };
-  const undo = () => { const ch = hist.current.undo.pop(); if (!ch) return; apply(ch, false); hist.current.redo.push(ch); setSel([]); force((n) => n + 1); };
-  const redo = () => { const ch = hist.current.redo.pop(); if (!ch) return; apply(ch, true); hist.current.undo.push(ch); force((n) => n + 1); };
+  /** What was undone may be on another page: go there, so the change is seen. */
+  const showChange = (ch: Change[]) => { const e = ch[0]?.a ?? ch[0]?.b; if (e && pageOf(e) !== opts.current.page) goPage(pageOf(e)); setOffer(null); };
+  const undo = () => { const ch = hist.current.undo.pop(); if (!ch) return; apply(ch, false); hist.current.redo.push(ch); setSel([]); showChange(ch); force((n) => n + 1); };
+  const redo = () => { const ch = hist.current.redo.pop(); if (!ch) return; apply(ch, true); hist.current.undo.push(ch); showChange(ch); force((n) => n + 1); };
+  /** Items in their new place or size, with the lines that hold on to them. */
+  const withLines = (now: Map<string, El>) => { for (const e of followers(Object.values(room.board.els), now)) now.set(e.id, e); return now; };
+  const commitMap = (now: Map<string, El>) => commit([...withLines(now)].map(([id, a]) => ({ b: room.board.els[id] ?? null, a })));
+
+  // ---------- pages ----------
+  const pages = Math.min(MAX_PAGES, Math.max(pageCount(room.board), added, page + 1));
+  const goPage = (p: number) => {
+    if (p < 0 || p >= MAX_PAGES || p === opts.current.page) return;
+    finishEdit(); setPage(p); setAdded((n) => Math.max(n, p + 1)); setSel([]); setOffer(null); opts.current.page = p; opts.current.sel = [];
+    const b = pageBox(p), { w, h } = size.current;
+    setCam(b ? fitCam(b, w, h) : { x: pageX(p) - w / 2, y: -h / 2, z: 1 });
+  };
 
   const base = (kind: Kind): Omit<El, "x" | "y" | "w" | "h"> => {
     const now = Date.now();
@@ -416,7 +466,7 @@ export default function Whiteboard({ room, height, corner }: { room: StudyRoom; 
     return i < 0 ? -1 : e.kind === "line" || e.kind === "arrow" ? 4 + i : i;
   };
 
-  const startEdit = (el: El, isNew: boolean) => { setEdit({ el, isNew, text: el.text ?? "" }); setSel([]); setHover(null); };
+  const startEdit = (el: El, isNew: boolean) => { if (el.tex) { setMath({ el }); setSel([]); return; } setEdit({ el, isNew, text: el.text ?? "" }); setSel([]); setHover(null); };
 
   const eraseAt = (wx: number, wy: number) => {
     const st = g.current;
@@ -427,7 +477,7 @@ export default function Whiteboard({ room, height, corner }: { room: StudyRoom; 
   const down = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (opts.current.edit) { finishEdit(); return; }
     host?.focus({ preventScroll: true });
-    setMenu(null);
+    setMenu(null); setOffer(null);
     const [sx, sy] = local(e);
     pointers.current.set(e.pointerId, { x: sx, y: sy });
     canvas.current!.setPointerCapture(e.pointerId);
@@ -445,11 +495,12 @@ export default function Whiteboard({ room, height, corner }: { room: StudyRoom; 
     const o = opts.current;
     if (e.button === 1 || space.current || o.tool === "hand") { st.mode = "pan"; st.pan = { sx, sy, cam: c }; return; }
     if (e.button === 2) return;
-    if (o.tool === "pen" || o.tool === "hl") { st.mode = "draw"; st.pts = [wx, wy]; st.live = strokeFrom(st.pts, { ...base("stroke"), ...(o.tool === "hl" ? { hl: true } : {}) }); schedule(); return; }
+    if (o.tool === "pen" || o.tool === "hl") { st.mode = "draw"; st.pts = [wx, wy]; st.live = strokeFrom(st.pts, { ...base("stroke"), ...(o.tool === "hl" ? { hl: true } : {}) }); st.rest = [sx, sy]; schedule(); return; }
     if (o.tool === "eraser") { st.mode = "erase"; st.erased = new Set(); eraseAt(wx, wy); return; }
     if (SHAPES.includes(o.tool)) {
       st.mode = "shape";
       st.live = { ...base(o.tool as Kind), x: wx, y: wy, w: 0, h: 0, ...(o.tool === "frame" ? { text: "", fs: 16 } : {}) };
+      if (o.tool === "line" || o.tool === "arrow") { const h = holdAt(list(), wx, wy, tol() * 1.5); if (h) { st.live.from = h; st.holds = [h[0]]; } }
       return;
     }
     if (o.tool === "text") {
@@ -510,6 +561,16 @@ export default function Whiteboard({ room, height, corner }: { room: StudyRoom; 
       }
       case "pan": { const p = st.pan!; setCam({ ...p.cam, x: p.cam.x - (sx - p.sx) / p.cam.z, y: p.cam.y - (sy - p.sy) / p.cam.z }); return; }
       case "draw": {
+        if (st.fixed) return;
+        // The pen rests at the end of a shape: it becomes the clean shape at once.
+        if (Math.hypot(sx - st.rest[0], sy - st.rest[1]) > 4) {
+          st.rest = [sx, sy]; clearTimeout(st.timer);
+          st.timer = window.setTimeout(() => {
+            const s = g.current === st && st.mode === "draw" ? recognise(st.pts) : null;
+            if (!s || !st.live || (st.live.hl && s.kind !== "line")) return;
+            st.fixed = s; st.live = tidy(s, st.live); navigator.vibrate?.(12); schedule();
+          }, HOLD_MS);
+        }
         const evs = e.nativeEvent.getCoalescedEvents?.() ?? [];
         for (const ce of evs.length ? evs : [e.nativeEvent]) { const [px, py] = toWorld(c, ...local(ce)); st.pts.push(px, py); }
         st.live = strokeFrom(st.pts, st.live!);
@@ -520,14 +581,30 @@ export default function Whiteboard({ room, height, corner }: { room: StudyRoom; 
         let dx = wx - x0, dy = wy - y0;
         const k = st.live!.kind;
         if (e.shiftKey) [dx, dy] = constrain(k, dx, dy);
-        st.live = k === "line" || k === "arrow" ? { ...st.live!, x: x0, y: y0, w: dx, h: dy } : { ...st.live!, x: Math.min(x0, x0 + dx), y: Math.min(y0, y0 + dy), w: Math.abs(dx), h: Math.abs(dy) };
+        if (k === "line" || k === "arrow") {
+          const h = e.shiftKey ? null : holdAt(list(), wx, wy, tol() * 1.5, st.live!.from?.[0]);
+          st.holds = [st.live!.from?.[0], h?.[0]].filter((x): x is string => !!x);
+          st.live = pulled({ ...st.live!, x: x0, y: y0, w: dx, h: dy, to: h ?? undefined }, (id) => room.board.els[id]);
+          break;
+        }
+        st.live = { ...st.live!, x: Math.min(x0, x0 + dx), y: Math.min(y0, y0 + dy), w: Math.abs(dx), h: Math.abs(dy) };
         break;
       }
       case "move": {
-        const dx = wx - x0, dy = wy - y0;
+        let dx = wx - x0, dy = wy - y0;
         if (!st.moved && Math.hypot(dx, dy) * c.z < 3) return;
         st.moved = true;
-        st.preview = new Map(st.orig.map((el) => [el.id, moved(el, dx, dy)]));
+        const mine = new Set(st.orig.map((x) => x.id)), solid = st.orig.filter(linesUp);
+        st.guides = [];
+        if (solid.length && !e.altKey) {
+          const b = union(solid.map(boxOf))!, view = viewBox(c, size.current.w, size.current.h);
+          const others = list().filter((x) => !mine.has(x.id) && !x.lock && linesUp(x)).map(boxOf).filter((x) => intersects(x, view)).slice(-200);
+          const s = lineUp({ x0: b.x0 + dx, y0: b.y0 + dy, x1: b.x1 + dx, y1: b.y1 + dy }, others, 6 / c.z);
+          dx += s.dx; dy += s.dy; st.guides = s.guides;
+        }
+        // An arrow dragged away from what it held lets go of it.
+        const free = (h?: El["from"]) => (h && mine.has(h[0]) ? h : undefined);
+        st.preview = withLines(new Map(st.orig.map((el) => [el.id, { ...moved(el, dx, dy), ...(el.from || el.to ? { from: free(el.from), to: free(el.to) } : {}) }])));
         break;
       }
       case "resize": {
@@ -538,19 +615,23 @@ export default function Whiteboard({ room, height, corner }: { room: StudyRoom; 
           let next: El;
           if (st.handle === 4) { let [dx, dy] = [ex - wx, ey - wy]; if (e.shiftKey) [dx, dy] = constrain(el.kind, dx, dy); next = { ...el, x: ex - dx, y: ey - dy, w: dx, h: dy }; }
           else { let [dx, dy] = [wx - el.x, wy - el.y]; if (e.shiftKey) [dx, dy] = constrain(el.kind, dx, dy); next = { ...el, w: dx, h: dy }; }
+          const end = st.handle === 4 ? "from" : "to", hold = e.shiftKey ? null : holdAt(list(), wx, wy, tol() * 1.5, (end === "from" ? el.to : el.from)?.[0]);
+          next = pulled({ ...next, [end]: hold ?? undefined }, (id) => room.board.els[id]);
+          st.holds = hold ? [hold[0]] : [];
           st.preview = new Map([[el.id, next]]);
           break;
         }
         const b = bounds(el);
         const fx = st.handle === 0 || st.handle === 3 ? b.x1 : b.x0, fy = st.handle === 0 || st.handle === 1 ? b.y1 : b.y0;
         let dx = wx - fx, dy = wy - fy;
-        if (e.shiftKey || el.kind === "image") {
+        if (e.shiftKey || el.kind === "image" || el.tex) {
           const r = (b.x1 - b.x0) / Math.max(1, b.y1 - b.y0);
           if (Math.abs(dx) / r > Math.abs(dy)) dy = (Math.sign(dy || 1) * Math.abs(dx)) / r; else dx = Math.sign(dx || 1) * Math.abs(dy) * r;
         }
         let next = resized(el, normBox(fx, fy, fx + dx, fy + dy));
-        if (next.kind === "text") next = { ...next, h: textHeight(next) };
-        st.preview = new Map([[el.id, next]]);
+        if (el.tex) { const fs = Math.min(200, Math.max(8, ((el.fs ?? 28) * Math.abs(dx)) / Math.max(1, el.w))), s = mathSize(el.text ?? "", fs, mathMeasure); next = { ...el, fs, ...s, x: dx < 0 ? fx - s.w : fx, y: dy < 0 ? fy - s.h : fy }; }
+        else if (next.kind === "text") next = { ...next, h: textHeight(next) };
+        st.preview = withLines(new Map([[el.id, next]]));
         break;
       }
       case "marquee": st.marquee = normBox(x0, y0, wx, wy); break;
@@ -567,24 +648,28 @@ export default function Whiteboard({ room, height, corner }: { room: StudyRoom; 
       return;
     }
     const mode = st.mode;
+    clearTimeout(st.timer);
     if (mode === "draw" && st.live && st.pts.length) {
-      commit([{ b: null, a: strokeFrom(thinPts(st.pts, 1.5 / camRef.current.z), st.live) }]);
+      const { kind: _k, x: _x, y: _y, w: _w, h: _h, pts: _p, ...look } = st.live, raw = strokeFrom(thinPts(st.pts, 1.5 / camRef.current.z), look);
+      commit([{ b: null, a: raw }]);
+      if (st.fixed) replaceBy(raw.id, st.fixed); // two steps, so one undo gives back what was drawn
+      else if (!raw.hl) { const s = recognise(st.pts); if (s && s.kind !== "line" && Math.min(raw.w, raw.h) * camRef.current.z > 56) setOffer({ id: raw.id, shape: s }); }
     } else if (mode === "shape" && st.live) {
       let el = st.live;
       const line = el.kind === "line" || el.kind === "arrow";
       if (Math.abs(el.w) * camRef.current.z < 4 && Math.abs(el.h) * camRef.current.z < 4) {
         // A click with a shape tool drops a shape of a usual size.
         const [x, y] = st.start, [w, h] = el.kind === "frame" ? [480, 320] : line ? [160, 0] : [140, 100];
-        el = line ? { ...el, x, y, w, h } : { ...el, x: x - w / 2, y: y - h / 2, w, h };
+        el = line ? { ...el, x, y, w, h, from: undefined, to: undefined } : { ...el, x: x - w / 2, y: y - h / 2, w, h };
       }
       if (el.kind === "frame") el = { ...el, text: t("board.frameName") };
       commit([{ b: null, a: el }]);
       if (el.kind === "frame") { setToolState("select"); setSel([el.id]); }
     } else if ((mode === "move" || mode === "resize") && st.moved && st.preview.size) {
-      commit(st.orig.map((b) => ({ b, a: st.preview.get(b.id) ?? b })));
+      commitMap(st.preview);
     } else if (mode === "marquee" && st.marquee) {
       const m = st.marquee;
-      const inside = list().filter((x) => { const b = bounds(x); return b.x0 >= m.x0 && b.x1 <= m.x1 && b.y0 >= m.y0 && b.y1 <= m.y1; }).map((x) => x.id);
+      const inside = list().filter((x) => { if (x.lock) return false; const b = bounds(x); return b.x0 >= m.x0 && b.x1 <= m.x1 && b.y0 >= m.y0 && b.y1 <= m.y1; }).map((x) => x.id);
       if (inside.length) setSel((s) => (e.shiftKey ? [...new Set([...s, ...inside])] : inside));
     } else if (mode === "erase" && st.erased.size) {
       commit([...st.erased].map((id) => room.board.els[id]).filter(Boolean).map((b) => ({ b, a: null })));
@@ -618,7 +703,7 @@ export default function Whiteboard({ room, height, corner }: { room: StudyRoom; 
       if (ed.isNew) { const m = measurer(el.fs ?? 20); el.w = Math.min(480, Math.max(40, ...text.split("\n").map((l) => m(l) + 4))); }
       el.h = textHeight(el);
     } else if (el.kind === "sticky") el.h = Math.max(el.h, textHeight(el));
-    commit([{ b: ed.isNew ? null : ed.el, a: el }]);
+    if (ed.isNew) commit([{ b: null, a: el }]); else commitMap(new Map([[el.id, el]]));
     if (opts.current.tool === "text" || opts.current.tool === "sticky") setToolState("select");
   };
   useEffect(() => { if (edit) setTimeout(() => textRef.current?.focus(), 0); }, [edit?.el.id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -630,7 +715,9 @@ export default function Whiteboard({ room, height, corner }: { room: StudyRoom; 
     if (!from.length) return;
     let z = topZ(room.board);
     const now = Date.now();
-    const copies = from.map(({ ed: _ed, ...x }) => ({ ...moved(x, dx, dx), id: crypto.randomUUID(), z: ++z, by: room.author, at: now, up: now }));
+    const ids = new Map(from.map((x) => [x.id, crypto.randomUUID() as string])), px = pageX(opts.current.page) - pageX(pageOf(from[0])); // pasted on the page that is open
+    const hold = (h?: El["from"]): El["from"] => (h && ids.has(h[0]) ? [ids.get(h[0])!, h[1], h[2]] : undefined);
+    const copies = from.map(({ ed: _ed, ...x }) => ({ ...moved(x, dx + px, dx), ...(x.from || x.to ? { from: hold(x.from), to: hold(x.to) } : {}), id: ids.get(x.id)!, z: ++z, by: room.author, at: now, up: now }));
     commit(copies.map((a) => ({ b: null, a })));
     setToolState("select");
     setSel(copies.map((x) => x.id));
@@ -652,6 +739,74 @@ export default function Whiteboard({ room, height, corner }: { room: StudyRoom; 
     if (s.length) commit(s.map((b) => ({ b, a: { ...b, sw: WIDTHS[i] } })));
   };
 
+  /** The drawn path gives way to the clean shape. */
+  const replaceBy = (id: string, s: Shape) => {
+    const b = room.board.els[id]; if (!b) return;
+    const now = Date.now();
+    commit([{ b, a: null }, { b: null, a: { ...tidy(s, b), id: crypto.randomUUID(), at: now, up: now, ed: undefined } }]);
+    setOffer(null);
+  };
+  const lockSel = () => { const s = selected(); commit(s.map((b) => ({ b, a: { ...b, lock: true } }))); setSel([]); toast(t("board.locked")); };
+  const lockedHere = () => list().filter((e) => e.lock);
+  const unlock = () => { const s = lockedHere(); setMenu(null); commit(s.map((b) => ({ b, a: { ...b, lock: undefined } }))); setToolState("select"); setSel(s.map((e) => e.id)); };
+  /** The middle of the view, or right under what is drawn there: a new item never lands on top of others. Locked pages are for writing on. */
+  const spot = (w: number, h: number): [number, number] => {
+    const [x, y] = toWorld(camRef.current, size.current.w / 2, size.current.h / 2), taken = list().filter((e) => !e.lock).map(bounds);
+    const at = (cy: number): Box => ({ x0: x - w / 2, y0: cy - h / 2, x1: x + w / 2, y1: cy + h / 2 });
+    let cy = y;
+    for (let i = 0; i < 200; i++) { const hit = taken.filter((b) => intersects(b, at(cy))); if (!hit.length) break; cy = Math.max(...hit.map((b) => b.y1)) + h / 2 + 24; }
+    return [x, cy];
+  };
+  /** Moves the view only when the new items are not all in it. */
+  const reveal = (els: El[]) => {
+    const { w, h } = size.current, v = viewBox(camRef.current, w, h), b = union(els.map(bounds))!, m = 56 / camRef.current.z;
+    if (b.x0 >= v.x0 && b.x1 <= v.x1 && b.y0 >= v.y0 + m && b.y1 <= v.y1 - m * 2.6) return;
+    setCam(b.x1 - b.x0 > v.x1 - v.x0 || b.y1 - b.y0 > v.y1 - v.y0 - m * 3 ? fitCam(b, w, h, 70) : { ...camRef.current, x: (b.x0 + b.x1) / 2 - w / 2 / camRef.current.z, y: (b.y0 + b.y1) / 2 - h / 2 / camRef.current.z });
+  };
+  const putTemplate = (k: Template) => {
+    setMenu(null);
+    let z = topZ(room.board);
+    const b0 = union(template(k, 0, 0, () => "x").map((p) => boxOf({ ...p, sw: 2 } as El)))!, [cx, cy] = spot(b0.x1 - b0.x0, b0.y1 - b0.y0);
+    const els = template(k, cx - (b0.x0 + b0.x1) / 2, cy - (b0.y0 + b0.y1) / 2, () => crypto.randomUUID()).map((p): El => {
+      const { fill: _f, ...b } = base(p.kind), el: El = { ...b, sw: 2, ...p, z: ++z };
+      return el.tex ? { ...el, ...mathSize(el.text ?? "", el.fs ?? 20, mathMeasure) } : el;
+    });
+    commit(els.map((a) => ({ b: null, a })));
+    setToolState("select"); setSel(els.map((e) => e.id));
+    reveal(els);
+  };
+  const putMath = (src: string) => {
+    const old = math?.el, fs = old?.fs ?? 28, s = mathSize(src, fs, mathMeasure);
+    setMath(null);
+    if (old) { const el = { ...(room.board.els[old.id] ?? old), text: src, ...s }; commitMap(new Map([[el.id, el]])); return; }
+    const [cx, cy] = spot(s.w, s.h), { fill: _f, ...b } = base("text"), el: El = { ...b, x: cx - s.w / 2, y: cy - s.h / 2, ...s, text: src, fs, tex: true };
+    commit([{ b: null, a: el }]); setToolState("select"); setSel([el.id]); reveal([el]);
+  };
+
+  // ---------- PDF ----------
+  const addPdf = async (file: Blob) => {
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer()), n = await pdfLength(bytes), p = { bytes, n, from: 1, to: Math.min(n, PDF_PAGES), busy: 0 };
+      if (n > PDF_PAGES) setPdf(p); else await putPdf(p);
+    } catch { setPdf(null); toast(t("board.pdfFailed")); }
+  };
+  const putPdf = async (p: NonNullable<typeof pdf>) => {
+    setPdf({ ...p, busy: 1 });
+    if (list().length) goPage(pageCount(room.board)); // the exam gets a page of its own
+    const x = pageX(opts.current.page) - 400, done: Change[] = [];
+    let y = 0, z = bottomZ(room.board) - PDF_PAGES - 1;
+    try {
+      await pdfPictures(p.bytes, p.from, p.to, (img) => {
+        const { fill: _f, ...b } = base("image"), h = (800 * img.h) / img.w, ch = { b: null, a: { ...b, x, y, w: 800, h, src: img.src, z: ++z, lock: true } as El };
+        apply([ch], true); done.push(ch); y += h + 24;
+        if (done.length === 1) { const { w } = size.current, zoom = Math.min(1, (w - 24) / 800); setCam({ z: zoom, x: x + 400 - w / 2 / zoom, y: -56 / zoom }); }
+        setPdf({ ...p, busy: done.length + 1 });
+      });
+    } finally { if (done.length) { hist.current.undo.push(done); hist.current.redo = []; } setPdf(null); }
+    setToolState("pen"); toast(t("board.pdfAdded", { count: done.length }), 5000);
+  };
+  const addFile = (f: File, at?: [number, number]) => void (f.type === "application/pdf" || /\.pdf$/i.test(f.name) ? addPdf(f) : addImage(f, at));
+
   // ---------- images and paste ----------
   const addImage = async (file: Blob, at?: [number, number]) => {
     const img = await shrinkImage(file);
@@ -667,8 +822,8 @@ export default function Whiteboard({ room, height, corner }: { room: StudyRoom; 
   const pasteRef = useRef<(e: ClipboardEvent) => void>(() => {});
   pasteRef.current = (e: ClipboardEvent) => {
     if (!host || !host.contains(document.activeElement) || opts.current.edit) return;
-    const file = [...(e.clipboardData?.files ?? [])].find((f) => f.type.startsWith("image/"));
-    if (file) { e.preventDefault(); void addImage(file); return; }
+    const file = [...(e.clipboardData?.files ?? [])].find((f) => f.type.startsWith("image/") || f.type === "application/pdf");
+    if (file) { e.preventDefault(); addFile(file); return; }
     if (clip.current.length) { e.preventDefault(); pasteN.current++; duplicate(clip.current, 24 * pasteN.current); return; }
     const text = e.clipboardData?.getData("text/plain")?.trim();
     if (text) {
@@ -687,7 +842,7 @@ export default function Whiteboard({ room, height, corner }: { room: StudyRoom; 
   // ---------- camera ----------
   const zoomBy = (f: number) => { const { w, h } = size.current; setCam(zoomAt(camRef.current, f, w / 2, h / 2)); };
   const reset100 = () => { const { w, h } = size.current, c = camRef.current; setCam(zoomAt(c, 1 / c.z, w / 2, h / 2)); };
-  const fit = () => { const { w, h } = size.current; setCam(fitCam(union(Object.values(room.board.els).map(bounds)), w, h)); };
+  const fit = () => { const { w, h } = size.current; const b = pageBox(); setCam(b ? fitCam(b, w, h) : { x: pageX(opts.current.page) - w / 2, y: -h / 2, z: 1 }); };
   const miniDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const el = mini.current!;
     const go = (ev: { clientX: number; clientY: number }) => {
@@ -715,7 +870,8 @@ export default function Whiteboard({ room, height, corner }: { room: StudyRoom; 
     if (mod && e.code === "KeyD") { e.preventDefault(); duplicate(); return; }
     if (mod && e.code === "KeyC") { const s = selected(); if (s.length) { clip.current = s; pasteN.current = 0; } return; }
     if (mod && e.code === "KeyX") { const s = selected(); if (s.length) { clip.current = s; pasteN.current = 0; del(); } return; }
-    if (mod && e.code === "KeyA") { e.preventDefault(); setToolState("select"); setSel(Object.keys(room.board.els)); return; }
+    if (mod && e.code === "KeyA") { e.preventDefault(); setToolState("select"); setSel(list().filter((x) => !x.lock).map((x) => x.id)); return; }
+    if (e.key === "PageDown" || e.key === "PageUp") { e.preventDefault(); const p = opts.current.page + (e.key === "PageDown" ? 1 : -1); if (p < pages) goPage(p); return; }
     if (mod && (e.key === "=" || e.key === "+")) { e.preventDefault(); zoomBy(1.2); return; }
     if (mod && e.key === "-") { e.preventDefault(); zoomBy(1 / 1.2); return; }
     if (mod && e.key === "0") { e.preventDefault(); reset100(); return; }
@@ -736,7 +892,7 @@ export default function Whiteboard({ room, height, corner }: { room: StudyRoom; 
     if (arrow && opts.current.sel.length) {
       e.preventDefault();
       const step = (e.shiftKey ? 20 : 2) / camRef.current.z;
-      commit(selected().map((b) => ({ b, a: moved(b, arrow[0] * step, arrow[1] * step) })));
+      commitMap(new Map(selected().map((b) => [b.id, moved(b, arrow[0] * step, arrow[1] * step)])));
       return;
     }
     const tl = TOOLS.find((x) => x.code === e.code);
@@ -745,7 +901,7 @@ export default function Whiteboard({ room, height, corner }: { room: StudyRoom; 
   const keyUp = (e: React.KeyboardEvent) => { if (e.code === "Space") { space.current = false; if (canvas.current) canvas.current.style.cursor = ""; } };
 
   // ---------- export ----------
-  const exportBox = () => union(Object.values(room.board.els).map(bounds)) ?? viewBox(camRef.current, size.current.w, size.current.h);
+  const exportBox = () => pageBox() ?? viewBox(camRef.current, size.current.w, size.current.h);
   const renderPng = async () => {
     const els = list(), b = exportBox(), pad = 32;
     await Promise.all(els.filter((x) => x.kind === "image").map((x) => new Promise<void>((ok) => { if (imageFor(x, () => ok())) ok(); else setTimeout(ok, 1500); })));
@@ -762,7 +918,7 @@ export default function Whiteboard({ room, height, corner }: { room: StudyRoom; 
   const exportPng = async () => { setMenu(null); download(await renderPng(), "havruta-board.png"); };
   const exportSvg = () => {
     setMenu(null);
-    const url = URL.createObjectURL(new Blob([toSVG(list(), exportBox())], { type: "image/svg+xml" }));
+    const url = URL.createObjectURL(new Blob([toSVG(list(), exportBox(), 24, (s, x, y, fs, c) => mathSvg(s, x, y, fs, c, mathMeasure))], { type: "image/svg+xml" }));
     download(url, "havruta-board.svg");
     setTimeout(() => URL.revokeObjectURL(url), 5000);
   };
@@ -784,12 +940,12 @@ export default function Whiteboard({ room, height, corner }: { room: StudyRoom; 
   };
 
   // ---------- render ----------
-  const count = Object.keys(room.board.els).length;
+  const count = list().length;
   const stats = useMemo(() => authors(room.board), [room.board]);
   const nameOf = (id: string, name: string) => (id && id === room.author.id ? t("board.me") : name || t("board.someone"));
   const hovered = hover ? room.board.els[hover.id] : undefined;
   const one = sel.length === 1 ? room.board.els[sel[0]] : undefined;
-  const cursors = [...room.cursors.entries()].filter(([, c]) => Date.now() - c.at < 8000);
+  const cursors = [...room.cursors.entries()].filter(([, c]) => Date.now() - c.at < 8000 && pageOf({ x: c.x, w: 0 }) === page);
   const dark = isDark();
   const btn = "flex h-10 w-9 min-w-0 items-center justify-center rounded-xl text-base transition-colors duration-150 disabled:opacity-40 sm:w-10 sm:shrink-0";
   const on = "bg-brand-700 text-white shadow-sm";
@@ -837,8 +993,8 @@ export default function Whiteboard({ room, height, corner }: { room: StudyRoom; 
   const board = (
     <div className={full ? "fixed inset-0 z-[70] bg-slate-50" : ""} role={full ? "dialog" : undefined} aria-modal={full || undefined} aria-label={full ? t("board.title") : undefined}>
       <div ref={setHost} data-board tabIndex={0} onKeyDown={key} onKeyUp={keyUp} style={full ? undefined : { height: height ?? 560 }}
-        onDragOver={(e) => { if ([...e.dataTransfer.items].some((x) => x.type.startsWith("image/"))) e.preventDefault(); }}
-        onDrop={(e) => { const f = [...e.dataTransfer.files].find((x) => x.type.startsWith("image/")); if (!f) return; e.preventDefault(); void addImage(f, toWorld(camRef.current, ...local(e))); }}
+        onDragOver={(e) => { if ([...e.dataTransfer.items].some((x) => x.type.startsWith("image/") || x.type === "application/pdf")) e.preventDefault(); }}
+        onDrop={(e) => { const f = [...e.dataTransfer.files].find((x) => x.type.startsWith("image/") || x.type === "application/pdf"); if (!f) return; e.preventDefault(); addFile(f, toWorld(camRef.current, ...local(e))); }}
         className={`relative overflow-hidden outline-none ${full ? "h-full" : "rounded-2xl border border-slate-200 shadow-sm"}`}>
         <canvas ref={canvas} role="img" aria-label={t("board.aria", { n: count })} className="absolute inset-0 block h-full w-full touch-none select-none"
           onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onDoubleClick={dbl} onContextMenu={(e) => e.preventDefault()}
@@ -884,8 +1040,13 @@ export default function Whiteboard({ room, height, corner }: { room: StudyRoom; 
             onBlur={finishEdit} />
         )}
         {/* Corners: view on one side, people and full screen on the other */}
-        <div className="absolute start-2 top-2 z-10 hidden items-center sm:flex">
-          <div className={`flex items-center ${pill}`}>
+        <div className="absolute start-2 top-2 z-10 flex items-center gap-2">
+          <div role="group" aria-label={t("board.pages")} data-board-pages className={`flex items-center ${pill}`}>
+            {page > 0 && act("prev", t("board.prevPage"), () => goPage(page - 1), { hint: "Page Up" })}
+            {pages > 1 && <span className="whitespace-nowrap px-1 text-xs tabular-nums text-slate-700" aria-live="polite"><span className="max-sm:sr-only">{t("board.pageOf", { n: page + 1, all: pages })}</span><span aria-hidden dir="ltr" className="sm:hidden">{page + 1}/{pages}</span></span>}
+            {page < pages - 1 ? act("next", t("board.nextPage"), () => goPage(page + 1), { hint: "Page Down" }) : <button type="button" disabled={page + 1 >= MAX_PAGES} onClick={() => goPage(page + 1)} title={t("board.newPage")} aria-label={t("board.newPage")} className={`flex h-10 items-center gap-1 rounded-xl px-2 text-xs disabled:opacity-40 ${off}`}><AppIcon n="plus" />{pages === 1 && t("board.page")}</button>}
+          </div>
+          <div className={`!hidden items-center lg:!flex ${pill}`}>
             {act("minus", t("board.zoomOut"), () => zoomBy(1 / 1.2))}
             <button type="button" className={`${btn} ${off} !w-10 text-xs tabular-nums`} onClick={reset100} title={t("board.reset100")} aria-label={t("board.reset100")}>{Math.round(cam.z * 100)}%</button>
             {act("plus", t("board.zoomIn"), () => zoomBy(1.2))}
@@ -897,15 +1058,35 @@ export default function Whiteboard({ room, height, corner }: { room: StudyRoom; 
           <div className={`flex ${pill}`}>{act(full ? "shrink" : "expand", t(full ? "board.exitFull" : "board.full"), () => setFull(!full))}</div>
         </div>
         {minimap && <canvas ref={mini} className="absolute bottom-16 end-2 z-10 h-[96px] w-[150px] cursor-pointer touch-none rounded-lg border border-slate-200 shadow-sm lg:bottom-2" aria-label={t("board.minimap")} onPointerDown={miniDown} />}
+        {pdf && !pdf.busy && (
+          <form className={`absolute inset-x-0 top-16 z-30 mx-auto w-72 max-w-[calc(100%-1rem)] animate-pop space-y-2 !p-3 text-sm ${pill}`} onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Escape") setPdf(null); }}
+            onSubmit={(e) => { e.preventDefault(); void putPdf(pdf).catch(() => { setPdf(null); toast(t("board.pdfFailed")); }); }}>
+            <p className="font-medium text-slate-900">{t("board.pdfWhich", { n: pdf.n, max: PDF_PAGES })}</p>
+            <div className="flex items-center gap-2">
+              {(["from", "to"] as const).map((k) => <label key={k} className="flex flex-1 items-center gap-1.5 text-slate-600">{t(`board.pdf_${k}`)}
+                <input type="number" inputMode="numeric" min={k === "to" ? pdf.from : 1} max={k === "to" ? Math.min(pdf.n, pdf.from + PDF_PAGES - 1) : pdf.n} required value={pdf[k] || ""} className="h-10 w-full rounded-lg border border-slate-300 bg-white px-2 text-base"
+                  onChange={(e) => { const v = Number(e.target.value); setPdf(k === "from" ? { ...pdf, from: v, to: Math.min(pdf.n, Math.max(1, v) + PDF_PAGES - 1) } : { ...pdf, to: v }); }} /></label>)}
+            </div>
+            <div className="flex justify-end gap-2"><Button type="button" variant="subtle" onClick={() => setPdf(null)}>{t("common.cancel")}</Button><Button type="submit">{t("board.pdfAdd")}</Button></div>
+          </form>
+        )}
+        {pdf && pdf.busy > 0 && <p role="status" className={`absolute inset-x-0 top-16 z-30 mx-auto w-fit !px-4 !py-2 text-sm text-slate-700 ${pill}`}>{t("board.pdfBusy", { n: pdf.busy })}</p>}
         {/* The bar */}
         <div className="pointer-events-none absolute inset-x-2 bottom-2 z-20 flex flex-col items-center gap-2 pb-[env(safe-area-inset-bottom)] [&>*]:pointer-events-auto">
+          {math && <Suspense fallback={null}><BoardMath text={math.el?.text ?? ""} color={inkOf(math.el?.c ?? color, dark)} onDone={putMath} onClose={() => { setMath(null); host?.focus(); }} /></Suspense>}
+          {offer && !menu && !sel.length && room.board.els[offer.id] && (
+            <button type="button" data-board-offer onClick={() => replaceBy(offer.id, offer.shape)} className={`flex min-h-10 animate-pop items-center gap-2 !px-4 text-sm font-medium text-brand-800 ${pill}`}><AppIcon n="sparkles" /> {t("board.tidy", { shape: t(`board.shape.${offer.shape.kind}`) })}</button>
+          )}
           {menu === "shapes" && (
             <div role="menu" aria-label={t("board.shapes")} className={`grid animate-pop grid-cols-4 gap-0.5 ${pill}`}>
               {EXTRA.map((id) => { const x = TOOLS.find((q) => q.id === id)!; return (
                 <button key={id} type="button" role="menuitemradio" aria-checked={tool === id} onClick={() => setTool(id)} title={x.key}
                   className={`flex min-h-12 w-20 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[11px] ${tool === id ? on : off}`}><span className="text-lg"><AppIcon n={x.icon} /></span>{t(`board.tool.${id}`)}</button>
               ); })}
-              <button type="button" role="menuitem" onClick={() => { setMenu(null); fileRef.current?.click(); }} className={`flex min-h-12 w-20 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[11px] ${off}`}><span className="text-lg"><AppIcon n="image" /></span>{t("board.picture")}</button>
+              <p className="col-span-4 px-2 pt-1.5 text-[11px] font-medium text-slate-500">{t("board.insert")}</p>
+              <button type="button" role="menuitem" onClick={() => { setMenu(null); setSel([]); setMath({ el: null }); }} className={`flex min-h-12 w-20 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[11px] ${off}`}><span className="font-serif text-lg italic leading-none">ƒ</span>{t("board.math")}</button>
+              <button type="button" role="menuitem" onClick={() => { setMenu(null); fileRef.current?.click(); }} className={`col-span-2 flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[11px] ${off}`}><span className="text-lg"><AppIcon n="image" /></span>{t("board.pictureOrPdf")}</button>
+              {TEMPLATES.map((k) => <button key={k} type="button" role="menuitem" onClick={() => putTemplate(k)} className={`flex min-h-12 w-20 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[11px] ${off}`}><span className="text-lg">{TEMPLATE_ICON[k]}</span>{t(`board.template.${k}`)}</button>)}
             </div>
           )}
           {menu === "style" && (
@@ -936,17 +1117,21 @@ export default function Whiteboard({ room, height, corner }: { room: StudyRoom; 
               <div role="group" aria-label={t("board.bg")} className="my-1 flex gap-1 border-y border-slate-100 py-1.5">
                 {BGS.map((x) => <button key={x} type="button" role="menuitemradio" aria-checked={bg === x} className={`min-h-9 flex-1 rounded-lg px-1 text-xs ${bg === x ? "bg-brand-100 font-medium text-brand-800" : "text-slate-600 hover:bg-slate-50"}`} onClick={() => setBg(x)}>{t(`board.bg_${x}`)}</button>)}
               </div>
-              <button type="button" role="menuitem" className={`${menuItem} !text-red-700 hover:!bg-red-50`} disabled={!count} onClick={() => { setMenu(null); if (confirm(t("board.clearConfirm"))) { room.clearDrawing(); hist.current = { undo: [], redo: [] }; setSel([]); } }}><AppIcon n="trash" /> {t("board.clear")}</button>
+              {lockedHere().length > 0 && <button type="button" role="menuitem" className={menuItem} onClick={unlock}><AppIcon n="unlock" /> {t("board.unlock", { n: lockedHere().length })}</button>}
+              {pages > 1 && <button type="button" role="menuitem" className={menuItem} disabled={!count} onClick={() => { setMenu(null); commit(list().map((b) => ({ b, a: null }))); setSel([]); }}><AppIcon n="eraser" /> {t("board.clearPage")}</button>}
+              <button type="button" role="menuitem" className={`${menuItem} !text-red-700 hover:!bg-red-50`} disabled={!Object.keys(room.board.els).length} onClick={() => { setMenu(null); if (confirm(t("board.clearConfirm"))) { room.clearDrawing(); hist.current = { undo: [], redo: [] }; setSel([]); } }}><AppIcon n="trash" /> {t("board.clear")}</button>
               <p className="px-2.5 pb-2 pt-1 text-[11px] leading-snug text-slate-500">{t("board.note")}</p>
             </div>
           )}
           {sel.length > 0 && !menu && (
             <div role="toolbar" aria-label={t("board.selected", { n: sel.length })} className={`flex animate-pop items-center ${pill}`}>
               <span className="whitespace-nowrap px-2 text-xs text-slate-600">{t("board.selected", { n: sel.length })}</span>
-              {one && (one.kind === "text" || one.kind === "sticky" || one.kind === "frame") && act("pencil", t("board.editText"), () => startEdit(one, false))}
+              {one && !one.tex && (one.kind === "text" || one.kind === "sticky" || one.kind === "frame") && act("pencil", t("board.editText"), () => startEdit(one, false))}
+              {one?.tex && act("pencil", t("board.editText"), () => startEdit(one, false))}
               {act("copy", t("board.duplicate"), () => duplicate(), { hint: "Ctrl+D" })}
               {act("front", t("board.front"), () => reorder(true), { hint: "]" })}
               {act("back", t("board.back"), () => reorder(false), { hint: "[" })}
+              {act("lock", t("board.lock"), lockSel)}
               {act("trash", t("board.delete"), del, { cls: "!text-red-700", hint: "Delete" })}
             </div>
           )}
@@ -964,7 +1149,7 @@ export default function Whiteboard({ room, height, corner }: { room: StudyRoom; 
             <button type="button" className={`${btn} ${menu === "more" ? "bg-slate-100" : off}`} aria-haspopup="menu" aria-expanded={menu === "more"} title={t("common.more")} aria-label={t("common.more")} onClick={() => toggle("more")}><AppIcon n="dots" /></button>
           </div>
         </div>
-        <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void addImage(f); e.target.value = ""; }} />
+        <input ref={fileRef} type="file" accept="image/*,application/pdf" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) addFile(f); e.target.value = ""; }} />
         {/* Authors legend */}
         {showAuthors && stats.length > 0 && (
           <div className="absolute end-2 top-16 z-10 max-h-[45%] w-48 overflow-y-auto rounded-xl border border-slate-200 bg-white/95 p-2 text-xs shadow-sm">

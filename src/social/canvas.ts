@@ -33,6 +33,12 @@ export interface El {
   at: number;
   up: number;
   ed?: string;
+  /** Lines and arrows: what each end holds on to (item id, place on its box 0..1), see boardTools.ts. */
+  from?: [string, number, number]; to?: [string, number, number];
+  /** Text that is a formula (LaTeX, see mathBox.ts). */
+  tex?: boolean;
+  /** A page to write on: not picked, moved or erased until it is unlocked. */
+  lock?: boolean;
 }
 export interface Canvas { els: Record<string, El>; clearedAt: number; dead: Record<string, number> }
 export interface Cam { x: number; y: number; z: number }
@@ -79,6 +85,9 @@ export function cleanEl(x: unknown): El | null {
     by: { id: str(e.by?.id, 64), name: str(e.by?.name, 40), color: /^#[0-9a-f]{6}$/i.test(String(e.by?.color)) ? e.by.color : "#64748b" },
   };
   if (e.ed) out.ed = str(e.ed, 40);
+  if (e.lock === true) out.lock = true;
+  if (line) for (const k of ["from", "to"] as const) { const h = e[k]; if (Array.isArray(h) && typeof h[0] === "string" && h[0] && h[0].length <= 64) out[k] = [h[0], num(h[1], 0, 1), num(h[2], 0, 1)]; }
+  if (e.kind === "text" && e.tex === true) out.tex = true;
   if (e.hl) out.hl = true;
   if (e.fill) out.fill = true;
   if (e.kind === "stroke") {
@@ -230,7 +239,7 @@ export function hit(e: El, px: number, py: number, tol: number): boolean {
 
 /** Topmost element under the point, or undefined. */
 export function topAt(list: El[], px: number, py: number, tol: number): El | undefined {
-  for (let i = list.length - 1; i >= 0; i--) if (hit(list[i], px, py, tol)) return list[i];
+  for (let i = list.length - 1; i >= 0; i--) if (!list[i].lock && hit(list[i], px, py, tol)) return list[i];
   return undefined;
 }
 
@@ -348,7 +357,7 @@ export function authors(cv: Canvas): AuthorStat[] {
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 /** The board as an SVG document (light paper). Text wraps by an estimated character width. */
-export function toSVG(list: El[], b: Box, pad = 24): string {
+export function toSVG(list: El[], b: Box, pad = 24, math?: (src: string, x: number, y: number, fs: number, color: string) => string): string {
   const W = Math.ceil(b.x1 - b.x0 + pad * 2), H = Math.ceil(b.y1 - b.y0 + pad * 2);
   const ox = pad - b.x0, oy = pad - b.y0;
   const ink = (c: number) => (c === ERASE ? PAPER.light : INK[c] ?? INK[0]);
@@ -384,7 +393,8 @@ export function toSVG(list: El[], b: Box, pad = 24): string {
         }
         break;
       }
-      case "text": parts.push(textLines(e, x, y, Math.max(40, e.w), c)); break;
+      case "text": if (e.tex && math) { parts.push(math(e.text ?? "", x, y, e.fs ?? 20, c)); break; }
+        parts.push(textLines(e, x, y, Math.max(40, e.w), c)); break;
       case "sticky":
         parts.push(`<rect x="${x}" y="${y}" width="${e.w}" height="${e.h}" rx="6" fill="${STICKY[e.c] ?? STICKY[0]}"/>`);
         parts.push(textLines(e, x + 12, y + 10, Math.max(20, e.w - 24), "#1f2937"));

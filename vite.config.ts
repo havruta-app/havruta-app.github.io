@@ -66,15 +66,29 @@ function i18nSplit(): Plugin {
       return { code: `export default ${JSON.stringify(part)}`, moduleType: "js" };
     },
     transformIndexHtml(html, ctx) {
-      const files: Record<string, string> = {};
-      for (const c of Object.values(ctx.bundle ?? {})) if (c.type === "chunk") {
-        const m = /\/i18n\/(\w+)\.json\?core$/.exec(c.facadeModuleId ?? "");
-        if (m) files[m[1]] = `./${c.fileName}`;
+      type C = { fileName: string; imports: string[]; viteMetadata?: { importedCss: Set<string> } };
+      const chunks = Object.values(ctx.bundle ?? {}).filter((c) => c.type === "chunk"), core: Record<string, string> = {}, rest: Record<string, string> = {};
+      for (const c of chunks) {
+        const m = /\/i18n\/(\w+)\.json\?(core|rest)$/.exec(c.facadeModuleId ?? "");
+        if (m) (m[2] === "core" ? core : rest)[m[1]] = `./${c.fileName}`;
       }
-      return html.replace('"%I18N_CORE%"', JSON.stringify(files));
+      // What the landing page (first visit) and the home screen (demo) need: asked for at once instead of after the app has started.
+      const inPage = new Set([...html.matchAll(/assets\/[^"]+\.js/g)].map((m) => m[0]));
+      const files = (c?: C) => (c ? [c.fileName, ...c.imports.filter((f) => !inPage.has(f)), ...(c.viteMetadata?.importedCss ?? [])].map((f) => `./${f}`) : []);
+      const byFile = (re: RegExp) => files(chunks.find((c) => re.test(c.facadeModuleId ?? "") || c.moduleIds.some((id) => re.test(id))) as unknown as C);
+      const app = [...new Set([...byFile(/\/pages\/Dashboard\.tsx$/), ...byFile(/\/demo\/seed\.ts$/)])];
+      return html.replace('"%I18N_CORE%"', JSON.stringify(core)).replace('"%I18N_REST%"', JSON.stringify(rest)).replace('"%LANDING%"', JSON.stringify(byFile(/\/landing\/Landing\.tsx$/))).replace('"%APP%"', JSON.stringify(app));
     },
   };
 }
+
+/** Modules of the home screen and of a session's start (see the "home" group below). Nothing here may be needed by the first screen. */
+const HOME = [
+  "pages/Dashboard", "greeting/\\w+", "sync/(outbox|backoff)", "social/(groups|boardKey|reviewBody|moderationStore|kanban)", "db/snapshot", "cloud/(?!msal|pkce)\\w+", "crypto/(vaultJoin|hash)",
+  "components/(PersonalCourses|HiddenCourses|SemesterFolds|RoleBadge|Reminders|CourseColor|look|Modal|syncErrors|Degrees|Tabs|useQuota|Shortcuts|InstallBanner|ModerationUI|FeedbackBubble|StuckHelp|DemoBanner|NavExtras|ProfileAvatar|toSetting|useFocusTrap|CloudNudge|CloudSettings|Briefing)",
+  "courses/(arrange|semesterOf|local)", "util/(semester|text)", "moodle/(client|sync|visibility|roles|recordingHosts|recordings|submission|diffEngine)", "grades/(degrees|degreeStore|quota|calc|overview)",
+  "pwa/badge", "calendar/look", "ads/(manifest|AdSlot)", "reminders/(index|daily)", "study/srs", "schedule/(cleanup|semesterDates)", "lib/keys", "profile", "usage", "chat/open", "miluim/dossier", "life/hours",
+].join("|");
 
 export default defineConfig(({ command }) => ({
   base: "./",
@@ -123,10 +137,10 @@ export default defineConfig(({ command }) => ({
         globIgnores: ["**/assets/{sdk,dist,Configuration,katex,AdminPage,pdf,eruda}-*.js", "**/assets/katex-*.css", "campus-packs/**", "404.html"],
         runtimeCaching: [
           {
-            // The two mascot pictures: kept once seen, refreshed quietly. Not part of the first download.
+            // The mascot pictures: kept once seen, refreshed quietly. Not part of the first download.
             urlPattern: ({ url, sameOrigin }) => sameOrigin && /\/assets\/havruta-[a-z0-9-]+\.webp$/.test(url.pathname),
             handler: "StaleWhileRevalidate",
-            options: { cacheName: "havruta-pictures", expiration: { maxEntries: 4 } },
+            options: { cacheName: "havruta-pictures", expiration: { maxEntries: 5 } },
           },
           {
             urlPattern: ({ url, sameOrigin }) => sameOrigin && /\/assets\/[^/]+-[A-Za-z0-9_-]{8}\.(m?js|css|woff2)$/.test(url.pathname),
@@ -152,9 +166,11 @@ export default defineConfig(({ command }) => ({
     rolldownOptions: {
       output: {
         // React, Dexie and i18next change rarely: in a file of their own, an update of the app does not download them again.
-        codeSplitting: { groups: [{ name: "vendor", test: /node_modules[\\/](react|react-dom|scheduler|dexie|dexie-react-hooks|i18next|react-i18next)[\\/]/ },
+        codeSplitting: { includeDependenciesRecursively: false, groups: [{ name: "vendor", test: /node_modules[\\/](react|react-dom|scheduler|dexie|dexie-react-hooks|i18next|react-i18next)[\\/]/ },
           // Small pieces both the first screen and the pages use: one file instead of ten requests.
           { name: "base", test: /vite[\\/]preload-helper|src[\\/](i18n[\\/]index|demo[\\/]mode|db[\\/]db|grades[\\/]mergeDegree|crypto[\\/]vault|lib[\\/]safe|components[\\/]ui[\\/](palette|AppIcons)|components[\\/]fx|mail[\\/]match|usageLazy|planner[\\/]focusRun)\.tsx?$/ },
+          // The home screen and what every open session starts right after it: one file instead of about 60 small ones that wait for each other.
+          { name: "home", test: new RegExp(`src[\\\\/](${HOME})\\.(tsx?|css)$`) },
         ] },
       },
     },

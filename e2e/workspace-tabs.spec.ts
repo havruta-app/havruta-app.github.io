@@ -1,6 +1,6 @@
 /** Tabs and split view on a computer, in demo mode: opening, dragging, live data in both panes, and nothing of it on a phone. */
 import type { Page } from "@playwright/test";
-import { expect, prepare, test, type Opts } from "./fixtures";
+import { settle, expect, prepare, test, type Opts } from "./fixtures";
 
 const WIDE = { width: 1440, height: 900 };
 async function start(page: Page, hash = "#/", o: Opts = {}, size = WIDE) {
@@ -49,6 +49,7 @@ for (const lang of ["he", "en"] as const) test(`${lang}: the divider follows the
   await start(page, "#/grades", { lang, dark: lang === "en" });
   await nav(page, "#/calendar").click({ modifiers: ["Alt"] });
   await expect(side(page, "secondary")).toBeVisible();
+  await page.waitForTimeout(600); // the second pane slides open
   const a = await box(page, "primary"), b = await box(page, "secondary");
   expect(a.x > b.x).toBe(lang === "he"); // the first pane starts where reading starts
   expect(Math.abs(a.width - b.width)).toBeLessThan(3);
@@ -134,6 +135,7 @@ for (const lang of ["he", "en"] as const) test(`${lang}: nothing of it on a phon
 test("the screens fit half a window: no sideways scrolling anywhere", async ({ page, errors }) => {
   test.setTimeout(90_000);
   await start(page, "#/", {}, { width: 1100, height: 800 });
+  await settle(page);
   await page.keyboard.press("Alt+\\");
   await expect(side(page, "secondary")).toBeVisible();
   const course = await page.evaluate(() => document.querySelector<HTMLAnchorElement>('a[href^="#/course/"]')?.getAttribute("href")?.split("?")[0] ?? "");

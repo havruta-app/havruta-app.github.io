@@ -18,15 +18,15 @@ export function demoPreset(): DemoPreset {
 }
 
 /**
- * Developer and QA shortcut: a link with ?demo=student|staff|empty|stress (in the query or after the #)
- * starts a fresh demo with that data. Only the demo database is touched. Returns true when the page
- * is about to reload, so nothing else should start.
+ * A link with ?demo=student|staff|empty|stress (in the query or after the #) starts a fresh demo with that data.
+ * Read right here, before db.ts opens a database, so the page does not have to load twice. The old demo's PIN is
+ * dropped, and startDemo() then clears what that demo left. Only the demo database is touched.
  */
-export function applyDemoParam(): boolean {
+function readDemoLink(): void {
   const fromSearch = new URLSearchParams(location.search).get("demo");
   const hashQ = location.hash.includes("?") ? new URLSearchParams(location.hash.split("?")[1]).get("demo") : null;
   const p = (fromSearch ?? hashQ) as DemoPreset | null;
-  if (!p || !PRESETS.includes(p)) return false;
+  if (!p || !PRESETS.includes(p)) return;
   sessionStorage.setItem(FLAG, "1");
   sessionStorage.setItem(PRESET, p);
   sessionStorage.removeItem(PIN);
@@ -35,17 +35,16 @@ export function applyDemoParam(): boolean {
   let hash = url.hash.replace(/([?&])demo=[^&]*&?/, "$1").replace(/[?&]$/, "");
   if (p === "staff" && (!hash || hash === "#/")) hash = "#/course/demo-technion%3A1%3A5?tab=staff";
   url.hash = hash;
-  const go = () => { history.replaceState(null, "", url.toString()); location.reload(); };
-  const r = indexedDB.deleteDatabase(DEMO_DB);
-  r.onsuccess = r.onerror = r.onblocked = go;
-  return true;
+  history.replaceState(null, "", url.toString());
 }
+if (typeof location !== "undefined" && typeof history !== "undefined") try { readDemoLink(); } catch { /* storage is blocked: no demo */ }
 
 export function isDemo(): boolean {
   try { return sessionStorage.getItem(FLAG) === "1"; } catch { return false; }
 }
 export function dbName(): string { return isDemo() ? DEMO_DB : REAL_DB; }
 
+export const hasDemoPin = () => !!sessionStorage.getItem(PIN);
 /** A throwaway PIN for the demo vault (it guards nothing real), kept for this tab only. */
 export function demoPin(): string {
   let p = sessionStorage.getItem(PIN);

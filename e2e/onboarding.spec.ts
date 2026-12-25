@@ -18,7 +18,7 @@ for (const [lang, width] of [["he", 375], ["en", 360]] as const) test.describe(`
     await start(page, lang);
     await page.goto("./");
     await expect(page.locator("[data-mascot] img")).toBeVisible();
-    await expect.poll(() => page.locator("[data-mascot] img").evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(300);
+    await expect.poll(() => page.locator("[data-mascot] img").evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0 && /mascot/.test(i.currentSrc))).toBe(true);
     await expectNoOverflow(page, "landing");
     await page.getByRole("button", { name: /חברו את ה|connect moodle/i }).first().click();
     const box = page.locator("[data-bridge]");
@@ -163,7 +163,7 @@ test.describe("a computer", () => {
 
 test("without the picture a glowing pair stands in", async ({ page }) => {
   await start(page);
-  await page.route("**/havruta-mascot-3d.webp", (r) => r.abort());
+  await page.route("**/havruta-mascot-3d*.webp", (r) => r.abort());
   await page.goto("./");
   await expect(page.locator("[data-mascot] [role=img]")).toBeVisible();
 });
