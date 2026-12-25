@@ -16,3 +16,4 @@ tools/social-studio/output/
 qa-shots/
 test-results/
 playwright-report/
+.claude/.verified-hash.tmp
