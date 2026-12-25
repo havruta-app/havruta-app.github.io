@@ -10,6 +10,7 @@ import { StorageCard } from "../components/StorageCard";
 import { ModerationStatus } from "../components/ModerationUI";
 import { Suspense, lazy, useEffect, useState, type ReactNode } from "react";
 const SessionSettings = lazy(() => import("../components/SessionMode").then((m) => ({ default: m.SessionSettings })));
+const GoogleSync = lazy(() => import("../components/GoogleSync"));
 const NotifyCenter = lazy(() => import("../components/NotifyCenter"));
 const NotesAppsCard = lazy(() => import("../components/NotesApps").then((m) => ({ default: m.NotesAppsCard })));
 import { useTranslation } from "react-i18next";
@@ -38,7 +39,7 @@ import { AppIcon, IconBadge } from "../components/ui/AppIcons";
 const GROUPS = [
   { id: "profile", icon: "user", tone: "sky", ids: ["set-profile"] },
   { id: "courses", icon: "book", tone: "amber", ids: ["set-courses"] },
-  { id: "devices", icon: "phone", tone: "mint", ids: ["set-pair", "set-cloud", "set-localbackup", "set-recovery", "set-storage"] },
+  { id: "devices", icon: "phone", tone: "mint", ids: ["set-pair", "set-google", "set-cloud", "set-localbackup", "set-recovery", "set-storage"] },
   { id: "reminders", icon: "bell", tone: "rose", ids: ["set-reminders"] },
   { id: "ai", icon: "sparkles", tone: "violet", ids: ["set-ai"] },
   { id: "notesapps", icon: "download", tone: "teal", ids: ["set-notesapps"] },
@@ -134,6 +135,7 @@ export function SettingsPage() {
       <SettingsGroup id="devices" open={isOpen("devices")} onToggle={() => toggle("devices")}>
         <div id="set-pair" className="scroll-mt-28"><PairPhoneCard /></div>
         <Suspense fallback={null}><SessionSettings /></Suspense>
+        <div id="set-google" className="scroll-mt-28"><Suspense fallback={null}><GoogleSync /></Suspense></div>
         <div id="set-cloud" className="scroll-mt-28"><CloudSettings /></div>
         <div id="set-localbackup" className="scroll-mt-28"><LocalBackupCard /></div>
         <div id="set-recovery" className="scroll-mt-28"><RecoveryKeyCard /></div>

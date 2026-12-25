@@ -57,6 +57,8 @@ export async function restoreVault(p: CloudProvider): Promise<boolean> {
   const remote = await p.read<Parameters<typeof vault.importBlob>[0]>(VAULT);
   if (!remote) return false;
   await vault.importBlob(remote.data);
+  // Only keys came so far. The courses, groups and grades follow once it is opened with its code.
+  const off = vault.subscribe(() => { if (!vault.isUnlocked()) return; off(); void syncNow(p).catch((e) => console.warn("restore sync", e)); });
   return true;
 }
 

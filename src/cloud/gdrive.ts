@@ -6,14 +6,14 @@ import { getKV, setKV } from "../db/db";
 import { errorTag } from "./errors";
 import { CloudConflict, CloudNotConfigured, safeFileName, type CloudFile, type CloudProvider } from "./types";
 
-const SCOPE = "https://www.googleapis.com/auth/drive.file";
+export const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
 const API = "https://www.googleapis.com/drive/v3";
 const UPLOAD = "https://www.googleapis.com/upload/drive/v3";
 const ACCOUNT = "cloud.gdrive.account";
 const FOLDER_MIME = "application/vnd.google-apps.folder";
 let access: { token: string; exp: number } | null = null;
 
-interface TokenResponse { access_token?: string; expires_in?: number; error?: string }
+interface TokenResponse { access_token?: string; expires_in?: number; error?: string; /** What was really allowed. */ scope?: string }
 interface GisWindow { google?: { accounts: { oauth2: {
   initTokenClient(cfg: { client_id: string; scope: string; callback: (r: TokenResponse) => void; error_callback?: (e: { type: string }) => void }): { requestAccessToken(o?: { prompt?: string }): void };
   revoke(token: string, done?: () => void): void;
@@ -40,13 +40,13 @@ function loadGis(): Promise<void> {
 
 /** Needs a click when no valid token is cached (Google opens a small window). */
 async function requestToken(prompt: "" | "select_account"): Promise<string> {
-  const r = await googleToken(SCOPE, prompt);
+  const r = await googleToken(DRIVE_SCOPE, prompt);
   access = r;
   return r.token;
 }
 
 /** A Google access token for one scope (Drive backup, Calendar sync…). Opens Google's small window. */
-export async function googleToken(scope: string, prompt: "" | "select_account" = ""): Promise<{ token: string; exp: number }> {
+export async function googleToken(scope: string, prompt: "" | "select_account" = ""): Promise<{ token: string; exp: number; scope: string }> {
   const clientId = await googleClientId();
   if (!clientId) throw new CloudNotConfigured("gdrive");
   await loadGis();
@@ -56,11 +56,23 @@ export async function googleToken(scope: string, prompt: "" | "select_account" =
       scope,
       callback: (r) => {
         if (!r.access_token) return reject(new Error(r.error ?? "GOOGLE_AUTH_FAILED"));
-        resolve({ token: r.access_token, exp: Date.now() + (r.expires_in ?? 3600) * 1000 });
+        resolve({ token: r.access_token, exp: Date.now() + (r.expires_in ?? 3600) * 1000, scope: r.scope ?? scope });
       },
       error_callback: (e) => reject(new Error(e.type === "popup_closed" ? "CANCELLED" : e.type)),
     }).requestAccessToken({ prompt });
   });
+}
+
+/** Signed in: remember this access for the next hour, and whose Drive it is. */
+export async function adoptToken(r: { token: string; exp: number }): Promise<string> {
+  access = r;
+  let label = "Google Drive";
+  try {
+    const me = await (await api(`${API}/about?fields=user(emailAddress,displayName)`)).json();
+    label = me.user?.emailAddress || me.user?.displayName || label;
+  } catch { /* keep generic label */ }
+  await setKV(ACCOUNT, label);
+  return label;
 }
 
 async function token(): Promise<string> {
@@ -128,14 +140,7 @@ export const gdrive: CloudProvider = {
   available: async () => !!(await googleClientId()),
   async connected() { return getKV<string | null>(ACCOUNT, null); },
   async connect() {
-    await requestToken("select_account");
-    let label = "Google Drive";
-    try {
-      const me = await (await api(`${API}/about?fields=user(emailAddress,displayName)`)).json();
-      label = me.user?.emailAddress || me.user?.displayName || label;
-    } catch { /* keep generic label */ }
-    await setKV(ACCOUNT, label);
-    return label;
+    return adoptToken(await googleToken(DRIVE_SCOPE, "select_account"));
   },
   async disconnect() {
     if (access) gis()?.revoke(access.token);
