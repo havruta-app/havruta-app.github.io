@@ -65,7 +65,7 @@ export default function CourseHistogramCard({ campus, code, bare, untitled }: { 
   const label = [t("campus.chart", { sem: semLabel(s, t), count: students }), mean !== null && `${t("campus.mean")} ${f(mean)}`, median !== null && `${t("campus.median")} ${f(median)}`, buckets && buckets.map((n, i) => `${BUCKETS[i]}: ${n}`).join(", ")].filter(Boolean).join(". ");
   const stat = (k: string, v: string) => <div className="min-w-0 rounded-xl bg-slate-50 px-2 py-1.5 text-center"><div className="text-base font-bold tabular-nums text-slate-900">{v}</div><div className="text-xs text-slate-500">{k}</div></div>;
   return (
-    <section data-histogram className={bare ? "space-y-3 rounded-2xl border border-slate-200 p-4" : "space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"} aria-label={t("campus.histogram")}>
+    <section data-histogram className={bare ? "space-y-3 rounded-2xl border border-slate-200 p-4" : "space-y-3 card rounded-2xl bg-white p-4 shadow-sm"} aria-label={t("campus.histogram")}>
       <div className="flex flex-wrap items-center gap-2">
         {!untitled && <h2 className="min-w-0 flex-1 text-sm font-semibold text-slate-800"><AppIcon n="chart" /> {t("campus.histogram")}</h2>}
         <select value={s} onChange={(e) => { setSem(e.target.value); setExam(""); }} aria-label={t("campus.semester")} className="min-h-9 rounded-lg border border-slate-200 bg-white px-2 text-sm">

@@ -90,7 +90,7 @@ export default function MessageSuggestions({ onClose }: { onClose: () => void })
   }
 
   return (
-    <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm" aria-label={t("suggest.title")}>
+    <section className="space-y-3 card rounded-2xl bg-white p-4 shadow-sm" aria-label={t("suggest.title")}>
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="me-auto text-lg font-semibold"><AppIcon n="download" /> {t("suggest.title")}</h2>
         <Button variant="subtle" onClick={() => void scanAi()} disabled={ai === "busy" || !msgs.length}>{ai === "busy" ? t("common.loading") : <><AppIcon n="sparkles" /> {t("suggest.ai")}</>}</Button>

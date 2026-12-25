@@ -121,7 +121,7 @@ export function Materials({ courseId, sections, view, doneCmids, eyes, onBulk }:
     <div ref={root} className={compact ? "space-y-2" : "space-y-3"}>
       {source && <Suspense fallback={null}><StudyStudio courseId={courseId} courseName={name} source={source} onClose={() => setStudio(null)} /></Suspense>}
       {sections.map((s, i) => (
-        <details key={s.id} open={i < 4} className="group animate-fade-up rounded-2xl border border-slate-200 bg-white shadow-sm" style={{ animationDelay: `${Math.min(i, 8) * 50}ms` }}>
+        <details key={s.id} open={i < 4} className="group animate-fade-up card rounded-2xl bg-white shadow-sm" style={{ animationDelay: `${Math.min(i, 8) * 50}ms` }}>
           <summary className={`flex cursor-pointer list-none items-center gap-3 [&::-webkit-details-marker]:hidden ${compact ? "px-3 py-2" : "p-4"}`}>
             <span className={`flex shrink-0 items-center justify-center rounded-lg text-sm font-bold ${compact ? "h-6 w-6 text-xs" : "h-8 w-8"}`} style={{ background: "var(--course-bg)", color: "var(--course-text)" }}>{i + 1}</span>
             <div className="min-w-0 flex-1">

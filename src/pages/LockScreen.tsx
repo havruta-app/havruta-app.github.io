@@ -1,4 +1,5 @@
-import { tourOnFirstEntry } from "../tour/state";
+import { tourIsDue, tourOnFirstEntry } from "../tour/state";
+import "../components/halo.css";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { vault } from "../crypto/vault";
@@ -62,8 +63,9 @@ export function LockScreen() {
         toast(who ? t("lock.helloName", { name: who }) : t("lock.hello"));
       } else {
         if (name.trim()) await setKV("settings.displayName", name.trim().slice(0, 60));
-        tourOnFirstEntry();
-        if (way.current === "moodle" && !location.hash.replace(/^#\/?/, "")) location.hash = "#/connect";
+        const next = way.current === "moodle" && !location.hash.replace(/^#\/?/, "") ? "#/connect" : "";
+        tourOnFirstEntry(next);
+        if (next && !tourIsDue()) location.hash = next; // otherwise the short tour comes first and leads there
         await vault.create(pin);
         confetti();
         toast(name.trim() ? t("lock.welcomeName", { name: name.trim() }) : t("lock.welcome"), 3200);
@@ -96,9 +98,9 @@ export function LockScreen() {
 
   return (
     <div className="relative isolate mx-auto max-w-md pt-6">
-      <div className="mb-8 text-center">
+      <div className="halo mb-6 py-4 text-center">
         <div className="mx-auto mb-3 w-fit animate-pop"><AnimatedLogo size={64} className="animate-float rounded-2xl shadow-xl" /></div>
-        <h1 className="animate-fade-up text-2xl font-extrabold text-brand-700">{exists ? t("lock.welcomeBack") : t("app.name")}</h1>
+        <h1 className="animate-fade-up text-3xl font-extrabold text-slate-900">{exists ? t("lock.welcomeBack") : t("app.name")}</h1>
         <p className="animate-fade-up text-slate-600 [animation-delay:120ms]">{exists ? t("lock.welcomeBackSub") : t("app.tagline")}</p>
       </div>
       <div key={shake} className={`rounded-2xl bg-white/95 p-6 shadow-xl ring-1 ring-slate-200 backdrop-blur-sm ${shake ? "animate-shake" : "animate-pop [animation-delay:150ms]"}`}>

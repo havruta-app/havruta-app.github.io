@@ -316,7 +316,7 @@ export function AiChat({ scope, about, who = "student", courseId, everything, co
         {showHistory ? (
           <HistoryList list={chats} current={chatId} onOpen={openChat}
             onRename={(id, title) => void renameChat(scope, id, title).then(() => listChats(scope)).then(setChats)}
-            onDelete={(c) => { const cur = c.id === chatId; if (cur) { gone.current.add(c.id); openChat(null); setShowHistory(true); } void deleteChat(scope, c.id).then(() => listChats(scope)).then((l) => { setChats(l); toast(t("chat.deleted"), 6000, { label: t("feedback.undo"), run: () => { gone.current.delete(c.id); void saveChat(scope, c).then(() => listChats(scope)).then(setChats); } }); }); }}
+            onDelete={(c) => { const cur = c.id === chatId; if (cur) { gone.current.add(c.id); openChat(null); setShowHistory(true); } void deleteChat(scope, c.id).then(() => listChats(scope)).then((l) => { setChats(l); toast(t("chat.deleted"), 6000, { label: t("dnd.undo"), run: () => { gone.current.delete(c.id); void saveChat(scope, c).then(() => listChats(scope)).then(setChats); } }); }); }}
             onClear={() => { gone.current.add(chatId); openChat(null); void clearChats(scope).then(() => setChats([])); }} />
         ) : <>
           {!hasKey && !demo && showPresets && <SetupCard onLeave={onJump} />}

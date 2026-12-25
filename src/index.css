@@ -25,7 +25,7 @@
   --color-sky: #a9cbe9;
 
   --color-slate-50: #f3f6fc; --color-slate-100: #e9eef7; --color-slate-200: #dfe5f0; --color-slate-300: #c3cddd;
-  --color-slate-400: #64748b; --color-slate-500: #5b6b85; --color-slate-600: #46556e; --color-slate-700: #31415c;
+  --color-slate-400: #5e6d86; --color-slate-500: #56657f; --color-slate-600: #46556e; --color-slate-700: #31415c;
   --color-slate-800: #182643; --color-slate-900: #0a162e; --color-slate-950: #060f22;
 
   --color-red-50: #fff0f3; --color-red-100: #ffe1e7; --color-red-200: #fccdd6; --color-red-300: #f7a8b7; --color-red-400: #ec7189;
@@ -52,16 +52,12 @@
   --animate-pop: pop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
   --animate-float: float 6s ease-in-out infinite;
   --animate-shake: shake 0.45s cubic-bezier(0.36, 0.07, 0.19, 0.97) backwards;
-  --animate-wiggle: wiggle 0.6s ease-in-out;
 }
 
-@keyframes help-flash { 0%, 100% { box-shadow: 0 0 0 0 rgb(59 91 219 / 0); } 30%, 70% { box-shadow: 0 0 0 6px rgb(59 91 219 / 0.35); } }
-.help-flash { animation: help-flash 1.2s ease-in-out 2; border-radius: 1rem; }
 @keyframes fade-up { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
 @keyframes pop { 0% { opacity: 0; transform: scale(0.6); } 100% { opacity: 1; transform: scale(1); } }
 @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
 @keyframes shake { 10%, 90% { transform: translateX(-2px); } 20%, 80% { transform: translateX(4px); } 30%, 50%, 70% { transform: translateX(-8px); } 40%, 60% { transform: translateX(8px); } }
-@keyframes wiggle { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-12deg) scale(1.15); } 75% { transform: rotate(10deg) scale(1.1); } }
 @keyframes head-a { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2.5px); } }
 @keyframes head-b { 0%, 100% { transform: translateY(-2.5px); } 50% { transform: translateY(0); } }
 @keyframes shimmer { from { transform: translateX(-120%) skewX(-20deg); } to { transform: translateX(220%) skewX(-20deg); } }
@@ -70,8 +66,14 @@
 
 /* Decorative backdrops bleed past the edges; clip them so phones never zoom the page out to fit. */
 html, body { overflow-x: clip; }
+h1, h2, h3 { font-variant-numeric: normal; }
+kbd { font-family: inherit; }
+::placeholder { color: var(--color-slate-400); opacity: 1; }
+@layer base { input:is([type="checkbox"], [type="radio"]):not(:checked) { appearance: none; width: .9rem; height: .9rem; flex: none; border: 1.5px solid var(--color-slate-300); border-radius: .28rem; background: var(--surface, #fff); vertical-align: -.1em; } input[type="radio"]:not(:checked) { border-radius: 50%; } }
+select:not([multiple], [size]) { appearance: none; padding-inline-end: 1.9rem; background-repeat: no-repeat; background-position: right .6rem center; background-size: .85rem; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237a879e' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9.5l6 6 6-6'/%3E%3C/svg%3E"); }
+[dir="rtl"] select { background-position-x: .6rem; }
 /* --L / --D: a value for light and a value for dark in one inline style (ld() in ui/palette.ts). */
-html { color-scheme: light; --L: initial; --D: ; --now: #e8604f; --now-ink: #c0392f; --now-glow: transparent; }
+html { color-scheme: light; --L: initial; --D: ; --now: #0369a1; --now-ink: #0369a1; --now-glow: #38bdf8aa; }
 html { -webkit-text-size-adjust: 100%; }
 body { font-family: var(--font-sans); font-variant-numeric: tabular-nums; line-height: 1.55; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
 @layer base {
@@ -89,18 +91,14 @@ body { font-family: var(--font-sans); font-variant-numeric: tabular-nums; line-h
 .logo-anim .head-a { animation: head-a 2.4s ease-in-out infinite; transform-box: fill-box; }
 .logo-anim .head-b { animation: head-b 2.4s ease-in-out infinite; transform-box: fill-box; }
 
-/* Elements that rise in when scrolled into view (see useReveal) */
-.reveal { opacity: 0; transform: translateY(22px); transition: opacity 0.7s cubic-bezier(0.2, 0.8, 0.2, 1), transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1); transition-delay: var(--d, 0ms); }
-.reveal.shown { opacity: 1; transform: none; }
 
 /* A sheen that sweeps across the main call to action */
 .shine { position: relative; overflow: hidden; }
 .shine::after { content: ""; position: absolute; inset: 0; width: 40%; background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.35), transparent); animation: shimmer 3.2s ease-in-out infinite; animation-delay: 1.2s; }
 
-/* Lift and icon wiggle on hover */
+/* Lift on hover */
 .lift { transition: transform 0.25s ease, box-shadow 0.25s ease; }
 .lift:hover { transform: translateY(-4px); box-shadow: 0 14px 30px -12px rgb(30 58 95 / 0.25); }
-.lift:hover .wiggle-on-hover { animation: var(--animate-wiggle); }
 
 .check-draw { stroke-dasharray: 24; stroke-dashoffset: 24; animation: draw 0.4s 0.05s ease-out forwards; }
 /* Phones: 16px form text, so iOS Safari doesn't zoom in on focus and shift the page sideways. */
@@ -123,7 +121,6 @@ body { font-family: var(--font-sans); font-variant-numeric: tabular-nums; line-h
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
-  .reveal { opacity: 1; transform: none; }
   .shine::after { display: none; }
 }
 
@@ -136,7 +133,7 @@ body { font-family: var(--font-sans); font-variant-numeric: tabular-nums; line-h
  * it outranks Tailwind's utilities layer. */
 html.dark {
   color-scheme: dark; --L: ; --D: initial;
-  --color-navy: #22304f; --now: #3b82f6; --now-ink: #7db4fb; --now-glow: #3b82f6;
+  --color-navy: #22304f; --now: #38bdf8; --now-ink: #7dd3fc; --now-glow: #38bdf8;
   /* Cosmic midnight: canvas, card surface, raised surface. */
   --surface: #0f182e;
   --color-slate-50: #080f1e; --color-slate-100: #18233f; --color-slate-200: #22304f; --color-slate-300: #374769;
@@ -215,6 +212,7 @@ input.tick:checked { border-color: transparent; background: #087f5b url("data:im
 /* The current screen in the menu: a lit pill with a spectrum bar on its start edge. Idle icons are plain strokes. */
 .nav-on { position: relative; color: var(--color-slate-900); background: var(--surface, #fff); box-shadow: inset 0 0 0 1px rgb(15 23 42 / .06), 0 1px 2px rgb(15 23 42 / .05), 0 8px 20px -10px rgb(15 35 80 / .25); }
 .nav-on::before { content: ""; position: absolute; inset-block: 22%; inset-inline-start: 0; width: 3px; border-radius: 3px; background: var(--spectrum); }
+.nav-tab::before { inset-block: auto 0; inset-inline: 30%; width: auto; height: 3px; background: linear-gradient(to right, #a78bfa, #38bdf8, #fbbf24); }
 html.dark .nav-on { background: linear-gradient(100deg, rgb(96 165 250 / .2), rgb(139 92 246 / .1)); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .1), inset 0 1px 0 rgb(255 255 255 / .1), 0 8px 24px -12px rgb(56 189 248 / .5); }
 .nav-i { display: grid; place-items: center; flex: none; width: 1.75rem; height: 1.75rem; border-radius: 30%; font-size: .95rem; color: var(--course-text); }
 .nav-i path, .ib path { fill: currentColor; fill-opacity: .14; }
@@ -236,12 +234,27 @@ html.dark .bg-white.rounded-2xl:not(.card) { border-color: rgb(255 255 255 / .08
 @media (hover: hover) and (prefers-reduced-motion: no-preference) { .card:hover, .spot:hover { --lit: 1; } }
 /* Rows inside a card: separated by a hairline, not boxed. */
 .rows > * + * { border-top: 1px solid var(--color-slate-100); }
-.row { transition: background-color .15s; border-radius: .625rem; }
+.row { transition: background-color .15s; }
+.rows > .row { border-radius: 0; }
 .row:hover { background: rgb(59 130 246 / .05); }
+/* A row of tabs with a lit pill that slides to the selected one. */
+.seg { position: relative; display: flex; gap: .125rem; overflow-x: auto; scrollbar-width: none; padding: .25rem; border-radius: 1rem; background: rgb(100 116 139 / .1); }
+.seg-on { position: absolute; left: 0; inset-block: .25rem; border-radius: .75rem; background: var(--card); box-shadow: 0 0 0 1px rgb(15 23 42 / .05), 0 6px 16px -8px rgb(15 33 66 / .4); transition: transform .32s cubic-bezier(.2, .9, .3, 1), width .32s cubic-bezier(.2, .9, .3, 1); }
+html.dark .seg-on { background: rgb(255 255 255 / .12); box-shadow: inset 0 1px 0 rgb(255 255 255 / .14); }
+/* The "now" beam: a lit line with the time on it, in the day list and across the day track. It breathes slowly. */
+@keyframes now { 50% { box-shadow: 0 0 4px var(--now-glow); } }
+.now-pill { border-radius: 9px; padding: .1rem .4rem; font-size: .75rem; font-weight: 600; color: #fff; background: var(--now); }
+html.dark .now-pill { color: #07101f; }
+.now-line { height: 2px; flex: 1; border-radius: 2px; background: linear-gradient(to var(--end, left), var(--now), #a78bfa); box-shadow: 0 0 14px var(--now-glow); animation: now 2.6s ease-in-out infinite; }
+[dir="ltr"] { --end: right; }
+.live { box-shadow: 0 0 0 1.5px var(--course-accent), 0 10px 30px -12px var(--course-accent); }
+.track { position: relative; height: 3.4rem; border-bottom: 1px solid var(--color-slate-200); }
 /* The sky behind every screen: fixed, so the page scrolls over it. */
 body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(56rem 26rem at var(--at) -9rem, #fffaf0, transparent), radial-gradient(48rem 26rem at calc(100% - var(--at)) -10rem, #dcebff, transparent), radial-gradient(40rem 30rem at 50% 115%, #ebe7ff99, transparent); }
-body { --at: 15%; }
-[dir="rtl"] body { --at: 85%; }
+body { --at: 15%; --sx: calc(50vw + 6rem); }
+:has(> main) { overflow-x: clip; }
+html.dark .bg-slate-100 > .bg-white { background: rgb(255 255 255 / .12); }
+[dir="rtl"] body { --at: 85%; --sx: calc(50% - 50vw + 50% - 6rem); }
 html.dark body::before { background: radial-gradient(60rem 38rem at var(--at) -12rem, #14274e, transparent 72%), radial-gradient(46rem 34rem at calc(100% - var(--at)) 12%, #312e8159, transparent 70%), radial-gradient(38rem 26rem at 70% 112%, #f5b82e12, transparent), linear-gradient(#0a1224, #060b18); }
 html { background-color: #f3f6fc; }
 html.dark { background-color: #060b18; }

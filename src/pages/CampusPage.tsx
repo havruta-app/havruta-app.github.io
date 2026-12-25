@@ -69,7 +69,7 @@ function Pack({ id, lang, status }: { id: CampusId; lang: "he" | "en"; status?: 
   const report = `${ISSUES_URL}?${new URLSearchParams({ labels: `campus-pack-drift,${id}`, title: `[campus] ${id}: something changed`, body: `Campus: ${id}\nWhat changed or stopped working:\n\n(Please don't include personal details, grades or passwords.)` })}`;
   return (
     <div className="space-y-4" data-campus={id}>
-      <nav className="flex gap-1 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-1" aria-label={name}>
+      <nav className="flex gap-1 overflow-x-auto card rounded-2xl bg-white p-1" aria-label={name}>
         {tabs.map(([k, icon]) => <a key={k} href={`#/campus?tab=${k}`} aria-current={tab === k ? "page" : undefined} className={`flex min-h-10 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-center text-xs font-medium sm:flex-row sm:text-sm ${tab === k ? "bg-brand-50 text-brand-700" : "text-slate-600 hover:bg-slate-50"}`}><AppIcon n={icon} /> {t(`campus.tab.${k}`)}</a>)}
       </nav>
       {tab === "courses" && <CourseFinder pack={pack} />}

@@ -1,3 +1,4 @@
+import { MoreMenu, type MenuItem } from "../components/MoreMenu";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useFocusTrap } from "../components/useFocusTrap";
 import { useTranslation } from "react-i18next";
@@ -57,6 +58,13 @@ const HOURS = Array.from({ length: 17 }, (_, i) => 6 + i); // 06:00 … 22:00
 /** A course's color as a bar at the start of its row. */
 const bar = (tones: Map<string, Tone>, code: string) => ({ ...toneVars(tones.get(code) ?? "slate"), borderInlineStartWidth: 4, borderInlineStartColor: "var(--course-accent)" });
 const norm = (s: string) => s.toLowerCase().replace(/[\u0591-\u05C7"'״׳]/g, "").replace(/\s+/g, " ").trim();
+
+/** A day over its column. On a phone only the Hebrew letter: a cut-off "Thursday" (ה׳) reads as "Friday" (ו׳). */
+function DayHead({ d }: { d: number }) {
+  const { i18n } = useTranslation(), at = new Date(2024, 0, 7 + d);
+  const name = (weekday: "short" | "narrow") => new Intl.DateTimeFormat(i18n.language, { weekday }).format(at);
+  return i18n.language === "he" ? <><span className="sm:hidden">{name("narrow")}</span><span className="max-sm:hidden">{name("short")}</span></> : <>{name("short")}</>;
+}
 
 export function SchedulePage() {
   const { t, i18n } = useTranslation();
@@ -308,6 +316,11 @@ export function SchedulePage() {
     track("exams-to-calendar");
     toast(t("schedule.examsAdded", { count: items.length }));
   }
+  const exits: MenuItem[] = [
+    { icon: "copy", label: t("schedule.copyGroups"), onClick: () => void copyGroups() },
+    ...(plan.source !== "manual" && plan.sem ? [{ icon: "link" as const, label: t("schedule.share"), onClick: () => void share() }] : []),
+    { icon: "calendar", label: t("schedule.exportIcs"), onClick: exportIcs },
+  ];
   const semLabel = (s: Semester) => `${t(`schedule.sem.${s.semester % 10}`, { defaultValue: String(s.semester) })} ${s.year}/${String(s.year + 1).slice(2)}`;
 
   return (
@@ -326,6 +339,11 @@ export function SchedulePage() {
       {importOpen && picks && <Suspense fallback={null}><ImportToCalendarDialog courses={basket} picks={picks} term={term} bounds={bounds} onDates={(v) => void setDates(v)} onClose={() => setImportOpen(false)} /></Suspense>}
       <div className="flex flex-wrap items-center gap-2">
         <PageTitle n="grid" tone="mint">{t("schedule.title")}</PageTitle>
+        <MoreMenu className="ms-auto sm:order-last sm:ms-0" label={t("schedule.moreTools")} items={[
+          { icon: "nodes", label: t("tree.title"), onClick: () => setTreeOpen(!treeOpen) },
+          { icon: "users", label: t("free.title"), href: "#/free" },
+          { icon: "download", label: t("catalog.title"), onClick: () => setToolsOpen(!toolsOpen) },
+        ]} />
         {/* phone: source and semester side by side on their own row; wider: inline at the end */}
         <div className="grid w-full grid-cols-[repeat(auto-fit,minmax(0,1fr))] gap-2 sm:ms-auto sm:flex sm:w-auto">
         <Select value={plan.source} onChange={(e) => update({ source: e.target.value as Source })} aria-label={t("schedule.source")} className="min-w-0 truncate sm:!w-auto">
@@ -356,12 +374,7 @@ export function SchedulePage() {
         )}
         </div>
       </div>
-      <p className="text-sm text-slate-600">{t(plan.source === "manual" ? "schedule.introManual" : "schedule.introTechnion")}</p>
-      <div className="flex flex-wrap gap-2">
-        <Button variant="subtle" aria-expanded={treeOpen} onClick={() => setTreeOpen(!treeOpen)}><AppIcon n="nodes" /> {t("tree.title")}</Button>
-        <Button variant="subtle" onClick={() => { location.hash = "#/free"; }}><AppIcon n="users" /> {t("free.title")}</Button>
-        <Button variant="subtle" aria-expanded={toolsOpen} onClick={() => setToolsOpen(!toolsOpen)}><AppIcon n="download" /> {t("catalog.title")}</Button>
-      </div>
+      <p className="text-sm text-slate-600 max-sm:hidden">{t(plan.source === "manual" ? "schedule.introManual" : "schedule.introTechnion")}</p>
       {loadErr && <Alert tone="error">{loadErr}</Alert>}
       {toolsOpen && <Suspense fallback={null}><CatalogTools onClose={() => setToolsOpen(false)} onImport={(cs) => { void setKV(IMPORTED, cs); setCatalog(cs); update({ source: "manual", sem: "", codes: [], locked: {} }); toast(t("catalog.done", { count: cs.length })); }} /></Suspense>}
       {treeOpen && <Suspense fallback={<div className="h-40 animate-pulse rounded-2xl bg-slate-100" />}><DegreeTree basket={treeBasket} catalog={catalog ?? NONE} has={passed} extra={plan.extra ?? NONE_E} onExtra={(extra) => update({ extra })} degrees={treeDegrees} /></Suspense>}
@@ -401,9 +414,9 @@ export function SchedulePage() {
             )}
             {adding && <p className="mb-2 animate-pulse text-xs text-slate-500">{t("schedule.loading")}</p>}
             {basket.length === 0 ? <p className="text-sm text-slate-500">{t("schedule.emptyBasket")}</p> : (
-              <ul className="space-y-2">
+              <ul className="rows">
                 {basket.map((c) => (
-                  <li key={c.code} className="rounded-lg border border-slate-200 p-2 text-sm" style={bar(tones, c.code)}>
+                  <li key={c.code} className="py-2.5 text-sm" style={toneVars(tones.get(c.code) ?? "slate")}>
                     <div className="flex items-center gap-2">
                       <ColorButton target={codeTarget(c.code, c.name)} tone={tones.get(c.code)} className="-my-1.5 -ms-1.5" />
                       <span className="min-w-0 flex-1 truncate font-medium">{c.name}</span>
@@ -416,13 +429,13 @@ export function SchedulePage() {
                       {pastMean(c.code)}
                       {!c.manual && <button type="button" aria-pressed={about?.code === c.code} className="ms-auto min-h-8 font-medium text-brand-700 hover:underline" onClick={() => showAbout(c.code)}><AppIcon n="info" /> {t("schedule.details")}</button>}
                       {c.groups.some((g) => g.lessons.length) ? (
-                        <select value={plan.locked[c.code] ?? ""} onChange={(e) => (e.target.value ? lock(c.code, e.target.value) : unlock(c.code))} aria-label={t("schedule.lockGroup")} className="rounded border border-slate-200 bg-white px-1 py-0.5">
+                        <select value={plan.locked[c.code] ?? ""} onChange={(e) => (e.target.value ? lock(c.code, e.target.value) : unlock(c.code))} aria-label={t("schedule.lockGroup")} className="min-h-10 rounded-lg border border-slate-200 bg-white px-2 md:min-h-9">
                           <option value="">{t("schedule.anyGroup", { n: c.groups.length })}</option>
                           {c.groups.map((g) => <option key={g.id} value={g.id}>{t("schedule.group")} {g.id}</option>)}
                         </select>
                       ) : <span>{t("schedule.noTimes")}</span>}
                       {c.groups.some((g) => g.lessons.length) && (
-                        <label className="inline-flex items-center gap-1">
+                        <label className="inline-flex min-h-10 items-center gap-1.5 md:min-h-9">
                           <input type="checkbox" checked={!!plan.prefs.optional?.includes(c.code)}
                             onChange={(e) => update({ prefs: { ...plan.prefs, optional: e.target.checked ? [...(plan.prefs.optional ?? []), c.code] : (plan.prefs.optional ?? []).filter((x) => x !== c.code) } })} />
                           {t("schedule.optional")}
@@ -503,14 +516,12 @@ export function SchedulePage() {
           )}
           {picks && <SemesterBounds term={term} bounds={bounds} onChange={(v) => void setDates(v)} />}
           {self && basket.length > 0 ? (
-            <SelfBuilder built={built} tones={tones} prefs={plan.prefs} dayName={dayName}
+            <SelfBuilder built={built} tones={tones} prefs={plan.prefs}
               onPick={(code, type, key) => { const cur = { ...(plan.build?.[code] ?? {}) }; if (key === null) delete cur[type]; else cur[type] = key; update({ build: { ...(plan.build ?? {}), [code]: cur } }); }}
               onClear={() => update({ build: {} })}
               actions={picks && (<>
                 {importBtn}
-                <Button variant="subtle" onClick={() => void copyGroups()}><AppIcon n="copy" /> {t("schedule.copyGroups")}</Button>
-                {plan.source !== "manual" && plan.sem && <Button variant="subtle" onClick={() => void share()}><AppIcon n="link" /> {t("schedule.share")}</Button>}
-                <Button variant="subtle" onClick={exportIcs}><AppIcon n="calendar" /> {t("schedule.exportIcs")}</Button>
+                <MoreMenu icon items={exits} />
               </>)} />
           ) : !result ? <Card><p className="text-sm text-slate-500">{t("schedule.start")}</p></Card>
             : result.stuck ? <Alert tone="warn">{t("schedule.stuck", { name: nameOf(result.stuck) })}</Alert>
@@ -537,20 +548,17 @@ export function SchedulePage() {
                   {opt.examGapMin != null && <span className={`rounded-full px-2 py-0.5 text-xs ${opt.examGapMin < Math.max(1, plan.prefs.examGap ?? 0) ? "bg-amber-50 text-amber-800" : "bg-slate-100 text-slate-600"}`}>{t("schedule.examGapBadge", { count: opt.examGapMin })}</span>}
                   {!!opt.overlap && <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs text-amber-800">{t("schedule.overlapBadge", { m: opt.overlap })}</span>}
                   {solving && <span className="animate-pulse text-xs text-slate-500" role="status">{t("schedule.solving")}</span>}
-                  <fieldset disabled={solving} className="ms-auto flex flex-wrap gap-2">
-                    {Object.keys(plan.locked).length > 0
-                      ? <Button variant="subtle" onClick={() => update({ locked: {} })}><AppIcon n="unlock" /> {t("schedule.unlockAll")}</Button>
-                      : <Button variant="subtle" onClick={() => update({ locked: { ...opt.picks } })}><AppIcon n="lock" /> {t("schedule.lockAll")}</Button>}
+                  <fieldset disabled={solving} className="ms-auto flex items-center gap-1">
                     {importBtn}
-                    <Button variant="subtle" onClick={() => void copyGroups()}><AppIcon n="copy" /> {t("schedule.copyGroups")}</Button>
-                    {plan.source !== "manual" && plan.sem && <Button variant="subtle" onClick={() => void share()}><AppIcon n="link" /> {t("schedule.share")}</Button>}
-                    <Button variant="subtle" onClick={exportIcs}><AppIcon n="calendar" /> {t("schedule.exportIcs")}</Button>
+                    <MoreMenu icon items={[Object.keys(plan.locked).length > 0
+                      ? { icon: "unlock", label: t("schedule.unlockAll"), onClick: () => update({ locked: {} }) }
+                      : { icon: "lock", label: t("schedule.lockAll"), onClick: () => update({ locked: { ...opt.picks } }) }, ...exits]} />
                   </fieldset>
                 </div>
                 <div className="overflow-x-auto">
-                  <div className="grid" style={{ minWidth: days.length * 54 + 36, gridTemplateColumns: `2.25rem repeat(${days.length}, minmax(0, 1fr))` }}>
+                  <div className="grid" style={{ minWidth: days.length * 46 + 36, gridTemplateColumns: `2.25rem repeat(${days.length}, minmax(0, 1fr))` }}>
                     <div />
-                    {days.map((d) => <div key={d} className="pb-1 text-center text-xs font-semibold text-slate-600">{dayName(d)}</div>)}
+                    {days.map((d) => <div key={d} className="pb-1 text-center text-xs font-semibold text-slate-600"><DayHead d={d} /></div>)}
                     <div className="relative" style={{ height: hours.length * 48 }}>
                       {hours.map((h, i) => <div key={h} className="absolute text-[11px] text-slate-400" style={{ top: i * 48 - 6, insetInlineEnd: 6 }}>{hhmm(h * 60)}</div>)}
                     </div>
@@ -752,8 +760,8 @@ function ManualEditor({ course, onClose, onSave }: { course: PlanCourse; onClose
 
 type Built = { c: PlanCourse; s: ReturnType<typeof buildCourse> }[];
 /** Build it yourself: every part of every course on the grid; pick one of each kind, and what no longer fits goes away. */
-function SelfBuilder({ built, tones, prefs, dayName, onPick, onClear, actions }: {
-  built: Built; tones: Map<string, Tone>; prefs: Prefs; dayName: (d: number) => string;
+function SelfBuilder({ built, tones, prefs, onPick, onClear, actions }: {
+  built: Built; tones: Map<string, Tone>; prefs: Prefs;
   onPick: (code: string, type: string, key: string | null) => void; onClear: () => void; actions?: React.ReactNode;
 }) {
   const { t } = useTranslation();
@@ -791,7 +799,7 @@ function SelfBuilder({ built, tones, prefs, dayName, onPick, onClear, actions }:
       <div className="overflow-x-auto">
         <div className="grid" style={{ minWidth: days.length * 72 + 36, gridTemplateColumns: `2.25rem repeat(${days.length}, minmax(0, 1fr))` }}>
           <div />
-          {days.map((d) => <div key={d} className="pb-1 text-center text-xs font-semibold text-slate-600">{dayName(d)}</div>)}
+          {days.map((d) => <div key={d} className="pb-1 text-center text-xs font-semibold text-slate-600"><DayHead d={d} /></div>)}
           <div className="relative" style={{ height: hours.length * 48 }}>
             {hours.map((h, i) => <div key={h} className="absolute text-[11px] text-slate-400" style={{ top: i * 48 - 6, insetInlineEnd: 6 }}>{hhmm(h * 60)}</div>)}
           </div>

@@ -43,18 +43,18 @@ export default function Changes({ courseId, sees = () => true }: { courseId?: st
   const unread = list.filter((c) => !c.read).length;
   // On the dashboard the card is there only while something is new; the course keeps its whole log.
   if (!list.length || (!courseId && !unread && !open)) return null;
-  const isOpen = open ?? (!courseId || unread > 0);
+  const isOpen = open ?? (courseId ? unread > 0 : matchMedia("(min-width: 768px)").matches); // one line on a phone
   const base = courseId ? list : list.filter((c) => !c.read || open);
   const first = courseId ? 5 : 3; // one line on the dashboard
   const shown = base.slice(0, more ? 100 : first);
   const days = [...new Set(shown.map((c) => new Date(c.at).toDateString()))];
   const dayName = (d: string) => new Intl.DateTimeFormat(i18n.language === "he" ? "he-IL" : "en-GB", { weekday: "long", day: "numeric", month: "long" }).format(new Date(d));
   return (
-    <section data-changes className="card rounded-2xl bg-white p-4 shadow-sm">
+    <section data-changes className={`card rounded-2xl bg-white px-4 shadow-sm ${isOpen ? "py-4" : "py-1"} ${courseId ? "" : "lg:order-first lg:col-span-12"}`}>
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="min-w-0 flex-1">
-          <button type="button" onClick={() => setOpen(!isOpen)} aria-expanded={isOpen} className="flex w-full items-center gap-2 text-start text-sm font-bold text-slate-900 sm:text-base">
-            <span className="min-w-0">{t(courseId ? "changes.log" : "changes.title")}</span>
+          <button type="button" onClick={() => setOpen(!isOpen)} aria-expanded={isOpen} className="flex min-h-10 w-full items-center gap-2 text-start text-sm font-bold text-slate-900 sm:text-base">
+            <span className="min-w-0">{courseId ? t("changes.log") : <><span className="sm:hidden">{t("changes.short")}</span><span className="max-sm:hidden">{t("changes.title")}</span></>}</span>
             {unread > 0 && <span className="pill-info rounded-full px-2 py-0.5 text-xs">{unread}</span>}
             <span aria-hidden className={`text-slate-400 transition ${isOpen ? "rotate-180" : ""}`}><AppIcon n="chevron" /></span>
           </button>

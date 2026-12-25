@@ -87,7 +87,7 @@ export function Announcements({ courseId, initialOpen }: { courseId?: string; in
         {unread > 0 && <button type="button" onClick={() => void markAllRead(courseId, (id) => !!courseId || (!isHidden(id, prefs) && lens.sees(id)))} className="ms-auto text-sm text-brand-700 hover:underline"><AppIcon n="check" /> {t("forums.markAll")}</button>}
       </div>
       {shown.length === 0 ? <p className="py-6 text-center text-sm text-slate-500">{t("forums.noneHere")}</p> : (
-        <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <ul className="divide-y divide-slate-100 overflow-hidden card rounded-2xl bg-white shadow-sm">
           {shown.map((d) => (
             <li key={d.id}>
               <button type="button" onClick={() => { setOpenId(d.id); if (!d.read) void markRead(d.id); }}

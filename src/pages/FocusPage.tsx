@@ -1,4 +1,5 @@
 import { CourseSelect } from "../components/CourseSelect";
+import "../components/halo.css";
 import { useModulesOff } from "../modules";
 import { courseName } from "../courses/prefs";
 import { useEffect, useState } from "react";
@@ -18,7 +19,7 @@ export function FocusPage() {
   const courses = useLiveQuery(() => db.courses.toArray(), []) ?? [];
   const sessions = useLiveQuery(() => db.studySessions.where("start").above(Date.now() - 91 * 86400e3).toArray(), []) ?? [];
   const [courseId, setCourseId] = useState("");
-  const [preset, setPreset] = useState<string>(() => { const p = new URLSearchParams(location.hash.split("?")[1]).get("preset"); return p && PRESETS.some((x) => x.id === p) ? p : "50"; });
+  const [preset, setPreset] = useState<string>(() => { const p = new URLSearchParams(location.hash.split("?")[1]).get("preset"); return p && PRESETS.some((x) => x.id === p) ? p : "25"; });
   const [custom, setCustom] = useState({ work: 40, rest: 8 });
   const { run, left: runLeft } = useFocusRun();
   const [muted, setMuted] = useState(() => localStorage.getItem(MUTE_KEY) === "1");
@@ -52,32 +53,33 @@ export function FocusPage() {
     <div className="mx-auto max-w-3xl space-y-4">
       <PageTitle n="timer" tone="slate">{t("focus.title")}</PageTitle>
       {!off.includes("hours") && <a href="#/hours" className="inline-block text-sm text-brand-700 hover:underline"><AppIcon n="users" /> {t("hours.focusLink")}</a>}
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-[1fr_260px]">
-        <Card className="flex flex-col items-center gap-4">
+      <div className="space-y-6">
+        <div className="halo flex flex-col items-center gap-6 py-6">
           {block && <p className="text-sm text-violet-800"><AppIcon n="book" /> {block.title}</p>}
-          <div className="relative h-52 w-52">
+          <div className="relative h-72 w-72 sm:h-80 sm:w-80">
             <svg viewBox="0 0 200 200" className="h-full w-full -rotate-90" aria-hidden>
-              <circle cx="100" cy="100" r={R} className="fill-none stroke-slate-100" strokeWidth="12" />
-              <circle cx="100" cy="100" r={R} className={`fill-none ${run?.phase === "rest" ? "stroke-emerald-500" : "stroke-brand-600"} transition-[stroke-dashoffset] duration-500`} strokeWidth="12" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - frac)} />
+              <linearGradient id="halo" x1="0" y1="1" x2="1" y2="0"><stop stopColor="#a78bfa" /><stop offset=".5" stopColor="#38bdf8" /><stop offset="1" stopColor="#fbbf24" /></linearGradient>
+              <circle cx="100" cy="100" r={R} className="fill-none stroke-slate-200" strokeWidth="5" />
+              <circle cx="100" cy="100" r={R} className="fill-none transition-all duration-500" stroke={run?.phase === "rest" ? "#10b981" : "url(#halo)"} strokeWidth="5" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - frac)} />
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center">
               <span className="text-xs text-slate-500">{run ? t(`focus.phase.${run.phase}`) : t("focus.ready")}</span>
-              <span className="text-5xl font-extrabold tabular-nums" dir="ltr" role="timer" aria-live="off">{mm}:{ss}</span>
+              <span className="text-6xl font-extrabold tracking-tight sm:text-7xl" dir="ltr" role="timer" aria-live="off">{mm}:{ss}</span>
             </div>
           </div>
           <p className="sr-only" aria-live="polite">{run ? t(`focus.phase.${run.phase}`) : ""}</p>
           <div className="flex flex-wrap justify-center gap-2">
-            {!run && <Button onClick={start}><AppIcon n="play" /> {t("focus.start")}</Button>}
+            {!run && <Button onClick={start} className="!min-h-13 min-w-52 text-base"><AppIcon n="play" /> {t("focus.start")}</Button>}
             {run?.endsAt && <Button variant="subtle" onClick={pause}><AppIcon n="pause" /> {t("focus.pause")}</Button>}
-            {run && !run.endsAt && <Button onClick={resume}><AppIcon n="play" /> {t("focus.resume")}</Button>}
+            {run && !run.endsAt && <Button onClick={resume} className="!min-h-13 min-w-40 text-base"><AppIcon n="play" /> {t("focus.resume")}</Button>}
             {run && <Button variant="ghost" onClick={() => void stop()}><AppIcon n="stop" /> {t("focus.stop")}</Button>}
             <Button variant="ghost" aria-pressed={muted} onClick={() => { const m = !muted; setMuted(m); localStorage.setItem(MUTE_KEY, m ? "1" : "0"); }}>{muted ? <AppIcon n="volumeOff" /> : <AppIcon n="bell" />} <span className="sr-only">{t("focus.mute")}</span></Button>
           </div>
           {!run && typeof Notification !== "undefined" && Notification.permission === "default" && (
             <button type="button" className="text-xs text-brand-700 underline" onClick={() => void Notification.requestPermission()}>{t("focus.allowNotify")}</button>
           )}
-        </Card>
-        <Card className="space-y-3">
+        </div>
+        <Card className="mx-auto grid max-w-xl grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label={t("focus.mode")}>
             <Select value={preset} disabled={!!run} onChange={(e) => setPreset(e.target.value)}>
               {PRESETS.map((x) => <option key={x.id} value={x.id}>{t("focus.preset", { work: x.work, rest: x.rest })}</option>)}

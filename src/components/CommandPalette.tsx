@@ -1,4 +1,5 @@
 import { modulesOff } from "../modules";
+import "./palette.css";
 import { courseName } from "../courses/prefs";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFocusTrap } from "./useFocusTrap";
@@ -19,7 +20,8 @@ import { toneOf, type Tone } from "./ui/palette";
 /** group: the heading the result is listed under when searching. */
 type Group = "actions" | "courses" | "work" | "study" | "messages" | "pages";
 const TONE: Record<Group, Tone> = { courses: "sky", work: "amber", study: "violet", messages: "teal", pages: "slate", actions: "mint" };
-interface Item extends Searchable { icon: string; tone?: Tone; kind: string; group: Group; run: () => void }
+/** extra: words that also find it (never shown). sub: the second line, when it says something. */
+interface Item extends Searchable { sub?: string; icon: string; tone?: Tone; kind: string; group: Group; run: () => void }
 
 /** The title with the parts that match the query marked (niqqud, geresh and case ignored). */
 function Highlight({ text, q }: { text: string; q: string }) {
@@ -39,6 +41,8 @@ function Highlight({ text, q }: { text: string; q: string }) {
   return <>{out}</>;
 }
 
+/** Work, files, notes and messages show the course they belong to; screens and actions need no second line. */
+const sub = (it: Item) => it.sub ?? (/^[adfmnrt]:/.test(it.id) ? it.extra : "");
 const RECENT_KEY = "havruta.palette.recent";
 const recent = (): string[] => { try { return JSON.parse(localStorage.getItem(RECENT_KEY) || "[]").filter((x: unknown) => typeof x === "string"); } catch { return []; } };
 const remember = (id: string) => { try { localStorage.setItem(RECENT_KEY, JSON.stringify([id, ...recent().filter((x) => x !== id)].slice(0, 6))); } catch { /* private mode */ } };
@@ -76,7 +80,7 @@ export default function CommandPalette({ onClose }: { onClose: () => void }) {
       const deckCount = new Map<string, number>();
       for (const c of cards) deckCount.set(c.courseId, (deckCount.get(c.courseId) ?? 0) + 1);
       const items: Item[] = [
-        ...courses.map((c) => ({ id: `c:${c.id}`, icon: "book", tone: toneOf(c.courseHash || c.fullname), kind: t("palette.kind.course"), group: "courses" as const, title: courseName(c), extra: `${c.shortname} ${c.fullname}`, run: course(c.id) })),
+        ...courses.map((c) => ({ id: `c:${c.id}`, icon: "book", tone: toneOf(c.courseHash || c.fullname), kind: t("palette.kind.course"), group: "courses" as const, title: courseName(c), extra: `${c.shortname} ${c.fullname}`, sub: c.id.startsWith("local:") ? undefined : c.shortname, run: course(c.id) })),
         ...assigns.map((a) => ({ id: `a:${a.id}`, icon: "clipboard", kind: t("palette.kind.assignment"), group: "work" as const, title: a.name, extra: cname.get(a.courseId) ?? "", run: course(a.courseId, "assignments") })),
         ...deadlines.filter((d) => d.due * 1000 > Date.now() - 86400e3 * 7).map((d) => ({ id: `d:${d.id}`, icon: "alarm", kind: t("palette.kind.deadline"), group: "work" as const, title: d.name, extra: cname.get(d.courseId) ?? "", run: () => go("calendar") })),
         ...groups.map((g) => ({ id: `g:${g.id}`, icon: "users", kind: t("palette.kind.group"), group: "messages" as const, title: g.name, run: () => openHash(`#/groups/${g.id}`) })),
@@ -176,13 +180,13 @@ export default function CommandPalette({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center bg-slate-900/40 p-4 pt-[12vh] backdrop-blur-sm" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div ref={box} role="dialog" aria-modal="true" aria-label={t("palette.title")} className="w-full max-w-xl animate-pop overflow-hidden rounded-2xl bg-white shadow-xl ring-1 ring-slate-200 [animation-duration:.2s]" onKeyDown={onKey}>
+    <div className="fixed inset-0 z-50 flex items-start justify-center bg-slate-900/40 p-4 pt-[12vh]" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div ref={box} role="dialog" aria-modal="true" aria-label={t("palette.title")} className="w-full max-w-2xl animate-pop overflow-hidden rounded-2xl pal [animation-duration:.2s]" onKeyDown={onKey}>
         <div className="flex items-center gap-2 border-b border-slate-100 px-4">
           <span aria-hidden className="text-slate-400"><AppIcon n="search" /></span>
-          <input ref={input} value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("palette.placeholder")}
+          <input ref={input} value={q} onChange={(e) => setQ(e.target.value)} placeholder={t(matchMedia("(max-width: 639px)").matches ? "palette.short" : "palette.placeholder")}
             role="combobox" aria-expanded="true" aria-controls="palette-list" aria-activedescendant={shown[sel] ? `pal-${sel}` : undefined} aria-autocomplete="list"
-            className="min-h-12 flex-1 bg-transparent py-3 text-base outline-none placeholder:text-slate-400" />
+            className="min-h-12 flex-1 bg-transparent py-3 text-base !outline-none placeholder:text-slate-400" />
           <kbd className="hidden rounded border border-slate-200 px-1.5 text-[11px] text-slate-500 sm:inline">Esc</kbd>
         </div>
         <ul id="palette-list" ref={list} role="listbox" className="max-h-[60dvh] overflow-y-auto p-2">
@@ -193,19 +197,19 @@ export default function CommandPalette({ onClose }: { onClose: () => void }) {
               {i === 0 && recentCount > 0 && <div className="px-3 pb-1 pt-1 text-[11px] font-semibold uppercase text-slate-400">{t("palette.recent")}</div>}
               {i === recentCount && recentCount > 0 && <div className="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase text-slate-400">{t("palette.suggested")}</div>}
               <div id={`pal-${i}`} data-i={i} role="option" aria-selected={i === sel} onMouseMove={() => setSel(i)} onClick={() => choose(it)}
-                className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-xl px-3 py-2 ${i === sel ? "bg-brand-50 text-brand-800" : "text-slate-700"}`}>
+                className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-xl px-3 py-2 ${i === sel ? "nav-on" : "text-slate-700"}`}>
                 <IconBadge n={it.icon} tone={it.tone ?? TONE[it.group]} size={30} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-medium"><Highlight text={it.title} q={q} /></span>
-                  {it.extra && !it.id.startsWith("x:") && <span className="block truncate text-xs text-slate-500">{it.extra}</span>}
+                  {sub(it) && <span className="block truncate text-xs text-slate-500"><bdi>{sub(it)}</bdi></span>}
                 </span>
-                <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-slate-500">{it.kind}</span>
+                <span className="shrink-0 text-xs text-slate-500">{it.kind}</span>
               </div>
             </li>
           ))}
         </ul>
         <div className="flex flex-wrap gap-3 border-t border-slate-100 px-4 py-2 text-[11px] text-slate-500">
-          <span><kbd>↑↓</kbd> {t("palette.hint.move")}</span><span><kbd>Enter</kbd> {t("palette.hint.open")}</span><span><kbd>Esc</kbd> {t("palette.hint.close")}</span>
+          <span className="flex gap-3 pointer-coarse:hidden"><span><kbd>↑↓</kbd> {t("palette.hint.move")}</span><span><kbd>Enter</kbd> {t("palette.hint.open")}</span><span><kbd>Esc</kbd> {t("palette.hint.close")}</span></span>
           <span className="ms-auto"><AppIcon n="lock" /> {t("palette.local")}</span>
         </div>
       </div>

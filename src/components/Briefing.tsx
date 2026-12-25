@@ -4,6 +4,7 @@
  * the latest course messages, grades with study hours; then the courses, each in its own color.
  * Loaded lazily so the first screen stays light.
  */
+import "./briefing.css";
 import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -13,7 +14,7 @@ import { dueBetween, KEEP_OLD, OVERRIDES_KEY, timeLeftText, type DueItem } from 
 import { isDone } from "../moodle/submission";
 import { accountLabel } from "../moodle/institutions";
 import { decodeEntities } from "../util/text";
-import { CourseAvatar, courseLook, MODULE_ICON } from "./look";
+import { courseLook, MODULE_ICON } from "./look";
 import { useRecentDiscussions } from "./Announcements";
 import { htmlText } from "./SafeHtml";
 import { complete, KIND_ICON, newDraft, setDone, type PersonalDraft } from "../planner/personal";
@@ -67,8 +68,8 @@ function Widget({ icon, tone, title, sub, action, children, className = "", tour
   );
 }
 
-/** A row in a soft box, the shape all four cards share. */
-const ROW = "rounded-xl border border-slate-200 bg-slate-50/70 transition hover:border-slate-300";
+/** Rows inside a card are separated by hairlines (.rows in index.css), never boxed. */
+const ROW = "row -mx-2 px-2";
 const Stripe = ({ dim }: { dim?: boolean }) => <span aria-hidden className={`h-8 w-1 shrink-0 rounded-full ${dim ? "opacity-40" : ""}`} style={{ background: "var(--course-accent)" }} />;
 /** The course's colors as CSS variables; neutral for items without a course. */
 const varsOf = (c: Course | undefined, tone: Tone = "slate") => (c ? courseLook(c).vars : toneVars(tone));
@@ -97,12 +98,13 @@ function useDueStamp() {
 
 type Lens = ReturnType<typeof useLens>;
 
+const NO_DUE: DueItem[] = [];
 function DeadlinesWidget({ lens }: { lens: Lens }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const stamp = useDueStamp();
   const prefs = useCoursePrefs();
-  const [found, setItems] = useState<DueItem[]>([]);
+  const [loaded, setItems] = useState<DueItem[] | null>(null), found = loaded ?? NO_DUE;
   const { sees } = lens, items = found.filter((i) => sees(i.courseId));
   const [showDone, setShowDone] = useState(false);
   const [extending, setExtending] = useState<string | null>(null);
@@ -149,13 +151,13 @@ function DeadlinesWidget({ lens }: { lens: Lens }) {
           ))}
         </div>
       )}
-      {!shown.length && <Empty icon="leaf" text={t("brief.noDeadlines")} />}
+      {!loaded ? <div aria-hidden className="animate-pulse space-y-3 py-2">{[0, 1, 2].map((n) => <div key={n} className="h-11 rounded-xl bg-slate-100" />)}</div> : !shown.length && <Empty icon="leaf" text={t("brief.noDeadlines")} />}
       {shown.length + fresh.length > 0 && (
-        <ul className="space-y-2">
+        <ul className="rows">
           {shown.slice(0, 6).map((i) => {
             const u = urgency(i.due), c = courses.get(i.courseId);
             return (
-              <li key={i.id} style={varsOf(c)} className={`${ROW} group/due flex flex-wrap items-center gap-2.5 px-3 py-2`}>
+              <li key={i.id} style={varsOf(c)} className={`${ROW} group/due flex flex-wrap items-center gap-2.5 py-3`}>
                 <Stripe />
                 {i.personal ? (
                   <input type="checkbox" checked={i.personal.done} onChange={(e) => { const on = e.target.checked; if (!on) void setDone(i.personal!.id, false); else { celebrateAt(e.target); void complete(i.personal!.id).then((run) => toast(t("brief.taskDone"), 5000, { label: t("dnd.undo"), run })); } }}
@@ -163,23 +165,26 @@ function DeadlinesWidget({ lens }: { lens: Lens }) {
                 ) : <span aria-hidden className="tick" />}
                 <a href={i.url} className="min-w-0 flex-1">
                   <span className={`line-clamp-2 text-sm font-medium leading-snug sm:line-clamp-1 ${i.personal?.done ? "text-slate-600 line-through" : "text-slate-800"}`} title={i.name}>{i.name}</span>
-                  <span className="block truncate text-xs" style={{ color: "var(--course-text)" }}>{i.courseName || t("pitem.general")} · <bdi>{fmtTime(i.due, lang)}</bdi>
-                    {i.overrideReason && <span className="ms-1 rounded-full bg-violet-100 px-1.5 text-violet-800">{t(`extend.tag.${i.overrideReason}`)}</span>}</span>
+                  <span className="block truncate text-xs text-slate-500">{i.courseName || t("pitem.general")} · <bdi>{fmtTime(i.due, lang)}</bdi>
+                    </span>
+                  {i.overrideReason && <span className="mt-1 inline-block whitespace-nowrap rounded-full bg-violet-100 px-2 py-0.5 text-xs font-medium text-violet-800">{t(`extend.tag.${i.overrideReason}`)}</span>}
                 </a>
                 {!i.personal && (
                   <button type="button" onClick={() => setExtending(extending === i.id ? null : i.id)} aria-expanded={extending === i.id}
                     title={t("extend.button")} aria-label={t("extend.button")}
-                    className={`-me-1 shrink-0 rounded-lg p-1.5 text-xs transition hover:bg-violet-50 focus:opacity-100 sm:group-hover/due:opacity-100 ${i.overrideReason || extending === i.id ? "text-violet-700" : "text-slate-400 sm:opacity-0"}`}><AppIcon n="hourglass" /></button>
+                    className={`-me-1 max-sm:hidden shrink-0 rounded-lg p-1.5 text-xs transition hover:bg-violet-50 focus:opacity-100 sm:group-hover/due:opacity-100 ${i.overrideReason || extending === i.id ? "text-violet-700" : "text-slate-400 sm:opacity-0"}`}><AppIcon n="hourglass" /></button>
                 )}
-                <span className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium ${u.tone}`} title={timeLeftText(i.due - nowSec, lang)}>
-                  {u.key === "days" ? t("brief.inDays", { count: u.days }) : t(`brief.${u.key}`)}
-                </span>
+                {(() => {
+                  const pill = <span className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium ${u.tone}`} title={timeLeftText(i.due - nowSec, lang)}>{u.key === "days" ? t("brief.inDays", { count: u.days }) : t(`brief.${u.key}`)}</span>;
+                  // On a phone the time left is also the way to set a personal extension.
+                  return i.personal ? pill : <><span className="max-sm:hidden">{pill}</span><button type="button" onClick={() => setExtending(extending === i.id ? null : i.id)} aria-expanded={extending === i.id} title={t("extend.button")} className="-my-2 flex min-h-11 shrink-0 items-center sm:hidden">{pill}<span className="sr-only"> · {t("extend.button")}</span></button></>;
+                })()}
                 {extending === i.id && <div className="basis-full"><ExtendDeadline item={i} onClose={() => setExtending(null)} /></div>}
               </li>
             );
           })}
           {fresh.map((a) => (
-            <li key={a.id} style={varsOf(courses.get(a.courseId))} className={`${ROW} flex items-center gap-2.5 px-3 py-2`}>
+            <li key={a.id} style={varsOf(courses.get(a.courseId))} className={`${ROW} flex items-center gap-2.5 py-3`}>
               <Stripe />
               <span aria-hidden className="grid h-4 w-4 shrink-0 place-items-center rounded-full bg-emerald-600 text-[9px] text-white"><AppIcon n="check" className="[stroke-width:3.5]" /></span>
               <a href={`#/course/${encodeURIComponent(a.courseId)}?tab=assignments`} className="min-w-0 flex-1">
@@ -254,6 +259,21 @@ export function countdown(dueSec: number, nowMs: number, lang: string): string {
   return rtf.format(Math.round(days / 30), "month");
 }
 
+/** The whole day on one line: every class in its course color, and the "now" beam moving across. */
+function DayTrack({ rows, now, course }: { rows: AgendaRow[]; now: number; course: (id?: string) => Course | undefined }) {
+  const timed = rows.filter((r) => r.start != null);
+  const from = Math.min(480, ...timed.map((r) => Math.floor(r.start! / 60) * 60)), to = Math.max(1200, ...timed.map((r) => Math.ceil((r.end ?? r.start! + 30) / 60) * 60));
+  const at = (m: number) => `${(((m - from) / (to - from)) * 100).toFixed(2)}%`;
+  const hours = Array.from({ length: Math.floor((to - from) / 60) + 1 }, (_, n) => from + n * 60).filter((_, n, all) => n % Math.ceil(all.length / 6) === 0);
+  return (
+    <div className="track no-print" aria-hidden>
+      {hours.map((h) => <span key={h} className="track-h" style={{ insetInlineStart: at(h) }}><bdi>{h / 60}</bdi></span>)}
+      {timed.map((r) => <i key={r.key} title={r.title} className="track-b" data-past={(r.end ?? r.start!) <= now || undefined} style={{ ...varsOf(course(r.courseId), r.personal ? "amber" : "slate"), insetInlineStart: at(r.start!), width: `calc(${at(from + (r.end ? r.end - r.start! : 0))} - 2px)` }} />)}
+      {now >= from && now <= to && <b className="track-now" style={{ insetInlineStart: at(now) }} />}
+    </div>
+  );
+}
+
 function AgendaWidget({ onAdd, sees }: { sees: Lens["sees"]; onAdd: (d: PersonalDraft) => void }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
@@ -289,9 +309,9 @@ function AgendaWidget({ onAdd, sees }: { sees: Lens["sees"]; onAdd: (d: Personal
   // The line sits before the first item that hasn't started yet.
   const lineAt = timed ? (() => { const n = todayRows.findIndex((r) => r.start != null && r.start > nowMin); return n < 0 ? todayRows.length : n; })() : -1;
   const nowLine = (
-    <li key="now" className="flex items-center gap-3" aria-label={t("brief.now", { time: clock(nowMin) })}>
-      <span className="w-11 shrink-0 text-xs font-semibold tabular-nums text-[var(--now-ink)]"><bdi>{clock(nowMin)}</bdi></span>
-      <span aria-hidden className="relative h-0.5 flex-1 rounded-full bg-[var(--now)] shadow-[0_0_8px_var(--now-glow)]"><span className="absolute -top-[3px] start-0 h-2 w-2 rounded-full bg-[var(--now)]" /></span>
+    <li key="now" className="flex items-center gap-1" aria-label={t("brief.now", { time: clock(nowMin) })}>
+      <span className="now-pill"><bdi>{clock(nowMin)}</bdi></span>
+      <span aria-hidden className="now-line" />
     </li>
   );
   const block = (r: AgendaRow) => {
@@ -301,7 +321,7 @@ function AgendaWidget({ onAdd, sees }: { sees: Lens["sees"]; onAdd: (d: Personal
     return (
       <li key={r.key} className="flex items-center gap-3" style={varsOf(c, r.personal ? "amber" : "slate")}>
         <span className="w-11 shrink-0 text-xs tabular-nums text-slate-500"><bdi>{r.start != null ? clock(r.start) : r.time}</bdi></span>
-        <div data-live={live || undefined} className={`flex min-w-0 flex-1 items-center gap-2.5 rounded-xl border px-3 py-2 ${live ? "ring-2 ring-[var(--course-accent)]" : ""}`} style={{ borderColor: "var(--course-border)", background: open || r.personal ? "var(--course-bg)" : undefined }}>
+        <div data-live={live || undefined} className={`flex min-w-0 flex-1 items-center gap-2.5 rounded-xl px-3 py-2.5 ${live ? "live" : ""}`} style={{ background: open || r.personal ? "var(--course-bg)" : undefined }}>
           <Stripe dim={past} />
           {r.personal && <input type="checkbox" checked={r.personal.done} onChange={(e) => { const on = e.target.checked; if (!on) void setDone(r.personal!.id, false); else { celebrateAt(e.target); void complete(r.personal!.id).then((run) => toast(t("brief.taskDone"), 5000, { label: t("dnd.undo"), run })); } }}
             aria-label={`${t("pitem.done")}: ${r.title}`} className="tick" />}
@@ -316,7 +336,7 @@ function AgendaWidget({ onAdd, sees }: { sees: Lens["sees"]; onAdd: (d: Personal
   };
   const small = (key: string, when: string, title: string, sub: string, href: string, c?: Course, end?: ReactNode) => (
     <li key={key} style={varsOf(c)}>
-      <a href={href} className="flex items-center gap-2.5 rounded-lg px-1 py-1.5 text-sm transition hover:bg-slate-50">
+      <a href={href} className="row -mx-2 flex items-center gap-2.5 px-2 py-2 text-sm">
         <span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ background: "var(--course-accent)" }} />
         <span className="min-w-0 flex-1 truncate text-slate-800">{title}{sub && <span className="ms-1.5 text-xs text-slate-500">· {sub}</span>}</span>
         {end}
@@ -330,22 +350,23 @@ function AgendaWidget({ onAdd, sees }: { sees: Lens["sees"]; onAdd: (d: Personal
     <Widget tour="agenda" icon="calendar" tone="violet" className="lg:col-span-7" title={t("brief.agenda")}
       sub={<>{dayName(today)}{todayRows.length > 0 && <> · {t("brief.planned", { count: todayRows.length })}</>}</>}
       action={<span className="flex shrink-0 items-center gap-2">
-        {timed > 0 && <span aria-hidden className="flex items-center gap-1.5 rounded-full px-2 py-1 text-xs font-medium tabular-nums text-[var(--now-ink)] sm:px-3" style={{ background: ld("#fdecea", "#3b82f624") }}><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-current" /><span className="sm:hidden">{clock(nowMin)}</span><span className="max-sm:hidden">{t("brief.now", { time: clock(nowMin) })}</span></span>}
+        {timed > 0 && <span aria-hidden className="flex items-center gap-1.5 rounded-full px-2 py-1 text-xs font-medium tabular-nums text-[var(--now-ink)] sm:px-3" style={{ background: ld("#e6f1ff", "#38bdf824") }}><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-current" /><span className="sm:hidden">{clock(nowMin)}</span><span className="max-sm:hidden">{t("brief.now", { time: clock(nowMin) })}</span></span>}
         <button type="button" onClick={() => onAdd(newDraft(new Date(), undefined, "task"))} className={linkCls}><AppIcon n="plus" /> {t("brief.add")}</button>
       </span>}>
       <div className="space-y-4">
-        {!todayRows.length ? <p className={`${ROW} px-3 py-3 text-sm text-slate-500`}><AppIcon n="leaf" /> {t("brief.freeDay")}</p> : (
+        {timed > 1 && <DayTrack rows={todayRows} now={nowMin} course={(id) => (id ? byId.get(id) : undefined)} />}
+        {!todayRows.length ? <p className="py-2 text-sm text-slate-500"><AppIcon n="leaf" /> {t("brief.freeDay")}</p> : (
           <ul className="space-y-2">{todayRows.flatMap((r, n) => (n === lineAt ? [nowLine, block(r)] : [block(r)]))}{lineAt === todayRows.length && nowLine}</ul>
         )}
         <div>
           <h3 className={h3}>{t("brief.tomorrow")}<span className="font-normal">{dayName(tomorrow)}</span></h3>
           {!tomorrowRows.length ? <p className="px-1 text-sm text-slate-500">{t("brief.freeDay")}</p>
-            : <ul>{tomorrowRows.map((r) => small(r.key, r.time, r.title, r.sub, r.href, r.courseId ? byId.get(r.courseId) : undefined))}</ul>}
+            : <ul className="rows">{tomorrowRows.map((r) => small(r.key, r.time, r.title, r.sub, r.href, r.courseId ? byId.get(r.courseId) : undefined))}</ul>}
         </div>
         {laterShown.length > 0 && (
           <div>
             <h3 className={h3}>{t("brief.next")}</h3>
-            <ul>{laterShown.map((d) => small(d.id, fmtDay(d.due), d.name, names.get(d.courseId) ?? d.courseName, d.url, byId.get(d.courseId),
+            <ul className="rows">{laterShown.map((d) => small(d.id, fmtDay(d.due), d.name, names.get(d.courseId) ?? d.courseName, d.url, byId.get(d.courseId),
               <span className="pill-quiet shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium">{countdown(d.due, Date.now(), lang)}</span>))}</ul>
           </div>
         )}
@@ -391,14 +412,14 @@ function MessagesWidget({ sees }: { sees: Lens["sees"] }) {
   return (
     <Widget tour="messages" icon="chat" tone="violet" className="lg:col-span-5" title={t("brief.messages")} action={<a href="#/messages" className={linkCls}>{t("brief.allMessages")}</a>}>
       {!recent.length ? <Empty icon={all?.length ? "checkCircle" : "mail"} text={all?.length ? t("brief.allRead") : t("brief.noMessages")} /> : (
-        <ul className="space-y-2">
+        <ul className="rows">
           {recent.map((d) => (
             <li key={d.id} style={varsOf(courses.get(d.courseId))} className={`${ROW} group/msg relative ${dismissed.includes(d.id) ? "opacity-60" : ""}`}>
               {!dismissed.includes(d.id) && (
                 <button type="button" onClick={() => dismiss(d.id)} title={t("brief.markRead")} aria-label={`${t("brief.markRead")}: ${decodeEntities(d.subject)}`}
                   className="absolute bottom-1 end-1 z-10 flex h-8 w-8 items-center justify-center rounded-lg text-sm text-slate-400 transition hover:bg-emerald-50 hover:text-slate-900 focus:opacity-100 sm:opacity-0 sm:group-hover/msg:opacity-100"><AppIcon n="check" /></button>
               )}
-              <a href={`#/course/${encodeURIComponent(d.courseId)}?tab=forums&d=${encodeURIComponent(d.id)}`} onClick={() => { if (!dismissed.includes(d.id)) save([...dismissed, d.id]); }} className="block px-3 py-2.5">
+              <a href={`#/course/${encodeURIComponent(d.courseId)}?tab=forums&d=${encodeURIComponent(d.id)}`} onClick={() => { if (!dismissed.includes(d.id)) save([...dismissed, d.id]); }} className="block py-3">
                 <span className="flex items-center gap-2 text-xs">
                   <span aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${d.read ? "opacity-40" : ""}`} style={{ background: "var(--course-accent)" }} />
                   <span className="min-w-0 flex-1 truncate font-medium" style={{ color: "var(--course-text)" }}>{d.author && <>{decodeEntities(d.author)} · </>}{courseName(courses.get(d.courseId), prefs)}</span>
@@ -421,17 +442,17 @@ function MessagesWidget({ sees }: { sees: Lens["sees"] }) {
   );
 }
 
-/** The weighted average as a ring: gold where it starts, then the main color. */
+/** The weighted average as a ring in the spectrum colors; it fills once. */
 function Ring({ value, blur }: { value: number | null; blur: string }) {
   const R = 40, C = 2 * Math.PI * R;
   return (
-    <div className="relative mx-auto h-28 w-28">
+    <div className="relative mx-auto h-32 w-32">
       <svg viewBox="0 0 96 96" className="h-full w-full -rotate-90" aria-hidden>
-        <defs><linearGradient id="gpa" x1="1" y1="0" x2="0" y2="0"><stop offset="0" stopColor="#f5b82e" /><stop offset=".45" style={{ stopColor: ld("#132442", "#60a5fa") }} /></linearGradient></defs>
+        <defs><linearGradient id="gpa" x1="1" y1="0" x2="0" y2="1"><stop stopColor="#f5b82e" /><stop offset=".5" style={{ stopColor: ld("#0ea5e9", "#38bdf8") }} /><stop offset="1" style={{ stopColor: ld("#7c4df0", "#a78bfa") }} /></linearGradient></defs>
         <circle cx="48" cy="48" r={R} fill="none" strokeWidth="7" className="stroke-slate-200" />
-        {value != null && <circle cx="48" cy="48" r={R} fill="none" stroke="url(#gpa)" strokeWidth="7" strokeLinecap="round" strokeDasharray={`${(C * Math.min(100, value)) / 100} ${C}`} className={blur} />}
+        {value != null && <circle cx="48" cy="48" r={R} fill="none" stroke="url(#gpa)" strokeWidth="7" strokeLinecap="round" strokeDasharray={`${(C * Math.min(100, value)) / 100} ${C}`} className={`ring-in ${blur}`} />}
       </svg>
-      <span className={`absolute inset-0 grid place-items-center text-2xl font-extrabold tabular-nums text-slate-900 ${blur}`}>{value == null ? "–" : value.toFixed(1)}</span>
+      <span className={`absolute inset-0 grid place-items-center text-3xl font-extrabold tracking-tight text-slate-900 ${blur}`}>{value == null ? "–" : value.toFixed(1)}</span>
     </div>
   );
 }
@@ -449,15 +470,15 @@ function StudyBars() {
   return (
     <a href="#/focus" className="flex min-w-0 flex-col" aria-label={`${t("brief.studyHours")}: ${t("brief.hoursTotal", { n: n1(total) })}`}>
       <span className="mb-2 flex items-baseline justify-between gap-2 text-xs"><span className="font-medium text-slate-700">{t("brief.studyHours")}</span><span className="tabular-nums text-slate-500">{t("brief.hoursTotal", { n: n1(total) })}</span></span>
-      <span aria-hidden className={`${ROW} flex h-32 flex-none items-stretch justify-between gap-1.5 px-3 pt-2 sm:flex-1`}>
+      <span aria-hidden className="flex h-32 flex-none items-stretch justify-between gap-1.5 border-b border-slate-200 pt-2 sm:flex-1">
         {hours.map((h, n) => (
           <span key={n} className="flex min-w-0 flex-1 flex-col items-center justify-end gap-1 text-[11px] tabular-nums text-slate-500">
             <span className={n === 6 ? "font-semibold text-slate-900" : ""}>{n1(h)}</span>
-            <span className={`w-full max-w-6 rounded-t-md ${n === 6 && h ? "border-t-4 border-sun" : "bg-slate-200"}`} style={{ background: n === 6 && h ? ld("#132442", "#3b82f6") : undefined, height: `max(3px, calc((100% - 1.4rem) * ${(h / max).toFixed(3)}))` }} />
+            <span className="w-full max-w-6 rounded-t-md bg-slate-200" style={{ background: h ? (n === 6 ? "linear-gradient(#fbbf24, #38bdf8)" : ld("#c9d8f3", "#2b4270")) : undefined, height: `max(3px, calc((100% - 1.4rem) * ${(h / max).toFixed(3)}))` }} />
           </span>
         ))}
       </span>
-      <span aria-hidden className="mt-1 flex justify-between gap-1.5 px-3 text-[11px] text-slate-500">{days.map((d, n) => <span key={n} className={`flex-1 text-center ${n === 6 ? "font-bold text-slate-900" : ""}`}>{day(d)}</span>)}</span>
+      <span aria-hidden className="mt-1 flex justify-between gap-1.5 text-[11px] text-slate-500">{days.map((d, n) => <span key={n} className={`flex-1 text-center ${n === 6 ? "font-bold text-slate-900" : ""}`}>{day(d)}</span>)}</span>
     </a>
   );
 }
@@ -502,7 +523,7 @@ function GradesWidget({ lens }: { lens: Lens }) {
       {!v || (!v.latest.length && v.avg.average == null) ? <Empty icon="trend" text={t("brief.noGrades")} /> : (
         <>
           <div className="grid grid-cols-1 flex-1 gap-4 sm:grid-cols-[repeat(auto-fit,minmax(13rem,1fr))]">
-            <div className={`${ROW} flex flex-col justify-center gap-3 px-3 py-4 text-center`}>
+            <div className="flex flex-col justify-center gap-3 text-center">
               <div><Ring value={v.avg.average} blur={blur} /><div className="mt-1 text-xs text-slate-500">{t("grades.weightedAvg")}</div>
                 {track && next && <button type="button" data-dash-degree onClick={() => { if (lens.all) setPeek(next.id); else void lens.setView(next.id); }} title={t("degrees.next", { name: next.name })} aria-label={`${track.name}. ${t("degrees.next", { name: next.name })}`} className="mx-auto mt-1 inline-flex min-h-8 max-w-full items-center gap-1 rounded-full bg-violet-50 px-2.5 text-xs font-medium text-violet-800"><AppIcon n="cap" /> <span className="truncate">{track.name}</span> <AppIcon n="next" /></button>}{changePill("mx-auto mt-2 w-fit sm:hidden")}</div>
               <div className="flex">
@@ -513,12 +534,12 @@ function GradesWidget({ lens }: { lens: Lens }) {
             <StudyBars />
           </div>
           {v.latest.length > 0 && (
-            <ul className="mt-3">
+            <ul className="rows mt-4 border-t border-slate-100 pt-1">
               {v.latest.map((g: Grade) => {
                 const p = pct(g), c = v.byId.get(g.courseId);
                 return (
                   <li key={g.id} style={varsOf(c)}>
-                    <a href={`#/course/${encodeURIComponent(g.courseId)}?tab=grades`} className="flex items-center gap-2.5 rounded-lg px-1 py-1.5 text-sm transition hover:bg-slate-50">
+                    <a href={`#/course/${encodeURIComponent(g.courseId)}?tab=grades`} className="row -mx-2 flex items-center gap-2.5 px-2 py-2 text-sm">
                       <span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ background: "var(--course-accent)" }} />
                       <span className="min-w-0 flex-1 truncate text-slate-800">{decodeEntities(g.name)}<span className="ms-1.5 text-xs text-slate-500">· {courseName(c, prefs)}</span></span>
                       {g.isNew && <span className="pill-warn shrink-0 rounded-full px-2 text-[11px] font-semibold">{t("grades.new")}</span>}
@@ -566,32 +587,57 @@ function CoursesStrip({ courses }: { courses: Course[] }) {
         <h2 className="flex-1 text-lg font-bold text-slate-900">{t("brief.myCourses")}</h2>
         <a href="#/courses" className={linkCls}>{t("brief.allCourses")}</a>
       </div>
-      <SemesterFolds place="today" courses={courses}>{(list) => <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <SemesterFolds place="today" courses={courses}>{(list) => <ul className="card rows rounded-2xl bg-white px-4 py-1 shadow-sm">
         {list.map((c) => {
           const base = `#/course/${encodeURIComponent(c.id)}`, x = info[c.id];
           return (
-            <li key={c.id} style={courseLook(c).vars} className="card lift group/c flex flex-col rounded-2xl bg-white p-4 shadow-sm">
-              <span aria-hidden className="only-light mb-3 h-[3px] rounded-full" style={{ background: "var(--course-accent)" }} />
-              <a href={base} className="flex min-w-0 flex-1 items-start gap-3">
-                <CourseAvatar course={c} size={38} />
-                <span className="min-w-0 flex-1"><span className="line-clamp-2 font-bold leading-snug text-slate-900">{courseName(c, prefs)}</span>
-                  <span className="mt-0.5 block truncate text-xs" style={{ color: "var(--course-text)" }}>{[codeOf(c), x?.credits ? t("grades.creditsN", { n: x.credits }) : ""].filter(Boolean).join(" · ") || t("local.badge")}</span>
-                  <span className="mt-1 block empty:hidden"><QuotaPills courseId={c.id} compact /></span></span>
-                {x?.pct != null && <span title={t("brief.handedIn", { done: x.done, count: x.all })} aria-label={t("brief.handedIn", { done: x.done, count: x.all })} className="shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold tabular-nums" style={{ background: "var(--course-bg)", color: "var(--course-text)" }}>{x.pct}%</span>}
+            <li key={c.id} style={courseLook(c).vars} className="row group/c -mx-2 flex min-h-15 items-center gap-2 rounded-xl px-2">
+              <a href={base} className="flex min-h-15 min-w-0 flex-1 items-center gap-3 py-2">
+                <span aria-hidden className="h-9 w-1 shrink-0 rounded-full" style={{ background: "var(--course-accent)" }} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-semibold text-slate-900">{courseName(c, prefs)}</span>
+                  <span className="block truncate text-xs text-slate-500">{x?.next || codeOf(c) || t("local.badge")}</span>
+                </span>
+                <span className="empty:hidden max-sm:hidden"><QuotaPills courseId={c.id} compact /></span>
+                {x?.pct != null && (
+                  <span className="flex shrink-0 items-center gap-2" title={t("brief.handedIn", { done: x.done, count: x.all })}>
+                    <span className="sr-only">{t("brief.handedIn", { done: x.done, count: x.all })}</span>
+                    <span aria-hidden className="h-1 w-24 overflow-hidden rounded-full bg-slate-200 max-sm:w-12"><span className="block h-full rounded-full bg-emerald-500" style={{ width: `${x.pct}%` }} /></span>
+                    <span aria-hidden className="w-9 text-end text-xs text-slate-600">{x.pct}%</span>
+                  </span>
+                )}
               </a>
-              <span aria-hidden className={`only-dark mt-3 h-1 overflow-hidden rounded-full bg-slate-200 ${x?.pct == null ? "invisible" : ""}`}><span className="block h-full rounded-full" style={{ width: `${x?.pct ?? 0}%`, background: "var(--course-accent)" }} /></span>
-              <div className="mt-3 flex items-center gap-0.5 border-t border-slate-200 pt-2 text-xs text-slate-500">
-                <span className="min-w-0 flex-1 truncate">{x?.next || " "}</span>
-                <button type="button" className={`${quick} focus:opacity-100 sm:opacity-0 sm:group-hover/c:opacity-100`} title={t("brief.hideCourse")} aria-label={`${t("brief.hideCourse")}: ${courseName(c, prefs)}`}
-                  onClick={async () => { await setHidden(c.id, true); toast(t("brief.courseHidden"), 4000, { label: t("dnd.undo"), run: () => void setHidden(c.id, false) }); }}><AppIcon n="eyeOff" /></button>
-                <a href={`${base}?tab=materials`} className={quick} title={t("course.materials")} aria-label={t("course.materials")}><AppIcon n="folderOpen" /></a>
+              <span className="flex shrink-0 items-center opacity-0 transition focus-within:opacity-100 group-hover/c:opacity-100 max-md:hidden pointer-coarse:opacity-100">
+                {!c.id.startsWith("local:") && <a href={`${base}?tab=materials`} className={quick} title={t("course.materials")} aria-label={t("course.materials")}><AppIcon n="folderOpen" /></a>}
                 {!!x?.recs && <a href={`${base}?tab=recordings`} className={quick} title={t("rec.tab")} aria-label={t("rec.tab")}><AppIcon n="video" /></a>}
                 {!c.id.startsWith("local:") && <a href={`${base}?tab=forums`} className={quick} title={t("forums.tab")} aria-label={t("forums.tab")}><AppIcon n="megaphone" /></a>}
-              </div>
+                <button type="button" className={quick} title={t("brief.hideCourse")} aria-label={`${t("brief.hideCourse")}: ${courseName(c, prefs)}`}
+                  onClick={async () => { await setHidden(c.id, true); toast(t("brief.courseHidden"), 4000, { label: t("dnd.undo"), run: () => void setHidden(c.id, false) }); }}><AppIcon n="eyeOff" /></button>
+              </span>
+              <span aria-hidden className="shrink-0 text-slate-400"><AppIcon n="next" /></span>
             </li>
           );
         })}
       </ul>}</SemesterFolds>
+    </section>
+  );
+}
+
+/** An exam today or tomorrow outranks everything else on this screen. */
+function ExamStrip({ sees }: { sees: Lens["sees"] }) {
+  const { t } = useTranslation(), prefs = useCoursePrefs(), courses = useCourseMap();
+  const list = useLiveQuery(async () => {
+    const from = startOfDay().getTime() / 1000;
+    return (await db.plannerItems.where("due").between(from, from + 2 * DAY).toArray()).filter((p) => p.kind === "exam" && !p.deleted && p.status !== "done").sort((a, b) => a.due - b.due);
+  }, []) ?? [];
+  const x = list.find((p) => !p.courseId || (sees(p.courseId) && !isHidden(p.courseId, prefs)));
+  if (!x) return null;
+  const c = x.courseId ? courses.get(x.courseId) : undefined, u = urgency(x.due);
+  return (
+    <section data-exam-strip className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl bg-amber-50 px-4 py-2.5 ring-1 ring-amber-200">
+      <span className="font-display text-xl font-bold text-amber-900">{t(u.key === "today" ? "brief.today" : "brief.tomorrow")}</span>
+      <span className="min-w-0 flex-1 basis-40"><span className="block truncate font-semibold text-slate-900">{x.title}</span>{c && courseName(c, prefs) !== x.title && <span className="block truncate text-xs text-slate-600">{courseName(c, prefs)}</span>}</span>
+      <a href={c ? `#/course/${encodeURIComponent(c.id)}?tab=examhub` : "#/calendar"} className="inline-flex min-h-11 items-center rounded-xl bg-navy px-4 text-sm font-semibold text-white md:min-h-10">{t("brief.review")}</a>
     </section>
   );
 }
@@ -605,9 +651,10 @@ export default function Briefing({ courses, lens }: { courses: Course[]; lens: L
   }, []);
   return (
     <div className="space-y-6">
-      <Changes sees={lens.sees} />
+      <ExamStrip sees={lens.sees} />
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-5">
         <AgendaWidget onAdd={setDraft} sees={lens.sees} />
+        <Changes sees={lens.sees} />
         <DeadlinesWidget lens={lens} />
         <MessagesWidget sees={lens.sees} />
         <GradesWidget lens={lens} />

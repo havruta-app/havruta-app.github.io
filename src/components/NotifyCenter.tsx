@@ -174,7 +174,7 @@ export function CalendarNudge() {
   })().catch(() => {}); }, []);
   if (!n) return null;
   return (
-    <div data-calendar-nudge className="flex animate-fade-up flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+    <div data-calendar-nudge className="flex animate-fade-up flex-wrap items-center gap-3 card rounded-2xl bg-white p-4 shadow-sm">
       <span className="text-2xl" aria-hidden><AppIcon n="calendar" /></span>
       <p className="min-w-0 flex-1 basis-48 text-sm text-slate-700">{t("notify.calendar.nudge", { count: n })}</p>
       <Button onClick={() => setDialog(true)}>{t("notify.update")}</Button>

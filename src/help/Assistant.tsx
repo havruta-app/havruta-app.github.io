@@ -3,6 +3,7 @@
  * fully offline. Confident answers show the steps and a button that opens the right screen;
  * unsure ones offer close matches, topics, and the contact options.
  */
+import "./assistant.css";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";

@@ -3,11 +3,12 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { COLORS_KEY, useCoursePrefs } from "./courses/prefs";
 import { db, getKV } from "./db/db";
 import { useTranslation } from "react-i18next";
-import { BottomNav, FocusPill, LangSelect, Sidebar, type NavItem } from "./components/AppNav";
+import { BottomNav, FocusPill, LangSelect, Sidebar, isMac, type NavItem } from "./components/AppNav";
 import { useAllTexts } from "./i18n";
 import { setFocusWords } from "./planner/focusRun";
 import { vault } from "./crypto/vault";
 import { resolvedDark, setTheme } from "./theme";
+import { watchSpotlight } from "./components/spotlight";
 import { go, useOnline, useRoute, useUnlocked, fromUrl, usePageTitle } from "./components/hooks";
 import { parseInvite } from "./social/groups";
 import type { Group } from "./db/db";
@@ -89,6 +90,7 @@ export default function App() {
   const all = useLiveQuery(() => (unlocked ? db.courses.toArray() : []), [unlocked]);
   const colors = useLiveQuery(() => getKV<CourseColors>(COLORS_KEY, NO_COLORS), []) ?? NO_COLORS;
   useMemo(() => setCourseTones(all ?? [], colors), [all, colors]);
+  useEffect(watchSpotlight, []);
   useEffect(() => { const id = setTimeout(() => void loadIcons(), 1500); return () => clearTimeout(id); }, []);
   useCoursePrefs(); // keeps course names of your own and hidden courses fresh across the app
   const route = useRoute(true);
@@ -265,7 +267,7 @@ export default function App() {
   else if (route[0] === "cards") page = <StudyToolsPage kind="cards" />;
   else if (route[0] === "notes") page = <StudyToolsPage kind="notes" />;
   else if (route[0] === "admin") page = <AdminPage />;
-  else page = <Dashboard onSearch={openPalette} />;
+  else page = <Dashboard />;
 
   const status = (
     <>
@@ -300,13 +302,12 @@ export default function App() {
                     {!online && t("nav.offline")}<span className="sr-only">{online ? t("nav.online") : ""}</span>
                   </span>
                   <a href="#/focus" className="no-underline"><FocusPill /></a>
-                  <button onClick={openPalette} className="flex min-h-10 min-w-10 items-center justify-center rounded-lg border border-slate-200 text-sm text-slate-500 transition hover:bg-slate-100" title={t("palette.open")} aria-label={t("palette.open")}><AppIcon n="search" /></button>
+                  <button type="button" data-tour="assistant" onClick={() => dispatchEvent(new Event("havruta:feedback-open"))} className="grid h-11 w-11 place-items-center rounded-xl text-lg text-slate-600 transition hover:bg-slate-100" title={t("feedback.open")} aria-label={t("feedback.open")}><AppIcon n="help" /></button>
+                  <button onClick={openPalette} className="flex h-11 w-11 items-center justify-center rounded-xl text-lg text-slate-500 transition hover:bg-slate-100" title={t("palette.open")} aria-label={t("palette.open")}><AppIcon n="search" /></button>
                 </>
               ) : (
                 <>
-                  <span className={`flex items-center gap-1 ${online ? "text-emerald-700" : "text-amber-700"}`}>
-                    <span className={`h-2 w-2 rounded-full ${online ? "bg-emerald-500" : "animate-pulse bg-amber-500"}`} /><span className={online ? "hidden sm:inline" : ""}>{online ? t("nav.online") : t("nav.offline")}</span>
-                  </span>
+                  {!online && <span className="flex items-center gap-1 text-amber-700"><span className="h-2 w-2 animate-pulse rounded-full bg-amber-500" />{t("nav.offline")}</span>}
                   <button type="button" onClick={() => setTheme(resolvedDark() ? "light" : "dark")} aria-label={t("look.theme")} title={t("look.theme")} className="grid h-10 w-10 place-items-center rounded-xl text-base text-slate-600 transition hover:bg-slate-100"><AppIcon n="moon" className="only-light" /><AppIcon n="sun" className="only-dark" /></button>
                   <LangSelect />
                 </>
@@ -314,6 +315,16 @@ export default function App() {
             </div>
           </div>
         </header>
+        {shell && (
+          <div className="glass no-print sticky top-0 z-20 hidden h-14 border-b border-slate-200/70 md:block">
+            <div className="mx-auto flex h-full max-w-6xl items-center gap-4 px-8 text-xs">
+              <button type="button" onClick={openPalette} aria-label={t("palette.open")} className="flex h-9 w-full max-w-sm items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-500 transition hover:border-slate-300 hover:text-slate-800">
+                <AppIcon n="search" /><span className="min-w-0 flex-1 truncate text-start">{t("palette.placeholder")}</span><kbd dir="ltr" className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-600">{isMac() ? "⌘K" : "Ctrl K"}</kbd>
+              </button>
+              <span className="ms-auto flex items-center gap-3"><a href="#/focus"><FocusPill /></a>{status}</span>
+            </div>
+          </div>
+        )}
         {isDemo() && <Suspense fallback={<div className="h-[50px]" />}><DemoBanner /></Suspense>}
         {palette && <Suspense fallback={null}><CommandPalette onClose={closePalette} /></Suspense>}
         {importing && unlocked && <Suspense fallback={null}><ImportDialog onDone={() => setImporting(false)} /></Suspense>}

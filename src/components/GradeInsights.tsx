@@ -58,17 +58,17 @@ export function GradeInsights({ rows, blur, onCategory, track, overview }: {
 
       {overview ? <p className="rounded-xl bg-slate-50 p-3 text-sm text-slate-600">{t("degrees.pickForCharts")}</p> : <>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <div className="rounded-2xl border border-slate-200 bg-white p-3">
+        <div className="card rounded-2xl bg-white p-3">
           <h3 className="text-sm font-semibold">{t("analytics.trend")}</h3>
           {trend.length < 2 ? <p className="py-6 text-center text-xs text-slate-500">{t("analytics.trendEmpty")}</p> : <TrendChart points={trend} blur={blur} />}
         </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-3">
+        <div className="card rounded-2xl bg-white p-3">
           <h3 className="text-sm font-semibold">{t("analytics.distribution")}</h3>
           <Histogram bins={hist.slice(4)} blur={blur} label={t("analytics.coursesInRange")} />
         </div>
       </div>
 
-      <div className="rounded-2xl border border-slate-200 bg-white p-3">
+      <div className="card rounded-2xl bg-white p-3">
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="flex-1 text-sm font-semibold"><AppIcon n="cap" /> {t("analytics.degree")}</h3>
           <label className="no-print flex items-center gap-1.5 text-xs">{t("analytics.degreeTarget")}
@@ -85,7 +85,7 @@ export function GradeInsights({ rows, blur, onCategory, track, overview }: {
         </ul>
       </div>
 
-      <div className="rounded-2xl border border-slate-200 bg-white p-3">
+      <div className="card rounded-2xl bg-white p-3">
         <h3 className="text-sm font-semibold"><AppIcon n="sparkles" /> {t("analytics.whatIf")}</h3>
         <p className="text-xs text-slate-500">{t("analytics.whatIfHint")}</p>
         <div className="mt-2 max-w-full overflow-x-auto">

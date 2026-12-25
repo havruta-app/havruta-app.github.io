@@ -85,7 +85,7 @@ export function RoomStrip({ room, onOpen, bare }: { room: StudyRoom; onOpen?: ()
   const n = room.view().length + 1;
   const count = <><span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-emerald-500" /><span className="truncate">{t("room.inRoom", { count: n })}</span></>;
   return (
-    <div className={`flex items-center gap-0.5 rounded-2xl border border-slate-200 bg-white/95 p-1 ${bare ? "shadow-lg" : "shadow-sm"}`}>
+    <div className={`flex items-center gap-0.5 card rounded-2xl bg-white/95 p-1 ${bare ? "shadow-lg" : "shadow-sm"}`}>
       {onOpen ? <button type="button" onClick={onOpen} className={`${ctl} me-auto min-w-0 ${ctlOff}`}>{count}</button>
         : <span className="me-auto flex min-w-0 items-center gap-1.5 px-2 text-sm text-slate-700">{count}</span>}
       {err && <span role="alert" title={err} className="px-1 text-red-700"><AppIcon n="alert" /></span>}
@@ -127,7 +127,7 @@ export function RoomView({ room, groupName, onBoard }: { room: StudyRoom; groupN
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <Participants room={room} peers={peers} />
-        <div className="ms-auto flex w-full items-center justify-center gap-0.5 rounded-2xl border border-slate-200 bg-white p-1 shadow-sm sm:w-auto" role="toolbar" aria-label={t("room.controls")}>
+        <div className="ms-auto flex w-full items-center justify-center gap-0.5 card rounded-2xl bg-white p-1 shadow-sm sm:w-auto" role="toolbar" aria-label={t("room.controls")}>
           <MicButton room={room} onClick={() => void mic()} wide />
           <ListenButton room={room} wide />
           <button type="button" onClick={() => void video("camera")} aria-pressed={cam} aria-label={camLabel} title={camLabel} className={`${ctl} ${cam ? ctlOn : ctlOff}`}><AppIcon n="camera" /></button>
@@ -247,7 +247,7 @@ function Timer({ room }: { room: StudyRoom }) {
   const pause = () => room.setTimer({ phase: s.phase, running: false, remainingMs: left, endsAt: 0 });
   const reset = (phase: "focus" | "break") => { const f = freshTimer(phase); room.setTimer({ phase, running: false, remainingMs: f.remainingMs, endsAt: 0 }); };
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-4 text-center shadow-sm" aria-label={t("room.timer")}>
+    <section className="card rounded-2xl bg-white p-4 text-center shadow-sm" aria-label={t("room.timer")}>
       <div className="text-xs font-medium text-slate-500">{s.phase === "focus" ? t("room.focus", { min: FOCUS_MIN }) : t("room.break", { min: BREAK_MIN })}</div>
       <div className={`font-mono text-4xl font-bold tabular-nums ${s.phase === "focus" ? "text-brand-700" : "text-emerald-700"}`} dir="ltr" role="timer">{mm}:{ss}</div>
       <div className="mt-2 flex flex-wrap justify-center gap-2">
@@ -334,7 +334,7 @@ function Chat({ room }: { room: StudyRoom }) {
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => { end.current?.scrollIntoView({ block: "nearest" }); }, [room.chat.length]);
   return (
-    <section className="flex h-80 flex-col rounded-2xl border border-slate-200 bg-white shadow-sm" aria-label={t("room.chat")}>
+    <section className="flex h-80 flex-col card rounded-2xl bg-white shadow-sm" aria-label={t("room.chat")}>
       <h3 className="border-b border-slate-200 px-3 py-2 text-sm font-semibold"><AppIcon n="chat" /> {t("room.chat")}</h3>
       <div className="flex-1 space-y-1 overflow-y-auto p-3 text-sm" aria-live="polite">
         {room.chat.length === 0 && <p className="text-xs text-slate-500">{t("room.chatEmpty")}</p>}

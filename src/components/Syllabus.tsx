@@ -45,9 +45,9 @@ export function Syllabus({ courseId }: { courseId: string }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2"><Button variant="subtle" onClick={() => setScan(true)}><AppIcon n="file" /> {t("scan.open")}</Button><SchemeLine courseId={courseId} /></div>
-      {links.length > 0 && <div className="rounded-2xl border border-slate-200 bg-white p-4"><h3 className="mb-2 text-sm font-semibold"><AppIcon n="link" /> {t("starter.links")}</h3><Suspense fallback={null}><LinkList links={links} onRemove={(u) => void setKV(linksKey, links.filter((l) => l.url !== u))} /></Suspense></div>}
+      {links.length > 0 && <div className="card rounded-2xl bg-white p-4"><h3 className="mb-2 text-sm font-semibold"><AppIcon n="link" /> {t("starter.links")}</h3><Suspense fallback={null}><LinkList links={links} onRemove={(u) => void setKV(linksKey, links.filter((l) => l.url !== u))} /></Suspense></div>}
       {scan && <Suspense fallback={null}><SyllabusScan courseId={courseId} onClose={() => setScan(false)} /></Suspense>}
-      <div className="rounded-2xl border border-slate-200 bg-white p-4">
+      <div className="card rounded-2xl bg-white p-4">
         <div className="flex flex-wrap items-center gap-4">
           <div className="relative h-20 w-20 shrink-0" role="img" aria-label={t("syllabus.readyAria", { pct: r.pct })}>
             <svg viewBox="0 0 36 36" className="h-20 w-20 -rotate-90"><circle cx="18" cy="18" r="15.5" fill="none" stroke="currentColor" strokeWidth="3.5" className="text-slate-100" /><circle cx="18" cy="18" r="15.5" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeDasharray={`${(r.pct / 100) * 97.4} 97.4`} className={r.pct >= 80 ? "text-emerald-600" : r.pct >= 40 ? "text-brand-700" : "text-amber-700"} /></svg>
@@ -79,7 +79,7 @@ export function Syllabus({ courseId }: { courseId: string }) {
 
       {!topics.length && <p className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">{t("syllabus.empty")}</p>}
       {[...bySection].map(([sec, list]) => (
-        <section key={sec || "-"} className="rounded-2xl border border-slate-200 bg-white p-3">
+        <section key={sec || "-"} className="card rounded-2xl bg-white p-3">
           <h3 className="mb-2 text-sm font-semibold">{sec || t("syllabus.mine")}</h3>
           <ul className="divide-y divide-slate-100">
             {list.map((tp) => {

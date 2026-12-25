@@ -99,7 +99,7 @@ export function HistoryList({ list, current, onOpen, onRename, onDelete, onClear
 export function SetupCard({ onLeave }: { onLeave?: () => void }) {
   const { t } = useTranslation();
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-4" data-ai-setup>
+    <div className="card rounded-2xl bg-white p-4" data-ai-setup>
       <p className="font-semibold text-slate-900"><AppIcon n="key" /> {t("chat.setupTitle")}</p>
       <ul className="mt-2 space-y-1.5 text-sm text-slate-600">
         {(["setup1", "setup2", "setup3"] as const).map((k) => <li key={k} className="flex gap-2"><span className="mt-0.5 text-emerald-700"><AppIcon n="check" /></span><span>{t(`chat.${k}`)}</span></li>)}

@@ -32,7 +32,7 @@ export function CourseGroups({ course }: { course: Course }) {
   const count = mine.length + others.length;
 
   return (
-    <details className="group rounded-2xl border border-slate-200 bg-white shadow-sm" open={count > 0 && count <= 4}>
+    <details className="group card rounded-2xl bg-white shadow-sm" open={count > 0 && count <= 4}>
       <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-4 py-3 font-semibold [&::-webkit-details-marker]:hidden">
         <span aria-hidden><AppIcon n="users" /></span>
         <span className="flex-1">{t("courseGroups.title")} <span className="text-sm font-normal text-slate-500">({count})</span></span>

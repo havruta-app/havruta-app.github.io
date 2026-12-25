@@ -231,7 +231,8 @@
     "study": "Study",
     "exams": "Past exams",
     "notes": "Notes",
-    "more": "Tools"
+    "more": "Tools",
+    "actions": "More course actions"
   },
   "assign": {
     "submit": "Submit…",
@@ -833,7 +834,8 @@
       "v4": "Service confirmation",
       "vaultNote": "This is how saved data looks without your code.",
       "lock": "Lock",
-      "unlock": "Unlock"
+      "unlock": "Unlock",
+      "noon": "Good afternoon, Noa"
     },
     "bento": {
       "title": "Not another website. A whole place to study.",
@@ -2276,12 +2278,13 @@
       "study": "Study material",
       "messages": "Messages and groups",
       "pages": "Screens and settings"
-    }
+    },
+    "short": "Search…"
   },
   "demo": {
     "try": "Try the demo in one click",
     "banner": "Demo mode",
-    "bannerHint": "Sample data only. Nothing is sent or saved to your account.",
+    "bannerHint": "Sample data only. Nothing is sent or saved.",
     "connect": "Connect my Moodle",
     "exit": "Leave the demo",
     "tour": "Take the tour",
@@ -3131,12 +3134,8 @@
   },
   "feedback": {
     "open": "Feedback, an idea or a problem",
-    "hide": "Hide this button (the links stay in Settings)",
     "body": "Quickest: a message on Instagram. If something broke, include the technical details: they contain no passwords, codes or grades.",
-    "hidden": "Help button hidden. You can bring it back in Settings.",
-    "undo": "Undo",
-    "show": "Bring back the help button",
-    "shown": "The help button is back"
+    "short": "Help and feedback"
   },
   "forums": {
     "tab": "Announcements & forums",
@@ -3284,7 +3283,8 @@
     "handedIn_other": "{{done}} of {{count}} assignments submitted",
     "week": "Week {{n}}",
     "search": "Search courses, deadlines...",
-    "taskDone": "Marked as done"
+    "taskDone": "Marked as done",
+    "review": "Review now"
   },
   "side": {
     "grades": "Course grades",
@@ -4211,7 +4211,8 @@
       "title": "About your courses",
       "hint": "Pick a course to see past grades, lecturers and reviews.",
       "pick": "Choose a course"
-    }
+    },
+    "moreTools": "More tools"
   },
   "usage": {
     "title": "Anonymous statistics",
@@ -4435,7 +4436,8 @@
       "grade": "Grade posted",
       "announcement": "New staff announcement",
       "forum": "New forum discussion"
-    }
+    },
+    "short": "What changed"
   },
   "miluim": {
     "title": "Reserve duty dossier",

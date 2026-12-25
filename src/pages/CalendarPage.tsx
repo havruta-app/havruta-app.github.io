@@ -44,7 +44,7 @@ type Draft = Omit<ClassSlot, "id" | "updatedAt" | "source"> & { id?: string; day
 
 export function CalendarPage() {
   const { t, i18n } = useTranslation();
-  const lang = i18n.language;
+  const lang = i18n.language === "he" ? "he-IL" : "en-GB"; // day before month, 24 hours
   const [anchor, setAnchor] = useState(() => weekStart(new Date()));
   const [day, setDay] = useState(() => new Date().getDay());
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -141,24 +141,30 @@ export function CalendarPage() {
   const [rz, setRz] = useState<{ id: string; due: number; end: number } | null>(null);
   const resizedAt = useRef(0);
   const openItem = (id: string) => void db.plannerItems.get(id).then((p) => p && setPdraft(draftFromItem(p)));
-  const DueChip = ({ x }: { x: DueItem }) => {
+  /** Nothing else at that time: the block may take the whole width of the day. */
+  const alone = (d: number, from: number, to: number, id: string) => ![
+    ...classesByDay(d).map((c) => ({ id: c.id, a: toMin(c.start), b: toMin(c.end) })),
+    ...blocksByDay(d).map((b) => ({ id: b.id, a: minOf(b.start), b: minOf(b.start) + (b.end - b.start) / 60000 })),
+    ...timedByDay(d).map((x) => ({ id: x.id, a: minOf(x.due * 1000), b: minOf(x.due * 1000) + (x.personal!.end! - x.due) / 60 })),
+  ].some((o) => o.id !== id && o.a < minOf(from) + (to - from) / 60000 && o.b > minOf(from));
+  const DueChip = ({ x, row }: { x: DueItem; row?: boolean }) => {
     const late = x.due * 1000 < now.getTime(), l = look.ofDue(x);
     if (x.personal) {
       const p = x.personal;
       return (
         <div {...dragProps(x)} title={`${x.courseName ? `${x.courseName} · ` : ""}${x.name}`} style={calStyle(l)}
-          className="flex cursor-grab items-center gap-1 rounded-md px-1 py-0.5 text-[11px] leading-tight transition hover:shadow active:cursor-grabbing">
-          <input type="checkbox" checked={p.done} onChange={(e) => { if (e.target.checked) celebrateAt(e.target); void setDone(p.id, e.target.checked); }} onClick={(e) => e.stopPropagation()}
-            aria-label={t("pitem.done")} className="h-3.5 w-3.5 shrink-0 accent-emerald-600" />
-          <button type="button" onClick={() => openItem(p.id)} className={`min-w-0 flex-1 truncate text-start ${p.done ? "line-through" : ""}`}>
-            <span aria-hidden><AppIcon n={l.icon} /></span> {!p.allDay && `${timeOf(x.due)} · `}{x.name}
+          className={`flex cursor-grab items-center leading-tight ${row ? "min-h-12 rounded-xl pe-3 text-sm" : "gap-1 rounded-md px-1 py-1 text-[11px]"} transition hover:shadow active:cursor-grabbing`}>
+          <label className={row ? "grid h-12 w-11 shrink-0 place-items-center" : "contents"}><input type="checkbox" checked={p.done} onChange={(e) => { if (e.target.checked) celebrateAt(e.target); void setDone(p.id, e.target.checked); }} onClick={(e) => e.stopPropagation()}
+            aria-label={t("pitem.done")} className={row ? "tick" : "h-3.5 w-3.5 shrink-0 accent-emerald-600"} /></label>
+          <button type="button" onClick={() => openItem(p.id)} className={`min-w-0 flex-1 truncate text-start ${row ? "min-h-12 font-medium" : ""} ${p.done ? "line-through" : ""}`}>
+            {!p.allDay && `${timeOf(x.due)} · `}{x.name}
           </button>
         </div>
       );
     }
     return (
       <a href={x.url} {...dragProps(x)} title={`${x.courseName} · ${x.name} · ${timeOf(x.due)}`} style={calStyle(l)}
-        className={`block truncate rounded-md px-1.5 py-0.5 text-[11px] leading-tight transition hover:shadow ${late ? "line-through" : ""}`}>
+        className={`${row ? "flex min-h-12 items-center gap-1.5 rounded-xl px-3 text-sm font-medium" : "block truncate rounded-md px-1.5 py-1 text-[11px]"} leading-tight transition hover:shadow ${late ? "line-through" : ""}`}>
         <span aria-hidden><AppIcon n={l.icon} /></span> {x.overrideReason && <span aria-label={t(`extend.tag.${x.overrideReason}`)}><AppIcon n="hourglass" /></span>} {timeOf(x.due)} · {x.name}
       </a>
     );
@@ -241,12 +247,10 @@ export function CalendarPage() {
     <div className="space-y-4 pb-4">
       <div className="flex flex-wrap items-center gap-2">
         <PageTitle n="calendar" tone="violet" className="me-auto">{t("cal.title")}</PageTitle>
-        {/* Phones: one button and a menu, so the calendar itself is on the first screen. */}
-        {tools.map((x, i) => x.href
-          ? <a key={i} href={x.href} className="hidden min-h-10 items-center gap-1 rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-medium text-slate-700 hover:bg-slate-50 sm:inline-flex"><AppIcon n={x.icon} /> {x.label}</a>
-          : <Button key={i} variant="subtle" className="max-sm:!hidden" onClick={x.onClick} aria-expanded={x.expanded}><AppIcon n={x.icon} /> {x.label}</Button>)}
-        <MoreMenu className="sm:hidden" items={tools} />
-        <Button onClick={() => setPdraft(newPersonal(isThisWeek ? now : addDays(anchor, day)))}><AppIcon n="plus" /> {t("pitem.add")}</Button>
+        {/* One button and a menu, so the calendar itself is the first thing on the screen. */}
+        <Button variant="ghost" className="max-sm:!hidden" onClick={() => setColoring(true)}><AppIcon n="palette" /> {t("color.button")}</Button>
+        <MoreMenu items={tools} />
+        <Button onClick={() => setPdraft(newPersonal(isThisWeek ? now : addDays(anchor, day)))}><AppIcon n="plus" /> <span className="max-sm:sr-only">{t("pitem.add")}</span></Button>
         <input ref={fileRef} type="file" accept=".ics,text/calendar" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void importFile(f); }} />
       </div>
 
@@ -308,7 +312,7 @@ export function CalendarPage() {
         </div>
         <Card className="!p-3">
           <h2 className="mb-2 font-semibold">{dayName(day, "long")} · {dayDate(day)}</h2>
-          {dueByDay(day).length > 0 && <div className="mb-3 space-y-1">{dueByDay(day).map((x) => <DueChip key={x.id} x={x} />)}</div>}
+          {dueByDay(day).length > 0 && <div className="mb-3 space-y-1">{dueByDay(day).map((x) => <DueChip key={x.id} x={x} row />)}</div>}
           <div className="space-y-2">
             {[...classesByDay(day)].sort((a, b) => toMin(a.start) - toMin(b.start)).map((c) => <ClassBlock key={c.id} c={c} style={{ width: "100%" }} />)}
             {blocksByDay(day).map((b) => <StudyChip key={b.id} b={b} look={look.ofStudy(b)} lang={lang} />)}
@@ -352,17 +356,17 @@ export function CalendarPage() {
                 {blocksByDay(d).map((b) => {
                   const top = ((minOf(b.start) - range.from * 60) / 60) * HOUR_PX;
                   const height = Math.max(20, ((b.end - b.start) / 3_600_000) * HOUR_PX - 2);
-                  return <StudyChip key={b.id} b={b} look={look.ofStudy(b)} lang={lang} style={{ position: "absolute", top, height, insetInlineEnd: 2, width: "45%", zIndex: 5 }} />;
+                  return <StudyChip key={b.id} b={b} look={look.ofStudy(b)} lang={lang} style={{ position: "absolute", top, height, insetInlineEnd: 2, width: alone(d, b.start, b.end, b.id) ? "calc(100% - 4px)" : "45%", zIndex: 5 }} />;
                 })}
                 {timedByDay(d).map((x) => {
                   const due = rz?.id === x.id ? rz.due : x.due, end = rz?.id === x.id ? rz.end : x.personal!.end!;
                   const top = Math.max(0, ((minOf(due * 1000) - range.from * 60) / 60) * HOUR_PX);
                   const height = Math.max(22, ((end - due) / 3600) * HOUR_PX - 2);
-                  return <TimedBlock key={x.id} x={x} style={{ position: "absolute", top, height, insetInlineStart: 2, width: "55%", zIndex: 6 }} />;
+                  return <TimedBlock key={x.id} x={x} style={{ position: "absolute", top, height, insetInlineStart: 2, width: alone(d, x.due * 1000, x.personal!.end! * 1000, x.id) ? "calc(100% - 4px)" : "55%", zIndex: 6 }} />;
                 })}
                 {today && nowMin >= range.from * 60 && nowMin <= range.to * 60 && (
-                  <div className="pointer-events-none absolute inset-x-0 z-20 border-t-2 border-red-500" style={{ top: ((nowMin - range.from * 60) / 60) * HOUR_PX }}>
-                    <span className="absolute -top-1.5 -start-1 h-2.5 w-2.5 rounded-full bg-red-500" />
+                  <div className="pointer-events-none absolute inset-x-0 now-line z-20" style={{ top: ((nowMin - range.from * 60) / 60) * HOUR_PX }}>
+                    <span className="absolute -top-1 -start-1 h-2.5 w-2.5 rounded-full bg-[var(--now)]" />
                   </div>
                 )}
               </DropZone>

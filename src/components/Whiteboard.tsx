@@ -794,7 +794,7 @@ export default function Whiteboard({ room, height, corner }: { room: StudyRoom; 
   const btn = "flex h-10 w-9 min-w-0 items-center justify-center rounded-xl text-base transition-colors duration-150 disabled:opacity-40 sm:w-10 sm:shrink-0";
   const on = "bg-brand-700 text-white shadow-sm";
   const off = "text-slate-700 hover:bg-slate-100";
-  const pill = "rounded-2xl border border-slate-200 bg-white/95 p-1 shadow-lg backdrop-blur-sm";
+  const pill = "card rounded-2xl bg-white/95 p-1 shadow-lg backdrop-blur-sm";
   const tagFor = (el: El) => {
     const who = t("board.writtenBy", { name: nameOf(el.by.id, el.by.name), time: hhmm(el.at, lang) });
     return el.ed && el.ed !== el.by.name ? `${who} · ${t("board.editedBy", { name: el.ed })}` : who;

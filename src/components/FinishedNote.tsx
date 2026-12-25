@@ -18,7 +18,7 @@ export default function FinishedNote({ sees }: { sees: (courseId?: string) => bo
   const flip = (id: string) => void setKV(KEEP_OLD, keep.includes(id) ? keep.filter((x) => x !== id) : [...keep, id]);
   const day = (sec: number) => new Date(sec * 1000).toLocaleDateString(i18n.language, { day: "numeric", month: "numeric", year: "2-digit" });
   return (
-    <details data-finished className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm shadow-sm">
+    <details data-finished className="card rounded-2xl bg-white px-4 py-3 text-sm shadow-sm">
       <summary className="cursor-pointer text-slate-600">{out ? t("finished.hidden", { count: out }) : t("finished.allShown")}</summary>
       <p className="mt-2 text-xs text-slate-500">{t("finished.why")}</p>
       <ul className="mt-2 divide-y divide-slate-100">{courses.map(([id, name]) => (

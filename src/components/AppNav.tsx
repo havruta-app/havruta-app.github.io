@@ -9,13 +9,16 @@ import { useTranslation } from "react-i18next";
 import { LANGUAGES, setLanguage } from "../i18n";
 import { mmss, useFocusRun } from "../planner/focusRun";
 import { AnimatedLogo } from "./fx";
-import { AppIcon, IconBadge, type IconName } from "./ui/AppIcons";
-import type { Tone } from "./ui/palette";
+import { AppIcon, type IconName } from "./ui/AppIcons";
+import { toneVars, type Tone } from "./ui/palette";
 
 const SidebarFoot = lazy(() => import("./NavExtras"));
 const MoreDrawer = lazy(() => import("./NavExtras").then((m) => ({ default: m.MoreDrawer })));
 
 export interface NavItem { id: string; label: string; icon: IconName; tone: Tone; group: "main" | "tools" | "end" }
+
+/** The icon of a menu item: a plain colored stroke, and a lit square once its screen is open. */
+const NavIcon = ({ n, tone }: { n: IconName; tone: Tone }) => <span aria-hidden className="nav-i" style={toneVars(tone)}><AppIcon n={n} /></span>;
 
 const COLLAPSE_KEY = "havruta.sidebar.collapsed";
 export const isMac = () => /Mac|iPhone|iPad/.test(navigator.platform);
@@ -59,7 +62,7 @@ export interface NavProps {
   attention?: boolean;
 }
 
-export function Sidebar({ items, active, badge, onSearch, onLogout, status, attention }: NavProps) {
+export function Sidebar({ items, active, badge, onLogout, status, attention }: NavProps) {
   const { t } = useTranslation();
   const [rail, setRail] = useState(() => localStorage.getItem(COLLAPSE_KEY) === "1");
   const toggle = () => { const r = !rail; setRail(r); localStorage.setItem(COLLAPSE_KEY, r ? "1" : "0"); };
@@ -67,22 +70,21 @@ export function Sidebar({ items, active, badge, onSearch, onLogout, status, atte
     const on = active(n.id), b = badge(n.id);
     return (
       <a key={n.id} href={`#/${n.id}`} aria-current={on ? "page" : undefined} title={rail ? n.label : undefined}
-        className={`relative flex min-h-10 items-center gap-3 rounded-xl px-2 text-sm transition ${on ? "nav-on font-semibold" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"} ${rail ? "justify-center" : ""}`}>
-        <IconBadge n={n.icon} tone={n.tone} size={28} />
+        className={`relative flex min-h-10 items-center gap-2.5 rounded-xl px-2.5 text-sm transition ${on ? "nav-on font-semibold" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"} ${rail ? "justify-center" : ""}`}>
+        <NavIcon n={n.icon} tone={n.tone} />
         {rail ? <span className="sr-only">{n.label}</span> : <span className="min-w-0 flex-1 truncate">{n.label}</span>}
-        {n.id === "focus" && rail ? <RailDot /> : rail ? (b ? <span className="absolute end-1 top-0.5">{b}</span> : null) : b || (on && <span aria-hidden className="me-1 h-1.5 w-1.5 rounded-full bg-sun" />)}
+        {n.id === "focus" && rail ? <RailDot /> : rail ? (b ? <span className="absolute end-1 top-0.5">{b}</span> : null) : b}
       </a>
     );
   };
   const iconBtn = "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-800";
   return (
-    <aside className={`sticky top-0 hidden h-dvh shrink-0 flex-col border-e border-slate-200 bg-white backdrop-blur-sm transition-[width] duration-200 md:flex ${rail ? "w-[68px]" : "w-60"}`}>
+    <aside className={`sticky top-0 hidden h-dvh shrink-0 flex-col glass border-e border-slate-200/70 transition-[width] duration-200 md:flex ${rail ? "w-[68px]" : "w-60"}`}>
       <div className={`flex items-center gap-0.5 px-3 pb-3 pt-4 ${rail ? "flex-col gap-2" : ""}`}>
         <a href="#/" className="group flex min-h-10 min-w-0 flex-1 items-center gap-2.5">
           <AnimatedLogo size={34} animate={false} className="shrink-0 transition group-hover:scale-105" />
           {!rail && <span className="min-w-0"><span className="block truncate text-lg font-extrabold leading-tight text-slate-900">{t("app.name")}</span><span className="block truncate text-xs text-slate-500">{t("nav.space")}</span></span>}
         </a>
-        <button type="button" onClick={onSearch} title={t("palette.open")} aria-label={t("palette.open")} className={iconBtn}><AppIcon n="search" /></button>
         <button type="button" onClick={toggle} aria-label={rail ? t("nav.expand") : t("nav.collapse")} title={rail ? t("nav.expand") : t("nav.collapse")} className={iconBtn}>
           <AppIcon n="chevron" className={`transition ${rail ? "ltr:-rotate-90 rtl:rotate-90" : "ltr:rotate-90 rtl:-rotate-90"}`} />
         </button>
@@ -109,17 +111,17 @@ export function BottomNav({ items, active, badge, onSearch, onLogout, status }: 
   const tab = "relative flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] transition";
   return (
     <>
-      <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-sm md:hidden print:hidden" aria-label={t("nav.main")}>
+      <nav className="fixed inset-x-0 bottom-0 z-20 glass border-t border-slate-200/70 pb-[env(safe-area-inset-bottom)] md:hidden print:hidden" aria-label={t("nav.main")}>
         <div className="mx-auto flex max-w-md justify-around">
           {main.map((n) => (
             <a key={n.id} href={`#/${n.id}`} aria-current={active(n.id) ? "page" : undefined} className={`${tab} ${active(n.id) ? "font-semibold text-brand-700" : "text-slate-500"}`}>
-              <span className={`relative rounded-xl px-2.5 py-0.5 transition ${active(n.id) ? "nav-on" : ""}`}><IconBadge n={n.icon} tone={n.tone} size={28} />
+              <span className={`relative rounded-xl px-2.5 py-0.5 transition ${active(n.id) ? "nav-on nav-tab" : ""}`}><NavIcon n={n.icon} tone={n.tone} />
                 {badge(n.id) ? <span className="absolute end-0 -top-1">{badge(n.id)}</span> : null}</span>
               {n.label}
             </a>
           ))}
           <button type="button" onClick={() => setMore(true)} aria-expanded={more} aria-haspopup="dialog" className={`${tab} ${moreActive ? "font-semibold text-brand-700" : "text-slate-500"}`}>
-            <span className={`relative rounded-xl px-2.5 py-0.5 ${moreActive ? "nav-on" : ""}`} aria-hidden><IconBadge n={here?.icon ?? "menu"} tone={here?.tone ?? "slate"} size={28} />{run && <span className="absolute end-0 -top-1 h-2.5 w-2.5 animate-pulse rounded-full bg-brand-600" />}</span>
+            <span className={`relative rounded-xl px-2.5 py-0.5 ${moreActive ? "nav-on nav-tab" : ""}`} aria-hidden><NavIcon n={here?.icon ?? "menu"} tone={here?.tone ?? "slate"} />{run && <span className="absolute end-0 -top-1 h-2.5 w-2.5 animate-pulse rounded-full bg-brand-600" />}</span>
             {t("nav.more")}
           </button>
         </div>

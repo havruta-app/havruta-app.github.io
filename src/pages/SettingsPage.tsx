@@ -3,8 +3,6 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { CoursePrefsCard } from "../components/CourseNameEdit";
 import { HiddenCourses, RemovedCourses } from "../components/HiddenCourses";
 import { StuckHelp } from "../components/StuckHelp";
-import { toast } from "../components/fx";
-import { HIDE_KEY, SHOW_EVENT, showFeedbackBubble } from "../components/FeedbackBubble";
 import { startTour } from "../tour/state";
 import { LocalBackupCard } from "../components/LocalBackup";
 import { OutboxCard } from "../components/OutboxCard";
@@ -58,7 +56,7 @@ function SettingsGroup({ id, open, onToggle, children }: { id: GroupId; open: bo
     <section id={`grp-${id}`} className="scroll-mt-28" aria-labelledby={`grp-${id}-h`}>
       <h2 id={`grp-${id}-h`} className="m-0">
         <button type="button" onClick={onToggle} aria-expanded={open} aria-controls={`grp-${id}-body`}
-          className={`card flex w-full items-center gap-3 rounded-2xl bg-white p-3.5 text-start shadow-sm transition hover:border-slate-300 ${open ? "ring-2 ring-brand-200" : ""}`}>
+          className="row flex min-h-16 w-full items-center gap-3 px-4 py-2.5 text-start">
           <IconBadge n={g.icon} tone={g.tone} size={40} />
           <span className="min-w-0 flex-1">
             <span className="block font-bold text-slate-900">{t(`settings.groups.${id}.title`)}</span>
@@ -67,7 +65,7 @@ function SettingsGroup({ id, open, onToggle, children }: { id: GroupId; open: bo
           <span aria-hidden className={`text-slate-400 transition-transform ${open ? "rotate-180" : ""}`}><AppIcon n="chevron" /></span>
         </button>
       </h2>
-      {open && <div id={`grp-${id}-body`} className="space-y-4 pt-3">{children}</div>}
+      {open && <div id={`grp-${id}-body`} className="space-y-4 bg-slate-50 px-3 py-4 sm:px-4">{children}</div>}
     </section>
   );
 }
@@ -109,6 +107,7 @@ export function SettingsPage() {
           {openIds.length < GROUPS.length ? t("settings.openAll") : t("settings.closeAll")}
         </button>
       </div>
+      <div className="card rows overflow-hidden rounded-2xl bg-white shadow-sm">
       <SettingsGroup id="profile" open={isOpen("profile")} onToggle={() => toggle("profile")}>
         <Card className="space-y-3" >
           <div id="set-profile" className="scroll-mt-28 space-y-3">
@@ -128,9 +127,9 @@ export function SettingsPage() {
           <h2 className="font-semibold"><AppIcon n="puzzle" /> {t("modules.title")}</h2><p className="text-xs text-slate-500">{t("modules.hint")}</p>
           {MODULES.map((m) => <label key={m} className="flex min-h-9 items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4" checked={!modsOff.includes(m)} onChange={(e) => void setModule(m, e.target.checked)} />{t(`modules.${m}`)}</label>)}
         </Card>
-        <a href="#/campus" className="block rounded-2xl border border-slate-200 bg-white p-4 text-sm shadow-sm hover:bg-slate-50"><span className="font-semibold"><AppIcon n="building" /> {t("campus.title")}</span><span className="block text-xs text-slate-500">{t("campus.settings")}</span></a>
-        <a href="#/hours" className="block rounded-2xl border border-slate-200 bg-white p-4 text-sm shadow-sm hover:bg-slate-50"><span className="font-semibold"><AppIcon n="users" /> {t("hours.title")}</span><span className="block text-xs text-slate-500">{t("hours.setSub")}</span></a>
-        <a href="#/miluim" className="block rounded-2xl border border-slate-200 bg-white p-4 text-sm shadow-sm hover:bg-slate-50"><span className="font-semibold"><AppIcon n="medal" /> {t("miluim.title")}</span><span className="block text-xs text-slate-500">{t("miluim.setSub")}</span></a>
+        <a href="#/campus" className="block card rounded-2xl bg-white p-4 text-sm shadow-sm hover:bg-slate-50"><span className="font-semibold"><AppIcon n="building" /> {t("campus.title")}</span><span className="block text-xs text-slate-500">{t("campus.settings")}</span></a>
+        <a href="#/hours" className="block card rounded-2xl bg-white p-4 text-sm shadow-sm hover:bg-slate-50"><span className="font-semibold"><AppIcon n="users" /> {t("hours.title")}</span><span className="block text-xs text-slate-500">{t("hours.setSub")}</span></a>
+        <a href="#/miluim" className="block card rounded-2xl bg-white p-4 text-sm shadow-sm hover:bg-slate-50"><span className="font-semibold"><AppIcon n="medal" /> {t("miluim.title")}</span><span className="block text-xs text-slate-500">{t("miluim.setSub")}</span></a>
       </SettingsGroup>
       <SettingsGroup id="devices" open={isOpen("devices")} onToggle={() => toggle("devices")}>
         <div id="set-pair" className="scroll-mt-28"><PairPhoneCard /></div>
@@ -168,6 +167,7 @@ export function SettingsPage() {
       <SettingsGroup id="data" open={isOpen("data")} onToggle={() => toggle("data")}>
         <div id="set-data" className="scroll-mt-28"><DataSettings /></div>
       </SettingsGroup>
+      </div>
       <Card className="text-center">
         <AnimatedLogo size={40} className="mx-auto mb-2" />
         <h2 className="font-semibold">{t("settings.about")}</h2>
@@ -175,7 +175,6 @@ export function SettingsPage() {
         <p className="mt-2 text-xs text-slate-400" dir="ltr">{t("settings.version")}: {__APP_VERSION__}</p>
         <button type="button" onClick={() => { location.hash = "#/"; setTimeout(startTour, 300); }} className="mt-2 text-sm font-medium text-brand-700 underline-offset-2 hover:underline"><AppIcon n="compass" /> {t("tour.replay")}</button>
         <StuckHelp className="mt-2" />
-        <ShowHelpButton />
       </Card>
     </div>
   );
@@ -338,12 +337,4 @@ function DataSettings() {
       {msg && <Alert tone="info">{msg}</Alert>}
     </Card>
   );
-}
-
-function ShowHelpButton() {
-  const { t } = useTranslation();
-  const [hidden, setHidden] = useState(() => localStorage.getItem(HIDE_KEY) === "1");
-  useEffect(() => { const on = () => setHidden(false); addEventListener(SHOW_EVENT, on); return () => removeEventListener(SHOW_EVENT, on); }, []);
-  if (!hidden) return null;
-  return <button type="button" onClick={() => { showFeedbackBubble(); toast(t("feedback.shown")); }} className="mt-2 block w-full text-sm font-medium text-brand-700 underline-offset-2 hover:underline"><AppIcon n="chat" /> {t("feedback.show")}</button>;
 }

@@ -1,4 +1,5 @@
 import { courseName } from "../courses/prefs";
+import "./grades.css";
 import { useSticky } from "../components/hooks";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -87,16 +88,16 @@ export function GradesPage() {
         </div>
         <AskButton place="grades" />
         <Button variant="subtle" onClick={() => setKV("grades.hidden", !hidden)}>{hidden ? <><AppIcon n="eye" /> {t("grades.show")}</> : <><AppIcon n="eyeOff" /> {t("grades.hide")}</>}</Button>
-        <Button onClick={refresh} disabled={busy}><span aria-hidden className={busy ? "inline-block animate-spin" : ""}><AppIcon n="refresh" /></span>{t("grades.refresh")}</Button>
+        <Button variant="subtle" onClick={refresh} disabled={busy}><span aria-hidden className={busy ? "inline-block animate-spin" : ""}><AppIcon n="refresh" /></span>{t("grades.refresh")}</Button>
       </div>
       {err && <Alert tone="error">{err}</Alert>}
 
       <div className="!mt-3 flex flex-wrap items-center gap-2"><DegreeSwitch tracks={tracks} view={view} onView={(v) => { setSem("all"); void setView(v); }} /><DegreesButton multi={multi} /></div>
 
       {semesters.length > 1 && (
-        <div className="flex flex-wrap gap-1.5">
+        <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
           {["all", ...semesters].map((s) => (
-            <button key={s} onClick={() => setSem(s)} className={`rounded-full px-3 py-1 text-xs ${sem === s ? "bg-brand-700 text-white" : "bg-white text-slate-700 ring-1 ring-slate-200"}`}>
+            <button key={s} onClick={() => setSem(s)} className={`min-h-8 flex-none whitespace-nowrap rounded-full px-3 text-xs ${sem === s ? "bg-brand-700 text-white" : "bg-white text-slate-700 ring-1 ring-slate-200"}`}>
               {s === "all" ? t("grades.allSemesters") : semLabel(s, t)}
             </button>
           ))}
@@ -108,15 +109,15 @@ export function GradesPage() {
           {tracks.map((d) => <DegreeCard key={d.id} d={d} blur={blur} rows={visible.filter((r) => degreeOf(r.c, tracks) === d.id)} manual={visibleManual.filter((m) => degreeOf(m, tracks) === d.id)} onOpen={() => { setSem("all"); void setView(d.id); }} />)}
         </div>
       ) : (
-      <section data-tour="grades" className="print-plain relative overflow-hidden rounded-2xl p-6 text-white shadow-lg" style={{ background: "linear-gradient(135deg, #132442, #1b3764 50%, #2a5298)" }}>
+      <section data-tour="grades" className="print-plain hero relative overflow-hidden rounded-2xl p-6 text-white shadow-lg sm:p-8">
         <div className="text-sm text-white/80">{t("grades.weightedAvg")}{track && <span data-hero-degree> · {track.name}</span>}</div>
         {/* The gauge has a place of its own beside the number, and moves under it when there is no room (large text). */}
         <div className="mt-1 flex flex-wrap items-center justify-between gap-x-5 gap-y-3">
           <div>
-            <div key={fmt(avg.average, 2)} data-hero-avg className={`animate-pop text-5xl font-extrabold tabular-nums sm:text-6xl ${blur}`}>{fmt(avg.average, 2)}</div>
+            <div key={fmt(avg.average, 2)} data-hero-avg className={`animate-pop text-6xl font-extrabold tracking-tight sm:text-[5.5rem] sm:leading-none ${blur}`}>{fmt(avg.average, 2)}</div>
             <div className="mt-1 text-sm text-white/80">{t("grades.creditsCounted", { credits: fmt(avg.averageCredits) })}</div>
           </div>
-          {avg.average != null && <AvgGauge value={avg.average} className={`w-24 shrink-0 sm:w-36 ${blur}`} />}
+          {avg.average != null && <AvgGauge value={avg.average} className={`w-28 shrink-0 sm:w-64 ${blur}`} />}
         </div>
         <div className="mt-3 inline-flex items-baseline gap-2 rounded-xl bg-white/10 px-3 py-1.5 text-sm"><span className="text-white/80">{t("grades.earnedCredits")}</span><span className="text-xl font-bold tabular-nums">{fmt(avg.earnedCredits)}</span></div>
         {missingCredits > 0 && <p className="mt-3 rounded-xl bg-white/10 px-3 py-2 text-xs"><AppIcon n="bulb" /> {t("grades.missingCredits", { count: missingCredits })}</p>}
@@ -137,7 +138,7 @@ export function GradesPage() {
         {d && <h2 className="pt-1 text-lg font-bold text-slate-900"><AppIcon n="cap" /> {d.name}</h2>}
         <ul className="space-y-3">
           {list.map((r, i) => (
-            <li key={r.c.id} className="animate-fade-up rounded-2xl border border-slate-200 bg-white p-4 shadow-sm" style={{ animationDelay: `${Math.min(i, 8) * 50}ms` }}>
+            <li key={r.c.id} className="animate-fade-up card rounded-2xl bg-white p-4 shadow-sm" style={{ animationDelay: `${Math.min(i, 8) * 50}ms` }}>
               <div className="flex items-start gap-3">
                 <CourseAvatar course={r.c} size={42} />
                 <div className="min-w-0 flex-1">
@@ -171,7 +172,7 @@ export function GradesPage() {
                 </label>
                 <label className="flex items-center gap-1.5">
                   {t("grades.outcomeLabel")}
-                  <select value={r.m.outcome ?? "numeric"} onChange={(e) => setMeta(r.c.id, { outcome: e.target.value as Outcome })} className="rounded-lg border border-slate-300 bg-white px-1.5 py-1">
+                  <select value={r.m.outcome ?? "numeric"} onChange={(e) => setMeta(r.c.id, { outcome: e.target.value as Outcome })} className="h-10 rounded-lg border border-slate-300 bg-white px-2 md:h-9">
                     {OUTCOMES.map((o) => <option key={o} value={o}>{t(`grades.outcome.${o}`)}</option>)}
                   </select>
                 </label>
@@ -229,7 +230,7 @@ function Sittings({ m, blur, onChange }: { id: string; m: Meta; blur: string; on
       <div className="mt-2 space-y-2">
         {list.map((a) => (
           <div key={a.id} className="flex flex-wrap items-center gap-2">
-            <select aria-label={t("grades.sittingTerm")} value={a.term} onChange={(e) => save(list.map((x) => (x.id === a.id ? { ...x, term: e.target.value as Term } : x)))} className="rounded-lg border border-slate-300 bg-white px-1.5 py-1">
+            <select aria-label={t("grades.sittingTerm")} value={a.term} onChange={(e) => save(list.map((x) => (x.id === a.id ? { ...x, term: e.target.value as Term } : x)))} className="h-10 rounded-lg border border-slate-300 bg-white px-2 md:h-9">
               {TERMS.map((x) => <option key={x} value={x}>{t(`grades.term.${x}`)}</option>)}
             </select>
             <Input type="number" min={0} max={100} aria-label={t("grades.grade")} defaultValue={a.score ?? ""} placeholder={t("grades.grade")} className={`!w-20 !py-1 text-center ${blur}`}
@@ -318,8 +319,9 @@ function AvgGauge({ value, className = "" }: { value: number; className?: string
   const len = Math.PI * 50; // half circumference, r = 50
   return (
     <svg viewBox="0 0 120 66" data-gauge className={className} aria-hidden>
+      <linearGradient id="spec" gradientUnits="userSpaceOnUse" x1="10" x2="110" y1="0" y2="0"><stop stopColor="#a78bfa" /><stop offset=".5" stopColor="#38bdf8" /><stop offset="1" stopColor="#fbbf24" /></linearGradient>
       <path d="M10 60 A50 50 0 0 1 110 60" fill="none" stroke="rgb(255 255 255 / 0.18)" strokeWidth="10" strokeLinecap="round" />
-      <path d="M10 60 A50 50 0 0 1 110 60" fill="none" stroke="rgb(253 230 138)" strokeWidth="10" strokeLinecap="round"
+      <path d="M10 60 A50 50 0 0 1 110 60" fill="none" stroke="url(#spec)" strokeWidth="10" strokeLinecap="round"
         strokeDasharray={len} strokeDashoffset={len * (1 - shown / 100)} style={{ transition: "stroke-dashoffset 1.1s cubic-bezier(0.2, 0.7, 0.2, 1)" }} />
     </svg>
   );

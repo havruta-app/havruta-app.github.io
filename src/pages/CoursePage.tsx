@@ -1,4 +1,6 @@
+import { MoreMenu } from "../components/MoreMenu";
 import { safeHref } from "../lib/safe";
+import "./course.css";
 import { stripHtml } from "../util/html";
 import { hasFiles } from "../moodle/fileLinks";
 import { courseName, useCoursePrefs } from "../courses/prefs";
@@ -167,32 +169,32 @@ export function CoursePage({ courseId }: { courseId: string }) {
   return (
     <div className="space-y-4" style={look.vars}>
       <a href="#/" className="inline-flex items-center gap-1 text-sm text-brand-700 hover:underline"><span className="ltr:hidden" aria-hidden>→</span><span className="rtl:hidden" aria-hidden>←</span>{t("common.back")}</a>
-      <header className="card relative overflow-hidden rounded-2xl bg-white p-5 shadow-sm sm:p-6" style={{ backgroundImage: "linear-gradient(110deg, var(--course-bg), transparent 70%)", borderTop: "3px solid var(--course-accent)" }}>
-        <span className="pointer-events-none absolute -end-5 -top-6 select-none text-[120px] leading-none opacity-[.07]" style={{ color: "var(--course-text)" }} aria-hidden><AppIcon n={look.icon} /></span>
+      <header className="course-sky relative pb-2">
         <div className="relative flex flex-wrap items-start gap-4">
           <CourseAvatar course={course} size={48} />
-          <div className="min-w-0 flex-1 pe-10 sm:pe-0">
-            <h1 className="flex flex-wrap items-center gap-2 text-xl font-extrabold text-slate-900 sm:text-2xl">{courseName(course)} <span className="inline-flex items-center"><CourseNameButton course={course} /><ColorButton target={colorTarget(course)} className="hover:!bg-white" /></span> {!local && <RoleBadge role={course.role} names={course.roleNames} />}{course.role !== "staff" && <DegreeTag of={course} tracks={degreeTracks} />}</h1>
+          <div className="min-w-0 flex-1">
+            <h1 className="flex flex-wrap items-center gap-2 text-2xl font-extrabold text-slate-900 sm:text-[2rem] sm:leading-tight">{courseName(course)} <span className="inline-flex items-center"><CourseNameButton course={course} /><ColorButton target={colorTarget(course)} className="hover:!bg-white" /></span> {!local && <RoleBadge role={course.role} names={course.roleNames} />}{course.role !== "staff" && <DegreeTag of={course} tracks={degreeTracks} />}</h1>
           </div>
-          {!isLocalCourse(course) && <Button variant="subtle" className="absolute -top-1 -end-1  !px-2.5 backdrop-blur-sm sm:static sm:!px-3.5" onClick={refresh} disabled={busy} title={t("course.refresh")}>
+          {!isLocalCourse(course) && <Button variant="subtle" className="max-sm:absolute max-sm:-top-13 max-sm:end-10 max-sm:!border-0 max-sm:!bg-transparent max-sm:!shadow-none max-sm:w-11 max-sm:!px-0" onClick={refresh} disabled={busy} title={t("course.refresh")}>
             <span aria-hidden className={busy ? "inline-block animate-spin" : ""}><AppIcon n="refresh" /></span>
             <span className="sr-only sm:not-sr-only">{busy ? t("common.syncing") : t("course.refresh")}</span>
           </Button>}
-            <div className="flex w-full flex-wrap items-center gap-1.5 text-xs">
-              {!local && <span className="rounded-full bg-white px-2 py-0.5 text-slate-700"><bdi>{course.shortname}</bdi></span>}
+          <MoreMenu icon label={t("course.actions")} className="max-sm:absolute max-sm:-end-1 max-sm:-top-13" items={[
+            { icon: "box", label: t("starter.button"), onClick: () => setPack(true) },
+            ...(local ? [] : [{ icon: "chat" as const, label: t("share.whatsappCourse"), external: true, href: whatsappUrl(t("share.courseText", { course: courseName(course), url: SITE_URL })) }]),
+            ...(!local && (isDemo() || localStorage.getItem("havruta.mail.used") === "1") ? [{ icon: "mail" as const, label: t("mail.courseLink"), href: `#/mail?course=${encodeURIComponent(courseId)}` }] : []),
+            ...(nbUrl ? [{ icon: "external" as const, label: t("nbLink.open", { name: prefs[courseId]?.externalNotebookLabel || notebookLabel(nbUrl) || t("nbLink.other") }), external: true, href: nbUrl }] : []),
+            ...(isLocalCourse(course) ? [{ icon: "trash" as const, label: t("local.delete"), danger: true, onClick: () => void (async () => {
+              if (!confirm(t("local.deleteConfirm", { name: courseName(course) }))) return;
+              const { deleteLocalCourse } = await import("../courses/local"); await deleteLocalCourse(course.id); go("");
+            })() }] : []),
+          ]} />
+            <div className="flex w-full flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+              {!local && <span className="rounded-full py-0.5 text-slate-600"><bdi>{course.shortname}</bdi></span>}
               {!local && <StaffContacts courseId={courseId} />}
-              {verified && <span className="rounded-full bg-emerald-100 px-2 py-0.5 font-medium text-emerald-800" title={`${t("course.members")}: ${course.courseHash.slice(0, 10)}`}><AppIcon n="check" /> {t("course.verified")}</span>}
-              {nextDue && <span className="rounded-full bg-white px-2 py-0.5 text-slate-700"><AppIcon n="alarm" /> {t("course.nextDue", { when: timeLeftText(nextDue.duedate - Date.now() / 1000, i18n.language) })}</span>}
-              {!local && <a href={whatsappUrl(t("share.courseText", { course: courseName(course), url: SITE_URL }))} target="_blank" rel="noopener noreferrer"
-                className="rounded-full bg-white px-2 py-0.5 font-medium text-emerald-800 hover:bg-white"><AppIcon n="chat" /> {t("share.whatsappCourse")}</a>}
-              {!local && (isDemo() || localStorage.getItem("havruta.mail.used") === "1") && <a href={`#/mail?course=${encodeURIComponent(courseId)}`} className="rounded-full bg-white px-2 py-0.5 font-medium text-brand-700 hover:bg-white"><AppIcon n="mail" /> {t("mail.courseLink")}</a>}
-              {nbUrl && <a href={nbUrl} target="_blank" rel="noopener noreferrer" className="rounded-full bg-white px-2 py-0.5 font-medium text-brand-700 hover:bg-white"><AppIcon n="external" /> {t("nbLink.open", { name: prefs[courseId]?.externalNotebookLabel || notebookLabel(nbUrl) || t("nbLink.other") })}</a>}
-              <button type="button" onClick={() => setPack(true)} className="rounded-full bg-white px-2 py-0.5 font-medium text-brand-700 hover:bg-white"><AppIcon n="box" /> {t("starter.button")}</button>
-              {isLocalCourse(course) && <span className="rounded-full bg-white px-2 py-0.5 text-slate-700"><AppIcon n="notebook" /> {t("local.badge")}</span>}
-              {isLocalCourse(course) && <button type="button" className="rounded-full bg-white px-2 py-0.5 text-red-700 hover:bg-white" onClick={async () => {
-                if (!confirm(t("local.deleteConfirm", { name: courseName(course) }))) return;
-                const { deleteLocalCourse } = await import("../courses/local"); await deleteLocalCourse(course.id); go("");
-              }}><AppIcon n="trash" /> {t("local.delete")}</button>}
+              {verified && <span className="rounded-full bg-emerald-100 px-2 py-0.5 font-medium text-emerald-800" title={`${t("course.members")}: ${course.courseHash.slice(0, 10)}`}><AppIcon n="check" /> <span className="max-sm:sr-only">{t("course.verified")}</span></span>}
+              {nextDue && <span className="rounded-full py-0.5 text-slate-600"><AppIcon n="alarm" /> {t("course.nextDue", { when: timeLeftText(nextDue.duedate - Date.now() / 1000, i18n.language) })}</span>}
+              {isLocalCourse(course) && <span className="rounded-full py-0.5 text-slate-600"><AppIcon n="notebook" /> {t("local.badge")}</span>}
             </div>
         </div>
       </header>
@@ -273,8 +275,8 @@ export function CoursePage({ courseId }: { courseId: string }) {
       )}
       </div>
       {!local && (
-        <aside className="lg:sticky lg:top-4 lg:self-start">
-          <Suspense fallback={null}>
+        <aside className="lg:sticky lg:top-20 lg:self-start">
+          <Suspense fallback={<div aria-hidden className="space-y-4 max-lg:hidden"><div className="h-52 animate-pulse rounded-2xl bg-slate-100" /><div className="h-36 animate-pulse rounded-2xl bg-slate-100" /></div>}>
             <CourseSidePanel course={course} recCount={recCount} onTab={(x) => setTab(x)} onOpenMessage={(id) => { setOpenMsg(id); setTab("forums"); }} />
           </Suspense>
         </aside>

@@ -6,7 +6,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { stepsFor, placeCard, topicsOf } from "./steps";
-import { tourFinished } from "./state";
+import { tourFinished, tourLeadsTo } from "./state";
 import { isDemo, resetDemo } from "../demo/mode";
 import { LANGUAGES, setLanguage } from "../i18n";
 import { askToComputer, onPhone } from "../lib/phone";
@@ -38,7 +38,7 @@ function Stops({ steps, onClose }: { steps: ReturnType<typeof stepsFor>; onClose
 
   /** At the start of the demo nothing was touched yet, so its sample data starts over in that language too. */
   const toLanguage = async (code: string) => { await setLanguage(code); if (isDemo() && i === 0) await resetDemo(); };
-  const finish = () => { tourFinished(); onClose(); };
+  const finish = () => { const to = tourLeadsTo(); tourFinished(); onClose(); if (to) location.hash = to; };
 
   // Go to the step's page, then wait for its target to appear and bring it into view.
   useEffect(() => {

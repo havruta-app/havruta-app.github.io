@@ -26,7 +26,6 @@ import { track } from "../usageLazy";
 import { AppIcon, IconBadge } from "../components/ui/AppIcons";
 import { useLens } from "../grades/degreeStore";
 import { DegreeSwitch, DegreeTag, DegreesButton, SemestersButton } from "../components/Degrees";
-import { isMac } from "../components/AppNav";
 import { Greeting } from "../greeting/Greeting";
 import { currentSemester, semLabel, teachingWeek } from "../util/semester";
 
@@ -36,7 +35,7 @@ const CloudNudge = lazy(() => import("../components/CloudNudge"));
 const Briefing = lazy(() => import("../components/Briefing"));
 
 const NO_COURSES: Course[] = [];
-export function Dashboard({ mode = "home", onSearch }: { mode?: "home" | "courses"; onSearch?: () => void }) {
+export function Dashboard({ mode = "home" }: { mode?: "home" | "courses" }) {
   const coursesMode = mode === "courses";
   const { t, i18n } = useTranslation();
   const lang = i18n.language as "he" | "en";
@@ -214,9 +213,6 @@ export function Dashboard({ mode = "home", onSearch }: { mode?: "home" | "course
             {busy ? <AppIcon n="refresh" className="animate-spin" /> : <span aria-hidden className={`h-2 w-2 rounded-full ${Date.now() - newestOf(shown) < 86_400_000 ? "bg-emerald-500" : "bg-amber-400"}`} />}
             {busy ? t("common.syncing") : lastSync ? t("brief.synced", { when: lastSync }) : t("dash.syncAll")}
           </button>}
-          {onSearch && <button type="button" onClick={onSearch} aria-label={t("palette.open")} className="hidden h-10 w-56 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-500 shadow-sm transition hover:border-slate-300 lg:flex xl:w-64">
-            <AppIcon n="search" /><span className="flex-1 truncate text-start">{t("brief.search")}</span><kbd dir="ltr" className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-600">{isMac() ? "⌘K" : "Ctrl+K"}</kbd>
-          </button>}
           <Button onClick={() => window.dispatchEvent(new Event("havruta:add-task"))} className="!h-10 !rounded-xl !px-6 !font-semibold"><AppIcon n="plus" /> {t("brief.addTask")}</Button>
         </div>
         )}
@@ -225,7 +221,7 @@ export function Dashboard({ mode = "home", onSearch }: { mode?: "home" | "course
 
       {!coursesMode && <Suspense fallback={null}><CloudNudge /><CalendarNudge /></Suspense>}
       {!coursesMode && recoveryNudge && (
-        <div className="flex animate-fade-up flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div className="flex animate-fade-up flex-wrap items-center gap-3 card rounded-2xl bg-white p-4 shadow-sm">
           <span className="text-2xl" aria-hidden><AppIcon n="key" /></span>
           <p className="min-w-0 flex-1 text-sm text-slate-700">{t("recovery.nudge")}</p>
           <a href="#/settings" onClick={() => sessionStorage.setItem("havruta.scrollTo", "set-recovery")} className="rounded-lg bg-brand-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-800">{t("recovery.create")}</a>

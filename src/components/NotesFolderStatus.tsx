@@ -86,7 +86,7 @@ export function FolderSummary() {
   const when = folder.last?.at ? new Intl.DateTimeFormat(i18n.language === "he" ? "he-IL" : "en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(folder.last.at) : null;
   const unmatched = folder.last?.unmatched ?? [];
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm shadow-sm" role="status">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 card rounded-2xl bg-white px-4 py-3 text-sm shadow-sm" role="status">
       <span className="font-medium"><AppIcon n="folder" /> {t("notesStatus.title")}</span>
       {folder.name
         ? <span className="text-emerald-800" dir="auto"><AppIcon n="checkCircle" /> {t("notesStatus.folderLinked", { name: folder.name })}{when ? ` · ${t("notesStatus.lastScan", { when })}` : ""}</span>

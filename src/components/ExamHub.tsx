@@ -65,7 +65,7 @@ export default function ExamHub({ courseId, onTab }: { courseId: string; onTab: 
   const ready = useMemo(() => (syl ? readiness(topicsFrom(sections, syl), syl, { examOnly: Object.values(syl.items).some((x) => x.exam) }) : null), [sections, syl]);
   const fmt = new Intl.DateTimeFormat(i18n.language, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
-  const tile = "flex min-h-24 flex-col items-start gap-1 rounded-2xl border border-slate-200 bg-white p-4 text-start shadow-sm transition hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-md active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-brand-600";
+  const tile = "flex min-h-24 flex-col items-start gap-1 card rounded-2xl bg-white p-4 text-start shadow-sm transition hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-md active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-brand-600";
 
   return (
     <div data-tour="exam-hub" className="space-y-4">

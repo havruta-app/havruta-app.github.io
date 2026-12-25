@@ -23,7 +23,7 @@ export default function CloudNudge() {
   };
   const later = () => { setAt(null); void setKV("cloud.nudgeUntil", Date.now() + 2 * 86_400_000); };
   return (
-    <div data-cloud-nudge className="flex animate-fade-up flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+    <div data-cloud-nudge className="flex animate-fade-up flex-wrap items-center gap-3 card rounded-2xl bg-white p-4 shadow-sm">
       <span className="text-2xl" aria-hidden><AppIcon n="cloud" /></span>
       <div className="min-w-0 flex-1 basis-48 text-sm">
         <p className="font-semibold text-slate-800">{t("cloud.nudge.title", { name: providerLabel(at.provider, t) })}</p>

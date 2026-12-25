@@ -16,13 +16,13 @@ interface BlockInfo { hasBlock: boolean; links: { title: string; href: string }[
 /** "Recordings and videos" at the top of a course's materials: Panopto, Zoom, Kaltura, YouTube and other video links, video files and the Panopto block. */
 const MarkRecording = lazy(() => import("./MarkRecording"));
 const OPEN_KEY = "havruta.recOpen";
-/** Whether the card starts open: the user's last choice for this course, else open only for a short list. */
-function readOpen(courseId: string, count: number): boolean {
+/** Whether the card starts open: the user's last choice for this course, else closed, so the files come first. */
+function readOpen(courseId: string): boolean {
   try {
     const v = (JSON.parse(localStorage.getItem(OPEN_KEY) || "{}") as Record<string, boolean>)[courseId];
     if (typeof v === "boolean") return v;
   } catch { /* no saved choice */ }
-  return count <= 3;
+  return false;
 }
 function saveOpen(courseId: string, open: boolean) {
   try {
@@ -46,7 +46,7 @@ export function Recordings({ courseId, moodleId, sections, account, full, onOpen
   const found = findRecordings(sections);
   const teach = <Suspense fallback={null}><MarkRecording sections={sections} /></Suspense>;
   const count = found.length + (block?.links.length ?? 0) + (block?.hasBlock && !block.links.length ? 1 : 0);
-  const [open, setOpen] = useState(() => readOpen(courseId, count));
+  const [open, setOpen] = useState(() => readOpen(courseId));
   const [withNotes, setWithNotes] = useState(false);
   const site = account?.siteUrl;
   const states = useLiveQuery(() => getRecStates(courseId), [courseId]) ?? {};
@@ -70,7 +70,7 @@ export function Recordings({ courseId, moodleId, sections, account, full, onOpen
   const list = (
     <>
       {rows.length > 0 && (
-        <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-violet-900">
+        <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-900">
           <span>{t("rec.progress", { done: prog.done, count: prog.total })}</span>
           <span className="h-1.5 min-w-20 flex-1 overflow-hidden rounded-full bg-white" role="progressbar" aria-valuenow={prog.pct} aria-valuemin={0} aria-valuemax={100} aria-label={t("rec.progressLabel")}>
             <span className="block h-full rounded-full bg-emerald-500 transition-all" style={{ width: `${prog.pct}%` }} /></span>
@@ -92,11 +92,11 @@ export function Recordings({ courseId, moodleId, sections, account, full, onOpen
       </ul>
     </>
   );
-  const hint = <><p className="mt-2 text-xs text-violet-900">{t("rec.hint")}</p>{teach}</>;
+  const hint = <><p className="mt-2 text-xs text-slate-500">{t("rec.hint")}</p>{teach}</>;
 
   if (full) return (
-    <section className="rounded-2xl bg-violet-50 p-4 ring-1 ring-violet-200" aria-labelledby={`rec-${courseId}`}>
-      <h2 id={`rec-${courseId}`} className="flex items-center gap-2 font-semibold text-violet-900"><AppIcon n="video" /> {t("rec.title")} <span className="text-sm font-normal text-violet-800">({count})</span></h2>
+    <section className="card rounded-2xl bg-white p-4 shadow-sm" aria-labelledby={`rec-${courseId}`}>
+      <h2 id={`rec-${courseId}`} className="flex items-center gap-2 font-semibold text-slate-900"><AppIcon n="video" /> {t("rec.title")} <span className="text-sm font-normal text-slate-500">({count})</span></h2>
       {list}
       {hint}
     </section>
@@ -104,11 +104,11 @@ export function Recordings({ courseId, moodleId, sections, account, full, onOpen
 
   return (
     <details open={open} onToggle={(e) => { const o = (e.currentTarget as HTMLDetailsElement).open; if (o !== open) { setOpen(o); saveOpen(courseId, o); } }}
-      className="group rounded-2xl bg-violet-50 px-4 py-3 ring-1 ring-violet-200">
-      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 font-semibold text-violet-900 [&::-webkit-details-marker]:hidden">
+      className="card group rounded-2xl bg-white px-4 py-3 shadow-sm">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 font-semibold text-slate-900 [&::-webkit-details-marker]:hidden">
         <span aria-hidden><AppIcon n="video" /></span>
-        <span className="flex-1">{t("rec.title")} <span className="text-sm font-normal text-violet-800">({count})</span></span>
-        {onOpenTab && <button type="button" onClick={(e) => { e.preventDefault(); onOpenTab(); }} className="rounded-lg px-2 py-1 text-xs font-normal text-violet-800 hover:bg-violet-100">{t("rec.openTab")}</button>}
+        <span className="flex-1">{t("rec.title")} <span className="text-sm font-normal text-slate-500">({count})</span></span>
+        {onOpenTab && <button type="button" onClick={(e) => { e.preventDefault(); onOpenTab(); }} className="rounded-lg px-2 py-1 text-xs font-normal text-slate-500 hover:bg-violet-100">{t("rec.openTab")}</button>}
         <span aria-hidden className="text-violet-700 transition-transform group-open:rotate-180"><AppIcon n="chevron" /></span>
       </summary>
       {list}

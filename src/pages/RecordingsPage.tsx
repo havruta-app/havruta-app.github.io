@@ -88,8 +88,8 @@ export function RecordingsPage() {
               const s = site(c);
               const count = r.items.length + r.blockLinks.length;
               return (
-                <details key={`${c.id}:${!!q.trim() || !!view.picked}`} data-rec-course style={look.vars} open={!!q.trim() || !!view.picked} className="group overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-                  <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3 px-4 py-2 [&::-webkit-details-marker]:hidden">
+                <details key={`${c.id}:${!!q.trim() || !!view.picked}`} data-rec-course style={look.vars} open={!!q.trim() || !!view.picked} className="group">
+                  <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3 px-4 py-2 row [&::-webkit-details-marker]:hidden">
                     <span className="h-8 w-1.5 shrink-0 rounded-full" style={{ background: "var(--course-accent)" }} aria-hidden />
                     <span className="min-w-0 flex-1 break-words font-semibold text-slate-800">{courseName(c, prefs)}</span>
                     <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">{count ? t("rec.progress", { done: watchProgress([...r.items.map((i) => i.id), ...r.blockLinks.map((l) => `b:${l.href}`)], data!.states[c.id] ?? {}).done, count }) : r.hasBlock ? <AppIcon n="play" /> : "0"}</span>
@@ -151,7 +151,7 @@ export function RecordingsPage() {
             {view.sections.map((x, i) => {
               const n = x.items.reduce((sum, { r }) => sum + r.items.length + r.blockLinks.length, 0);
               const open = i === 0 || !!q.trim() || !!view.picked;
-              if (view.sections.length === 1) return <div key="one" className="space-y-3">{x.items.map(course)}</div>;
+              if (view.sections.length === 1) return <div key="one" className="card rows overflow-hidden rounded-2xl bg-white shadow-sm">{x.items.map(course)}</div>;
               return (
                 // Only the newest semester starts open.
                 <details key={`${x.key}:${open}`} data-rec-semester={x.key} open={open} className="group/sem">
@@ -161,7 +161,7 @@ export function RecordingsPage() {
                     <span className="shrink-0 rounded-full bg-slate-100 px-2 text-xs text-slate-600">{t("dash.courseCount", { count: x.items.length })}</span>
                     {n > 0 && <span className="shrink-0 rounded-full bg-slate-100 px-2 text-xs text-slate-600">{t("rechub.count", { count: n })}</span>}
                   </summary>
-                  <div className="mt-2 space-y-3">{x.items.map(course)}</div>
+                  <div className="mt-2 card rows overflow-hidden rounded-2xl bg-white shadow-sm">{x.items.map(course)}</div>
                 </details>
               );
             })}

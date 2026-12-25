@@ -12,7 +12,7 @@ export function HiddenCourses({ courses }: { courses: Course[] }) {
   const list = courses.filter((c) => isHidden(c.id, prefs));
   if (!list.length) return null;
   return (
-    <details className="group rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
+    <details className="group card rounded-2xl bg-white p-3 shadow-sm">
       <summary className="cursor-pointer list-none text-sm font-medium text-slate-600">
         <span aria-hidden className="me-1 inline-block transition group-open:rotate-90 rtl:group-open:-rotate-90"><AppIcon n="next" /></span><AppIcon n="eyeOff" /> {t("cprefs.hiddenCount", { count: list.length })}
       </summary>
@@ -35,7 +35,7 @@ export function RemovedCourses() {
   const list = removedCourses(prefs);
   if (!list.length) return null;
   return (
-    <details className="group rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
+    <details className="group card rounded-2xl bg-white p-3 shadow-sm">
       <summary className="cursor-pointer list-none text-sm font-medium text-slate-600">
         <span aria-hidden className="me-1 inline-block transition group-open:rotate-90 rtl:group-open:-rotate-90"><AppIcon n="next" /></span><AppIcon n="trash" /> {t("cprefs.removedCount", { count: list.length })}
       </summary>

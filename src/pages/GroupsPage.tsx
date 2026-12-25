@@ -132,7 +132,7 @@ function CreateGroupDialog({ onClose }: { onClose: () => void }) {
               {GROUP_COLORS.map((x, i) => (
                 <button key={x.id} type="button" role="radio" aria-checked={color === i} aria-label={t(`groups.colors.${x.id}`)} onClick={() => setColor(i)}
                   className={`h-8 w-8 rounded-full border transition ${color === i ? "scale-110" : "hover:scale-105"}`}
-                  style={{ background: x.bg, borderColor: x.ring, outline: color === i ? `2px solid ${x.ink}` : "none", outlineOffset: 2 }} />
+                  style={{ background: x.ink, borderColor: x.ring, outline: color === i ? `2px solid ${x.ink}` : "none", outlineOffset: 2 }} />
               ))}
             </div>
             <div className="mt-2 flex flex-wrap gap-1.5" role="radiogroup" aria-label={t("groups.icon")}>

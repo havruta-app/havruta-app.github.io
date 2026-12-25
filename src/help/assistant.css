@@ -1,0 +1,2 @@
+@keyframes help-flash { 0%, 100% { box-shadow: 0 0 0 0 rgb(59 91 219 / 0); } 30%, 70% { box-shadow: 0 0 0 6px rgb(59 91 219 / 0.35); } }
+.help-flash { animation: help-flash 1.2s ease-in-out 2; border-radius: 1rem; }

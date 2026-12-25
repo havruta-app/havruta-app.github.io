@@ -61,7 +61,7 @@ export function StudyToolsPage({ kind }: { kind: "cards" | "notes" }) {
   const title = (key: string) => (group === "semester" ? semName(key) : group === "institution" ? placeName(key) : lens.tracks.find((d) => d.id === key)?.name ?? "");
   const tile = ({ c, total, due }: (typeof rows)[number]) => (
     <div key={c.id} data-tool-course className="relative" style={courseLook(c).vars}>
-    <a href={href(c.id, kind === "cards" ? "study" : "notes", kind === "cards" ? "&view=cards" : "")} className="card lift flex h-full items-center gap-3 rounded-2xl bg-white p-4 pe-14 shadow-sm" style={{ borderInlineStart: "4px solid var(--course-accent)", backgroundImage: "linear-gradient(var(--course-bg), transparent)" }}>
+    <a href={href(c.id, kind === "cards" ? "study" : "notes", kind === "cards" ? "&view=cards" : "")} className="card lift flex h-full items-center gap-3 rounded-2xl bg-white p-4 pe-14 shadow-sm" style={{ background: "radial-gradient(90% 180% at var(--at) 0, var(--course-bg), transparent), var(--card)", borderColor: "var(--course-border)" }}>
       <CourseAvatar course={c} size={40} />
       <span className="min-w-0 flex-1">
         <span className="block break-words font-semibold text-slate-800">{courseName(c, prefs)}</span>

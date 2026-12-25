@@ -77,6 +77,8 @@ export default function SidebarFoot({ rail, status, attention, onLogout }: Pick<
   const me = useMe();
   return (
     <div className="space-y-2 border-t border-slate-200 px-3 py-3">
+      <button type="button" data-tour="assistant" onClick={() => dispatchEvent(new Event("havruta:feedback-open"))} aria-label={t("feedback.open")} title={t("feedback.open")}
+        className={`flex min-h-10 w-full items-center gap-2.5 rounded-xl px-2.5 text-sm text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 ${rail ? "justify-center" : ""}`}><AppIcon n="help" className="text-lg" />{!rail && t("feedback.short")}</button>
       {!rail && <FocusCard />}
       {attention && !rail && !more && <div className="flex items-center justify-between gap-2 px-1 text-xs">{status}</div>}
       {more && (

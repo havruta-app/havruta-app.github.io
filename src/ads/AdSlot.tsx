@@ -50,7 +50,7 @@ export function AdSlot({ context, seed, variant = "card", networkSrc }: { contex
 
   const isExternal = campaign.url.startsWith("http");
   return (
-    <div ref={ref} data-ad-slot className={variant === "banner" ? "rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm" : "rounded-xl border border-amber-200 bg-amber-50 p-4"}>
+    <div ref={ref} data-ad-slot className={variant === "banner" ? "card rounded-2xl bg-white px-4 py-3 text-sm" : "rounded-xl border border-amber-200 bg-amber-50 p-4"}>
       <div className="flex items-center justify-between gap-2">
         <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[11px] font-medium text-slate-700">{label}{campaign.sponsor ? ` · ${campaign.sponsor}` : ""}</span>
       </div>
