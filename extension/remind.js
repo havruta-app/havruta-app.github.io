@@ -1,3 +1,5 @@
+import { isFirefox, phoneAccess } from "./webpush.js";
+
 const he = navigator.language.startsWith("he"), q = new URLSearchParams(location.search), what = ["watch", "phone"].includes(q.get("for")) ? q.get("for") : "remind";
 const HE = {
   remind: ["תזכורות גם כשחברותא סגורה", "התוסף יציג תזכורות להגשות שלכם, כל עוד הדפדפן פתוח.", "חברותא מעבירה לתוסף רק את שם המטלה, הקורס והמועד.", "הרשימה נשמרת בדפדפן הזה בלבד, וכל תזכורת נמחקת אחרי שהגיע זמנה."],
@@ -19,7 +21,7 @@ for (const k of ["title", "body", "allow", "cancel"]) $(k).textContent = T[k];
 $("points").replaceChildren(...T.points.map((p) => { const li = document.createElement("li"); li.textContent = p; return li; }));
 const tab = Number(q.get("tab"));
 const done = (on) => chrome.runtime.sendMessage({ type: "havruta:reminders-answer", what, tab, on });
-const wanted = what === "phone" ? { origins: [q.get("origin")] } : { permissions: ["notifications"] };
+const wanted = what === "phone" ? phoneAccess(q.get("origin"), isFirefox(chrome.runtime)) : { permissions: ["notifications"] };
 $("allow").addEventListener("click", async () => {
   // Straight from the click, with nothing awaited before it (Firefox).
   if (await chrome.permissions.request(wanted).catch(() => false)) return done(true);

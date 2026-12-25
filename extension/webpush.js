@@ -19,6 +19,14 @@ export function cleanPhone(p) {
   } catch { return null; }
 }
 
+/**
+ * What the student approves before anything goes to the phone: the address of its push service and, in Firefox, also its
+ * own "data collection" consent, because a notice with a course name leaves this browser (encrypted).
+ * Other browsers don't know that kind of permission and would refuse the whole request.
+ */
+export const phoneAccess = (origin, firefox) => ({ origins: [origin], ...(firefox ? { data_collection: ["websiteContent"] } : {}) });
+export const isFirefox = (runtime) => runtime.getURL("").startsWith("moz-extension:");
+
 async function hkdf(salt, ikm, info, bytes) {
   const k = await crypto.subtle.importKey("raw", ikm, "HKDF", false, ["deriveBits"]);
   return new Uint8Array(await crypto.subtle.deriveBits({ name: "HKDF", hash: "SHA-256", salt, info }, k, bytes * 8));

@@ -18,6 +18,11 @@ describe("web push from the extension", () => {
     const out = await ext.encryptPush("When I grow up, I want to be a watermelon", { p256dh: UA, auth: AUTH }, { pair, salt: un("DGv6ra1nlYgDCS1FRnbzlw") });
     expect(b64u(out)).toBe("DGv6ra1nlYgDCS1FRnbzlwAAEABBBP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A_yl95bQpu6cVPTpK4Mqgkf1CXztLVBSt2Ks3oZwbuwXPXLWyouBWLVWGNWQexSgSxsj_Qulcy4a-fN");
   });
+  it("Firefox also asks for its data consent before the phone, other browsers must not", () => {
+    const o = "https://fcm.googleapis.com/*";
+    expect(ext.phoneAccess(o, ext.isFirefox({ getURL: () => "moz-extension://x/" }))).toEqual({ origins: [o], data_collection: ["websiteContent"] });
+    expect(ext.phoneAccess(o, ext.isFirefox({ getURL: () => "chrome-extension://x/" }))).toEqual({ origins: [o] });
+  });
   it("signs for the push service, and sends only to known push services", async () => {
     const v = await vapid(), phone = ext.cleanPhone({ endpoint: "https://fcm.googleapis.com/fcm/send/abc", p256dh: UA, auth: AUTH, vapid: v.key, extra: 1 })!;
     const [, t] = /t=([^,]+)/.exec(await ext.vapidHeader(phone, 1000))!, [h, b, sig] = t.split(".");

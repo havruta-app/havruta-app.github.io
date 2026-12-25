@@ -31,7 +31,7 @@ import { MAX_PAGES, PORTALS, readPage, portalPage, selectorsOk, SELECTORS_URL } 
 import { launchUrl, logoutUrl, nextStep, pageKind, ssoBack } from "./relogin.js";
 import { createReminders, REMIND_ALARM } from "./reminders.js";
 import { createWatch, WATCH_ALARM } from "./watch.js";
-import { cleanPhone, sendPush } from "./webpush.js";
+import { cleanPhone, isFirefox, phoneAccess, sendPush } from "./webpush.js";
 import { ALARM, createSessions, nextToken, rescueToken, ssoPath, ssoStart } from "./session.js";
 export { parseLaunchRedirect, siteVariants } from "./token.js";
 
@@ -113,11 +113,12 @@ const sessions = createSessions({ chrome, fetch: (...a) => fetch(...a), online: 
 const reminders = createReminders({ chrome });
 const PHONE = "phone", USES = "uses";
 const phone = async () => (await chrome.storage.local.get(PHONE))[PHONE] ?? null;
-/** To the student's phone, if one is connected. A phone that disconnected is forgotten. */
+const accessFor = (p) => phoneAccess(`${new URL(p.endpoint).origin}/*`, isFirefox(chrome.runtime));
+/** To the student's phone, if one is connected. A phone that disconnected, or whose approval was taken back, is forgotten. */
 async function toPhone(message) {
   const p = await phone();
   if (!p) return "none";
-  const r = await sendPush(p, message);
+  const r = (await chrome.permissions.contains(accessFor(p))) ? await sendPush(p, message) : "gone";
   if (r === "gone") await chrome.storage.local.remove(PHONE);
   return r;
 }
@@ -354,13 +355,13 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       await reminders.from(`${page.origin}${page.pathname}`);
       if (msg.what === "status") return sendResponse(await status());
       if (msg.what === "phone") {
-        if (msg.off) { const p = await phone(); await chrome.storage.local.remove(PHONE); if (p) await chrome.permissions.remove({ origins: [`${new URL(p.endpoint).origin}/*`] }).catch(() => {}); return sendResponse({ ok: true }); }
+        if (msg.off) { const p = await phone(); await chrome.storage.local.remove(PHONE); if (p) await chrome.permissions.remove(accessFor(p)).catch(() => {}); return sendResponse({ ok: true }); }
         if (msg.test) return sendResponse({ ok: true, phone: await toPhone(msg.test) });
         const p = cleanPhone(msg.phone);
         if (!p) return sendResponse({ ok: false, error: "BAD_PHONE" });
         const wait = { phone: p, hello: { title: String(msg.hello?.title ?? "").slice(0, 120), body: String(msg.hello?.body ?? "").slice(0, 200), url: "#/" } };
         const origin = `${new URL(p.endpoint).origin}/*`;
-        if (await chrome.permissions.contains({ origins: [origin] })) return sendResponse({ ok: true, phone: await connectPhone(wait) });
+        if (await chrome.permissions.contains(accessFor(p))) return sendResponse({ ok: true, phone: await connectPhone(wait) });
         await chrome.storage.session.set({ phoneWait: wait });
         await chrome.tabs.create({ url: chrome.runtime.getURL(`remind.html?for=phone&tab=${sender.tab.id}&origin=${encodeURIComponent(origin)}`), openerTabId: sender.tab.id });
         return sendResponse({ ok: false, error: "NEEDS_PERMISSION" });

@@ -4,7 +4,7 @@
 |---|---|---|
 | Chrome Web Store | באוויר, גרסה 0.9.0 | https://chromewebstore.google.com/detail/edfgefcgefdhhhpdjkkhpiklbkmcogjo |
 | Edge Add-ons | בבדיקה (עד אז Edge מתקין מהחנות של Chrome) | |
-| Firefox Add-ons | עוד לא הוגש | |
+| Firefox Add-ons | 0.9.0 הוגשה ב-23.12.2026, 0.12.0 מוכנה להעלאה | |
 
 כל הקישורים נמצאים בקובץ אחד: `src/moodle/extensionLinks.ts`. כשחנות מאשרת, שמים שם את הכתובת והכפתור מופיע לבד. כשעדכון גרסה מאושר, מעלים שם את `STORE_VERSION`.
 
@@ -56,9 +56,14 @@
 1. נכנסים ל-https://addons.mozilla.org/developers/ עם חשבון Mozilla (נפתח בחינם עם מייל).
 2. **Submit a New Add-on** ← **On this site** ← מעלים את `havruta-extension-firefox.zip`.
 3. סימון **Firefox for Android** בנוסף ל-Firefox: התוסף מוגדר גם לאנדרואיד (`gecko_android`), כך שסטודנטים עם Firefox בטלפון יוכלו להתקין אותו.
+   (בפועל הגשנו רק ל-Firefox במחשב, עד שננסה בטלפון אמיתי.)
 4. "Do you need to submit source code?": **No** (הקוד לא מכווץ ולא עבר build).
 5. ממלאים את התיאורים, הקטגוריה (Education / Other) ומדיניות הפרטיות.
 6. בהערות לבודק מדביקים את הסבר ההרשאות. הבדיקה לוקחת בדרך כלל מכמה שעות עד כמה ימים.
+
+**עדכון גרסה:** ב-My Add-ons ← Havruta ← **Upload New Version** ← `havruta-extension-firefox.zip`. לא Submit a New Add-on.
+
+**הצהרת מידע (Firefox בלבד):** ב-`manifest.json` כתוב `required: none`, ו-`optional: websiteContent` להתראות לטלפון. Firefox מבקש את ההסכמה רק כשהסטודנט מחבר טלפון.
 
 ## אחרי האישור
 
