@@ -5,7 +5,7 @@
 import type AnthropicTypes from "@anthropic-ai/sdk";
 import { parseJson } from "../lib/safe";
 import { vault } from "../crypto/vault";
-import { getKV, setKV } from "../db/db";
+import { db, getKV, setKV } from "../db/db";
 import { track } from "../usageLazy";
 import { isDemo } from "../demo/mode";
 
@@ -27,7 +27,12 @@ export const MODELS: Record<Provider, ModelOption[]> = {
 
 export const keyName = (p: Provider) => `llm:${p}`;
 
-export interface LlmSettings { provider: Provider; model: string; monthlyBudgetUsd: number }
+export interface LlmSettings { provider: Provider; model: string; monthlyBudgetUsd: number; /** Prices the student copied from the provider's site, for models that are not listed here: dollars per million tokens. */ prices?: Record<string, { in: number; out: number }> }
+/** The price of a model: ours when it is listed, else what the student wrote. Null: unknown, so no budget can be kept. */
+export function priceOf(s: Pick<LlmSettings, "provider" | "model" | "prices">): { in: number; out: number } | null {
+  const m = MODELS[s.provider].find((x) => x.id === s.model && x.outPerM > 0), own = s.prices?.[s.model];
+  return m ? { in: m.inPerM, out: m.outPerM } : own && own.in > 0 && own.out > 0 ? own : null;
+}
 export const DEFAULT_LLM: LlmSettings = { provider: "anthropic", model: "claude-opus-5-5", monthlyBudgetUsd: 5 };
 
 export async function getLlmSettings() { return getKV<LlmSettings>("settings.llm", DEFAULT_LLM); }
@@ -56,11 +61,11 @@ export interface Usage { input: number; output: number; costUsd: number }
 
 function monthKey() { const d = new Date(); return `usage.${d.getFullYear()}-${d.getMonth() + 1}`; }
 export async function monthSpend() { return getKV<number>(monthKey(), 0); }
-async function addSpend(usd: number) { await setKV(monthKey(), (await monthSpend()) + usd); }
+async function addSpend(usd: number) { if (usd > 0) await db.transaction("rw", db.kv, async () => setKV(monthKey(), (await monthSpend()) + usd)); }
 
-function estimate(model: string, provider: Provider, input: number, output: number): number {
-  const m = MODELS[provider].find((x) => x.id === model);
-  return m ? (input * m.inPerM + output * m.outPerM) / 1_000_000 : 0;
+function estimate(s: LlmSettings, input: number, output: number): number {
+  const p = priceOf(s);
+  return p ? (input * p.in + output * p.out) / 1_000_000 : 0;
 }
 
 /** Rough token count before sending: Hebrew takes more tokens per character than English. */
@@ -77,9 +82,10 @@ export function attachmentTokens(a: ChatAttachment) {
 /** What the next message will roughly cost (input, and a typical answer), in USD. 0 when the price is unknown. */
 export async function estimateChatCost(o: Pick<ChatOptions, "system" | "context" | "turns">, expectedOutput = 1500, extraTokens = 0) {
   const s = await getLlmSettings();
-  const input = extraTokens + roughTokens(o.system) + roughTokens(o.context ?? "") + o.turns.reduce((n, t) => n + roughTokens(t.text) + (t.attachments ?? []).reduce((k, a) => k + attachmentTokens(a), 0), 0);
-  return { input, usd: estimate(s.model, s.provider, input, expectedOutput), known: MODELS[s.provider].some((m) => m.id === s.model && m.inPerM > 0) };
+  const input = extraTokens + roughInput(o);
+  return { input, usd: estimate(s, input, expectedOutput), known: !!priceOf(s) };
 }
+const roughInput = (o: Pick<ChatOptions, "system" | "context" | "turns">) => roughTokens(o.system) + roughTokens(o.context ?? "") + o.turns.reduce((n, t) => n + roughTokens(t.text) + (t.attachments ?? []).reduce((k, a) => k + attachmentTokens(a), 0), 0);
 
 export class LlmError extends Error {
   constructor(message: string, public code: "NO_KEY" | "BUDGET" | "REFUSAL" | "API" | "FILE_UNSUPPORTED" | "BAD_KEY" | "RATE" | "BUSY" | "MODEL" | "TOO_LONG" | "NETWORK") { super(message); }
@@ -114,17 +120,23 @@ export async function streamChat(o: ChatOptions): Promise<Usage> {
   track("ai-ask", s.provider);
   if (s.monthlyBudgetUsd > 0 && (await monthSpend()) >= s.monthlyBudgetUsd) throw new LlmError("Monthly budget reached", "BUDGET");
 
-  let usage: Usage;
-  if (s.provider === "anthropic") usage = await streamAnthropic(key, s.model, o);
-  else if (s.provider === "openai") usage = await streamOpenAI(key, s.model, o);
-  else usage = await streamGemini(key, s.model, o);
-  await addSpend(usage.costUsd);
-  return usage;
+  let said = "";
+  const run = s.provider === "anthropic" ? streamAnthropic : s.provider === "openai" ? streamOpenAI : streamGemini;
+  try {
+    const usage = await run(key, s, { ...o, onText: (d) => { said += d; o.onText(d); } });
+    await addSpend(usage.costUsd);
+    return usage;
+  } catch (e) {
+    // Stopped or cut in the middle: the provider charges for what it read and wrote until then, and sends no count. So it is estimated.
+    if (said || (e as Error)?.name === "AbortError") await addSpend(estimate(s, roughInput(o), roughTokens(said)));
+    throw e;
+  }
 }
 
 const fullSystem = (o: ChatOptions) => (o.context ? `${o.system}\n\n<material>\n${o.context}\n</material>` : o.system);
 
-async function streamAnthropic(apiKey: string, model: string, o: ChatOptions): Promise<Usage> {
+async function streamAnthropic(apiKey: string, s: LlmSettings, o: ChatOptions): Promise<Usage> {
+  const { model } = s;
   // dangerouslyAllowBrowser sends `anthropic-dangerous-direct-browser-access: true`.
   // Acceptable here: it is the user's own key, stored encrypted on the user's own device.
   const { default: Anthropic } = await import("@anthropic-ai/sdk"); // loaded only when Claude is used
@@ -165,7 +177,7 @@ async function streamAnthropic(apiKey: string, model: string, o: ChatOptions): P
     const input = msg.usage.input_tokens + cached + (msg.usage.cache_creation_input_tokens ?? 0);
     const output = msg.usage.output_tokens;
     // Cache reads cost a tenth of normal input.
-    return { input, output, costUsd: estimate(model, "anthropic", input - cached * 0.9, output) };
+    return { input, output, costUsd: estimate(s, input - cached * 0.9, output) };
   } catch (e) {
     if (e instanceof LlmError) throw e;
     if (e instanceof Anthropic.APIUserAbortError) throw new DOMException("Stopped", "AbortError");
@@ -192,7 +204,8 @@ async function* sseLines(res: Response): AsyncGenerator<string> {
   }
 }
 
-async function streamOpenAI(apiKey: string, model: string, o: ChatOptions): Promise<Usage> {
+async function streamOpenAI(apiKey: string, s: LlmSettings, o: ChatOptions): Promise<Usage> {
+  const { model } = s;
   const messages = [{ role: "system", content: fullSystem(o) as unknown }];
   for (const t of o.turns) {
     if (t.role === "assistant" || !t.attachments?.length) { messages.push({ role: t.role, content: t.text }); continue; }
@@ -227,10 +240,11 @@ async function streamOpenAI(apiKey: string, model: string, o: ChatOptions): Prom
     if (t) o.onText(t);
     if (j.usage) { input = j.usage.prompt_tokens; output = j.usage.completion_tokens; }
   }
-  return { input, output, costUsd: estimate(model, "openai", input, output) };
+  return { input, output, costUsd: estimate(s, input, output) };
 }
 
-async function streamGemini(apiKey: string, model: string, o: ChatOptions): Promise<Usage> {
+async function streamGemini(apiKey: string, s: LlmSettings, o: ChatOptions): Promise<Usage> {
+  const { model } = s;
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`;
   const contents = o.turns.map((t) => ({
     role: t.role === "assistant" ? "model" : "user",
@@ -250,9 +264,9 @@ async function streamGemini(apiKey: string, model: string, o: ChatOptions): Prom
     const j = parseJson<Record<string, any> | null>(data, null);
     if (!j) continue;
     for (const p of j.candidates?.[0]?.content?.parts ?? []) if (p.text) o.onText(p.text);
-    if (j.usageMetadata) { input = j.usageMetadata.promptTokenCount ?? 0; output = j.usageMetadata.candidatesTokenCount ?? 0; }
+    if (j.usageMetadata) { input = j.usageMetadata.promptTokenCount ?? 0; output = (j.usageMetadata.candidatesTokenCount ?? 0) + (j.usageMetadata.thoughtsTokenCount ?? 0); }
   }
-  return { input, output, costUsd: estimate(model, "gemini", input, output) };
+  return { input, output, costUsd: estimate(s, input, output) };
 }
 
 /** Prompt builders for course study tasks. Output language follows the UI language. */

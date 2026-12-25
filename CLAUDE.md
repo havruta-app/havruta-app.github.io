@@ -19,6 +19,7 @@ When the owner hands over a spec to run autonomously, don't stop for small quest
 - Degree tree (`#/degree`, `src/pages/DegreePage.tsx`, `src/degree/plan.ts`): built from Moodle courses by semester; prerequisites only from the Technion and Tel Aviv catalogs, elsewhere by hand. The menu groups are in `NavItem.group`; tools a student can hide are in `src/modules.ts`.
 - Help articles (`src/help/kb.ts`) quote button names from the screens: change both together. `tests/help.test.ts` asks real questions; add one with every new article.
 - Marked files as Moodle feedback (`src/staff/attach.ts`): Moodle replaces the whole list of feedback files on save, so the ones there are read and sent again first; if that fails nothing is sent.
+- The staff workspace (`staff.ws.*`, `src/staff/workspace.ts`) is written sealed with the vault key: read and write it only through `readWs`/`updateWs`. A grade is sent out of the assignment's own maximum in Moodle (`assignRules` in `attach.ts`).
 - Tabs and split view (`src/workspace/`, computers and tablets from 1024px): the address bar is the pane in use. A screen reads and changes its own address through `usePane()` and its own width through `useNarrow()`, never `location.hash` or `matchMedia` directly. Something that may run only once (a live room) goes through `useClaim()`. `paneStyles.ts` makes `sm:`/`md:`/`lg:` follow the pane's width.
 
 ## Hard rules
@@ -53,7 +54,10 @@ npm run check:bundle  # initial JS ≤ 480,000 B raw / 155,000 B gzip; CSS ≤ 1
 
 ## Where things are
 - `src/pages/` screens, `src/components/` shared UI (`ui.tsx`, `fx.tsx` toast), `src/App.tsx` routes (hash routing `#/...`).
-- `src/schedule/` timetable sources; data from the `data` branch via raw.githubusercontent.com, collected weekly by `.github/workflows/schedule-data.yml` (one job per source, each publishes itself with `tools/publish-data.sh`). Collectors in `tools/`.
+- `src/schedule/` timetable sources; data from the `data` branch via raw.githubusercontent.com, collected weekly by `.github/workflows/schedule-data.yml` (one job per source, each publishes itself with `tools/publish-data.sh`). Collectors in `tools/`. When GitHub's raw files don't answer, `source.ts` takes the same files from jsDelivr.
+- Merging two devices: `src/db/merge.ts` + `snapshot.ts`; a copy from before a merge is kept for 3 days (`src/backup/copies.ts`). The cloud backup is uploaded only when its content changed (`contentMark`), and a damaged one is replaced on the second sync that finds it so.
+- Every request has a time limit (`src/util/timeout.ts`). Days are counted by the calendar (`daysOn`, `studyDay`), never by adding 24 hours: the clock changes twice a year.
+- Home cards are in `src/components/briefing/`, the room's signalling and connections in `src/social/signal.ts` and `peerConn.ts`, board drawing in `src/components/board/draw.ts`.
 - `src/demo/` demo mode (`HavrutaDemoDB`, `isDemo()`); use it for screenshots and tests, never real data.
 - `src/pages/AdminPage.tsx` owner panel (`#/admin`, needs the admin key).
 - `docs/` architecture, security model, launch checklist, social content.

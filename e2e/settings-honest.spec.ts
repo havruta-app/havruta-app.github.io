@@ -3,10 +3,13 @@ import { enterDemo, expect, go, test } from "./fixtures";
 // What the settings screen says is what happens.
 test("a provider without a price list says that the budget is not kept", async ({ page }) => {
   await enterDemo(page); await go(page, "#/settings#set-ai");
-  const ai = page.locator("#set-ai"), budget = ai.locator('input[type="number"]');
+  const ai = page.locator("#set-ai"), budget = ai.locator('input[type="number"]').last();
   await expect(budget).toBeEnabled(); await expect(ai).toContainText("הוצאה משוערת החודש");
   await ai.locator("select").first().selectOption("openai");
   await expect(budget).toBeDisabled(); await expect(ai).toContainText("לא עוצר בקשות");
+  // With the provider's own prices written, it is kept.
+  await ai.getByLabel("מחיר קלט").fill("1.25"); await ai.getByLabel("מחיר פלט").fill("10");
+  await expect(budget).toBeEnabled(); await expect(ai).toContainText("הוצאה משוערת החודש");
 });
 
 test("deleting everything in the demo leaves the browser's real settings alone", async ({ page }) => {

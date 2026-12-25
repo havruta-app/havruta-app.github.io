@@ -340,7 +340,7 @@ export async function syncGrades(account: Account, only?: Set<number>) {
   const courses = (await db.courses.where("accountId").equals(account.id).toArray()).filter((c) => c.role !== "staff" && (!only || only.has(c.moodleId)));
   const news: Change[] = [];
   const announced: { course: string; item: string; courseId: string }[] = [];
-  await Promise.all(courses.map(async (c) => {
+  await pool(courses, 4, async (c) => { // a few at a time: some sites block a student who asks for forty reports at once
     let items;
     try { items = (await client.gradeItems(c.moodleId, account.userId)).usergrades[0]?.gradeitems ?? []; }
     catch (e) { console.warn("grade report unavailable", c.fullname, e); return; }
@@ -370,7 +370,7 @@ export async function syncGrades(account: Account, only?: Set<number>) {
       await db.grades.where("courseId").equals(c.id).delete();
       await db.grades.bulkPut(rows);
     });
-  }));
+  });
   await recordChanges(news);
   if (announced.length && (await getKV<boolean>("grades.notify", true))) {
     // With the background check on, the extension tells the computer and the phone, once.
@@ -453,14 +453,14 @@ export async function detectRoles(client: Awaited<ReturnType<typeof clientFor>>,
   const out = new Map<number, { role: CourseRole; names: string[] }>();
   if (!courseIds.length) return out;
   // One request per course: the API silently drops profiles it may not show, so order can't be trusted.
-  await Promise.all(courseIds.map(async (courseId) => {
+  await pool(courseIds, 4, async (courseId) => {
     try {
       const [p] = await client.myCourseProfiles(userId, [courseId]);
       if (p?.roles?.length) out.set(courseId, { role: classifyRoles(p.roles, roleMap), names: p.roles.map((r) => r.name || r.shortname) });
     } catch (e) {
       console.warn("course profile unavailable", courseId, e);
     }
-  }));
+  });
   // Permissions are checked for every course: a custom role name we do not recognise must not hide a TA.
   try {
     const admin = await client.administrationOptions(courseIds);

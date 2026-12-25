@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { chunkPages, fixVisualHebrew, looksVisualHebrew, search, terms, tokenize } from "../src/study/search";
-import { ankiTsv, newCard, parseJsonArray, review, validCards, validQuiz } from "../src/study/srs";
+import { ankiTsv, newCard, studyDay, parseJsonArray, review, validCards, validQuiz } from "../src/study/srs";
 import { kindOf, officeXmlText, textPages } from "../src/study/extract";
 
 const meta = { docId: "d1", courseId: "c1", docTitle: "lec1.pdf" };
@@ -50,7 +50,7 @@ describe("flashcards (SM-2) and Anki", () => {
     c = review(c, "good", now); expect(c.interval).toBe(1);
     c = review(c, "good", now); expect(c.interval).toBe(6);
     c = review(c, "good", now); expect(c.interval).toBe(15);
-    expect(c.due).toBe(15 * DAY);
+    expect(c.due).toBe(studyDay(now, 15)); expect(Math.abs(c.due - 15 * DAY)).toBeLessThan(DAY + 5 * 3_600_000);
     const easy = review(c, "easy", now);
     expect(easy.interval).toBeGreaterThan(review(c, "good", now).interval);
     const lapse = review(c, "again", now);

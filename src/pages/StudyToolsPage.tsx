@@ -2,6 +2,7 @@
  * Flashcards and notebooks across all courses, arranged by semester, institution or degree: what is due today and where
  * each course's material lives. The work itself happens inside the course (its Study and Notes tabs); this page is the way in.
  */
+import { isDue } from "../study/srs";
 import { useSticky } from "../components/hooks";
 import { useTranslation } from "react-i18next";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -50,7 +51,7 @@ export function StudyToolsPage({ kind }: { kind: "cards" | "notes" }) {
   const named = scope.filter((c) => matchesCourse(q, courseName(c, prefs), c.fullname, c.shortname, c.courseCode));
   const href = (id: string, tab: string, extra = "") => `#/course/${encodeURIComponent(id)}?tab=${tab}${extra}`;
   const count = new Map<string, { total: number; due: number }>();
-  for (const x of kind === "cards" ? data.cards : data.notes) { const r = count.get(x.courseId) ?? { total: 0, due: 0 }; r.total++; if ("due" in x && x.due <= now) r.due++; count.set(x.courseId, r); }
+  for (const x of kind === "cards" ? data.cards : data.notes) { const r = count.get(x.courseId) ?? { total: 0, due: 0 }; r.total++; if ("due" in x && isDue(x, now)) r.due++; count.set(x.courseId, r); }
   const rows = named.map((c) => ({ c, ...(count.get(c.id) ?? { total: 0, due: 0 }) })).sort((a, b) => (b.due - a.due) || (b.total - a.total) || courseName(a.c, prefs).localeCompare(courseName(b.c, prefs), lang));
   const dueAll = rows.reduce((n, r) => n + r.due, 0);
   const inScope = new Map(scope.map((c) => [c.id, c]));

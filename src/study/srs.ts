@@ -8,12 +8,16 @@ export interface Card {
   marked?: boolean;
 }
 export type Grade = "again" | "hard" | "good" | "easy";
-const DAY = 86_400_000;
 const Q: Record<Grade, number> = { again: 1, hard: 3, good: 4, easy: 5 };
 
 export function newCard(p: Pick<Card, "courseId" | "front" | "back" | "source" | "difficulty">, now = Date.now()): Card {
   return { ...p, id: crypto.randomUUID(), ease: 2.5, interval: 0, reps: 0, due: now, createdAt: now, updatedAt: now };
 }
+
+/** A study day ends at 4 in the morning, so a late-night review still belongs to the evening before. `n` days after the one of `now`. */
+export function studyDay(now: number, n = 0): number { const d = new Date(now); d.setHours(d.getHours() - 4); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n, 4).getTime(); }
+/** Waiting today: everything that comes due before the study day ends, not only what is due by this hour. */
+export const isDue = (c: Pick<Card, "due">, now = Date.now()) => c.due < studyDay(now, 1);
 
 /** SM-2: a lapse ("again") resets the card to tomorrow; otherwise the interval grows by the ease factor. */
 export function review(c: Card, g: Grade, now = Date.now()): Card {
@@ -27,7 +31,7 @@ export function review(c: Card, g: Grade, now = Date.now()): Card {
     if (g === "hard") interval = Math.max(1, Math.round(interval * 0.8));
     if (g === "easy") interval = Math.round(interval * 1.3);
   }
-  return { ...c, ease, reps, interval, due: now + interval * DAY, updatedAt: now };
+  return { ...c, ease, reps, interval, due: studyDay(now, interval), updatedAt: now };
 }
 
 /** Tab-separated, one card per line, for Anki's "Import File". Tabs and newlines inside a field become spaces / <br>. */

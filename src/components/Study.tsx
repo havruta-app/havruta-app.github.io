@@ -14,7 +14,7 @@ import { llmErrorText } from "../llm/errorText";
 import { estimateChatCost, streamChat } from "../llm/client";
 import { addDocument, findInCourse, materialFor, removeDocument, sourcesBlock, studyPrompts, toggleHebrewFix, type Hit } from "../study";
 import { kindOf, MAX_FILE_BYTES } from "../study/extract";
-import { ankiTsv, cramQueue, newCard, parseAnki, parseJsonArray, toCards, validCards, validQuiz, type Card as FlashCard, type CramFilter, type ImportedCard, type QuizQ } from "../study/srs";
+import { ankiTsv, cramQueue, isDue, newCard, parseAnki, parseJsonArray, toCards, validCards, validQuiz, type Card as FlashCard, type CramFilter, type ImportedCard, type QuizQ } from "../study/srs";
 import { CiteContext, Markdown } from "./Markdown";
 import { CitationPanel, type CiteTarget } from "./CitationPanel";
 import { parseSourceRef } from "../study/cite";
@@ -282,7 +282,7 @@ function Cards({ courseId, docs, courseName }: { courseId: string; docs: StudyDo
   const g = useGenerate(courseId);
   const system = studyPrompts.cards(i18n.language, n);
   useEffect(() => { if (docs.length) void g.estimate(docId, system, n * 120).then(setEst); }, [docId, n, docs.length]); // eslint-disable-line react-hooks/exhaustive-deps
-  const due = cards.filter((c) => c.due <= Date.now());
+  const due = cards.filter((c) => isDue(c));
 
   async function generate() {
     const out = await g.run(docId, system, n * 120);

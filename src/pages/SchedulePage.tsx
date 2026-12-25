@@ -2,7 +2,6 @@ import { usePane } from "../workspace/pane";
 import "./schedule.css";
 import { MoreMenu, type MenuItem } from "../components/MoreMenu";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { useFocusTrap } from "../components/useFocusTrap";
 import { useTranslation } from "react-i18next";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Alert, Button, Card, Input, Select, PageTitle } from "../components/ui";
@@ -10,10 +9,7 @@ import { toast } from "../components/fx";
 import { db, getKV, setKV } from "../db/db";
 import { isDemo } from "../demo/mode";
 import { codeForms, courseCodeOf } from "../mail/match";
-import {
-  DEFAULT_PREFS, buildCourse, lanes, measure, decodePlan, encodePlan, examTable, hhmm, lessonsOf, noCreditPairs, prereqCheck, timetableIcs,
-  type Lesson, type Option, type PlanCourse, type Prefs,
-} from "../schedule/model";
+import { DEFAULT_PREFS, buildCourse, decodePlan, encodePlan, examTable, hhmm, lessonsOf, noCreditPairs, prereqCheck, timetableIcs, type Option, type PlanCourse, type Prefs } from "../schedule/model";
 import { coursesOf, semesterKey, semesters, SOURCE_URL, type Semester } from "../schedule/technion";
 import { isStaticSem, isStaticSource, parseShareSem, shareSem, STATIC_SOURCES, staticCourses, staticSemesters, staticSourceOfSite, type StaticSemester, type StaticSource } from "../schedule/static";
 import { isTauSem, tauCourses, tauSemesters, TAU_SOURCE_URL, type TauSemester } from "../schedule/tau";
@@ -32,7 +28,11 @@ import { semLabel as shortSem } from "../util/semester";
 import type { Hit } from "../schedule/allCatalogs";
 import { AppIcon } from "../components/ui/AppIcons";
 import { codeTarget, ColorButton } from "../components/CourseColor";
-import { courseBlock, planTones, tonesVersion, toneVars, type Tone } from "../components/ui/palette";
+import { courseBlock, planTones, tonesVersion, toneVars } from "../components/ui/palette";
+import { DAYS, HOURS, DayHead, bar } from "../schedule/gridParts";
+import { ManualEditor } from "../schedule/ManualEditor";
+import { SelfBuilder } from "../schedule/SelfBuilder";
+
 const CatalogTools = lazy(() => import("../schedule/CatalogTools"));
 const CourseInsights = lazy(() => import("../campus/CourseInsights"));
 const AdminCatalog = lazy(() => import("../schedule/AdminCatalog"));
@@ -50,19 +50,7 @@ interface Plan { source: Source; sem: string; codes: string[]; manual: PlanCours
 const KEY = "schedule.plan";
 const IMPORTED = "sched.imported";
 const EMPTY: Plan = { source: "manual", sem: "", codes: [], manual: [], prefs: DEFAULT_PREFS, locked: {}, done: [] };
-const DAYS = [0, 1, 2, 3, 4, 5];
-const HOURS = Array.from({ length: 17 }, (_, i) => 6 + i); // 06:00 … 22:00
-
-/** A course's color as a bar at the start of its row. */
-const bar = (tones: Map<string, Tone>, code: string) => ({ ...toneVars(tones.get(code) ?? "slate"), borderInlineStartWidth: 4, borderInlineStartColor: "var(--course-accent)" });
 const norm = (s: string) => s.toLowerCase().replace(/[\u0591-\u05C7"'״׳]/g, "").replace(/\s+/g, " ").trim();
-
-/** A day over its column. On a phone only the Hebrew letter: a cut-off "Thursday" (ה׳) reads as "Friday" (ו׳). */
-function DayHead({ d }: { d: number }) {
-  const { i18n } = useTranslation(), at = new Date(2024, 0, 7 + d);
-  const name = (weekday: "short" | "narrow") => new Intl.DateTimeFormat(i18n.language, { weekday }).format(at);
-  return i18n.language === "he" ? <><span className="sm:hidden">{name("narrow")}</span><span className="max-sm:hidden">{name("short")}</span></> : <>{name("short")}</>;
-}
 
 export function SchedulePage() {
   const { t, i18n } = useTranslation();
@@ -677,142 +665,5 @@ export function SchedulePage() {
         setEditing(null);
       }} />}
     </div>
-  );
-}
-
-/** Any institution: type the course and its groups (e.g. lecture + one of several tutorials). */
-function ManualEditor({ course, onClose, onSave }: { course: PlanCourse; onClose: () => void; onSave: (c: PlanCourse) => void }) {
-  const box = useRef<HTMLDivElement>(null);
-  useFocusTrap(box, true, onClose);
-  const { t, i18n } = useTranslation();
-  const [c, setC] = useState<PlanCourse>(course);
-  const [err, setErr] = useState("");
-  const types = ["lecture", "tutorial", "lab"].map((k) => t(`schedule.types.${k}`));
-  const dayName = (d: number) => new Intl.DateTimeFormat(i18n.language, { weekday: "long" }).format(new Date(2024, 0, 7 + d));
-  const toMin = (s: string) => { const [h, m] = s.split(":").map(Number); return h * 60 + (m || 0); };
-  const setLesson = (gi: number, li: number, p: Partial<Lesson>) => setC({ ...c, groups: c.groups.map((g, i) => (i !== gi ? g : { ...g, lessons: g.lessons.map((l, j) => (j === li ? { ...l, ...p } : l)) })) });
-  const save = () => {
-    if (!c.name.trim()) { setErr(t("schedule.needName")); return; }
-    if (c.groups.some((g) => g.lessons.some((l) => l.end <= l.start))) { setErr(t("schedule.badTime")); return; }
-    onSave({ ...c, name: c.name.trim() });
-  };
-  return (
-    <div ref={box} role="dialog" aria-modal="true" aria-label={t("schedule.addCourse")} className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center sm:p-4" onClick={onClose}>
-      <div className="max-h-[90dvh] w-full max-w-2xl space-y-3 overflow-y-auto rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl" onClick={(e) => e.stopPropagation()}>
-        <h2 className="text-lg font-semibold">{course.name ? t("schedule.edit") : t("schedule.addCourse")}</h2>
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_7rem]">
-          <Input value={c.name} onChange={(e) => setC({ ...c, name: e.target.value })} placeholder={t("schedule.namePh")} aria-label={t("schedule.namePh")} />
-          <Input type="number" min={0} step={0.5} value={c.points ?? ""} onChange={(e) => setC({ ...c, points: e.target.value ? +e.target.value : undefined })} placeholder={t("schedule.pointsPh")} aria-label={t("schedule.pointsPh")} />
-        </div>
-        <p className="text-xs text-slate-500">{t("schedule.groupsHelp")}</p>
-        {c.groups.map((g, gi) => (
-          <div key={gi} className="space-y-2 rounded-xl border border-slate-200 p-3">
-            <div className="flex items-center gap-2">
-              <span className="text-sm font-semibold">{t("schedule.group")}</span>
-              <Input value={g.id} onChange={(e) => setC({ ...c, groups: c.groups.map((x, i) => (i === gi ? { ...x, id: e.target.value || String(gi + 1) } : x)) })} className="!w-20" aria-label={t("schedule.group")} />
-              {c.groups.length > 1 && <button type="button" className="act ms-auto text-red-700" onClick={() => setC({ ...c, groups: c.groups.filter((_, i) => i !== gi) })}>{t("schedule.removeGroup")}</button>}
-            </div>
-            {g.lessons.map((l, li) => (
-              <div key={li} className="flex flex-wrap items-center gap-2 text-sm">
-                <select value={l.type} onChange={(e) => setLesson(gi, li, { type: e.target.value })} className="rounded-lg border border-slate-300 bg-white px-2 py-1.5" aria-label={t("schedule.type")}>
-                  {[...new Set([...types, l.type])].map((x) => <option key={x}>{x}</option>)}
-                </select>
-                <select value={l.day} onChange={(e) => setLesson(gi, li, { day: +e.target.value })} className="rounded-lg border border-slate-300 bg-white px-2 py-1.5" aria-label={t("schedule.day")}>
-                  {DAYS.map((d) => <option key={d} value={d}>{dayName(d)}</option>)}
-                </select>
-                <input type="time" step={900} value={hhmm(l.start)} onChange={(e) => setLesson(gi, li, { start: toMin(e.target.value) })} className="rounded-lg border border-slate-300 px-2 py-1" aria-label={t("schedule.from")} />
-                <span>–</span>
-                <input type="time" step={900} value={hhmm(l.end)} onChange={(e) => setLesson(gi, li, { end: toMin(e.target.value) })} className="rounded-lg border border-slate-300 px-2 py-1" aria-label={t("schedule.to")} />
-                <input value={l.where ?? ""} onChange={(e) => setLesson(gi, li, { where: e.target.value || undefined })} placeholder={t("schedule.wherePh")} className="w-28 rounded-lg border border-slate-300 px-2 py-1" aria-label={t("schedule.wherePh")} />
-                {g.lessons.length > 1 && <button type="button" aria-label={t("schedule.remove")} className="text-slate-400 hover:text-red-600" onClick={() => setC({ ...c, groups: c.groups.map((x, i) => (i === gi ? { ...x, lessons: x.lessons.filter((_, j) => j !== li) } : x)) })}><AppIcon n="x" /></button>}
-              </div>
-            ))}
-            <button type="button" className="act" onClick={() => setC({ ...c, groups: c.groups.map((x, i) => (i === gi ? { ...x, lessons: [...x.lessons, { type: types[1], day: 1, start: 600, end: 720 }] } : x)) })}><AppIcon n="plus" /> {t("schedule.addLesson")}</button>
-          </div>
-        ))}
-        <button type="button" className="act" onClick={() => setC({ ...c, groups: [...c.groups, { id: String(c.groups.length + 1), lessons: c.groups[c.groups.length - 1].lessons.map((l) => ({ ...l })) }] })}><AppIcon n="plus" /> {t("schedule.addGroup")}</button>
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          <label className="space-y-1 text-sm"><span className="text-xs text-slate-500">{t("schedule.moedA")}</span><Input type="date" value={c.examA ?? ""} onChange={(e) => setC({ ...c, examA: e.target.value || undefined })} /></label>
-          <label className="space-y-1 text-sm"><span className="text-xs text-slate-500">{t("schedule.moedB")}</span><Input type="date" value={c.examB ?? ""} onChange={(e) => setC({ ...c, examB: e.target.value || undefined })} /></label>
-        </div>
-        {err && <Alert tone="error">{err}</Alert>}
-        <div className="flex gap-2">
-          <Button onClick={save}>{t("common.save")}</Button>
-          <Button variant="subtle" onClick={onClose}>{t("common.cancel")}</Button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-type Built = { c: PlanCourse; s: ReturnType<typeof buildCourse> }[];
-/** Build it yourself: every part of every course on the grid; pick one of each kind, and what no longer fits goes away. */
-function SelfBuilder({ built, tones, prefs, onPick, onClear, actions }: {
-  built: Built; tones: Map<string, Tone>; prefs: Prefs;
-  onPick: (code: string, type: string, key: string | null) => void; onClear: () => void; actions?: React.ReactNode;
-}) {
-  const { t } = useTranslation();
-  // once a lecture (or tutorial, lab…) is chosen, the other options of that type leave the grid; other types stay
-  const items = built.flatMap(({ c, s }) => s.slots.filter((sl) => sl.chosen || s.pick[sl.type] === undefined).flatMap((sl) => sl.lessons.map((l) => ({ ...l, code: c.code, name: c.name, key: sl.key, chosen: sl.chosen }))));
-  const chosen = items.filter((x) => x.chosen);
-  const clashes = new Set(chosen.filter((a) => chosen.some((b) => b !== a && b.day === a.day && b.start < a.end && a.start < b.end)).map((x) => `${x.code}|${x.type}|${x.day}|${x.start}`));
-  const showFri = items.some((l) => l.day === 5);
-  const days = DAYS.filter((d) => d < 5 || showFri);
-  const first = Math.max(6, Math.min(8, ...items.map((l) => Math.floor(l.start / 60))));
-  const last = Math.min(22, Math.max(18, ...items.map((l) => Math.ceil(l.end / 60))));
-  const hours = HOURS.filter((h) => h >= first && h < last);
-  const doneN = built.filter((x) => x.s.done).length;
-  const m = chosen.length ? measure(chosen, prefs) : null;
-  return (
-    <Card>
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        <span className="text-sm font-semibold">{t("schedule.selfProgress", { done: doneN, n: built.length })}</span>
-        {m && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">{t("schedule.daysOn", { n: m.days })}</span>}
-        {m && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">{t("schedule.gaps", { h: (m.gaps / 60).toFixed(1).replace(/\.0$/, "") })}</span>}
-        {clashes.size > 0 && <span className="rounded-full bg-red-50 px-2 py-0.5 text-xs font-medium text-red-700"><AppIcon n="alert" /> {t("schedule.selfClash")}</span>}
-        <div className="ms-auto flex flex-wrap gap-2">
-          {actions}
-          {chosen.length > 0 && <Button variant="subtle" onClick={onClear}><AppIcon n="eraser" /> {t("schedule.selfReset")}</Button>}
-        </div>
-      </div>
-      <div className="mb-3 flex flex-wrap gap-1.5 text-xs">
-        {built.map(({ c, s }) => (
-          <span key={c.code} className={`rounded-full border px-2 py-0.5 ${s.done ? "border-emerald-300 bg-emerald-50 text-emerald-800" : "border-slate-200 text-slate-600"}`}
-            style={bar(tones, c.code)}>
-            {s.done ? <><AppIcon n="check" />{" "}</> : ""}{c.name}{!s.done && s.missing.length ? ` · ${t("schedule.selfMissing", { what: s.missing.join(", ") })}` : ""}
-          </span>
-        ))}
-      </div>
-      <div className="overflow-x-auto">
-        <div className="grid" style={{ minWidth: days.length * 72 + 36, gridTemplateColumns: `2.25rem repeat(${days.length}, minmax(0, 1fr))` }}>
-          <div />
-          {days.map((d) => <div key={d} className="pb-1 text-center text-xs font-semibold text-slate-600"><DayHead d={d} /></div>)}
-          <div className="relative" style={{ height: hours.length * 48 }}>
-            {hours.map((h, i) => <div key={h} className="absolute text-[11px] text-slate-500" style={{ top: i * 48 - 6, insetInlineEnd: 6 }}>{hhmm(h * 60)}</div>)}
-          </div>
-          {days.map((d) => (
-            <div key={d} className="relative border-s border-slate-100" style={{ height: hours.length * 48, backgroundImage: "repeating-linear-gradient(to bottom, transparent 0 47px, var(--color-slate-100) 47px 48px)" }}>
-              {lanes(items.filter((l) => l.day === d)).map((l, i) => {
-                const top = ((l.start - first * 60) / 60) * 48, h = Math.max(22, ((l.end - l.start) / 60) * 48 - 2);
-                const clash = l.chosen && clashes.has(`${l.code}|${l.type}|${l.day}|${l.start}`);
-                return (
-                  <button key={i} type="button" aria-pressed={l.chosen} data-self={l.chosen ? "on" : "off"}
-                    title={`${l.name} · ${l.type} · ${hhmm(l.start)}–${hhmm(l.end)}${l.where ? ` · ${l.where}` : ""}${l.who ? ` · ${l.who}` : ""}`}
-                    onClick={() => onPick(l.code, l.type, l.chosen ? null : l.key)}
-                    className={`absolute overflow-hidden rounded-md px-1 py-0.5 text-start text-[11px] leading-tight transition ${l.chosen ? "shadow-sm" : "hover:shadow-sm"} ${clash ? "ring-2 ring-red-500" : ""}`}
-                    style={{ ...courseBlock(tones.get(l.code) ?? "slate"), top, height: h, insetInlineStart: `calc(${(l.lane / l.of) * 100}% + 1px)`, width: `calc(${100 / l.of}% - 2px)`,
-                      ...(l.chosen ? {} : { background: "var(--surface, #fff)", outline: "1px dashed var(--course-border)", outlineOffset: -1 }) }}>
-                    <div className="truncate font-semibold">{l.chosen ? <><AppIcon n="check" />{" "}</> : ""}{l.name}</div>
-                    <div className="truncate">{l.type} · <span dir="ltr">{hhmm(l.start)}–{hhmm(l.end)}</span></div>
-                    {l.who && h > 50 && <div className="truncate">{l.who}</div>}
-                  </button>
-                );
-              })}
-            </div>
-          ))}
-        </div>
-      </div>
-      <p className="mt-2 text-xs text-slate-500">{t("schedule.selfHint")}</p>
-    </Card>
   );
 }

@@ -9,7 +9,7 @@ import { mergeGroup } from "../social/groups";
 import { COLORS_AT, COLORS_KEY, db, DB_VERSION, getKV, isDeviceLocalKey, LOOK_KEY, setKV, TOMB, tombstones, type Account, type Deadline, type Discussion, type Grade, type KV, type LookRow } from "./db";
 
 /** Stable JSON (sorted keys) so the integrity hash does not depend on key order. */
-function stable(v: unknown): string {
+export function stable(v: unknown): string {
   if (Array.isArray(v)) return `[${v.map(stable).join(",")}]`;
   if (v && typeof v === "object") return `{${Object.keys(v as object).filter((k) => (v as Record<string, unknown>)[k] !== undefined).sort().map((k) => `${JSON.stringify(k)}:${stable((v as Record<string, unknown>)[k])}`).join(",")}}`;
   return JSON.stringify(v) ?? "null";
@@ -51,6 +51,14 @@ export async function exportSnapshot() {
   const snap = { v: 1, schema: DB_VERSION, exportedAt: Date.now(), accounts, courses, sections, assignments, posts, groups, kv, classes, flashcards, plannerItems, studyBlocks, studySessions, notes, degrees, sealedGrades, sha256: "" as string | undefined };
   snap.sha256 = await snapshotHash(snap);
   return snap;
+}
+
+/** What a backup says, apart from when it was made and how it was encrypted this time: the same words give the same mark. */
+export async function contentMark(s: Awaited<ReturnType<typeof exportSnapshot>>): Promise<string> {
+  const { vault } = await import("../crypto/vault");
+  const inside = s.sealedGrades && vault.isUnlocked() ? await vault.openJSON<{ kv: KV[] }>(s.sealedGrades) : null;
+  const words = (kv: KV[]) => kv.map((r) => ({ key: r.key, value: r.value })); // merging writes some of them again with the same words
+  return snapshotHash({ ...s, exportedAt: 0, kv: words(s.kv), sealedGrades: inside ? { ...inside, kv: words(inside.kv) } : s.sealedGrades });
 }
 
 /**

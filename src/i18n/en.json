@@ -488,9 +488,13 @@
     "groupsHint": "Click a topic to open it.",
     "openAll": "Open all",
     "closeAll": "Close all",
-    "noPrice": "We have no price list for this provider or model, so there is no cost estimate and the budget here does not stop requests. Set a spending limit in your account with the provider.",
+    "noPrice": "We have no price list for this model. Fill in the prices from the provider's site above, and Havruta estimates the spend and keeps the budget. Without them the budget here does not stop requests, so set a spending limit in your account with the provider.",
     "dataHint": "A file for restoring in this browser. Courses, notes and groups are written in it without encryption, so keep it to yourself. Grades and keys are encrypted. To move to a new device, use \"Backup to a file\" under \"Devices, cloud and backup\".",
-    "importedNoGrades": "Imported, except for the grades: they are encrypted and open only in the vault the file was made in. They will come back with the next Moodle sync."
+    "importedNoGrades": "Imported, except for the grades: they are encrypted and open only in the vault the file was made in. They will come back with the next Moodle sync.",
+    "price": {
+      "in": "Input price (USD per million tokens)",
+      "out": "Output price (USD per million tokens)"
+    }
   },
   "ads": {
     "sponsored": "Sponsored",

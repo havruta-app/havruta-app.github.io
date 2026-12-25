@@ -4,6 +4,7 @@
  * and one-tap launchers for the cheat sheet, flashcards (and cram mode), past exams, recordings and
  * syllabus progress. Reads only what is already on this device.
  */
+import { isDue } from "../study/srs";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -60,7 +61,7 @@ export default function ExamHub({ courseId, onTab }: { courseId: string; onTab: 
     return r && { ...r, target };
   }, [grades, calc, rules]);
 
-  const due = cards.filter((c) => c.due <= now).length;
+  const due = cards.filter((c) => isDue(c, now)).length;
   const recordings = useMemo(() => findRecordings(sections).length, [sections]);
   const ready = useMemo(() => (syl ? readiness(topicsFrom(sections, syl), syl, { examOnly: Object.values(syl.items).some((x) => x.exam) }) : null), [sections, syl]);
   const fmt = new Intl.DateTimeFormat(i18n.language, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });

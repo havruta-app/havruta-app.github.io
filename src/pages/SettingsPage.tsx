@@ -21,7 +21,7 @@ import { db, getKV, setKV } from "../db/db";
 import { exportSnapshot, importSnapshot } from "../db/snapshot";
 import { vault } from "../crypto/vault";
 import { isDemo } from "../demo/mode";
-import { DEFAULT_LLM, MODELS, getLlmSettings, keyName, monthSpend, type LlmSettings, type Provider } from "../llm/client";
+import { DEFAULT_LLM, MODELS, getLlmSettings, keyName, monthSpend, priceOf, type LlmSettings, type Provider } from "../llm/client";
 import { CloudSettings } from "../components/CloudSettings";
 import { ReminderSettings } from "../components/Reminders";
 import { LiveCalendar } from "../components/LiveCalendar";
@@ -284,7 +284,12 @@ function AiSettings() {
   };
 
   // Costs are known only for the listed models; for any other the budget can't be kept, so say so.
-  const priced = MODELS[s.provider].some((m) => m.id === s.model && m.outPerM > 0);
+  const listed = MODELS[s.provider].some((m) => m.id === s.model && m.outPerM > 0), priced = !!priceOf(s), own = s.prices?.[s.model] ?? { in: 0, out: 0 };
+  const price = (k: "in" | "out") => (
+    <Field label={t(`settings.price.${k}`)}>
+      <Input type="number" min={0} step="any" dir="ltr" value={own[k] || ""} onChange={(e) => update({ prices: { ...s.prices, [s.model]: { ...own, [k]: Math.max(0, Number(e.target.value)) } } })} />
+    </Field>
+  );
   return (
     <Card className="space-y-3">
       <h2 className="font-semibold"><AppIcon n="sparkles" /> {t("settings.ai")}</h2>
@@ -311,6 +316,7 @@ function AiSettings() {
           {hasKey && <Button variant="ghost" onClick={async () => { await vault.remove(keyName(s.provider)); setHasKey(false); }}>{t("common.delete")}</Button>}
         </div>
       </Field>
+      {!listed && <div className="grid grid-cols-1 gap-3 sm:grid-cols-2" data-own-price>{price("in")}{price("out")}</div>}
       <Field label={t("settings.budget")}>
         <Input type="number" min={0} step={1} disabled={!priced} value={s.monthlyBudgetUsd} onChange={(e) => update({ monthlyBudgetUsd: Number(e.target.value) })} />
       </Field>

@@ -2,7 +2,7 @@ import { isDemo } from "../demo/mode";
 import { withTabLock } from "../sync/tabs";
 /** Cloud registry + sync engine shared by every provider. */
 import { db, getKV, setKV, type Attachment } from "../db/db";
-import { exportSnapshot, importSnapshot, snapshotHash, validateSnapshot, type Snapshot } from "../db/snapshot";
+import { contentMark, exportSnapshot, importSnapshot, snapshotHash, stable, validateSnapshot, type Snapshot } from "../db/snapshot";
 import { vault, type VaultBlob } from "../crypto/vault";
 import { adopt, owns, takeMissing } from "../crypto/vaultJoin";
 import { cloudErrorKind } from "./errors";
@@ -40,7 +40,8 @@ export async function syncNow(p: CloudProvider, o: SyncOptions = {}): Promise<Sy
 export const FOREIGN = "cloud.foreign";
 const PENDING = "cloud.pendingRestore";
 
-const DAMAGED = "cloud.damagedAt";
+const DAMAGED = "cloud.damagedAt", SENT = "cloud.sent";
+const same = (a: VaultBlob, b: VaultBlob) => stable(a) === stable(b);
 /**
  * The two files in the cloud. One that can't be read may still be on its way there (another device is writing it), so the
  * first time only says so. Still unreadable at the next sync: this device writes a good one over it.
@@ -77,14 +78,19 @@ async function syncLocked(p: CloudProvider, o: SyncOptions = {}, attempt = 0): P
   }
   const mine = await exportSnapshot();
   if (sealed && !o.replace && (foreign || !vault.isUnlocked())) { mine.sealedGrades = sealed; mine.sha256 = await snapshotHash(mine); }
-  try {
-    await p.write(BACKUP, mine, remote?.etag);
-  } catch (e) {
-    if (e instanceof CloudConflict && attempt < 2) return syncLocked(p, o, attempt + 1);
-    throw e;
+  // Nothing new here, and the cloud still has exactly what this device wrote: no need to send it all again.
+  const mark = await contentMark(mine), sent = await getKV<{ id: string; sha?: string; mark: string } | null>(SENT, null);
+  if (o.replace || !remote || !remote.data.sha256 || sent?.id !== p.id || sent.sha !== remote.data.sha256 || sent.mark !== mark) {
+    try {
+      await p.write(BACKUP, mine, remote?.etag);
+    } catch (e) {
+      if (e instanceof CloudConflict && attempt < 2) return syncLocked(p, o, attempt + 1);
+      throw e;
+    }
+    await setKV(SENT, { id: p.id, sha: mine.sha256, mark });
   }
   const blob = await vault.exportBlob();
-  if (blob && !foreign && (await getKV<boolean>("settings.syncVault", true))) await p.write(VAULT, blob);
+  if (blob && !foreign && (await getKV<boolean>("settings.syncVault", true)) && !(theirs && same(theirs.data, blob))) await p.write(VAULT, blob);
   await setKV(FOREIGN, foreign ? p.id : null);
   await setKV(PENDING, null);
   await setKV("cloud.lastSync", Date.now());
