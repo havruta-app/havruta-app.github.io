@@ -7,12 +7,12 @@ import type { Account, Assignment, Course } from "../db/db";
 import { isDemo } from "../demo/mode";
 import { useNarrow } from "../workspace/pane";
 import { useFocusTrap } from "./useFocusTrap";
-import { missingQuestions, PIN_CATS, asOverride, applyToGroup, emptyGrade, feedbackText, rubricMax, shownTotal, totalFor, type Grade, type Pin, type PinCat, type Question, type Rubric, type Sub } from "../staff/grading";
+import { missingQuestions, PIN_CATS, asOverride, applyToGroup, emptyGrade, feedbackText, rescale, rubricMax, shownTotal, totalFor, type Grade, type Pin, type PinCat, type Question, type Rubric, type Sub } from "../staff/grading";
 import { DEFAULT_RUBRIC, loadOneSubmission, updateWs } from "../staff/workspace";
 import { bestFile, kindByName } from "../staff/submissionFormats";
 import { docKey, dropDed, setTool, stampedPoints, useDedMarks, useDoc, useMarkedFiles, useTool } from "../staff/annotate";
 import { keepQuote, quietSave, quoteOf, withQuotes } from "../staff/session";
-import { AttachContext, AttachError, arrived, draftWith, feedbackFilesOn, makeMarked, sent } from "../staff/attach";
+import { AttachContext, AttachError, arrived, assignRules, draftWith, type AssignRules, makeMarked, sent } from "../staff/attach";
 import { useRam } from "../staff/ram";
 import { typing } from "../staff/MarkBar";
 import { parseSnippet, signed, type SnippetSet } from "../staff/snippets";
@@ -20,7 +20,7 @@ import type { Point } from "../staff/aiReview";
 import type { SubFile } from "../staff/openFile";
 import { AiReview } from "./AiReview";
 import { SafeHtml, htmlText } from "./SafeHtml";
-import { Button, Input, Textarea } from "./ui";
+import { Alert, Button, Input, Textarea } from "./ui";
 import { toast } from "./fx";
 import { AppIcon } from "./ui/AppIcons";
 
@@ -68,8 +68,8 @@ export function GradeDesk({ course, account, a, sub, all, nav, team, grade, grad
   const id = `${a.id}:${sub.groupId && team ? `g${sub.groupId}` : sub.userid}`;
   // The marked file goes to the student with the grade, unless it is switched off here or in the assignment.
   const marks = useMarkedFiles(id), markedFiles = useMemo(() => marks.split("\n").filter(Boolean), [marks]);
-  const [filesOn, setFilesOn] = useState<boolean | undefined>(undefined);
-  useEffect(() => { if (marks && !isDemo() && account) void feedbackFilesOn(account, course, a.assignId).then(setFilesOn); }, [!marks, account, a.assignId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [rules, setRules] = useState<AssignRules>({}), filesOn = rules.files;
+  useEffect(() => { if (!isDemo() && account) void assignRules(account, course, a.assignId).then(setRules); }, [account, a.assignId]); // eslint-disable-line react-hooks/exhaustive-deps
   const [wants, setWants] = useRam(`attach:${a.id}`, true), attaching = markedFiles.length > 0 && wants && filesOn !== false;
   const attach = useMemo(() => (filesOn === false ? null : { on: wants, toggle: () => setWants(!wants) }), [wants, filesOn]); // eslint-disable-line react-hooks/exhaustive-deps
   const [busy, setBusy] = useState(false);
@@ -77,7 +77,10 @@ export function GradeDesk({ course, account, a, sub, all, nav, team, grade, grad
   const taken = stampedPoints(useDoc(docKey(id, open)).pages);
   const graderUrl = account && a.cmid ? `${account.siteUrl.replace(/\/$/, "")}/mod/assign/view.php?id=${a.cmid}&action=grader&userid=${sub.userid}` : "";
   const members = useMemo(() => (sub.groupId ? all.filter((s) => s.groupId === sub.groupId).map((s) => s.userid) : [sub.userid]), [all, sub]);
-  const total = totalFor(g, rubric);
+  const total = totalFor(g, rubric), ours = rubricMax(rubric), theirs = typeof rules.max === "number" ? rules.max : ours;
+  // The rubric here and the assignment in Moodle can be out of different numbers.
+  const [asIs, setAsIs] = useRam(`asIs:${a.id}`, false), differ = theirs !== ours, scale = rules.max === "scale";
+  const toSend = total === null ? 0 : differ && !(asIs && total <= theirs) ? rescale(total, ours, theirs) : total;
   const at = nav.findIndex((s) => s.userid === sub.userid);
   const go = (d: number) => { const s = nav[at + d]; if (s) onOpen(s.userid); };
 
@@ -121,7 +124,7 @@ export function GradeDesk({ course, account, a, sub, all, nav, team, grade, grad
     deduct(d);
   };
   const missing = missingQuestions(g, rubric);
-  const askSave = (then: "stay" | "next") => { if (quietSave.has(a.id) && !missing.length) void toMoodle(then); else { setQuiet(quietSave.has(a.id)); setConfirm(then); } };
+  const askSave = (then: "stay" | "next") => { if (quietSave.has(a.id) && !missing.length && !differ && !scale) void toMoodle(then); else { setQuiet(quietSave.has(a.id)); setConfirm(then); } };
 
   // Shortcuts by key position, so they work with a Hebrew keyboard too.
   const keyRef = useRef<(e: KeyboardEvent) => void>(() => {});
@@ -168,7 +171,7 @@ export function GradeDesk({ course, account, a, sub, all, nav, team, grade, grad
 
   async function toMoodle(then: "stay" | "next") {
     setConfirm(false);
-    if (total === null || busy) return;
+    if (total === null || busy || scale) return;
     setBusy(true);
     const fb = words().replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/\n/g, "<br>");
     try {
@@ -178,7 +181,7 @@ export function GradeDesk({ course, account, a, sub, all, nav, team, grade, grad
         const { clientFor } = await import("../moodle/sync");
         const c = await clientFor(account!), who = { assignId: a.assignId, userid: sub.userid, groupid: sub.groupId };
         const draft = files.length ? await draftWith(c, { ...who, members: group ? members : undefined }, files.map((f) => f.file)) : undefined;
-        await c.saveGrade(a.assignId, sub.userid, total, fb, group, draft);
+        await c.saveGrade(a.assignId, sub.userid, toSend, fb, group, draft);
         if (files.length) came = await arrived(c, who, files.map((f) => f.file));
       }
       await save((x) => ({ ...x, comment, savedToMoodle: Date.now() }));
@@ -339,11 +342,18 @@ export function GradeDesk({ course, account, a, sub, all, nav, team, grade, grad
             <h3 className="font-bold">{t("grading.confirmTitle")}</h3>
             <p className="text-sm">{t("grading.confirmText", { name: sub.name, total, max: rubricMax(rubric) })}{toGroup && sub.groupId ? ` ${t("grading.confirmGroup", { n: members.length })}` : ""}</p>
             <pre className="max-h-40 overflow-auto whitespace-pre-wrap rounded-xl bg-slate-50 p-2 font-sans text-xs" dir="auto">{words() || t("grading.noFeedback")}</pre>
+            {scale && <Alert tone="error">{t("grading.scaleOnly")}</Alert>}
+            {differ && total !== null && (
+              <div className="space-y-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900" data-other-max>
+                <p>{t("grading.otherMax", { ours, theirs })}</p>
+                {[false, true].map((v) => <label key={String(v)} className="flex items-center gap-2"><input type="radio" name="as-is" checked={(asIs && total <= theirs) === v} disabled={v && total > theirs} onChange={() => setAsIs(v)} /> {t(v ? "grading.sendAsIs" : "grading.sendScaled", { n: v ? total : rescale(total, ours, theirs), theirs })}</label>)}
+              </div>
+            )}
             {attaching && <p className="flex items-start gap-2 text-sm" data-attach-confirm><AppIcon n="clip" /> <span>{t("attach.confirm", { count: markedFiles.length })}</span></p>}
             {missing.length > 0 && <p className="rounded-xl pill-warn px-3 py-2 text-sm">{t("desk.missing", { list: missing.map((x) => x.label).join(", ") })}</p>}
             <p className="text-xs text-slate-500">{t("grading.confirmNote")}</p>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={quiet} onChange={(e) => setQuiet(e.target.checked)} />{t("desk.quiet")}</label>
-            <div className="flex justify-end gap-2"><Button variant="subtle" onClick={() => setConfirm(false)}>{t("grading.cancel")}</Button><Button onClick={() => { if (quiet) quietSave.add(a.id); else quietSave.delete(a.id); void toMoodle(confirm); }}>{t("grading.confirmSave")}</Button></div>
+            <div className="flex justify-end gap-2"><Button variant="subtle" onClick={() => setConfirm(false)}>{t("grading.cancel")}</Button><Button onClick={() => { if (quiet) quietSave.add(a.id); else quietSave.delete(a.id); void toMoodle(confirm); }} disabled={scale}>{t("grading.confirmSave")}</Button></div>
           </div>
         </div>, document.body)}
     </section>

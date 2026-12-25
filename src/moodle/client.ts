@@ -155,7 +155,7 @@ export class MoodleClient {
   }
 
   assignments(courseids: number[]) {
-    return this.call<{ courses: { id: number; assignments: { id: number; cmid: number; name: string; intro: string; duedate: number; configs?: { plugin: string; subtype: string; name: string; value: string }[] }[] }[] }>("mod_assign_get_assignments", { courseids });
+    return this.call<{ courses: { id: number; assignments: { id: number; cmid: number; name: string; intro: string; duedate: number; /** The maximum grade; below 0: a scale (its id), 0: not graded. */ grade?: number; configs?: { plugin: string; subtype: string; name: string; value: string }[] }[] }[] }>("mod_assign_get_assignments", { courseids });
   }
 
   /**

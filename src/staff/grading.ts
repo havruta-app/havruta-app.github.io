@@ -59,6 +59,9 @@ export function totalFor(g: Grade | undefined, r: Rubric): number | null {
   return Math.max(0, Math.min(max, Math.round((base - ded) * 100) / 100));
 }
 
+/** The same share of another maximum: 85 of 100 is 42.5 of 50. */
+export const rescale = (total: number, from: number, to: number) => (from > 0 ? Math.round((total / from) * to * 100) / 100 : total);
+
 export const isGraded = (g: Grade | undefined, r: Rubric) => totalFor(g, r) !== null;
 /** Graded here, or already graded in Moodle (perhaps by another TA). */
 export const isDone = (s: Sub, g: Grade | undefined, r: Rubric) => isGraded(g, r) || typeof s.moodleGrade === "number";

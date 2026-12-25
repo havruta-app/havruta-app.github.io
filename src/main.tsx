@@ -50,6 +50,8 @@ if (isMsalReturn()) {
    
     currentLang: () => i18n.language, onLangChange: (fn) => i18n.on("languageChanged", fn), setLang: setLanguage,
   }));
+  // Staff workspaces written before they were encrypted: once, quietly, after the code was typed.
+  if (!isDemo()) { const off = vault.subscribe(() => { if (!vault.isUnlocked()) return; off(); setTimeout(() => void import("./staff/workspace").then((m) => m.sealOldWorkspaces()).catch(() => {}), 6000); }); }
   setTimeout(() => { void import("./fonts-extra.css"); void import("./print.css"); }, 1500);
   // The first screen inside is a file of its own: ask for it now, while the data or the password screen is on.
   if (isDemo() || !isFirstVisit) void import("./pages/Dashboard").catch(() => {});

@@ -313,7 +313,7 @@ test("the marked file goes to the student's Moodle feedback with the grade, next
   });
   await page.route(`${SITE}/webservice/rest/server.php*`, async (r) => {
     const q = new URLSearchParams(r.request().postData() ?? ""), fn = q.get("wsfunction");
-    if (fn === "mod_assign_get_assignments") return json(r, { courses: [{ id: 5, assignments: [{ id: 11, cmid: 21, name: "HW 1", intro: "", duedate: 0, configs: [{ plugin: "file", subtype: "assignfeedback", name: "enabled", value: on }] }] }] });
+    if (fn === "mod_assign_get_assignments") return json(r, { courses: [{ id: 5, assignments: [{ id: 11, cmid: 21, name: "HW 1", intro: "", duedate: 0, grade: 50, configs: [{ plugin: "file", subtype: "assignfeedback", name: "enabled", value: on }] }] }] });
     if (fn === "mod_assign_get_submission_status") return json(r, { feedback: { plugins: [{ type: "file", fileareas: [{ area: "feedback_files", files: there.map((n) => ({ filename: n, fileurl: `${SITE}/webservice/pluginfile.php/9/assignfeedback_file/feedback_files/1/${n}` })) }] }] } });
     if (fn === "mod_assign_save_grade") { saved.push(q.toString()); there = [...new Set(up)]; return json(r, null); }
     return r.fallback();
@@ -333,18 +333,21 @@ test("the marked file goes to the student's Moodle feedback with the grade, next
   let downloads = 0; page.on("download", () => downloads++);
   await page.getByRole("button", { name: "Save to Moodle" }).click();
   await expect(page.locator("[data-attach-confirm]")).toBeVisible();
+  await expect(page.locator("[data-other-max]")).toContainText("4.5 out of 50"); // the rubric here is out of 100
   expect(up).toEqual([]); // nothing leaves before the confirmation
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/attach-confirm.png` });
   await page.getByRole("dialog", { name: /Save this grade/ }).getByRole("button", { name: /^Yes/ }).click();
   await expect(page.getByText("The grade and the marked file are in Moodle")).toBeVisible();
   expect(up).toEqual(["solution.pdf", "hw_graded.pdf"]);
   expect(saved).toHaveLength(1); expect(saved[0]).toContain("plugindata%5Bfiles_filemanager%5D=55");
+  expect(new URLSearchParams(saved[0]).get("grade")).toBe("4.5");
   expect(downloads).toBe(0);
   // Switched off by the grader: the grade alone, and Moodle's files are left as they are.
   await page.getByTestId("attach-marked").click();
   await page.getByRole("button", { name: "Save to Moodle" }).click();
   await expect(page.locator("[data-attach-confirm]")).toHaveCount(0);
+  await page.locator("[data-other-max] input").nth(1).check();
   await page.getByRole("dialog", { name: /Save this grade/ }).getByRole("button", { name: /^Yes/ }).click();
-  await expect.poll(() => saved.length).toBe(2); expect(saved[1]).not.toContain("files_filemanager");
+  await expect.poll(() => saved.length).toBe(2); expect(saved[1]).not.toContain("files_filemanager"); expect(new URLSearchParams(saved[1]).get("grade")).toBe("9");
   void on;
 });

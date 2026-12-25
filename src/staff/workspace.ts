@@ -2,9 +2,12 @@
  * The staff workspace of one course, kept on this device under kv "staff.ws.<courseId>".
  * It holds other people's grades, so it is device-local (never in cloud backups) and moves
  * between TAs only as a "team pack" file they choose to send (grades left out unless asked).
+ * It is written encrypted with the vault key: without the student's code it can't be read, also not from the browser's files.
  */
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, getKV, setKV } from "../db/db";
+import { vault, type Sealed } from "../crypto/vault";
+import { withTabLock } from "../sync/tabs";
 import { isDemo } from "../demo/mode";
 import type { Account, Assignment } from "../db/db";
 import { parseMoodleGrade, type Grade, type Question, type Rubric, type Split, type StaffTask, type Sub, type Ta } from "./grading";
@@ -37,17 +40,25 @@ export const emptyWorkspace = (): Workspace => ({ rubrics: {}, grades: {}, split
 export const wsKey = (courseId: string) => `staff.ws.${courseId}`;
 export const DEFAULT_RUBRIC: Rubric = { questions: [{ id: "q1", label: "1", max: 100 }], deductions: [] };
 
+const isSealed = (v: unknown): v is Sealed => !!v && typeof v === "object" && "iv" in v && "ct" in v;
 export async function readWs(courseId: string): Promise<Workspace> {
-  return { ...emptyWorkspace(), ...(await getKV<Partial<Workspace>>(wsKey(courseId), {})) };
+  const v = await getKV<Partial<Workspace> | Sealed>(wsKey(courseId), {});
+  return { ...emptyWorkspace(), ...(isSealed(v) ? await vault.openJSON<Partial<Workspace>>(v) : v) };
 }
 
-/** Read-modify-write in one transaction, so two quick edits don't lose each other. */
+/** Read-modify-write, one at a time (also between tabs), so two quick edits don't lose each other. */
 export async function updateWs(courseId: string, fn: (w: Workspace) => Workspace | void) {
-  await db.transaction("rw", db.kv, async () => {
-    const cur = await readWs(courseId);
-    const next = fn(cur) ?? cur;
-    await setKV(wsKey(courseId), { ...next, updatedAt: Date.now() });
-  });
+  if (!isDemo() && !vault.isUnlocked()) throw new Error("LOCKED"); // never write over what can't be read now
+  await withTabLock(wsKey(courseId), async () => {
+    const cur = await readWs(courseId), next = { ...(fn(cur) ?? cur), updatedAt: Date.now() };
+    await setKV(wsKey(courseId), isDemo() ? next : await vault.sealJSON(next)); // the demo holds made-up names only
+  }, { wait: true });
+}
+
+/** Workspaces from before they were encrypted. */
+export async function sealOldWorkspaces() {
+  if (isDemo() || !vault.isUnlocked()) return;
+  for (const r of await db.kv.where("key").startsWith("staff.ws.").toArray()) if (!isSealed(r.value)) await updateWs(r.key.slice("staff.ws.".length), () => {});
 }
 
 export function useWorkspace(courseId: string): Workspace | undefined {

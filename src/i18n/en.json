@@ -3863,7 +3863,11 @@
     "byQuestion": "By question",
     "questionLeft": "{{q}} · {{n}} left",
     "nextQuestion": "{{done}}: graded for everyone. Next: {{next}}",
-    "q": "Question {{q}}"
+    "q": "Question {{q}}",
+    "otherMax": "In Moodle this assignment is out of {{theirs}}, and the rubric here is out of {{ours}}.",
+    "sendScaled": "Send {{n}} out of {{theirs}} (the same share)",
+    "sendAsIs": "Send {{n}} as it is",
+    "scaleOnly": "This assignment is graded in Moodle with a scale of words (such as pass/fail), so a number can't be sent to it. Give the grade in Moodle."
   },
   "staffTeam": {
     "tab": "Team",

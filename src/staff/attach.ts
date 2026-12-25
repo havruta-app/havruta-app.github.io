@@ -30,15 +30,17 @@ export async function makeMarked(keys: string[]): Promise<{ key: string; pages: 
   return out;
 }
 
-/* Is "feedback files" on in this assignment? undefined: Moodle did not say. */
-const allowed = new Map<string, Promise<boolean | undefined>>();
-export function feedbackFilesOn(account: Account, course: Course, assignId: number): Promise<boolean | undefined> {
+/** What the assignment allows, as set in Moodle. undefined: Moodle did not say. */
+export interface AssignRules { /** "Feedback files" is on. */ files?: boolean; /** The highest grade it takes, or that it is graded by a scale of words. */ max?: number | "scale" }
+const allowed = new Map<string, Promise<AssignRules>>();
+export function assignRules(account: Account, course: Course, assignId: number): Promise<AssignRules> {
   const key = `${account.id}:${assignId}`;
   if (!allowed.has(key)) allowed.set(key, (async () => {
     const { clientFor } = await import("../moodle/sync");
     const r = await (await clientFor(account)).assignments([course.moodleId]);
-    return readAllowed(r.courses.flatMap((c) => c.assignments).find((a) => a.id === assignId)?.configs);
-  })().catch(() => { allowed.delete(key); return undefined; }));
+    const a = r.courses.flatMap((c) => c.assignments).find((x) => x.id === assignId), g = Number(a?.grade);
+    return { files: readAllowed(a?.configs), max: g > 0 ? g : g < 0 ? "scale" as const : undefined };
+  })().catch(() => { allowed.delete(key); return {}; }));
   return allowed.get(key)!;
 }
 export function readAllowed(configs?: { plugin: string; subtype: string; name: string; value: string }[]): boolean | undefined {
