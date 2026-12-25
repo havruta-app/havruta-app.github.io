@@ -144,6 +144,11 @@
     "autoWaiting": "Waiting for you to approve and log in to Moodle in the new tab…",
     "installExt": "Optional: the Havruta browser extension skips copying the link and connects in one click.",
     "extCancelled": "Cancelled.",
+    "signFirst": {
+      "title": "Log in to Moodle first",
+      "body": "This Moodle lets Havruta connect only after you have logged in to it. Open it, log in as usual, and come back to this tab. The connection goes on by itself.",
+      "open": "Open Moodle"
+    },
     "extUnverified": "Token received, but Moodle's signature didn't match this address exactly. Checking it with Moodle…",
     "extError": "The extension couldn't get a token ({{code}}).",
     "viaUniversity": "Log in through my university",

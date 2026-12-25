@@ -1,6 +1,6 @@
 /**
- * Some Moodle sites (Haifa) give the app its key only right after a fresh login, and answer a student who is already
- * logged in with an error page. Then the login is renewed by itself, in the same tab the student opened:
+ * Some Moodle sites (Haifa) give the app its key only right after a fresh login, and answer everyone else with an error
+ * page: a student who is already logged in, and also one who is not logged in at all. Then the login is renewed by itself, in the same tab the student opened:
  * first through the university's login, which usually passes without a question, and if that is not enough by logging
  * out of Moodle and in again. Each step happens once, so it always ends.
  */
@@ -11,11 +11,14 @@ import { ssoPath } from "./session.js";
  * instead of handing the key over) or "out" (a page after the logout). Answers "launch", "sso", "logout", "fail" or null.
  */
 export function nextStep(req, at, { sso = false, logout = false } = {}) {
-  if (req.step === "logout") return at === "blocked" ? null : "launch";
+  // Straight to the login: the app login of such a site shows its error to someone who is logged out too.
+  if (req.step === "logout") return at === "blocked" ? null : sso ? "sso" : "launch";
   if (at === "out") return null;
-  // Nobody is logged in, and still an error: this site refuses everyone, a new login would not help.
-  if (req.step === "last" || (at === "blocked" && !logout)) return "fail";
-  if (at === "home" && !req.step && !req.homed) return "launch";
+  // A login that was really made just now (after a logout, or by someone who was not logged in) but ended on the home page.
+  const fresh = req.step === "last" || (req.step === "sso" && req.out);
+  if (at === "home" && (!req.step || fresh) && !req.homed) return "launch";
+  // An error right after a new login: this site refuses everyone.
+  if (fresh) return "fail";
   if (at === "blocked" && !req.step && !req.homed && sso) return "sso";
   return logout && !req.homed ? "logout" : "fail";
 }

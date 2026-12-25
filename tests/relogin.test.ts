@@ -11,13 +11,23 @@ describe("a Moodle that gives the key only right after a login", () => {
     expect(R.nextStep({ step: "sso" }, "home", can)).toBe("logout");
     expect(R.nextStep({ step: "logout" }, "out")).toBe("launch");
     expect(R.nextStep({ step: "logout" }, "home")).toBe("launch");
+    expect(R.nextStep({ step: "logout" }, "out", { sso: true })).toBe("sso");
+    expect(R.nextStep({ step: "last" }, "home", can)).toBe("launch"); // the new login ended on the home page: once more
+    expect(R.nextStep({ step: "last", homed: true }, "blocked", can)).toBe("fail");
     expect(R.nextStep({ step: "last" }, "blocked", can)).toBe("fail");
-    expect(R.nextStep({ step: "last" }, "home", can)).toBe("fail");
+    expect(R.nextStep({ step: "last", homed: true }, "home", can)).toBe("fail");
   });
   it("without a known university login goes straight to the logout, and without either says so", () => {
     expect(R.nextStep(req, "blocked", { logout: true })).toBe("logout");
     expect(R.nextStep(req, "blocked")).toBe("fail");
-    expect(R.nextStep(req, "blocked", { sso: true })).toBe("fail"); // not logged in: this site refuses everyone
+  });
+  it("not logged in: opens the login, and gives up when even a new login gets an error", () => {
+    // Haifa's real answer to someone logged out is the same error page, without a logout link.
+    expect(R.nextStep(req, "blocked", { sso: true })).toBe("sso");
+    const out = { step: "sso", out: true };
+    expect(R.nextStep(out, "home", { logout: true })).toBe("launch");
+    expect(R.nextStep({ ...out, homed: true }, "home", { logout: true })).toBe("fail");
+    expect(R.nextStep(out, "blocked", { sso: true, logout: true })).toBe("fail");
   });
   it("a login that ended on the home page asks for the key once more, and does not log out for nothing", () => {
     expect(R.nextStep(req, "home", { logout: true })).toBe("launch");

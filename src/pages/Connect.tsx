@@ -2,7 +2,7 @@ import { createPortal } from "react-dom";
 import { vault } from "../crypto/vault";
 import { useFocusTrap } from "../components/useFocusTrap";
 import { ExtensionGuide } from "../components/ExtensionGuide";
-import { browserFamily, RELOGIN_VERSION, storeFor, storeHas, storeVersion } from "../moodle/extensionLinks";
+import { browserFamily, LOGIN_FIRST_FIXED, RELOGIN_VERSION, storeFor, storeHas, storeVersion } from "../moodle/extensionLinks";
 import { storePairLink } from "../moodle/pairLink";
 import { LinkGuide } from "../components/LinkGuide";
 import { AddressCheck } from "../components/AddressCheck";
@@ -37,6 +37,8 @@ const SessionConnect = lazy(() => import("../components/SessionMode").then((m) =
 
 /** Someone who came from an institution's own page (/bgu, /tau…) starts with it chosen. */
 const cameFrom = () => { try { return sessionStorage.getItem("havruta.from"); } catch { return null; } };
+
+const intoView = (el: HTMLElement | null) => el?.scrollIntoView({ block: "center" });
 
 export function Connect() {
   const [FIRST] = useState(() => INSTITUTIONS.find((i) => i.id === pickedOnMap()) ?? INSTITUTIONS.find((i) => i.id === `il-${cameFrom()}`) ?? INSTITUTIONS[0]);
@@ -82,6 +84,8 @@ export function Connect() {
   const [caps, setCaps] = useState<{ site: string; c: Capabilities } | null>(null);
   const [refused, setRefused] = useState(""); // the site whose app page showed an error just now
   const [failed, setFailed] = useState(""); // the site where the extension just stopped for any other reason: the tab was closed, no answer…
+  // Extension 0.12.0 gives up where Moodle shows its error to someone who is not logged in (Haifa): log in there first, then it goes on by itself.
+  const [signIn, setSignIn] = useState<"" | "ask" | "opened" | "done">("");
   const site = siteUrl.trim().replace(/\/+$/, "");
   useEffect(() => {
     let live = true;
@@ -123,7 +127,7 @@ export function Connect() {
   const onInstall = () => { step("connect-install", instName); track("onboarding", "desktop-extension-click"); };
 
   function choose(id: string) {
-    setInstId(id);
+    setInstId(id); setSignIn("");
     const i = INSTITUTIONS.find((x) => x.id === id);
     setSiteUrl(i ? resolveBaseUrl(i) : "https://");
     setMethod(i?.auth.includes("password") ? "password" : "token");
@@ -203,11 +207,26 @@ export function Connect() {
       setBusy(false);
       const code = e instanceof ExtensionTokenError ? e.code : errMsg(e);
       stuck(code);
-      if (code === "LAUNCH_BLOCKED") { setRefused(site); setMsg(null); return; }
+      if (code === "LAUNCH_BLOCKED") {
+        setMsg(null);
+        if (!signIn && inst?.ssoWantsUrl && relogin && site === resolveBaseUrl(inst) && extensionOutdated(extensionVersion(), LOGIN_FIRST_FIXED)) setSignIn("ask");
+        else setRefused(site);
+        return;
+      }
       setFailed(site); // the other way in is offered at once, not only after a second try
       setMsg(code === "CANCELLED" ? null : { tone: "error", text: t("connect.extError", { code }) });
     }
   }
+
+  const goOn = useRef(viaExtension);
+  goOn.current = viaExtension;
+  useEffect(() => {
+    if (signIn !== "opened") return;
+    const back = () => { if (document.hidden) return; setSignIn("done"); void goOn.current(); };
+    // Leaving for Moodle's tab hides this page; coming back is what counts.
+    document.addEventListener("visibilitychange", back);
+    return () => document.removeEventListener("visibilitychange", back);
+  }, [signIn]);
 
   /** The site gives apps no key: read it with the browser's own login, through the extension. */
   async function viaSession() {
@@ -363,7 +382,12 @@ export function Connect() {
         {(noKey || blocked || tried) && <Suspense fallback={null}><SessionConnect siteUrl={site} show={blocked || tried} tried={tried} busy={busy} onLogin={() => void viaSession()} onStandalone={() => go("courses")} onExtension={onExtFound} /></Suspense>}
         {(blocked || tried) && !noKey && <p className="text-xs text-slate-600">{t("session.orToken")}</p>}
         {linkFirst && linkLogin}
-        {extFirst && !later && (hasExt ? (
+        {(signIn === "ask" || signIn === "opened") && <section data-sign-in-first ref={intoView} role="status" className="space-y-3 rounded-2xl border border-brand-100 bg-brand-50 p-5">
+          <p className="font-semibold text-slate-900"><AppIcon n="cap" /> {t("connect.signFirst.title")}</p>
+          <p className="text-sm text-slate-700">{t("connect.signFirst.body")}</p>
+          <Button type="button" className="min-h-12 w-full text-base" onClick={() => { window.open(`${site}${inst?.ssoWantsUrl}${encodeURIComponent(`${site}/my/`)}`, "_blank", "noopener"); setSignIn("opened"); }}>{t("connect.signFirst.open")}</Button>
+        </section>}
+        {extFirst && !later && signIn !== "ask" && signIn !== "opened" && (hasExt ? (
           <section data-ext-ready className="space-y-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-5">
             <p role="status" className="font-semibold text-emerald-800"><AppIcon n="checkCircle" /> {t("connect.ext.ready")}</p>
             <Button type="button" className="min-h-12 w-full text-base md:min-h-12" onClick={viaExtension} disabled={busy}><AppIcon n="cap" /> {t("connect.viaUniversity")}</Button>

@@ -306,13 +306,13 @@ function inTurn(tabId, job) {
 async function step(tabId, at, logoutHref) {
   const req = await findByLaunchTab(tabId);
   if (!req || req.session || req.files) return;
-  const sso = at === "blocked" && !req.step ? ssoBack(req, req.sso ?? (await sessions.site(req.siteUrl))?.sso ?? (await sessions.onlySso(req.siteUrl))) : null;
+  const sso = (at === "blocked" && !req.step) || req.step === "logout" ? ssoBack(req, req.sso ?? (await sessions.site(req.siteUrl))?.sso ?? (await sessions.onlySso(req.siteUrl))) : null;
   const logout = logoutUrl(req.siteUrl, logoutHref);
   const next = nextStep(req, at, { sso: !!sso, logout: !!logout });
   if (!next) return;
   if (next === "fail") return finish(req, { ok: false, error: "LAUNCH_BLOCKED" });
   const last = req.step === "logout";
-  await setReq({ ...req, step: next === "launch" ? (last ? "last" : req.step) : next, homed: req.homed || (next === "launch" && !last) });
+  await setReq({ ...req, step: last ? "last" : next === "launch" ? req.step : next, out: req.out || (at === "blocked" && !req.step && !logout), homed: req.homed || (next === "launch" && !last) });
   await chrome.tabs.update(tabId, { url: next === "sso" ? sso : next === "logout" ? logout : launchUrl(req) }).catch(() => {});
   // Some universities end their own login too and stay on a page of theirs, which the extension cannot see.
   if (next === "logout") setTimeout(() => void inTurn(tabId, async () => { if ((await getReq(req.id))?.step === "logout") await step(tabId, "out"); }), 6000);

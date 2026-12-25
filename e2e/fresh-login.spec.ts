@@ -8,11 +8,14 @@ import { join, resolve } from "node:path";
 import { chromium, expect, test } from "@playwright/test";
 import * as F from "../tests/fixtures/moodlePages";
 
-/** `wants`: the login page returns where it was asked to; `again`: it logs in again also a student who is logged in; `never`: no key at all. */
-const CASES = {
+/** `strict`: like Haifa, an error page also for someone who is not logged in. `wants`: the login page returns where it was asked to; `again`: it logs in again also a student who is logged in; `never`: no key at all. */
+const CASES: Record<string, { wants: boolean; again: boolean; never: boolean; signedIn: boolean; outs: number; strict?: boolean }> = {
   "the university's login is enough": { wants: true, again: true, never: false, signedIn: true, outs: 0 },
   "only a logout helps, and the launch cookie brings the student back": { wants: false, again: false, never: false, signedIn: true, outs: 1 },
   "not logged in yet": { wants: false, again: false, never: false, signedIn: false, outs: 0 },
+  "not logged in, and an error page instead of the login": { wants: true, again: true, never: false, signedIn: false, outs: 0, strict: true },
+  "the same, and the login forgets where to return": { wants: false, again: true, never: false, signedIn: false, outs: 0, strict: true },
+  "logged in, only a logout helps, and an error page after it": { wants: true, again: false, never: false, signedIn: true, outs: 1, strict: true },
   "a site that never gives a key ends with the other ways to connect": { wants: true, again: true, never: true, signedIn: true, outs: 1 },
 };
 for (const [name, c] of Object.entries(CASES)) test(`key only after a fresh login: ${name}`, async () => {
@@ -46,8 +49,8 @@ for (const [name, c] of Object.entries(CASES)) test(`key only after a fresh logi
     if (u.pathname === "/admin/tool/mobile/launch.php") {
       m.launches++;
       const keep = `tool_mobile_launch=${encodeURIComponent(m.url + req.url)}; Path=/`;
-      if (!user) return to(`${m.url}/auth/saml2/login.php`, [keep]);
-      if (!m.fresh || c.never) { m.fresh = false; res.setHeader("Set-Cookie", keep); return html(`<html><body id="page-admin-tool-mobile-launch"><a href="${m.url}/login/logout.php?sesskey=Ab12">התנתקות</a><div class="errorbox" data-rel="fatalerror"><p class="errormessage">התוסף לא הוגדר או לא זמין</p></div></body></html>`, 404); }
+      if (!user && !c.strict) return to(`${m.url}/auth/saml2/login.php`, [keep]);
+      if (!m.fresh || c.never) { m.fresh = false; res.setHeader("Set-Cookie", keep); return html(`<html><body id="page-admin-tool-mobile-launch">${user ? `<a href="${m.url}/login/logout.php?sesskey=Ab12">התנתקות</a>` : ""}<div class="errorbox" data-rel="fatalerror"><p class="errormessage">התוסף לא הוגדר או לא זמין</p></div></body></html>`, 404); }
       const sign = createHash("md5").update(m.url + u.searchParams.get("passport")).digest("hex");
       return to(`moodlemobile://token=${Buffer.from(`${sign}:::${token}`).toString("base64")}`);
     }

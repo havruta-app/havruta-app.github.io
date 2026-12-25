@@ -63,3 +63,33 @@ test.describe("phone", () => {
     await expect(page.locator(`a[href="${STORE}"]`)).toHaveCount(0);
   });
 });
+
+test("Haifa with extension 0.12.0 and nobody logged in to Moodle: asks for that login, then goes on by itself", async ({ page, context }) => {
+  // Stands in for the extension: it gives up the first time, as 0.12.0 does on Haifa's error page.
+  await page.addInitScript(() => {
+    addEventListener("DOMContentLoaded", () => { document.documentElement.dataset.havrutaExtension = "0.12.0"; });
+    const w = window as unknown as { asked: number }; w.asked = 0;
+    addEventListener("message", (e) => {
+      if (e.data?.type !== "havruta:request-token") return;
+      w.asked++;
+      postMessage({ type: "havruta:token-result", requestId: e.data.requestId, ok: false, error: "LAUNCH_BLOCKED" }, location.origin);
+    });
+  });
+  await context.route("https://mw26.haifa.ac.il/**", (r) => r.fulfill({ contentType: "text/html", body: "<h1>login</h1>" }));
+  await context.route("https://mw27.haifa.ac.il/**", (r) => r.fulfill({ contentType: "text/html", body: "<h1>login</h1>" }));
+  await toConnect(page, "he");
+  await page.locator("select").filter({ has: page.locator("option[value=il-haifa]") }).selectOption("il-haifa");
+  await page.locator("[data-ext-ready] button").first().click();
+  const first = page.locator("[data-sign-in-first]");
+  await expect(first).toBeVisible();
+  await expect(page.locator("[data-session-connect]")).toHaveCount(0);
+  if (process.env.EXT_SHOTS) await page.screenshot({ path: `${process.env.EXT_SHOTS}/signfirst.png` });
+  const [tab] = await Promise.all([context.waitForEvent("page"), first.getByRole("button").click()]);
+  expect(tab.url()).toMatch(/^https:\/\/mw\d\d\.haifa\.ac\.il\/auth\/saml2\/login\.php\?passive=off&wants=https%3A%2F%2Fmw\d\d\.haifa\.ac\.il%2Fmy%2F$/);
+  await tab.close();
+  await page.bringToFront();
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expect.poll(() => page.evaluate(() => (window as unknown as { asked: number }).asked)).toBe(2);
+  await expect(first).toHaveCount(0);
+  await expect(page.locator("[data-session-connect]")).toBeVisible(); // still refused: now the other way in
+});
