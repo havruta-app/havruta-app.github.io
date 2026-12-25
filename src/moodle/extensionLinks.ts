@@ -11,6 +11,8 @@ export const EDGE_ADDONS_URL: string = "";
 export const FIREFOX_ADDONS_URL: string = "";
 /** The version live in the stores. Raise it once an update is approved: features that need a newer one say so until then. */
 export const STORE_VERSION = "0.9.0";
+/** The first version that works where Moodle gives the key only right after a login (Haifa): it logs in again by itself. */
+export const RELOGIN_VERSION = "0.12.0";
 
 /** The test copy of the site. The stores' extension answers only the live site, so here a test version is offered instead. */
 export const isTestSite = (host = typeof location === "undefined" ? "" : location.hostname) => host === "havruta-dev.pages.dev";

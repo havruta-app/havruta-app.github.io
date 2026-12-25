@@ -2,14 +2,14 @@ import { createPortal } from "react-dom";
 import { vault } from "../crypto/vault";
 import { useFocusTrap } from "../components/useFocusTrap";
 import { ExtensionGuide } from "../components/ExtensionGuide";
-import { browserFamily, STORE_VERSION, storeFor, storeHas } from "../moodle/extensionLinks";
+import { browserFamily, RELOGIN_VERSION, STORE_VERSION, storeFor, storeHas } from "../moodle/extensionLinks";
 import { storePairLink } from "../moodle/pairLink";
 import { LinkGuide } from "../components/LinkGuide";
 import { AddressCheck } from "../components/AddressCheck";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { StuckHelp } from "../components/StuckHelp";
-import { INSTITUTIONS, resolveBaseUrl, accountLabel } from "../moodle/institutions";
+import { INSTITUTIONS, pickedOnMap, resolveBaseUrl, accountLabel } from "../moodle/institutions";
 import { connectAccount, connectSession, syncAccount } from "../moodle/sync";
 import { probe, type Capabilities } from "../moodle/capabilities";
 import { MoodleError } from "../moodle/client";
@@ -39,19 +39,20 @@ const SessionConnect = lazy(() => import("../components/SessionMode").then((m) =
 const cameFrom = () => { try { return sessionStorage.getItem("havruta.from"); } catch { return null; } };
 
 export function Connect() {
-  const [FIRST] = useState(() => INSTITUTIONS.find((i) => i.id === `il-${cameFrom()}`) ?? INSTITUTIONS[0]);
+  const [FIRST] = useState(() => INSTITUTIONS.find((i) => i.id === pickedOnMap()) ?? INSTITUTIONS.find((i) => i.id === `il-${cameFrom()}`) ?? INSTITUTIONS[0]);
+  const byAddress = pickedOnMap() === "custom";
   const { t, i18n } = useTranslation();
   const [send, setSend] = useState(false);
   const lang = i18n.language as "he" | "en";
-  const [instId, setInstId] = useState(FIRST.id);
+  const [instId, setInstId] = useState(byAddress ? "custom" : FIRST.id);
   const inst = INSTITUTIONS.find((i) => i.id === instId);
   // On a phone the easier way comes first, once: from a computer, or a code or backup from it. Connecting here stays one tap away.
-  const [bridge, setBridge] = useState(() => onPhone() && !staysOnPhone() && !hasReconnect() && !FIRST.passwordFirst);
+  const [bridge, setBridge] = useState(() => onPhone() && !staysOnPhone() && !hasReconnect() && (byAddress || !FIRST.passwordFirst));
   const [join, setJoin] = useState(false); // a backup was found: its code is asked for here
   const google = useLiveQuery(() => gdrive.available(), [], false);
   const [editUrl, setEditUrl] = useState(false);
   const [done, setDone] = useState<number | null>(null); // connected: how many courses, shown with "bring it to the phone"
-  const [siteUrl, setSiteUrl] = useState(resolveBaseUrl(FIRST));
+  const [siteUrl, setSiteUrl] = useState(byAddress ? "https://" : resolveBaseUrl(FIRST));
   const [method, setMethod] = useState<"password" | "token">(FIRST.auth.includes("password") ? "password" : "token");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -68,10 +69,9 @@ export function Connect() {
   const browserLogin = !inst || inst.auth.includes("sso");
   const passwordFirst = !!inst?.passwordFirst;
   const relogin = !!inst?.launchNeedsRelogin;
-  // There an extension without session mode ends on Moodle's error page, and the copied link gives more than session mode
-  // does (submitting, the phone). So the link comes first, and the extension is offered only in a version that works.
-  const linkFirst = relogin && !passwordFirst;
-  const extWorks = !linkFirst || (hasExt ? !extensionOutdated(extensionVersion(), "0.9.0") : storeHas("0.9.0"));
+  // There an older extension ends on Moodle's error page. Until the student (or the store) has one that renews the
+  // login by itself, the copied link comes first and the extension is not offered.
+  const linkFirst = relogin && !passwordFirst && !(hasExt ? !extensionOutdated(extensionVersion(), RELOGIN_VERSION) : storeHas(RELOGIN_VERSION));
   // Copy-the-link login: started here, finished when the student pastes Moodle's app link.
   const [linkStarted, setLinkStarted] = useState(() => !!pendingLinkLogin());
   // What went wrong with the pasted link, shown right under the paste field (never silently ignored).
@@ -194,7 +194,7 @@ export function Connect() {
     setBusy(true);
     setMsg({ tone: "info", text: t("connect.autoWaiting") });
     try {
-      const res = await requestTokenViaExtension(siteUrl.trim().replace(/\/+$/, ""));
+      const res = await requestTokenViaExtension(siteUrl.trim().replace(/\/+$/, ""), inst?.ssoWantsUrl);
       setToken(res.token);
       if (!res.verified) setMsg({ tone: "info", text: t("connect.extUnverified") });
       await connect({ token: res.token });
@@ -270,7 +270,7 @@ export function Connect() {
               <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-emerald-600 text-xs font-bold text-white">2</span>
               <div className="min-w-0 flex-1 space-y-1">
                 <p>{t("connect.link.step2")}</p>
-                <LinkGuide ext={!passwordFirst && extWorks} />
+                <LinkGuide ext={!passwordFirst && !linkFirst} />
               </div>
             </li>
             <li className="flex gap-3">
@@ -291,7 +291,7 @@ export function Connect() {
         </section>;
 
   // One click with the extension is the way on a computer. Everything else waits, folded, below it.
-  const extFirst = !noKey && !blocked && browserLogin && !passwordFirst && extWorks && family !== "other";
+  const extFirst = !noKey && !blocked && browserLogin && !passwordFirst && !linkFirst && family !== "other";
   const [other, setOther] = useState(() => linkStarted || (!store && !hasExtension()));
   // Firefox has no store page yet: a promise of one click with no button under it helps nobody, so the link comes first there.
   const later = extFirst && !hasExt && family === "firefox" && !store;

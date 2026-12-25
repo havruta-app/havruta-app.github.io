@@ -10,6 +10,7 @@ import { AppIcon, loadIcons } from "../components/ui/AppIcons";
 import { reducedMotion } from "../components/fx";
 import { watchSpotlight } from "../components/spotlight";
 import { HeroMascotStage } from "./HeroMascotStage";
+import { pickOnMap } from "../moodle/institutions";
 
 const Bento = lazy(() => import("./Bento"));
 export type Way = "moodle" | "solo";
@@ -52,7 +53,7 @@ export default function Landing({ onStart, started }: { onStart: (way?: Way) => 
           {!started && <li><button type="button" onClick={() => onStart("solo")} className="min-h-9 font-semibold l-i underline l-u">{t("welcome.solo")}</button></li>}
         </ul>
       </section>
-      <Suspense fallback={<div className="min-h-screen" />}><Bento actions={actions} /></Suspense>
+      <Suspense fallback={<div className="min-h-screen" />}><Bento actions={actions} onPick={started ? undefined : (id) => { pickOnMap(id); onStart("moodle"); }} /></Suspense>
     </div>
   );
 }

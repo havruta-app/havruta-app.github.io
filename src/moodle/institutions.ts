@@ -43,6 +43,11 @@ export interface Institution {
   canonicalCodeRules?: RegExp[];
 }
 
+const PICK = "havruta.pick";
+/** Chosen on the map of the opening screen: an id of this list, or "custom" for one that is connected by its address. Until the tab closes. */
+export function pickOnMap(id: string) { try { sessionStorage.setItem(PICK, id); } catch { /* private mode: the list is there */ } }
+export function pickedOnMap(): string | null { try { return sessionStorage.getItem(PICK); } catch { return null; } }
+
 export function institutionById(id: string): Institution | undefined {
   return INSTITUTIONS.find((i) => i.id === id);
 }

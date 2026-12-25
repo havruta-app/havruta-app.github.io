@@ -870,7 +870,7 @@
       "plan2": "Timetable 3: Tuesdays off",
       "next": "Next timetable",
       "campusT": "Works with your university's Moodle",
-      "campusB": "Universities and colleges across Israel. You can connect several at once.",
+      "campusB": "Turn the map, zoom in and find yours. You can connect several institutions together.",
       "p1": "Dana",
       "p2": "Yoav"
     },
@@ -939,6 +939,26 @@
           "Untitled file"
         ]
       }
+    },
+    "map": {
+      "alt": "A map of Israel with {{n}} institutions. You can also pick one from the list.",
+      "in": "Zoom in",
+      "out": "Zoom out",
+      "home": "Back to the whole country",
+      "listed": "Ready in our list",
+      "byAddress": "By its Moodle address",
+      "find": "Find a university, college or city",
+      "none": "Not found. If your institution has a Moodle, you can connect it by its address.",
+      "some_one": "1 institution",
+      "some_other": "{{count}} institutions",
+      "all": "{{n}} institutions on the map. Tap a pin to see what works there.",
+      "ready": "In our list, address checked",
+      "unchecked": "In our list. We have not checked the address yet",
+      "address": "Connect with your institution's Moodle address",
+      "catalog": "Its courses are already in the timetable",
+      "campus_one": "Campus map inside",
+      "campus_other": "Maps of {{count}} campuses inside",
+      "connect": "Connect this one"
     }
   },
   "footer": {

@@ -1,7 +1,7 @@
 /** Talks to the Havruta browser extension (see /extension) through window.postMessage. */
 
 /** Version of the extension zip this build of the site ships (kept in step with extension/manifest.json by a test). */
-export const LATEST_EXTENSION = "0.11.0";
+export const LATEST_EXTENSION = "0.12.0";
 
 /** true when the installed extension is older than the one this site ships. */
 export function extensionOutdated(installed: string | null, latest = LATEST_EXTENSION): boolean {
@@ -35,8 +35,8 @@ export class ExtensionTokenError extends Error {
   constructor(public code: string) { super(code); }
 }
 
-/** Ask the extension to fetch a Moodle mobile token for siteUrl. The user approves and logs in in a new tab. */
-export function requestTokenViaExtension(siteUrl: string, timeoutMs = 10 * 60 * 1000): Promise<{ token: string; verified: boolean }> {
+/** Ask the extension to fetch a Moodle mobile token for siteUrl. The user approves and logs in in a new tab. `sso`: the site's university login, when we know it. */
+export function requestTokenViaExtension(siteUrl: string, sso?: string, timeoutMs = 10 * 60 * 1000): Promise<{ token: string; verified: boolean }> {
   const requestId = crypto.randomUUID();
   return new Promise((resolve, reject) => {
     const onMsg = (e: MessageEvent) => {
@@ -49,7 +49,7 @@ export function requestTokenViaExtension(siteUrl: string, timeoutMs = 10 * 60 * 
     const timer = setTimeout(() => { cleanup(); reject(new ExtensionTokenError("TIMEOUT")); }, timeoutMs);
     const cleanup = () => { clearTimeout(timer); window.removeEventListener("message", onMsg); };
     window.addEventListener("message", onMsg);
-    window.postMessage({ type: "havruta:request-token", siteUrl, requestId }, location.origin);
+    window.postMessage({ type: "havruta:request-token", siteUrl, requestId, sso }, location.origin);
   });
 }
 
