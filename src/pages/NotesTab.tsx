@@ -137,7 +137,7 @@ export function NotesTab({ courseId, courseName, open: openId, compact }: { cour
             {!compact && <Button variant="subtle" onClick={() => setStudio(true)} title={t("studio.withPdf")} aria-label={t("studio.withPdf")}><AppIcon n="book" /></Button>}
           </div>
           <div className="flex items-center gap-1">
-            <button type="button" onClick={() => setNotion(true)} className="min-h-9 flex-1 rounded-lg px-2 text-start text-sm text-brand-700 hover:bg-brand-50"><AppIcon n="download" /> {t("notion.button")}</button>
+            <button type="button" onClick={() => setNotion(true)} className="act flex-1 text-start"><AppIcon n="download" /> {t("notion.button")}</button>
             {!compact && <button type="button" onClick={() => fold(true)} aria-label={t("notes.hideList")} title={t("notes.hideList")} className="hidden min-h-9 min-w-9 rounded-lg text-slate-500 hover:bg-slate-100 lg:block"><AppIcon n="panel" /></button>}
           </div>
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("notes.search")} aria-label={t("notes.search")} />
@@ -281,11 +281,11 @@ function Editor({ note, all, onOpen, compact, onSheet, onList, onUnfold, courseN
   return (
     <section className="min-w-0 space-y-3" aria-label={title}>
       <div className="flex flex-wrap items-center gap-2">
-        {!compact && <button type="button" onClick={onList} className="min-h-10 rounded-lg px-2 text-sm text-brand-700 hover:bg-brand-50 lg:hidden"><AppIcon n="prev" /> {t("notes.toList")}</button>}
+        {!compact && <button type="button" onClick={onList} className="act lg:hidden"><AppIcon n="prev" /> {t("notes.toList")}</button>}
         {!compact && onUnfold && <button type="button" onClick={onUnfold} aria-label={t("notes.showList")} title={t("notes.showList")} className="hidden min-h-9 min-w-9 rounded-lg text-slate-500 hover:bg-slate-100 lg:block"><AppIcon n="panel" /></button>}
         <input value={title} onChange={(e) => setTitle(e.target.value)} aria-label={t("notes.title")} className="min-w-0 flex-1 rounded-lg bg-transparent px-1 text-xl font-bold outline-none focus:ring-2 focus:ring-brand-300" />
-        <div role="group" aria-label={t("notes.view")} className="flex rounded-lg ring-1 ring-slate-200">
-          {(["edit", "split", "preview"] as const).map((m) => <button key={m} onClick={() => setMode(m)} aria-pressed={mode === m} className={`px-2.5 py-1 text-xs ${m === "split" ? "hidden lg:block" : ""} ${mode === m ? "bg-brand-700 text-white" : "bg-white"} first:rounded-s-lg last:rounded-e-lg`}>{t(`notes.mode.${m}`)}</button>)}
+        <div role="group" aria-label={t("notes.view")} className="flex overflow-hidden rounded-lg ring-1 ring-slate-200">
+          {(["edit", "split", "preview"] as const).map((m) => <button key={m} onClick={() => setMode(m)} aria-pressed={mode === m} className={`px-2.5 py-1 text-xs ${m === "split" ? "hidden lg:block" : ""} ${mode === m ? "bg-brand-700 text-white" : "bg-white"}`}>{t(`notes.mode.${m}`)}</button>)}
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-3 text-xs">
@@ -338,9 +338,9 @@ function Editor({ note, all, onOpen, compact, onSheet, onList, onUnfold, courseN
 
       <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
         <span role="status">{dirty ? <><AppIcon n="hourglass" /> {t("notes.saving")}</> : <><AppIcon n="check" /> {t("notes.savedAt", { at: ago(note.updatedAt, i18n.language) })}</>}</span>
-        <button type="button" onClick={() => setHistory((h) => !h)} className="text-brand-700 hover:underline" aria-expanded={history}><AppIcon n="history" /> {t("notes.history", { count: note.versions.length })}</button>
+        <button type="button" onClick={() => setHistory((h) => !h)} className="act" aria-expanded={history}><AppIcon n="history" /> {t("notes.history", { count: note.versions.length })}</button>
         <SendToNotes title={title} markdown={body} className="ms-auto text-xs" />
-        <button type="button" onClick={remove} className="text-red-700 hover:underline"><AppIcon n="trash" /> {t("notes.delete")}</button>
+        <button type="button" onClick={remove} className="act text-red-700"><AppIcon n="trash" /> {t("notes.delete")}</button>
       </div>
       {history && <History note={note} current={body} onRestore={(b) => setBody(b)} />}
       {cards && <Suspense fallback={null}><NoteCards courseId={note.courseId} notes={cards} onClose={() => setCards(null)} /></Suspense>}

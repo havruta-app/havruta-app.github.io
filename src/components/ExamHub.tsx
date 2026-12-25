@@ -65,7 +65,7 @@ export default function ExamHub({ courseId, onTab }: { courseId: string; onTab: 
   const ready = useMemo(() => (syl ? readiness(topicsFrom(sections, syl), syl, { examOnly: Object.values(syl.items).some((x) => x.exam) }) : null), [sections, syl]);
   const fmt = new Intl.DateTimeFormat(i18n.language, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
-  const tile = "flex min-h-24 flex-col items-start gap-1 card rounded-2xl bg-white p-4 text-start shadow-sm transition hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-md active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-brand-600";
+  const tile = "flex min-h-24 flex-col items-start gap-1 card rounded-2xl bg-white p-4 text-start shadow-sm transition hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-md active:scale-[0.99]";
 
   return (
     <div data-tour="exam-hub" className="space-y-4">
@@ -73,8 +73,8 @@ export default function ExamHub({ courseId, onTab }: { courseId: string; onTab: 
         <div className="flex items-center gap-2"><h2 className="min-w-0 flex-1 font-semibold"><AppIcon n="hourglass" /> {t("examHub.countdown")}</h2><AskButton place="exam" courseId={courseId} /></div>
         {upcoming.length === 0 ? (
           <p className="text-sm text-slate-600">{t("examHub.noExam")}{" "}
-            <a className="text-brand-700 underline" href="#/schedule">{t("examHub.importExams")}</a>{" · "}
-            <a className="text-brand-700 underline" href="#/calendar?quickAdd=1">{t("examHub.addExam")}</a>
+            <a className="act" href="#/schedule">{t("examHub.importExams")}</a>{" · "}
+            <a className="act" href="#/calendar?quickAdd=1">{t("examHub.addExam")}</a>
           </p>
         ) : (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -105,7 +105,7 @@ export default function ExamHub({ courseId, onTab }: { courseId: string; onTab: 
               : <span>{t("examHub.needOk", { target: need.target })} <b className="text-lg text-brand-800">{Math.ceil(need.required)}</b>{need.byMinExam ? ` (${t("examHub.minExam")})` : ""}</span>}
           </p>
         )}
-        <button type="button" className="text-sm text-brand-700 underline" onClick={() => onTab("grades")}>{t("examHub.fullCalc")}</button>
+        <button type="button" className="act" onClick={() => onTab("grades")}>{t("examHub.fullCalc")}</button>
       </Card>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">

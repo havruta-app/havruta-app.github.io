@@ -109,7 +109,7 @@ export function SettingsPage() {
       <PageTitle n="gear" tone="slate">{t("settings.title")}</PageTitle>
       <div className="flex items-center gap-3 text-sm">
         <span className="text-slate-500">{t("settings.groupsHint")}</span>
-        <button type="button" className="ms-auto font-medium text-brand-700 hover:underline" onClick={() => setAll(openIds.length < GROUPS.length)}>
+        <button type="button" className="act ms-auto" onClick={() => setAll(openIds.length < GROUPS.length)}>
           {openIds.length < GROUPS.length ? t("settings.openAll") : t("settings.closeAll")}
         </button>
       </div>
@@ -180,8 +180,8 @@ export function SettingsPage() {
         <h2 className="font-semibold">{t("settings.about")}</h2>
         <p className="text-sm text-slate-600">{t("settings.aboutBody")}</p>
         <p className="mt-2 text-xs text-slate-400" dir="ltr">{t("settings.version")}: {__RELEASE__} ({__APP_VERSION__})</p>
-        <button type="button" onClick={() => { location.hash = "#/"; setTimeout(startTour, 300); }} className="mt-2 text-sm font-medium text-brand-700 underline-offset-2 hover:underline"><AppIcon n="compass" /> {t("tour.replay")}</button>
-        <button type="button" onClick={() => setNews(true)} className="ms-3 mt-2 text-sm font-medium text-brand-700 underline-offset-2 hover:underline"><AppIcon n="sparkles" /> {t("whatsNew.title")}</button>
+        <button type="button" onClick={() => { location.hash = "#/"; setTimeout(startTour, 300); }} className="act mt-2"><AppIcon n="compass" /> {t("tour.replay")}</button>
+        <button type="button" onClick={() => setNews(true)} className="act ms-3 mt-2"><AppIcon n="sparkles" /> {t("whatsNew.title")}</button>
         {news && <Suspense fallback={null}><WhatsNewDialog onClose={() => setNews(false)} /></Suspense>}
         <StuckHelp className="mt-2" />
       </Card>

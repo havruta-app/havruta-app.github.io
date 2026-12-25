@@ -80,7 +80,7 @@ export default function PhoneCalendarDialog({ onClose }: { onClose: () => void }
           </ol>
           <div className="flex flex-wrap gap-2">
             <Button variant="subtle" onClick={() => void ics()}><AppIcon n="download" /> {t("phonecal.ics")}</Button>
-            <a href="#/settings#set-reminders" onClick={onClose} className="inline-flex min-h-10 items-center rounded-xl px-3 text-sm font-medium text-brand-700 hover:bg-brand-50"><AppIcon n="link" /> {t("phonecal.live")}</a>
+            <a href="#/settings#set-reminders" onClick={onClose} className="act rounded-xl px-3"><AppIcon n="link" /> {t("phonecal.live")}</a>
           </div>
         </section>
 

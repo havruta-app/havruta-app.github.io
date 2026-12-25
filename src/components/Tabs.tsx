@@ -1,5 +1,4 @@
 /** Rows of choices: the sliding pill, and the tab row. Apart from ui.tsx, so the first screen doesn't load them. */
-import { useNarrow } from "../workspace/pane";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppIcon } from "./ui/AppIcons";
 
@@ -15,7 +14,7 @@ export function Pill({ at }: { at: unknown }) {
       if (on) { el.style.width = `${on.offsetWidth}px`; el.style.transform = `translateX(${on.offsetLeft}px)`; }
     };
     put();
-    const ro = new ResizeObserver(put); ro.observe(row);
+    const ro = new ResizeObserver(put); ro.observe(row); for (const x of row.children) if (x !== el) ro.observe(x);
     return () => ro.disconnect();
   }, [at]);
   return <span ref={ref} aria-hidden className="seg-on" />;
@@ -25,12 +24,7 @@ export function Pill({ at }: { at: unknown }) {
  * A tab row. When the tabs are wider than the page (course tabs on a narrow window) the row scrolls:
  * arrows appear at the ends, a mouse can drag it or use the wheel, and the selected tab is kept in view.
  */
-/** On a phone, tabs marked `extra` sit in a "More" menu at the end of the row; the open one stays visible. */
-export function Tabs<T extends string>({ value, onChange, items: all, moreLabel }: { value: T; onChange: (v: T) => void; items: { id: T; label: string; icon?: string; badge?: number; extra?: boolean }[]; moreLabel?: string }) {
-  const narrow = useNarrow(640);
-  const [menu, setMenu] = useState(false);
-  const tucked = moreLabel && narrow ? all.filter((i) => i.extra && i.id !== value) : [];
-  const items = all.filter((i) => !tucked.includes(i)), moreBadge = tucked.reduce((n, i) => n + (i.badge ?? 0), 0);
+export function Tabs<T extends string>({ value, onChange, items, plain }: { plain?: boolean; value: T; onChange: (v: T) => void; items: { id: T; label: string; icon?: string; badge?: number }[] }) {
   const row = useRef<HTMLDivElement>(null), thumb = useRef<HTMLSpanElement>(null);
   const [edge, setEdge] = useState({ start: false, end: false });
   const drag = useRef<{ x: number; left: number; moved: boolean } | null>(null);
@@ -50,6 +44,7 @@ export function Tabs<T extends string>({ value, onChange, items: all, moreLabel 
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);
+    for (const x of el.children) if (x !== thumb.current) ro.observe(x); // icons and counters arrive late and widen a tab
     return () => ro.disconnect();
   }, [measure, items.length]);
   // Keep the selected tab in view by scrolling the row only (never the page).
@@ -88,16 +83,13 @@ export function Tabs<T extends string>({ value, onChange, items: all, moreLabel 
         <span ref={thumb} aria-hidden className="seg-on" />
         {items.map((it) => (
           <button key={it.id} role="tab" aria-selected={value === it.id} onClick={() => onChange(it.id)} aria-label={it.badge ? `${it.label} (${it.badge})` : it.label}
-            className={`relative flex min-h-10 flex-none items-center gap-1.5 whitespace-nowrap rounded-xl px-3 text-sm font-medium transition ${value === it.id ? "text-slate-900" : "text-slate-600 hover:text-slate-900"}`}>
-            {it.icon && <span aria-hidden className={value === it.id ? "text-[var(--course-text,var(--color-brand-700))]" : ""}><AppIcon n={it.icon} /></span>}
+            className={`relative flex min-h-10 flex-none items-center gap-1.5 whitespace-nowrap rounded-xl ${plain ? "max-sm:grow max-sm:justify-center max-sm:gap-1 max-sm:px-1" : ""} px-3 text-sm font-medium transition ${value === it.id ? "text-slate-900" : "text-slate-600 hover:text-slate-900"}`}>
+            {it.icon && <span aria-hidden className={`${plain ? "max-sm:hidden" : ""} ${value === it.id ? "text-[var(--course-text,var(--color-brand-700))]" : ""}`}><AppIcon n={it.icon} /></span>}
             {it.label}
             {!!it.badge && <span className={`rounded-full px-1.5 text-[11px] font-semibold ${value === it.id ? "bg-brand-700 text-white" : "bg-slate-200 text-slate-600"}`}>{it.badge}</span>}
           </button>
         ))}
-        {tucked.length > 0 && <button type="button" aria-expanded={menu} onClick={() => setMenu(!menu)} className="flex items-center gap-1.5 whitespace-nowrap px-3 py-2.5 text-sm font-medium text-slate-500"><AppIcon n="dots" /> {moreLabel}{moreBadge > 0 && <span className="rounded-full bg-slate-200 px-1.5 text-[11px] font-semibold text-slate-600">{moreBadge}</span>}</button>}
       </div>
-      {menu && tucked.length > 0 && <div className="mt-2 grid grid-cols-2 gap-2" data-testid="more-tabs">{tucked.map((it) => (
-        <button key={it.id} type="button" onClick={() => { setMenu(false); onChange(it.id); }} className="flex min-h-11 items-center gap-2 rounded-xl bg-white px-3 text-start text-sm text-slate-700 ring-1 ring-slate-200">{it.icon && <AppIcon n={it.icon} />}{it.label}{!!it.badge && <span className="ms-auto rounded-full bg-slate-200 px-1.5 text-[11px] font-semibold text-slate-600">{it.badge}</span>}</button>))}</div>}
       {edge.end && arrow(true)}
     </div>
   );

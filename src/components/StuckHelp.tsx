@@ -43,7 +43,7 @@ export function StuckHelp({ institution, method, className = "" }: { institution
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className={`text-sm font-medium text-brand-700 underline-offset-2 hover:underline ${className}`}><AppIcon n="help" /> {t("stuck.link")}</button>
+      <button type="button" onClick={() => setOpen(true)} className={`act ${className}`}><AppIcon n="help" /> {t("stuck.link")}</button>
       {open && <StuckDialog onClose={() => setOpen(false)} info={debugInfo({ institution, method, lang: i18n.language, standalone: matchMedia?.("(display-mode: standalone)").matches })} />}
     </>
   );

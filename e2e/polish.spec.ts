@@ -26,6 +26,7 @@ test("an open tab is remembered, and hiding, deleting and completing can be undo
   const note = await page.evaluate(() => new Promise<{ id: string; courseId: string }>((ok) => { const o = indexedDB.open("HavrutaDemoDB"); o.onsuccess = () => { const q = o.result.transaction("notes").objectStore("notes").getAll(); q.onsuccess = () => ok(q.result[0]); }; }));
   const at = `#/course/${encodeURIComponent(note.courseId)}`;
   await go(page, at);
+  await page.getByRole("tab", { name: "לימוד", exact: true }).click();
   await page.getByRole("tab", { name: "פתקים", exact: true }).first().click();
   await go(page, "#/courses"); await go(page, at);
   await expect(page.getByRole("tab", { name: "פתקים", exact: true }).first()).toHaveAttribute("aria-selected", "true");

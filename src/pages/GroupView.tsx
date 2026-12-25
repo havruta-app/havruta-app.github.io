@@ -50,6 +50,8 @@ export function GroupView({ g, courseName }: { g: Group; courseName: string }) {
   useEffect(() => { let stop: (() => void) | undefined, gone = false; void import("../social/groupSync").then((m) => { if (!gone) stop = m.watchMembers(g.id); }).catch(() => {}); return () => { gone = true; stop?.(); }; }, [g.id]);
   const pane = usePane();
   const [tab, setTabState] = useState<Tab>(() => tabFromHash(pane.hash()));
+  // A link to another tab of the group that is already open (help, tour, a message) switches in place.
+  useEffect(() => pane.listen(() => { if (pane.hash().startsWith(`#/groups/${g.id}`)) setTabState(tabFromHash(pane.hash())); }), [g.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const [dialog, setDialog] = useState<"invite" | "settings" | null>(null);
   // The address keeps the tab, so a refresh or the back button lands in the same place.
   const setTab = (x: Tab) => { setTabState(x); pane.replace(`#/groups/${g.id}${x === "chat" ? "" : `?tab=${x}`}`); };

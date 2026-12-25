@@ -144,8 +144,8 @@ function GradeRow({ g, weight, dropped, inCategory, blur, lang }: { g: Grade; we
         {g.average && <span className={blur}><AppIcon n="users" /> {t("grades.classAvg", { avg: g.average })}</span>}
         {g.rank && g.numusers ? <span className={blur}><AppIcon n="medal" /> {t("grades.rank", { rank: g.rank, of: g.numusers })}</span> : null}
         {g.graded && <span><AppIcon n="calendar" /> {formatDate(g.graded * 1000, lang)}</span>}
-        {p !== null && <button type="button" className="text-brand-700 hover:underline" onClick={() => setAppeal(true)}><AppIcon n="write" /> {t("appeal.short")}</button>}
-        {fb && <button className="text-brand-700 hover:underline" onClick={() => setOpen(!open)} aria-expanded={open}><AppIcon n="chat" /> {t("grades.feedback")}</button>}
+        {p !== null && <button type="button" className="act" onClick={() => setAppeal(true)}><AppIcon n="write" /> {t("appeal.short")}</button>}
+        {fb && <button className="act" onClick={() => setOpen(!open)} aria-expanded={open}><AppIcon n="chat" /> {t("grades.feedback")}</button>}
       </div>
       {appeal && <Suspense fallback={null}><AppealDialog courseId={g.courseId} item={g.name || t("grades.item")} grade={p === null ? undefined : `${fmt(g.raw, 2)}/${fmt(g.max, 2)}`} onClose={() => setAppeal(false)} /></Suspense>}
       {open && fb && <p className={`prose-pre mt-2 animate-fade-up rounded-xl bg-slate-50 p-3 text-sm text-slate-700 ${blur}`}>{fb}</p>}

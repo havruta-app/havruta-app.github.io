@@ -108,8 +108,8 @@ export default function Snippets({ course }: { course: Course }) {
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-slate-700">
             <label className="flex items-center gap-1.5">{t("snippets.max")}<Input type="number" min={1} max={1000} dir="ltr" key={`${target}-${set.max}`} defaultValue={set.max} className="!w-20 text-center" onBlur={(e) => { const n = e.target.valueAsNumber; if (n > 0 && n <= 1000 && n !== set.max) void save((x) => ({ ...x, max: n })); }} /></label>
             <Select value={set.from} onChange={(e) => { const from = e.target.value === "zero" ? "zero" as const : "max" as const; void save((x) => ({ ...x, from })); }} aria-label={t("snippets.from")} className="!w-auto"><option value="max">{t("snippets.fromMax")}</option><option value="zero">{t("snippets.fromZero")}</option></Select>
-            <button type="button" className="min-h-9 text-brand-700 hover:underline" aria-pressed={edit} onClick={() => setEdit(!edit)}>{t(edit ? "common.done" : "snippets.edit")}</button>
-            <label className="inline-flex min-h-9 cursor-pointer items-center text-brand-700 hover:underline">{t("snippets.load")}<input type="file" accept=".json" className="sr-only" onChange={(e) => { void load(e.target.files?.[0]); e.target.value = ""; }} /></label>
+            <button type="button" className="act" aria-pressed={edit} onClick={() => setEdit(!edit)}>{t(edit ? "common.done" : "snippets.edit")}</button>
+            <label className="act cursor-pointer">{t("snippets.load")}<input type="file" accept=".json" className="sr-only" onChange={(e) => { void load(e.target.files?.[0]); e.target.value = ""; }} /></label>
             {set.items.length > 0 && <ShareButton build={() => ({ v: 1, t: "rubric", title, course: courseName(course), set: { max: set.max, from: set.from, items: set.items.map(({ text, pts, cat }) => ({ text, pts, ...(cat ? { cat } : {}) })) } })} />}
           </div>
         </div>

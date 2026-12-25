@@ -1,8 +1,7 @@
 /**
  * The course page's side panel (desktop: sticky beside the content; phone: below it).
- * The course average so far, the latest messages, the next thing to hand in, and the recordings.
+ * The course average so far, the latest messages and the next thing to hand in.
  */
-import { useNarrow } from "../workspace/pane";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -13,11 +12,8 @@ import Changes from "./Changes";
 import { dueBetween, timeLeftText, type DueItem } from "../reminders";
 import { decodeEntities } from "../util/text";
 import { AppIcon } from "./ui/AppIcons";
-import CourseInsights from "../campus/CourseInsights";
-import { campusOf } from "../campus/registry";
-import { courseCodeOf } from "../mail/match";
 
-type Tab = "grades" | "forums" | "assignments" | "recordings";
+type Tab = "grades" | "forums" | "assignments";
 
 function Panel({ icon, title, action, children }: { icon: string; title: string; action?: React.ReactNode; children: React.ReactNode }) {
   return (
@@ -32,11 +28,9 @@ function Panel({ icon, title, action, children }: { icon: string; title: string;
   );
 }
 
-const more = "shrink-0 rounded-lg px-1.5 py-0.5 text-xs font-medium text-brand-700 hover:bg-brand-50";
+const more = "shrink-0 rounded-lg px-1.5 py-0.5 text-xs font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900";
 
-export default function CourseSidePanel({ course, recCount, onTab, onOpenMessage }: { course: Course; recCount: number; onTab: (t: Tab) => void; onOpenMessage: (id: string) => void }) {
-  // On a phone the panel sits above the whole course: grades and opinions stay in the timetable and on the computer.
-  const phone = useNarrow(640);
+export default function CourseSidePanel({ course, onTab, onOpenMessage }: { course: Course; onTab: (t: Tab) => void; onOpenMessage: (id: string) => void }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const student = course.role !== "staff";
@@ -44,8 +38,6 @@ export default function CourseSidePanel({ course, recCount, onTab, onOpenMessage
   const messages = useLiveQuery(async () => (await db.discussions.where("courseId").equals(course.id).toArray()).sort((a, b) => b.modified - a.modified).slice(0, 3), [course.id]) ?? [];
   const assignCount = useLiveQuery(() => db.assignments.where("courseId").equals(course.id).count(), [course.id]) ?? 0;
   const stamp = useLiveQuery(async () => `${await db.assignments.where("courseId").equals(course.id).count()}:${(await db.plannerItems.where("courseId").equals(course.id).toArray()).map((p) => p.updatedAt).join()}:${course.lastSync}`, [course.id]);
-  const campus = useLiveQuery(async () => { const a = await db.accounts.get(course.accountId); return campusOf(a?.institutionId, a?.siteUrl); }, [course.accountId]);
-  const code = courseCodeOf(course);
   const [next, setNext] = useState<DueItem | null | undefined>(undefined);
   useEffect(() => {
     const from = Math.floor(Date.now() / 1000);
@@ -112,12 +104,6 @@ export default function CourseSidePanel({ course, recCount, onTab, onOpenMessage
           ) : next === null ? <p className="text-sm text-slate-500">{t("side.nothingDue")}</p> : <div aria-hidden className="h-14 animate-pulse rounded-xl bg-slate-100" />)}
         </Panel>
       )}
-      {recCount > 0 && (
-            <button type="button" onClick={() => onTab("recordings")} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:border-brand-200 hover:text-brand-700">
-              <AppIcon n="video" /> {t("side.recordings", { count: recCount })}
-            </button>
-          )}
-      {!phone && campus && code && <Panel icon="chart" title={t("campus.about")}><CourseInsights institutionId={`il-${campus}`} code={code} own={false} /></Panel>}
     </div>
   );
 }

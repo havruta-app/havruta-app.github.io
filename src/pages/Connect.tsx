@@ -362,7 +362,7 @@ export function Connect() {
         </Field>
         {inst?.verified && !editUrl && siteUrl === resolveBaseUrl(inst) ? (
           <div className="-mt-2 text-xs text-slate-500">
-            <p><bdi dir="ltr">{host}</bdi> · <button type="button" className="min-h-9 font-medium text-brand-700 hover:underline" onClick={() => setEditUrl(true)}>{t("connect.changeUrl")}</button></p>
+            <p><bdi dir="ltr">{host}</bdi> · <button type="button" className="act" onClick={() => setEditUrl(true)}>{t("connect.changeUrl")}</button></p>
             {inst.notes && <p>{t(`inst.${inst.notes}`, { defaultValue: inst.notes })}</p>}
           </div>
         ) : <>
@@ -373,7 +373,7 @@ export function Connect() {
         </>}
         {inst && !inst.verified && (
           <Alert tone="info"><AppIcon n="flask" /> {t("connect.unverifiedNote")}{" "}
-            {vault.isUnlocked() && <button type="button" className="text-brand-700 underline" onClick={() => dispatchEvent(new Event("havruta:feedback-open"))}>{t("connect.unverifiedReport")}</button>}
+            {vault.isUnlocked() && <button type="button" className="act" onClick={() => dispatchEvent(new Event("havruta:feedback-open"))}>{t("connect.unverifiedReport")}</button>}
           </Alert>
         )}
         {passwordFirst && <Alert tone="info"><AppIcon n="key" /> {t("connect.passwordFirst")}</Alert>}
@@ -440,7 +440,7 @@ export function Connect() {
         {passwordFirst && linkLogin}
         {!isDemo() && <div className="border-t border-slate-100 pt-3 text-sm">
           <p className="text-slate-600">{t("pair.connectHint")} {onPhone()
-            ? <button type="button" onClick={() => { setBridge(true); scrollTo(0, 0); }} className="min-h-9 font-medium text-brand-700 hover:underline"><AppIcon n="qr" /> {t("bridge.scanLink")}</button>
+            ? <button type="button" onClick={() => { setBridge(true); scrollTo(0, 0); }} className="act"><AppIcon n="qr" /> {t("bridge.scanLink")}</button>
             : <a href="#/settings#set-google" className="font-medium text-brand-700 hover:underline">{t("bridge.cloudLink")}</a>}</p>
           <details className="text-xs text-slate-500">
             <summary className="flex min-h-9 cursor-pointer items-center">{t("pair.pasteLabel")}</summary>

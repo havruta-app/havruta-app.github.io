@@ -65,7 +65,7 @@ export function AiReview({ id, course, text, files, account, rubric, names, onIn
   });
   const cancel = () => { ctl.current?.abort(); setStage({ at: "idle" }); };
   const copy = (s: string) => void navigator.clipboard?.writeText(s).then(() => toast(t("md.copied")), () => {});
-  const link = "min-h-8 rounded-lg px-2 text-xs font-medium text-brand-700 hover:bg-brand-50";
+  const link = "act";
   const settings = <a href="#/settings" onClick={() => sessionStorage.setItem("havruta.scrollTo", "set-ai")} className="font-medium text-brand-700 underline">{t("aiRev.toSettings")}</a>;
   const m = mat.current, busy = stage.at === "reading" || stage.at === "asking";
 

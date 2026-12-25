@@ -81,7 +81,7 @@ export function PersonalItemDialog({ draft, onClose, onWeeklyClass }: { draft: P
           <div className="flex flex-wrap items-center gap-2 pt-1">
             {d.id && <button type="button" className="rounded-lg px-2 py-1.5 text-sm text-red-700 hover:bg-red-50"
               onClick={async () => { await removeItem(d.id!); toast(t("pitem.deleted"), 6000, { label: t("dnd.undo"), run: () => void restoreItem(d.id!) }); onClose(); }}><AppIcon n="trash" /> {t("common.delete")}</button>}
-            {!d.id && onWeeklyClass && <button type="button" className="text-xs text-brand-700 hover:underline" onClick={onWeeklyClass}><AppIcon n="cap" /> {t("pitem.weekly")}</button>}
+            {!d.id && onWeeklyClass && <button type="button" className="act" onClick={onWeeklyClass}><AppIcon n="cap" /> {t("pitem.weekly")}</button>}
             <div className="ms-auto flex gap-2">
               <Button type="button" variant="subtle" onClick={onClose}>{t("common.cancel")}</Button>
               <Button type="submit" disabled={!d.title.trim()}>{t("common.save")}</Button>

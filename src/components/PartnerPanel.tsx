@@ -62,7 +62,7 @@ export default function PartnerPanel({ a, courseHash }: { a: Assignment; courseH
     <div className="mt-3 space-y-3 rounded-xl bg-slate-50 p-4 text-sm" data-testid="partner">
       <div className="flex flex-wrap items-center gap-2">
         <h4 className="min-w-0 flex-1 font-semibold"><AppIcon n="users" /> {t("partner.title")} <span className="text-xs font-normal text-slate-500"><AppIcon n="lock" /> {g.pair ? t("partner.private") : g.name}</span></h4>
-        {g.pair ? <button type="button" className="text-xs text-red-700 hover:underline" onClick={() => { if (confirm(t("partner.leaveConfirm"))) void leaveGroup(g.id); }}>{t("partner.leave")}</button>
+        {g.pair ? <button type="button" className="act text-red-700" onClick={() => { if (confirm(t("partner.leaveConfirm"))) void leaveGroup(g.id); }}>{t("partner.leave")}</button>
           : <button type="button" className="text-xs text-slate-600 hover:underline" onClick={() => void setKV(`partner.group.${a.id}`, "")}>{t("partner.change")}</button>}
       </div>
       {url && <div className="flex flex-wrap items-center gap-2 text-xs">

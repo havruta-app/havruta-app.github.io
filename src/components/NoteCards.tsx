@@ -74,9 +74,9 @@ export function NoteCards({ courseId, notes, onAdded, onClose }: { courseId: str
             ))}
           </ul>
         )}
-        {all.length > shown && <button type="button" onClick={() => setShown(shown + 100)} className="min-h-9 rounded-lg px-1 text-sm text-brand-700 hover:underline">{t("noteCards.more", { count: all.length - shown })}</button>}
+        {all.length > shown && <button type="button" onClick={() => setShown(shown + 100)} className="act">{t("noteCards.more", { count: all.length - shown })}</button>}
         {err && <Alert tone="error">{err}</Alert>}
-        {canAi && <button type="button" onClick={() => void withAi()} disabled={busy || !body.trim()} className="min-h-9 rounded-lg px-1 text-sm text-brand-700 hover:underline disabled:opacity-50"><AppIcon n="sparkles" /> {busy ? t("study.making") : t("noteCards.ai")}</button>}
+        {canAi && <button type="button" onClick={() => void withAi()} disabled={busy || !body.trim()} className="act disabled:opacity-50"><AppIcon n="sparkles" /> {busy ? t("study.making") : t("noteCards.ai")}</button>}
         <div className="flex flex-wrap gap-2">
           <Button onClick={() => void add()} disabled={!all.length || all.length === skip.size}><AppIcon n="plus" /> {t("noteCards.add", { count: all.length - skip.size })}</Button>
                     <Button variant="subtle" className="ms-auto" onClick={onClose}>{t("common.close")}</Button>

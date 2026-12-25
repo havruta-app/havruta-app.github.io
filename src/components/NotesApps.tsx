@@ -78,7 +78,7 @@ export function NotesAppsCard() {
             <div className="flex flex-wrap items-center gap-2 text-sm">
               <span className="rounded-full bg-white px-2.5 py-0.5 ring-1 ring-slate-200" dir="auto"><AppIcon n="folder" /> {name}</span>
               <Button variant="subtle" className="!py-1 text-xs" disabled={busy} onClick={() => void scan()}><AppIcon n="refresh" /> {busy ? t("notesApps.scanning") : t("notesApps.scan")}</Button>
-              <button type="button" onClick={() => void unlink()} className="text-xs text-red-700 hover:underline">{t("notesApps.unlink")}</button>
+              <button type="button" onClick={() => void unlink()} className="act text-red-700">{t("notesApps.unlink")}</button>
             </div>
             {last && <p className="text-xs text-slate-500">{t("notesApps.lastScan", { at: formatDate(last.at, i18n.language), n: count })}</p>}
             {!!subs?.length && (

@@ -34,7 +34,7 @@ export function PostExam({ courseId }: { courseId: string }) {
           <div key={e.id} className="space-y-1.5" data-testid="after-exam">
             <p className="text-sm"><b dir="auto">{e.title}</b>: {x.over ? t("appeal.over", { total: x.total }) : t("appeal.passed", { passed: x.passed, total: x.total, date: formatDate(e.at, i18n.language) })}</p>
             <div className="h-1.5 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-brand-600" style={{ width: `${Math.min(100, (x.passed / x.total) * 100)}%` }} /></div>
-            <div className="flex flex-wrap gap-3 text-xs"><button type="button" className="min-h-8 text-brand-700 hover:underline" onClick={() => setAppeal(e.title)}><AppIcon n="write" /> {t("appeal.write")}</button>
+            <div className="flex flex-wrap gap-3 text-xs"><button type="button" className="act" onClick={() => setAppeal(e.title)}><AppIcon n="write" /> {t("appeal.write")}</button>
               <button type="button" className="min-h-8 text-slate-600 hover:underline" onClick={() => void setKV(key, { ...st, hide: [...(st.hide ?? []), e.id], ...(e.id === "sat" ? { sat: undefined } : {}) })}><AppIcon n="check" /> {t("appeal.gotGrade")}</button></div>
           </div>); })}
       <details className="text-xs text-slate-600"><summary className="cursor-pointer">{t("appeal.rule")}</summary>
@@ -78,7 +78,7 @@ export default function AppealDialog({ courseId, item, grade, onClose }: { cours
           </div>
           <label className="block text-xs text-slate-600">{t("appeal.reason")}<Select value={p.reason} onChange={(e) => set(i, { reason: e.target.value as Reason })} className="!py-1">{(["sum", "solution", "rubric"] as const).map((r) => <option key={r} value={r}>{t(`appeal.reasons.${r}`)}</option>)}</Select></label>
           <label className="block text-xs text-slate-600">{t("appeal.why")}<Textarea rows={2} dir="auto" maxLength={1500} value={p.why} placeholder={t("appeal.whyPh")} onChange={(e) => set(i, { why: e.target.value })} /></label>
-          {points.length > 1 && <button type="button" className="min-h-8 text-xs text-red-700 hover:underline" onClick={() => { setEdited(null); setPoints((l) => l.filter((_, k) => k !== i)); }}><AppIcon n="x" /> {t("appeal.removePoint")}</button>}
+          {points.length > 1 && <button type="button" className="act text-red-700" onClick={() => { setEdited(null); setPoints((l) => l.filter((_, k) => k !== i)); }}><AppIcon n="x" /> {t("appeal.removePoint")}</button>}
         </fieldset>
       ))}
       {points.length < 10 && <Button variant="subtle" onClick={() => { setEdited(null); setPoints((l) => [...l, blank()]); }}><AppIcon n="plus" /> {t("appeal.addPoint")}</Button>}
@@ -88,7 +88,7 @@ export default function AppealDialog({ courseId, item, grade, onClose }: { cours
       <div className="flex flex-wrap items-center gap-2">
         <Button onClick={() => void copy()} disabled={!ready}><AppIcon n="copy" /> {t("appeal.copy")}</Button>
         {!!data?.staff.length && <Select value={to} aria-label={t("appeal.to")} className="!w-auto max-w-full !py-1.5" onChange={(e) => setTo(e.target.value)}><option value="">{t("appeal.to")}</option>{data.staff.map((s) => <option key={s.email} value={s.email}>{s.name}</option>)}</Select>}
-        {ready && <a className="rounded-lg px-3 py-2 text-sm font-medium text-brand-700 hover:bg-brand-50" href={`mailto:${encodeURIComponent(to).replace("%40", "@")}?subject=${encodeURIComponent(made.subject)}&body=${encodeURIComponent(body)}`}><AppIcon n="mail" /> {t("appeal.mail")}</a>}
+        {ready && <a className="act" href={`mailto:${encodeURIComponent(to).replace("%40", "@")}?subject=${encodeURIComponent(made.subject)}&body=${encodeURIComponent(body)}`}><AppIcon n="mail" /> {t("appeal.mail")}</a>}
       </div>
     </Modal>
   );

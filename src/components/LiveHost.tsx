@@ -73,7 +73,7 @@ function Share({ url, title }: { url: string; title: string }) {
         <Button onClick={() => setBig(true)}><AppIcon n="monitor" /> {t("live.project")}</Button>
         <Button variant="subtle" onClick={() => void navigator.clipboard.writeText(url).then(() => toast(t("live.copied")), () => {})}><AppIcon n="link" /> {t("live.copyLink")}</Button>
       </div>
-      <a href={url} target="_blank" rel="noopener noreferrer" className="text-xs text-brand-700 hover:underline">{t("live.openStudent")}</a>
+      <a href={url} target="_blank" rel="noopener noreferrer" className="act">{t("live.openStudent")}</a>
       {big && <Projector qr={qr} title={title} onClose={() => setBig(false)} />}
     </div>
   );
@@ -149,7 +149,7 @@ export function QueueHost({ course }: { course: Course }) {
           <div className="flex flex-wrap gap-2">
             <Button disabled={!s.list.length} onClick={() => h.change((x) => callNext(x, Date.now()))}><AppIcon n="megaphone" /> {t("live.next")}</Button>
             <Button variant="subtle" aria-pressed={s.paused} onClick={() => h.change((x) => ({ ...x, paused: !x.paused }))}>{s.paused ? <><AppIcon n="play" /> {t("live.resume")}</> : <><AppIcon n="pause" /> {t("live.pause")}</>}</Button>
-            {safeHref(s.room) && <a href={safeHref(s.room)} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center px-2 text-sm text-brand-700 hover:underline"><AppIcon n="video" /> {t("live.enterRoom")}</a>}
+            {safeHref(s.room) && <a href={safeHref(s.room)} target="_blank" rel="noopener noreferrer" className="act"><AppIcon n="video" /> {t("live.enterRoom")}</a>}
             {h.live.secret.demo && <Button variant="ghost" onClick={() => h.change((x) => queueMsg(x, { t: "join", j: newNonce(), name: t("live.demoName", { n: x.served + x.list.length + 1 }), q: "" }, fakePk(), Date.now()))}><AppIcon n="plus" /> {t("live.demoAdd")}</Button>}
           </div>
           {!s.list.length ? <p className="rounded-xl border border-dashed border-slate-300 p-4 text-center text-sm text-slate-500">{t("live.emptyQueue")}</p> : (
@@ -157,7 +157,7 @@ export function QueueHost({ course }: { course: Course }) {
               <li key={w.tok} className="flex items-center gap-3 py-2"><span className="w-6 shrink-0 text-center text-sm font-bold text-slate-500">{i + 1}</span>
                 <span className="min-w-0 flex-1 break-words"><b className="block text-sm text-slate-900" dir="auto">{w.name}</b>{w.q && <span className="block text-sm text-slate-600" dir="auto">{w.q}</span>}</span>
                 <button type="button" aria-label={t("live.removeOne", { name: w.name })} className="min-h-9 min-w-9 text-slate-500 hover:text-red-700" onClick={() => h.change((x) => removeFrom(x, w.tok))}><AppIcon n="x" /></button></li>))}</ol>)}
-          <button type="button" className="min-h-9 text-sm text-red-700 hover:underline" onClick={() => { if (confirm(t("live.confirmEnd"))) void h.end(); }}><AppIcon n="stop" /> {t("live.end")}</button>
+          <button type="button" className="act text-red-700" onClick={() => { if (confirm(t("live.confirmEnd"))) void h.end(); }}><AppIcon n="stop" /> {t("live.end")}</button>
         </div>
         <Share url={url} title={s.title} />
       </div>

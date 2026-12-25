@@ -22,14 +22,14 @@ export default function HoursPage() {
   if (!programs) return null;
   const p = programs.find((x) => x.id === picked) ?? programs[0];
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
+    <div className="mx-auto max-w-4xl space-y-4">
       <div className="no-print">
         <PageTitle n="heart" tone="rose">{t("hours.title")}</PageTitle>
         <p className="mt-1 text-sm text-slate-600">{t("hours.intro")}</p>
       </div>
       {programs.length > 0 && <div className="no-print flex flex-wrap gap-2" role="tablist" aria-label={t("hours.programs")}>
         {programs.map((x) => <button key={x.id} type="button" role="tab" aria-selected={x.id === p?.id && !adding} onClick={() => { setPicked(x.id); setAdding(false); }} className={`min-h-10 max-w-full truncate rounded-full px-4 text-sm font-medium ${x.id === p?.id && !adding ? "bg-brand-700 text-white" : "bg-white text-slate-700 ring-1 ring-slate-200"}`}>{x.name}</button>)}
-        <button type="button" onClick={() => setAdding(true)} className="min-h-10 rounded-full px-3 text-sm text-brand-700 hover:bg-brand-50"><AppIcon n="plus" /> {t("hours.add")}</button>
+        <button type="button" onClick={() => setAdding(true)} className="act rounded-full px-3"><AppIcon n="plus" /> {t("hours.add")}</button>
       </div>}
       {(adding || !p) && <NewProgram onSave={(x) => { setPicked(x.id); setAdding(false); }} onCancel={p ? () => setAdding(false) : undefined} />}
       {p && !adding && <ProgramView key={p.id} p={p} entries={entries.filter((e) => e.p === p.id)} lang={lang}
@@ -91,7 +91,7 @@ function ProgramView({ p, entries, lang, focus }: { p: Program; entries: Entry[]
           <h2 className="break-words text-lg font-bold">{p.name}</h2>
           <p className="text-sm text-slate-700"><bdi dir="ltr" className="font-semibold tabular-nums">{hoursText(g.done)} / {p.target}</bdi> {t("hours.unit")}</p>
           <p className={`text-sm ${g.late ? "text-red-700" : "text-slate-600"}`}>{!g.left ? <><AppIcon n="party" /> {t("hours.finished")}</> : g.late ? t("hours.late", { h: hoursText(g.left) }) : g.pace !== null ? t("hours.pace", { h: g.pace, date: new Date(`${p.due}T12:00`).toLocaleDateString(lang, { day: "numeric", month: "long" }) }) : t("hours.left", { h: hoursText(g.left) })}</p>
-          <button type="button" className="text-xs text-red-700 hover:underline" onClick={() => { if (confirm(t("hours.removeProgramQ", { name: p.name }))) void removeProgram(p.id); }}>{t("hours.removeProgram")}</button>
+          <button type="button" className="act text-red-700" onClick={() => { if (confirm(t("hours.removeProgramQ", { name: p.name }))) void removeProgram(p.id); }}>{t("hours.removeProgram")}</button>
         </div>
       </Card></div>
       <Card className="no-print space-y-3">

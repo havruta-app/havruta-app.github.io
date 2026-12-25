@@ -84,7 +84,7 @@ export function Announcements({ courseId, initialOpen }: { courseId?: string; in
             </button>
           ))}
         </div>
-        {unread > 0 && <button type="button" onClick={() => void markAllRead(courseId, (id) => !!courseId || (!isHidden(id, prefs) && lens.sees(id)))} className="ms-auto text-sm text-brand-700 hover:underline"><AppIcon n="check" /> {t("forums.markAll")}</button>}
+        {unread > 0 && <button type="button" onClick={() => void markAllRead(courseId, (id) => !!courseId || (!isHidden(id, prefs) && lens.sees(id)))} className="act ms-auto"><AppIcon n="check" /> {t("forums.markAll")}</button>}
       </div>
       {shown.length === 0 ? <p className="py-6 text-center text-sm text-slate-500">{t("forums.noneHere")}</p> : (
         <ul className="divide-y divide-slate-100 overflow-hidden card rounded-2xl bg-white shadow-sm">
@@ -155,7 +155,7 @@ function Reader({ d, onClose }: { d: Discussion; onClose: () => void }) {
       <div className="mx-auto max-w-3xl space-y-3">
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="min-w-0 flex-1 break-words text-base font-bold text-slate-900" dir="auto">{d.subject}</h3>
-          {moodle && <a href={moodle} target="_blank" rel="noopener noreferrer" className="text-sm text-brand-700 hover:underline"><AppIcon n="external" /> {t("forums.openMoodle")}</a>}
+          {moodle && <a href={moodle} target="_blank" rel="noopener noreferrer" className="act"><AppIcon n="external" /> {t("forums.openMoodle")}</a>}
           <button type="button" onClick={onClose} className="min-h-9 rounded-lg px-2 text-sm text-slate-500 hover:bg-slate-100" aria-label={t("common.close")}><AppIcon n="x" /></button>
         </div>
         <p className="text-xs text-slate-500">{d.forumName}{d.author && <> · {d.author}</>} · {new Date(d.created * 1000).toLocaleString(i18n.language === "he" ? "he-IL" : "en-GB")}</p>
@@ -169,7 +169,7 @@ function Reader({ d, onClose }: { d: Discussion; onClose: () => void }) {
                   <li key={a.fileurl}><AttachmentLink name={a.filename} url={a.fileurl} accountId={account?.id} /></li>
                 ))}</ul>}
                 {p.canReply && replyTo !== p.id && (
-                  <button type="button" onClick={() => { setReplyTo(p.id); setText(""); }} className="mt-2 text-xs font-medium text-brand-700 hover:underline"><AppIcon n="reply" /> {t("forums.reply")}</button>
+                  <button type="button" onClick={() => { setReplyTo(p.id); setText(""); }} className="act mt-2"><AppIcon n="reply" /> {t("forums.reply")}</button>
                 )}
                 {replyTo === p.id && (
                   <form className="mt-2 space-y-2" onSubmit={(e) => { e.preventDefault(); void send(p); }}>

@@ -10,7 +10,7 @@ export default function CampusHealth() {
   const { t, i18n } = useTranslation();
   const [m, setM] = useState<CampusManifest | null>(null);
   useEffect(() => { void loadManifest().then(setM).catch(() => {}); }, []);
-  const link = "font-medium text-brand-700 hover:underline";
+  const link = "act";
   return (
     <Card className="space-y-3">
       <h2 className="font-semibold"><AppIcon n="building" /> {t("campus.health.title")}</h2>

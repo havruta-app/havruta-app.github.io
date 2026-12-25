@@ -270,7 +270,7 @@ export function Dashboard({ mode = "home" }: { mode?: "home" | "courses" }) {
                     <span className="hidden shrink-0 whitespace-nowrap sm:inline rounded-full bg-slate-100 px-2 text-xs font-normal text-slate-500">{t("dash.courseCount", { count: list.length })}</span>
                   </button>
                   {(a.status !== "expired" || a.authMode) && <button type="button" disabled={busy} onClick={() => void syncAll(false, a)} title={syncedAt(a.id)} aria-label={t("dash.syncOne", { site: accountLabel(a, lang) })}
-                    className="flex min-h-9 shrink-0 items-center gap-1 rounded-lg px-2 text-xs font-medium text-brand-700 hover:bg-brand-50 disabled:opacity-60">
+                    className="act flex disabled:opacity-60">
                     <span aria-hidden className={syncing === a.id || syncing === "all" ? "inline-block animate-spin" : ""}><AppIcon n="refresh" /></span>{syncing === a.id ? t("common.syncing") : t("dash.syncShort")}</button>}
                   <button className="min-h-9 shrink-0 rounded-lg px-2 text-xs text-slate-500 hover:bg-red-50 hover:text-red-700" onClick={async () => {
                     if (confirm(t("dash.disconnectConfirm", { site: accountLabel(a, lang) }))) { await removeAccount(a.id); toast(t("dash.disconnected")); }

@@ -139,7 +139,7 @@ function Assign({ tracks }: { tracks: DegreeTrack[] }) {
               <div className="flex flex-wrap items-center gap-2">
                 <span className="min-w-0 flex-1 basis-32 text-sm font-medium text-slate-800">{label} <span className="text-xs font-normal text-slate-500">({list.length})</span></span>
                 <Select className="!w-auto max-w-[11rem] !py-1.5 text-sm" aria-label={t("degrees.moveSemester", { semester: label })} value={same} onChange={(e) => e.target.value && void move(sem, false, e.target.value)}>{!same && <option value="">{t("degrees.mixed")}</option>}{options}</Select>
-                {sem && sem !== groups[0] && same && <button type="button" onClick={() => void move(sem, true, same)} className="min-h-9 rounded-lg px-2 text-xs font-medium text-brand-700 hover:bg-brand-50">{t("degrees.onwards")}</button>}
+                {sem && sem !== groups[0] && same && <button type="button" onClick={() => void move(sem, true, same)} className="act">{t("degrees.onwards")}</button>}
               </div>
               <details className="mt-1 text-sm"><summary className="cursor-pointer text-xs text-slate-500">{t("degrees.oneByOne")}</summary>
                 <ul className="mt-1 space-y-1">{list.map(one)}</ul>

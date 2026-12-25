@@ -138,7 +138,7 @@ export function Materials({ courseId, sections, view, doneCmids, eyes, onBulk }:
           </summary>
           {eyes && s.hidden && <p className="border-t border-slate-100 px-4 pt-2 text-xs text-amber-900">{t("materials.sectionHidden")} <a href={eyes.moodleUrl()} target="_blank" rel="noopener noreferrer" className="font-medium text-brand-700 underline">{t("materials.changeInMoodle")}</a></p>}
           {onBulk && s.modules.some((m) => m.modname !== "url" && m.files?.length) && (
-            <div className="flex justify-end border-t border-slate-100 px-3 pt-2"><button type="button" onClick={() => onBulk(s.id)} aria-label={`${t("bulk.section")}: ${s.name}`} className="min-h-8 rounded-lg px-2 text-xs font-medium text-brand-700 hover:bg-brand-50"><AppIcon n="download" /> {t("bulk.section")}</button></div>
+            <div className="flex justify-end border-t border-slate-100 px-3 pt-2"><button type="button" onClick={() => onBulk(s.id)} aria-label={`${t("bulk.section")}: ${s.name}`} className="act"><AppIcon n="download" /> {t("bulk.section")}</button></div>
           )}
           <ul className={`${onBulk ? "" : "border-t border-slate-100"} ${compact ? "p-1.5" : "space-y-1 p-3"}`}>
             {s.modules.map((m) => <ModuleRow key={m.id} m={m} courseId={courseId} compact={compact} done={m.modname === "assign" && doneCmids.has(m.id)} eyes={eyes} vis={visibilityOf(m, s)} onStudio={setStudio} />)}

@@ -141,7 +141,7 @@ function Stops({ steps, onClose }: { steps: ReturnType<typeof stepsFor>; onClose
         )}
         <div className="mt-4 flex items-center gap-2">
           {!last && <button type="button" onClick={finish} className="min-h-10 rounded-lg px-1.5 text-sm text-slate-500 hover:text-slate-800">{t("tour.skip")}</button>}
-          {leave != null && <button type="button" onClick={() => setI(leave)} className="min-h-10 rounded-lg px-1.5 text-sm font-medium text-brand-700 hover:underline">{t("tour.nextTopic")}</button>}
+          {leave != null && <button type="button" onClick={() => setI(leave)} className="act">{t("tour.nextTopic")}</button>}
           <span className="ms-auto flex gap-2">
             {i > 0 && <button type="button" onClick={() => setI(i - 1)} className="min-h-10 rounded-lg border border-slate-200 px-3 text-sm font-medium text-slate-700 hover:bg-slate-50">{t("tour.back")}</button>}
             <button type="button" data-primary onClick={() => (last ? finish() : setI(i + 1))} className="min-h-10 rounded-lg bg-brand-700 px-4 text-sm font-semibold text-white hover:bg-brand-800">

@@ -20,7 +20,7 @@ export function HiddenCourses({ courses }: { courses: Course[] }) {
         {list.map((c) => (
           <li key={c.id} className="flex items-center gap-2 py-2">
             <a href={`#/course/${encodeURIComponent(c.id)}`} className="min-w-0 flex-1 break-words text-sm text-slate-700 hover:text-brand-700">{courseName(c, prefs)}</a>
-            <button className="shrink-0 rounded-lg px-2 py-1 text-xs font-medium text-brand-700 hover:bg-brand-50" onClick={() => setHidden(c.id, false)}><AppIcon n="eye" /> {t("cprefs.unhide")}</button>
+            <button className="act" onClick={() => setHidden(c.id, false)}><AppIcon n="eye" /> {t("cprefs.unhide")}</button>
           </li>
         ))}
       </ul>
@@ -43,7 +43,7 @@ export function RemovedCourses() {
         {list.map((c) => (
           <li key={c.id} className="flex items-center gap-2 py-2">
             <span className="min-w-0 flex-1 break-words text-sm text-slate-500"><bdi>{c.name}</bdi></span>
-            <button className="shrink-0 rounded-lg px-2 py-1 text-xs font-medium text-brand-700 hover:bg-brand-50" onClick={async () => {
+            <button className="act" onClick={async () => {
               await setRemoved(c.id, undefined);
               toast(t("cprefs.restored"));
               const acc = await db.accounts.get(c.id.slice(0, c.id.lastIndexOf(":")));

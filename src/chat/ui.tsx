@@ -36,7 +36,7 @@ export function SourceBar({ sources, onToggle, onAll, unread, onRead, hint }: { 
         <div className="mb-1.5 max-h-[38dvh] overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5">
           <div className="flex items-center gap-1 px-1.5 pb-1">
             <p className="min-w-0 flex-1 text-[11px] leading-snug text-slate-500">{hint}</p>
-            {sources.length > 1 && <button type="button" onClick={() => onAll(!on.length)} className="min-h-8 shrink-0 rounded-lg px-2 font-medium text-brand-700 hover:bg-brand-50">{t(on.length ? "chat.noneSrc" : "chat.allSrc")}</button>}
+            {sources.length > 1 && <button type="button" onClick={() => onAll(!on.length)} className="act">{t(on.length ? "chat.noneSrc" : "chat.allSrc")}</button>}
           </div>
           {sources.map((s) => (
             <label key={s.id} className="flex min-h-10 cursor-pointer items-center gap-2 rounded-lg px-1.5 hover:bg-slate-50">

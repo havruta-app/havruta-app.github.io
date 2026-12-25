@@ -105,7 +105,7 @@ export default function NotionImportModal({ courseId, onClose, onNotes, onSheet 
           <Field label={t("notion.course")}><CourseSelect required value={course} onPick={setCourse} none={t("groups.pickCourse")} /></Field>
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <span className="font-medium" role="status">{t("notion.chosen", { count: chosen.length, total: pages.length })}</span>
-            <button type="button" className="min-h-9 rounded-lg px-2 text-brand-700 hover:bg-brand-50" onClick={() => setSkip(chosen.length ? new Set(pages.map((p) => p.path)) : new Set())}>{chosen.length ? t("notion.noneOf") : t("notion.all")}</button>
+            <button type="button" className="act" onClick={() => setSkip(chosen.length ? new Set(pages.map((p) => p.path)) : new Set())}>{chosen.length ? t("notion.noneOf") : t("notion.all")}</button>
           </div>
           <ul className="max-h-[38dvh] divide-y divide-slate-100 overflow-y-auto rounded-xl ring-1 ring-slate-200">
             {list.shown.map((p) => (

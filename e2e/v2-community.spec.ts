@@ -105,14 +105,14 @@ test("quick search opens the new tools, and optional modules can be switched off
   await expect(page.getByRole("tab", { name: /חומרי לימוד/ })).toHaveAttribute("aria-selected", "true");
 });
 
-test("phone: secondary course tabs sit in the Tools menu", async ({ page, errors }) => {
+test("phone: a course part sits under its main tab", async ({ page, errors }) => {
   void errors;
   await page.setViewportSize({ width: 360, height: 780 });
   await enterDemo(page);
   await course(page, "?tab=materials");
   await expect(page.getByRole("tab", { name: "דירוג וטיפים" })).toHaveCount(0);
-  await page.getByRole("button", { name: /^\s*כלים/ }).click();
-  await page.getByTestId("more-tabs").getByRole("button", { name: /דירוג וטיפים/ }).click();
+  await page.getByRole("tab", { name: /^קהילה/ }).click();
+  await page.locator("[data-parts]").getByRole("tab", { name: /דירוג וטיפים/ }).click();
   await expect(page.getByTestId("review-stats")).toBeVisible();
   await expect(page.getByRole("tab", { name: "דירוג וטיפים" })).toHaveAttribute("aria-selected", "true");
 });

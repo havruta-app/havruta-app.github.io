@@ -124,7 +124,7 @@ export function GradeInsights({ rows, blur, onCategory, track, overview }: {
           {anyTry && <>
             <span>{t("analytics.after")} <b className="tabular-nums">{fmt(w.tried.average)}</b></span>
             {w.delta !== null && <b dir="ltr" className={`tabular-nums ${w.delta >= 0 ? "text-emerald-700" : "text-red-700"}`}>Δ {w.delta >= 0 ? "+" : ""}{w.delta.toFixed(2)}</b>}
-            <button type="button" className="no-print ms-auto text-xs text-brand-700 hover:underline" onClick={() => setTries({})}>{t("analytics.clear")}</button>
+            <button type="button" className="act no-print ms-auto" onClick={() => setTries({})}>{t("analytics.clear")}</button>
           </>}
         </div>
         <p className="mt-1 text-[11px] text-slate-500">{t("analytics.retakeNote")}</p>

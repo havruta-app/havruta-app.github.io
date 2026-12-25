@@ -100,7 +100,7 @@ function CheeseForkReviews({ code, lecturers }: { code: string; lecturers: strin
         <h3 className={`${h3} me-auto`}><AppIcon n="chat" /> {t("campus.reviews")}{!!list?.length && <span className="font-normal text-slate-500"> ({list.length})</span>}</h3>
         {r && <><Rank icon="star" label={t("campus.general")} value={r.general} /><Rank icon="hourglass" label={t("campus.load")} value={r.load} /></>}
       </div>
-      {failed ? <p className="text-sm text-slate-600">{t("campus.reviewsFailed")} <button type="button" className="font-medium text-brand-700 hover:underline" onClick={() => void load()}>{t("campus.retry")}</button></p>
+      {failed ? <p className="text-sm text-slate-600">{t("campus.reviewsFailed")} <button type="button" className="act" onClick={() => void load()}>{t("campus.retry")}</button></p>
         : !list ? <div className="h-12 animate-pulse rounded-xl bg-slate-100" role="status" aria-label={t("campus.reading")} />
         : !list.length ? <p className="text-sm text-slate-600">{t("campus.noReviews")}</p> : <>
           {named.length > 0 && (
@@ -110,7 +110,7 @@ function CheeseForkReviews({ code, lecturers }: { code: string; lecturers: strin
             </div>
           )}
           <ul className="grid items-start gap-3" style={columns(24)}>{shown.slice(0, n).map((x, i) => <Post key={`${x.at}:${i}`} r={x} />)}</ul>
-          {shown.length > n && <button type="button" className="min-h-9 text-sm font-medium text-brand-700 hover:underline" onClick={() => setN(n + 8)}>{t("campus.moreReviews", { count: shown.length - n })}</button>}
+          {shown.length > n && <button type="button" className="act" onClick={() => setN(n + 8)}>{t("campus.moreReviews", { count: shown.length - n })}</button>}
         </>}
       <p className="text-xs text-slate-500">{t("campus.reviewsSource")} <a href={CF_URL} target="_blank" rel="noopener noreferrer" className="font-medium text-brand-700 hover:underline">CheeseFork</a></p>
     </section>
@@ -125,7 +125,7 @@ function Post({ r }: { r: CfReview }) {
     <li className="rounded-xl bg-slate-50 p-3 text-sm">
       <p className="mb-1 flex flex-wrap gap-x-2 text-xs text-slate-500">{r.semester && <span>{semLabel(r.semester, t)}</span>}{!!r.general && <span>{t("campus.general")} {r.general}/5</span>}{!!r.load && <span>{t("campus.load")} {r.load}/5</span>}</p>
       <p dir="auto" className="whitespace-pre-line break-words leading-relaxed text-slate-700">{long && !open ? `${r.text.slice(0, LONG).trimEnd()}…` : r.text}</p>
-      {long && <button type="button" aria-expanded={open} className="mt-1 text-xs font-medium text-brand-700 hover:underline" onClick={() => setOpen(!open)}>{t(open ? "campus.less" : "campus.more")}</button>}
+      {long && <button type="button" aria-expanded={open} className="act mt-1" onClick={() => setOpen(!open)}>{t(open ? "campus.less" : "campus.more")}</button>}
     </li>
   );
 }

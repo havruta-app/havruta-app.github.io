@@ -57,7 +57,7 @@ export function SendToNotes({ title, markdown, className = "" }: { title: string
   return (
     <>
       <button ref={btn} type="button" onClick={() => setOpen((o) => !o)} aria-haspopup="menu" aria-expanded={open} disabled={!markdown.trim()}
-        className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-brand-700 hover:bg-brand-50 disabled:opacity-40 ${className}`}>
+        className={`act disabled:opacity-40${className}`}>
         <AppIcon n="upload" /> {t("sendNotes.button")}
       </button>
       {open && pos && createPortal(

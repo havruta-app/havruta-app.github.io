@@ -33,6 +33,8 @@ export function AdSlot({ context, seed, variant = "card", networkSrc }: { contex
   if (!online && campaign?.kind === "sponsored") return null;
   // A house tip that points at the page you are already on says nothing new.
   if (campaign?.kind === "house" && campaign.url?.startsWith("#/") && location.hash.split("?")[0] === campaign.url.split("?")[0]) return null;
+  // Tips of our own are for the feed; under every screen they looked like advertising.
+  if (variant === "banner" && campaign?.kind === "house") return null;
   if (!visible || (!campaign && !networkSrc)) return <div ref={ref} aria-hidden className="h-px" />;
 
   const label = campaign?.kind === "house" ? t("ads.tip") : t("ads.sponsored");

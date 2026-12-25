@@ -93,8 +93,8 @@ export function FolderSummary() {
         : <span className="text-slate-500">{folder.supported ? t("notesStatus.notLinked") : t("notesStatus.unsupported")}</span>}
       {unmatched.length > 0 && <span className="text-amber-800" dir="auto"><AppIcon n="alert" /> {t("notesStatus.unmatched", { count: unmatched.length, list: unmatched.slice(0, 3).join(", ") })}</span>}
       <span className="ms-auto flex gap-1">
-        {folder.name && <button type="button" onClick={() => void scan.run()} disabled={scan.busy} className="rounded-lg px-2 py-1 text-brand-700 hover:bg-brand-50 disabled:opacity-50">{scan.busy ? t("notesStatus.scanning") : `⟳ ${t("notesStatus.scan")}`}</button>}
-        {folder.supported && <button type="button" onClick={toSettings} className="rounded-lg px-2 py-1 text-brand-700 hover:bg-brand-50">{folder.name ? t("notesStatus.manage") : t("notesStatus.link")}</button>}
+        {folder.name && <button type="button" onClick={() => void scan.run()} disabled={scan.busy} className="act disabled:opacity-50">{scan.busy ? t("notesStatus.scanning") : `⟳ ${t("notesStatus.scan")}`}</button>}
+        {folder.supported && <button type="button" onClick={toSettings} className="act">{folder.name ? t("notesStatus.manage") : t("notesStatus.link")}</button>}
       </span>
     </div>
   );

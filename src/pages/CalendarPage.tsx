@@ -270,7 +270,7 @@ export function CalendarPage() {
       </div>}
 
       {hideMoodle && <p data-moodle-hidden className="flex flex-wrap items-center gap-2 rounded-xl bg-slate-100 px-3 py-2 text-sm text-slate-600">{t("calclear.hiddenNow")}
-        <button type="button" onClick={() => void setKV(HIDE_MOODLE, false)} className="min-h-8 font-medium text-brand-700 hover:underline">{t("calclear.showAgain")}</button></p>}
+        <button type="button" onClick={() => void setKV(HIDE_MOODLE, false)} className="act">{t("calclear.showAgain")}</button></p>}
       {coloring && <Suspense fallback={null}><CalendarColors courses={courses.filter((c) => sees(c.id))} classes={classes} onClose={() => setColoring(false)} /></Suspense>}
       {clearing && <Suspense fallback={null}><ClearCalendar onClose={() => setClearing(false)} /></Suspense>}
       <DegreeSwitch tracks={lens.tracks} view={lens.view} onView={(v) => void lens.setView(v)} />

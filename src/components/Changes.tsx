@@ -59,7 +59,7 @@ export default function Changes({ courseId, sees = () => true }: { courseId?: st
             <span aria-hidden className={`text-slate-400 transition ${isOpen ? "rotate-180" : ""}`}><AppIcon n="chevron" /></span>
           </button>
         </h2>
-        {unread > 0 && <button type="button" title={t("changes.markAll")} className="min-h-8 shrink-0 rounded-lg px-2 text-xs font-medium text-brand-700 transition hover:bg-brand-50" onClick={() => void markChangesRead((c) => (courseId ? c.courseId === courseId : !isHidden(c.courseId, prefs) && sees(c.courseId)))}><AppIcon n="check" /> <span className={courseId ? "" : "xl:sr-only"}>{t("changes.markAll")}</span></button>}
+        {unread > 0 && <button type="button" title={t("changes.markAll")} className="act" onClick={() => void markChangesRead((c) => (courseId ? c.courseId === courseId : !isHidden(c.courseId, prefs) && sees(c.courseId)))}><AppIcon n="check" /> <span className={courseId ? "lg:sr-only" : "xl:sr-only"}>{t("changes.markAll")}</span></button>}
       </div>
       {isOpen && (
         <div className="mt-1 space-y-1.5">
@@ -69,7 +69,7 @@ export default function Changes({ courseId, sees = () => true }: { courseId?: st
               <ul className="-mx-2">{shown.filter((c) => new Date(c.at).toDateString() === d).map((c) => <Row key={c.id} c={c} course={courseId ? undefined : names.get(c.courseId)} />)}</ul>
             </div>
           ))}
-          {base.length > first && <button type="button" onClick={() => setMore(!more)} className="text-xs font-medium text-brand-700 hover:underline">{more ? t("changes.less") : t("changes.more", { count: base.length - first })}</button>}
+          {base.length > first && <button type="button" onClick={() => setMore(!more)} className="act">{more ? t("changes.less") : t("changes.more", { count: base.length - first })}</button>}
         </div>
       )}
     </section>

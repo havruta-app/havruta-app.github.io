@@ -76,7 +76,7 @@ export default function MiluimPage() {
   );
   if (!d) return null;
   return (
-    <div className="mx-auto max-w-3xl space-y-5">
+    <div className="mx-auto max-w-4xl space-y-5">
       <div>
         <PageTitle n="medal" tone="amber">{t("miluim.title")}</PageTitle>
         <p className="mt-1 text-sm text-slate-600">{t("miluim.intro")}</p>
@@ -117,7 +117,7 @@ export default function MiluimPage() {
               {hit.missed.map((m) => (
                 <li key={m.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm">
                   <span className="min-w-0 flex-1 basis-40">{lessonName(m)}<span className="block text-xs text-slate-500">{fmt(dayStart(m.date))} · <bdi dir="ltr">{m.slot.start}–{m.slot.end}</bdi></span></span>
-                  {m.slot.courseId && mine.has(m.slot.courseId) && <a href={`#/course/${encodeURIComponent(m.slot.courseId)}?tab=recordings`} className="text-xs font-medium text-brand-700 hover:underline"><AppIcon n="video" /> {t("miluim.recordings")}</a>}
+                  {m.slot.courseId && mine.has(m.slot.courseId) && <a href={`#/course/${encodeURIComponent(m.slot.courseId)}?tab=recordings`} className="act"><AppIcon n="video" /> {t("miluim.recordings")}</a>}
                   {catchup.has(m.id) ? <span className="text-xs text-emerald-700"><AppIcon n="check" /> {t("miluim.inQueue")}</span> : <Button variant="ghost" className="!px-2 !py-1 text-xs" onClick={() => void add([m])}><AppIcon n="plus" /> {t("miluim.catch")}</Button>}
                 </li>
               ))}

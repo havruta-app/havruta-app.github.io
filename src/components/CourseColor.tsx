@@ -43,7 +43,7 @@ export function ColorSwatches({ target, tone }: { target: ColorTarget; tone?: To
             onChange={(e) => { const v = e.target.value.toLowerCase() as Tone; setDraft(v); clearTimeout(timer.current); timer.current = window.setTimeout(() => void pick(v), 250); }} />
         </label>
       </div>
-      {now && <button type="button" data-color-auto onClick={() => void pick(null)} className="mt-1 min-h-9 text-xs font-medium text-brand-700 hover:underline"><AppIcon n="undo" /> {t("color.auto")}</button>}
+      {now && <button type="button" data-color-auto onClick={() => void pick(null)} className="act mt-1"><AppIcon n="undo" /> {t("color.auto")}</button>}
     </div>
   );
 }

@@ -130,9 +130,9 @@ function CardRow({ c, me, lang, open, listId, insert, first, last, onOpen, onEdi
       <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
         {c.assignee.v && <span className="inline-flex items-center gap-1"><AppIcon n="user" /> {c.assignee.v}</span>}
         {c.due.v && <span className={`inline-flex items-center gap-1 ${late ? "font-semibold text-red-700" : ""}`}><AppIcon n="calendar" /> {new Date(c.due.v * 1000).toLocaleDateString(lang, { day: "numeric", month: "short" })}</span>}
-        {href && <a href={href} target={c.link.v.startsWith("#") ? undefined : "_blank"} rel="noopener noreferrer" className="inline-flex items-center gap-1 text-brand-700 hover:underline"><AppIcon n="link" /> {t("kanban.link")}</a>}
+        {href && <a href={href} target={c.link.v.startsWith("#") ? undefined : "_blank"} rel="noopener noreferrer" className="act"><AppIcon n="link" /> {t("kanban.link")}</a>}
         {next && !open && <button type="button" onClick={() => onMove(next)} title={t("kanban.moveTo", { col: t(`kanban.col.${next}`) })} aria-label={t("kanban.moveTo", { col: t(`kanban.col.${next}`) })}
-          className="ms-auto inline-flex min-h-8 items-center gap-1 rounded-lg px-2 font-medium text-brand-700 hover:bg-brand-50">{t(`kanban.col.${next}`)} <AppIcon n={next === "done" ? "check" : "next"} /></button>}
+          className="act ms-auto">{t(`kanban.col.${next}`)} <AppIcon n={next === "done" ? "check" : "next"} /></button>}
       </div>
       {open && (
         <div className="mt-2.5 grid grid-cols-1 gap-2.5 border-t border-slate-100 pt-2">

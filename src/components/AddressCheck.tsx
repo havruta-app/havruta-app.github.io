@@ -26,7 +26,7 @@ export function AddressCheck({ siteUrl, onCanonical }: { siteUrl: string; onCano
   return (
     <div className="space-y-2">
       <button type="button" onClick={run} disabled={busy || siteUrl.length < 10}
-        className="text-xs font-medium text-brand-700 underline-offset-2 hover:underline disabled:opacity-50">
+        className="act disabled:opacity-50">
         <AppIcon n="pulse" /> {busy ? t("precheck.running") : t("precheck.run")}
       </button>
       {report && (

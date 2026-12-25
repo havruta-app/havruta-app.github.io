@@ -174,8 +174,8 @@ function Floating({ room, groupId, groupName }: { room: StudyRoom; groupId: stri
       style={{ left: pos.x, top: pos.y, width: w }}>
       {body}
       {/* The box is placed by its left edge, so the width handle sits at the bottom-right in both directions. */}
-      {show !== "pill" && <span onPointerDown={resize} aria-hidden title={t("room.dock.resize")} style={{ right: 0, bottom: 0, borderBottomRightRadius: 16 }}
-        className="absolute h-4 w-4 cursor-nwse-resize bg-[linear-gradient(135deg,transparent_50%,rgb(148_163_184)_50%)] opacity-60" />}
+      {show !== "pill" && <span onPointerDown={resize} aria-hidden title={t("room.dock.resize")} style={{ background: "linear-gradient(135deg,transparent 50%,rgb(148 163 184) 50%)", right: 0, bottom: 0, borderBottomRightRadius: 16 }}
+        className="absolute h-4 w-4 cursor-nwse-resize opacity-60" />}
     </div>,
     document.body,
   );

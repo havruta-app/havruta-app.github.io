@@ -24,7 +24,7 @@ export default function MarkRecording({ sections }: { sections: SectionLike[] })
   };
   return (
     <div className="mt-1" data-mark-recording>
-      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="min-h-9 text-xs font-medium text-brand-700 hover:underline">{t("rec.mark.open")}</button>
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="act">{t("rec.mark.open")}</button>
       {open && (
         <div className="space-y-1 rounded-xl bg-white p-3 text-start ring-1 ring-slate-200">
           <p className="text-xs text-slate-600">{t("rec.mark.how")}</p>

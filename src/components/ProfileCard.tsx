@@ -21,7 +21,7 @@ export function ProfileCard() {
   if (!p) return null;
   const upload = async (f?: File) => { if (!f) return; try { await setProfile({ photo: await squarePhoto(f) }); } catch { toast(t("profile.photoFail"), 4500); } };
   const surprise = () => { idea.current = (idea.current + 1) % IDEAS; const s = t(`profile.ideas.${idea.current + 1}`); setStatus(s); void setProfile({ status: s }); };
-  const small = "inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-xs font-medium text-brand-700 hover:bg-brand-50";
+  const small = "act";
   return (
     <div data-profile className="space-y-4">
       <div className="flex items-center gap-4 rounded-2xl bg-slate-50 p-4">

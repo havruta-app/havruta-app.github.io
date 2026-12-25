@@ -250,8 +250,12 @@
     "study": "Study",
     "exams": "Past exams",
     "notes": "Notes",
-    "more": "Tools",
-    "actions": "More course actions"
+    "actions": "More course actions",
+    "group": {
+      "files": "Materials",
+      "learn": "Study",
+      "people": "Community"
+    }
   },
   "assign": {
     "submit": "Submit…",
@@ -327,7 +331,11 @@
     "linkWarn": "The file is uploaded to your cloud and the post carries a view link. Anyone with the link can open the file, outside the course too, even from an encrypted group. You can delete the file from your cloud at any time.",
     "linkWarnOk": "Got it, upload",
     "dropboxAgain": "Reconnect Dropbox",
-    "dropboxFailed": "Dropbox was not connected. Try again."
+    "dropboxFailed": "Dropbox was not connected. Try again.",
+    "composeOpen": "A question, a summary or an idea for the course…",
+    "composeGroup": "Write something to the group…",
+    "discard": "Discard what you wrote?",
+    "actions": "More actions on this post"
   },
   "ai": {
     "stop": "Stop",
@@ -2153,7 +2161,8 @@
     "staffVerified": "Approved by staff",
     "aboutQuestion": "Which question",
     "general": "General",
-    "question": "Question {{n}}"
+    "question": "Question {{n}}",
+    "composeOpen": "Add a past exam or a reconstruction…"
   },
   "staffKey": {
     "title": "Teaching staff verification",
@@ -3396,9 +3405,7 @@
     "noMessages": "No messages yet.",
     "next": "Next submission",
     "allDone": "Everything is submitted",
-    "nothingDue": "Nothing open.",
-    "recordings_one": "1 recording",
-    "recordings_other": "{{count}} recordings"
+    "nothingDue": "Nothing open."
   },
   "tour": {
     "next": "Next",
@@ -3893,9 +3900,7 @@
     "label": "View",
     "staff": "Staff",
     "student": "As a student",
-    "edit": "Staff tools",
-    "previewing": "You're seeing the course as a student does. Staff tools are hidden.",
-    "back": "Back to staff view"
+    "previewing": "You're seeing the course as a student does. Staff tools are hidden."
   },
   "notesStatus": {
     "title": "Notes folder",

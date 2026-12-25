@@ -181,7 +181,7 @@ export function StaffTeam({ course, account }: { course: Course; account?: Accou
           <Input value={msg} onChange={(e) => setMsg(e.target.value)} placeholder={t("staffTeam.feedPh")} aria-label={t("staffTeam.feedPh")} className="min-w-0 flex-1 !py-1" />
           <Button type="submit" variant="subtle" className="!py-1">{t("staffTeam.send")}</Button>
         </form>
-        <p className="mt-2 text-xs text-slate-500">{t("staffTeam.feedNote")} <button type="button" onClick={() => void staffGroup()} className="text-brand-700 hover:underline"><AppIcon n="lock" /> {t("staffTeam.openGroup")}</button></p>
+        <p className="mt-2 text-xs text-slate-500">{t("staffTeam.feedNote")} <button type="button" onClick={() => void staffGroup()} className="act"><AppIcon n="lock" /> {t("staffTeam.openGroup")}</button></p>
       </section>
 
       <section className="rounded-2xl bg-slate-50 p-3">

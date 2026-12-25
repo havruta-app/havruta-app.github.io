@@ -62,7 +62,7 @@ export default function Preflight({ course, account }: { course: Course; account
           <li key={i} className={`rounded-xl p-3 ${LOOK[f.severity][1]}`}>
             <p className="text-sm font-semibold text-slate-900"><span aria-hidden><AppIcon n={LOOK[f.severity][0]} /></span> {t(`preflight.check.${f.check}`, { detail: f.detail ?? "" })}</p>
             <p className="break-words text-sm text-slate-700" dir="auto">{f.name}{f.section && f.section !== f.name && <span className="text-slate-500"> · {f.section}</span>}</p>
-            {f.url && safeHref(f.url, { allowHttp: true }) && <a href={safeHref(f.url, { allowHttp: true })} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-8 items-center text-xs text-brand-700 hover:underline">{t("preflight.fix")} <AppIcon n="external" /></a>}
+            {f.url && safeHref(f.url, { allowHttp: true }) && <a href={safeHref(f.url, { allowHttp: true })} target="_blank" rel="noopener noreferrer" className="act">{t("preflight.fix")} <AppIcon n="external" /></a>}
           </li>))}</ul></>)}
       <p className="text-xs text-slate-500">{t("preflight.note")}</p>
     </Card>

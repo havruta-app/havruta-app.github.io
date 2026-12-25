@@ -84,7 +84,11 @@ for (const [width, lang, dark] of SIZES) {
     await enterDemo(page, { lang, dark });
     const course = (await demoTable<{ id: string; courseCode?: string }>(page, "courses")).find((c) => c.courseCode === "02340218")!;
     await go(page, `#/course/${encodeURIComponent(course.id)}`);
-    if (width >= 640) await expect(page.locator("[data-histogram]").first()).toBeAttached(); // left out on phones
+    if (width >= 640) { // left out on phones
+      await go(page, `#/course/${encodeURIComponent(course.id)}?tab=reviews`);
+      await expect(page.locator("[data-histogram]").first()).toBeAttached();
+      await go(page, `#/course/${encodeURIComponent(course.id)}?tab=materials`);
+    }
     await shot("course");
     await page.getByRole("button", { name: he ? "הורד קבצי קורס (ZIP)" : "Bulk Download Course Files" }).click();
     const box = page.getByRole("dialog");

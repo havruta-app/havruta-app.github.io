@@ -57,6 +57,9 @@ function FocusCard() {
   );
 }
 
+/** Only while a session is on: starting one is the Focus screen's job. */
+const RunningFocus = () => (useFocusRun().run ? <FocusCard /> : null);
+
 function useMe() {
   const { i18n } = useTranslation();
   return useLiveQuery(async () => {
@@ -85,7 +88,7 @@ export default function SidebarFoot({ rail, active, status, attention, onLogout 
             className={`flex min-h-10 min-w-0 items-center gap-2 rounded-xl px-2 text-sm transition ${active(id) ? "nav-on font-semibold" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"} ${rail ? "justify-center" : ""}`}><AppIcon n={icon} className="shrink-0 text-lg" />{!rail && <span className="truncate">{t(`nav.${id}`)}</span>}</a>
         ))}
       </div>
-      {!rail && <FocusCard />}
+      {!rail && <RunningFocus />}
       {attention && !rail && !more && <div className="flex items-center justify-between gap-2 px-1 text-xs">{status}</div>}
       {more && (
         <div id="nav-profile" className="space-y-2">

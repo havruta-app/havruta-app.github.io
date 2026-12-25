@@ -95,7 +95,7 @@ export function Sidebar({ items, active, badge, onLogout, status, attention, nar
           {!rail && <span className="min-w-0"><span className="block truncate text-lg font-extrabold leading-tight text-slate-900">{t("app.name")}</span><span className="block truncate text-xs text-slate-500">{t("nav.space")}</span></span>}
         </a>
         <button type="button" onClick={toggle} aria-label={rail ? t("nav.expand") : t("nav.collapse")} title={rail ? t("nav.expand") : t("nav.collapse")} className={iconBtn}>
-          <AppIcon n="chevron" className={`transition ${rail ? "ltr:-rotate-90 rtl:rotate-90" : "ltr:rotate-90 rtl:-rotate-90"}`} />
+          <AppIcon n={rail ? "next" : "prev"} />
         </button>
       </div>
       <nav aria-label={t("nav.main")} className="min-h-0 flex-1 space-y-1 overflow-y-auto px-3 py-1 [scrollbar-width:thin]">

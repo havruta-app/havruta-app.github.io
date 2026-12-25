@@ -409,8 +409,8 @@ function ExternalRow({ p, courses }: { p: PlannerItem; courses: Course[] }) {
       </form>
       <div className="flex flex-wrap items-center gap-3 text-xs">
         {p.checklist.length > 0 && <span className="text-slate-500">{t("planner.steps", { done: doneCount, total: p.checklist.length })}</span>}
-        {safeHref(p.url) && <a href={safeHref(p.url)} target="_blank" rel="noopener noreferrer" className="font-medium text-brand-700 hover:underline"><AppIcon n="external" /> {t("planner.openSubmit")}</a>}
-        <button type="button" className="ms-auto text-red-700 hover:underline" onClick={() => { if (confirm(t("planner.deleteConfirm"))) void save({ deleted: true }); }}>{t("common.delete")}</button>
+        {safeHref(p.url) && <a href={safeHref(p.url)} target="_blank" rel="noopener noreferrer" className="act"><AppIcon n="external" /> {t("planner.openSubmit")}</a>}
+        <button type="button" className="act ms-auto text-red-700" onClick={() => { if (confirm(t("planner.deleteConfirm"))) void save({ deleted: true }); }}>{t("common.delete")}</button>
       </div>
     </li>
   );

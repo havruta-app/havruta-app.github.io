@@ -14,7 +14,8 @@ import { Alert, Button, Input, Select, Textarea, errMsg, formatDate } from "./ui
 import { Markdown } from "./Markdown";
 import { SealedAttachment } from "./SealedAttachment";
 import { staffStatus, type StaffStatus } from "../social/staffStatus";
-import { ReportButton, useModeration } from "./ModerationUI";
+import { ReportButton, canReport, useModeration } from "./ModerationUI";
+import { MoreMenu } from "./MoreMenu";
 import { EXAM_KINDS, MOEDS, SEMESTERS, byQuestion, compareExams, matchesExam, type ExamFilter, type ExamMeta } from "../social/exams";
 import { AppIcon, StaffSeal } from "./ui/AppIcons";
 
@@ -106,7 +107,7 @@ export function Feed({ courseHash, courseKey, altKey, context, groupId, showAds 
     <div className="space-y-4">
       {myLock ? <Alert tone="error"><AppIcon n="ban" /> {t("mod.composerLocked")}</Alert> : <Composer courseHash={courseHash} courseKey={courseKey} groupId={groupId} staffName={staffName} exams={exams} />}
       {!groupId && <p className="text-xs text-slate-500">{t("feed.publicNote")}</p>}
-      {staffName && !groupId && !exams && <button type="button" className="min-h-9 text-sm font-medium text-brand-700 hover:underline" onClick={() => setClarify(true)}><AppIcon n="megaphone" /> {t("clarify.button")}</button>}
+      {staffName && !groupId && !exams && <button type="button" className="act" onClick={() => setClarify(true)}><AppIcon n="megaphone" /> {t("clarify.button")}</button>}
       {clarify && <Suspense fallback={null}><Clarify posts={visible} names={[...new Set(visible.flatMap((p) => (p.authorName ? [p.authorName] : [])))]} isVerified={(p) => staffOf(p.staffClaim, p.author) === "verified" || trustedVerifiers(p, staffOf).length > 0} onClose={() => setClarify(false)} /></Suspense>}
       {exams && courseKey && <p className="text-xs text-slate-500"><AppIcon n="calendar" /> {t("semesters.examsNote")}</p>}
       {!exams && !groupId && courseKey && (earlierCount > 0 || earlier) && (
@@ -126,7 +127,7 @@ export function Feed({ courseHash, courseKey, altKey, context, groupId, showAds 
         <div className="flex items-center gap-2 text-sm">
           <span>{t("feed.filteredBy")}</span>
           <span className="rounded bg-slate-100 px-2">#{tag}</span>
-          <button className="text-brand-700 underline" onClick={() => setTag("")}>{t("feed.clearFilter")}</button>
+          <button className="act" onClick={() => setTag("")}>{t("feed.clearFilter")}</button>
         </div>
       )}
       {msg && <Alert tone="info">{msg}</Alert>}
@@ -136,7 +137,7 @@ export function Feed({ courseHash, courseKey, altKey, context, groupId, showAds 
           <p className="text-sm text-slate-500">{exams ? t("exams.empty") : t("feed.empty")}</p>
           <div className="mt-1 flex flex-wrap justify-center gap-2">
             <button type="button" className="min-h-9 rounded-lg bg-brand-700 px-3 text-xs font-semibold text-white hover:bg-brand-800"
-              onClick={() => { const box = document.querySelector<HTMLTextAreaElement>("form textarea"); box?.scrollIntoView({ behavior: "smooth", block: "center" }); box?.focus(); }}>
+              onClick={() => document.querySelector<HTMLElement>("[data-compose], form textarea")?.[document.querySelector("[data-compose]") ? "click" : "focus"]()}>
               <AppIcon n="write" /> {exams ? t("share.firstExam") : t("share.firstPost")}
             </button>
             {!groupId && (
@@ -263,6 +264,9 @@ function Composer({ courseHash, courseKey, groupId, staffName, exams = false }: 
   const [round, setRound] = useState(0); // remounts the attach button after a post, clearing its messages
   const [askPublic, setAskPublic] = useState(false);
   const [poll, setPoll] = useState<PollMeta | null>(null);
+  const [writing, setWriting] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => { if (writing) form.current?.querySelector("textarea")?.focus(); }, [writing]);
 
   async function submit(e?: React.FormEvent, acknowledged = false) {
     e?.preventDefault();
@@ -275,13 +279,18 @@ function Composer({ courseHash, courseKey, groupId, staffName, exams = false }: 
     try {
       const asStaffNow = !!staffName && asStaff;
       await createPost({ courseHash, courseKey, kind, title: title.trim() || undefined, body: body.trim(), tags: unit.trim() ? [unit.trim()] : [], authorName: (asStaffNow ? staffName : await getKV<string>("settings.displayName", "")) || undefined, groupId, staffName: asStaffNow ? staffName : undefined, attachments: files.length ? files : undefined, exam: kind === "past_exam" ? exam : undefined, poll: cleanedPoll });
-      setTitle(""); setBody(""); setUnit(""); setFiles([]); setPoll(null); setRound((r) => r + 1);
+      setTitle(""); setBody(""); setUnit(""); setFiles([]); setPoll(null); setRound((r) => r + 1); setWriting(false);
     } catch (e) { setErr(errMsg(e)); }
   }
 
   const hasAnchors = anchors.units.length + anchors.assignments.length > 0;
+  if (!writing) return (
+    <button type="button" data-compose onClick={() => setWriting(true)} className="card flex min-h-12 w-full items-center gap-2.5 rounded-2xl bg-white px-4 text-start text-sm text-slate-500 shadow-sm hover:text-slate-800">
+      <AppIcon n="write" className="text-base" /> <span className="min-w-0 flex-1 truncate">{exams ? t("exams.composeOpen") : t(groupId ? "feed.composeGroup" : "feed.composeOpen")}</span>
+    </button>
+  );
   return (
-    <form onSubmit={submit} className="space-y-2 rounded-xl border border-slate-200 bg-white p-4">
+    <form ref={form} onSubmit={submit} className="card space-y-2 rounded-2xl bg-white p-4 shadow-sm">
       <div className="flex flex-wrap gap-2">
         {!exams && (
           <Select value={kind} onChange={(e) => setKind(e.target.value as PostKind)} className="w-auto" aria-label={t("feed.composer")}>
@@ -300,7 +309,7 @@ function Composer({ courseHash, courseKey, groupId, staffName, exams = false }: 
       )}
       {!exams && (poll ? <PollFields value={poll} onChange={setPoll} /> : null)}
       {!exams && (
-        <button type="button" className="text-xs text-brand-700 underline" onClick={() => setPoll(poll ? null : { options: ["", ""], multi: false, closesAt: null })}>
+        <button type="button" className="act" onClick={() => setPoll(poll ? null : { options: ["", ""], multi: false, closesAt: null })}>
           <AppIcon n="chart" /> {poll ? t("poll.removePoll") : t("poll.addPoll")}
         </button>
       )}
@@ -315,6 +324,7 @@ function Composer({ courseHash, courseKey, groupId, staffName, exams = false }: 
         ) : (
           <Input placeholder={t("feed.unitPh")} value={unit} onChange={(e) => setUnit(e.target.value)} className="flex-1" />
         )}
+        <Button type="button" variant="ghost" onClick={() => { if (!body.trim() || confirm(t("feed.discard"))) { setBody(""); setTitle(""); setPoll(null); setFiles([]); setAskPublic(false); setErr(""); setWriting(false); } }}>{t("common.cancel")}</Button>
         <Button type="submit" disabled={!body.trim()}>{t("feed.post")}</Button>
       </div>
       {askPublic && (
@@ -374,6 +384,7 @@ function PostCard({ post, replies, ctx, nested = false }: { post: Post; replies:
   const answered = replies.some((r) => verifiedCount(r, ctx.staffOf) > 0);
   const sortedReplies = replies.slice().sort((a, b) => verifiedCount(b, ctx.staffOf) - verifiedCount(a, ctx.staffOf) || b.upvotes - a.upvotes || a.createdAt - b.createdAt);
   const small = "!px-2 !py-1 text-xs";
+  const [reporting, setReporting] = useState(false);
 
   return (
     <article className={`rounded-xl border bg-white ${nested ? "p-3" : "p-4"} ${verifiers.length ? "border-emerald-300" : "border-slate-200"}`}>
@@ -419,20 +430,21 @@ function PostCard({ post, replies, ctx, nested = false }: { post: Post; replies:
         {ctx.myStaffName && !iVerified && (nested || post.kind === "answer" || post.kind === "solution" || post.kind === "summary" || post.kind === "past_exam") && (
           <Button variant="subtle" className={small} onClick={() => verifyAsStaff(post, ctx.myStaffName!)}><AppIcon n="check" /> {t("roles.markVerified")}</Button>
         )}
-        {!nested && (
-          <Button variant="ghost" className={small} onClick={async () => {
+        <MoreMenu icon small label={t("feed.actions")} className="ms-auto" items={[
+          ...(nested ? [] : [{ icon: "cloud" as const, label: t("cloud.save"), onClick: () => void (async () => {
             const text = [`# ${post.title ?? ""}`, post.body, ...sortedReplies.map((r) => `---\n**${r.authorName ?? t("feed.anonymous")}:** ${r.body}`)].join("\n\n");
             try { const where = await saveToCloud(post.title ?? post.id.slice(0, 8), text); ctx.onInfo(t("cloud.savedTo", { name: where })); }
             catch (e) { ctx.onInfo(errMsg(e) === "NO_CLOUD" ? t("cloud.noCloud") : errMsg(e)); }
-          }}>{t("cloud.save")}</Button>
-        )}
-        <Button variant="ghost" className={small} onClick={() => db.posts.update(post.id, { hidden: true })}>{t("feed.hide")}</Button>
-        <ReportButton targetType={ctx.groupId ? "group_message" : nested ? "reply" : "post"} targetPubkey={post.author} eventId={post.id} courseHash={post.courseHash} excerpt={`${post.title ? `${post.title}\n` : ""}${post.body}`.slice(0, 280)} inGroup={!!ctx.groupId} />
-        <Button variant="ghost" className={small} onClick={async () => {
-          const list = await getKV<string[]>("moderation.blockedAuthors", []);
-          await setKV("moderation.blockedAuthors", [...new Set([...list, post.author])]);
-          await db.posts.where("courseHash").equals(post.courseHash).filter((p) => p.author === post.author).modify({ hidden: true });
-        }}>{t("feed.block")}</Button>
+          })() }]),
+          { icon: "eyeOff", label: t("feed.hide"), onClick: () => void db.posts.update(post.id, { hidden: true }) },
+          { icon: "ban", label: t("feed.block"), onClick: () => void (async () => {
+            const list = await getKV<string[]>("moderation.blockedAuthors", []);
+            await setKV("moderation.blockedAuthors", [...new Set([...list, post.author])]);
+            await db.posts.where("courseHash").equals(post.courseHash).filter((p) => p.author === post.author).modify({ hidden: true });
+          })() },
+          ...(canReport ? [{ icon: "flag" as const, label: t("mod.report"), danger: true, onClick: () => setReporting(true) }] : []),
+        ]} />
+        {reporting && <ReportButton now onClosed={() => setReporting(false)} targetType={ctx.groupId ? "group_message" : nested ? "reply" : "post"} targetPubkey={post.author} eventId={post.id} courseHash={post.courseHash} excerpt={`${post.title ? `${post.title}\n` : ""}${post.body}`.slice(0, 280)} inGroup={!!ctx.groupId} />}
       </footer>
       {!nested && open && (
         <div className="mt-3 space-y-2 border-s-2 border-slate-100 ps-3">
@@ -480,7 +492,7 @@ function MdEditor({ value, onChange, rows, placeholder }: { value: string; onCha
         {!preview && tools.map(([label, title, fn]) => (
           <button key={label} type="button" onClick={fn} title={title} aria-label={title} className="rounded px-1.5 py-0.5 font-mono text-slate-600 hover:bg-slate-100" dir="ltr">{label}</button>
         ))}
-        <button type="button" onClick={() => setPreview(!preview)} aria-pressed={preview} className="ms-auto rounded px-2 py-0.5 text-brand-700 hover:bg-brand-50">{preview ? <><AppIcon n="pencil" /> {t("md.write")}</> : <><AppIcon n="eye" /> {t("md.preview")}</>}</button>
+        <button type="button" onClick={() => setPreview(!preview)} aria-pressed={preview} className="act ms-auto">{preview ? <><AppIcon n="pencil" /> {t("md.write")}</> : <><AppIcon n="eye" /> {t("md.preview")}</>}</button>
       </div>
       {preview
         ? <div className="min-h-16 px-3 py-2">{value.trim() ? <Markdown text={value} /> : <span className="text-sm text-slate-400">{t("md.nothing")}</span>}</div>

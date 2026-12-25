@@ -55,7 +55,7 @@ export function PollView({ post }: { post: Post }) {
         {poll.closesAt && <span>{closed ? t("poll.closed") : t("poll.closes", { when: new Date(poll.closesAt * 1000).toLocaleString(i18n.language, { dateStyle: "medium", timeStyle: "short" }) })}</span>}
         {!closed && mine.length > 0 && !editing && (
           <>
-            <button type="button" className="text-brand-700 underline" onClick={() => { setPick(mine); setEditing(true); }}>{t("poll.change")}</button>
+            <button type="button" className="act" onClick={() => { setPick(mine); setEditing(true); }}>{t("poll.change")}</button>
             <button type="button" className="text-slate-500 underline" onClick={() => void castVote(post, [])}>{t("poll.withdraw")}</button>
           </>
         )}
@@ -78,7 +78,7 @@ export function PollFields({ value, onChange }: { value: PollMeta; onChange: (p:
         </div>
       ))}
       <div className="flex flex-wrap items-center gap-3 text-xs">
-        {value.options.length < MAX_OPTIONS && <button type="button" className="text-brand-700 underline" onClick={() => onChange({ ...value, options: [...value.options, ""] })}>+ {t("poll.addOption")}</button>}
+        {value.options.length < MAX_OPTIONS && <button type="button" className="act" onClick={() => onChange({ ...value, options: [...value.options, ""] })}>+ {t("poll.addOption")}</button>}
         <label className="flex items-center gap-1"><input type="checkbox" checked={value.multi} onChange={(e) => onChange({ ...value, multi: e.target.checked })} /> {t("poll.multi")}</label>
         <label className="flex items-center gap-1">{t("poll.closeAt")}
           <input type="datetime-local" className="rounded border border-slate-300 bg-white px-1 py-0.5" value={local(value.closesAt)} onChange={(e) => onChange({ ...value, closesAt: e.target.value ? Math.round(new Date(e.target.value).getTime() / 1000) : null })} />

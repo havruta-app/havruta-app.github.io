@@ -56,7 +56,7 @@ function AccountFeed({ account, multi }: { account: Account; multi: boolean }) {
             <a className={btn} href={webcalUrl(feed)}><span aria-hidden><AppIcon n="book" /></span>{t("livecal.apple")}</a>
             <a className={btn} href={outlookSubscribeUrl(feed, calName)} target="_blank" rel="noopener noreferrer"><span aria-hidden><AppIcon n="send" /></span>Outlook</a>
           </div>
-          <button className="text-sm font-medium text-brand-700 hover:underline" onClick={async () => { await navigator.clipboard.writeText(feed); setCopied(true); setTimeout(() => setCopied(false), 2000); }}>
+          <button className="act" onClick={async () => { await navigator.clipboard.writeText(feed); setCopied(true); setTimeout(() => setCopied(false), 2000); }}>
             {copied ? <><AppIcon n="check" /> {t("common.copied")}</> : <><AppIcon n="link" /> {t("livecal.copy")}</>}
           </button>
           <ul className="space-y-1.5 text-xs text-slate-600">

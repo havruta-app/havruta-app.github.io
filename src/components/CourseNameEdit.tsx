@@ -62,7 +62,7 @@ export function CourseNameDialog({ course, onClose }: { course: Course; onClose:
           <div className="rounded-xl bg-slate-50 p-3 text-xs text-slate-600">
             <div className="font-medium text-slate-500">{t("cprefs.original")}</div>
             <div className="mt-0.5 break-words text-slate-800"><bdi>{course.fullname}</bdi></div>
-            {name.trim() && <button type="button" className="mt-2 font-medium text-brand-700 hover:underline" onClick={() => setName("")}><AppIcon n="undo" /> {t("cprefs.reset")}</button>}
+            {name.trim() && <button type="button" className="act mt-2" onClick={() => setName("")}><AppIcon n="undo" /> {t("cprefs.reset")}</button>}
           </div>
           <div className="text-sm font-medium text-slate-700">{t("color.title")}<ColorSwatches target={colorTarget(course)} /></div>
           <label className="block text-sm font-medium text-slate-700">{t("semesters.course")}<SemesterSelect course={course} className="mt-1" /></label>
@@ -127,7 +127,7 @@ export function CoursePrefsCard({ courses }: { courses: Course[] }) {
               {prefs[c.id]?.alias && <div className="break-words text-xs text-slate-400"><bdi>{c.fullname}</bdi></div>}
             </div>
             <ColorButton target={colorTarget(c)} />
-            <button className="shrink-0 rounded-lg px-2 py-1 text-xs font-medium text-brand-700 hover:bg-brand-50" onClick={() => setEditing(c)}><AppIcon n="pencil" /> {t("cprefs.edit")}</button>
+            <button className="act" onClick={() => setEditing(c)}><AppIcon n="pencil" /> {t("cprefs.edit")}</button>
           </li>
         ))}
       </ul></>}

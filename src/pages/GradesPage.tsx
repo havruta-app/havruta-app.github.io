@@ -83,7 +83,7 @@ export function GradesPage() {
 
   if (!courses) return null;
   return (
-    <div className="mx-auto max-w-3xl space-y-3 sm:space-y-4">
+    <div className="mx-auto max-w-4xl space-y-3 sm:space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <div className="min-w-0 flex-1">
           <PageTitle n="chart" tone="amber">{t("grades.title")}</PageTitle>
@@ -189,7 +189,7 @@ export function GradesPage() {
                   {t("grades.include")}
                 </label>
                 {(r.m.outcome ?? "numeric") === "numeric" && <Sittings id={r.c.id} m={r.m} blur={blur} onChange={(patch) => setMeta(r.c.id, patch)} />}
-                <a href={`#/course/${encodeURIComponent(r.c.id)}?tab=grades`} className="ms-auto font-medium text-brand-700 hover:underline">{t("grades.details")} <span className="ltr:hidden">←</span><span className="rtl:hidden">→</span></a>
+                <a href={`#/course/${encodeURIComponent(r.c.id)}?tab=grades`} className="act ms-auto">{t("grades.details")} <AppIcon n="next" /></a>
               </div>}
             </li>
           ))}

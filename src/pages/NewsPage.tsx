@@ -45,8 +45,8 @@ export function NewsPage() {
           <h1 className="text-2xl font-extrabold text-slate-900">{t("news.title")}</h1>
           <p className="text-sm leading-relaxed text-slate-600">{t("news.bio")}</p>
           <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-            <a href="#/about" className="font-medium text-brand-700 hover:underline">{t("news.what")}</a>
-            <a href={INSTAGRAM} target="_blank" rel="noopener noreferrer" className="font-medium text-brand-700 hover:underline">{t("news.instagram")}</a>
+            <a href="#/about" className="act">{t("news.what")}</a>
+            <a href={INSTAGRAM} target="_blank" rel="noopener noreferrer" className="act">{t("news.instagram")}</a>
           </p>
         </div>
       </header>

@@ -218,18 +218,25 @@ html.dark .nav-on { background: linear-gradient(100deg, rgb(96 165 250 / .2), rg
 .nav-i path, .ib path { fill: currentColor; fill-opacity: .14; }
 html.dark .nav-i { color: var(--course-accent); }
 .nav-on .nav-i { background: var(--course-bg); }
-.glass { background: rgb(243 246 252 / .78); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
-html.dark .glass { background: rgb(8 15 30 / .72); }
+.glass { background: rgb(243 246 252 / .94); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+html.dark .glass { background: rgb(8 15 30 / .93); }
+/* A quiet action: everything one can do besides the main button. Blue is only for a link inside a sentence. */
+@layer components {
+.act { display: inline-flex; align-items: center; justify-content: center; gap: .375rem; min-height: 2.25rem; padding: .25rem .625rem; border-radius: .625rem; background: rgb(100 116 139 / .09); color: var(--color-slate-700); font-size: .8125rem; font-weight: 500; line-height: 1.2; cursor: pointer; transition: background-color .15s, color .15s; }
+.act:hover { background: rgb(100 116 139 / .18); color: var(--color-slate-900); }
+.act:disabled { opacity: .5; cursor: not-allowed; }
+@media (min-width: 768px) { .act { min-height: 2rem; } }
+}
 html:not(.dark) .only-dark, html.dark .only-light { display: none; }
 /* Cards. The edge light follows the pointer (components/spotlight.ts): a sheen on the surface and a brighter
    border near it. In dark the surface lets the aurora through; blur is only for what floats over content. */
 @property --lit { syntax: "<number>"; inherits: false; initial-value: 0; }
 .card, .spot { --lit: 0; transition: --lit .25s, transform .25s, box-shadow .25s; }
 .card { border: 1px solid transparent; background: radial-gradient(20rem circle at var(--mx, 50%) var(--my, 0), rgb(59 130 246 / calc(var(--lit) * .055)), transparent) padding-box, linear-gradient(var(--card), var(--card)) padding-box, radial-gradient(13rem circle at var(--mx, 50%) var(--my, 0), rgb(59 130 246 / calc(var(--lit) * .55)), transparent) border-box, var(--edge) border-box; }
-html { --card: #fff; --edge: linear-gradient(140deg, rgb(56 189 248 / .42), rgb(19 41 75 / .09) 34%, rgb(19 41 75 / .07) 66%, rgb(245 184 46 / .38)); --spectrum: linear-gradient(to bottom, #a78bfa, #38bdf8 55%, #fbbf24); }
-html.dark { --card: var(--surface); --edge: linear-gradient(140deg, rgb(125 211 252 / .26), rgb(255 255 255 / .08) 34%, rgb(255 255 255 / .06) 70%, rgb(245 184 46 / .2)); }
+html { --card: #fff; --edge: linear-gradient(rgb(19 41 75 / .1), rgb(19 41 75 / .1)); --spectrum: linear-gradient(to bottom, #a78bfa, #38bdf8 55%, #fbbf24); }
+html.dark { --card: var(--surface); --edge: linear-gradient(rgb(255 255 255 / .1), rgb(255 255 255 / .1)); }
 html.dark main :not([role="dialog"]) > .card { --card: rgb(15 24 46 / .72); }
-html:not(.dark) .card { box-shadow: 0 1px 2px rgb(15 23 42 / .07), 0 18px 36px -18px rgb(30 64 140 / .32); }
+html:not(.dark) .card { box-shadow: 0 1px 2px rgb(15 23 42 / .05); }
 html.dark .card { background-color: transparent; box-shadow: inset 0 1px 0 rgb(255 255 255 / .09), var(--shadow-sm); }
 html.dark .bg-white.rounded-2xl:not(.card) { border-color: rgb(255 255 255 / .08); box-shadow: inset 0 1px 0 rgb(255 255 255 / .07), var(--shadow-sm); }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) { .card:hover, .spot:hover { --lit: 1; } }

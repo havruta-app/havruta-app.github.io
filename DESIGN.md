@@ -41,7 +41,9 @@ Six colours, the same course always has the same one, on every screen (`src/comp
 
 ## Surfaces and rhythm
 - **Control heights.** A main button is 44px on a phone and 40px on a computer; a small one 36 / 32. Selects draw their own arrow, so they look the same in every browser.
-- **One thing floats:** the assistant's 50px button (`src/chat/AskFab.tsx`), above the phone's bottom bar. It leaves while the page is read downwards and on screens with a chat of their own. Help lives at the foot of the sidebar, and in the top bar on a phone. A screen's rare actions go into one "⋯" menu.
+- **The assistant** floats only on a computer (`src/chat/AskFab.tsx`). On a phone it is a small face in the top bar, so nothing covers the content. Help lives at the foot of the sidebar, and in the top bar on a phone.
+- **Three kinds of action, no more:** one main button per screen (`<Button>`), quiet grey ones for the rest (`.act`, `variant="subtle"`), and icon buttons. Blue text is only a link inside a sentence. A screen's or a post's rare actions go into one "⋯" menu (`MoreMenu`).
+- **A course has five tabs** (`src/components/CourseTabs.tsx`): materials, assignments, grades, study, community, and staff tools for staff. The parts of a tab sit in a quiet second row. A new part joins an existing tab; there is no sixth.
 - **Never a false all-clear.** A list that is still loading shows its skeleton; "nothing is due" appears only once the data was read.
 - **Day names on a phone are single letters in Hebrew.** A cut-off ה׳ reads as ו׳.
 - **CSS of one screen ships with that screen** (`briefing.css`, `course.css`, `grades.css`, `focus.css`, `duo.css`, `halo.css`, `palette.css`, `landing.css`).
@@ -49,7 +51,7 @@ Six colours, the same course always has the same one, on every screen (`src/comp
 - `.card` (or `<Card>`) has the edge light: a soft sheen and a brighter border under the pointer (`src/components/spotlight.ts`). On a touch screen it lights under the finger. Off for reduced motion.
 - Radius: controls 10px, cards 18px, pills round. Page gap 16px (12 on a phone), inside a card 16px (14 on a phone).
 - **Dense, not crowded.** Icons 16–20px, badges 30–32px, a page title 20–24px in one band with its actions. On 1440×900 the home screen shows the day, the deadlines, the grades, the messages and the courses together (three columns); on 375×812 the greeting, the day and the first deadlines. `e2e/workspace.spec.ts` checks it.
-- **Card edge:** a hairline from sky to gold, in both themes. By day a white card with a blue-tinted shadow in two layers; by night smoked glass with a lit top rim.
+- **Card edge:** a plain hairline and almost no shadow, in both themes. Colour and light on an edge mean "look here": the pointer's glow, the current screen, now.
 - A row of choices is `.seg` with a `<Pill at={value} />` that slides to the chosen one.
 - A screen has one hero: the thing the student came for, at a clearly bigger size than the rest.
 

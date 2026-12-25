@@ -153,11 +153,11 @@ test("Exam hub: countdown, need-on-exam and launchers", async ({ page, errors })
   await expect(page).not.toHaveURL(/sheet=1/); // opened once, then dropped from the address
   // Launchers keep working after moving between tabs (the address must not go stale)
   for (let i = 0; i < 2; i++) {
-    await page.getByRole("tab", { name: /חמ״ל מבחן/ }).click();
+    await page.locator("[data-parts]").getByRole("tab", { name: /חמ״ל מבחן/ }).click();
     await page.getByRole("button", { name: /כרטיסיות ומצב/ }).click();
     await expect(page.getByRole("tab", { name: /לימוד מהחומר/, selected: true })).toBeVisible();
   }
-  await page.getByRole("tab", { name: /חמ״ל מבחן/ }).click();
+  await page.locator("[data-parts]").getByRole("tab", { name: /חמ״ל מבחן/ }).click();
   await page.getByRole("button", { name: /התקדמות בחומר/ }).click();
   await expect(page.getByRole("tab", { name: /סילבוס/, selected: true })).toBeVisible();
 });

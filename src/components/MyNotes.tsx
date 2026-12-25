@@ -70,8 +70,8 @@ export function MyNotes({ courseId, onToNote }: { courseId: string; onToNote: (t
       <div className="flex flex-wrap items-center gap-2">
         <Button onClick={() => input.current?.click()} disabled={busy > 0} data-tour="mynotes-import"><AppIcon n="download" /> {busy ? t("myNotes.importing", { n: busy }) : t("myNotes.import")}</Button>
         <input ref={input} type="file" multiple accept={ACCEPT} className="hidden" onChange={(e) => { if (e.target.files) void add(e.target.files); e.target.value = ""; }} />
-        <button type="button" onClick={() => setGuides((g) => !g)} aria-expanded={guides} className="rounded-lg px-2 py-1 text-sm text-brand-700 hover:bg-brand-50"><AppIcon n="help" /> {t("myNotes.how")}</button>
-        <button type="button" onClick={() => { sessionStorage.setItem("havruta.scrollTo", "set-notesapps"); go("settings"); }} className="rounded-lg px-2 py-1 text-sm text-brand-700 hover:bg-brand-50"><AppIcon n="folder" /> {t("myNotes.linkFolder")}</button>
+        <button type="button" onClick={() => setGuides((g) => !g)} aria-expanded={guides} className="act"><AppIcon n="help" /> {t("myNotes.how")}</button>
+        <button type="button" onClick={() => { sessionStorage.setItem("havruta.scrollTo", "set-notesapps"); go("settings"); }} className="act"><AppIcon n="folder" /> {t("myNotes.linkFolder")}</button>
         {!!files.length && <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("myNotes.search")} aria-label={t("myNotes.search")} className="!w-auto min-w-0 flex-1 sm:max-w-xs" />}
       </div>
       {guides && <NotesGuides />}
@@ -156,9 +156,9 @@ function Viewer({ f, onDelete, onToNote }: { f: MyFile; onDelete: () => void; on
     <section className="min-w-0 space-y-2" aria-label={f.name}>
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="min-w-0 flex-1 truncate text-lg font-bold" dir="auto">{titleFromName(f.name)}</h3>
-        {url && <a href={url} download={f.name} className="rounded-lg px-2 py-1 text-sm text-brand-700 hover:bg-brand-50"><AppIcon n="download" /> {t("myNotes.download")}</a>}
-        {url && (f.kind === "pdf" || f.kind === "image") && <a href={url} target="_blank" rel="noopener" className="rounded-lg px-2 py-1 text-sm text-brand-700 hover:bg-brand-50"><AppIcon n="external" /> {t("myNotes.openTab")}</a>}
-        {textual && <button type="button" onClick={() => onToNote(titleFromName(f.name), noteBody)} className="rounded-lg px-2 py-1 text-sm text-brand-700 hover:bg-brand-50"><AppIcon n="notebook" /> {t("myNotes.toNote")}</button>}
+        {url && <a href={url} download={f.name} className="act"><AppIcon n="download" /> {t("myNotes.download")}</a>}
+        {url && (f.kind === "pdf" || f.kind === "image") && <a href={url} target="_blank" rel="noopener" className="act"><AppIcon n="external" /> {t("myNotes.openTab")}</a>}
+        {textual && <button type="button" onClick={() => onToNote(titleFromName(f.name), noteBody)} className="act"><AppIcon n="notebook" /> {t("myNotes.toNote")}</button>}
         <button type="button" onClick={onDelete} className="rounded-lg px-2 py-1 text-sm text-red-700 hover:bg-red-50"><AppIcon n="trash" /> {t("myNotes.delete")}</button>
       </div>
       <div className="overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">

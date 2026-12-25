@@ -324,7 +324,7 @@ export function AiChat({ scope, about, who = "student", courseId, everything, co
           {showPresets && canAsk && (
             <div className="space-y-2">
               <div className="flex items-center gap-3 py-1"><DuoMoodAvatar size={64} /><p className="min-w-0 flex-1 text-sm text-slate-700">{t("chat.start")}</p></div>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-[repeat(auto-fit,minmax(13rem,1fr))]">
+              <div className="grid gap-2" style={{ gridTemplateColumns: "repeat(auto-fit,minmax(min(13rem,100%),1fr))" }}>
                 {presets.map((p) => (
                   <button key={p.id} type="button"
                     onClick={() => (p.draft ? (setDraft(p.prompt), setTimeout(() => inputRef.current?.focus(), 0)) : void send(p.prompt))}
@@ -369,7 +369,7 @@ export function AiChat({ scope, about, who = "student", courseId, everything, co
           onToggle={(id) => setFlipped((f) => ({ ...f, [id]: !sources.find((s) => s.id === id)?.off }))}
           onAll={(on) => setFlipped(Object.fromEntries(sources.map((s) => [s.id, on ? !!s.personal : true])))} />
         {!online && !demo && <p role="status" className="rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs text-amber-900"><AppIcon n="alert" /> {t("chat.offline")}</p>}
-        {editing !== null && <p className="flex items-center gap-2 px-1 text-xs text-slate-600"><AppIcon n="pencil" /> {t("chat.editing")} <button type="button" onClick={() => { setEditing(null); setDraft(""); setAttach([]); }} className="min-h-8 font-medium text-brand-700 hover:underline">{t("common.cancel")}</button></p>}
+        {editing !== null && <p className="flex items-center gap-2 px-1 text-xs text-slate-600"><AppIcon n="pencil" /> {t("chat.editing")} <button type="button" onClick={() => { setEditing(null); setDraft(""); setAttach([]); }} className="act">{t("common.cancel")}</button></p>}
         {attach.length > 0 && (
           <div className="flex flex-wrap gap-1">
             {attach.map((a) => (

@@ -25,7 +25,7 @@ export default function FinishedNote({ sees }: { sees: (courseId?: string) => bo
         <li key={id} className="flex flex-wrap items-center gap-2 py-2">
           <span className="min-w-0 flex-1 basis-48"><span className="block break-words font-medium text-slate-800">{name}</span>
             <span className="block break-words text-xs text-slate-500">{items.filter((x) => x.courseId === id).slice(0, 4).map((x) => `${x.name} (${day(x.due)})`).join(" · ")}</span></span>
-          <button type="button" onClick={() => flip(id)} className="min-h-9 shrink-0 rounded-lg px-2 text-xs font-medium text-brand-700 hover:bg-brand-50"><AppIcon n={keep.includes(id) ? "eyeOff" : "eye"} /> {t(keep.includes(id) ? "finished.hide" : "finished.show")}</button>
+          <button type="button" onClick={() => flip(id)} className="act"><AppIcon n={keep.includes(id) ? "eyeOff" : "eye"} /> {t(keep.includes(id) ? "finished.hide" : "finished.show")}</button>
         </li>))}</ul>
     </details>
   );

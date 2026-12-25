@@ -27,16 +27,13 @@ test.describe("phone", () => {
     }
   });
 
-  test("the assistant's button sits above the bottom bar, steps aside while reading, and opens the assistant", async ({ page }) => {
+  test("the assistant's button sits in the top bar, covers nothing, and opens the assistant", async ({ page }) => {
     await enterDemo(page);
     const fab = page.locator("[data-ask-fab]");
     await expect(fab).toBeVisible();
-    const [a, nav] = [(await fab.boundingBox())!, (await page.locator("nav").last().boundingBox())!];
-    expect(a.y + a.height).toBeLessThanOrEqual(nav.y); expect(a.width).toBeLessThanOrEqual(52);
+    await expect(page.locator("header").first().locator("[data-ask-fab]")).toHaveCount(1);
     await page.evaluate(() => scrollTo(0, 600));
-    await expect(fab).toBeHidden();
-    await page.evaluate(() => scrollTo(0, 300));
-    await expect(fab).toBeVisible();
+    await expect(fab).toBeInViewport();
     await fab.click();
     await expect(page.locator("[data-ask-panel]")).toBeVisible();
     await expect(fab).toHaveCount(0);

@@ -45,7 +45,7 @@ export default function CampusPage() {
               <option value="">{t("campus.moreSites")}</option>
               {COLLEGE_IDS.map((id) => [id, COLLEGES[id][lang === "he" ? 0 : 1]] as const).sort((a, b) => a[1].localeCompare(b[1], lang)).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
             </Select></div>
-            {!isDemo() && <button type="button" onClick={() => preview(null)} className="min-h-9 rounded-lg px-2 text-sm text-brand-700 hover:underline">{t("campus.mine")}</button>}
+            {!isDemo() && <button type="button" onClick={() => preview(null)} className="act">{t("campus.mine")}</button>}
           </div>
         </Card>
       )}
@@ -99,7 +99,7 @@ function Pack({ id, lang, status }: { id: CampusId; lang: "he" | "en"; status?: 
       <p className="px-1 text-xs leading-relaxed text-slate-500">
         {status?.status === "ok" && day && <>{t("campus.fresh", { date: day })} · </>}
         {status?.status === "stale" && <>{t("campus.stale", { date: day || "—" })} · </>}
-        <a href={report} target="_blank" rel="noopener noreferrer" className="font-medium text-brand-700 hover:underline">{t("campus.report")}</a>
+        <a href={report} target="_blank" rel="noopener noreferrer" className="act">{t("campus.report")}</a>
       </p>
     </div>
   );
@@ -143,7 +143,7 @@ function CourseFinder({ pack }: { pack: CampusPack }) {
         <div className="space-y-3 rounded-xl border border-slate-200 p-3" data-picked={picked.code}>
           <p className="font-semibold text-slate-900">{picked.name && <bdi>{picked.name} </bdi>}<span dir="ltr" className="font-mono text-xs font-normal text-slate-500">{picked.code}</span></p>
           <CourseInsights institutionId={`il-${id}`} code={picked.code} lecturers={lecturersOf(picked)} />
-          <a href="#/schedule" className="inline-flex min-h-9 items-center gap-1.5 text-sm font-medium text-brand-700 hover:underline"><AppIcon n="grid" /> {t("campus.toTimetable")}</a>
+          <a href="#/schedule" className="act"><AppIcon n="grid" /> {t("campus.toTimetable")}</a>
         </div>
       )}
     </Card>

@@ -110,7 +110,7 @@ export default function Reviews({ course, embedded }: { course: Course; embedded
           <li key={r.author} className="flex items-start gap-2 py-3 text-sm"><div className="min-w-0 flex-1"><p className="break-words" dir="auto">{r.tip}</p>
             <p className="mt-1 text-xs text-slate-500">{r.sem ? `${t("reviews.sem")} ` : ""}{r.sem && <bdi dir="ltr">{r.sem}</bdi>}{[me, meAlt].includes(r.author) && ` · ${t("reviews.mine")}`}</p></div>
             {![me, meAlt].includes(r.author) && <ReportButton targetType="post" targetPubkey={r.author} eventId={r.id} courseHash={course.courseHash} excerpt={r.tip} />}</li>))}</ul>
-        {embedded && !allTips && tips.length > 4 && <button type="button" className="min-h-9 text-sm font-medium text-brand-700 hover:underline" onClick={() => setAllTips(true)}>{t("reviews.allTips", { n: tips.length })}</button>}</Box>}
+        {embedded && !allTips && tips.length > 4 && <button type="button" className="act" onClick={() => setAllTips(true)}>{t("reviews.allTips", { n: tips.length })}</button>}</Box>}
       <p className="text-xs text-slate-500">{t("reviews.note")}</p>
     </div>
   );

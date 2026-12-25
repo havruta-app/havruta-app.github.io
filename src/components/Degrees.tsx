@@ -35,7 +35,7 @@ export function DegreesButton({ multi, className = "" }: { multi: boolean; class
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" data-degrees-open onClick={() => setOpen(true)} className={`no-print inline-flex min-h-8 items-center gap-1 rounded-lg px-1.5 text-xs font-medium text-brand-700 hover:bg-brand-50 ${className}`}>
+      <button type="button" data-degrees-open onClick={() => setOpen(true)} className={`act no-print${className}`}>
         <AppIcon n={multi ? "cap" : "plus"} /> {t(multi ? "degrees.manage" : "degrees.add")}</button>
       {open && <Suspense fallback={null}><DegreeManager onClose={() => setOpen(false)} /></Suspense>}
     </>
@@ -48,7 +48,7 @@ export function SemestersButton({ className = "" }: { className?: string }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" data-semesters-open onClick={() => setOpen(true)} className={`no-print inline-flex min-h-9 items-center gap-1 rounded-lg px-1.5 text-xs font-medium text-brand-700 hover:bg-brand-50 ${className}`}>
+      <button type="button" data-semesters-open onClick={() => setOpen(true)} className={`act no-print${className}`}>
         <AppIcon n="calendar" /> {t("semesters.open")}</button>
       {open && <Suspense fallback={null}><SemesterManager onClose={() => setOpen(false)} /></Suspense>}
     </>

@@ -143,7 +143,7 @@ export function RoomView({ room, groupName, onBoard }: { room: StudyRoom; groupN
       {crowded && <Alert tone="warn">{t("room.crowded", { max: MESH_LIMIT })}</Alert>}
       {room.screenTakenBy && <Alert tone="info"><AppIcon n="monitor" /> {t("room.screenTaken", { name: room.screenTakenBy })}</Alert>}
       <VideoGrid room={room} peers={peers} />
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_17rem] xl:grid-cols-[minmax(0,1fr)_18rem]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_16rem]">
         <Card><Notes room={room} groupName={groupName} /></Card>
         <div className="flex min-w-0 flex-col gap-4">
           <Timer room={room} />

@@ -81,7 +81,7 @@ function Failed({ err, file, siteUrl, onRetry, onLocal }: { err: SubmissionError
   const [guide, setGuide] = useState(false);
   const phone = matchMedia("(pointer: coarse)").matches;
   const blocked = err.code === "blocked";
-  const link = "rounded-lg px-3 py-1.5 text-sm text-brand-700 hover:bg-brand-50";
+  const link = "act";
   return (
     <div className="space-y-3 p-3" data-testid="viewer-failed">
       <Alert tone={blocked ? "info" : "warn"}>{t(`viewer.err.${blocked && err.ext === "failed" ? "failed" : err.code}`, { max: Math.round(MAX_FILE / 1024 / 1024) })}{err.detail && <> <bdi dir="ltr" className="text-xs">({err.detail})</bdi></>}</Alert>

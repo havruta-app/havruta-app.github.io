@@ -323,6 +323,7 @@ export default function App() {
                     {!online && t("nav.offline")}<span className="sr-only">{online ? t("nav.online") : ""}</span>
                   </span>
                   <a href="#/focus" className="no-underline"><FocusPill compact /></a>
+                  <span id="ask-slot" />
                   <button type="button" data-tour="assistant" onClick={() => dispatchEvent(new Event("havruta:feedback-open"))} className="grid h-11 w-10 place-items-center rounded-xl text-lg text-slate-600 transition hover:bg-slate-100" title={t("feedback.open")} aria-label={t("feedback.open")}><AppIcon n="help" /></button>
                   <a href="#/settings" aria-current={active("settings") ? "page" : undefined} className={`grid h-11 w-10 place-items-center rounded-xl text-lg transition hover:bg-slate-100 ${active("settings") ? "text-brand-700" : "text-slate-600"}`} title={t("nav.settings")} aria-label={t("nav.settings")}><AppIcon n="gear" /></a>
                   <button onClick={openPalette} className="flex h-11 w-10 items-center justify-center rounded-xl text-lg text-slate-500 transition hover:bg-slate-100" title={t("palette.open")} aria-label={t("palette.open")}><AppIcon n="search" /></button>

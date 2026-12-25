@@ -357,7 +357,7 @@ export function SchedulePage() {
           { icon: "download", label: t("catalog.title"), onClick: () => setToolsOpen(!toolsOpen) },
         ]} />
         {/* phone: source and semester side by side on their own row; wider: inline at the end */}
-        <div className="grid w-full grid-cols-[repeat(auto-fit,minmax(0,1fr))] gap-2 sm:ms-auto sm:flex sm:w-auto">
+        <div className="grid w-full auto-cols-fr grid-flow-col gap-2 sm:ms-auto sm:flex sm:w-auto">
         <Select value={plan.source} onChange={(e) => update({ source: e.target.value as Source })} aria-label={t("schedule.source")} className="min-w-0 truncate sm:!w-auto">
           {SOURCES
             .filter((src) => (isDemo() ? src === "technion" : adminAll || !mine?.length || mine.includes(src)) || plan.source === src)
@@ -432,14 +432,14 @@ export function SchedulePage() {
                     <div className="flex items-center gap-2">
                       <ColorButton target={codeTarget(c.code, c.name)} tone={tones.get(c.code)} className="-my-1.5 -ms-1.5" />
                       <span className="min-w-0 flex-1 truncate font-medium">{c.name}</span>
-                      {c.manual && <button type="button" className="text-xs text-brand-700 hover:underline" onClick={() => setEditing(c)}>{t("schedule.edit")}</button>}
+                      {c.manual && <button type="button" className="act" onClick={() => setEditing(c)}>{t("schedule.edit")}</button>}
                       <button type="button" aria-label={t("schedule.remove")} className="text-slate-400 hover:text-red-600" onClick={() => remove(c.code)}><AppIcon n="x" /></button>
                     </div>
                     <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
                       {!c.manual && <span dir="ltr">{c.code}</span>}
                       {c.points ? <span>{t("schedule.points", { n: c.points })}</span> : null}
                       {pastMean(c.code)}
-                      {!c.manual && <button type="button" aria-pressed={about?.code === c.code} className="ms-auto min-h-8 font-medium text-brand-700 hover:underline" onClick={() => showAbout(c.code)}><AppIcon n="info" /> {t("schedule.details")}</button>}
+                      {!c.manual && <button type="button" aria-pressed={about?.code === c.code} className="act ms-auto" onClick={() => showAbout(c.code)}><AppIcon n="info" /> {t("schedule.details")}</button>}
                       {c.groups.some((g) => g.lessons.length) ? (
                         <select value={plan.locked[c.code] ?? ""} onChange={(e) => (e.target.value ? lock(c.code, e.target.value) : unlock(c.code))} aria-label={t("schedule.lockGroup")} className="min-h-10 rounded-lg border border-slate-200 bg-white px-2 md:min-h-9">
                           <option value="">{t("schedule.anyGroup", { n: c.groups.length })}</option>
@@ -737,7 +737,7 @@ function ManualEditor({ course, onClose, onSave }: { course: PlanCourse; onClose
             <div className="flex items-center gap-2">
               <span className="text-sm font-semibold">{t("schedule.group")}</span>
               <Input value={g.id} onChange={(e) => setC({ ...c, groups: c.groups.map((x, i) => (i === gi ? { ...x, id: e.target.value || String(gi + 1) } : x)) })} className="!w-20" aria-label={t("schedule.group")} />
-              {c.groups.length > 1 && <button type="button" className="ms-auto text-xs text-red-700 hover:underline" onClick={() => setC({ ...c, groups: c.groups.filter((_, i) => i !== gi) })}>{t("schedule.removeGroup")}</button>}
+              {c.groups.length > 1 && <button type="button" className="act ms-auto text-red-700" onClick={() => setC({ ...c, groups: c.groups.filter((_, i) => i !== gi) })}>{t("schedule.removeGroup")}</button>}
             </div>
             {g.lessons.map((l, li) => (
               <div key={li} className="flex flex-wrap items-center gap-2 text-sm">
@@ -754,10 +754,10 @@ function ManualEditor({ course, onClose, onSave }: { course: PlanCourse; onClose
                 {g.lessons.length > 1 && <button type="button" aria-label={t("schedule.remove")} className="text-slate-400 hover:text-red-600" onClick={() => setC({ ...c, groups: c.groups.map((x, i) => (i === gi ? { ...x, lessons: x.lessons.filter((_, j) => j !== li) } : x)) })}><AppIcon n="x" /></button>}
               </div>
             ))}
-            <button type="button" className="text-xs font-medium text-brand-700 hover:underline" onClick={() => setC({ ...c, groups: c.groups.map((x, i) => (i === gi ? { ...x, lessons: [...x.lessons, { type: types[1], day: 1, start: 600, end: 720 }] } : x)) })}><AppIcon n="plus" /> {t("schedule.addLesson")}</button>
+            <button type="button" className="act" onClick={() => setC({ ...c, groups: c.groups.map((x, i) => (i === gi ? { ...x, lessons: [...x.lessons, { type: types[1], day: 1, start: 600, end: 720 }] } : x)) })}><AppIcon n="plus" /> {t("schedule.addLesson")}</button>
           </div>
         ))}
-        <button type="button" className="text-sm font-medium text-brand-700 hover:underline" onClick={() => setC({ ...c, groups: [...c.groups, { id: String(c.groups.length + 1), lessons: c.groups[c.groups.length - 1].lessons.map((l) => ({ ...l })) }] })}><AppIcon n="plus" /> {t("schedule.addGroup")}</button>
+        <button type="button" className="act" onClick={() => setC({ ...c, groups: [...c.groups, { id: String(c.groups.length + 1), lessons: c.groups[c.groups.length - 1].lessons.map((l) => ({ ...l })) }] })}><AppIcon n="plus" /> {t("schedule.addGroup")}</button>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <label className="space-y-1 text-sm"><span className="text-xs text-slate-500">{t("schedule.moedA")}</span><Input type="date" value={c.examA ?? ""} onChange={(e) => setC({ ...c, examA: e.target.value || undefined })} /></label>
           <label className="space-y-1 text-sm"><span className="text-xs text-slate-500">{t("schedule.moedB")}</span><Input type="date" value={c.examB ?? ""} onChange={(e) => setC({ ...c, examB: e.target.value || undefined })} /></label>

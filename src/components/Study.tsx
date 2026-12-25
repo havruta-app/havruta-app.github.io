@@ -48,7 +48,7 @@ function useCite(courseId: string) {
 function SourceRef({ text, onOpen }: { text: string; onOpen: (ref: string) => void }) {
   const { t } = useTranslation();
   if (!parseSourceRef(text)) return <bdi>{text}</bdi>;
-  return <button type="button" onClick={(e) => { e.stopPropagation(); onOpen(text); }} className="text-brand-700 underline decoration-dotted hover:text-slate-900" title={t("cite.source")}><AppIcon n="file" /> <bdi>{text}</bdi></button>;
+  return <button type="button" onClick={(e) => { e.stopPropagation(); onOpen(text); }} className="act hover:text-slate-900" title={t("cite.source")}><AppIcon n="file" /> <bdi>{text}</bdi></button>;
 }
 
 const money = (usd: number) => (usd < 0.01 ? "<$0.01" : `~$${usd.toFixed(2)}`);
@@ -143,7 +143,7 @@ function DocRow({ d }: { d: StudyDoc }) {
         <span aria-hidden>{d.kind === "pdf" ? <AppIcon n="file" /> : d.kind === "pptx" ? <AppIcon n="chart" /> : d.kind === "docx" ? <AppIcon n="clipboard" /> : <AppIcon n="monitor" />}</span>
         <bdi className="min-w-0 flex-1 truncate font-medium">{d.title}</bdi>
         <span className="text-xs text-slate-500">{t(d.kind === "pptx" ? "study.materials.slides" : "study.materials.pages", { count: d.pages })}</span>
-        <button className="text-xs text-red-700 hover:underline" onClick={() => { if (confirm(t("study.materials.removeConfirm", { name: d.title }))) void removeDocument(d.id); }}>{t("study.materials.remove")}</button>
+        <button className="act text-red-700" onClick={() => { if (confirm(t("study.materials.removeConfirm", { name: d.title }))) void removeDocument(d.id); }}>{t("study.materials.remove")}</button>
       </div>
       {scanned ? <Alert tone="warn">{t("study.materials.scanned", { empty: d.emptyPages, pages: d.pages })}</Alert>
         : d.emptyPages > 0 && <p className="text-xs text-amber-700">{t("study.materials.someEmpty", { count: d.emptyPages })}</p>}
@@ -230,7 +230,7 @@ function SourceList({ hits, open, setOpen, onPage }: { hits: Hit[]; open: number
             <bdi className="min-w-0 flex-1 truncate">{h.chunk.docTitle}</bdi>
             <span className="text-xs text-slate-500">{t("study.page", { n: h.chunk.page })}</span>
           </button>
-          {open === i && <div className="border-t border-slate-100 p-2"><p className="whitespace-pre-wrap text-xs text-slate-700">{h.chunk.text}</p><button type="button" onClick={() => onPage(h)} className="mt-1 text-xs font-medium text-brand-700 hover:underline"><AppIcon n="file" /> {t("study.ask.wholePage")}</button></div>}
+          {open === i && <div className="border-t border-slate-100 p-2"><p className="whitespace-pre-wrap text-xs text-slate-700">{h.chunk.text}</p><button type="button" onClick={() => onPage(h)} className="act mt-1"><AppIcon n="file" /> {t("study.ask.wholePage")}</button></div>}
         </li>
       ))}
     </ol>
@@ -465,8 +465,8 @@ function Quiz({ courseId, docs, courseName }: { courseId: string; docs: StudyDoc
                 <span className="text-xs text-slate-500">{t("quizSaved.count", { n: qz.qs.length })}</span>
                 <Button variant="subtle" className="!py-1" onClick={() => start(qz)}><AppIcon n="play" /> {t("quizSaved.play")}</Button>
                 <ShareButton variant="ghost" build={() => quizItem(qz.title, qz.qs)} />
-                <button type="button" className="min-h-9 px-1 text-xs text-brand-700 hover:underline" onClick={() => setEditing(qz)}><AppIcon n="pencil" /> {t("quizSaved.edit")}</button>
-                <button type="button" className="min-h-9 px-1 text-xs text-red-700 hover:underline" aria-label={t("quizSaved.delete")} onClick={() => { if (confirm(t("quizSaved.deleteConfirm"))) void deleteQuiz(courseId, qz.id); }}><AppIcon n="x" /></button>
+                <button type="button" className="act" onClick={() => setEditing(qz)}><AppIcon n="pencil" /> {t("quizSaved.edit")}</button>
+                <button type="button" className="act text-red-700" aria-label={t("quizSaved.delete")} onClick={() => { if (confirm(t("quizSaved.deleteConfirm"))) void deleteQuiz(courseId, qz.id); }}><AppIcon n="x" /></button>
               </li>
             ))}
           </ul>

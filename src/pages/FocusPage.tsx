@@ -53,9 +53,9 @@ export function FocusPage() {
   const cells = ["bg-slate-100", "bg-emerald-200", "bg-emerald-400", "bg-emerald-600", "bg-emerald-800"];
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
+    <div className="mx-auto max-w-4xl space-y-4">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1"><PageTitle n="timer" tone="slate" className="flex-[1_0_auto]">{t("focus.title")}</PageTitle>
-      {!off.includes("hours") && <a href="#/hours" className="inline-block text-sm text-brand-700 hover:underline"><AppIcon n="users" /> {t("hours.focusLink")}</a>}</div>
+      {!off.includes("hours") && <a href="#/hours" className="act"><AppIcon n="users" /> {t("hours.focusLink")}</a>}</div>
       <div className="space-y-4">
         <div className="flex flex-col items-center gap-4 pb-2 pt-3">
           {block && <p className="text-sm text-violet-800"><AppIcon n="book" /> {block.title}</p>}
@@ -81,7 +81,7 @@ export function FocusPage() {
             <Button variant="ghost" aria-pressed={muted} onClick={() => { const m = !muted; setMuted(m); localStorage.setItem(MUTE_KEY, m ? "1" : "0"); }}>{muted ? <AppIcon n="volumeOff" /> : <AppIcon n="bell" />} <span className="sr-only">{t("focus.mute")}</span></Button>
           </div>
           {!run && typeof Notification !== "undefined" && Notification.permission === "default" && (
-            <button type="button" className="text-xs text-brand-700 underline" onClick={() => void Notification.requestPermission()}>{t("focus.allowNotify")}</button>
+            <button type="button" className="act" onClick={() => void Notification.requestPermission()}>{t("focus.allowNotify")}</button>
           )}
         </div>
         <Card className="mx-auto grid max-w-xl grid-cols-1 gap-3 sm:grid-cols-2">

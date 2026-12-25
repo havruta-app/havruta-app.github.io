@@ -28,7 +28,7 @@ import { RoleBadge } from "../components/RoleBadge";
 import { Feed } from "../components/Feed";
 import { AiChat, type AiPreset, type FileSource } from "../components/AiChat";
 import { Alert, Button, Card, Field, Input, Textarea, errMsg, formatDate } from "../components/ui";
-import { Tabs } from "../components/Tabs";
+import { CourseTabs } from "../components/CourseTabs";
 import { Materials, ViewToggle, savedView, type MaterialsView, type StaffEyes } from "../components/Materials";
 import { CourseAvatar, courseLook } from "../components/look";
 import { ColorButton, colorTarget } from "../components/CourseColor";
@@ -53,14 +53,17 @@ const ExamHub = lazy(() => import("../components/ExamHub"));
 const Reviews = lazy(() => import("../components/Reviews"));
 const StarterDialog = lazy(() => import("../share/StarterDialog"));
 const CourseSidePanel = lazy(() => import("../components/CourseSidePanel"));
+const CourseOpinions = lazy(() => import("../campus/CourseOpinions"));
 const StudyTab = lazy(() => import("../components/Study").then((m) => ({ default: m.StudyTab })));
 
 type Tab = "materials" | "recordings" | "assignments" | "forums" | "grades" | "feed" | "exams" | "examhub" | "study" | "notes" | "ai" | "staff" | "reviews";
 
+const LOCAL_TABS = [{ id: "notes", icon: "notebook" }, { id: "study", icon: "book" }, { id: "ai", icon: "sparkles" }] as const;
+
 export function CoursePage({ courseId }: { courseId: string }) {
   const { t, i18n } = useTranslation();
   const pane = usePane();
-  const params = new URLSearchParams(pane.hash().split("?")[1]);
+  const params = new URLSearchParams(pane.hash().split("?")[1]), first = useRef(pane.hash());
   const prefs = useCoursePrefs(), nbUrl = notebookUrl(prefs[courseId]?.externalNotebookUrl);
   const [pack, setPack] = useState(() => /[?&]pack=1/.test(pane.hash()));
   const [openMsg, setOpenMsg] = useState<string | null>(null);
@@ -80,6 +83,7 @@ export function CoursePage({ courseId }: { courseId: string }) {
       if (q.get("pack")) setPack(true);
       const d = q.get("d"); if (d) setOpenMsg(d); // a link to one message while the forums tab is already open
     };
+    if (pane.hash() !== first.current) h(); // the address changed while the page was still loading
     const off = pane.listen(h);
     return () => off();
   }, []);
@@ -163,6 +167,8 @@ export function CoursePage({ courseId }: { courseId: string }) {
   const isStaff = realStaff && !asStudent, staffTools = isStaff && !off.includes("staff");
   // A link may ask for a tab that is switched off or not for this user: show the first one instead of an empty page.
   const tab: Tab = (picked === "staff" && !staffTools) || (picked === "reviews" && off.includes("reviews")) ? (courseId.startsWith("local:") ? "notes" : "materials") : picked;
+  // The column beside the content belongs to the overview; tools, notes and discussions get the whole width.
+  const beside = !local && (tab === "materials" || tab === "assignments");
   const newGrades = grades?.filter((g) => g.isNew && g.itemtype !== "course" && g.itemtype !== "category").length ?? 0;
   const staffName = isStaff ? account?.fullname : undefined;
   const aiFiles = courseFiles(sections ?? [], account);
@@ -171,18 +177,29 @@ export function CoursePage({ courseId }: { courseId: string }) {
 
   return (
     <div className="space-y-4" style={look.vars}>
-      <a href="#/" className="inline-flex items-center gap-1 text-sm text-brand-700 hover:underline"><span className="ltr:hidden" aria-hidden>→</span><span className="rtl:hidden" aria-hidden>←</span>{t("common.back")}</a>
-      <header className="course-sky relative pb-2">
-        <div className="relative flex flex-wrap items-start gap-4">
-          <CourseAvatar course={course} size={48} />
-          <div className="min-w-0 flex-1">
-            <h1 className="flex flex-wrap items-center gap-2 text-2xl font-extrabold text-slate-900 sm:text-[2rem] sm:leading-tight">{courseName(course)} <span className="inline-flex items-center"><CourseNameButton course={course} /><ColorButton target={colorTarget(course)} className="hover:!bg-white" /></span> {!local && <RoleBadge role={course.role} names={course.roleNames} />}{course.role !== "staff" && <DegreeTag of={course} tracks={degreeTracks} />}</h1>
+      <header className="course-sky relative flex items-start gap-2 sm:gap-3">
+        <a href="#/courses" aria-label={t("common.back")} title={t("common.back")} className="-ms-1 grid h-10 w-8 shrink-0 place-items-center rounded-lg text-slate-500 hover:bg-slate-100"><AppIcon n="prev" /></a>
+        <span className="max-sm:hidden"><CourseAvatar course={course} size={40} /></span>
+        <div className="min-w-0 flex-1">
+          <div className="flex min-h-10 flex-wrap items-center gap-x-2">
+            <h1 className="line-clamp-2 min-w-0 text-lg font-extrabold leading-tight text-slate-900 sm:text-2xl">{courseName(course)}</h1>
+            <span className="inline-flex shrink-0 items-center"><CourseNameButton course={course} /><ColorButton target={colorTarget(course)} className="hover:!bg-white" /></span>
           </div>
-          {!isLocalCourse(course) && <Button variant="subtle" className="max-sm:absolute max-sm:-top-13 max-sm:end-10 max-sm:!border-0 max-sm:!bg-transparent max-sm:!shadow-none max-sm:w-11 max-sm:!px-0" onClick={refresh} disabled={busy} title={t("course.refresh")}>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
+            {!local && course.role === "staff" && <RoleBadge role={course.role} names={course.roleNames} />}
+            {course.role !== "staff" && <DegreeTag of={course} tracks={degreeTracks} />}
+            {!local && <bdi className="max-sm:hidden">{course.shortname}</bdi>}
+            {!local && <StaffContacts courseId={courseId} />}
+            {verified && <span className="font-medium text-emerald-800" title={`${t("course.verified")} · ${t("course.members")}: ${course.courseHash.slice(0, 10)}`}><AppIcon n="check" /> <span className="sr-only">{t("course.verified")}</span></span>}
+            {nextDue && <span><AppIcon n="alarm" /> {t("course.nextDue", { when: timeLeftText(nextDue.duedate - Date.now() / 1000, i18n.language) })}</span>}
+            {isLocalCourse(course) && <span><AppIcon n="notebook" /> {t("local.badge")}</span>}
+          </div>
+        </div>
+        <div className="flex shrink-0 items-center">
+          {!isLocalCourse(course) && <button type="button" onClick={refresh} disabled={busy} title={t("course.refresh")} aria-label={t(busy ? "common.syncing" : "course.refresh")} className="grid h-11 w-10 place-items-center rounded-xl text-lg text-slate-600 hover:bg-slate-100 hover:text-slate-900 md:h-10">
             <span aria-hidden className={busy ? "inline-block animate-spin" : ""}><AppIcon n="refresh" /></span>
-            <span className="sr-only sm:not-sr-only">{busy ? t("common.syncing") : t("course.refresh")}</span>
-          </Button>}
-          <MoreMenu icon label={t("course.actions")} className="max-sm:absolute max-sm:-end-1 max-sm:-top-13" items={[
+          </button>}
+          <MoreMenu icon label={t("course.actions")} items={[
             { icon: "box", label: t("starter.button"), onClick: () => setPack(true) },
             ...(local ? [] : [{ icon: "chat" as const, label: t("share.whatsappCourse"), external: true, href: whatsappUrl(t("share.courseText", { course: courseName(course), url: SITE_URL })) }]),
             ...(!local && (isDemo() || localStorage.getItem("havruta.mail.used") === "1") ? [{ icon: "mail" as const, label: t("mail.courseLink"), href: `#/mail?course=${encodeURIComponent(courseId)}` }] : []),
@@ -192,52 +209,45 @@ export function CoursePage({ courseId }: { courseId: string }) {
               const { deleteLocalCourse } = await import("../courses/local"); await deleteLocalCourse(course.id); go("");
             })() }] : []),
           ]} />
-            <div className="flex w-full flex-wrap items-center gap-x-4 gap-y-1 text-xs">
-              {!local && <span className="rounded-full py-0.5 text-slate-600"><bdi>{course.shortname}</bdi></span>}
-              {!local && <StaffContacts courseId={courseId} />}
-              {verified && <span className="rounded-full bg-emerald-100 px-2 py-0.5 font-medium text-emerald-800" title={`${t("course.members")}: ${course.courseHash.slice(0, 10)}`}><AppIcon n="check" /> <span className="max-sm:sr-only">{t("course.verified")}</span></span>}
-              {nextDue && <span className="rounded-full py-0.5 text-slate-600"><AppIcon n="alarm" /> {t("course.nextDue", { when: timeLeftText(nextDue.duedate - Date.now() / 1000, i18n.language) })}</span>}
-              {isLocalCourse(course) && <span className="rounded-full py-0.5 text-slate-600"><AppIcon n="notebook" /> {t("local.badge")}</span>}
-            </div>
         </div>
       </header>
       {pack && <Suspense fallback={null}><StarterDialog course={course} onClose={() => { setPack(false); if (/[?&]pack=1/.test(pane.hash())) pane.replace(pane.hash().replace(/([?&])pack=1&?/, "$1").replace(/[?&]$/, "")); }} /></Suspense>}
       {err && <Alert tone="error">{err}</Alert>}
-      <div data-course-grid className={local ? "" : "grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_17rem] xl:grid-cols-[minmax(0,1fr)_18rem]"}>
+      <div data-course-grid className={!beside ? "" : "grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_16rem]"}>
       <div className="min-w-0 space-y-4">
-      {realStaff && (asStudent ? (
-        <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-200" role="status" data-tour="staff-preview">
+      {realStaff && asStudent && (
+        <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-200" role="status">
           <span><AppIcon n="eye" /> {t("staffMode.previewing")}</span>
-          <button type="button" onClick={() => setAsStudent(false)} className="ms-auto rounded-lg bg-white px-2.5 py-1 text-xs font-medium ring-1 ring-amber-200 hover:bg-amber-100"><AppIcon n="cap" /> {t("staffMode.back")}</button>
         </div>
-      ) : (
-        <div className="flex items-center gap-2 text-xs" data-tour="staff-preview">
-          <div role="radiogroup" aria-label={t("staffMode.label")} className="inline-flex rounded-xl bg-slate-100 p-0.5">
-            <button type="button" role="radio" aria-checked className="rounded-lg bg-white px-2.5 py-1 font-semibold shadow-sm"><AppIcon n="cap" /> {t("staffMode.staff")}</button>
-            <button type="button" role="radio" aria-checked={false} onClick={() => setAsStudent(true)} className="rounded-lg px-2.5 py-1 text-slate-600 hover:text-slate-900"><AppIcon n="eye" /> {t("staffMode.student")}</button>
-          </div>
-          {staffTools && <button type="button" onClick={() => setTab("staff")} className="text-brand-700 hover:underline"><AppIcon n="pencil" /> {t("staffMode.edit")}</button>}
+      )}
+      {realStaff && (
+        <div role="radiogroup" aria-label={t("staffMode.label")} data-tour="staff-preview" className="flex w-fit rounded-xl bg-slate-100 p-0.5 text-xs">
+          {([[false, "cap", "staff"], [true, "eye", "student"]] as const).map(([v, icon, k]) => (
+            <button key={k} type="button" role="radio" aria-checked={asStudent === v} onClick={() => setAsStudent(v)} className={`min-h-9 rounded-lg px-3 md:min-h-8 ${asStudent === v ? "bg-white font-semibold shadow-sm" : "text-slate-600 hover:text-slate-900"}`}><AppIcon n={icon} /> {t(`staffMode.${k}`)}</button>
+          ))}
         </div>
-      ))}
-      {isLocalCourse(course) ? <Tabs value={tab} onChange={setTab} items={[
-        { id: "notes", label: t("course.notes"), icon: "notebook" },
-        { id: "study", label: t("course.study"), icon: "book" },
-        { id: "ai", label: t("course.ai"), icon: "sparkles" },
-      ]} /> : <Tabs value={tab} onChange={setTab} moreLabel={t("course.more")} items={[
-        ...(staffTools ? [{ id: "staff" as const, label: t("staffTools.tab"), icon: "cap" }] : []),
-        { id: "materials", label: t("course.materials"), icon: "folderOpen" },
-        ...(recCount ? [{ id: "recordings" as const, label: t("rec.tab"), icon: "video", badge: recCount, extra: true }] : []),
-        { id: "assignments", label: t("course.assignments"), icon: "clipboard", badge: openAssignments },
-        { id: "forums", label: t("forums.tab"), icon: "megaphone", badge: unreadForums || undefined },
-        ...(course.role !== "staff" ? [{ id: "grades" as const, label: t("course.grades"), icon: "chart", badge: newGrades || undefined }] : []),
-        { id: "feed", label: t("course.feed"), icon: "chat" },
-        ...(course.role !== "staff" ? [{ id: "examhub" as const, label: t("examHub.tab"), icon: "target", extra: true }] : []),
-        { id: "exams", label: t("course.exams"), icon: "layers", extra: true },
-        ...(course.courseKey && !off.includes("reviews") ? [{ id: "reviews" as const, label: t("reviews.tab"), icon: "star", extra: true }] : []),
-        { id: "study", label: t("course.study"), icon: "book", extra: true },
-        { id: "notes", label: t("course.notes"), icon: "notebook", extra: true },
-        { id: "ai", label: t("course.ai"), icon: "sparkles", extra: true },
-      ]} />}
+      )}
+      <CourseTabs value={tab} onChange={setTab} memory={courseId} groups={isLocalCourse(course) ? LOCAL_TABS.map((x) => ({ id: x.id, icon: x.icon, label: t(`course.${x.id}`), tabs: [{ id: x.id, label: t(`course.${x.id}`) }] })) : [
+        ...(staffTools ? [{ id: "staff", label: t("staffTools.tab"), icon: "cap", tabs: [{ id: "staff" as const, label: t("staffTools.tab") }] }] : []),
+        { id: "files", label: t("course.group.files"), icon: "folderOpen", tabs: [
+          { id: "materials" as const, label: t("course.materials") },
+          ...(recCount ? [{ id: "recordings" as const, label: t("rec.tab"), badge: recCount, quiet: true }] : []),
+        ] },
+        { id: "assignments", label: t("course.assignments"), icon: "clipboard", tabs: [{ id: "assignments" as const, label: t("course.assignments"), badge: openAssignments }] },
+        ...(course.role !== "staff" ? [{ id: "grades", label: t("course.grades"), icon: "chart", tabs: [{ id: "grades" as const, label: t("course.grades"), badge: newGrades }] }] : []),
+        { id: "learn", label: t("course.group.learn"), icon: "book", tabs: [
+          { id: "notes" as const, label: t("course.notes") },
+          { id: "study" as const, label: t("course.study") },
+          { id: "ai" as const, label: t("course.ai") },
+          { id: "exams" as const, label: t("course.exams") },
+          ...(course.role !== "staff" ? [{ id: "examhub" as const, label: t("examHub.tab") }] : []),
+        ] },
+        { id: "people", label: t("course.group.people"), icon: "chat", tabs: [
+          { id: "forums" as const, label: t("forums.tab"), badge: unreadForums },
+          { id: "feed" as const, label: t("course.feed") },
+          ...(course.courseKey && !off.includes("reviews") ? [{ id: "reviews" as const, label: t("reviews.tab") }] : []),
+        ] },
+      ]} />
       {tab === "forums" && <Suspense fallback={<MaterialsSkeleton />}><Announcements key={openMsg ?? ""} courseId={courseId} initialOpen={openMsg ?? params.get("d") ?? undefined} /></Suspense>}
       {tab === "recordings" && sections && <Recordings full courseId={courseId} moodleId={course.moodleId} sections={sections} account={account} />}
       {tab === "staff" && staffTools && account?.authMode && <Alert tone="info"><AppIcon n="puzzle" /> {t("session.staff")}</Alert>}
@@ -245,7 +255,7 @@ export function CoursePage({ courseId }: { courseId: string }) {
       {tab === "materials" && (
         !sections?.length ? (busy ? <MaterialsSkeleton /> : <EmptyState icon="folderOpen" text={t("course.noMaterials")} />) : (
           <div className="space-y-3">
-            <Recordings courseId={courseId} moodleId={course.moodleId} sections={sections} account={account} onOpenTab={() => setTab("recordings")} />
+            {!recCount && <Recordings courseId={courseId} moodleId={course.moodleId} sections={sections} account={account} />}
             <div className="flex flex-wrap items-center justify-between gap-2">
               {hasFiles(sections) ? <button type="button" onClick={() => setBulk("")} aria-label={t("bulk.course")} title={t("bulk.course")} className="min-h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50"><AppIcon n="download" /><span className="ms-1.5 max-sm:hidden">{t("bulk.course")}</span></button> : <span />}
               <ViewToggle view={matView} onChange={setMatView} /></div>
@@ -267,6 +277,7 @@ export function CoursePage({ courseId }: { courseId: string }) {
       {tab === "exams" && !isLocalCourse(course) && <Suspense fallback={null}><PastExams courseId={course.id} /></Suspense>}
       {tab === "exams" && <CourseCode courseId={course.id} code={course.courseCode} />}
       {tab === "exams" && <Feed key="exams" exams courseHash={course.courseHash} courseKey={course.courseKey} altKey={course.altKey} context={`${course.fullname} ${course.shortname}`} staffName={staffName} showAds={false} />}
+      {tab === "reviews" && course.courseKey && <Suspense fallback={null}><CourseOpinions course={course} /></Suspense>}
       {tab === "reviews" && course.courseKey && <Suspense fallback={<MaterialsSkeleton />}><Reviews key={course.courseKey} course={course} /></Suspense>}
       {tab === "notes" && <Suspense fallback={<MaterialsSkeleton />}><NotesTab courseId={courseId} courseName={courseName(course)} open={params.get("note") ?? undefined} /></Suspense>}
       {tab === "study" && <Suspense fallback={<MaterialsSkeleton />}><StudyTab courseId={courseId} files={studyFiles} courseName={courseName(course)} /></Suspense>}
@@ -277,10 +288,10 @@ export function CoursePage({ courseId }: { courseId: string }) {
           courseHash={course.courseHash} shareTitle={`${courseName(course)} — AI`} files={aiFiles} /></div>
       )}
       </div>
-      {!local && (
+      {beside && (
         <aside className="lg:sticky lg:top-20 lg:self-start">
           <Suspense fallback={<div aria-hidden className="space-y-4 max-lg:hidden"><div className="h-52 animate-pulse rounded-2xl bg-slate-100" /><div className="h-36 animate-pulse rounded-2xl bg-slate-100" /></div>}>
-            <CourseSidePanel course={course} recCount={recCount} onTab={(x) => setTab(x)} onOpenMessage={(id) => { setOpenMsg(id); setTab("forums"); }} />
+            <CourseSidePanel course={course} onTab={(x) => setTab(x)} onOpenMessage={(id) => { setOpenMsg(id); setTab("forums"); }} />
           </Suspense>
         </aside>
       )}
@@ -336,7 +347,7 @@ function AssignmentCard({ a, courseHash, lang, isStaff, courseName, files, hidde
 /** Session mode only reads: handing in is done on the assignment's own page. */
 function MoodleOnly({ href }: { href: string }) {
   const { t } = useTranslation();
-  return <div className="mt-3 space-y-2 rounded-xl bg-slate-50 p-4 text-sm"><p>{t("session.submit")}</p><a href={safeHref(href)} target="_blank" rel="noopener noreferrer" className="font-medium text-brand-700 underline">{t("session.openMoodle")}</a></div>;
+  return <div className="mt-3 space-y-2 rounded-xl bg-slate-50 p-4 text-sm"><p>{t("session.submit")}</p><a href={safeHref(href)} target="_blank" rel="noopener noreferrer" className="act">{t("session.openMoodle")}</a></div>;
 }
 
 /** Guided submission: draft first, explicit confirmation before submit-for-grading. */
@@ -422,7 +433,7 @@ export function EmptyState({ icon, text }: { icon: string; text: string }) {
           <circle cx="48" cy="48" r="40" fill="currentColor" opacity="0.08" />
           <circle cx="48" cy="48" r="30" fill="currentColor" opacity="0.1" />
           <circle cx="48" cy="48" r="44" fill="none" stroke="currentColor" strokeOpacity="0.25" strokeDasharray="2 7" strokeLinecap="round" />
-          <g className="origin-center motion-safe:animate-[spin_14s_linear_infinite]"><circle cx="48" cy="4" r="3.5" fill="currentColor" opacity="0.55" /><circle cx="86" cy="70" r="2.5" fill="currentColor" opacity="0.35" /></g>
+          <g className="origin-center motion-safe:animate-spin" style={{ animationDuration: "14s" }}><circle cx="48" cy="4" r="3.5" fill="currentColor" opacity="0.55" /><circle cx="86" cy="70" r="2.5" fill="currentColor" opacity="0.35" /></g>
         </svg>
         <IconBadge n={icon} tone="sky" size={56} className="relative animate-float" />
       </div>
@@ -468,13 +479,13 @@ function CourseCode({ courseId, code }: { courseId: string; code?: string }) {
       {editing ? (
         <form className="flex items-center gap-1" onSubmit={(e) => { e.preventDefault(); void save(value); }}>
           <input dir="auto" value={value} onChange={(e) => setValue(e.target.value)} maxLength={60} aria-label={t("semesters.code")} className="rounded border border-slate-300 px-2 py-0.5" />
-          <button type="submit" className="text-brand-700 underline">{t("semesters.save")}</button>
+          <button type="submit" className="act">{t("semesters.save")}</button>
           <button type="button" className="text-slate-500 underline" onClick={() => void save("")}>{t("semesters.reset")}</button>
         </form>
       ) : (
         <>
           <bdi className="rounded bg-slate-100 px-1.5 py-0.5 font-mono">{code}</bdi>
-          <button type="button" className="text-brand-700 underline" onClick={() => { setValue(code); setEditing(true); }}>{t("semesters.edit")}</button>
+          <button type="button" className="act" onClick={() => { setValue(code); setEditing(true); }}>{t("semesters.edit")}</button>
         </>
       )}
       {hint && hint.code !== code && !editing && (

@@ -27,7 +27,7 @@ export function WhatsNewDialog({ since, onClose }: { since?: string; onClose: ()
                 <div className="min-w-0">
                   <h3 className="font-semibold text-slate-900">{t(`whatsNew.${r.id}.${x.id}.title`)}</h3>
                   <p className="text-sm leading-relaxed text-slate-600">{t(`whatsNew.${r.id}.${x.id}.body`)}</p>
-                  {x.to && <a href={x.to} onClick={onClose} className="inline-flex min-h-8 items-center text-sm font-medium text-brand-700 hover:underline">{t("whatsNew.open")}</a>}
+                  {x.to && <a href={x.to} onClick={onClose} className="act">{t("whatsNew.open")}</a>}
                 </div>
               </li>
             ))}
@@ -48,7 +48,7 @@ export function WhatsNewBanner({ since, onDone }: { since: string; onDone: () =>
     <>
       <div role="status" data-whats-new className="mx-auto mt-2 flex max-w-6xl items-center gap-2 rounded-xl border border-slate-200 bg-white py-1.5 pe-2 ps-4 text-sm text-slate-700 shadow-sm" style={{ width: "calc(100% - 2rem)" }}>
         <span className="min-w-0 flex-1"><AppIcon n="sparkles" className="text-brand-700" /> {t("whatsNew.updated", { v: short(RELEASE) })}</span>
-        <button type="button" onClick={() => setOpen(true)} className="min-h-10 shrink-0 rounded-lg px-3 font-semibold text-brand-700 hover:bg-brand-50">{t("whatsNew.ask")}</button>
+        <button type="button" onClick={() => setOpen(true)} className="act px-3 font-semibold">{t("whatsNew.ask")}</button>
         <button type="button" onClick={done} aria-label={t("common.close")} className="flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100"><AppIcon n="x" /></button>
       </div>
       {open && <WhatsNewDialog since={since} onClose={done} />}

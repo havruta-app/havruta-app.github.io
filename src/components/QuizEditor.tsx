@@ -49,13 +49,13 @@ export function QuizEditor({ title: t0 = "", qs: q0, onSave, onCancel }: { title
                 </div>
               ))}
               <p className="text-[11px] text-slate-500">{t("quizEdit.markCorrect")}</p>
-              {q.options.length < 6 && <button type="button" className="text-xs text-brand-700 hover:underline" onClick={() => set(i, { options: [...q.options!, ""] })}><AppIcon n="plus" /> {t("quizEdit.addOption")}</button>}
+              {q.options.length < 6 && <button type="button" className="act" onClick={() => set(i, { options: [...q.options!, ""] })}><AppIcon n="plus" /> {t("quizEdit.addOption")}</button>}
             </div>
           ) : (
             <Textarea rows={2} dir="auto" value={String(q.answer)} onChange={(e) => set(i, { answer: e.target.value })} placeholder={t("quizEdit.answer")} aria-label={t("quizEdit.answer")} />
           )}
           <Textarea rows={2} dir="auto" value={q.explain} onChange={(e) => set(i, { explain: e.target.value })} placeholder={t("quizEdit.explain")} aria-label={t("quizEdit.explain")} />
-          {qs.length > 1 && <button type="button" className="text-xs text-red-700 hover:underline" onClick={() => setQs((l) => l.filter((_, k) => k !== i))}><AppIcon n="x" /> {t("quizEdit.remove")}</button>}
+          {qs.length > 1 && <button type="button" className="act text-red-700" onClick={() => setQs((l) => l.filter((_, k) => k !== i))}><AppIcon n="x" /> {t("quizEdit.remove")}</button>}
         </fieldset>
       ))}
       {bad.length > 0 && <Alert tone="error">{t("quizEdit.fix")}</Alert>}

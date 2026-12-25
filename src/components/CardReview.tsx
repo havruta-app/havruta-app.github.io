@@ -96,7 +96,7 @@ export function CardReview({ mode: startMode, queue: start, onDone, source }: { 
       <div {...swipe} style={dx ? { transform: `translateX(${dx * 0.6}px) rotate(${dx * 0.02}deg)` } : { transition: "transform .2s" }}>
         <div key={`${c.id}-${turn}`} className={`flip ${flipped ? "on" : ""}`}>
           <div role="button" tabIndex={0} aria-label={t("study.cards.flip")} aria-pressed={flipped} onClick={(e) => { if (!(e.target as HTMLElement).closest("a,button")) setFlipped(!flipped); }}
-            onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); setFlipped(!flipped); } }} className="flip-in cursor-pointer rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-brand-400">
+            onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); setFlipped(!flipped); } }} className="flip-in cursor-pointer rounded-2xl">
             <div className={face} style={edge} aria-hidden={flipped}><Markdown text={c.front} className="text-base" /><p className="mt-3 text-xs text-slate-500">{t("study.cards.tapToFlip")}</p></div>
             <div className={`${face} bg-brand-50`} style={edge} aria-hidden={!flipped}><Markdown text={c.back} className="text-base" />{c.source && source && <div className="mt-2 text-xs text-slate-500">{source(c.source)}</div>}</div>
           </div>

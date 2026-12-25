@@ -70,17 +70,22 @@ export function LockNotice() {
 const CATEGORIES: ReportCategory[] = ["spam", "harassment", "impersonation", "copyright", "other"];
 
 /** "Report to the owner" on a post, reply or group message. Encrypted to the owner; anonymous by default. */
-export function ReportButton({ targetType, targetPubkey, eventId, courseHash, excerpt, inGroup, className = "" }: {
+export const canReport = !!ADMIN_PUBKEY;
+/** `now`: opened from a menu, straight to the form. */
+export function ReportButton({ targetType, targetPubkey, eventId, courseHash, excerpt, inGroup, className = "", now, onClosed }: {
+  now?: boolean; onClosed?: () => void;
   targetType: ReportTarget; targetPubkey: string; eventId?: string; courseHash?: string; excerpt?: string; inGroup?: boolean; className?: string;
 }) {
   const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
+  const [open, setOpenState] = useState(!!now);
+  const setOpen = (v: boolean) => { setOpenState(v); if (!v) onClosed?.(); };
   const [category, setCategory] = useState<ReportCategory>("spam");
   const [details, setDetails] = useState("");
   const [quote, setQuote] = useState(!inGroup);
   const [named, setNamed] = useState(false);
   const [msg, setMsg] = useState<{ tone: "success" | "error" | "info"; text: string } | null>(null);
   if (!ADMIN_PUBKEY) return null;
+  if (!open && now) return null;
   if (!open) return <Button variant="ghost" className={`!px-2 !py-1 text-xs ${className}`} onClick={() => { setOpen(true); setMsg(null); }}><AppIcon n="flag" /> {t("mod.report")}</Button>;
   return (
     <div className="mt-2 w-full space-y-2 rounded-lg border border-red-200 bg-red-50/50 p-3 text-xs">

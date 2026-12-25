@@ -90,7 +90,7 @@ export default function BulkDownloadModal({ course, sections, only, onClose }: {
         </div>
         <fieldset className="space-y-1">
           <legend className="flex w-full items-center gap-2 text-sm font-semibold text-slate-800">{t("bulk.sections")}
-            <button type="button" className="ms-auto text-xs font-medium text-brand-700 hover:underline" onClick={() => setPicked(picked.size === groups.length ? new Set() : new Set(groups.map((g) => g.id)))}>
+            <button type="button" className="act ms-auto" onClick={() => setPicked(picked.size === groups.length ? new Set() : new Set(groups.map((g) => g.id)))}>
               {t(picked.size === groups.length ? "bulk.none" : "bulk.all")}</button>
           </legend>
           <ul className="max-h-60 space-y-0.5 overflow-y-auto">

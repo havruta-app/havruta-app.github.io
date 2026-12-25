@@ -200,7 +200,7 @@ function DeadlinesWidget({ lens }: { lens: Lens }) {
         </ul>
       )}
       {shown.length > 5 && <a href="#/calendar" className="mt-2 text-xs text-slate-500 hover:text-brand-700">{t("brief.more", { count: shown.length - 5 })}</a>}
-      {elsewhere > 0 && <button type="button" data-other-degrees onClick={() => void lens.setView(ALL)} className="mt-2 self-start text-start text-xs font-medium text-brand-700 hover:underline"><AppIcon n="cap" /> {t("degrees.elsewhere", { count: elsewhere })}</button>}
+      {elsewhere > 0 && <button type="button" data-other-degrees onClick={() => void lens.setView(ALL)} className="act mt-2 self-start text-start"><AppIcon n="cap" /> {t("degrees.elsewhere", { count: elsewhere })}</button>}
       {older.length > 0 && (
         <div className="mt-auto pt-3">
           <button type="button" onClick={() => setShowDone(!showDone)} aria-expanded={showDone} className="flex w-full items-center gap-2 text-start text-xs font-medium text-slate-500 hover:text-slate-900">
@@ -377,12 +377,12 @@ function AgendaWidget({ onAdd, sees }: { sees: Lens["sees"]; onAdd: (d: Personal
           </div>
         )}
         {quiet && !todayRows.length && !tomorrowRows.length && !laterShown.length && (
-          <button type="button" onClick={() => onAdd(newDraft(new Date(), undefined, "task"))} className="w-full rounded-xl border border-dashed border-slate-300 py-3 text-sm font-medium text-brand-700 hover:bg-brand-50"><AppIcon n="plus" /> {t("brief.addFirst")}</button>
+          <button type="button" onClick={() => onAdd(newDraft(new Date(), undefined, "task"))} className="act w-full rounded-xl border border-dashed border-slate-300 py-3"><AppIcon n="plus" /> {t("brief.addFirst")}</button>
         )}
       </div>}
-      <div className="mt-auto flex items-center justify-between gap-3 pt-2 text-xs font-medium text-brand-700">
-        <a href="#/calendar" className="inline-flex items-center hover:underline max-sm:min-h-10">{t("brief.fullCalendar")}</a>
-        {long && ahead.length > 0 && <button type="button" data-whole-day aria-expanded={!short} onClick={() => setWhole(!whole)} className="min-h-10 hover:underline sm:hidden">{t(short ? "brief.wholeDay" : "brief.lessDay")}</button>}
+      <div className="mt-auto flex items-center justify-between gap-3 pt-2">
+        <a href="#/calendar" className="act">{t("brief.fullCalendar")}</a>
+        {long && ahead.length > 0 && <button type="button" data-whole-day aria-expanded={!short} onClick={() => setWhole(!whole)} className="act sm:hidden">{t(short ? "brief.wholeDay" : "brief.lessDay")}</button>}
       </div>
     </Widget>
   );

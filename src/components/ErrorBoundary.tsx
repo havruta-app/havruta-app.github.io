@@ -71,7 +71,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode; resetKey?: s
           <button className={`${btn} bg-slate-100 hover:bg-slate-200`} onClick={() => void this.clearCache()}><AppIcon n="eraser" /> {this.t("clearCache")}</button>
         </div>
         {this.state.note && <p className="break-words text-xs text-slate-600" aria-live="polite">{this.state.note}</p>}
-        <a href="#/" onClick={() => this.setState({ error: null, note: "" })} className="block text-sm text-brand-700 underline">{this.t("home")}</a>
+        <a href="#/" onClick={() => this.setState({ error: null, note: "" })} className="act block">{this.t("home")}</a>
       </div>
     );
   }

@@ -170,7 +170,7 @@ export function MailPage() {
           <option value="*">{t("mail.courseMail")}</option>
           {sigs.map((c) => <option key={c.id} value={c.id}>{c.alias || c.name}</option>)}
         </select>
-        {courseMailCount > 0 && <a href="#/calendar?suggest=1" className="text-sm font-medium text-brand-700 hover:underline"><AppIcon n="bulb" /> {t("mail.toCalendar")}</a>}
+        {courseMailCount > 0 && <a href="#/calendar?suggest=1" className="act"><AppIcon n="bulb" /> {t("mail.toCalendar")}</a>}
         <Button onClick={() => setCompose({ mode: "new", to: "", cc: "", subject: "", body: "" })}><AppIcon n="pencil" /> {t("mail.compose")}</Button>
       </div>
       {err && (
@@ -218,7 +218,7 @@ export function MailPage() {
         <article className={`min-w-0 rounded-2xl bg-white p-4 ring-1 ring-slate-200 ${open ? "" : "hidden lg:block"}`}>
           {!open ? <p className="text-center text-sm text-slate-500">{t("mail.pick")}</p> : (
             <div className="space-y-3">
-              <button className="text-sm text-brand-700 lg:hidden" onClick={() => setOpen(null)}>← {t("mail.back")}</button>
+              <button className="act lg:hidden" onClick={() => setOpen(null)}>← {t("mail.back")}</button>
               <h2 className="text-lg font-semibold" dir="auto">{open.subject || t("mail.noSubject")}</h2>
               {courseOf(open, sigs) && <a href={`#/course/${encodeURIComponent(courseOf(open, sigs)!)}`} className="inline-block rounded-full bg-brand-50 px-2 py-0.5 text-xs font-medium text-brand-700 hover:underline"><AppIcon n="cap" /> {nameOf(courseOf(open, sigs)!)}</a>}
               <div className="text-sm text-slate-600">
@@ -233,7 +233,7 @@ export function MailPage() {
                 <Button variant="subtle" onClick={() => void act(() => setRead(open.id, false), t("mail.markedUnread"), true)}><AppIcon n="mail" /> {t("mail.markUnread")}</Button>
                 {cur?.well !== "archive" && <Button variant="subtle" onClick={() => void act(() => move(open.id, wellId("archive")), t("mail.archived"), true)}><AppIcon n="archive" /> {t("mail.archive")}</Button>}
                 {cur?.well !== "deleteditems" && <Button variant="subtle" onClick={() => void act(() => move(open.id, wellId("deleteditems")), t("mail.deleted"), true)}><AppIcon n="trash" /> {t("mail.delete")}</Button>}
-                {open.webLink && <a className="self-center text-sm text-brand-700" href={open.webLink} target="_blank" rel="noreferrer">{t("mail.openOutlook")} <AppIcon n="external" /></a>}
+                {open.webLink && <a className="act self-center" href={open.webLink} target="_blank" rel="noreferrer">{t("mail.openOutlook")} <AppIcon n="external" /></a>}
               </div>
               {open.attachments && <p className="text-xs text-slate-500"><AppIcon n="clip" /> {t("mail.attachmentsHint")}</p>}
               <div className="whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-800" dir="auto">{open.body}</div>

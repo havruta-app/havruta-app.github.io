@@ -75,7 +75,7 @@ export function ImportToCalendarDialog({ courses, picks, term, bounds, onDates, 
         <div className="flex flex-wrap items-center gap-2">
           <Button onClick={() => void run()} disabled={busy || !(items.classes.length + items.exams.length)}>{t(already ? "schedule.imp.update" : "schedule.imp.go")}</Button>
           <Button variant="subtle" onClick={onClose}>{t("common.cancel")}</Button>
-          {already > 0 && <button type="button" onClick={() => void remove()} className="ms-auto text-sm font-medium text-red-700 hover:underline">{t("schedule.imp.remove")}</button>}
+          {already > 0 && <button type="button" onClick={() => void remove()} className="act ms-auto text-red-700">{t("schedule.imp.remove")}</button>}
         </div>
       </div>
     </div>,

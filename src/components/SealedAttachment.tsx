@@ -60,8 +60,8 @@ export function SealedAttachment({ a }: { a: Attachment & { sealed: NonNullable<
         <div className="max-w-md rounded-lg border border-slate-200 bg-white p-2 text-xs text-slate-700">
           <p>{t("sealed.manual")}</p>
           <div className="mt-1 flex flex-wrap gap-2">
-            <a href={a.url} target="_blank" rel="noopener noreferrer nofollow" className="text-brand-700 underline">1. {t("sealed.download")}</a>
-            <button type="button" className="text-brand-700 underline" onClick={() => picker.current?.click()}>2. {t("sealed.pick")}</button>
+            <a href={a.url} target="_blank" rel="noopener noreferrer nofollow" className="act">1. {t("sealed.download")}</a>
+            <button type="button" className="act" onClick={() => picker.current?.click()}>2. {t("sealed.pick")}</button>
             <input ref={picker} type="file" accept=".hvenc,application/octet-stream" hidden onChange={(e) => fromFile(e.target.files?.[0])} />
           </div>
         </div>
@@ -71,8 +71,8 @@ export function SealedAttachment({ a }: { a: Attachment & { sealed: NonNullable<
         <div className="space-y-1">
           {view.inline && view.type.startsWith("image/") && <img src={view.url} alt={view.name} className="max-h-80 max-w-full rounded border border-slate-200" />}
           <div className="flex gap-3 text-xs">
-            {view.inline && view.type === "application/pdf" && <a href={view.url} target="_blank" rel="noopener noreferrer" className="text-brand-700 underline">{t("sealed.viewPdf")}</a>}
-            <a href={view.url} download={view.name} className="text-brand-700 underline">{t("sealed.save")}</a>
+            {view.inline && view.type === "application/pdf" && <a href={view.url} target="_blank" rel="noopener noreferrer" className="act">{t("sealed.viewPdf")}</a>}
+            <a href={view.url} download={view.name} className="act">{t("sealed.save")}</a>
             {!view.inline && <span className="text-slate-500">{t("sealed.noPreview")}</span>}
           </div>
         </div>

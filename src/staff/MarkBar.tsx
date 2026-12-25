@@ -61,7 +61,7 @@ export function MarkBar({ dkey, page, name, make }: { dkey: string; page: number
             <div className="flex gap-1">{STAMPS.map((s) => <button key={s} type="button" className={`${btn(tl.stamp === s)} text-lg font-bold`} style={{ color: stampColor(s) }} dir="ltr" aria-pressed={tl.stamp === s} aria-label={t("marks.stampLabel", { s })} onClick={() => { setTool({ tool: "stamp", stamp: s }); setMenu(""); }}>{s.replace("-", "−")}</button>)}</div>
             <form className="mt-1 flex items-center gap-1 border-t border-slate-100 pt-2" onSubmit={(e) => { e.preventDefault(); addCustom(); }}>
               <input value={custom} onChange={(e) => setCustom(e.target.value)} inputMode="decimal" dir="ltr" placeholder="−3" aria-label={t("marks.customPoints")} className="min-h-9 w-20 rounded-lg border border-slate-300 bg-white px-2 text-sm" />
-              <button type="submit" className="min-h-9 rounded-lg px-2 text-xs font-medium text-brand-700 hover:bg-brand-50">{t("marks.usePoints")}</button>
+              <button type="submit" className="act">{t("marks.usePoints")}</button>
             </form>
           </>)}
         </span>

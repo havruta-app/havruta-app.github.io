@@ -165,7 +165,7 @@ export function ConceptMap({ courseId, notes, onOpen }: { courseId: string; note
               <li key={i} className="flex items-center gap-2">
                 <span dir="auto">{linkName(l.a)} {l.prereq ? "→" : "—"} {linkName(l.b)}{l.rel ? ` · ${l.rel}` : ""}</span>
                 <span className="text-xs text-slate-500">{l.by === "ai" ? <><AppIcon n="sparkles" /> AI</> : t("conceptMap.mine")}</span>
-                <button className="ms-auto text-xs text-red-700 hover:underline" onClick={() => void removeLink(i)} aria-label={t("conceptMap.removeLink")}><AppIcon n="trash" /></button>
+                <button className="act ms-auto text-red-700" onClick={() => void removeLink(i)} aria-label={t("conceptMap.removeLink")}><AppIcon n="trash" /></button>
               </li>
             ))}
           </ul>

@@ -874,7 +874,7 @@ export default function Whiteboard({ room, height, corner }: { room: StudyRoom; 
         {edit && edStyle && (
           <textarea ref={textRef} dir="auto" defaultValue={edit.text} rows={1}
             placeholder={edit.el.kind === "frame" ? t("board.frameName") : t("board.textPlaceholder")} aria-label={t("board.textPlaceholder")}
-            className="absolute z-20 resize-none overflow-hidden border-0 bg-transparent p-0 shadow-[0_0_0_2px_rgba(62,99,173,0.6)] outline-none placeholder:text-slate-400"
+            className="absolute z-20 resize-none overflow-hidden border-0 bg-transparent p-0 ring-2 ring-brand-300 outline-none placeholder:text-slate-400"
             style={{ ...edStyle, fontFamily: FONT }}
             onInput={(e) => { const ta = e.currentTarget; ta.style.height = "auto"; ta.style.height = `${ta.scrollHeight}px`; }}
             onKeyDown={(e) => {
