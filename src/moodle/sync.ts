@@ -183,7 +183,7 @@ async function readAccount(account: Account, onProgress?: (msg: string) => void,
   }
   const removed = await getKV<CoursePrefs>(PREFS_KEY, {});
   courses = courses.filter((c) => !removed[`${account.id}:${c.id}`]?.removed); // deleted by the student
-  const termOf = new Map(courses.map((c) => [c.id, semesterOf({ startdate: c.startdate, enddate: c.enddate, names: [c.fullname, c.shortname, c.categoryname].map((x) => (x ? decodeEntities(x) : x)) })]));
+  const termOf = new Map(courses.map((c) => [c.id, semesterOf({ site: account.institutionId, startdate: c.startdate, enddate: c.enddate, names: [c.fullname, c.shortname, c.categoryname].map((x) => (x ? decodeEntities(x) : x)) })]));
   const chosen = (id: number) => { const s = removed[`${account.id}:${id}`]?.semester; return isSemester(s) ? s : undefined; };
   const partial: string[] = [];
   // A token revoked partway through: every later step fails with an auth error. Keep what was read, but

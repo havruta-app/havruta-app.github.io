@@ -6,7 +6,7 @@
 import { semesterFromStart } from "../crypto/hash";
 
 type Term = "A" | "B" | "S";
-export interface SemesterClues { startdate?: number; enddate?: number; names: (string | undefined)[] }
+export interface SemesterClues { startdate?: number; enddate?: number; names: (string | undefined)[]; /** Institution id: some write the semester in the course code. */ site?: string }
 export const isSemester = (s: unknown): s is string => typeof s === "string" && /^\d{4}[ABS]$/.test(s);
 
 const L = "(?<![\\p{L}\\p{N}])", R = "(?![\\p{L}\\p{N}])";
@@ -18,6 +18,22 @@ const TERMS: [Term, RegExp][] = [
   ["A", re(`${L}(?:(?:סמסטר|סמ['׳]?)\\s*(?:ה?חורף|ה?סתיו|א['׳]?|1)|חורף|semester\\s*(?:a|1|i)|(?:fall|autumn|winter)\\s*(?:semester|term|(?:20)?\\d{2}))${R}`)],
 ];
 const CODE = /(?<![\p{L}\p{N}])(?:20\d{2})[-_ ]?([abs])(?![\p{L}\p{N}])/iu; // 2025b
+
+/**
+ * Universities whose course codes carry the semester. Only formats seen for real: the same letters elsewhere can mean a group.
+ * Tel Aviv, the Hebrew University and Bar-Ilan show a course number only, so there the dates decide (and the student can move a course).
+ */
+const SITE_CODES: Record<string, (s: string) => { term: Term; year?: number } | undefined> = {
+  // "203-2310-B01-2025", and in the name "מבני נתונים 25 2310 ב01": the group's letter is the semester, 2025 is the year 2024-25.
+  "il-haifa": (s) => {
+    const code = /(?<!\d)\d{3}[-.]\d{4}[-.]([ABS])\d{2}(?:[-.](20\d{2}))?(?!\d)/i.exec(s);
+    if (code) return { term: code[1].toUpperCase() as Term, year: code[2] ? Number(code[2]) - 1 : undefined };
+    const name = /(?<!\d)(\d{2})\s+\d{4}\s+([אבקABS])\d{2}(?!\d)/i.exec(s);
+    return name ? { term: ({ א: "A", ב: "B", ק: "S" }[name[2]] ?? name[2].toUpperCase()) as Term, year: 1999 + Number(name[1]) } : undefined;
+  },
+  // "00440268.201": the university's own term codes, 200 winter, 201 spring, 202 summer.
+  "il-technion": (s) => { const m = /^\d{8}\.20([012])$/.exec(s.trim()); return m ? { term: "ABS"[Number(m[1])] as Term } : undefined; },
+};
 
 function termIn(s: string): Term | undefined {
   if (YEARLY.test(s)) return "A"; // starts there
@@ -37,9 +53,10 @@ function yearIn(s: string): number | undefined {
   return r && (Number(r[1]) + 1) % 100 === Number(r[3]) ? Number(r[1]) : undefined;
 }
 
-export function semesterOf({ startdate, enddate, names }: SemesterClues): string {
+export function semesterOf({ startdate, enddate, names, site }: SemesterClues): string {
   const texts = names.filter((x): x is string => !!x).map((x) => x.normalize("NFKC"));
-  const term = texts.map(termIn).find(Boolean), named = texts.map(yearIn).find(Boolean);
+  const read = SITE_CODES[site ?? ""], code = read && texts.map(read).find(Boolean);
+  const term = code?.term ?? texts.map(termIn).find(Boolean), named = code?.year ?? texts.map(yearIn).find(Boolean);
   const start = startdate ? new Date(startdate * 1000) : null;
   if (term) {
     // The site of a course is made shortly before it: from August it is next year's (a summer course: from October).

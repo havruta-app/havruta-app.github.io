@@ -35,4 +35,22 @@ describe("the semester of a course", () => {
     expect(of("2025-03-10", "2025-03-01", "x")).toBe("2024B");
     expect(semesterOf({ names: ["x"] })).toBe("unknown");
   });
+  it("reads Haifa's course codes, which know the semester better than the dates", () => {
+    // Every course below opens on the same day in Moodle.
+    const haifa = (short: string, full = "x") => semesterOf({ site: "il-haifa", startdate: d("2024-11-03"), names: [full, short] });
+    for (const [short, sem] of [["203-1130-A01-2025", "2024A"], ["203-1210-A01-2025", "2024A"], ["203-2110-B01-2025", "2024B"], ["203-3210-B01-2025", "2024B"], ["203-8010-S01-2025", "2024S"], ["203-8006-S01-2025", "2024S"], ["203-4724-S01-2025", "2024S"], ["318-3702-A01-2025", "2024A"], ["203-1110-B02-2026", "2025B"]]) expect(haifa(short), short).toBe(sem);
+    for (const [full, sem] of [["מערכות הפעלה 25 2110 ב01", "2024B"], ["תכנות תחרותי 25 8010 ק01", "2024S"], ["ארגון המחשב ושפות סף 25 1130 א01", "2024A"], ["PROJECT IN REAL TIME SYSTEMS 25 4724 S01", "2024S"]]) expect(haifa("x", full), full).toBe(sem);
+    expect(haifa("library_orientation")).toBe("2024A");
+  });
+  it("reads the Technion's term codes", () => {
+    const t = (short: string, start: string) => semesterOf({ site: "il-technion", startdate: d(start), names: ["x", short] });
+    expect(["00440268.200", "00440268.201", "00440268.202"].map((s) => t(s, "2025-10-26"))).toEqual(["2025A", "2025B", "2025S"]);
+    expect(t("00440268.201", "2026-03-15")).toBe("2025B");
+  });
+  it("doesn't read one university's code at another", () => {
+    const s = (site: string | undefined, short: string) => semesterOf({ site, startdate: d("2024-11-03"), names: ["x", short] });
+    for (const site of [undefined, "il-tau", "il-huji", "il-biu"]) expect([s(site, "203-2110-B01-2025"), s(site, "00440268.201")]).toEqual(["2024A", "2024A"]);
+    expect(s("il-tau", "0609101801")).toBe("2024A"); expect(s("il-biu", "868922001")).toBe("2024A"); expect(s("il-huji", "55506_4")).toBe("2024A");
+    expect(s("il-bgu", "202.1.2011-2025b")).toBe("2024B");
+  });
 });

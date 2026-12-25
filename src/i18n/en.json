@@ -2291,7 +2291,7 @@
     "reset": "Back to automatic",
     "open": "Arrange by semester",
     "title": "Courses by semester",
-    "hint": "Moodle doesn't always know which semester a course belongs to. If something is out of place, move it here. Only you see the change.",
+    "hint": "Moodle doesn't always know which semester a course belongs to. If something is out of place, move it here, or drag the course to the right semester in the course list (on a computer). Only you see the change.",
     "course": "Semester",
     "auto": "Automatic: {{semester}}",
     "none": "No semester",
