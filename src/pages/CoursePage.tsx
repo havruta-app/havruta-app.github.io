@@ -58,6 +58,7 @@ const StudyTab = lazy(() => import("../components/Study").then((m) => ({ default
 
 type Tab = "materials" | "recordings" | "assignments" | "forums" | "grades" | "feed" | "exams" | "examhub" | "study" | "notes" | "ai" | "staff" | "reviews";
 
+const SOCIAL = ["feed", "reviews"];
 const LOCAL_TABS = [{ id: "notes", icon: "notebook" }, { id: "study", icon: "book" }, { id: "ai", icon: "sparkles" }] as const;
 
 export function CoursePage({ courseId }: { courseId: string }) {
@@ -69,7 +70,8 @@ export function CoursePage({ courseId }: { courseId: string }) {
   const [openMsg, setOpenMsg] = useState<string | null>(null);
   const initialTab = (params.get("tab") as Tab) || (courseId.startsWith("local:") ? "notes" : "materials");
   const [kept, keepTab] = useSticky(`tab.${courseId}`, "");
-  const [picked, setPicked] = useState<Tab>(params.get("tab") ? initialTab : (kept as Tab) || initialTab);
+  // Coming back opens the last tab, but never the course's feed or reviews: those open only when asked for.
+  const [picked, setPicked] = useState<Tab>(params.get("tab") || SOCIAL.includes(kept) ? initialTab : (kept as Tab) || initialTab);
   const setTab = (x: Tab) => {
     setPicked(x); keepTab(x);
     if (/[?&]tab=/.test(pane.hash())) pane.replace(`#/course/${encodeURIComponent(courseId)}?tab=${x}`); // a refresh opens this tab, not the one the link named
@@ -273,10 +275,10 @@ export function CoursePage({ courseId }: { courseId: string }) {
       {tab === "examhub" && <Suspense fallback={<MaterialsSkeleton />}><ExamHub courseId={courseId} onTab={(to, extra) => { pane.replace(`#/course/${encodeURIComponent(courseId)}?tab=${to}${extra ? `&${extra}` : ""}`); setPicked(to as Tab); keepTab(to); }} /></Suspense>}
       {tab === "feed" && <CourseGroups course={course} />}
       {tab === "feed" && isStaff && account && <StaffKeyCard courseId={course.id} courseHash={course.courseHash} moodleUserId={account.userId} siteUrl={account.siteUrl} />}
-      {tab === "feed" && <Feed courseHash={course.courseHash} courseKey={course.courseKey} altKey={course.altKey} context={`${course.fullname} ${course.shortname}`} staffName={staffName} />}
+      {tab === "feed" && <Feed courseId={courseId} courseHash={course.courseHash} courseKey={course.courseKey} altKey={course.altKey} context={`${course.fullname} ${course.shortname}`} staffName={staffName} />}
       {tab === "exams" && !isLocalCourse(course) && <Suspense fallback={null}><PastExams courseId={course.id} /></Suspense>}
       {tab === "exams" && <CourseCode courseId={course.id} code={course.courseCode} />}
-      {tab === "exams" && <Feed key="exams" exams courseHash={course.courseHash} courseKey={course.courseKey} altKey={course.altKey} context={`${course.fullname} ${course.shortname}`} staffName={staffName} showAds={false} />}
+      {tab === "exams" && <Feed key="exams" exams courseId={courseId} courseHash={course.courseHash} courseKey={course.courseKey} altKey={course.altKey} context={`${course.fullname} ${course.shortname}`} staffName={staffName} showAds={false} />}
       {tab === "reviews" && course.courseKey && <Suspense fallback={null}><CourseOpinions course={course} /></Suspense>}
       {tab === "reviews" && course.courseKey && <Suspense fallback={<MaterialsSkeleton />}><Reviews key={course.courseKey} course={course} /></Suspense>}
       {tab === "notes" && <Suspense fallback={<MaterialsSkeleton />}><NotesTab courseId={courseId} courseName={courseName(course)} open={params.get("note") ?? undefined} /></Suspense>}

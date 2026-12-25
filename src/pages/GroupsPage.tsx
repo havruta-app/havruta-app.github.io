@@ -1,3 +1,4 @@
+import { SoloStart } from "../components/SoloStart";
 import { usePane } from "../workspace/pane";
 import { CourseSelect } from "../components/CourseSelect";
 import { courseName } from "../courses/prefs";
@@ -13,7 +14,7 @@ import { OpenChoice } from "../components/CourseGroups";
 import { useModeration } from "../components/ModerationUI";
 import { Alert, Button, Field, Input, PageTitle } from "../components/ui";
 import { go } from "../components/hooks";
-import { AppIcon, IconBadge } from "../components/ui/AppIcons";
+import { AppIcon } from "../components/ui/AppIcons";
 
 import { GroupView } from "./GroupView";
 
@@ -55,11 +56,7 @@ export function GroupsPage({ groupId }: { groupId?: string }) {
       </div>
       {myLock && <Alert tone="error"><AppIcon n="ban" /> {t("groups.locked")}</Alert>}
       {!groups?.length ? (
-        <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
-          <IconBadge n="users" tone="teal" size={56} />
-          <p className="max-w-sm text-sm text-slate-500">{t("groups.empty")}</p>
-          {newBtn}
-        </div>
+        <SoloStart icon="users" text={t("solo.groups")}>{newBtn}</SoloStart>
       ) : (
         <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {groups.map((g, i) => {

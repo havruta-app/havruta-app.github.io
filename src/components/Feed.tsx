@@ -1,3 +1,4 @@
+import { SoloStart } from "./SoloStart";
 import { Fragment, lazy, Suspense, useEffect, useRef, useState } from "react";
 import { ShowMore, usePaged } from "./ShowMore";
 import { PollFields, PollView } from "./Poll";
@@ -55,7 +56,7 @@ const verifiedCount = (p: Post, staffOf: StaffOf) => trustedVerifiers(p, staffOf
 /** With `exams`, the feed shows only past exams and reconstructions, with their own filters and composer. */
 const Clarify = lazy(() => import("./Clarify"));
 /** `courseKey`: the course id shared by every semester (public course feeds only). */
-export function Feed({ courseHash, courseKey, altKey, context, groupId, showAds = true, staffName, exams = false }: { courseHash: string; courseKey?: string; altKey?: string; context: string; groupId?: string; showAds?: boolean; staffName?: string; exams?: boolean }) {
+export function Feed({ courseHash, courseKey, altKey, context, groupId, showAds = true, staffName, exams = false, courseId }: { /** The course page: with nothing here yet, it offers what one student can make alone. */ courseId?: string; courseHash: string; courseKey?: string; altKey?: string; context: string; groupId?: string; showAds?: boolean; staffName?: string; exams?: boolean }) {
   const { t, i18n } = useTranslation();
   const roster = useLiveQuery(() => getKV<string[]>(`roster.${courseHash}`, []), [courseHash]) ?? [];
   const staffKeys = useLiveQuery(() => getKV<Record<string, string>>(`roster.keys.${courseHash}`, {}), [courseHash]) ?? {};
@@ -131,7 +132,12 @@ export function Feed({ courseHash, courseKey, altKey, context, groupId, showAds 
         </div>
       )}
       {msg && <Alert tone="info">{msg}</Alert>}
-      {top.length === 0 ? (
+      {top.length === 0 ? courseId && !tag && filter === "all" ? (
+        <SoloStart courseId={courseId} icon={exams ? "layers" : "sparkles"} text={t(exams ? "solo.exams" : "solo.course")}>
+          <button type="button" className="act" onClick={() => document.querySelector<HTMLElement>("[data-compose]")?.click()}><AppIcon n="write" /> {t(exams ? "share.firstExam" : "share.firstPost")}</button>
+          <a href={whatsappUrl(t("share.courseText", { course: context, url: SITE_URL }))} target="_blank" rel="noopener noreferrer" className="act"><AppIcon n="chat" /> {t("share.inviteClass")}</a>
+        </SoloStart>
+      ) : (
         <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-10 text-center">
           <span className="animate-float text-4xl" aria-hidden>{exams ? <AppIcon n="layers" /> : <AppIcon n="chat" />}</span>
           <p className="text-sm text-slate-500">{exams ? t("exams.empty") : t("feed.empty")}</p>
