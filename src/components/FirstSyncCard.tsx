@@ -8,6 +8,7 @@ import { timeLeftText, upcoming } from "../reminders";
 import { averageOf, gradeRows, type ManualCourse } from "../grades/overview";
 import type { CourseMeta } from "../grades/calc";
 import { useAllQuotaRules } from "./useQuota";
+import { useAllModels } from "./useScheme";
 import { useHold } from "./settle";
 import { AppIcon, IconBadge } from "./ui/AppIcons";
 
@@ -17,7 +18,7 @@ const chip = "inline-flex min-h-11 items-center gap-2 rounded-xl border border-s
 export default function FirstSyncCard({ courses }: { courses: Course[] }) {
   const { t, i18n } = useTranslation();
   const [calendar, setCalendar] = useState(false);
-  const rules = useAllQuotaRules();
+  const rules = useAllQuotaRules(), models = useAllModels();
   const learning = courses.filter((c) => c.role !== "staff");
   const ids = courses.map((c) => c.id).join();
   const got = useLiveQuery(async () => {
@@ -26,7 +27,7 @@ export default function FirstSyncCard({ courses }: { courses: Course[] }) {
   }, [ids]);
   useHold(!got);
   if (!got) return null;
-  const average = got.hidden ? null : averageOf(gradeRows(learning, got.grades, got.meta, rules), got.manual).average;
+  const average = got.hidden ? null : averageOf(gradeRows(learning, got.grades, got.meta, rules, models), got.manual).average;
   const stats = firstStats({ courses: courses.length, due: got.due, average });
   if (!stats.length) return null;
   return (

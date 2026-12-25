@@ -76,58 +76,6 @@ export function standing(items: Grade[], rules?: QuotaRules): Standing {
   return { soFar, gradedShare: share, moodleTotal, items: leaves.length, graded: gradedLeaves.length, shown, dropped };
 }
 
-export interface NeedInput {
-  items: Grade[];
-  /** The exam: an ungraded item from the report, or a weight (0–1) typed by the user. */
-  examItemId?: number;
-  examWeight?: number;
-  target: number;
-  /** What to assume for other items that are not graded yet (0–100). */
-  assumeOthers: number;
-  /** Protective grade: the final is the better of the weighted grade and the exam alone. */
-  magen?: boolean;
-  /** Minimum exam grade to pass the course at all (often 55 or 60), whatever the weighted grade. */
-  minExam?: number;
-  /** "Lowest K don't count" per group; ungraded items take the assumed grade when choosing the lowest. */
-  rules?: QuotaRules;
-}
-
-export interface NeedResult {
-  required: number; // exam grade needed, may be ≤0 or >100
-  status: "done" | "ok" | "impossible";
-  /** The minimum exam grade, not the target, decided the answer. */
-  byMinExam?: boolean;
-  finalFor: (exam: number) => number;
-  examWeight: number;
-}
-
-export function needOnExam(i: NeedInput): NeedResult | null {
-  const w = applyQuota(i.items, effectiveWeights(i.items), i.rules, { assume: i.assumeOthers, exam: i.examItemId }).weights;
-  const examW = i.examItemId !== undefined ? w.get(i.examItemId) ?? 0 : i.examWeight ?? 0;
-  if (examW <= 0) return null;
-  let known = 0, total = examW;
-  for (const g of i.items) {
-    if (!isLeaf(g) || g.itemId === i.examItemId) continue;
-    const wt = w.get(g.itemId);
-    if (!wt) continue;
-    const p = pct(g);
-    known += wt * (p ?? i.assumeOthers);
-    total += wt;
-  }
-  // When the user types an exam weight on top of Moodle's items, the weights no longer sum to 1: scale back.
-  const finalFor = (e: number) => {
-    const weighted = (known + examW * e) / total;
-    return i.magen ? Math.max(weighted, e) : weighted;
-  };
-  let required = (i.target * total - known) / examW;
-  if (i.magen) required = Math.min(required, i.target);
-  if (!Number.isFinite(required)) return null;
-  const min = i.minExam && i.minExam > 0 ? Math.min(i.minExam, 100) : 0;
-  const byMinExam = min > 0 && required < min;
-  if (byMinExam) required = min;
-  return { required, examWeight: examW / total, finalFor, byMinExam, status: required > 100 ? "impossible" : required <= 0 ? "done" : "ok" };
-}
-
 /** Weighted average by credits (נקודות זכות). Courses without a grade or credits are left out. */
 export function weightedAverage(rows: { grade: number | null; credits: number; include: boolean }[]) {
   let sum = 0, credits = 0;
@@ -206,40 +154,10 @@ export function transcript(rows: { final: CourseFinal; credits: number }[]) {
   return { average: avgCredits ? sum / avgCredits : null, averageCredits: avgCredits, earnedCredits: earned };
 }
 
-/* ---------- Exam sensitivity matrix: final grade for each exam grade × assumption about the rest ---------- */
+/* ---------- Exam sensitivity matrix: final grade for each exam grade × assumption about the rest (computed in scheme.ts) ---------- */
 
 export type Cell = { final: number; state: "fail-min" | "fail" | "magen" | "pass" | "excellent" };
 export interface Matrix { exams: number[]; assumptions: number[]; cells: Cell[][] }
-
-/**
- * Rows are exam grades (from `from` to 100 by `step`), columns are what the not-yet-graded items might get.
- * Each cell is the final grade, rounded like a transcript (whole numbers), and its state.
- */
-export function sensitivity(base: Omit<NeedInput, "target" | "assumeOthers">, opts: { from?: number; step?: number; assumptions?: number[]; passMark?: number } = {}): Matrix | null {
-  const step = Math.max(1, Math.min(50, Math.round(opts.step ?? 5)));
-  const from = Math.max(0, Math.min(100, Math.round(opts.from ?? 50)));
-  const assumptions = (opts.assumptions ?? [60, 70, 80, 90]).map((a) => Math.max(0, Math.min(100, a)));
-  const pass = opts.passMark ?? 55;
-  const exams: number[] = [];
-  for (let e = from; e <= 100; e += step) exams.push(e);
-  if (exams[exams.length - 1] !== 100) exams.push(100);
-  const cells: Cell[][] = [];
-  for (const e of exams) {
-    const row: Cell[] = [];
-    for (const a of assumptions) {
-      const plain = needOnExam({ ...base, magen: false, target: pass, assumeOthers: a });
-      if (!plain) return null;
-      const weighted = plain.finalFor(e);
-      const withMagen = base.magen ? Math.max(weighted, e) : weighted;
-      const final = Math.round(Math.max(0, Math.min(100, withMagen)));
-      const min = base.minExam && base.minExam > 0 ? base.minExam : 0;
-      const state: Cell["state"] = min && e < min ? "fail-min" : final < pass ? "fail" : base.magen && e > weighted ? "magen" : final >= 90 ? "excellent" : "pass";
-      row.push({ final, state });
-    }
-    cells.push(row);
-  }
-  return { exams, assumptions, cells };
-}
 
 /* ---------- What-if over the whole degree ---------- */
 

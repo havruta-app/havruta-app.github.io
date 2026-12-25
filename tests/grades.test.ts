@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { effectiveWeights, needOnExam, pct, standing, weightedAverage } from "../src/grades/calc";
+import { effectiveWeights, pct, standing, weightedAverage } from "../src/grades/calc";
 import type { Grade } from "../src/db/db";
 
 const g = (p: Partial<Grade> & { itemId: number }): Grade => ({ id: String(p.itemId), courseId: "c", name: "", itemtype: "mod", min: 0, max: 100, ...p }) as Grade;
@@ -29,25 +29,6 @@ describe("grades", () => {
     const s = standing(items);
     expect(s.gradedShare).toBeCloseTo(0.4);
     expect(s.soFar).toBeCloseTo((0.15 * 90 + 0.15 * 80 + 0.1 * 70) / 0.4); // 81.25
-  });
-  it("computes the exam grade needed for a target", () => {
-    const r = needOnExam({ items, examItemId: 6, target: 55, assumeOthers: 0 })!;
-    // known = 13.5 + 12 + 7 = 32.5; 55 = 32.5 + 0.6e → e = 37.5
-    expect(r.required).toBeCloseTo(37.5);
-    expect(r.status).toBe("ok");
-    expect(r.finalFor(37.5)).toBeCloseTo(55);
-    expect(needOnExam({ items, examItemId: 6, target: 95, assumeOthers: 0 })!.status).toBe("impossible");
-  });
-  it("applies a protective grade (magen): the exam alone can be enough", () => {
-    const r = needOnExam({ items, examItemId: 6, target: 95, assumeOthers: 0, magen: true })!;
-    expect(r.required).toBe(95);
-    expect(r.finalFor(95)).toBe(95);
-  });
-  it("accepts a typed exam weight when the exam is not in Moodle", () => {
-    const noExam = items.filter((x) => x.itemId !== 6);
-    const r = needOnExam({ items: noExam, examWeight: 0.6, target: 55, assumeOthers: 0 })!;
-    // Moodle items cover 0.4; with the typed 0.6 the total is 1.0, same as above
-    expect(r.required).toBeCloseTo(37.5);
   });
   it("averages by credits and skips courses without grade or credits", () => {
     const a = weightedAverage([{ grade: 90, credits: 4, include: true }, { grade: 70, credits: 2, include: true }, { grade: 100, credits: 0, include: true }, { grade: 40, credits: 3, include: false }, { grade: null, credits: 3, include: true }]);
@@ -98,19 +79,6 @@ describe("Israeli grades: sittings, pass/exempt, credits", () => {
   });
 });
 
-describe("exam calculator: minimum exam grade and edge cases", () => {
-  it("raises the requirement to the minimum exam grade", () => {
-    const r = needOnExam({ items, examItemId: 6, target: 55, assumeOthers: 0, minExam: 55 })!;
-    expect(r.required).toBe(55);
-    expect(r.byMinExam).toBe(true);
-  });
-  it("says done when the target is already reached, and never returns NaN", () => {
-    const r = needOnExam({ items, examItemId: 6, target: 0, assumeOthers: 0 })!;
-    expect(r.status).toBe("done");
-    expect(Number.isNaN(r.required)).toBe(false);
-    expect(needOnExam({ items, examItemId: 6, target: Number.NaN, assumeOthers: 0 })).toBeNull();
-  });
-});
 
 describe("ungraded items never count as zero", () => {
   const two = (a: number | null, b: number | null, total?: number | null) => [

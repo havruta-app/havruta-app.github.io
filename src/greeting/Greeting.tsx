@@ -7,6 +7,7 @@ import { db, getKV, type Account, type Course } from "../db/db";
 import { isDemo } from "../demo/mode";
 import { Duo } from "../components/ui/Duo";
 import { useAllQuotaRules } from "../components/useQuota";
+import { useAllModels } from "../components/useScheme";
 import { courseName, isHidden, useCoursePrefs } from "../courses/prefs";
 import { pct, type CourseMeta } from "../grades/calc";
 import { readTracks, useLens } from "../grades/degreeStore";
@@ -52,7 +53,7 @@ function useCampusWeather(accounts: Account[], courses: Course[], now: Date) {
 
 export function Greeting({ name, meta, accounts, courses, week }: { name?: string; meta: string; accounts: Account[]; courses: Course[]; week?: number | null }) {
   const { t } = useTranslation();
-  const now = useNow(), part = dayPart(now), lens = useLens(), prefs = useCoursePrefs(), rules = useAllQuotaRules();
+  const now = useNow(), part = dayPart(now), lens = useLens(), prefs = useCoursePrefs(), rules = useAllQuotaRules(), models = useAllModels();
   const weather = useCampusWeather(accounts, courses, now);
 
   const state = useLiveQuery(async (): Promise<Omit<GreetingState, "now" | "weather" | "teachingWeek">> => {
@@ -72,7 +73,7 @@ export function Greeting({ name, meta, accounts, courses, week }: { name?: strin
       .filter((g) => g.itemtype !== "course" && g.itemtype !== "category" && (g.graded ?? 0) * 1000 > at - 7 * DAY && byId.has(g.courseId) && byId.get(g.courseId)?.role !== "staff" && !hidden(g.courseId))
       .map((g) => ({ name: label(g.courseId, g.name), pct: pct(g) ?? 0 })).sort((a, b) => b.pct - a.pct)[0];
     const track = tracks.length ? (tracks.find((d) => d.id === lens.view) ?? activeOf(tracks)) : undefined, target = totalTarget(track);
-    const earned = target && !gradesHidden ? averageOf(gradeRows(inDegree(learning, tracks, track!.id), grades, credits, rules), inDegree(manual, tracks, track!.id)).earnedCredits : 0;
+    const earned = target && !gradesHidden ? averageOf(gradeRows(inDegree(learning, tracks, track!.id), grades, credits, rules, models), inDegree(manual, tracks, track!.id)).earnedCredits : 0;
     return {
       exams: mine.filter((p) => p.kind === "exam" && !hidden(p.courseId)).map((p) => ({ name: label(p.courseId, p.title), at: p.due * 1000 })),
       open: work.map((d) => ({ name: decodeEntities(d.name), at: d.due * 1000 })),
@@ -82,7 +83,7 @@ export function Greeting({ name, meta, accounts, courses, week }: { name?: strin
       grade: best, degreePct: target ? (earned / target) * 100 : undefined,
       staffOnly: courses.length > 0 && learning.length === 0,
     };
-  }, [now, courses, accounts, prefs, rules, lens.view]);
+  }, [now, courses, accounts, prefs, rules, models, lens.view]);
 
   const lines = useMemo(() => (state ? greetingLines({ ...state, now, weather, teachingWeek: week }) : []), [state, now, weather, week]);
   // Taps count from the line of this part of the day; the next part starts from its own line again.

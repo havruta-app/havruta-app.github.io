@@ -7,7 +7,9 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { useTranslation } from "react-i18next";
 import { db, getKV, setKV } from "../db/db";
 import { isDemo } from "../demo/mode";
-import { courseFinal, standing, type CourseMeta } from "../grades/calc";
+import type { CourseMeta } from "../grades/calc";
+import { finalOf } from "../grades/scheme";
+import { allModels } from "../components/useScheme";
 import { degreeOf } from "../grades/degrees";
 import { useDegrees } from "../grades/degreeStore";
 import { courseName, useCoursePrefs } from "../courses/prefs";
@@ -32,8 +34,8 @@ export default function DegreePage() {
   const { t, i18n } = useTranslation();
   const prefs = useCoursePrefs(), deg = useDegrees();
   const data = useLiveQuery(async () => {
-    const [courses, accounts, grades, meta, marks, plan] = await Promise.all([db.courses.toArray(), db.accounts.toArray(), db.grades.toArray(), getKV<Record<string, CourseMeta>>("grades.meta", {}), getKV<Marks>(MARKS, {}), getKV<Plan | null>(PLAN, null)]);
-    return { courses: courses.filter((c) => c.role !== "staff"), accounts, grades, meta, marks, plan };
+    const [courses, accounts, grades, meta, marks, plan, models] = await Promise.all([db.courses.toArray(), db.accounts.toArray(), db.grades.toArray(), getKV<Record<string, CourseMeta>>("grades.meta", {}), getKV<Marks>(MARKS, {}), getKV<Plan | null>(PLAN, null), allModels()]);
+    return { courses: courses.filter((c) => c.role !== "staff"), accounts, grades, meta, marks, plan, models };
   }, []);
   const [place, setPlace] = useState(""), [by, setBy] = useState<"semester" | "needs">("semester");
 
@@ -64,9 +66,9 @@ export default function DegreePage() {
       const forms = codeForms(courseCodeOf(c)), known = forms.map((f) => index.get(f)).find(Boolean), code = known?.code ?? forms.find((f) => f.length === 8) ?? forms[0] ?? c.id;
       const mark = data.marks[code];
       if (mark === "hide") { if (!deg.multi || deg.view === "all" || degreeOf(c, deg.tracks) === deg.view) hidden.push({ code, name: courseName(c, prefs) }); continue; }
-      const m = data.meta[c.id] ?? {}, end = courseFinal(m, standing(data.grades.filter((g) => g.courseId === c.id)).shown), past = !now.has(c.id);
-      const lost = past && (m.outcome === "fail" || (end.grade !== null && !end.earnsCredits && !!(m.manual ?? m.attempts?.length)));
-      const status = mark === "done" ? "done" : mark === "no" ? (past ? "failed" : "current") : lost ? "failed" : past || end.earnsCredits && !!(m.manual ?? m.attempts?.length ?? m.outcome) ? "done" : "current";
+      const m = data.meta[c.id] ?? {}, { res: end, modelled } = finalOf(m, data.grades.filter((g) => g.courseId === c.id), undefined, data.models[c.id]), past = !now.has(c.id);
+      const lost = past && (m.outcome === "fail" || (end.grade !== null && !end.earnsCredits && (modelled || !!(m.manual ?? m.attempts?.length))));
+      const status = mark === "done" ? "done" : mark === "no" ? (past ? "failed" : "current") : lost ? "failed" : past || end.earnsCredits && (modelled || !!(m.manual ?? m.attempts?.length ?? m.outcome)) ? "done" : "current";
       own.push({ code, name: courseName(c, prefs), semester: semKey(c), status }); idOf.set(code, c.id);
       if (deg.multi) degree.set(code, degreeOf(c, deg.tracks));
     }

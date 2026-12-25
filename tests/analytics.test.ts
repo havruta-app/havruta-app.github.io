@@ -1,41 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { sensitivity, whatIf, trendBySemester, histogram, courseFinal } from "../src/grades/calc";
-import type { Grade } from "../src/db/db";
+import { whatIf, trendBySemester, histogram, courseFinal } from "../src/grades/calc";
 import { toCsv, csvCell, BOM } from "../src/lib/csv";
 
-const g = (itemId: number, weight: number, raw: number | null): Grade => ({ id: `c:${itemId}`, courseId: "c", itemId, name: `i${itemId}`, itemtype: "mod", weight, raw, min: 0, max: 100 } as Grade);
-const items = [g(1, 0.3, 80), g(2, 0.7, null)];
-
-describe("sensitivity matrix", () => {
-  it("rows from 50 to 100, cells rounded", () => {
-    const m = sensitivity({ items, examItemId: 2 })!;
-    expect(m.exams[0]).toBe(50);
-    expect(m.exams.at(-1)).toBe(100);
-    // 0.3*80 + 0.7*50 = 59
-    expect(m.cells[0][0].final).toBe(59);
-    expect(m.cells[0][0].state).toBe("pass");
-  });
-  it("minimum exam grade fails the cell even when the weighted grade passes", () => {
-    const m = sensitivity({ items, examItemId: 2, minExam: 55 })!;
-    expect(m.cells[0][0].state).toBe("fail-min");
-    expect(m.cells[1][0].state).toBe("pass");
-  });
-  it("magen lifts the final to the exam grade", () => {
-    const low = [g(1, 0.3, 20), g(2, 0.7, null)];
-    const m = sensitivity({ items: low, examItemId: 2, magen: true })!;
-    const row = m.exams.indexOf(80);
-    expect(m.cells[row][0].final).toBe(80);
-    expect(m.cells[row][0].state).toBe("magen");
-  });
-  it("excellent at 90 and above; null without an exam weight", () => {
-    const m = sensitivity({ items, examItemId: 2 })!;
-    expect(m.cells.at(-1)![0].state).toBe("excellent");
-    expect(sensitivity({ items: [g(1, 1, 80)] })).toBeNull();
-  });
-  it("odd steps still end at 100", () => {
-    expect(sensitivity({ items, examItemId: 2 }, { step: 7 })!.exams.at(-1)).toBe(100);
-  });
-});
 
 describe("what-if", () => {
   const f = (n: number) => courseFinal({}, n);

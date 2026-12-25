@@ -9,7 +9,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, getKV } from "../db/db";
-import { effectiveWeights, isLeaf, needOnExam, pct, standing } from "../grades/calc";
+import { needOf } from "./GradeSchemeCard";
+import { useScheme } from "./useScheme";
 import { readiness, topicsFrom, type SyllabusState } from "../notes/syllabus";
 import { findRecordings } from "../moodle/recordings";
 import { useQuotaRules } from "./useQuota";
@@ -38,10 +39,11 @@ export default function ExamHub({ courseId, onTab }: { courseId: string; onTab: 
   const pinned = useLiveQuery(() => db.notes.where("courseId").equals(courseId).filter((n) => !n.deleted).count(), [courseId]) ?? 0;
   const rules = useQuotaRules(courseId);
   const [syl, setSyl] = useState<SyllabusState | null>(null);
-  const [calc, setCalc] = useState<{ target?: number; magen?: boolean; manualWeight?: number; minExam?: number } | null>(null);
+  const scheme = useScheme(courseId);
+  const [target, setTarget] = useState(55);
   useEffect(() => {
     void getKV<SyllabusState | null>(`syllabus.${courseId}`, null).then(setSyl);
-    void getKV<typeof calc>(`grades.calc.${courseId}`, null).then(setCalc);
+    void getKV<{ target?: number }>(`grades.calc.${courseId}`, {}).then((c) => setTarget(c.target ?? 55));
   }, [courseId]);
 
   // The next exams: calendar items first, else the exam date set in the syllabus.
@@ -52,14 +54,10 @@ export default function ExamHub({ courseId, onTab }: { courseId: string; onTab: 
   }, [exams, syl, now, t]);
 
   const need = useMemo(() => {
-    if (!grades.length) return null;
-    const w = effectiveWeights(grades);
-    const cand = grades.filter((g) => isLeaf(g) && pct(g) === null && (w.get(g.itemId) ?? 0) > 0).sort((a, b) => (w.get(b.itemId) ?? 0) - (w.get(a.itemId) ?? 0))[0];
-    const st = standing(grades, rules);
-    const target = calc?.target ?? 55;
-    const r = needOnExam({ items: grades, examItemId: cand?.itemId, examWeight: cand ? undefined : (calc?.manualWeight ?? 60) / 100, target, assumeOthers: Math.round(st.soFar ?? 80), magen: calc?.magen, minExam: calc?.minExam, rules });
+    if (!scheme || (!scheme.saved && !scheme.model.components.length)) return null;
+    const r = needOf(scheme.model, grades, rules, target).need;
     return r && { ...r, target };
-  }, [grades, calc, rules]);
+  }, [scheme, grades, rules, target]);
 
   const due = cards.filter((c) => isDue(c, now)).length;
   const recordings = useMemo(() => findRecordings(sections).length, [sections]);
@@ -99,11 +97,11 @@ export default function ExamHub({ courseId, onTab }: { courseId: string; onTab: 
 
       <Card className="space-y-2">
         <h2 className="font-semibold"><AppIcon n="target" /> {t("examHub.need")}</h2>
-        {!need ? <p className="text-sm text-slate-600">{t("examHub.noGrades")}</p> : (
+        {!need ? <p className="text-sm text-slate-600">{t("scheme.setFirst")}</p> : (
           <p className="text-sm">
-            {need.status === "done" ? t("examHub.needDone", { target: need.target })
+            {need.status === "guaranteed" && !need.requiredExam ? t("examHub.needDone", { target: need.target })
               : need.status === "impossible" ? t("examHub.needImpossible", { target: need.target })
-              : <span>{t("examHub.needOk", { target: need.target })} <b className="text-lg text-brand-800">{Math.ceil(need.required)}</b>{need.byMinExam ? ` (${t("examHub.minExam")})` : ""}</span>}
+              : <span>{t("examHub.needOk", { target: need.target })} <b className="text-lg text-brand-800">{Math.ceil(need.requiredExam! - 1e-6)}</b>{need.byMinExam ? ` (${t("examHub.minExam")})` : ""}</span>}
           </p>
         )}
         <button type="button" className="act" onClick={() => onTab("grades")}>{t("examHub.fullCalc")}</button>

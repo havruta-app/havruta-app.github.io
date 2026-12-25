@@ -14,6 +14,7 @@ import { quotaKey, type QuotaRules } from "../grades/quota";
 import { OVERRIDES_KEY } from "../reminders";
 import { search, words, type Chunk } from "../study/search";
 import { standing } from "../grades/calc";
+import { cleanScheme, examWeight, modelKey } from "../grades/scheme";
 import { stripHtml } from "../util/html";
 
 export type SourceKind = "outline" | "deadlines" | "grading" | "grades" | "file" | "note" | "message" | "recording" | "help" | "extra";
@@ -71,14 +72,15 @@ export async function courseSources(ids: string[], o: { lang: string; L: Labels;
     const c = await db.courses.get(id);
     if (!c) continue;
     const staff = o.staff || c.role === "staff"; // a course they teach has no homework or grades of their own
-    const [sections, docs, notes, msgs, due, grades, scheme] = await Promise.all([
+    const [sections, docs, notes, msgs, due, grades, scheme, own] = await Promise.all([
       db.sections.where("courseId").equals(id).toArray(), db.studyDocs.where("courseId").equals(id).toArray(),
       db.notes.where("courseId").equals(id).filter((n) => !n.deleted && !!n.body.trim()).toArray(),
       // Staff announcements only: forum threads are other students' words.
       db.discussions.where("courseId").equals(id).filter((d) => d.kind === "announcement").toArray(), db.assignments.where("courseId").equals(id).toArray(),
       staff ? [] : db.grades.where("courseId").equals(id).toArray(),
-      getKV<{ weights?: { name: string; pct: number }[]; magen?: boolean; minExam?: number } | null>(`grades.scheme.${id}`, null),
+      getKV<{ weights?: { name: string; pct: number }[]; magen?: boolean; minExam?: number } | null>(`grades.scheme.${id}`, null), getKV<unknown>(modelKey(id), null),
     ]);
+    const model = cleanScheme(own);
     const name = courseName(c), pre = o.many ? `${name}: ` : "";
     const add = (s: Omit<Source, "courseId" | "size"> & { size?: number }) => out.push({ courseId: id, size: s.text?.length ?? 0, ...s });
     const who = name === c.fullname ? c.fullname : `${name} (called "${c.fullname}" in Moodle)`;
@@ -87,7 +89,9 @@ export async function courseSources(ids: string[], o: { lang: string; L: Labels;
     if (!o.many && outline.trim()) add({ id: `outline:${id}`, kind: "outline", label: o.L.outline, text: `# Course ${who}, ${c.courseCode ?? c.shortname}\n${outline}`.slice(0, 40_000) });
     const open = staff ? deadlineLines(due.map((a) => ({ ...a, submissionStatus: undefined })), {}, nowSec, o.lang) : deadlineLines(due, over, nowSec, o.lang);
     if (open.length) add({ id: `due:${id}`, kind: "deadlines", label: pre + o.L.deadlines, text: `# ${staff ? "Upcoming due dates for the students of" : "Not submitted yet in"} ${who}\n${open.join("\n")}` });
-    if (scheme?.weights?.length || scheme?.magen) add({ id: `scheme:${id}`, kind: "grading", label: pre + o.L.grading, text: `# How the grade is made in ${who}\n${(scheme.weights ?? []).map((w) => `- ${w.name}: ${w.pct}%`).join("\n")}${scheme.magen ? "\nMagen: homework counts only when it raises the grade." : ""}${scheme.minExam ? `\nMinimum exam grade to pass: ${scheme.minExam}` : ""}` });
+    // Weights and rules only; the typed grades in it are personal.
+    if (model?.components.length) add({ id: `scheme:${id}`, kind: "grading", label: pre + o.L.grading, text: `# How the grade is made in ${who}\n${model.components.map((c) => `- ${c.label || c.kind}: ${c.weight}%, ${c.rule === "protective" ? "magen: counts only when it is higher than the exam, otherwise its weight moves to the exam" : "always counts"}`).join("\n")}\n- final exam: ${examWeight(model)}% (${model.finalExam.sittingPolicy === "best" ? "the highest" : "the last"} sitting counts)${model.finalExam.minExamGrade ? `\nMinimum exam grade: ${model.finalExam.minExamGrade}` : ""}` });
+    else if (scheme?.weights?.length || scheme?.magen) add({ id: `scheme:${id}`, kind: "grading", label: pre + o.L.grading, text: `# How the grade is made in ${who}\n${(scheme.weights ?? []).map((w) => `- ${w.name}: ${w.pct}%`).join("\n")}${scheme.magen ? "\nMagen: homework counts only when it raises the grade." : ""}${scheme.minExam ? `\nMinimum exam grade to pass: ${scheme.minExam}` : ""}` });
     const g = gradeLines(grades, grades.length ? await getKV<QuotaRules>(quotaKey(id), {}) : undefined);
     if (g) add({ id: `grades:${id}`, kind: "grades", label: pre + o.L.grades, text: `# The student's own grades in ${who}\n${g}`, off: true, personal: true });
 

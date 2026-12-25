@@ -14,6 +14,7 @@ import { averageChange, averageOf, gradeRows, type ManualCourse } from "../../gr
 import { inDegree } from "../../grades/degrees";
 import type { CourseMeta } from "../../grades/calc";
 import { useAllQuotaRules } from "../useQuota";
+import { useAllModels } from "../useScheme";
 import { dayKey } from "../../planner/focus";
 import { daysOn, startOfDay, DAY, type Lens, Widget, linkCls, Empty, varsOf } from "./shared";
 
@@ -62,7 +63,7 @@ export const NO_META = {}, NO_MANUAL: ManualCourse[] = [];
 export function GradesWidget({ lens }: { lens: Lens }) {
   const { t } = useTranslation();
   const prefs = useCoursePrefs();
-  const rules = useAllQuotaRules();
+  const rules = useAllQuotaRules(), models = useAllModels();
   const hidden = useLiveQuery(() => getKV<boolean>("grades.hidden", false), []) ?? false;
   const blur = hidden ? "blur-sm select-none" : "";
   const raw = useLiveQuery(async () => {
@@ -78,14 +79,14 @@ export function GradesWidget({ lens }: { lens: Lens }) {
   const v = useMemo(() => {
     if (!raw) return null;
     const only = track ? inDegree(raw.courses, tracks, track.id) : raw.courses, manual = track ? inDegree(raw.manual, tracks, track.id) : raw.manual;
-    const rows = gradeRows(only, raw.grades, raw.meta, rules), byId = new Map(only.map((c) => [c.id, c]));
+    const rows = gradeRows(only, raw.grades, raw.meta, rules, models), byId = new Map(only.map((c) => [c.id, c]));
     const known = raw.assignments.filter((a) => a.submissionStatus && byId.has(a.courseId));
     return {
       avg: averageOf(rows, manual), change: averageChange(rows, manual), byId,
       rate: known.length ? Math.round((known.filter((a) => isDone(a.submissionStatus)).length / known.length) * 100) : null,
       latest: raw.grades.filter((g) => (!track || byId.has(g.courseId)) && g.itemtype !== "course" && g.itemtype !== "category" && g.raw != null && !isHidden(g.courseId, prefs)).sort((a, b) => (b.graded ?? 0) - (a.graded ?? 0)).slice(0, 3),
     };
-  }, [raw, rules, prefs, track, tracks]);
+  }, [raw, rules, models, prefs, track, tracks]);
   const pill = (p: number) => p >= 85 ? "pill-ok" : p >= 60 ? "pill-info" : p >= 55 ? "pill-warn" : "pill-urgent";
   const change = v?.change != null && Math.abs(v.change) >= 0.05 ? v.change : null;
   const changePill = (cls: string) => change != null && <span className={`rounded-full px-3 py-1 text-xs font-medium ${change > 0 ? "pill-ok" : "pill-quiet"} ${blur} ${cls}`}><bdi dir="ltr">{change > 0 ? "+" : "−"}{Math.abs(change).toFixed(1)}</bdi> {t("brief.vsLast")}</span>;

@@ -1,18 +1,17 @@
-import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
-import { grad } from "./ui/palette";
+import { Suspense, lazy, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, getKV, setKV, type Grade } from "../db/db";
 import { syncGrades } from "../moodle/sync";
-import { GradeMatrix } from "./GradeMatrix";
-import { effectiveWeights, isLeaf, needOnExam, pct, standing } from "../grades/calc";
-import { applyQuota, type QuotaRules } from "../grades/quota";
+import { effectiveWeights, isLeaf, pct, standing } from "../grades/calc";
+import { applyQuota } from "../grades/quota";
 import { useQuotaRules } from "./useQuota";
+import { useAllModels } from "./useScheme";
 import { QuotaEditor } from "./Quota";
-import { SchemeLine } from "./SchemeLine";
+import { GradeSchemeCard } from "./GradeSchemeCard";
 import { MODULE_ICON } from "./look";
 import { syncErrorText } from "./syncErrors";
-import { Alert, Button, Card, Input, Select, formatDate } from "./ui";
+import { Alert, Button, Card, formatDate } from "./ui";
 import { AppIcon, IconBadge } from "./ui/AppIcons";
 
 const AppealDialog = lazy(() => import("./Appeal"));
@@ -24,9 +23,9 @@ const text = (html?: string) => (html ? new DOMParser().parseFromString(html, "t
 /** Students' grade report for one course, with the "what do I need on the exam" calculator. */
 export function CourseGrades({ courseId }: { courseId: string }) {
   const { t, i18n } = useTranslation();
-  const schemeAt = useLiveQuery(async () => (await db.kv.get(`grades.scheme.${courseId}`))?.updatedAt ?? 0, [courseId]) ?? 0; // a scanned syllabus reloads the calculator
   const items = useLiveQuery(() => db.grades.where("courseId").equals(courseId).toArray(), [courseId]);
   const rules = useQuotaRules(courseId);
+  const model = useAllModels()[courseId];
   const assignments = useLiveQuery(() => db.assignments.where("courseId").equals(courseId).toArray(), [courseId]) ?? [];
   const hidden = useLiveQuery(() => getKV<boolean>("grades.hidden", false), []) ?? false;
   const [busy, setBusy] = useState(false);
@@ -54,6 +53,7 @@ export function CourseGrades({ courseId }: { courseId: string }) {
   const leaves = items.filter((g) => isLeaf(g));
   const cats = new Map(items.filter((g) => g.itemtype === "category").map((g) => [g.iteminstance, g]));
 
+  const card = <GradeSchemeCard courseId={courseId} items={items} rules={rules} blur={blur} />;
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
@@ -62,8 +62,9 @@ export function CourseGrades({ courseId }: { courseId: string }) {
         <Button variant="subtle" className="!py-1 text-xs" onClick={refresh} disabled={busy}><span aria-hidden className={busy ? "inline-block animate-spin" : ""}><AppIcon n="refresh" /></span>{t("grades.refresh")}</Button>
       </div>
       {err && <Alert tone="error">{err}</Alert>}
-      <SchemeLine courseId={courseId} />
 
+      {/* Once the student set how the grade is made, that is the answer, so it comes first; before that, Moodle's own numbers do. */}
+      {model && card}
       {!leaves.length ? (
         <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-10 text-center">
           <IconBadge n="chart" tone="mint" size={56} className="animate-float" />
@@ -71,7 +72,7 @@ export function CourseGrades({ courseId }: { courseId: string }) {
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          {!model && <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <Stat label={t("grades.moodleTotal")} value={fmt(st.moodleTotal, 1)} blur={blur}
               note={st.graded < st.items && st.moodleTotal !== null ? t("grades.moodleTotalNote") : undefined} />
             <Stat label={t("grades.soFar")} value={st.graded ? fmt(st.soFar, 1) : "—"} blur={blur} hint={t("grades.soFarHint")}
@@ -81,7 +82,7 @@ export function CourseGrades({ courseId }: { courseId: string }) {
               <div className="mt-1 text-2xl font-extrabold text-brand-800">{fmt(st.gradedShare * 100)}%</div>
               <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-brand-700 transition-all duration-700" style={{ width: `${Math.min(100, st.gradedShare * 100)}%` }} /></div>
             </div>
-          </div>
+          </div>}
 
           <Card className="!p-0">
             <ul className="divide-y divide-slate-100">
@@ -99,9 +100,9 @@ export function CourseGrades({ courseId }: { courseId: string }) {
           </Card>
 
           <QuotaEditor courseId={courseId} items={items} assignments={assignments} />
-          <ExamCalculator key={schemeAt} courseId={courseId} items={items} rules={rules} />
         </>
       )}
+      {!model && card}
     </div>
   );
 }
@@ -150,106 +151,5 @@ function GradeRow({ g, weight, dropped, inCategory, blur, lang }: { g: Grade; we
       {appeal && <Suspense fallback={null}><AppealDialog courseId={g.courseId} item={g.name || t("grades.item")} grade={p === null ? undefined : `${fmt(g.raw, 2)}/${fmt(g.max, 2)}`} onClose={() => setAppeal(false)} /></Suspense>}
       {open && fb && <p className={`prose-pre mt-2 animate-fade-up rounded-xl bg-slate-50 p-3 text-sm text-slate-700 ${blur}`}>{fb}</p>}
     </li>
-  );
-}
-
-function ExamCalculator({ courseId, items, rules }: { courseId: string; items: Grade[]; rules: QuotaRules }) {
-  const { t } = useTranslation();
-  const w = useMemo(() => effectiveWeights(items), [items]);
-  const st = useMemo(() => standing(items, rules), [items, rules]);
-  const candidates = items.filter((g) => isLeaf(g) && pct(g) === null && (w.get(g.itemId) ?? 0) > 0).sort((a, b) => (w.get(b.itemId) ?? 0) - (w.get(a.itemId) ?? 0));
-  const [exam, setExam] = useState<string>(candidates[0] ? String(candidates[0].itemId) : "manual");
-  const [manualWeight, setManualWeight] = useState(60);
-  const [target, setTarget] = useState(55);
-  const [assume, setAssume] = useState(Math.round(st.soFar ?? 80));
-  const [magen, setMagen] = useState(false);
-  const [minExam, setMinExam] = useState(0);
-  const [tryExam, setTryExam] = useState(80);
-
-  useEffect(() => {
-    void getKV<{ target?: number; magen?: boolean; manualWeight?: number; minExam?: number } | null>(`grades.calc.${courseId}`, null).then((s) => {
-      if (!s) return;
-      if (s.target !== undefined) setTarget(s.target);
-      if (s.magen !== undefined) setMagen(s.magen);
-      if (s.manualWeight !== undefined) setManualWeight(s.manualWeight);
-      if (s.minExam !== undefined) setMinExam(s.minExam);
-    });
-  }, [courseId]);
-  // Saved only once something changed, so opening the page doesn't count as an answer.
-  const written = useRef(JSON.stringify({ target, magen, manualWeight, minExam }));
-  useEffect(() => { const v = { target, magen, manualWeight, minExam }, j = JSON.stringify(v); if (j === written.current) return; written.current = j; void setKV(`grades.calc.${courseId}`, v); }, [courseId, target, magen, manualWeight, minExam]);
-
-  const r = needOnExam({ items, examItemId: exam === "manual" ? undefined : Number(exam), examWeight: exam === "manual" ? manualWeight / 100 : undefined, target, assumeOthers: assume, magen, minExam, rules });
-  const otherPending = items.some((g) => isLeaf(g) && pct(g) === null && String(g.itemId) !== exam && (w.get(g.itemId) ?? 0) > 0);
-
-  return (
-    <Card className="space-y-4 border-brand-100" style={grad("bottom", "brand-50", "white")}>
-      <div>
-        <h3 className="text-lg font-bold"><AppIcon n="target" /> {t("grades.calcTitle")}</h3>
-        <p className="text-sm text-slate-600">{t("grades.calcIntro")}</p>
-      </div>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <label className="space-y-1 text-sm">
-          <span className="font-medium text-slate-700">{t("grades.whichExam")}</span>
-          <Select value={exam} onChange={(e) => setExam(e.target.value)}>
-            {candidates.map((g) => <option key={g.itemId} value={g.itemId}>{g.name} · {fmt((w.get(g.itemId) ?? 0) * 100)}%</option>)}
-            <option value="manual">{t("grades.examNotInMoodle")}</option>
-          </Select>
-        </label>
-        {exam === "manual" && (
-          <label className="space-y-1 text-sm">
-            <span className="font-medium text-slate-700">{t("grades.examWeight")}</span>
-            <Input type="number" min={1} max={100} value={manualWeight} onChange={(e) => setManualWeight(Number(e.target.value))} />
-          </label>
-        )}
-        <label className="space-y-1 text-sm">
-          <span className="font-medium text-slate-700">{t("grades.target")}</span>
-          <div className="flex gap-1.5">
-            <Input type="number" min={0} max={100} value={target} onChange={(e) => setTarget(Number(e.target.value))} className="w-24" />
-            {[55, 70, 85, 90].map((v) => <button key={v} type="button" onClick={() => setTarget(v)} className={`rounded-lg px-2 text-xs ${target === v ? "bg-brand-700 text-white" : "bg-white ring-1 ring-slate-200"}`}>{v}</button>)}
-          </div>
-        </label>
-        {otherPending && (
-          <label className="space-y-1 text-sm">
-            <span className="font-medium text-slate-700">{t("grades.assume")}</span>
-            <Input type="number" min={0} max={100} value={assume} onChange={(e) => setAssume(Number(e.target.value))} />
-          </label>
-        )}
-      </div>
-      <label className="flex items-start gap-2 text-sm">
-        <input type="checkbox" className="mt-1" checked={magen} onChange={(e) => setMagen(e.target.checked)} />
-        <span><span className="font-medium">{t("grades.magen")}</span> <span className="text-slate-500">{t("grades.magenHint")}</span></span>
-      </label>
-      <label className="flex flex-wrap items-center gap-2 text-sm">
-        <span className="font-medium">{t("grades.minExam")}</span>
-        <Input type="number" min={0} max={100} value={minExam || ""} placeholder="–" onChange={(e) => setMinExam(Math.max(0, Math.min(100, Number(e.target.value) || 0)))} className="!w-20 text-center" />
-        <span className="text-xs text-slate-500">{t("grades.minExamHint")}</span>
-      </label>
-
-      {!r ? <Alert tone="warn">{t("grades.noWeight")}</Alert> : (
-        <>
-          <div key={`${r.status}-${Math.round(r.required)}`} className={`animate-pop rounded-2xl p-5 text-center ${r.status === "done" ? "bg-emerald-50 text-emerald-900" : r.status === "impossible" ? "bg-red-50 text-red-900" : "bg-white ring-1 ring-brand-100"}`}>
-            {r.status === "done" ? <p className="text-lg font-bold"><AppIcon n="party" /> {t("grades.alreadyThere", { target })}</p>
-              : r.status === "impossible" ? <p className="text-lg font-bold"><AppIcon n="info" /> {t("grades.impossible", { need: fmt(r.required, 1), target })}</p>
-              : <>
-                  <p className="text-sm text-slate-600">{t("grades.youNeed", { target })}</p>
-                  <p className="text-5xl font-extrabold tabular-nums text-brand-800">{fmt(Math.ceil(r.required * 10) / 10, 1)}</p>
-                  <p className="text-xs text-slate-500">{t("grades.examShare", { w: fmt(r.examWeight * 100) })}</p>
-                  {r.byMinExam && <p className="mt-1 text-xs font-medium text-amber-800">{t("grades.byMinExam", { min: minExam })}</p>}
-                </>}
-          </div>
-          <div className="space-y-1">
-            <label className="flex items-center justify-between text-sm">
-              <span>{t("grades.ifIGet")} <b className="tabular-nums">{tryExam}</b></span>
-              <span>{t("grades.finalWouldBe")} <b className={`tabular-nums ${r.finalFor(tryExam) >= target ? "text-emerald-700" : "text-red-700"}`}>{fmt(r.finalFor(tryExam), 1)}</b></span>
-            </label>
-            <input type="range" min={0} max={100} value={tryExam} onChange={(e) => setTryExam(Number(e.target.value))} className="w-full accent-brand-700" aria-label={t("grades.ifIGet")} />
-            {minExam > 0 && tryExam < minExam && <p className="text-xs font-medium text-red-700">{t("grades.belowMin")}</p>}
-          </div>
-          <GradeMatrix base={{ items, examItemId: exam === "manual" ? undefined : Number(exam), examWeight: exam === "manual" ? manualWeight / 100 : undefined, magen, minExam, rules }} />
-          <p className="text-xs text-slate-500">{t("grades.calcNote")}</p>
-        </>
-      )}
-    </Card>
   );
 }

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { sensitivity, type Cell, type NeedInput } from "../grades/calc";
+import type { Cell } from "../grades/calc";
+import { sensitivity, type Scored } from "../grades/scheme";
 import { AppIcon } from "./ui/AppIcons";
 
 const TONE: Record<Cell["state"], string> = {
@@ -13,25 +14,26 @@ const TONE: Record<Cell["state"], string> = {
 const MARK: Record<Cell["state"], string> = { "fail-min": "x", fail: "", magen: "shield", pass: "", excellent: "star" };
 
 /** Final grade for each exam grade × what the other items get. Scrolls inside itself on phones. */
-export function GradeMatrix({ base }: { base: Omit<NeedInput, "target" | "assumeOthers"> }) {
+export function GradeMatrix({ parts, minExam }: { parts: Scored[]; minExam?: number }) {
   const { t } = useTranslation();
   const [step, setStep] = useState(5);
-  const m = sensitivity(base, { step, from: step >= 10 ? 40 : 50 });
+  const m = sensitivity(parts, { minExamGrade: minExam, step, from: step >= 10 ? 40 : 50 });
   if (!m) return null;
   return (
     <details className="rounded-2xl bg-white p-3 ring-1 ring-slate-200">
       <summary className="cursor-pointer text-sm font-semibold"><AppIcon n="copy" /> {t("analytics.matrixTitle")}</summary>
-      <p className="mt-1 text-xs text-slate-500">{t("analytics.matrixHint")}</p>
+      <p className="mt-1 text-xs text-slate-500">{t(m.assumptions.length ? "analytics.matrixHint" : "scheme.matrixOne")}</p>
       <div className="mt-2 flex items-center gap-2 text-xs">
         {t("analytics.step")}
         {[5, 10].map((s) => <button key={s} type="button" onClick={() => setStep(s)} className={`rounded-lg px-2 py-0.5 ${step === s ? "bg-brand-700 text-white" : "ring-1 ring-slate-200"}`}>{s}</button>)}
       </div>
       <div className="relative mt-2 max-w-full overflow-x-auto">
-        <table className="w-full min-w-[22rem] border-separate border-spacing-0.5 text-center text-xs tabular-nums">
+        <table className={`w-full ${m.assumptions.length ? "min-w-[22rem]" : ""} border-separate border-spacing-0.5 text-center text-xs tabular-nums`}>
           <thead>
             <tr>
               <th scope="col" className="px-1 text-start font-medium text-slate-500">{t("analytics.examCol")}</th>
               {m.assumptions.map((a) => <th scope="col" key={a} className="px-1 font-medium text-slate-500">{t("analytics.othersAt", { v: a })}</th>)}
+              {!m.assumptions.length && <th scope="col" className="px-1 font-medium text-slate-500">{t("grades.finalWouldBe")}</th>}
             </tr>
           </thead>
           <tbody>
@@ -50,7 +52,7 @@ export function GradeMatrix({ base }: { base: Omit<NeedInput, "target" | "assume
         </table>
       </div>
       <div className="mt-2 flex flex-wrap gap-2 text-[11px]">
-        {(Object.keys(TONE) as Cell["state"][]).filter((s) => s !== "magen" || base.magen).filter((s) => s !== "fail-min" || base.minExam).map((s) => (
+        {(Object.keys(TONE) as Cell["state"][]).filter((s) => s !== "magen" || parts.some((p) => p.rule === "protective")).filter((s) => s !== "fail-min" || minExam).map((s) => (
           <span key={s} className={`rounded px-1.5 ${TONE[s]} ring-1 ring-slate-200`}>{MARK[s] && <AppIcon n={MARK[s]} />} {t(`analytics.state.${s}`)}</span>
         ))}
       </div>

@@ -8,6 +8,8 @@ import { db, getKV, setKV, type Course } from "../db/db";
 import { syncGrades } from "../moodle/sync";
 import { courseFinal, type Attempt, type CourseMeta, type Outcome, type Term } from "../grades/calc";
 import { useAllQuotaRules } from "../components/useQuota";
+import { updateScheme, useAllModels } from "../components/useScheme";
+import { SittingInputs } from "../components/SittingInputs";
 import { CourseAvatar } from "../components/look";
 import { gradeColor } from "../components/CourseGrades";
 import { syncErrorText } from "../components/syncErrors";
@@ -36,7 +38,7 @@ export function GradesPage() {
   const courses = useLiveQuery(() => db.courses.filter((c) => c.role !== "staff").toArray(), []);
   const grades = useLiveQuery(() => db.grades.toArray(), []);
   const meta = useLiveQuery(() => getKV<Record<string, Meta>>("grades.meta", {}), []) ?? {};
-  const rules = useAllQuotaRules();
+  const rules = useAllQuotaRules(), models = useAllModels();
   const manual = useLiveQuery(() => getKV<ManualCourse[]>("grades.manual", []), []) ?? [];
   const hidden = useLiveQuery(() => getKV<boolean>("grades.hidden", false), []) ?? false;
   const [picked, setSem] = useSticky("grades.sem", "all");
@@ -47,7 +49,7 @@ export function GradesPage() {
   // With more than one degree everything below is about the chosen one; "all" shows a summary of each, never one mixed average.
   const { tracks, multi, active, view, setView } = useDegrees();
   const track = tracks.find((d) => d.id === view), overview = multi && !track;
-  const allRows = useMemo(() => gradeRows(courses ?? [], grades ?? [], meta, rules), [courses, grades, meta, rules]);
+  const allRows = useMemo(() => gradeRows(courses ?? [], grades ?? [], meta, rules, models), [courses, grades, meta, rules, models]);
   const rows = useMemo(() => (track ? allRows.filter((r) => degreeOf(r.c, tracks) === track.id) : allRows), [allRows, track, tracks]);
   const mine = inDegree(manual, tracks, view);
 
@@ -154,7 +156,8 @@ export function GradesPage() {
                     {r.m.outcome && r.m.outcome !== "numeric" && <span className="rounded-full bg-emerald-50 px-2 text-emerald-800">{t(`grades.outcome.${r.m.outcome}`)}</span>}
                     {r.res.attemptId && <span className="rounded-full bg-amber-50 px-2 text-amber-800">{t("grades.countsTag", { term: t(`grades.term.${r.m.attempts?.find((a) => a.id === r.res.attemptId)?.term ?? "a"}`) })}</span>}
                     {r.isNew && <span className="animate-pop rounded-full bg-amber-400 px-2 font-bold text-[#3d2c05]">{t("grades.new")}</span>}
-                    {r.res.attemptId ? null : r.m.manual != null ? <span className="rounded-full bg-violet-50 px-2 text-violet-800"><AppIcon n="write" /> {t("grades.manualTag")}</span>
+                    {r.modelled && <span className={`rounded-full px-2 ${r.grade!.failedMinExam ? "bg-red-50 text-red-800" : "bg-emerald-50 text-emerald-800"}`}>{t(r.grade!.failedMinExam ? "scheme.failedMin" : "scheme.byModel")}</span>}
+                    {r.res.attemptId || r.modelled ? null : r.m.manual != null ? <span className="rounded-full bg-violet-50 px-2 text-violet-800"><AppIcon n="write" /> {t("grades.manualTag")}</span>
                       : r.moodle !== null ? <span className="rounded-full bg-sky-50 px-2 text-sky-800">{r.st.graded < r.st.items ? t("grades.basedOn", { x: r.st.graded, y: r.st.items, z: r.st.items - r.st.graded }) : t("grades.fromMoodle")}</span>
                       : r.st.soFar !== null ? <span className={blur}>{t("grades.soFarShort", { v: fmt(r.st.soFar), share: fmt(r.st.gradedShare * 100, 0) })}</span>
                       : <span>{t("grades.noGradeYet")}</span>}
@@ -175,7 +178,7 @@ export function GradesPage() {
                 </label>
                 <label className="flex items-center gap-1.5">
                   {t("grades.manualFinal")}
-                  <Input type="number" min={0} max={100} defaultValue={r.m.manual ?? ""} placeholder={fmt(r.moodle, 0)} className={`!w-20 !py-1 text-center ${blur}`}
+                  <Input type="number" min={0} max={100} defaultValue={r.m.manual ?? ""} placeholder={fmt(r.modelled ? r.final ?? null : r.moodle, 0)} className={`!w-20 !py-1 text-center ${blur}`}
                     onBlur={(e) => setMeta(r.c.id, { manual: e.target.value === "" ? null : Number(e.target.value) })} />
                 </label>
                 <label className="flex items-center gap-1.5">
@@ -188,7 +191,7 @@ export function GradesPage() {
                   <input type="checkbox" checked={r.m.include !== false} onChange={(e) => setMeta(r.c.id, { include: e.target.checked })} />
                   {t("grades.include")}
                 </label>
-                {(r.m.outcome ?? "numeric") === "numeric" && <Sittings id={r.c.id} m={r.m} blur={blur} onChange={(patch) => setMeta(r.c.id, patch)} />}
+                {(r.m.outcome ?? "numeric") === "numeric" && (r.model ? <div className="w-full"><SittingInputs exam={r.model.finalExam} moodle={r.sittings} blur={blur} onChange={(p) => void updateScheme(r.c.id, (s) => ({ ...s, finalExam: { ...s.finalExam, ...p } }))} /></div> : <Sittings id={r.c.id} m={r.m} blur={blur} onChange={(patch) => setMeta(r.c.id, patch)} />)}
                 <a href={`#/course/${encodeURIComponent(r.c.id)}?tab=grades`} className="act ms-auto">{t("grades.details")} <AppIcon n="next" /></a>
               </div>}
             </li>

@@ -26,7 +26,7 @@ export interface SharedChapters { v: 1; t: "chapters"; title: string; course?: s
 export interface SharedRubric { v: 1; t: "rubric"; title: string; course?: string; set: { max: number; from: "max" | "zero"; items: { text: string; pts: number; cat?: string }[] } }
 export interface PackLink { title: string; url: string }
 /** The setup of a course for classmates: weights, rules, exam dates, topics and links. Nothing personal (see starter.ts). */
-export interface SharedStarter extends Omit<SyllabusDraft, "emails"> { v: 1; t: "starter"; title: string; course?: string; code?: string; inst?: string; credits?: number; links: PackLink[] }
+export interface SharedStarter extends Omit<SyllabusDraft, "emails"> { v: 1; t: "starter"; title: string; course?: string; code?: string; inst?: string; credits?: number; policy?: "last" | "best"; links: PackLink[] }
 export type SharedItem = SharedStarter | SharedRubric | SharedSheet | SharedDeck | SharedQuiz | SharedFree | SharedChapters;
 
 export const LIMITS = {
@@ -106,7 +106,7 @@ export function validateShared(raw: unknown): SharedItem | null {
     const d = cleanDraft({ ...o, emails: [] }), links = cleanLinks(o.links), credits = Number(o.credits);
     if (isEmptyDraft(d) && !links.length) return null;
     const { emails: _none, ...rest } = d;
-    return { v: 1, t: "starter", title, course, code: optStr(o.code, 40), inst: optStr(o.inst, 80), credits: credits >= 0.5 && credits <= 40 ? Math.round(credits * 4) / 4 : undefined, ...rest, links };
+    return { v: 1, t: "starter", title, course, code: optStr(o.code, 40), inst: optStr(o.inst, 80), credits: credits >= 0.5 && credits <= 40 ? Math.round(credits * 4) / 4 : undefined, ...(o.policy === "best" ? { policy: "best" as const } : {}), ...rest, links };
   }
   if (o.t === "chapters") {
     if (!Array.isArray(o.recs)) return null;

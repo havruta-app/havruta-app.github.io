@@ -1,18 +1,17 @@
 /** All grade rows and the weighted average, shared by the Grades page and the dashboard. Pure. */
 import type { Course, Grade } from "../db/db";
-import { courseFinal, standing, transcript, trendBySemester, type Category, type CourseMeta } from "./calc";
+import { courseFinal, transcript, trendBySemester, type Category, type CourseMeta } from "./calc";
 import type { QuotaRules } from "./quota";
+import { finalOf, type CourseGradeScheme } from "./scheme";
 
 export interface ManualCourse { id: string; name: string; credits: number; grade: number | null; semester: string; category?: Category; degreeId?: string }
 
-export function gradeRows(courses: Course[], grades: Grade[], meta: Record<string, CourseMeta>, rules: Record<string, QuotaRules>) {
+export function gradeRows(courses: Course[], grades: Grade[], meta: Record<string, CourseMeta>, rules: Record<string, QuotaRules>, models: Record<string, CourseGradeScheme> = {}) {
   return courses.map((c) => {
     const items = grades.filter((g) => g.courseId === c.id);
-    const st = standing(items, rules[c.id]);
-    const m = meta[c.id] ?? {};
+    const m = meta[c.id] ?? {}, { st, res, modelled, grade, sittings } = finalOf(m, items, rules[c.id], models[c.id]);
     const moodle = st.shown; // not Moodle's total while items are ungraded: some sites count them as 0
-    const res = courseFinal(m, moodle);
-    return { c, st, m, moodle, res, final: res.grade, isNew: items.some((g) => g.isNew), hasItems: items.length > 0 };
+    return { c, st, m, moodle, res, modelled, model: models[c.id], grade, sittings, final: res.grade, isNew: items.some((g) => g.isNew), hasItems: items.length > 0 };
   });
 }
 

@@ -6,8 +6,10 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, type Course } from "../db/db";
-import { pct, standing } from "../grades/calc";
+import { pct } from "../grades/calc";
+import { finalOf } from "../grades/scheme";
 import { useQuotaRules } from "./useQuota";
+import { useAllModels } from "./useScheme";
 import Changes from "./Changes";
 import { dueBetween, timeLeftText, type DueItem } from "../reminders";
 import { decodeEntities } from "../util/text";
@@ -44,7 +46,7 @@ export default function CourseSidePanel({ course, onTab, onOpenMessage }: { cour
     void dueBetween(from, from + 120 * 86400).then((all) => setNext(all.find((i) => i.courseId === course.id && i.personal?.kind !== "meeting" && i.personal?.kind !== "task") ?? null));
   }, [stamp, course.id]);
 
-  const st = standing(grades, useQuotaRules(course.id));
+  const own = finalOf({}, grades, useQuotaRules(course.id), useAllModels()[course.id]), st = { ...own.st, shown: own.res.grade };
   const latest = grades.filter((g) => g.itemtype !== "course" && g.itemtype !== "category" && pct(g) !== null).sort((a, b) => (b.graded ?? 0) - (a.graded ?? 0)).slice(0, 3);
 
   return (

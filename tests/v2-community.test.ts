@@ -1,3 +1,4 @@
+import { cleanScheme, modelKey } from "../src/grades/scheme";
 import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it } from "vitest";
 import { generateSecretKey, getPublicKey } from "nostr-tools";
@@ -46,6 +47,20 @@ describe("starter pack", () => {
     const out = await buildStarter((await db.courses.get(c.id))!);
     expect(out).toMatchObject({ credits: 3, magen: true, topics: ["Graphs", "Greedy"], exams: [{ term: "a", date: `${year}-02-10` }] });
     expect(out.weights).toHaveLength(2); expect(JSON.stringify(out)).not.toMatch(/91|77/);
+  });
+  it("carries the exact weights, magen, midterm, minimum and sitting rule, never a grade", async () => {
+    const a = await createLocalCourse("Calculus"), b = await createLocalCourse("Calculus 2");
+    await setKV(modelKey(a.id), { v: 1, placed: { 7: "homework" }, components: [{ id: "homework", kind: "homework", weight: 15, rule: "mandatory", source: "manual", manualScore: 93 }, { id: "midterm", kind: "midterm", weight: 20, rule: "protective", source: "manual", manualScore: 71 }],
+      finalExam: { sittings: { moedA: 83, moedB: 87 }, sittingPolicy: "best", minExamGrade: 55 } });
+    const out = validateShared(JSON.parse(JSON.stringify(await buildStarter((await db.courses.get(a.id))!)))) as SharedStarter;
+    expect(JSON.stringify(out)).not.toMatch(/93|71|83|87|placed|sittings/);
+    await importStarter(out, b.id, (x) => x);
+    const got = cleanScheme(await getKV(modelKey(b.id), null))!;
+    expect(got.components.map((c) => [c.kind, c.weight, c.rule, c.manualScore])).toEqual([["homework", 15, "mandatory", undefined], ["midterm", 20, "protective", undefined]]);
+    expect(got.finalExam).toEqual({ sittings: {}, sittingPolicy: "best", minExamGrade: 55 });
+    // What a course already has stays.
+    await importStarter({ ...out, weights: [{ name: "x", kind: "homework", pct: 50 }] }, a.id, (x) => x);
+    expect(cleanScheme(await getKV(modelKey(a.id), null))!.components[0]).toMatchObject({ weight: 15, manualScore: 93 });
   });
   const exam = (id: string, title: string, day: string, courseId: string, x: object = {}) => db.plannerItems.put({ id, kind: "exam", title, courseId, due: new Date(`${year}-${day}T09:00`).getTime() / 1000, checklist: [], status: "todo", updatedAt: 1, ...x } as never);
   it("doesn't take a midterm for Moed A", async () => {

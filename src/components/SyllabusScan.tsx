@@ -14,7 +14,7 @@ import { toast } from "./fx";
 import { Alert, Button, Input, Select, Textarea } from "./ui";
 import { AppIcon } from "./ui/AppIcons";
 
-const KINDS: PartKind[] = ["exam", "homework", "lab", "quiz", "project", "attendance", "other"];
+const KINDS: PartKind[] = ["exam", "homework", "midterm", "lab", "quiz", "project", "attendance", "other"];
 const AI_CHARS = 40_000;
 
 export default function SyllabusScan({ courseId, onClose }: { courseId: string; onClose: () => void }) {
@@ -161,7 +161,8 @@ export default function SyllabusScan({ courseId, onClose }: { courseId: string; 
             {d.weights.map((w, i) => <div key={i} className={row}>{box(`w${i}`, w.name)}
               <Input value={w.name} maxLength={80} dir="auto" aria-label={t("scan.name")} className="!w-auto min-w-40 flex-1 !py-1" onChange={(e) => set({ weights: at(d.weights, i, { name: e.target.value }) })} />
               <Select value={w.kind} aria-label={t("scan.kind")} className="!w-auto !py-1" onChange={(e) => set({ weights: at(d.weights, i, { kind: e.target.value as PartKind }) })}>{KINDS.map((k) => <option key={k} value={k}>{t(`scan.kinds.${k}`)}</option>)}</Select>
-              <label className="flex items-center gap-1"><Input type="number" min={1} max={100} value={w.pct || ""} aria-label={t("scan.pct")} className="!w-20 !py-1 text-center" onChange={(e) => set({ weights: at(d.weights, i, { pct: Number(e.target.value) }) })} />%</label></div>)}</section>}
+              <label className="flex items-center gap-1"><Input type="number" min={1} max={100} value={w.pct || ""} aria-label={t("scan.pct")} className="!w-20 !py-1 text-center" onChange={(e) => set({ weights: at(d.weights, i, { pct: Number(e.target.value) }) })} />%</label>
+              {w.kind !== "exam" && <label className="flex items-center gap-1.5"><input type="checkbox" checked={w.magen ?? (d.magen && w.kind === "homework")} onChange={(e) => set({ weights: at(d.weights, i, { magen: e.target.checked }) })} />{t("scan.magenShort")}</label>}</div>)}</section>}
           {(d.magen || d.minExam !== undefined || d.quotas.length > 0) && <section className="space-y-1.5"><h3 className={h3}><AppIcon n="ruler" /> {t("scan.rules")}</h3>
             {d.magen && <label className="flex items-center gap-2 text-sm">{box("magen", t("scan.magen"))}{t("scan.magen")}</label>}
             {d.minExam !== undefined && <div className={row}>{box("min", t("scan.min"))}{t("scan.min")} <Input type="number" min={1} max={100} value={d.minExam} aria-label={t("scan.min")} className="!w-20 !py-1 text-center" onChange={(e) => set({ minExam: Number(e.target.value) })} /></div>}

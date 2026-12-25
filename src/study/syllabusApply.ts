@@ -1,10 +1,13 @@
 /** Saves the parts of a scanned syllabus the student approved. Nothing here runs without the review step. */
 import { db, getKV, setKV, type PlannerItem } from "../db/db";
 import { groupsOf, quotaKey, type QuotaRules } from "../grades/quota";
+import { cleanScheme, fromSyllabus, modelKey, suggest } from "../grades/scheme";
+import type { CourseMeta } from "../grades/calc";
+import { schemeKey } from "./schemeKey";
 import type { SyllabusState } from "../notes/syllabus";
 import { kindOfPart, termOf, type PartKind, type SyllabusDraft, type Weight } from "./syllabusParse";
 
-export const schemeKey = (courseId: string) => `grades.scheme.${courseId}`;
+export { schemeKey };
 export interface Scheme { weights: Weight[]; magen: boolean; minExam?: number }
 
 export async function applySyllabus(courseId: string, d: SyllabusDraft, examTitle: (term: string) => string, now = Date.now(), { keep = false }: { /** What is already set stays; only gaps are filled (a classmate's pack). */ keep?: boolean } = {}): Promise<PartKind[]> {
@@ -21,6 +24,12 @@ export async function applySyllabus(courseId: string, d: SyllabusDraft, examTitl
     // The calculator's untouched starting values (60%, no magen, no minimum) are not a choice.
     const untouched = (calc.manualWeight ?? 60) === 60 && !calc.magen && !calc.minExam;
     await setKV(`grades.calc.${courseId}`, keep && !untouched ? { ...found, ...calc } : { ...calc, ...found });
+    // How the grade is counted. A classmate's pack fills it only when this course has none; typed grades always stay.
+    const model = cleanScheme(await getKV<unknown>(modelKey(courseId), null));
+    if (model ? !keep : scheme.weights.length > 0) {
+      const base = model ?? suggest({ items: [], meta: (await getKV<Record<string, CourseMeta>>("grades.meta", {}))[courseId] });
+      await setKV(modelKey(courseId), fromSyllabus({ weights: model ? weights : scheme.weights, magen: scheme.magen, minExam: scheme.minExam }, base));
+    }
     await setKV(schemeKey(courseId), scheme); // last: the open calculator reloads when this changes
   }
   if (d.quotas.length) {

@@ -8,7 +8,7 @@ test("one degree: no sign of degrees; a master's separates grades, home and the 
   await enterDemo(page);
   for (const r of ["#/", "#/courses", "#/grades"]) { await go(page, r); await expect(page.locator("main")).toBeVisible(); await expect(page.locator(MARKS)).toHaveCount(0); }
   const hero = page.locator("section.print-plain");
-  await expect(hero).toContainText("81.90");
+  await expect(hero).toContainText("82.23");
 
   await page.locator("[data-degrees-open]").click();
   const box = page.getByRole("dialog");
@@ -19,7 +19,7 @@ test("one degree: no sign of degrees; a master's separates grades, home and the 
 
   const pick = (name: string) => page.locator("[data-degree-switch]").first().getByRole("button", { name, exact: true }).click();
   await pick("תואר ראשון"); await expect(hero).toContainText("81.00");
-  await pick("תואר שני"); await expect(hero).toContainText("84.38"); await expect(page.getByText("כדורסל")).toHaveCount(0);
+  await pick("תואר שני"); await expect(hero).toContainText("85.63"); await expect(page.getByText("כדורסל")).toHaveCount(0);
   await pick("הכול"); await expect(page.locator("[data-degree-card]")).toHaveCount(2); await expect(hero).toHaveCount(0);
   await expectNoOverflow(page, "grades, all degrees");
 
@@ -33,7 +33,7 @@ test("one degree: no sign of degrees; a master's separates grades, home and the 
   await box.getByRole("button", { name: "מחיקה" }).click();
   await expect(box.getByRole("button", { name: "יצירת התואר" })).toBeVisible(); // back to a single degree
   await page.keyboard.press("Escape");
-  await expect(hero).toContainText("81.90"); await expect(page.locator(MARKS)).toHaveCount(0);
+  await expect(hero).toContainText("82.23"); await expect(page.locator(MARKS)).toHaveCount(0);
 });
 
 test("the chosen degree filters home, courses, calendar, messages, flashcards and notes", async ({ page, errors }) => {

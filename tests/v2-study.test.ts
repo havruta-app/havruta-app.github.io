@@ -66,7 +66,7 @@ Cormen, Introduction to Algorithms`, now);
   });
   it("reads an English one, with the number first", () => {
     const d = parseSyllabus("Grading: 60% final exam, 25% homework assignments, 15% midterm\nThe best 8 homework grades count.\nWeek 1: Limits and continuity\nWeek 2 - Derivatives\nMoed A 3.2", now);
-    expect(d.weights.map((w) => [w.kind, w.pct])).toEqual([["exam", 60], ["homework", 25], ["quiz", 15]]);
+    expect(d.weights.map((w) => [w.kind, w.pct])).toEqual([["exam", 60], ["homework", 25], ["midterm", 15]]);
     expect(d.quotas).toEqual([{ kind: "homework", required: 8 }]);
     expect(d.topics).toEqual(["Limits and continuity", "Derivatives"]);
     expect(d.exams).toEqual([{ term: "a", date: "2027-02-03" }]);
@@ -82,7 +82,7 @@ Cormen, Introduction to Algorithms`, now);
     const w = (t: string) => parseSyllabus(t, now).weights.map((x) => [x.kind, x.pct]), q = (t: string) => parseSyllabus(t, now).quotas;
     expect(w("מטלות\n30%\nבחינה\n70%")).toEqual([["homework", 30], ["exam", 70]]);
     expect(w("70%\nבחינה\n30%\nמטלות")).toEqual([["exam", 70], ["homework", 30]]);
-    expect(w("Final grade: 25% homework, 25% midterm, 50% final exam")).toEqual([["homework", 25], ["quiz", 25], ["exam", 50]]);
+    expect(w("Final grade: 25% homework, 25% midterm, 50% final exam")).toEqual([["homework", 25], ["midterm", 25], ["exam", 50]]);
     expect(w("יש להגיש לפחות 80% מתרגילי הבית. משקל התרגילים 20% ומשקל הבחינה 80%")).toEqual([["homework", 20], ["exam", 80]]);
     expect(w("הגשת 80% מהתרגילים היא תנאי\nאיחור בתרגיל: הורדה של 10%\nHomework: 10% penalty per day")).toEqual([]);
     expect(parseSyllabus("מועד א' 2027-02-10", now).exams).toEqual([{ term: "a", date: "2027-02-10" }]);

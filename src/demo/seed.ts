@@ -185,7 +185,8 @@ async function seed(lang: "he" | "en") {
   await db.grades.bulkPut([
     g(1, 1, he ? "תרגיל בית 1" : "Homework 1", 92, 0.1), g(1, 2, he ? "תרגיל רטוב 1" : "Programming 1", 88, 0.1),
     g(1, 3, he ? "מבחן" : "Exam", null, 0.8),
-    g(3, 1, he ? "בוחן" : "Quiz", 74, 0.2), g(3, 2, he ? "מבחן" : "Exam", null, 0.8),
+    g(3, 1, he ? "תרגיל בית 1" : "Homework 1", 90, 0.075), g(3, 2, he ? "תרגיל בית 2" : "Homework 2", 98, 0.075), g(3, 3, he ? "מבחן אמצע" : "Midterm exam", 72, 0.2),
+    g(3, 4, he ? "מבחן מסכם - מועד א׳" : "Final exam - Moed A", 58, 0.65), g(3, 5, he ? "מבחן מסכם - מועד ב׳" : "Final exam - Moed B", 81, 0),
   ]);
   // Physics lab: five reports, four required, the lowest one doesn't count.
   await db.grades.bulkPut([
@@ -208,7 +209,11 @@ async function seed(lang: "he" | "en") {
     ]);
   }
   // Set up from a syllabus, so there is something to share as a starter pack.
-  await setKV(`grades.scheme.${cid(1)}`, { weights: [{ name: he ? "תרגילי בית" : "Homework", kind: "homework", pct: 20 }, { name: he ? "מבחן" : "Exam", kind: "exam", pct: 80 }], magen: true, minExam: 55 });
+  await setKV(`grades.scheme.${cid(1)}`, { weights: [{ name: he ? "תרגילי בית" : "Homework", kind: "homework", pct: 20 }, { name: he ? "מבחן" : "Exam", kind: "exam", pct: 80 }], magen: false, minExam: 55 });
+  { const { blank, modelKey, PRESETS, withParts } = await import("../grades/scheme"), year1 = withParts(blank(), PRESETS[1].parts.map(([kind, weight, rule]) => ({ kind, weight, rule })));
+    await setKV(modelKey(cid(1)), { ...withParts(blank(), [{ kind: "homework", weight: 20, rule: "mandatory" }]), finalExam: { sittings: {}, sittingPolicy: "last", minExamGrade: 55 } });
+    await setKV(modelKey(cid(3)), year1); // the grades themselves come from the Moodle items above
+  }
   await setKV(`course.links.${cid(1)}`, [{ title: he ? "ויזואליזציה של מבני נתונים" : "Data structure visualizations", url: "https://visualgo.net/en" }, { title: he ? "הקורס של MIT" : "The MIT course", url: "https://ocw.mit.edu/courses/6-006-introduction-to-algorithms-spring-2020/" }]);
   { const { cleanReview, reviewsKey } = await import("../social/reviewBody"), ck = courses[0].courseKey;
     const tips = he ? ["להתחיל את תרגילי הבית ביום שהם עולים, במיוחד הרטובים.", "המבחנים משחזורים של 3 השנים האחרונות הכי דומים.", "התרגולים מוקלטים וברורים מאוד, שווה לראות לפני ההרצאה.", "לא להזניח את ההוכחות, הן חצי מהמבחן.", "", "דף נוסחאות מסודר חוסך המון זמן במבחן."]

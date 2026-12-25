@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, getKV, setKV, type Course } from "../db/db";
 import { courseName, useCoursePrefs } from "../courses/prefs";
-import { courseFinal, standing, transcript, type CourseMeta } from "../grades/calc";
+import { courseFinal, transcript, type CourseMeta } from "../grades/calc";
 import { degreeOf, inDegree } from "../grades/degrees";
 import { useDegrees } from "../grades/degreeStore";
 import { dueBetween, OVERRIDES_KEY, type DueItem } from "../reminders";
@@ -12,6 +12,8 @@ import { staffOf } from "../courses/staff";
 import { Alert, Button, Card, Input, Select, Textarea, PageTitle } from "../components/ui";
 import { toast } from "../components/fx";
 import { useAllQuotaRules } from "../components/useQuota";
+import { useAllModels } from "../components/useScheme";
+import { finalOf } from "../grades/scheme";
 import { addCatchUp, addDays, dayStart, daysOf, DOSSIER_KEY, EMPTY, extendAll, impact, loadDossier, mailto, saveDossier, serviceDays, staffMail, validPeriod, type Dossier, type Missed } from "../miluim/dossier";
 import { AppIcon } from "../components/ui/AppIcons";
 
@@ -167,12 +169,12 @@ export default function MiluimPage() {
 function BinaryPass({ d, courses, onToggle }: { d: Dossier; courses: Course[]; onToggle: (id: string) => void }) {
   const { t } = useTranslation();
   const prefs = useCoursePrefs();
-  const rules = useAllQuotaRules();
+  const rules = useAllQuotaRules(), models = useAllModels();
   const { tracks } = useDegrees();
   const grades = useLiveQuery(() => db.grades.toArray(), []) ?? [];
   const meta = useLiveQuery(() => getKV<Record<string, CourseMeta>>("grades.meta", {}), []) ?? {};
   const manual = useLiveQuery(() => getKV<{ credits: number; grade: number | null; degreeId?: string }[]>("grades.manual", []), []) ?? [];
-  const rows = courses.map((c) => ({ c, credits: meta[c.id]?.credits ?? 0, final: courseFinal(meta[c.id] ?? {}, standing(grades.filter((g) => g.courseId === c.id), rules[c.id]).shown) })).filter((r) => r.final.inAverage && r.credits > 0);
+  const rows = courses.map((c) => ({ c, credits: meta[c.id]?.credits ?? 0, final: finalOf(meta[c.id] ?? {}, grades.filter((g) => g.courseId === c.id), rules[c.id], models[c.id]).res })).filter((r) => r.final.inAverage && r.credits > 0);
   if (!rows.length) return null;
   // One average per degree: a course from another degree never moves this one's.
   const chosen = rows.filter((r) => d.binary.includes(r.c.id));

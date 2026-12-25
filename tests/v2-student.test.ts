@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Assignment, CourseSection, Discussion, Grade } from "../src/db/db";
 import { isDeviceLocalKey } from "../src/db/db";
 import { assignmentPrints, diffAssignments, diffDiscussions, diffEvents, diffSections, sectionKeys, mergeChanges, type Change } from "../src/moodle/diffEngine";
-import { needOnExam, sensitivity, standing } from "../src/grades/calc";
+import { standing } from "../src/grades/calc";
 import { groupsOf, quotaStatus } from "../src/grades/quota";
 import { addDays, impact, mailto, serviceDays, staffMail, validPeriod } from "../src/miluim/dossier";
 import type { DueItem } from "../src/reminders";
@@ -56,17 +56,6 @@ describe("drop lowest K", () => {
     const s = standing(items, rules);
     expect([...s.dropped]).toEqual([1]); expect(s.soFar).toBeCloseTo(85); expect(s.gradedShare).toBeCloseTo(0.3);
     expect(standing([g(1, null, 0.1), g(2, 80, 0.1), exam], rules).soFar).toBe(80);
-  });
-  it("feeds the exam calculator and the sensitivity table", () => {
-    const items = [g(1, 0, 0.15), g(2, 100, 0.15), exam];
-    const base = { items, examItemId: 99, target: 65, assumeOthers: 80 };
-    expect(needOnExam(base)!.required).toBeCloseTo((65 - 15) / 0.7);
-    expect(needOnExam({ ...base, rules })!.required).toBeCloseTo((65 - 30) / 0.7);
-    expect(sensitivity({ items, examItemId: 99, rules })!.cells[0][0].final).toBe(65);
-  });
-  it("in a projection the lowest may be one that isn't graded yet", () => {
-    const items = [g(1, 90, 0.15), g(2, null, 0.15), exam];
-    expect(needOnExam({ items, examItemId: 99, target: 90, assumeOthers: 50, rules })!.required).toBeCloseTo(90);
   });
   it("respects what Moodle already dropped, and never drops everything", () => {
     expect(standing([g(1, 10, 0, { moodleDropped: true }), g(2, 80, 0.3), g(3, 60, 0.3)], rules).dropped.size).toBe(0);

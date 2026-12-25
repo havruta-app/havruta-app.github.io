@@ -19,9 +19,9 @@ export default function StarterCard({ item }: { item: SharedStarter }) {
       {(item.weights.length > 0 || item.magen || item.minExam !== undefined || item.quotas.length > 0) && <Card>
         <h2 className={h}><AppIcon n="scale" /> {t("scan.weights")}</h2>
         <ul className="space-y-2 text-sm">
-          {item.weights.map((w, i) => <li key={i} className="flex items-center gap-2"><span className="w-28 shrink-0 break-words" dir="auto">{w.name}</span><span className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100"><span className="block h-full rounded-full bg-brand-600" style={{ width: `${w.pct}%` }} /></span><b className="w-12 text-end tabular-nums">{w.pct}%</b></li>)}
+          {item.weights.map((w, i) => <li key={i} className="flex items-center gap-2"><span className="w-28 shrink-0 break-words" dir="auto">{w.name}{w.magen && <span className="block text-xs text-emerald-800">{t("scan.magenShort")}</span>}</span><span className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100"><span className="block h-full rounded-full bg-brand-600" style={{ width: `${w.pct}%` }} /></span><b className="w-12 text-end tabular-nums">{w.pct}%</b></li>)}
           {item.quotas.map((q, i) => <li key={`q${i}`} className="text-slate-600">{t(`scan.kinds.${q.kind}`)}: {quota(q)}</li>)}
-          {item.magen && <li className="text-emerald-800"><AppIcon n="check" /> {t("scan.magenShort")}</li>}
+          {item.magen && !item.weights.some((w) => w.magen !== undefined) && <li className="text-emerald-800"><AppIcon n="check" /> {t("scan.magenShort")}</li>}
           {item.minExam !== undefined && <li className="text-amber-800">{t("scan.minShort", { min: item.minExam })}</li>}
         </ul>
       </Card>}
