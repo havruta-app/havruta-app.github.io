@@ -13,7 +13,7 @@ Course-centric social learning that runs entirely in the browser. It works with 
 | Encrypted vault: PBKDF2 (310k) → AES-GCM-256, PIN-derived and never stored | ✅ |
 | Moodle: multiple institutions, connect with password or pasted token; courses, materials, assignments, deadlines | ✅ (tested against a mocked Moodle) |
 | Guided assignment submission: save a draft in Moodle, then an explicit "submit for grading" confirmation | ✅ (never automatic) |
-| BYOK AI: Claude (Opus 5.5 / Sonnet 5.5 / Haiku 5.5) streaming from the browser, plus OpenAI and Gemini; monthly budget and cost estimate | ✅ |
+| BYOK AI: Claude (Opus 5.6 / Sonnet 5.6 / Haiku 5.5) streaming from the browser, plus OpenAI and Gemini; monthly budget and cost estimate | ✅ |
 | Course feed over Nostr: signed posts, threaded replies to questions, one upvote per person, "New" / "Top" sorting, tags picked from the course's Moodle units and assignments (click a tag to filter), file attachments shared as view links from the author's Google Drive or Dropbox (encrypted end to end inside study groups), hide post or author; earlier semesters of the same course on request | ✅ (offline outbox) |
 | Study groups: invite link and QR; the AES key is in the URL fragment and group posts are end-to-end encrypted | ✅ |
 | **Grades**: the Moodle grade report per course (weights through categories, class average and rank when shown, feedback), a weighted average by credits with semester filter and typed grades, a "what do I need on the exam" calculator with a protective-exam option, and a notification when a grade is published (without the grade). Stored on the device; encrypted in cloud backups | ✅ |
@@ -29,7 +29,7 @@ Course-centric social learning that runs entirely in the browser. It works with 
 | **Personal deadline extensions** (miluim, medical, extension): your own date replaces Moodle's everywhere, including reminders and calendar export; the reason stays private and is encrypted in backups | ✅ |
 | **Markdown, math and code** in posts and replies: KaTeX formulas, code blocks with a copy button, kept left-to-right inside Hebrew text; no raw HTML | ✅ |
 | **Owner moderation without a server**: a signed list (hide posts, suspend posting), encrypted anonymous reports, a hidden admin panel (`#/admin`) opened only with the owner's key | ✅ (tested with a test key; not yet with live relays) |
-| Optional visit counting with Cloudflare Web Analytics: no cookies, home page only | ✅ (off until configured) |
+| Anonymous usage counting on the live site only (GoatCounter: names of screens and actions from a fixed list, no cookies or user ids, can be turned off in Settings); optional home page visits with Cloudflare Web Analytics | ✅ (Cloudflare is off until configured) |
 | **Demo mode**: "Try it without connecting" opens a separate database (`HavrutaDemoDB`) filled with sample Technion-style courses. Nothing is sent to relays or clouds, and leaving it deletes it | ✅ |
 | **Command palette** (Ctrl/Cmd+K, or the search button): courses, deadlines, notes, cards, groups, settings and quick actions; Hebrew/English search that ignores niqqud and geresh. Keyboard: `g d` / `g c` / `g g` / `g r` / `g f` / `g s` to move between pages and `?` for the list (works on a Hebrew layout too) | ✅ |
 | **Planner**: assignments outside Moodle (WebCourse, Git, lab reports) with a checklist; agenda / week / month views; a workload strip that flags crowded days; an automatic study plan worked back from deadlines, with Shabbat/weekend off, previewed before saving | ✅ |
@@ -108,7 +108,7 @@ The **folder on this computer** option needs no registration. It uses the File S
 
 ## Browser extension (Moodle token in one click)
 
-`extension/` is a Chrome/Edge extension (Manifest V3). In Havruta → Connect → "Paste a token", the user clicks **Get token automatically**:
+`extension/` is a Chrome / Edge / Firefox extension (Manifest V3). On Havruta's Connect page, once it is installed, the user picks the university and connects:
 
 1. The extension opens an approval page that shows the Moodle address. The user clicks Allow, and Chrome asks for permission for that one site only.
 2. The tab opens Moodle's own mobile-login page (`/admin/tool/mobile/launch.php`), the same page the official Moodle app uses. The user logs in there as usual, SSO included.
@@ -141,7 +141,7 @@ Moodle deliberately gives tokens only to its official app: `launch.php` redirect
 - **Nostr relays** are public. Course rooms are only as private as the course hash. Group posts are encrypted, and public course posts are not.
 - **Owner moderation is soft control:** it applies in the official app only. Relays may keep hidden posts, anyone can read them with another client, and a blocked user can make a new key. A suspended user always keeps access to their own data and exports.
 - Institution URLs marked "not verified" in `src/moodle/institutions.ts` are guesses. Confirm each one before launch.
-- First load is ~457 KB of JavaScript (~149 KB gzipped), plus ~8 KB of texts for the first screen; `npm run check:bundle` fails the build above 480 KB / 155 KB. Pages, languages, Nostr, cloud, the AI SDKs, MSAL, KaTeX, pdf.js, the planner, notebook, staff tools and admin panel load on demand. React and Dexie alone are about 330 KB, so going much lower would mean replacing them.
+- First load is ~466 KB of JavaScript (~151 KB gzipped), plus ~8 KB of texts for the first screen; `npm run check:bundle` fails the build above 480 KB / 155 KB. Pages, languages, Nostr, cloud, the AI SDKs, MSAL, KaTeX, pdf.js, the planner, notebook, staff tools and admin panel load on demand. React and Dexie alone are about 330 KB, so going much lower would mean replacing them.
 - File attachments in the public feed are view links: anyone with the link can open the file. In study groups files are encrypted by default; from Dropbox they open in one click; from Google Drive in one click on a computer with the extension (0.10.0+), and otherwise the receiver downloads the `.hvenc` file and picks it.
 - Voice and video in the live room are not stored. The shared notes, the chat (last 200 messages, up to 90 days) and the whiteboard (except pictures drawn into it) are kept for the group: on the devices that were there and as encrypted copies on the relays.
 - Taking a member out of a group (its creator only) stops new messages from reaching them; what they already received stays with them.
@@ -210,7 +210,7 @@ Included third-party code keeps its own license:
 - Moodle מסיים כל חיבור אחרי תקופה שהאוניברסיטה קבעה (12 שבועות כברירת מחדל), וגם בשינוי סיסמה. במחשב עם התוסף (0.11.0 ומעלה) החיבור מתחדש לבד, כל עוד האוניברסיטה לא דורשת התחברות. בטלפון, או בלי התוסף, מתחברים מחדש.
 - תזכורות: לחברותא אין שרת, אז כשהיא סגורה ההתראות מגיעות ממה שהסטודנט חיבר: יומן Google (הגשות ומבחנים, בכל טלפון), והתוסף במחשב עם דפדפן פתוח (מגרסה 0.10.0: הגשות, ציונים ומטלות חדשים, גם בהתראה מוצפנת לטלפון). כשהמחשב כבוי, ציון חדש מתגלה רק בפתיחת חברותא. הבדיקה ברקע לא מכסה Moodle שלא נותן מפתח (חיבור דרך הדפדפן). באייפון צריך להוסיף את האפליקציה למסך הבית (iOS 16.4 ומעלה).
 - חשבונות Microsoft 365 של אוניברסיטה צריכים בדרך כלל אישור של מחלקת המחשוב כדי להתחבר ל-OneDrive ולדואר.
-- הטעינה הראשונה היא כ-457KB של JavaScript (כ-149KB דחוס), ועוד כ-8KB של טקסטים למסך הראשון. כל השאר נטען לפי הצורך.
+- הטעינה הראשונה היא כ-466KB של JavaScript (כ-151KB דחוס), ועוד כ-8KB של טקסטים למסך הראשון. כל השאר נטען לפי הצורך.
 
 **משתנים במאגר (Settings → Secrets and variables → Actions → Variables):**
 - `GOOGLE_CLIENT_ID`, `DROPBOX_APP_KEY`, `MSAL_CLIENT_ID`: חיבורי הענן.

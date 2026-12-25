@@ -110,6 +110,7 @@ Havruta has no server, so the project owner cannot delete anything from public r
 
 ## 11. Visit counting (optional)
 
+- GoatCounter (live site only) receives fixed names of screens and actions (`src/usage.ts`), never ids, course names or grades. Off in demo mode, on the owner's devices, and for whoever turns it off in Settings.
 - Cloudflare Web Analytics loads only when the build has `VITE_CF_ANALYTICS_TOKEN`. It uses no cookies and no user IDs.
 - Havruta's routes live in the URL fragment, and course routes contain Moodle IDs. So the beacon runs with `spa: false` (one count per visit) and only when the visit starts on the home screen with no fragment. Visits that open on a course, an invite (`#join=`), a pairing link (`#pair=`) or the admin page (`#/admin`) are not counted at all.
 

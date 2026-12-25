@@ -1,8 +1,8 @@
 # Publishing the extension to the Chrome Web Store
 
-**Live:** https://chromewebstore.google.com/detail/edfgefcgefdhhhpdjkkhpiklbkmcogjo (version 0.9.0).
+**Live:** https://chromewebstore.google.com/detail/edfgefcgefdhhhpdjkkhpiklbkmcogjo (version 0.9.0; 0.12.1 is in review).
 
-**Uploading an update:** developer dashboard → the item → Package → Upload new package → `havruta-extension.zip`, update the permission justifications and data usage below, submit. No extra fee. Users get it automatically once approved; then raise `STORE_VERSION` in `src/moodle/extensionLinks.ts`.
+**Uploading an update:** developer dashboard → the item → Package → Upload new package → `havruta-extension.zip`, update the permission justifications and data usage below, submit. No extra fee. Users get it automatically once approved; then raise `STORE_VERSIONS.chrome` in `src/moodle/extensionLinks.ts`.
 
 Publishing turns installation into one click on **Add to Chrome**: no zip file and no Developer mode. Microsoft Edge can install from the Chrome Web Store too.
 

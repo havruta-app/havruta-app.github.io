@@ -43,7 +43,7 @@ If you skip this, no analytics script is loaded at all.
 |---|---|
 | Technion 2024–2026 | ✅ verified by the owner (connect without extension, roles, deadlines) |
 | Haifa 2026 (mw26) | ✅ verified by the owner (sign out and in again, then copy the link) |
-| Haifa 2025 (mw25) | ❌ older Moodle, does not return the app link after login |
+| Haifa 2025 (mw25) | ✅ verified by the owner, on a computer with the extension only (0.9.0+): an older Moodle that gives no key, read through the browser's own login |
 | Tel Aviv, Hebrew U, Ben-Gurion | ⬜ address checked from public pages; ask a student there to try connecting once |
 | Bar-Ilan, Open U, Ariel, Reichman, abroad | ⬜ address not verified (marked "not verified" in the app) |
 
@@ -54,9 +54,9 @@ When a friend tries, ask them to press **Settings → Moodle check → Copy repo
 The extension is optional (connecting without it works on desktop, and phones pair by QR).
 
 1. **Chrome Web Store**: ✅ live, version 0.9.0: https://chromewebstore.google.com/detail/edfgefcgefdhhhpdjkkhpiklbkmcogjo
-   - ⬜ Upload the newer `havruta-extension.zip` as an update (Package → Upload new package) with the permission and data-use answers from `docs/chrome-web-store.md`. After approval raise `STORE_VERSIONS.chrome` in `src/moodle/extensionLinks.ts`.
-2. **Edge Add-ons**: ✅ live, version 0.12.0: https://microsoftedge.microsoft.com/addons/detail/iaeccconmecafdjdhommklnacieoopig
-3. **Firefox Add-ons**: in review.
+   - ⬜ 0.12.1 was submitted on December 25, 2026 and is in review. After approval raise `STORE_VERSIONS.chrome` in `src/moodle/extensionLinks.ts`.
+2. **Edge Add-ons**: ✅ live, version 0.12.1: https://microsoftedge.microsoft.com/addons/detail/iaeccconmecafdjdhommklnacieoopig
+3. **Firefox Add-ons**: 0.12.1 in review since December 25, 2026.
 
 When Firefox approves it, put the address in `FIREFOX_ADDONS_URL` (same file) and the button appears.
 
