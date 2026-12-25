@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useTranslation } from "react-i18next";
 import { db } from "../db/db";
@@ -11,6 +11,7 @@ import { SafeHtml } from "./SafeHtml";
 import { NotesGuides } from "./NotesGuides";
 import { AppIcon, IconBadge } from "./ui/AppIcons";
 
+const PdfPane = lazy(() => import("./PdfPane").then((m) => ({ default: m.PdfPane })));
 const fmtSize = (n: number) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
 
 /** A course's "My notes": summaries brought from notes apps, kept on this device. */
@@ -162,7 +163,7 @@ function Viewer({ f, onDelete, onToNote }: { f: MyFile; onDelete: () => void; on
         <button type="button" onClick={onDelete} className="rounded-lg px-2 py-1 text-sm text-red-700 hover:bg-red-50"><AppIcon n="trash" /> {t("myNotes.delete")}</button>
       </div>
       <div className="overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
-        {f.kind === "pdf" && url && <iframe src={url} title={f.name} className="h-[70dvh] w-full" />}
+        {f.kind === "pdf" && <div className="h-[70dvh]"><Suspense fallback={<div className="h-full animate-pulse bg-slate-100" />}><PdfPane blob={f.blob} actions={[]} /></Suspense></div>}
         {f.kind === "image" && url && !imgFailed && <img src={url} alt={f.name} onError={() => setImgFailed(true)} className="mx-auto max-h-[75dvh] w-auto max-w-full object-contain" />}
         {f.kind === "office" && f.text && <pre className="max-h-[70dvh] overflow-auto whitespace-pre-wrap p-4 font-sans text-sm" dir="auto"><span className="mb-2 block text-xs text-slate-500">{t("myNotes.officeText")}</span>{f.text}</pre>}
         {cannotShow && url && (

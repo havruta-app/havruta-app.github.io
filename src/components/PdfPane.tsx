@@ -117,7 +117,7 @@ export function PdfPane({ blob, actions }: { blob: Blob; actions: PdfAction[] })
           <div ref={layer} className="pdfText" />
         </div>
       </div>
-      {pick && createPortal(
+      {pick && actions.length > 0 && createPortal(
         <div role="toolbar" aria-label={t("studio.selection")} className="fixed z-[60] flex animate-pop gap-1 rounded-full bg-slate-800 p-1 text-xs text-white shadow-lg" style={{ top: pick.top, insetInlineStart: pick.start }}>
           {actions.map((a) => <button key={a.id} type="button" className="min-h-9 rounded-full px-3 font-medium hover:bg-white/15" onPointerDown={(e) => e.preventDefault()} onClick={() => { a.run(pick.text, page); getSelection()?.removeAllRanges(); setPick(null); }}>{a.icon && <><AppIcon n={a.icon} /> </>}{a.label}</button>)}
         </div>, document.body)}
