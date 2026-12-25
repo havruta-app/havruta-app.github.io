@@ -68,6 +68,7 @@ export async function accountIdFor(institutionId: string, userId: number, site: 
 }
 
 export async function connectAccount(institutionId: string, siteUrl: string, cred: { token: string } | { username: string; password: string }): Promise<Account> {
+  if (isDemo()) throw new Error("DEMO_MODE");
   const proxy = await proxyUrl();
   const token = "token" in cred ? cred.token.trim() : await requestToken(siteUrl, cred.username, cred.password, { proxyUrl: proxy });
   const client = new MoodleClient({ siteUrl, token, proxyUrl: proxy });

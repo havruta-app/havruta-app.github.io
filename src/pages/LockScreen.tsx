@@ -64,6 +64,7 @@ export function LockScreen() {
     try {
       if (exists) {
         await vault.unlock(pin);
+        void cloud.current?.finishRestore(); // a backup just restored: its courses follow
         const who = await getKV<string>("settings.displayName", "");
         toast(who ? t("lock.helloName", { name: who }) : t("lock.hello"));
       } else {
@@ -90,7 +91,7 @@ export function LockScreen() {
       const m = cloud.current!;
       await m.setActiveProvider(p.id);
       if (await m.restoreVault(p)) { setBridge(false); setStarted(true); setExists(true); toast(t("lock.restored"), 5000); }
-      else fail(t("cloud.nothingToRestore", { name: providerLabel(p, t) }));
+      else { await m.wrongAccount(p); fail(t("cloud.nothingToRestore", { name: providerLabel(p, t) })); }
     } catch (e) {
       const { cloudErrorKind } = await import("../cloud/errors");
       fail(t(`cloud.err.${cloudErrorKind(e)}`));
@@ -175,7 +176,7 @@ export function LockScreen() {
               {hasRecovery && <Suspense fallback={null}><RecoverForm onDone={() => { toast(t("recovery.recovered")); }} /></Suspense>}
               {!hasRecovery && <p className="text-xs text-slate-500">{t("recovery.noneOnLock")}</p>}
               <button type="button" className="w-full text-center text-xs text-red-600 hover:underline"
-                onClick={async () => { if (confirm(t("lock.wipeConfirm"))) { await vault.wipe(); setExists(false); } }}>
+                onClick={async () => { if (confirm(t("lock.wipeConfirm"))) { await vault.wipe(); await cloud.current?.forgetRestore(); setExists(false); } }}>
                 {t("lock.wipe")}
               </button>
             </div>

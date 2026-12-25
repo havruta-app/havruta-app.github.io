@@ -1,15 +1,17 @@
-import { useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { useLiveQuery } from "dexie-react-hooks";
 import { cloudErrorKind } from "../cloud/errors";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { getKV, setKV } from "../db/db";
 import { FILES_ON, type FilesResult } from "../cloud/files";
-import { PROVIDERS, activeProvider, restoreVault, setActiveProvider, syncNow, type CloudProvider, type ProviderId } from "../cloud";
+import { PROVIDERS, activeProvider, FOREIGN, VAULT, setActiveProvider, syncNow, type CloudProvider, type ProviderId } from "../cloud";
 import { resetOneDrive } from "../cloud/onedrive";
 import { Alert, Button, Card, Field, Input, errMsg, formatDate } from "./ui";
 import { track } from "../usageLazy";
 import { AppIcon } from "./ui/AppIcons";
 
+const JoinVault = lazy(() => import("./JoinVault"));
 const CONFIG_KEYS: Partial<Record<ProviderId, string>> = { onedrive: "settings.msalClientId", gdrive: "settings.googleClientId", dropbox: "settings.dropboxAppKey" };
 
 export function providerLabel(p: CloudProvider, t: TFunction) {
@@ -29,6 +31,9 @@ export function CloudSettings() {
   const [files, setFiles] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ tone: "error" | "success" | "info"; text: string } | null>(null);
+
+  const [join, setJoin] = useState(false);
+  const foreign = useLiveQuery(() => getKV<string | null>(FOREIGN, null), [], null);
 
   const refresh = useCallback(async () => {
     const entries = await Promise.all(PROVIDERS.map(async (p) => [p.id, { available: await p.available(), account: await p.connected() }] as const));
@@ -107,10 +112,11 @@ export function CloudSettings() {
                   setFiles(await getKV<boolean>(FILES_ON, false));
                 })}>{busy ? t("common.syncing") : t("settings.syncNow")}</Button>
                 <Button variant="subtle" disabled={busy} onClick={() => run(async () => {
-                  setMsg((await restoreVault(p)) ? { tone: "success", text: t("cloud.restored") } : { tone: "info", text: t("cloud.nothingToRestore", { name: p.name }) });
+                  if (await p.read(VAULT)) setJoin(true); else setMsg({ tone: "info", text: t("cloud.nothingToRestore", { name: p.name }) });
                 })}>{t("settings.restore")}</Button>
                 <Button variant="ghost" disabled={busy} onClick={() => run(async () => { await p.disconnect(); clearLast(); })}>{t("cloud.disconnect")}</Button>
               </div>
+              {(join || (foreign === p.id && p.id !== "gdrive")) && <Suspense fallback={null}><JoinVault provider={p} onDone={(joined) => { setJoin(false); setLast(Date.now()); setMsg({ tone: "success", text: t(joined ? "joinVault.joined" : "cloud.syncedMerged") }); }} /></Suspense>}
               {last > 0 && <p className="text-xs text-slate-500">{t("settings.lastSync", { date: formatDate(last, i18n.language) })}</p>}
             </>
           ) : (

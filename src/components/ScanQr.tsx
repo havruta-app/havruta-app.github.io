@@ -50,6 +50,7 @@ export default function ScanQr() {
       </ol>
       {able && !live && <Button type="button" className="w-full" onClick={() => { setErr(""); setLive(true); }}><AppIcon n="camera" /> {t("bridge.openCamera")}</Button>}
       {live && <video ref={video} muted playsInline aria-label={t("bridge.openCamera")} className="aspect-square w-full rounded-xl bg-black object-cover" />}
+      {live && <Button type="button" variant="subtle" autoFocus className="w-full" onClick={() => setLive(false)}>{t("bridge.stopCamera")}</Button>}
       {err && <Alert tone="info">{err}</Alert>}
       <details className="text-xs text-slate-600">
         <summary className="flex min-h-10 cursor-pointer items-center">{t("pair.pasteLabel")}</summary>

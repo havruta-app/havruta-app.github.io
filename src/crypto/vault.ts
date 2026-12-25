@@ -54,8 +54,9 @@ export async function open(key: CryptoKey, s: Sealed): Promise<string> {
  * v1 (legacy): the PIN-derived key encrypted the secrets directly; it is upgraded to v2 on the next unlock.
  */
 interface Wrapped { salt: string; iterations: number; wrapped: Sealed }
-interface VaultMeta { v?: 2; salt: string; iterations: number; check?: Sealed; wrapped?: Sealed; recovery?: Wrapped }
-interface VaultBlob { meta: VaultMeta; secrets: Record<string, Sealed> }
+/** `id`: the first salt, kept when the salt changes, so two copies of one vault can be recognised. */
+export interface VaultMeta { v?: 2; id?: string; salt: string; iterations: number; check?: Sealed; wrapped?: Sealed; recovery?: Wrapped }
+export interface VaultBlob { meta: VaultMeta; secrets: Record<string, Sealed> }
 
 let sessionKey: CryptoKey | null = null;
 let sessionRaw: Uint8Array<ArrayBuffer> | null = null;
@@ -89,6 +90,20 @@ function newRecoveryKey(): string {
   return chars.match(/.{5}/g)!.join("-");
 }
 
+/** Legacy v1: check the PIN, then move every secret under a new data key. */
+async function upgradeV1(pin: string, { meta, secrets }: VaultBlob): Promise<{ raw: Uint8Array<ArrayBuffer>; blob: VaultBlob }> {
+  const pinKey = await deriveKey(pin, b64.decode(meta.salt), meta.iterations);
+  try {
+    if (!meta.check || (await open(pinKey, meta.check)) !== "havruta-ok") throw new Error();
+  } catch {
+    throw new Error("BAD_PIN");
+  }
+  const raw = crypto.getRandomValues(new Uint8Array(32)), dataKey = await importDataKey(raw), moved: Record<string, Sealed> = {};
+  for (const [name, sealed] of Object.entries(secrets)) moved[name] = await seal(dataKey, await open(pinKey, sealed));
+  const w = await wrapWithSecret(pin, raw);
+  return { raw, blob: { meta: { v: 2, id: meta.id ?? meta.salt, salt: w.salt, iterations: w.iterations, wrapped: w.wrapped }, secrets: moved } };
+}
+
 export const isDeviceOnlySecret = (name: string) => /^admin-/.test(name);
 
 export const vault = {
@@ -114,22 +129,10 @@ export const vault = {
       if (!raw) throw new Error("BAD_PIN");
       return startSession(raw);
     }
-    // Legacy v1: check the PIN, then move every secret under a new data key.
-    const pinKey = await deriveKey(pin, b64.decode(meta.salt), meta.iterations);
-    try {
-      if (!meta.check || (await open(pinKey, meta.check)) !== "havruta-ok") throw new Error();
-    } catch {
-      throw new Error("BAD_PIN");
-    }
-    const raw = crypto.getRandomValues(new Uint8Array(32));
-    const dataKey = await importDataKey(raw);
-    const old = await getKV<Record<string, Sealed>>("vault.secrets", {});
-    const moved: Record<string, Sealed> = {};
-    for (const [name, sealed] of Object.entries(old)) moved[name] = await seal(dataKey, await open(pinKey, sealed));
-    const w = await wrapWithSecret(pin, raw);
-    await setKV("vault.secrets", moved);
-    await setKV("vault.meta", { v: 2, salt: w.salt, iterations: w.iterations, wrapped: w.wrapped } satisfies VaultMeta);
-    await startSession(raw);
+    const up = await upgradeV1(pin, { meta, secrets: await getKV<Record<string, Sealed>>("vault.secrets", {}) });
+    await setKV("vault.secrets", up.blob.secrets);
+    await setKV("vault.meta", up.blob.meta);
+    await startSession(up.raw);
   },
 
   /** Make (or replace) the one-time recovery key. Returns it once; it is never stored in readable form. */
@@ -150,7 +153,7 @@ export const vault = {
     const raw = await unwrapWithSecret(normaliseRecoveryKey(recoveryKey), meta.recovery);
     if (!raw) throw new Error("BAD_RECOVERY");
     const w = await wrapWithSecret(newPin, raw);
-    await setKV("vault.meta", { ...meta, v: 2, salt: w.salt, iterations: w.iterations, wrapped: w.wrapped, check: undefined });
+    await setKV("vault.meta", { ...meta, id: meta.id ?? meta.salt, v: 2, salt: w.salt, iterations: w.iterations, wrapped: w.wrapped, check: undefined });
     await startSession(raw);
   },
 
@@ -217,3 +220,6 @@ export const vault = {
     notify();
   },
 };
+
+/** For vaultJoin.ts only (loaded with the cloud code, not with the first screen). */
+export const internals = { key: () => sessionKey, start: startSession, unwrapWithSecret, upgradeV1, importDataKey };

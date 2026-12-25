@@ -288,7 +288,7 @@ export function AiChat({ scope, about, who = "student", courseId, everything, co
 
   const answer = (m: StoredTurn, i: number) => (
     <div className="w-full min-w-0 rounded-2xl rounded-se-sm bg-white px-3.5 py-3 shadow-sm ring-1 ring-slate-200 sm:max-w-[94%] sm:px-4" data-answer>
-      <p className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-slate-500"><DuoAvatar size={24} /> {m.local ? t("chat.localBadge") : t("app.name")}</p>
+      <p className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-slate-500"><DuoAvatar size={24} /> {m.local ? t("chat.localBadge") : t("chat.aiName")}</p>
       <CiteNames.Provider value={(n) => m.cites?.[n - 1]?.label}>
         <CiteContext.Provider value={(n) => jump(m.cites?.[n - 1]?.go)}><Markdown text={m.text} /></CiteContext.Provider>
       </CiteNames.Provider>

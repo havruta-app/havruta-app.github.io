@@ -1,9 +1,10 @@
 import { isDemo } from "../demo/mode";
 import { withTabLock } from "../sync/tabs";
 /** Cloud registry + sync engine shared by every provider. */
-import { getKV, setKV, type Attachment } from "../db/db";
-import { exportSnapshot, importSnapshot, type Snapshot } from "../db/snapshot";
-import { vault } from "../crypto/vault";
+import { db, getKV, setKV, type Attachment } from "../db/db";
+import { exportSnapshot, importSnapshot, snapshotHash, type Snapshot } from "../db/snapshot";
+import { vault, type VaultBlob } from "../crypto/vault";
+import { adopt, owns, takeMissing } from "../crypto/vaultJoin";
 import { onedrive } from "./onedrive";
 import { gdrive } from "./gdrive";
 import { dropbox } from "./dropbox";
@@ -20,46 +21,92 @@ export const providerById = (id: ProviderId | null | undefined) => PROVIDERS.fin
 export async function activeProvider(): Promise<CloudProvider | null> { return providerById(await getKV<ProviderId | null>("cloud.active", null)); }
 export async function setActiveProvider(id: ProviderId | null) { await setKV("cloud.active", id); }
 
-export interface SyncResult { pulled: boolean; files?: FilesResult; /** The backup went through, the files did not. */ filesError?: unknown }
+export interface SyncResult { pulled: boolean; files?: FilesResult; /** The backup went through, the files did not. */ filesError?: unknown; /** Keys and grades there belong to another code, and were left alone. */ foreign?: boolean }
 
-/** Pull remote, merge (field-level LWW), push guarded by the remote version; retry on conflict. */
-export async function syncNow(p: CloudProvider): Promise<SyncResult> {
-  // One tab at a time: two tabs merging and uploading together would race on the same backup file.
-  return (await withTabLock("havruta-cloud-sync", () => syncLocked(p), { wait: true }))!;
+export interface SyncOptions {
+  /** The student chose to give up the other device's keys and put this device's in their place. */
+  replace?: boolean;
 }
 
-async function syncLocked(p: CloudProvider, attempt = 0): Promise<SyncResult> {
+/** Pull remote, merge (field-level LWW), push guarded by the remote version; retry on conflict. */
+export async function syncNow(p: CloudProvider, o: SyncOptions = {}): Promise<SyncResult> {
+  // One tab at a time: two tabs merging and uploading together would race on the same backup file.
+  return (await withTabLock("havruta-cloud-sync", () => syncLocked(p, o), { wait: true }))!;
+}
+
+/** Set when the keys in the cloud belong to a vault with another code: which provider. */
+export const FOREIGN = "cloud.foreign";
+const PENDING = "cloud.pendingRestore";
+
+async function syncLocked(p: CloudProvider, o: SyncOptions = {}, attempt = 0): Promise<SyncResult> {
   await captureLook();
-  const remote = await p.read<Snapshot>(BACKUP);
+  const remote = await p.read<Snapshot>(BACKUP), theirs = await p.read<VaultBlob>(VAULT);
+  // Keys and grades made with another code can't be opened here. They are left exactly as they are: writing ours over them
+  // would destroy the only copy of the other device's. Everything else still merges both ways.
+  const sealed = remote?.data.sealedGrades;
+  const foreign = !o.replace && !!theirs && (await vault.exists())
+    && (!(await owns(theirs.data)) || (!!sealed && vault.isUnlocked() && (await vault.openJSON(sealed)) === null));
   if (remote) {
     // One automatic local copy before merging another device's backup (device-local, never uploaded).
     await setKV("backup.preMerge", await exportSnapshot());
     await importSnapshot(remote.data);
   }
+  if (theirs && !foreign && !o.replace) {
+    // An institution the other device connected: its key comes along, so it works here too.
+    const accounts = await db.accounts.toArray(), taken = await takeMissing(theirs.data, accounts.map((a) => a.tokenRef).filter(Boolean));
+    for (const a of accounts) if (taken.includes(a.tokenRef) && a.status === "expired") await db.accounts.update(a.id, { status: "ok" });
+  }
+  const mine = await exportSnapshot();
+  if (sealed && !o.replace && (foreign || !vault.isUnlocked())) { mine.sealedGrades = sealed; mine.sha256 = await snapshotHash(mine); }
   try {
-    await p.write(BACKUP, await exportSnapshot(), remote?.etag);
+    await p.write(BACKUP, mine, remote?.etag);
   } catch (e) {
-    if (e instanceof CloudConflict && attempt < 2) return syncLocked(p, attempt + 1);
+    if (e instanceof CloudConflict && attempt < 2) return syncLocked(p, o, attempt + 1);
     throw e;
   }
   const blob = await vault.exportBlob();
-  if (blob && (await getKV<boolean>("settings.syncVault", true))) await p.write(VAULT, blob);
+  if (blob && !foreign && (await getKV<boolean>("settings.syncVault", true))) await p.write(VAULT, blob);
+  await setKV(FOREIGN, foreign ? p.id : null);
+  await setKV(PENDING, null);
   await setKV("cloud.lastSync", Date.now());
   await setKV("cloud.lastError", null);
   if (remote) await applySyncedLook().catch((e) => console.warn("look", e));
-  const out: SyncResult = { pulled: !!remote };
+  const out: SyncResult = { pulled: !!remote, foreign };
   try { out.files = await syncFiles(p); } catch (e) { out.filesError = e; console.warn("files sync failed", e); }
   return out;
 }
 
-/** Restore the encrypted vault on a new device; the user then unlocks with the same PIN. */
+/** On a device with no code yet: take the vault from the cloud; it then opens with the other device's code. False: nothing there. */
 export async function restoreVault(p: CloudProvider): Promise<boolean> {
-  const remote = await p.read<Parameters<typeof vault.importBlob>[0]>(VAULT);
+  if (await vault.exists()) throw new Error("VAULT_EXISTS"); // adoptVault joins the two instead of replacing one
+  const remote = await p.read<VaultBlob>(VAULT);
   if (!remote) return false;
   await vault.importBlob(remote.data);
-  // Only keys came so far. The courses, groups and grades follow once it is opened with its code.
-  const off = vault.subscribe(() => { if (!vault.isUnlocked()) return; off(); void syncNow(p).catch((e) => console.warn("restore sync", e)); });
+  // Only keys came so far. The courses, groups and grades follow once it is opened (see finishRestore), also after a reload.
+  await setKV(PENDING, p.id);
   return true;
+}
+/** Right after unlocking: bring the rest, when it needs no window. Otherwise the home screen offers one click (pausedCloud). */
+export async function finishRestore() {
+  const p = isDemo() ? null : providerById(await getKV<ProviderId | null>(PENDING, null));
+  if (p && vault.isUnlocked() && (await p.silentReady())) await syncNow(p).catch((e) => console.warn("restore sync", e));
+}
+/** The vault opened with "I forgot my code, start over": what was waiting for the old one no longer applies. */
+export const forgetRestore = () => setKV(PENDING, null);
+
+/** This device already has a code: join the vault in the cloud with that device's code, and sync. False: nothing there. Throws BAD_PIN. */
+export async function adoptVault(p: CloudProvider, pin: string): Promise<boolean> {
+  const remote = await p.read<VaultBlob>(VAULT);
+  if (!remote) return false;
+  await adopt(remote.data, pin);
+  await syncNow(p);
+  return true;
+}
+
+/** Nothing of ours in the account they picked: let go of it, so the next try can pick another one. */
+export async function wrongAccount(p: CloudProvider) {
+  await p.disconnect();
+  await setActiveProvider(null);
 }
 
 /** Share a file through the active cloud for a post. Throws NO_CLOUD, NO_SHARE or TOO_BIG. */
@@ -98,8 +145,10 @@ export function startAutoSync(everyMs = 10 * 60_000) {
 
 /** Google gives a page access for about an hour and then wants a click; a folder asks again after the browser closes. */
 export const PAUSED_AFTER = 24 * 3600_000;
-export async function pausedCloud(now = Date.now()): Promise<{ provider: CloudProvider; last: number } | null> {
+export async function pausedCloud(now = Date.now()): Promise<{ provider: CloudProvider; last: number; pending?: boolean } | null> {
   if (isDemo()) return null;
+  const waiting = providerById(await getKV<ProviderId | null>(PENDING, null));
+  if (waiting && !(await waiting.silentReady())) return { provider: waiting, last: 0, pending: true };
   const p = await activeProvider();
   if (!p || !(await getKV<boolean>("settings.autoSync", true))) return null;
   const last = await getKV<number>("cloud.lastSync", 0);

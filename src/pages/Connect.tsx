@@ -23,7 +23,7 @@ import { track } from "../usageLazy";
 import { isDemo } from "../demo/mode";
 import { onPhone, stayOnPhone, staysOnPhone } from "../lib/phone";
 import { useLiveQuery } from "dexie-react-hooks";
-import { db, getKV, setKV } from "../db/db";
+import { getKV, setKV } from "../db/db";
 import { gdrive } from "../cloud/gdrive";
 import type { SessionLogin } from "../moodle/extensionBridge";
 import { AppIcon } from "../components/ui/AppIcons";
@@ -31,6 +31,7 @@ import { AppIcon } from "../components/ui/AppIcons";
 const ToComputer = lazy(() => import("../components/ToComputer"));
 const Bridge = lazy(() => import("../components/Bridge"));
 const AfterConnect = lazy(() => import("../components/AfterConnect"));
+const JoinVault = lazy(() => import("../components/JoinVault"));
 const SessionConnect = lazy(() => import("../components/SessionMode").then((m) => ({ default: m.SessionConnect })));
 
 /** Someone who came from an institution's own page (/bgu, /tau…) starts with it chosen. */
@@ -45,7 +46,7 @@ export function Connect() {
   const inst = INSTITUTIONS.find((i) => i.id === instId);
   // On a phone the easier way comes first, once: from a computer, or a code or backup from it. Connecting here stays one tap away.
   const [bridge, setBridge] = useState(() => onPhone() && !staysOnPhone() && !hasReconnect() && !FIRST.passwordFirst);
-  const accounts = useLiveQuery(() => db.accounts.count(), []);
+  const [join, setJoin] = useState(false); // a backup was found: its code is asked for here
   const google = useLiveQuery(() => gdrive.available(), [], false);
   const [editUrl, setEditUrl] = useState(false);
   const [done, setDone] = useState<number | null>(null); // connected: how many courses, shown with "bring it to the phone"
@@ -126,14 +127,14 @@ export function Connect() {
     setMethod(i?.auth.includes("password") ? "password" : "token");
   }
 
-  /** The backup from the computer: its keys replace this (still empty) vault, which then opens with the computer's code. */
+  /** The backup from the computer. This device already has a code of its own, so the two are joined, never swapped. */
   async function restore() {
+    setMsg(null);
     try {
-      const { restoreVault, setActiveProvider } = await import("../cloud");
-      if (!(await gdrive.connected())) await gdrive.connect();
-      await setActiveProvider(gdrive.id);
-      if (await restoreVault(gdrive)) toast(t("lock.restored"), 6000);
-      else setMsg({ tone: "info", text: t("cloud.nothingToRestore", { name: gdrive.name }) });
+      const { setActiveProvider, wrongAccount, VAULT } = await import("../cloud");
+      await gdrive.connect(); // always from the account picker
+      if (await gdrive.read(VAULT)) { await setActiveProvider(gdrive.id); setJoin(true); }
+      else { await wrongAccount(gdrive); setMsg({ tone: "info", text: t("cloud.nothingToRestore", { name: gdrive.name }) }); }
     } catch (e) {
       const { cloudErrorKind } = await import("../cloud/errors");
       setMsg({ tone: "error", text: t(`cloud.err.${cloudErrorKind(e)}`) });
@@ -237,12 +238,14 @@ export function Connect() {
       const n = await new Promise<number>((done, fail) => { syncAccount(acc, (s) => { if ((STAGES as readonly string[]).includes(s)) setStage(s as Stage); }, done).then(done, fail); });
       track("connect-ok", instId);
       confetti({ y: 0.3 });
-      toast(acc.authMode ? `${t("connect.found", { count: n })} ${t("session.more")}` : t("connect.found", { count: n }), acc.authMode ? 6000 : 3200);
-      if (location.hash.startsWith("#/connect") && !onPhone() && (await offerGoogle())) setDone(n);
-      else if (location.hash.startsWith("#/connect")) go(""); // not if they already went on to a course while it finished
+      const here = location.hash.startsWith("#/connect"), offer = here && !onPhone() && (await offerGoogle());
+      if (acc.authMode) toast(`${t("connect.found", { count: n })} ${t("session.more")}`, 6000);
+      else if (!offer) toast(t("connect.found", { count: n }), 3200); // the next screen says it by itself
+      if (offer) setDone(n);
+      else if (here) go(""); // not if they already went on to a course while it finished
     } catch (e) {
       track("connect-fail", instId);
-      setMsg({ tone: "error", text: e instanceof MoodleError && e.code === "cors" ? t("connect.cors") : errMsg(e) });
+      setMsg(isDemo() ? { tone: "info", text: t("connect.demo") } : { tone: "error", text: e instanceof MoodleError && e.code === "cors" ? t("connect.cors") : errMsg(e) });
     } finally {
       setBusy(false); setStage(null);
     }
@@ -289,14 +292,30 @@ export function Connect() {
   // One click with the extension is the way on a computer. Everything else waits, folded, below it.
   const extFirst = !noKey && !blocked && browserLogin && !passwordFirst && extWorks && family !== "other";
   const [other, setOther] = useState(() => linkStarted || (!store && !hasExtension()));
-  const open = !extFirst || other;
+  // Firefox has no store page yet: a promise of one click with no button under it helps nobody, so the link comes first there.
+  const later = extFirst && !hasExt && family === "firefox" && !store;
+  const open = !extFirst || later || other;
   const host = (() => { try { return new URL(siteUrl).host; } catch { return ""; } })();
+
+  const extPanel = (
+      <section aria-labelledby="ext-install" className="space-y-3 rounded-2xl border border-brand-100 bg-brand-50 p-5">
+        <div>
+          <h2 id="ext-install" className="text-lg font-bold text-slate-900">{t(later ? "connect.ext.later" : "connect.ext.title")}</h2>
+          <p className="text-sm text-slate-600">{t("connect.ext.body")}</p>
+        </div>
+        <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm font-medium text-slate-700">
+          {(["sso", "sync", "safe"] as const).map((k) => <li key={k} className="flex items-center gap-1.5"><AppIcon n="check" className="text-emerald-600" /> {t(`connect.ext.${k}`)}</li>)}
+        </ul>
+        <ExtensionGuide bare onDetected={onExtFound} onInstall={onInstall} />
+      </section>
+  );
 
   if (done !== null) return <Suspense fallback={null}><AfterConnect count={done} onDone={go} /></Suspense>;
   if (bridge) return (
     <Card className="mx-auto max-w-md">
       <Suspense fallback={<div className="h-96 animate-pulse rounded-2xl bg-slate-100" />}>
-        <Bridge onHere={() => { stayOnPhone(); setBridge(false); scrollTo(0, 0); }} onRestore={google && accounts === 0 ? restore : undefined} />
+        {join ? <JoinVault provider={gdrive} onDone={() => { toast(t("joinVault.joined"), 5000); go(""); }} />
+          : <Bridge inDialog={isDemo()} institution={instId === FIRST.id ? undefined : instId} onHere={() => { stayOnPhone(); setBridge(false); scrollTo(0, 0); }} onRestore={google && !isDemo() ? restore : undefined} />}
       </Suspense>
       {msg && <div className="mt-3"><Alert tone={msg.tone}>{msg.text}</Alert></div>}
     </Card>
@@ -304,7 +323,7 @@ export function Connect() {
 
   return (
     <>
-    {send && <Suspense fallback={null}><ToComputer onClose={() => setSend(false)} /></Suspense>}
+    {send && <Suspense fallback={null}><ToComputer institution={instId} onClose={() => setSend(false)} /></Suspense>}
     {stage && <ConnectProgress stage={stage} site={host} />}
     <Card className="mx-auto max-w-xl">
       <form onSubmit={submit} className="space-y-4">
@@ -341,31 +360,28 @@ export function Connect() {
         {(noKey || blocked) && <Suspense fallback={null}><SessionConnect siteUrl={site} busy={busy} onLogin={() => void viaSession()} onStandalone={() => go("courses")} onExtension={onExtFound} /></Suspense>}
         {blocked && !noKey && <p className="text-xs text-slate-600">{t("session.orToken")}</p>}
         {linkFirst && linkLogin}
-        {extFirst && (hasExt ? (
+        {extFirst && !later && (hasExt ? (
           <section data-ext-ready className="space-y-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-5">
             <p role="status" className="font-semibold text-emerald-800"><AppIcon n="checkCircle" /> {t("connect.ext.ready")}</p>
-            <Button type="button" className="min-h-12 w-full text-base" onClick={viaExtension} disabled={busy}><AppIcon n="cap" /> {t("connect.viaUniversity")}</Button>
+            <Button type="button" className="min-h-12 w-full text-base md:min-h-12" onClick={viaExtension} disabled={busy}><AppIcon n="cap" /> {t("connect.viaUniversity")}</Button>
             <p className="text-xs text-slate-600">{t("connect.autoHint")}</p>
             {store && extensionOutdated(extensionVersion(), STORE_VERSION) && <p className="text-xs text-amber-800"><AppIcon n="upload" /> {t("connect.extOutdated")} <a className="underline" href={store.url} target="_blank" rel="noopener noreferrer" onClick={onInstall}>{t(`extGuide.install.${store.id}`)}</a></p>}
           </section>
-        ) : (
-          <section aria-labelledby="ext-install" className="space-y-3 rounded-2xl border border-brand-100 bg-brand-50 p-5">
-            <div>
-              <h2 id="ext-install" className="text-lg font-bold text-slate-900">{t("connect.ext.title")}</h2>
-              <p className="text-sm text-slate-600">{t("connect.ext.body")}</p>
-            </div>
-            <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm font-medium text-slate-700">
-              {(["sso", "sync", "safe"] as const).map((k) => <li key={k} className="flex items-center gap-1.5"><AppIcon n="check" className="text-emerald-600" /> {t(`connect.ext.${k}`)}</li>)}
-            </ul>
-            <ExtensionGuide bare onDetected={onExtFound} onInstall={onInstall} />
-          </section>
-        ))}
-        {onPhone() && <button type="button" onClick={() => setSend(true)} className="min-h-11 w-full rounded-lg border border-slate-200 px-3 text-start text-sm font-medium text-brand-700 hover:bg-slate-50"><AppIcon n="send" /> {t("bridge.connectHint")}</button>}
-        {extFirst && <button type="button" data-connect-other aria-expanded={open} onClick={() => setOther(!other)}
+        ) : extPanel)}
+        {onPhone() && !passwordFirst && <button type="button" onClick={() => setSend(true)} className="min-h-11 w-full rounded-lg border border-slate-200 px-3 text-start text-sm font-medium text-brand-700 hover:bg-slate-50"><AppIcon n="send" /> {t("bridge.connectHint")}</button>}
+        {extFirst && !later && <button type="button" data-connect-other aria-expanded={open} onClick={() => setOther(!other)}
           className="flex min-h-11 w-full items-center gap-2 border-t border-slate-100 pt-2 text-start text-sm font-medium text-slate-600 hover:text-slate-900">
           <span className="min-w-0 flex-1">{t("connect.ext.other")}</span><AppIcon n="chevron" className={`transition ${open ? "rotate-180" : ""}`} /></button>}
         {open && <>
+          {family === "other" && !onPhone() && browserLogin && !passwordFirst && !linkFirst && !noKey && !blocked && (
+            <div data-ext-elsewhere className="flex flex-wrap items-center gap-3 rounded-2xl border border-brand-100 bg-brand-50 p-4">
+              <AppIcon n="puzzle" className="text-xl text-brand-700" />
+              <p className="min-w-0 flex-1 basis-56 text-sm text-slate-600"><b className="block font-semibold text-slate-900">{t("connect.ext.elsewhere")}</b>{t("connect.ext.elsewhereBody")}</p>
+              <Button type="button" variant="subtle" onClick={() => void navigator.clipboard.writeText(`${location.origin}${location.pathname}`).then(() => toast(t("bridge.copied")), () => {})}><AppIcon n="copy" /> {t("connect.ext.copyAddress")}</Button>
+            </div>
+          )}
           {!passwordFirst && !linkFirst && linkLogin}
+          {later && extPanel}
           {!noKey && <div>
             <span className="text-sm font-medium text-slate-700">{browserLogin && !passwordFirst ? t("connect.otherMethods") : t("connect.method")}</span>
             <Tabs value={method} onChange={setMethod} items={[{ id: "password", label: t("connect.password") }, { id: "token", label: t("connect.token") }]} />
@@ -395,7 +411,7 @@ export function Connect() {
           <Button type="button" variant="ghost" onClick={() => go("courses")}>{t("connect.solo")}</Button>
         </div>
         {passwordFirst && linkLogin}
-        <div className="border-t border-slate-100 pt-3 text-sm">
+        {!isDemo() && <div className="border-t border-slate-100 pt-3 text-sm">
           <p className="text-slate-600">{t("pair.connectHint")} {onPhone()
             ? <button type="button" onClick={() => { setBridge(true); scrollTo(0, 0); }} className="min-h-9 font-medium text-brand-700 hover:underline"><AppIcon n="qr" /> {t("bridge.scanLink")}</button>
             : <a href="#/settings#set-google" className="font-medium text-brand-700 hover:underline">{t("bridge.cloudLink")}</a>}</p>
@@ -404,7 +420,7 @@ export function Connect() {
             <Input dir="ltr" className="mt-1" placeholder="https://havruta-app.github.io/#pair=…" aria-label={t("pair.pasteLabel")}
               onChange={(e) => { const v = e.target.value; if (v.length > 30) { if (storePairLink(v)) location.reload(); else setMsg({ tone: "error", text: t("pair.pasteBad") }); } }} />
           </details>
-        </div>
+        </div>}
         <div className="border-t border-slate-100 pt-3 text-center"><StuckHelp institution={instId} method={hasExt ? "extension" : linkStarted ? "copy-link" : browserLogin ? "browser" : "password"} /></div>
       </form>
     </Card>

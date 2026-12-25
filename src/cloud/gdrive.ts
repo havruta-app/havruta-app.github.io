@@ -2,7 +2,7 @@
  * Google Drive with Google Identity Services (token model, no client secret).
  * Scope drive.file: the app sees only files it created itself, in a visible "Havruta" folder.
  */
-import { getKV, setKV } from "../db/db";
+import { db, getKV, setKV } from "../db/db";
 import { errorTag } from "./errors";
 import { CloudConflict, CloudNotConfigured, safeFileName, type CloudFile, type CloudProvider } from "./types";
 
@@ -63,6 +63,9 @@ export async function googleToken(scope: string, prompt: "" | "select_account" =
   });
 }
 
+/** Folder ids belong to one account. */
+const forgetFolders = () => db.kv.where("key").startsWith("cloud.gdrive.folder.").delete();
+
 /** Signed in: remember this access for the next hour, and whose Drive it is. */
 export async function adoptToken(r: { token: string; exp: number }): Promise<string> {
   access = r;
@@ -71,9 +74,13 @@ export async function adoptToken(r: { token: string; exp: number }): Promise<str
     const me = await (await api(`${API}/about?fields=user(emailAddress,displayName)`)).json();
     label = me.user?.emailAddress || me.user?.displayName || label;
   } catch { /* keep generic label */ }
+  if (label !== (await getKV<string | null>(ACCOUNT, null))) await forgetFolders();
   await setKV(ACCOUNT, label);
   return label;
 }
+
+/** Google's script, fetched when a click is about to come: a window opened long after the click would be blocked. */
+export const warmGoogle = () => { void googleClientId().then((id) => (id ? loadGis() : undefined)).catch(() => {}); };
 
 async function token(): Promise<string> {
   if (access && access.exp > Date.now() + 60_000) return access.token;
@@ -146,6 +153,7 @@ export const gdrive: CloudProvider = {
     if (access) gis()?.revoke(access.token);
     access = null;
     await setKV(ACCOUNT, null);
+    await forgetFolders();
   },
   // Google's token model has no refresh token in the browser: background sync only while a token is fresh.
   silentReady: async () => !!access && access.exp > Date.now() + 60_000,

@@ -168,6 +168,7 @@ async function connect(page: Page) {
   if (!page.url().endsWith("#/connect")) await go(page, "#/connect");
   await page.locator("select").filter({ hasText: "Other Moodle site" }).selectOption({ label: "Other Moodle site…" });
   await page.getByLabel(/^Moodle site address/).fill(SITE);
+  if (await page.locator("[data-connect-other][aria-expanded=false]").count()) await page.locator("[data-connect-other]").click();
   await page.getByRole("tab", { name: "Paste a token" }).or(page.getByRole("button", { name: "Paste a token" })).first().click();
   await page.getByLabel(/^Moodle web-service token/).fill("0123456789abcdef0123456789abcdef");
   await page.getByRole("button", { name: "Connect", exact: true }).click();

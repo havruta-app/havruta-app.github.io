@@ -14,6 +14,8 @@ Havruta has no server. Everything runs in the student's browser, and the only pa
 - The backup file holds courses, posts, groups and preferences.
 - **Sealed sections:** grades (`grades.*`) and private notes such as personal deadline overrides and their reasons (`private.*`) are encrypted with the vault before upload. The cloud provider sees ciphertext only.
 - **Vault backup (optional):** the encrypted vault blob, which still needs the PIN to open.
+- **Not sealed:** everything else, including each group's symmetric key, is plain JSON in the student's own cloud folder. Whoever opens that cloud account can read it.
+- **Two devices, two codes:** a vault is recognised by its first salt (`meta.id`). When the cloud holds a vault or sealed grades made with another code, sync leaves both exactly as they are and shows `JoinVault`: entering that code re-seals this device's secrets under the shared key (`adopt` in `src/crypto/vaultJoin.ts`). Replacing them needs an explicit confirmation.
 - **Never in a backup:** the admin key (`admin-*`), device-local settings (cloud sign-in, reminder state, pairing nonces).
 - **Merge safety:** tombstones stop deleted items from coming back. A backup from a newer schema version is refused rather than merged.
 

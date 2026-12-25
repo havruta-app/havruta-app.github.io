@@ -11,7 +11,7 @@ import { formatDate } from "./ui";
 
 export default function CloudNudge() {
   const { t, i18n } = useTranslation();
-  const [at, setAt] = useState<{ provider: CloudProvider; last: number } | null>(null);
+  const [at, setAt] = useState<{ provider: CloudProvider; last: number; pending?: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => { void pausedCloud().then(setAt).catch(() => {}); }, []);
   if (!at) return null;
@@ -26,11 +26,11 @@ export default function CloudNudge() {
     <div data-cloud-nudge className="flex animate-fade-up flex-wrap items-center gap-3 card rounded-2xl bg-white p-4 shadow-sm">
       <span className="text-2xl" aria-hidden><AppIcon n="cloud" /></span>
       <div className="min-w-0 flex-1 basis-48 text-sm">
-        <p className="font-semibold text-slate-800">{t("cloud.nudge.title", { name: providerLabel(at.provider, t) })}</p>
-        <p className="text-slate-600">{t("cloud.nudge.body", { date: formatDate(at.last, i18n.language) })}</p>
+        <p className="font-semibold text-slate-800">{t(at.pending ? "cloud.nudge.pendingTitle" : "cloud.nudge.title", { name: providerLabel(at.provider, t) })}</p>
+        <p className="text-slate-600">{at.pending ? t("cloud.nudge.pendingBody", { name: providerLabel(at.provider, t) }) : t("cloud.nudge.body", { date: formatDate(at.last, i18n.language) })}</p>
       </div>
-      <button type="button" disabled={busy} onClick={() => void renew()} className="min-h-11 rounded-lg bg-brand-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-800 disabled:opacity-60">{busy ? t("common.syncing") : t("settings.syncNow")}</button>
-      <button type="button" className="min-h-11 text-xs text-slate-500 hover:underline" onClick={later}>{t("pwa.later")}</button>
+      <button type="button" disabled={busy} onClick={() => void renew()} className="min-h-11 rounded-lg bg-brand-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-800 disabled:opacity-60">{t(busy ? "common.syncing" : at.pending ? "cloud.nudge.pendingGo" : "settings.syncNow")}</button>
+      {!at.pending && <button type="button" className="min-h-11 text-xs text-slate-500 hover:underline" onClick={later}>{t("pwa.later")}</button>}
     </div>
   );
 }

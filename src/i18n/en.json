@@ -192,7 +192,7 @@
         "other": "Copy link text",
         "alt": "Drawing of the Moodle page: the line \"{{line}}\" is marked, and \"{{copy}}\" is chosen in the menu.",
         "phoneNote": "On an iPhone it is called \"Copy\" or \"Copy Link\". If the Moodle app opened, go back to the browser: the line is still on the page.",
-        "computerNote": "Click exactly on the words of the link. If the menu only has \"Copy link to highlight\", that is not the right link: try again on the words themselves, or install the extension (below).",
+        "computerNote": "Click exactly on the words of the link. If the menu only has \"Copy link to highlight\", that is not the right link: try again on the words themselves, or install the extension (above).",
         "computerNoteOnly": "Click exactly on the words of the link. If the menu only has \"Copy link to highlight\", that is not the right link: try again on the words themselves."
       },
       "titleSso": "Only sign in through Microsoft 365?"
@@ -220,10 +220,15 @@
       "sync": "Automatic sync",
       "safe": "Your password stays with the university",
       "ready": "Extension active · one-click sign-in",
-      "other": "Connect without the extension: copy a link, password or token"
+      "other": "Connect without the extension: copy a link, password or token",
+      "later": "Coming soon: connect in one click",
+      "elsewhere": "One click in Chrome or Edge",
+      "elsewhereBody": "There, an extension connects your Moodle for you. You can also go on here by copying a link.",
+      "copyAddress": "Copy the address"
     },
     "changeUrl": "Change address",
-    "solo": "Work without Moodle"
+    "solo": "Work without Moodle",
+    "demo": "The demo doesn't connect to a real Moodle. Leave the demo at the top, then go on from here."
   },
   "course": {
     "materials": "Materials",
@@ -503,8 +508,7 @@
     "disconnect": "Disconnect",
     "syncedFirst": "Backed up.",
     "syncedMerged": "Synced: merged with the copy in the cloud.",
-    "restored": "Keys restored. Lock and unlock with the PIN you used on your other device.",
-    "nothingToRestore": "No Havruta backup found in {{name}}.",
+    "nothingToRestore": "No Havruta backup found in {{name}}. If it is in another account, try again and choose that one.",
     "autoSync": "Sync automatically every 10 minutes",
     "advanced": "Advanced: use my own app ID",
     "clientId": "App / client ID",
@@ -551,7 +555,10 @@
     },
     "nudge": {
       "title": "Syncing with {{name}} has stopped",
-      "body": "Last sync: {{date}}. One click renews it, so changes reach your other devices."
+      "body": "Last sync: {{date}}. One click renews it, so changes reach your other devices.",
+      "pendingTitle": "Your courses are still on their way",
+      "pendingBody": "Your keys are here already. One click brings your courses, groups and grades from {{name}}.",
+      "pendingGo": "Bring my courses"
     }
   },
   "room": {
@@ -1365,7 +1372,8 @@
       "staff": "Help for teaching staff, from course material only",
       "help": "How to do things in Havruta"
     },
-    "reattach": "The file isn't kept on this device. Attach it again and send: {{names}}"
+    "reattach": "The file isn't kept on this device. Attach it again and send: {{names}}",
+    "aiName": "Havruta AI"
   },
   "chatPresets": {
     "course": {
@@ -5960,6 +5968,10 @@
       "scan": {
         "title": "Scan a QR code, and it all shows up here",
         "body": "Or connect Google Drive."
+      },
+      "open": {
+        "title": "Open Havruta on the computer",
+        "body": "A short guide with a drawing waits there."
       }
     },
     "whatsapp": "Send link to your computer via WhatsApp",
@@ -5982,14 +5994,18 @@
     "noCamera": "We couldn't open the camera here. Scan with your phone's camera app.",
     "scanLink": "Scan a QR code",
     "cloudLink": "Bring the backup from the cloud",
-    "open": "Connect my courses"
+    "open": "Connect my courses",
+    "whyLink": "Connecting Moodle is easiest on a computer. Then everything moves to your phone.",
+    "titleLink": "It's easiest to start on your computer",
+    "hereNote": "At Ben-Gurion University a username and password are enough.",
+    "stopCamera": "Close the camera"
   },
   "gsync": {
     "title": "Connect Google for Sync & Calendar",
-    "sub": "Automatic sync with Google (computer ↔ phone)",
+    "sub": "Sync with Google (computer ↔ phone)",
     "backup": {
       "title": "The same Havruta on every device",
-      "body": "Courses, groups and progress are kept in your own Drive and reach your phone."
+      "body": "Courses, groups and progress are kept in your own Drive and reach your phone. For about an hour after signing in it updates by itself, then with one click."
     },
     "calendar": {
       "title": "Classes, assignments and exams in Google Calendar",
@@ -6003,12 +6019,12 @@
       "calendar": "Updating the calendar…"
     },
     "done": "Synced. {{count}} events in your calendar.",
-    "doneNoCal": "Backup synced. The calendar isn't connected: click again to allow it.",
+    "doneNoCal": "Backup synced. The calendar wasn't allowed: click again to allow it.",
     "lastBackup": "Backup: {{date}}",
     "lastCal": "Calendar: {{date}}",
     "off": "Google isn't set up on this copy of the site. You can connect your phone with a QR code, or pick another cloud below.",
     "demo": "The demo never connects to real accounts. In your own Havruta, Google's window opens here.",
-    "privacy": "Zero servers. The backup is kept only in your own Google Drive, with your keys and grades encrypted in it. Havruta sees only files it created: no other file or email.",
+    "privacy": "Zero servers: everything is kept only in your own Google Drive. Moodle keys and grades are encrypted. The rest (courses, notes, groups) is a regular file only you can see. Havruta sees only files it created: no other file, and no email.",
     "mail": "Want your university email too? It connects separately, through Outlook, and stays in your browser.",
     "mailLink": "Open Mail",
     "nextTitle": "Now bring it to your phone",
@@ -6016,6 +6032,20 @@
     "skip": "Skip, take me to my courses",
     "toCourses": "To my courses",
     "qr": "Connect the phone by QR",
-    "doneEmpty": "Synced. Your calendar is ready and fills up once there are classes and deadlines."
+    "doneEmpty": "Synced. Your calendar is ready and fills up once there are classes and deadlines.",
+    "doneCalFailed": "Backup synced. Google didn't update the calendar this time, try again later."
+  },
+  "joinVault": {
+    "title": "The cloud holds keys and grades from another device",
+    "body": "They are locked with that device's code, and we left them alone. Enter its code and everything works here too.",
+    "code": "The other device's code",
+    "hint": "What is saved here stays and joins in. From now on this device opens with that code too.",
+    "go": "Open and join",
+    "bad": "That isn't the other device's code. Try again.",
+    "forgot": "Don't remember the code?",
+    "replaceBody": "You can put this device's keys there instead. The keys and grades that were there are deleted. Nothing else is affected.",
+    "replace": "Replace with this device's keys",
+    "replaceConfirm": "The other device's keys and grades will be deleted from the cloud and can't be restored from there. Replace them?",
+    "joined": "Joined. Both devices now open with the same code."
   }
 }

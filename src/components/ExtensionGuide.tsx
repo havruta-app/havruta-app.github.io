@@ -126,10 +126,10 @@ export function ExtensionGuide({ onDetected, onInstall, needs = "0.1.0", bare }:
       </>) : <p className="text-sm text-slate-700">{t(isTestSite() ? "extGuide.testSite" : "extGuide.ffSoon")}</p>}
       {old && inStore && <p className="text-xs text-slate-600">{t("extGuide.updateReady")}</p>}
       {store && !inStore && <p className="text-xs text-amber-800">{t("extGuide.notInStore", { needs, store: STORE_VERSION })}</p>}
-      {!old && <p aria-live="polite" className="flex items-center gap-2 text-xs text-slate-500">
+      {!old && (store || clicked) && <p aria-live="polite" className="flex items-center gap-2 text-xs text-slate-500">
         <span aria-hidden className="h-3 w-3 shrink-0 animate-spin rounded-full border-2 border-slate-300 border-t-brand-600" /> {t(clicked ? "extGuide.refresh" : "extGuide.waiting")}
       </p>}
-      <ManualInstall onInstall={onInstall} />
+      <ManualInstall onInstall={() => { setClicked(true); onInstall?.(); }} />
     </div>
   );
 }
