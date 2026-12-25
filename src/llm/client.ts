@@ -11,31 +11,46 @@ import { isDemo } from "../demo/mode";
 
 export type Provider = "anthropic" | "openai" | "gemini";
 
-export interface ModelOption { id: string; label: string; inPerM: number; outPerM: number }
+export interface ModelOption {
+  id: string; label: string; inPerM: number; outPerM: number;
+  /** The whole request costs this much when it is longer than `over` tokens. */
+  long?: { over: number; inPerM: number; outPerM: number };
+  /** Rereading what the provider kept from the last question, as a part of the normal input price. */
+  cached?: number;
+}
 
 /** Prices are USD per 1M tokens, used only for the local cost estimate. */
 export const MODELS: Record<Provider, ModelOption[]> = {
   anthropic: [
-    { id: "claude-opus-5-5", label: "Claude Opus 5.5", inPerM: 4, outPerM: 20 },
-    { id: "claude-sonnet-5-5", label: "Claude Sonnet 5.5", inPerM: 2, outPerM: 10 },
-    { id: "claude-haiku-5-5", label: "Claude Haiku 5.5", inPerM: 0.1, outPerM: 0.5 },
+    { id: "claude-opus-5-6", label: "Claude Opus 5.6", inPerM: 4, outPerM: 20, cached: 0.05 },
+    { id: "claude-sonnet-5-6", label: "Claude Sonnet 5.6", inPerM: 2, outPerM: 10, cached: 0.05 },
+    { id: "claude-haiku-5-5", label: "Claude Haiku 5.5", inPerM: 0.1, outPerM: 0.5, cached: 0.1, long: { over: 100_000, inPerM: 0.5, outPerM: 2.5 } },
+    { id: "claude-opus-5-5", label: "Claude Opus 5.5", inPerM: 4, outPerM: 20, cached: 0.05 },
+    { id: "claude-sonnet-5-5", label: "Claude Sonnet 5.5", inPerM: 2, outPerM: 10, cached: 0.05 },
   ],
-  // Model ids for other providers are user-editable in Settings; these are placeholders.
-  openai: [{ id: "gpt-5", label: "OpenAI (custom model id)", inPerM: 0, outPerM: 0 }],
-  gemini: [{ id: "gemini-2.5-pro", label: "Gemini (custom model id)", inPerM: 0, outPerM: 0 }],
+  // Model ids for other providers are user-editable in Settings; these are where they start.
+  openai: [{ id: "gpt-6.1-sol", label: "OpenAI (custom model id)", inPerM: 0, outPerM: 0 }],
+  // The price from January 1, 2027 (half of it until then).
+  gemini: [{ id: "gemini-3.8-flash", label: "Gemini 3.8 Flash", inPerM: 1.5, outPerM: 7.5 }],
 };
+/** Models their provider has switched off, and what it says to use instead. OpenAI ended gpt-5 on December 11, 2026. */
+const RETIRED: Record<string, string> = { "gpt-5": "gpt-6.1-sol", "gpt-5-2025-08-07": "gpt-6.1-sol" };
 
 export const keyName = (p: Provider) => `llm:${p}`;
 
 export interface LlmSettings { provider: Provider; model: string; monthlyBudgetUsd: number; /** Prices the student copied from the provider's site, for models that are not listed here: dollars per million tokens. */ prices?: Record<string, { in: number; out: number }> }
 /** The price of a model: ours when it is listed, else what the student wrote. Null: unknown, so no budget can be kept. */
-export function priceOf(s: Pick<LlmSettings, "provider" | "model" | "prices">): { in: number; out: number } | null {
+export function priceOf(s: Pick<LlmSettings, "provider" | "model" | "prices">, input = 0): { in: number; out: number } | null {
   const m = MODELS[s.provider].find((x) => x.id === s.model && x.outPerM > 0), own = s.prices?.[s.model];
-  return m ? { in: m.inPerM, out: m.outPerM } : own && own.in > 0 && own.out > 0 ? own : null;
+  const at = m?.long && input > m.long.over ? m.long : m;
+  return at ? { in: at.inPerM, out: at.outPerM } : own && own.in > 0 && own.out > 0 ? own : null;
 }
-export const DEFAULT_LLM: LlmSettings = { provider: "anthropic", model: "claude-opus-5-5", monthlyBudgetUsd: 5 };
+export const DEFAULT_LLM: LlmSettings = { provider: "anthropic", model: "claude-opus-5-6", monthlyBudgetUsd: 5 };
 
-export async function getLlmSettings() { return getKV<LlmSettings>("settings.llm", DEFAULT_LLM); }
+export async function getLlmSettings(): Promise<LlmSettings> {
+  const s = await getKV<LlmSettings>("settings.llm", DEFAULT_LLM);
+  return s.provider === "openai" && Object.hasOwn(RETIRED, s.model) ? { ...s, model: RETIRED[s.model] } : s;
+}
 
 /** A file sent with a chat message: PDFs and images as base64, text files as text. */
 export interface ChatAttachment { name: string; mime: string; size: number; data?: string; text?: string }
@@ -63,9 +78,12 @@ function monthKey() { const d = new Date(); return `usage.${d.getFullYear()}-${d
 export async function monthSpend() { return getKV<number>(monthKey(), 0); }
 async function addSpend(usd: number) { if (usd > 0) await db.transaction("rw", db.kv, async () => setKV(monthKey(), (await monthSpend()) + usd)); }
 
-function estimate(s: LlmSettings, input: number, output: number): number {
-  const p = priceOf(s);
-  return p ? (input * p.in + output * p.out) / 1_000_000 : 0;
+/** `input` is everything the model read; what it reread from, or stored in, the provider's cache is part of it. */
+function estimate(s: LlmSettings, input: number, output: number, cache = { read: 0, written: 0 }): number {
+  const p = priceOf(s, input);
+  if (!p) return 0;
+  const rate = MODELS[s.provider].find((m) => m.id === s.model)?.cached ?? 0.1;
+  return ((input - cache.read * (1 - rate) + cache.written * 0.25) * p.in + output * p.out) / 1_000_000;
 }
 
 /** Rough token count before sending: Hebrew takes more tokens per character than English. */
@@ -163,7 +181,7 @@ async function streamAnthropic(apiKey: string, s: LlmSettings, o: ChatOptions): 
     system,
     messages,
   };
-  // Server-side fallback on refusal (Opus 5.5 / Sonnet 5.5); Haiku has no server-side fallback.
+  // Server-side fallback on refusal (Opus and Sonnet); Haiku has no server-side fallback.
   const betas = model !== "claude-haiku-5-5" ? ["server-side-fallback-2026-07-01"] : [];
   const stream = client.beta.messages.stream({ ...params, betas, ...(betas.length ? { fallbacks: "default" as const } : {}) }, { signal: o.signal });
 
@@ -173,11 +191,10 @@ async function streamAnthropic(apiKey: string, s: LlmSettings, o: ChatOptions): 
     }
     const msg = await stream.finalMessage();
     if (msg.stop_reason === "refusal") throw new LlmError("The model declined this request", "REFUSAL");
-    const cached = msg.usage.cache_read_input_tokens ?? 0;
-    const input = msg.usage.input_tokens + cached + (msg.usage.cache_creation_input_tokens ?? 0);
+    const cache = { read: msg.usage.cache_read_input_tokens ?? 0, written: msg.usage.cache_creation_input_tokens ?? 0 };
+    const input = msg.usage.input_tokens + cache.read + cache.written;
     const output = msg.usage.output_tokens;
-    // Cache reads cost a tenth of normal input.
-    return { input, output, costUsd: estimate(s, input - cached * 0.9, output) };
+    return { input, output, costUsd: estimate(s, input, output, cache) };
   } catch (e) {
     if (e instanceof LlmError) throw e;
     if (e instanceof Anthropic.APIUserAbortError) throw new DOMException("Stopped", "AbortError");

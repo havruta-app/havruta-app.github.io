@@ -6,7 +6,7 @@ import { vault } from "../src/crypto/vault";
 import { BACKUP, syncNow, VAULT } from "../src/cloud";
 import type { CloudProvider } from "../src/cloud/types";
 import { isDue, newCard, review } from "../src/study/srs";
-import { monthSpend, priceOf, streamChat } from "../src/llm/client";
+import { MODELS, getLlmSettings, monthSpend, priceOf, streamChat } from "../src/llm/client";
 import { fetchJson, OURS } from "../src/schedule/source";
 import { detectRoles } from "../src/moodle/sync";
 
@@ -50,22 +50,34 @@ describe("the AI budget", () => {
   const ask = { system: "s".repeat(3600), turns: [{ role: "user" as const, text: "hi" }], onText: () => {} };
   const line = (o: unknown) => new TextEncoder().encode(`data: ${JSON.stringify(o)}\n\n`);
   beforeEach(async () => { await vault.create("123456"); await vault.set("llm:openai", "k"); });
-  const settings = (prices?: Record<string, { in: number; out: number }>) => setKV("settings.llm", { provider: "openai", model: "gpt-5", monthlyBudgetUsd: 1, prices });
+  const settings = (prices?: Record<string, { in: number; out: number }>) => setKV("settings.llm", { provider: "openai", model: "some-model", monthlyBudgetUsd: 1, prices });
   it("holds for another provider once its price is written", async () => {
     vi.stubGlobal("fetch", async () => new Response(new ReadableStream({ start(c) { c.enqueue(line({ choices: [{ delta: { content: "ok" } }] })); c.enqueue(line({ usage: { prompt_tokens: 500_000, completion_tokens: 100_000 } })); c.close(); } })));
     await settings(); await streamChat(ask); expect(await monthSpend()).toBe(0);
-    await settings({ "gpt-5": { in: 1, out: 10 } }); await streamChat(ask);
+    await settings({ "some-model": { in: 1, out: 10 } }); await streamChat(ask);
     expect(await monthSpend()).toBeCloseTo(1.5);
     await expect(streamChat(ask)).rejects.toMatchObject({ code: "BUDGET" });
   });
   it("an answer stopped in the middle is counted, a refused key is not", async () => {
-    await settings({ "gpt-5": { in: 10, out: 10 } });
+    await settings({ "some-model": { in: 10, out: 10 } });
     vi.stubGlobal("fetch", async () => new Response("bad", { status: 401 }));
     await expect(streamChat(ask)).rejects.toMatchObject({ code: "BAD_KEY" });
     expect(await monthSpend()).toBe(0);
     vi.stubGlobal("fetch", async () => new Response(new ReadableStream({ start(c) { c.enqueue(line({ choices: [{ delta: { content: "half an answer" } }] })); setTimeout(() => c.error(new DOMException("x", "AbortError")), 5); } })));
     await expect(streamChat(ask)).rejects.toThrow();
     expect(await monthSpend()).toBeGreaterThan(0.009);
+  });
+  it("a model its provider switched off is replaced, and another choice is left alone", async () => {
+    await setKV("settings.llm", { provider: "openai", model: "gpt-5", monthlyBudgetUsd: 1 });
+    expect((await getLlmSettings()).model).not.toBe("gpt-5");
+    await setKV("settings.llm", { provider: "openai", model: "gpt-5.5", monthlyBudgetUsd: 1 });
+    expect((await getLlmSettings()).model).toBe("gpt-5.5");
+    for (const p of Object.values(MODELS)) expect(p.map((m) => m.id)).not.toContain("gpt-5");
+  });
+  it("a long question to Haiku costs its long price, for all of it", () => {
+    const haiku = { provider: "anthropic" as const, model: "claude-haiku-5-5" };
+    expect(priceOf(haiku, 100_000)).toEqual({ in: 0.1, out: 0.5 });
+    expect(priceOf(haiku, 100_001)).toEqual({ in: 0.5, out: 2.5 });
   });
   it("a price needs both numbers, and ours wins", () => {
     expect(priceOf({ provider: "openai", model: "m", prices: { m: { in: 1, out: 0 } } })).toBeNull();
