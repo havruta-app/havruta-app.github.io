@@ -95,17 +95,36 @@ export function HistoryList({ list, current, onOpen, onRename, onDelete, onClear
   );
 }
 
-/** No key yet: what it is, why it is private, and what still works. */
-export function SetupCard({ onLeave }: { onLeave?: () => void }) {
+/** No AI key: a search of the material on this device, which needs none. The key is one small line below it. */
+export function LocalSearch({ value, onChange, onSearch, many, unread, onRead, onLeave }: { value: string; onChange: (v: string) => void; onSearch: () => void; /** Not one course: all of them. */ many: boolean; unread: FileSource[]; onRead?: (f: FileSource) => Promise<void>; onLeave?: () => void }) {
   const { t } = useTranslation();
+  const [read, setRead] = useState<{ n: number; of: number } | null>(null);
+  const live = useRef(true);
+  useEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
+  const readAll = async () => {
+    const list = [...unread]; // each file leaves `unread` when it is in
+    for (let i = 0; i < list.length && live.current; i++) { setRead({ n: i + 1, of: list.length }); await onRead!(list[i]); }
+    if (live.current) setRead(null);
+  };
   return (
-    <div className="card rounded-2xl bg-white p-4" data-ai-setup>
-      <p className="font-semibold text-slate-900"><AppIcon n="key" /> {t("chat.setupTitle")}</p>
-      <ul className="mt-2 space-y-1.5 text-sm text-slate-600">
-        {(["setup1", "setup2", "setup3"] as const).map((k) => <li key={k} className="flex gap-2"><span className="mt-0.5 text-emerald-700"><AppIcon n="check" /></span><span>{t(`chat.${k}`)}</span></li>)}
-      </ul>
-      <a href="#/settings" onClick={() => { onLeave?.(); sessionStorage.setItem("havruta.scrollTo", "set-ai"); setTimeout(() => dispatchEvent(new Event("havruta:settings-jump")), 50); }}
-        className="mt-3 inline-flex min-h-10 items-center rounded-xl bg-brand-700 px-4 text-sm font-semibold text-white hover:bg-brand-800">{t("chat.addKey")}</a>
+    <div className="mx-auto w-full max-w-2xl space-y-3 py-2" data-local-search>
+      <h2 className="text-base font-bold text-slate-900 sm:text-lg">{t(many ? "chat.findAll" : "chat.findTitle")}</h2>
+      <form role="search" className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (value.trim()) onSearch(); }}>
+        <label className="flex min-h-12 min-w-0 flex-1 items-center gap-2 rounded-xl border border-slate-300 bg-white px-3 text-slate-500 focus-within:border-brand-600">
+          <AppIcon n="search" /><input type="search" value={value} onChange={(e) => onChange(e.target.value)} dir="auto" enterKeyHint="search" placeholder={t(many ? "chat.findPhAll" : "chat.findPh")} aria-label={t(many ? "chat.findAll" : "chat.findTitle")} className="min-h-11 min-w-0 flex-1 bg-transparent text-base text-slate-900 outline-none sm:text-sm" />
+        </label>
+        <Button type="submit" className="min-h-12 shrink-0" disabled={!value.trim()}>{t("chat.localSend")}</Button>
+      </form>
+      <p className="text-sm text-slate-600">{t("chat.findNote")}</p>
+      {onRead && (read || unread.length > 0) && <button type="button" disabled={!!read} onClick={() => void readAll()} data-read-all className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-start text-sm font-medium text-slate-800 hover:border-brand-400 disabled:opacity-70">
+        <AppIcon n={read ? "hourglass" : "plus"} /> {read ? t("chat.readingAll", read) : t("chat.readAll", { count: unread.length })}
+      </button>}
+      <details className="group text-sm" data-ai-setup>
+        <summary className="inline-flex min-h-9 cursor-pointer list-none items-center gap-1.5 rounded-full bg-white px-3 text-xs font-medium text-slate-600 ring-1 ring-slate-200 hover:text-slate-900 [&::-webkit-details-marker]:hidden"><AppIcon n="key" /> {t("chat.keyPill")} <span className="transition group-open:rotate-180"><AppIcon n="chevron" /></span></summary>
+        <ul className="mt-2 space-y-1 text-slate-600">{(["setup1", "setup2"] as const).map((k) => <li key={k} className="flex gap-2"><span className="mt-0.5 text-emerald-700"><AppIcon n="check" /></span><span>{t(`chat.${k}`)}</span></li>)}</ul>
+        <a href="#/settings" onClick={() => { onLeave?.(); sessionStorage.setItem("havruta.scrollTo", "set-ai"); setTimeout(() => dispatchEvent(new Event("havruta:settings-jump")), 50); }}
+          className="mt-2 inline-flex min-h-10 items-center rounded-xl border border-slate-300 bg-white px-4 font-semibold text-slate-800 hover:bg-slate-50">{t("chat.addKey")}</a>
+      </details>
     </div>
   );
 }

@@ -51,7 +51,7 @@ const pages = [
     password: "הסיסמה נשלחת ישירות ל-Moodle של האוניברסיטה, ולא נשמרת בחברותא",
   },
   {
-    id: "haifa", chip: "לסטודנטים בחיפה", title: "חברותא לאוניברסיטת חיפה · כל הקורסים במקום אחד",
+    id: "haifa", off: true, chip: "לסטודנטים בחיפה", title: "חברותא לאוניברסיטת חיפה · כל הקורסים במקום אחד",
     desc: "הגשות, חומרים, ציונים, מערכת שעות ויומן מה-Moodle, באפליקציה אחת. חינם, בלי הרשמה.",
     card: ["כל הסמסטר בחיפה", "במקום אחד"], sub: "הגשות · מערכת שעות · ציונים · הכנה למבחנים", shots: ["dash", "sched"],
     lead: "חברותא מתחברת ל-Moodle של אוניברסיטת חיפה, ומסדרת את כל הסמסטר במסך אחד.",
@@ -179,7 +179,21 @@ ${(p.steps ?? ["נכנסים, רצוי מהמחשב, ובוחרים קוד שמ�
 fs.mkdirSync(path.join(PUB, "share"), { recursive: true });
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1200, height: 630 } });
-for (const p of [general, ...pages]) {
+// `off`: the page is not offered now, and its address leads to the app. Its texts stay here for when it is.
+for (const p of pages.filter((p) => p.off)) fs.writeFileSync(path.join(PUB, `${p.id}.html`), `<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta http-equiv="refresh" content="0; url=./">
+<link rel="canonical" href="${SITE}">
+<title>חברותא</title>
+</head>
+<body><p><a href="./">מעבר לחברותא</a></p></body>
+</html>
+`);
+for (const p of [general, ...pages.filter((p) => !p.off)]) {
   await page.setContent(card(p)); await page.evaluate(async () => { await document.fonts.ready; await Promise.all([...document.images].map((i) => i.decode())); });
   const over = await page.evaluate(() => [...document.querySelectorAll("h1,p,.f")].some((e) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().left < 510; }));
   const f = p === general ? path.join(PUB, "og-image.jpg") : path.join(PUB, "share", `${p.id}.jpg`);
@@ -194,7 +208,7 @@ for (const p of [general, ...pages]) {
   };
 }
 await page.setViewportSize({ width: 440, height: 880 });
-for (const n of new Set(pages.flatMap((p) => p.shots))) {
+for (const n of new Set(pages.filter((p) => !p.off).flatMap((p) => p.shots))) {
   await page.setContent(`<body style="margin:0"><img src="${shot(n)}" style="width:440px;display:block">`); await page.evaluate(() => document.images[0].decode());
   await page.screenshot({ path: path.join(PUB, "share", `${n}.jpg`), type: "jpeg", quality: 78 });
 }

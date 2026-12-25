@@ -142,6 +142,16 @@ export async function buildRequest(sources: Source[], question: string, before =
     cites,
   };
 }
+/** Without an AI: only the places where the words are written, the facts (deadlines, course page) line by line too. */
+const TAB: Partial<Record<SourceKind, string>> = { deadlines: "assignments", outline: "materials", grades: "grades", grading: "grades" };
+export async function findLocal(sources: Source[], question: string, k = 5): Promise<Passage[]> {
+  const on = sources.filter((s) => !s.off);
+  const facts = on.filter((s) => s.text).flatMap((s): Passage[] => s.text!.split("\n").filter((l) => l.trim() && !l.startsWith("# "))
+    .map((text) => ({ label: s.label, text, ...(s.courseId && TAB[s.kind] ? { go: { to: "hash", hash: `#/course/${encodeURIComponent(s.courseId)}?tab=${TAB[s.kind]}` } } : {}) })));
+  const all = [...facts, ...(await Promise.all(on.filter((s) => s.load).map((s) => s.load!()))).flat()];
+  const chunks: Chunk[] = all.map((p, i) => ({ id: String(i), docId: "", courseId: "", docTitle: "", page: 0, index: i, text: `${p.label}\n${p.text}\n${p.find ?? ""}` }));
+  return search(chunks, question, k).map((h) => all[h.chunk.index]);
+}
 /** Characters the next question will carry besides the conversation. */
 export const requestSize = (sources: Source[]) => { const on = sources.filter((s) => !s.off); return on.reduce((n, s) => n + (s.text?.length ?? 0), 0) + Math.min(MAX_PASSAGES * 850, on.filter((s) => s.load).reduce((n, s) => n + s.size, 0)); };
 

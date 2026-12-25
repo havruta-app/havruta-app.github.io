@@ -7,10 +7,10 @@ import { saveToCloud } from "../cloud";
 import { createPost } from "../social/nostr";
 import { db, getKV } from "../db/db";
 import { isDemo } from "../demo/mode";
-import { CITE_RULES, buildRequest, courseSources, coursesFor, dropCites, requestSize, type Jump, type Labels, type Passage, type Source } from "../chat/sources";
+import { CITE_RULES, buildRequest, findLocal, courseSources, coursesFor, dropCites, requestSize, type Jump, type Labels, type Passage, type Source } from "../chat/sources";
 import { clearChats, deleteChat, listChats, renameChat, saveChat, titleOf, type Conversation, type StoredTurn } from "../chat/history";
 import { noteTitle, saveNote, toMarkdown, type Make } from "../chat/actions";
-import { HistoryList, MakeDialog, SetupCard, SourceBar } from "../chat/ui";
+import { HistoryList, MakeDialog, LocalSearch, SourceBar } from "../chat/ui";
 import { PREFS_KEY, type CoursePrefs } from "../courses/prefs";
 import { newDraft, type PersonalDraft } from "../planner/personal";
 import { CiteContext, CiteNames, Markdown } from "./Markdown";
@@ -56,6 +56,7 @@ async function toAttachment(name: string, blob: Blob): Promise<ChatAttachment> {
  * become a note, flashcards, a quiz or a task. Earlier conversations stay on the device. Without a key or a
  * connection it still searches the material and shows the closest passages.
  */
+const clip = (s: string) => (s.length > 220 ? `${s.slice(0, 220).trimEnd()}…` : s);
 export function AiChat({ scope, about, who = "student", courseId, everything, context, contextLabel, extra, presets, courseHash, groupId, shareTitle, files = [], onInsert, insertLabel, compact, fill, seed, onJump }: {
   scope: string;
   about: string;
@@ -198,13 +199,13 @@ export function AiChat({ scope, about, who = "student", courseId, everything, co
         if (ids.length) use = [...sources, ...await courseSources(ids, { lang, L, staff: who === "staff", many: true })];
       }
       const prev = from.slice(-2).map((x) => (x.role === "assistant" ? dropCites(x.text).slice(-300) : x.text.slice(0, 400))).join("\n");
-      const req = await buildRequest(use, msg, prev);
-      cites = req.cites;
       if (!canAsk) {
         local = true;
-        out = cites.length ? `${t("chat.localFound")}\n\n${cites.slice(0, 5).map((c, i) => `- ${c.text.replace(/\s+/g, " ").replace(/[`#*|>]/g, "").slice(0, 220).trim()}… [${i + 1}]`).join("\n")}` : t("chat.localNone");
+        cites = await findLocal(use, msg);
+        out = cites.length ? `${t("chat.localFound")}\n\n${cites.map((c, i) => `- ${clip(c.text.replace(/\s+/g, " ").replace(/[`#*|>]/g, "").replace(/^\s*-\s+/, "").trim())} [${i + 1}]`).join("\n")}` : t("chat.localNone");
       } else {
-        const api = apiTurns(list);
+        const req = await buildRequest(use, msg, prev), api = apiTurns(list);
+        cites = req.cites;
         api[api.length - 1] = { ...api[api.length - 1], text: `${req.block}${msg}` };
         const u = await streamChat({ system, context: req.context || undefined, turns: api, onText: (d) => { out += d; if (!ac.signal.aborted) setStreaming(out); }, signal: ac.signal });
         if (!ac.signal.aborted) setSpent((s) => s + u.costUsd);
@@ -286,6 +287,7 @@ export function AiChat({ scope, about, who = "student", courseId, everything, co
     })() }] : []),
   ];
 
+  const front = !hasKey && !demo && showPresets; // no key and nothing asked yet: the search is the screen
   const answer = (m: StoredTurn, i: number) => (
     <div className="w-full min-w-0 rounded-2xl rounded-se-sm bg-white px-3.5 py-3 shadow-sm ring-1 ring-slate-200 sm:max-w-[94%] sm:px-4" data-answer>
       <p className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-slate-500"><DuoMoodAvatar size={24} /> {m.local ? t("chat.localBadge") : t("chat.aiName")}</p>
@@ -320,7 +322,7 @@ export function AiChat({ scope, about, who = "student", courseId, everything, co
             onDelete={(c) => { const cur = c.id === chatId; if (cur) { gone.current.add(c.id); openChat(null); setShowHistory(true); } void deleteChat(scope, c.id).then(() => listChats(scope)).then((l) => { setChats(l); toast(t("chat.deleted"), 6000, { label: t("dnd.undo"), run: () => { gone.current.delete(c.id); void saveChat(scope, c).then(() => listChats(scope)).then(setChats); } }); }); }}
             onClear={() => { gone.current.add(chatId); openChat(null); void clearChats(scope).then(() => setChats([])); }} />
         ) : <>
-          {!hasKey && !demo && showPresets && <SetupCard onLeave={onJump} />}
+          {front && <LocalSearch value={draft} onChange={setDraft} onSearch={() => void send(draft)} many={!courseId} unread={unread} onRead={courseId ? read : undefined} onLeave={onJump} />}
           {showPresets && canAsk && (
             <div className="space-y-2">
               <div className="flex items-center gap-3 py-1"><DuoMoodAvatar size={64} /><p className="min-w-0 flex-1 text-sm text-slate-700">{t("chat.start")}</p></div>
@@ -390,7 +392,7 @@ export function AiChat({ scope, about, who = "student", courseId, everything, co
             ))}
           </div>
         )}
-        <div className="flex items-end gap-1.5">
+        {!front && <div className="flex items-end gap-1.5">
           <button type="button" onClick={() => (files.length ? setShowFiles((x) => !x) : fileRef.current?.click())} className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl text-lg text-slate-600 hover:bg-slate-100" title={t("chat.attach")} aria-label={t("chat.attach")}><AppIcon n="clip" /></button>
           <textarea ref={inputRef} rows={1} value={draft} onChange={(e) => setDraft(e.target.value)} aria-label={t("chat.placeholder")} enterKeyHint="send"
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(draft); } }}
@@ -399,7 +401,7 @@ export function AiChat({ scope, about, who = "student", courseId, everything, co
           {busy
             ? <Button type="button" variant="subtle" className="min-h-11 shrink-0" onClick={() => abort.current?.abort()}><AppIcon n="stop" /> {t("ai.stop")}</Button>
             : <Button type="submit" className="min-h-11 shrink-0" disabled={!draft.trim()}>{t(canAsk ? "chat.send" : "chat.localSend")}</Button>}
-        </div>
+        </div>}
         <input ref={fileRef} type="file" className="hidden" accept=".pdf,image/*,.txt,.md,.py,.c,.h,.cpp,.java,.js,.ts,.json,.csv,.tex,.m,.r,.sql"
           onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void addFile(f.name, f); }} />
         {canAsk && <p className="px-1 text-[11px] tabular-nums text-slate-500">

@@ -2,7 +2,7 @@
 import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { db, setKV, type Course } from "../src/db/db";
-import { buildRequest, courseSources, coursesFor, cut, deadlineLines, dropCites, gradeLines, pick, type Labels } from "../src/chat/sources";
+import { buildRequest, findLocal, courseSources, coursesFor, cut, deadlineLines, dropCites, gradeLines, pick, type Labels, type Source } from "../src/chat/sources";
 import { clearChats, deleteChat, listChats, renameChat, saveChat } from "../src/chat/history";
 import { noteTitle, saveCards, saveNote, toMarkdown } from "../src/chat/actions";
 import { demoAnswer, demoStream, linkSources, readSources } from "../src/demo/chat";
@@ -185,5 +185,18 @@ describe("demo answers", () => {
   it("reads its own source block", () => {
     expect(readSources(ask("x").turns[0].text)).toMatchObject([{ id: 1, name: "Lecture 4 · p. 15" }]);
     expect(linkSources("a {{nothing}}.", [])).toBe("a.");
+  });
+});
+
+describe("search without an AI key", () => {
+  const src: Source[] = [
+    { id: "d", kind: "deadlines", courseId: "c 1", label: "Open", size: 1, text: "# Not submitted yet in X\n- Homework 3: 1 Jan\n- Essay: 2 Jan" },
+    { id: "n", kind: "note", label: "Notes", size: 1, load: async () => [{ label: "Notes", text: "AVL trees rotate" }] },
+  ];
+  it("finds a deadline by its line, with the way to it, and nothing that does not match", async () => {
+    expect(await findLocal(src, "homework 3")).toEqual([{ label: "Open", text: "- Homework 3: 1 Jan", go: { to: "hash", hash: "#/course/c%201?tab=assignments" } }]);
+    expect((await findLocal(src, "rotate")).map((p) => p.text)).toEqual(["AVL trees rotate"]);
+    expect(await findLocal(src, "photosynthesis")).toEqual([]);
+    expect(await findLocal([{ ...src[0], off: true }], "essay")).toEqual([]);
   });
 });

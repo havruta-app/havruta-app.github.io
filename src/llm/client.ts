@@ -17,6 +17,8 @@ export interface ModelOption {
   long?: { over: number; inPerM: number; outPerM: number };
   /** Rereading what the provider kept from the last question, as a part of the normal input price. */
   cached?: number;
+  /** Not checked at the provider: shown as an estimate, and a price the student writes replaces it. */
+  estimated?: boolean;
 }
 
 /** Prices are USD per 1M tokens, used only for the local cost estimate. */
@@ -29,7 +31,8 @@ export const MODELS: Record<Provider, ModelOption[]> = {
     { id: "claude-sonnet-5-5", label: "Claude Sonnet 5.5", inPerM: 2, outPerM: 10, cached: 0.05 },
   ],
   // Model ids for other providers are user-editable in Settings; these are where they start.
-  openai: [{ id: "gpt-6.1-sol", label: "OpenAI (custom model id)", inPerM: 0, outPerM: 0 }],
+  // OpenAI: as published by price trackers (December 2026), not read from OpenAI itself. So it is shown as an estimate and the student's own price wins.
+  openai: [{ id: "gpt-6.1-sol", label: "GPT-6.1 Sol", inPerM: 2, outPerM: 10, cached: 0.05, long: { over: 272_000, inPerM: 4, outPerM: 15 }, estimated: true }],
   // The price from January 1, 2027 (half of it until then).
   gemini: [{ id: "gemini-3.8-flash", label: "Gemini 3.8 Flash", inPerM: 1.5, outPerM: 7.5 }],
 };
@@ -42,6 +45,7 @@ export interface LlmSettings { provider: Provider; model: string; monthlyBudgetU
 /** The price of a model: ours when it is listed, else what the student wrote. Null: unknown, so no budget can be kept. */
 export function priceOf(s: Pick<LlmSettings, "provider" | "model" | "prices">, input = 0): { in: number; out: number } | null {
   const m = MODELS[s.provider].find((x) => x.id === s.model && x.outPerM > 0), own = s.prices?.[s.model];
+  if (m?.estimated && own && own.in > 0 && own.out > 0) return own;
   const at = m?.long && input > m.long.over ? m.long : m;
   return at ? { in: at.inPerM, out: at.outPerM } : own && own.in > 0 && own.out > 0 ? own : null;
 }
