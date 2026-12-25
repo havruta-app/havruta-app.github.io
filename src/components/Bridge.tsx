@@ -8,7 +8,7 @@ import { useTranslation } from "react-i18next";
 import { useAllTexts } from "../i18n";
 import { SITE_URL, whatsappUrl } from "../social/share";
 import { INSTITUTIONS, pickedOnMap } from "../moodle/institutions";
-import { isTestSite, storeHas } from "../moodle/extensionLinks";
+import { isTestSite, RELOGIN_VERSION, storeHas } from "../moodle/extensionLinks";
 import { track } from "../usageLazy";
 import { Button } from "./ui";
 import { toast } from "./fx";
@@ -25,7 +25,7 @@ export function computerLink(from = cameFrom()): string {
 const from = (id?: string) => INSTITUTIONS.find((i) => i.id === (id ?? pickedOnMap() ?? `il-${cameFrom()}`));
 export const phoneIsFine = (id?: string) => !!from(id)?.passwordFirst;
 /** Its Moodle needs a newer extension than the store has: on the computer too it is a copied link for now, so no "one click" is promised. */
-export const linkOnly = (id?: string) => !!from(id)?.launchNeedsRelogin && !storeHas("0.9.0");
+export const linkOnly = (id?: string) => !!from(id)?.launchNeedsRelogin && !storeHas(RELOGIN_VERSION);
 
 const steps = (link: boolean): [IconName, string][] => [link ? ["layers", "open"] : ["puzzle", "install"], ["cap", "login"], ["qr", "scan"]];
 const quiet = "min-h-11 px-2 text-sm font-medium text-slate-600 underline-offset-4 hover:text-slate-900 hover:underline";

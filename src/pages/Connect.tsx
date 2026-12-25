@@ -2,7 +2,7 @@ import { createPortal } from "react-dom";
 import { vault } from "../crypto/vault";
 import { useFocusTrap } from "../components/useFocusTrap";
 import { ExtensionGuide } from "../components/ExtensionGuide";
-import { browserFamily, STORE_VERSION, storeFor, storeHas } from "../moodle/extensionLinks";
+import { browserFamily, RELOGIN_VERSION, STORE_VERSION, storeFor, storeHas } from "../moodle/extensionLinks";
 import { storePairLink } from "../moodle/pairLink";
 import { LinkGuide } from "../components/LinkGuide";
 import { AddressCheck } from "../components/AddressCheck";
@@ -69,10 +69,9 @@ export function Connect() {
   const browserLogin = !inst || inst.auth.includes("sso");
   const passwordFirst = !!inst?.passwordFirst;
   const relogin = !!inst?.launchNeedsRelogin;
-  // There an extension without session mode ends on Moodle's error page, and the copied link gives more than session mode
-  // does (submitting, the phone). So the link comes first, and the extension is offered only in a version that works.
-  const linkFirst = relogin && !passwordFirst;
-  const extWorks = !linkFirst || (hasExt ? !extensionOutdated(extensionVersion(), "0.9.0") : storeHas("0.9.0"));
+  // There an older extension ends on Moodle's error page. Until the student (or the store) has one that renews the
+  // login by itself, the copied link comes first and the extension is not offered.
+  const linkFirst = relogin && !passwordFirst && !(hasExt ? !extensionOutdated(extensionVersion(), RELOGIN_VERSION) : storeHas(RELOGIN_VERSION));
   // Copy-the-link login: started here, finished when the student pastes Moodle's app link.
   const [linkStarted, setLinkStarted] = useState(() => !!pendingLinkLogin());
   // What went wrong with the pasted link, shown right under the paste field (never silently ignored).
@@ -271,7 +270,7 @@ export function Connect() {
               <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-emerald-600 text-xs font-bold text-white">2</span>
               <div className="min-w-0 flex-1 space-y-1">
                 <p>{t("connect.link.step2")}</p>
-                <LinkGuide ext={!passwordFirst && extWorks} />
+                <LinkGuide ext={!passwordFirst && !linkFirst} />
               </div>
             </li>
             <li className="flex gap-3">
@@ -292,7 +291,7 @@ export function Connect() {
         </section>;
 
   // One click with the extension is the way on a computer. Everything else waits, folded, below it.
-  const extFirst = !noKey && !blocked && browserLogin && !passwordFirst && extWorks && family !== "other";
+  const extFirst = !noKey && !blocked && browserLogin && !passwordFirst && !linkFirst && family !== "other";
   const [other, setOther] = useState(() => linkStarted || (!store && !hasExtension()));
   // Firefox has no store page yet: a promise of one click with no button under it helps nobody, so the link comes first there.
   const later = extFirst && !hasExt && family === "firefox" && !store;
