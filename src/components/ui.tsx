@@ -25,7 +25,7 @@ export function Card({ children, className = "", style }: { children: ReactNode;
   return <section className={`card rounded-2xl bg-white p-5 shadow-sm ${className}`} style={style}>{children}</section>;
 }
 
-export function Field({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
+export function Field({ label, hint, children }: { label: ReactNode; hint?: ReactNode; children: ReactNode }) {
   return (
     <label className="block space-y-1">
       <span className="text-sm font-medium text-slate-700">{label}</span>

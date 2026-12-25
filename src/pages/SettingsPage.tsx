@@ -105,7 +105,7 @@ export function SettingsPage() {
   }, []);
   return (
     <div className="mx-auto max-w-2xl space-y-4">
-      <PageTitle n="sliders" tone="slate">{t("settings.title")}</PageTitle>
+      <PageTitle n="gear" tone="slate">{t("settings.title")}</PageTitle>
       <div className="flex items-center gap-3 text-sm">
         <span className="text-slate-500">{t("settings.groupsHint")}</span>
         <button type="button" className="ms-auto font-medium text-brand-700 hover:underline" onClick={() => setAll(openIds.length < GROUPS.length)}>
@@ -117,7 +117,7 @@ export function SettingsPage() {
         <Card className="space-y-3" >
           <div id="set-profile" className="scroll-mt-28 space-y-3">
             <ProfileCard />
-            <Field label={t("settings.language")}>
+            <Field label={<><AppIcon n="globe" /> {t("settings.language")}</>}>
               <Select value={i18n.language} onChange={(e) => void setLanguage(e.target.value)}>
                 {LANGUAGES.map((l) => <option key={l.code} value={l.code}>{l.label}</option>)}
               </Select>

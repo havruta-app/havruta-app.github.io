@@ -228,7 +228,6 @@ export default function App() {
     ...(hasHours ? [{ id: "hours", label: t("nav.hours"), icon: "heart" as const, tone: "rose" as const, group: "tools" as const }] : []),
     ...(ownerDevice ? [{ id: "admin", label: t("nav.admin"), icon: "shield" as const, tone: "slate" as const, group: "end" as const }] : []),
     { id: "news", label: t("nav.news"), icon: "megaphone", tone: "rose", group: "end" },
-    { id: "settings", label: t("nav.settings"), icon: "sliders", tone: "slate", group: "end" },
   ];
   // Small counters on the menu: deadlines in the next 24 hours, grades not seen yet.
   const badges = useLiveQuery(async () => {
@@ -313,20 +312,21 @@ export default function App() {
       <div className={`min-w-0 flex-1 ${bar ? "ws-bar" : ""} ${view.split ? "ws-split" : ""}`}>
         <header className={`glass sticky top-0 z-20 border-b border-slate-200/70 ${shell ? "md:hidden" : ""}`}>
           <div className="mx-auto flex max-w-6xl items-center gap-2 px-4 py-2.5 sm:gap-3">
-            <a href="#/" className="group flex min-h-11 items-center gap-2 font-extrabold text-slate-900">
+            <a href="#/" className="group flex min-h-11 min-w-0 items-center gap-2 font-extrabold text-slate-900">
               <AnimatedLogo size={30} animate={false} className="transition group-hover:scale-110 group-hover:-rotate-6" />
-              <span className="text-lg">{t("app.name")}</span>
+              <span className="truncate text-lg">{t("app.name")}</span>
             </a>
-            <div className="ms-auto flex items-center gap-1.5 text-xs sm:gap-2">
+            <div className="ms-auto flex shrink-0 items-center gap-1 text-xs sm:gap-2">
               {shell ? (
                 <>
                   <span className={`flex items-center gap-1 ${online ? "text-emerald-700" : "text-amber-700"}`} title={online ? t("nav.online") : t("nav.offline")}>
                     <span className={`h-2 w-2 rounded-full ${online ? "bg-emerald-500" : "animate-pulse bg-amber-500"}`} />
                     {!online && t("nav.offline")}<span className="sr-only">{online ? t("nav.online") : ""}</span>
                   </span>
-                  <a href="#/focus" className="no-underline"><FocusPill /></a>
-                  <button type="button" data-tour="assistant" onClick={() => dispatchEvent(new Event("havruta:feedback-open"))} className="grid h-11 w-11 place-items-center rounded-xl text-lg text-slate-600 transition hover:bg-slate-100" title={t("feedback.open")} aria-label={t("feedback.open")}><AppIcon n="help" /></button>
-                  <button onClick={openPalette} className="flex h-11 w-11 items-center justify-center rounded-xl text-lg text-slate-500 transition hover:bg-slate-100" title={t("palette.open")} aria-label={t("palette.open")}><AppIcon n="search" /></button>
+                  <a href="#/focus" className="no-underline"><FocusPill compact /></a>
+                  <button type="button" data-tour="assistant" onClick={() => dispatchEvent(new Event("havruta:feedback-open"))} className="grid h-11 w-10 place-items-center rounded-xl text-lg text-slate-600 transition hover:bg-slate-100" title={t("feedback.open")} aria-label={t("feedback.open")}><AppIcon n="help" /></button>
+                  <a href="#/settings" aria-current={active("settings") ? "page" : undefined} className={`grid h-11 w-10 place-items-center rounded-xl text-lg transition hover:bg-slate-100 ${active("settings") ? "text-brand-700" : "text-slate-600"}`} title={t("nav.settings")} aria-label={t("nav.settings")}><AppIcon n="gear" /></a>
+                  <button onClick={openPalette} className="flex h-11 w-10 items-center justify-center rounded-xl text-lg text-slate-500 transition hover:bg-slate-100" title={t("palette.open")} aria-label={t("palette.open")}><AppIcon n="search" /></button>
                 </>
               ) : (
                 <>

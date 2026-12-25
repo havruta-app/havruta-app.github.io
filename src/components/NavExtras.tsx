@@ -71,7 +71,7 @@ const EditProfile = ({ onClick }: { onClick?: () => void }) => { const { t } = u
 /** The focus session, then who is signed in; the row opens the look, language and sign-out options. */
 const Avatar = ({ me }: { me: ReturnType<typeof useMe> }) => <ProfileAvatar card={me?.card} name={me?.name ?? ""} />;
 
-export default function SidebarFoot({ rail, status, attention, onLogout }: Pick<NavProps, "status" | "attention" | "onLogout"> & { rail: boolean }) {
+export default function SidebarFoot({ rail, settingsOn, status, attention, onLogout }: Pick<NavProps, "status" | "attention" | "onLogout"> & { rail: boolean; settingsOn: boolean }) {
   const { t } = useTranslation();
   const [more, setMore] = useState(false);
   const me = useMe();
@@ -79,6 +79,8 @@ export default function SidebarFoot({ rail, status, attention, onLogout }: Pick<
     <div className="space-y-2 border-t border-slate-200 px-3 py-3">
       <button type="button" data-tour="assistant" onClick={() => dispatchEvent(new Event("havruta:feedback-open"))} aria-label={t("feedback.open")} title={t("feedback.open")}
         className={`flex min-h-10 w-full items-center gap-2.5 rounded-xl px-2.5 text-sm text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 ${rail ? "justify-center" : ""}`}><AppIcon n="help" className="text-lg" />{!rail && t("feedback.short")}</button>
+      <a href="#/settings" aria-current={settingsOn ? "page" : undefined} aria-label={t("nav.settings")} title={rail ? t("nav.settings") : undefined}
+        className={`flex min-h-10 w-full items-center gap-2.5 rounded-xl px-2.5 text-sm transition ${settingsOn ? "nav-on font-semibold" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"} ${rail ? "justify-center" : ""}`}><AppIcon n="gear" className="text-lg" />{!rail && t("nav.settings")}</a>
       {!rail && <FocusCard />}
       {attention && !rail && !more && <div className="flex items-center justify-between gap-2 px-1 text-xs">{status}</div>}
       {more && (

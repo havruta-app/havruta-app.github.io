@@ -22,7 +22,7 @@ export const PLACES: Record<string, { icon: string; label: string; tone: Tone }>
   notes: { icon: "notebook", label: "nav.notes", tone: "mint" },
   focus: { icon: "timer", label: "nav.focus", tone: "slate" },
   news: { icon: "megaphone", label: "nav.news", tone: "rose" },
-  settings: { icon: "sliders", label: "nav.settings", tone: "slate" },
+  settings: { icon: "gear", label: "nav.settings", tone: "slate" },
   hours: { icon: "heart", label: "nav.hours", tone: "rose" },
   admin: { icon: "shield", label: "nav.admin", tone: "slate" },
   messages: { icon: "megaphone", label: "forums.allTitle", tone: "violet" },

@@ -41,13 +41,17 @@ function RailDot() {
   return run ? <span className={`absolute end-1.5 top-1.5 h-2.5 w-2.5 rounded-full ${run.phase === "rest" ? "bg-emerald-500" : "bg-brand-600"} ${run.endsAt ? "animate-pulse" : ""}`} aria-hidden /> : null;
 }
 
+/** Choosing the language, always with the globe, so it is recognised in any language. */
 function LangSelect({ className = "" }: { className?: string }) {
   const { t, i18n } = useTranslation();
   return (
-    <select aria-label={t("settings.language")} value={i18n.language} onChange={(e) => void setLanguage(e.target.value)}
-      className={`min-h-9 rounded-lg border border-slate-200 bg-white px-2 text-sm ${className}`}>
-      {LANGUAGES.map((l) => <option key={l.code} value={l.code}>{l.label}</option>)}
-    </select>
+    <span className={`relative inline-flex items-center ${className}`}>
+      <AppIcon n="globe" className="pointer-events-none absolute start-2 text-base text-slate-500" />
+      <select aria-label={t("settings.language")} title={t("settings.language")} value={i18n.language} onChange={(e) => void setLanguage(e.target.value)}
+        className="min-h-10 w-full rounded-lg border border-slate-200 bg-white pe-2 ps-8 text-sm">
+        {LANGUAGES.map((l) => <option key={l.code} value={l.code}>{l.label}</option>)}
+      </select>
+    </span>
   );
 }
 
@@ -99,7 +103,7 @@ export function Sidebar({ items, active, badge, onLogout, status, attention, nar
         <div className="px-2 pb-1 pt-3 text-[11px] font-semibold text-slate-400">{rail ? <span className="block border-t border-slate-200" aria-hidden /> : t("nav.tools")}</div>
         {items.filter((n) => n.group !== "main").map(link)}
       </nav>
-      <Suspense fallback={<div className="h-[164px] border-t border-slate-200" />}><SidebarFoot rail={rail} status={status} attention={attention} onLogout={onLogout} /></Suspense>
+      <Suspense fallback={<div className="h-[208px] border-t border-slate-200" />}><SidebarFoot rail={rail} settingsOn={active("settings")} status={status} attention={attention} onLogout={onLogout} /></Suspense>
     </aside>
   );
 }

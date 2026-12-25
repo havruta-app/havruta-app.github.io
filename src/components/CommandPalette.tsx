@@ -90,11 +90,11 @@ export default function CommandPalette({ onClose }: { onClose: () => void }) {
         ...notes.map((n) => ({ id: `n:${n.id}`, icon: "notebook", kind: t("palette.kind.note"), group: "study" as const, title: n.title, extra: `${cname.get(n.courseId) ?? ""} ${n.unit ?? ""} ${n.tags.join(" ")}`.trim(), run: () => openHash(`#/course/${encodeURIComponent(n.courseId)}?tab=notes&note=${n.id}`) })),
         ...[...deckCount].map(([cid, n]) => ({ id: `k:${cid}`, icon: "layers", kind: t("palette.kind.cards", { count: n }), group: "study" as const, title: `${t("palette.cards")} · ${cname.get(cid) ?? ""}`, run: course(cid, "study") })),
         ...(["", "calendar", "grades", "groups", "settings"] as const).map((p) => ({
-          id: `p:${p}`, icon: { "": "sun", calendar: "calendar", grades: "chart", groups: "users", settings: "sliders" }[p], kind: t("palette.kind.page"), group: "pages" as const,
+          id: `p:${p}`, icon: { "": "sun", calendar: "calendar", grades: "chart", groups: "users", settings: "gear" }[p], kind: t("palette.kind.page"), group: "pages" as const,
           title: t(`nav.${p || "dashboard"}`), extra: { "": "home today dashboard my day בית היום שלי לוח בקרה", calendar: "calendar events יומן לוח שנה", grades: "grades average gpa ציונים ממוצע", groups: "groups friends room קבוצות חברים חדר לימוד", settings: "settings preferences הגדרות" }[p], run: () => go(p),
         })),
         ...(["profile", "reminders", "cloud", "ai", "checks", "advanced", "data"] as const).map((s) => ({
-          id: `s:${s}`, icon: "sliders", kind: t("palette.kind.setting"), group: "pages" as const, title: `${t("nav.settings")} · ${t(`settings.sections.${s}`)}`, run: () => toSetting(s),
+          id: `s:${s}`, icon: "gear", kind: t("palette.kind.setting"), group: "pages" as const, title: `${t("nav.settings")} · ${t(`settings.sections.${s}`)}`, run: () => toSetting(s),
         })),
         ...tasks.map((p) => ({ id: `t:${p.id}`, icon: p.kind === "exam" ? "pencil" : "checkCircle", kind: t(p.kind === "exam" ? "palette.kind.exam" : "palette.kind.task"), group: "work" as const, title: p.title, extra: `${p.courseId ? cname.get(p.courseId) ?? "" : ""} ${(p.tags ?? []).join(" ")}`.trim(), run: () => openHash(`#/calendar?item=${encodeURIComponent(p.id)}`) })),
         ...discussions.map((d) => ({ id: `m:${d.id}`, icon: "megaphone", kind: t("palette.kind.message"), group: "messages" as const, title: d.subject, extra: cname.get(d.courseId) ?? "", run: () => openHash(`#/course/${encodeURIComponent(d.courseId)}?tab=forums&d=${encodeURIComponent(d.id)}`) })),
