@@ -1,43 +1,67 @@
 /** Below the landing's first screen: working samples of the app, then the full list, how to start, and staff. */
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { useReveal } from "../components/fx";
+import { reducedMotion, useReveal } from "../components/fx";
 import { AppIcon, IconBadge } from "../components/ui/AppIcons";
 import type { Tone } from "../components/ui/palette";
 import { INSTITUTIONS } from "../moodle/institutions";
-import { Cipher } from "./Stage";
+import { Compare } from "./Compare";
 
 const v = (o: Record<string, string | number>) => o as CSSProperties;
 const MORE = "courses book sky,reminders alarm amber,exams target rose,ai sparkles violet,rooms headphones teal,feed chat mint,mail mail sky,cloud cloud violet".split(",").map((x) => x.split(" "));
 const Tile = ({ w, title, body, children, i = 0 }: { w: string; title: string; body: string; children: ReactNode; i?: number }) => (
-  <article className={`l-tile l-in reveal spot ${w}`} style={v({ "--d": `${i * 90}ms` })}><h3 className="text-xl sm:text-2xl">{title}</h3><p className="mt-1.5 max-w-lg text-base">{body}</p>{children}</article>
+  <article className={`l-tile l-kin l-in reveal spot ${w}`} style={v({ "--d": `${i * 90}ms` })}><h3 className="text-xl sm:text-2xl">{title}</h3><p className="mt-1.5 max-w-lg text-base">{body}</p>{children}</article>
 );
 
-function Average() {
+const HW = 72, W = 0.3, R = 70, L = 2 * Math.PI * R;
+/** The Israeli "magen" rule, live: homework counts only when it lifts the grade. */
+function Grades() {
   const { t } = useTranslation();
-  const R = 52, L = 2 * Math.PI * R;
+  const [exam, setExam] = useState(88), [magen, setMagen] = useState(true);
+  const plain = exam * (1 - W) + HW * W, final = magen ? Math.max(plain, exam) : plain, up = final - plain;
   return (
-    <div className="mt-6 grid flex-1 grid-cols-1 items-center gap-6 l-g4">
-      <div className="relative mx-auto h-40 w-40">
-        <svg viewBox="0 0 120 120" className="h-full w-full -rotate-90 l-glow" aria-hidden><defs><linearGradient id="l-a" x1="1" y1="0" x2="0" y2="1"><stop stopColor="#fbbf24" /><stop offset=".5" stopColor="#38bdf8" /><stop offset="1" stopColor="#a78bfa" /></linearGradient></defs>
-          <circle cx="60" cy="60" r={R} fill="none" stroke="var(--line)" strokeWidth="8" /><circle cx="60" cy="60" r={R} fill="none" stroke="url(#l-a)" strokeWidth="8" strokeLinecap="round" strokeDasharray={L} className="l-arc" style={{ strokeDashoffset: L * (1 - 0.884) }} /></svg>
-        <div className="absolute inset-0 grid place-content-center text-center"><b className="text-4xl tracking-tight l-i">88.4</b><span className="text-xs l-m">{t("welcome.bento.avg")}</span></div>
+    <div className="mt-4 grid flex-1 grid-cols-1 items-center gap-4 l-g3 sm:gap-8" data-magen>
+      <div className="relative mx-auto h-40 w-40 l-big">
+        <svg viewBox="0 0 160 160" className="h-full w-full -rotate-90 l-glow" aria-hidden><defs><linearGradient id="l-g" x1="1" y1="0" x2="0" y2="1"><stop stopColor="#fbbf24" /><stop offset=".5" stopColor="#38bdf8" /><stop offset="1" stopColor="#8b5cf6" /></linearGradient></defs>
+          <circle cx="80" cy="80" r={R} fill="none" stroke="var(--line)" strokeWidth="10" /><circle className="l-arc" cx="80" cy="80" r={R} fill="none" stroke="url(#l-g)" strokeWidth="10" strokeLinecap="round" strokeDasharray={L} strokeDashoffset={L * (1 - final / 100)} /></svg>
+        <div className="absolute inset-0 grid place-content-center text-center"><output className="text-4xl font-extrabold tracking-tight l-num l-i">{final.toFixed(1)}</output><span className="text-xs l-m">{t("welcome.stage.final")}</span></div>
       </div>
-      <div className="grid gap-3">{([["calc", 91, "#f59e0b"], ["ds", 94, "#f43f5e"], ["sig", 78, "#8b5cf6"], ["phys", 86, "#3b82f6"]] as const).map(([k, n, c], i) => (
-        <div key={k} className="grid l-g6 items-center gap-x-3 text-sm"><span className="truncate font-medium l-i">{t(`welcome.course.${k}`)}</span><b className="text-end l-i">{n}</b>
-          <span className="col-span-2 mt-1 h-1.5 overflow-hidden rounded-full l-bl"><i className="l-grow block h-full rounded-full" style={v({ width: `${n}%`, background: c, "--d": `${250 + i * 110}ms` })} /></span></div>))}</div>
+      <div className="min-w-0">
+        <div className="flex items-baseline justify-between text-sm l-m"><span>{t("welcome.stage.exam")}</span><b className="text-2xl l-i">{exam}</b></div>
+        <input type="range" min={40} max={100} value={exam} aria-label={t("welcome.stage.exam")} onChange={(e) => setExam(+e.target.value)} className="l-range" style={v({ "--v": `${((exam - 40) / 60) * 100}%`, "--end": document.documentElement.dir === "rtl" ? "left" : "right" })} />
+        <div className="mt-1 flex justify-between border-t l-hl py-3 text-sm l-m"><span>{t("welcome.stage.homework")}</span><b className="l-i">{HW}</b></div>
+        <button type="button" role="switch" aria-checked={magen} onClick={() => setMagen(!magen)} className="flex min-h-12 w-full items-center gap-3 border-t l-hl text-start text-sm l-i"><span className="flex-1">{t("welcome.stage.magen")}</span><i className={`h-6 w-11 shrink-0 rounded-full p-0.5 transition ${magen ? "l-bgold" : "l-off"}`}><i className={`block h-5 w-5 rounded-full l-bw shadow transition ${magen ? "l-knob" : ""}`} /></i></button>
+        <p className="mt-1 min-h-10 text-sm" aria-live="polite">{magen && up >= 0.05 ? <span className="font-semibold l-ok">{t("welcome.stage.saved", { n: up.toFixed(1) })}</span> : t(magen ? "welcome.stage.helps" : "welcome.stage.off")}</p>
+      </div>
     </div>
   );
+}
+
+const ABC = "0123456789ABCDEF";
+/** Text that turns into cipher and back. */
+function Cipher({ text, locked }: { text: string; locked: boolean }) {
+  const [step, setStep] = useState(locked ? 99 : 0);
+  useEffect(() => {
+    if (reducedMotion()) { setStep(locked ? 99 : 0); return; }
+    const id = setInterval(() => setStep((s) => { const n = locked ? s + 1 : s - 1; if (n <= 0 || n >= text.length) clearInterval(id); return Math.max(0, Math.min(text.length, n)); }), 28);
+    return () => clearInterval(id);
+  }, [locked, text]);
+  if (!step) return <>{text}</>;
+  const code = Array.from({ length: Math.min(step, text.length) }, (_, i) => ABC[(text.charCodeAt(i) * 7 + i * 5 + step * (step < text.length ? i + 1 : 1)) % 16]).join("");
+  return <><bdi dir="ltr" className="l-code font-mono">{code}</bdi>{text.slice(step)}</>;
 }
 
 function VaultTile() {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   return (
-    <button type="button" aria-pressed={open} onClick={() => setOpen(!open)} onPointerEnter={(e) => e.pointerType === "mouse" && setOpen(true)} onPointerLeave={(e) => e.pointerType === "mouse" && setOpen(false)} className="mt-6 grid flex-1 place-items-center gap-5 rounded-2xl text-center">
-      <span className="l-rings" style={v({ "--s": "11rem", "--rc": open ? "#f5b82e" : "#38bdf8" })} aria-hidden>{[0, 1, 2].map((n) => <i key={n} style={v({ "--n": n })} />)}<b><AppIcon n={open ? "key" : "lock"} /></b></span>
-      <span className="max-w-full truncate rounded-xl l-bl px-4 py-2 text-sm font-medium l-i"><Cipher text={t("welcome.bento.secret")} locked={!open} /></span>
-    </button>
+    <div className="mt-4 grid flex-1 content-center justify-items-center gap-4">
+      <button type="button" aria-pressed={open} onClick={() => setOpen(!open)} className="grid justify-items-center gap-3 rounded-2xl">
+        <span className="l-rings" style={v({ "--s": "10.5rem", "--rc": open ? "var(--gold-ink)" : "var(--c-sky)" })} aria-hidden>{[0, 1, 2, 3].map((n) => <i key={n} style={v({ "--n": n })} />)}<b><AppIcon n={open ? "key" : "lock"} /></b></span>
+        <span className="text-sm font-semibold l-i underline l-u">{t(open ? "welcome.stage.lock" : "welcome.stage.unlock")}</span>
+      </button>
+      <div className="w-full">{(["v1", "v2", "v4"] as const).map((k) => <div key={k} className="grid l-g5 gap-3 border-t l-hl py-2.5 text-sm"><span className="l-m">{t(`welcome.stage.${k}k`)}</span><span className="truncate font-medium l-i"><Cipher text={t(`welcome.stage.${k}`)} locked={!open} /></span></div>)}</div>
+    </div>
   );
 }
 
@@ -47,8 +71,8 @@ function Flash() {
   return (
     <div className="mt-6 flex flex-1 flex-col justify-end gap-3">
       <button type="button" aria-pressed={flip} onClick={() => setFlip(!flip)} className="l-flip">
-        <span className="l-navy text-white" aria-hidden={flip}><b className="text-lg">{t("welcome.bento.q")}</b><small className="l-t2">{t("welcome.bento.tap")}</small></span>
-        <span className="l-bgold l-ink" aria-hidden={!flip}><b className="text-lg">{t("welcome.bento.a")}</b></span>
+        <span className="l-navy text-white" aria-hidden={flip}><b className="text-xl">{t("welcome.bento.q")}</b><small className="l-t2">{t("welcome.bento.tap")}</small></span>
+        <span className="l-bgold l-ink" aria-hidden={!flip}><b className="text-3xl" dir="ltr">{t("welcome.bento.a")}</b><small>{t("welcome.bento.tap")}</small></span>
       </button>
       <div className="flex items-center gap-2.5 rounded-2xl l-tail l-wa px-4 py-2.5 text-sm l-i"><AppIcon n="link" className="l-c5" /><bdi dir="ltr" className="min-w-0 flex-1 truncate">havruta-app.github.io/#/s/…</bdi><span className="text-xs l-m">{t("welcome.bento.noSign")}</span></div>
     </div>
@@ -105,15 +129,27 @@ function Campuses() {
   return <div className="l-bleed2 mt-6 overflow-hidden l-fade"><div className="l-marquee">{row()}{row(true)}</div></div>;
 }
 
+/** Everything marked .l-kin lies back in space and stands up as it is scrolled in: --p goes from 0 to 1. */
+function kinetic(root: HTMLElement | null) {
+  if (!root || reducedMotion()) return;
+  const all = [...root.querySelectorAll<HTMLElement>(".l-kin")]; let id = 0;
+  const set = () => { id = 0; const vh = innerHeight, tops = all.map((el) => { let y = -scrollY, n: HTMLElement | null = el; while (n) { y += n.offsetTop; n = n.offsetParent as HTMLElement | null; } return y; }); all.forEach((el, i) => el.style.setProperty("--p", Math.max(0, Math.min(1, (vh - tops[i]) / (vh * 0.42))).toFixed(3))); };
+  const ask = () => { id ||= requestAnimationFrame(set); };
+  set(); addEventListener("scroll", ask, { passive: true }); addEventListener("resize", ask);
+  return () => { cancelAnimationFrame(id); removeEventListener("scroll", ask); removeEventListener("resize", ask); };
+}
+
 export default function Bento({ actions }: { actions: ReactNode }) {
   const { t } = useTranslation();
   const ref = useReveal<HTMLDivElement>();
+  useEffect(() => kinetic(ref.current), [ref]);
   return (
-    <div ref={ref} className="flex flex-col gap-24 sm:gap-32">
+    <div ref={ref} className="flex flex-col gap-20 sm:gap-28">
+      <Compare />
       <section aria-labelledby="l-what" className="grid gap-8">
         <h2 id="l-what" className="reveal max-w-3xl">{t("welcome.bento.title")}</h2>
         <div className="l-bento">
-          <Tile w="l-w7" title={t("welcome.bento.gradesT")} body={t("welcome.bento.gradesB")}><Average /></Tile>
+          <Tile w="l-w7" title={t("welcome.bento.gradesT")} body={t("welcome.bento.gradesB")}><Grades /></Tile>
           <Tile w="l-w5" i={1} title={t("welcome.privacyTitle")} body={t("welcome.bento.vaultB")}><VaultTile /></Tile>
           <Tile w="l-w5" title={t("welcome.bento.shareT")} body={t("welcome.bento.shareB")}><Flash /></Tile>
           <Tile w="l-w7" i={1} title={t("welcome.bento.cmdT")} body={t("welcome.bento.cmdB")}><Spotlight /></Tile>

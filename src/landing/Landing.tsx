@@ -7,8 +7,8 @@ import { lazy, Suspense, useEffect, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import { enterDemo } from "../demo/mode";
 import { AppIcon, loadIcons } from "../components/ui/AppIcons";
+import { reducedMotion } from "../components/fx";
 import { watchSpotlight } from "../components/spotlight";
-import { Stage } from "./Stage";
 import { HeroMascotStage } from "./HeroMascotStage";
 
 const Bento = lazy(() => import("./Bento"));
@@ -16,8 +16,20 @@ export type Way = "moodle" | "solo";
 const PROOF = ["server", "aes", "open", "free"] as const;
 const wait = (ms: number) => ({ "--d": `${ms}ms` }) as CSSProperties;
 
+/** With a mouse, the two main buttons lean towards it. */
+function magnet() {
+  if (reducedMotion() || !matchMedia("(hover: hover) and (pointer: fine)").matches) return;
+  const move = (e: PointerEvent) => document.querySelectorAll<HTMLElement>(".l-btn").forEach((b) => {
+    const r = b.getBoundingClientRect(), x = e.clientX - r.left - r.width / 2, y = e.clientY - r.top - r.height / 2, near = Math.abs(x) < r.width / 2 + 40 && Math.abs(y) < r.height / 2 + 40;
+    b.style.translate = near ? `${(x * 0.07).toFixed(1)}px ${(y * 0.16).toFixed(1)}px` : "";
+  });
+  addEventListener("pointermove", move, { passive: true });
+  return () => removeEventListener("pointermove", move);
+}
+
 export default function Landing({ onStart, started }: { onStart: (way?: Way) => void; started?: boolean }) {
   const { t } = useTranslation();
+  useEffect(magnet, []);
   useEffect(() => { const d = document.documentElement.dataset; d.landing = "1"; watchSpotlight(); void loadIcons(); return () => { delete d.landing; }; }, []);
   const actions = started ? (
     <button type="button" onClick={() => onStart()} className="l-btn l-gold">{t("welcome.back")}</button>
@@ -28,22 +40,17 @@ export default function Landing({ onStart, started }: { onStart: (way?: Way) => 
     </>
   );
   return (
-    <div className="l flex flex-col gap-24 pb-10 sm:gap-32">
-      <div className="l-sky" aria-hidden><i /><i /><i /><div className="l-dots" /><div className="l-planet" /></div>
+    <div className="l flex flex-col gap-16 pb-10 sm:gap-24">
+      <div className="l-sky" aria-hidden><i /><i /><i /><div className="l-dots" /></div>
       <section className="l-hero">
-        <div className="l-top">
-        <div className="l-copy">
-        <h1 className="l-h1 l-up"><span>{t("welcome.heroA")}</span><span className="l-spectrum">{t("welcome.heroB")}</span></h1>
-        <p className="l-up mt-4 max-w-2xl text-balance text-base l-m sm:text-xl" style={wait(90)}>{t("welcome.subtitle")}</p>
-        <div className="l-up l-acts mt-6 flex flex-col items-center gap-3 sm:flex-row" style={wait(170)}>{actions}</div>
-        <ul className="l-up l-acts mt-4 flex flex-wrap gap-x-5 gap-y-1 text-sm font-medium l-m" style={wait(240)}>
+        <h1 className="l-h1 l-up"><span>{t("welcome.heroA")}</span><span className="l-spectrum l-shimmer">{t("welcome.heroB")}</span></h1>
+        <HeroMascotStage />
+        <div className="l-up l-acts" style={wait(120)}>{actions}</div>
+        <p className="l-up l-sub l-m" style={wait(200)}>{t("welcome.subtitle")}</p>
+        <ul className="l-up l-proof l-m" style={wait(260)}>
           {PROOF.map((k) => <li key={k} className="flex items-center gap-1.5"><AppIcon n="check" className="l-c5" />{t(`welcome.proof.${k}`)}</li>)}
           {!started && <li><button type="button" onClick={() => onStart("solo")} className="min-h-9 font-semibold l-i underline l-u">{t("welcome.solo")}</button></li>}
         </ul>
-        </div>
-        <HeroMascotStage />
-        </div>
-        <Stage />
       </section>
       <Suspense fallback={<div className="min-h-screen" />}><Bento actions={actions} /></Suspense>
     </div>

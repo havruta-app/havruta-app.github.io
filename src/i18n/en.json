@@ -816,10 +816,6 @@
       "lab": "Lab"
     },
     "stage": {
-      "label": "A look at Havruta",
-      "today": "My day",
-      "grades": "Grades",
-      "vault": "Reserve duty",
       "hello": "Good morning, Noa",
       "date": "Tuesday · Week 8",
       "due": "Due soon",
@@ -829,8 +825,6 @@
       "d1": "Tomorrow",
       "d2": "4 days",
       "d3": "A week",
-      "week": "12 study hours this week",
-      "calc": "What do I need on the exam?",
       "final": "Final grade",
       "exam": "Exam grade · 70%",
       "homework": "Homework · 30%",
@@ -838,28 +832,20 @@
       "saved": "The magen rule added {{n}} points",
       "helps": "Homework lifts this grade, so it counts.",
       "off": "Without magen, homework always counts.",
-      "dossier": "Reserve duty file",
-      "dossierSub": "Prepares extension requests, stays on the device",
       "v1k": "Dates",
       "v1": "January 12 to 19",
       "v2k": "Work",
       "v2": "3 deadlines moved",
-      "v3k": "Request",
-      "v3": "Email to the lecturer, ready",
       "v4k": "Document",
       "v4": "Service confirmation",
-      "vaultNote": "This is how saved data looks without your code.",
       "lock": "Lock",
-      "unlock": "Unlock",
-      "noon": "Good afternoon, Noa"
+      "unlock": "Unlock"
     },
     "bento": {
       "title": "Not another website. A whole place to study.",
-      "gradesT": "Your average, live",
-      "gradesB": "Grades from every course, credits and magen. Move one grade and see at once what happens to the average.",
-      "avg": "Weighted average",
+      "gradesT": "Move a grade, see where you land",
+      "gradesB": "What do you need on the exam? Havruta works it out, protective grades included. Try it here.",
       "vaultB": "Havruta has no server and no database. Everything is encrypted on your device with a code only you know.",
-      "secret": "My Moodle access token",
       "shareT": "Study material in one link",
       "shareB": "Send flashcards, a quiz or a formula sheet on WhatsApp. It opens right away, even for someone without Havruta.",
       "q": "What is the derivative of ln x?",
@@ -888,8 +874,72 @@
       "p1": "Dana",
       "p2": "Yoav"
     },
-    "duoSay": "Hey! Your whole semester, upgraded",
-    "duoAlt": "Havruta's two study partners, a golden fox and a blue cat, with open arms"
+    "duoAlt": "Havruta's two study partners, a golden fox and a blue cat, with open arms",
+    "chip": {
+      "avg": "average",
+      "miluim": "Reserve duty · synced"
+    },
+    "spin": {
+      "touch": "Spin it with a finger",
+      "mouse": "Drag to spin 3D"
+    },
+    "cmp": {
+      "title": "Same semester. Drag and see.",
+      "before": "Moodle 2009",
+      "handle": "Compare Moodle with Havruta",
+      "now": "Now",
+      "old": {
+        "site": "Online Learning System",
+        "user": "You are logged in as Noa",
+        "out": "Logout",
+        "outline": "Weekly outline",
+        "late": "Assignment is overdue by 2 days!",
+        "closed": "This assignment is closed",
+        "path": [
+          "Home",
+          "My courses",
+          "104042"
+        ],
+        "people": [
+          "People",
+          "Participants"
+        ],
+        "activities": [
+          "Activities",
+          "Assignments",
+          "Forums",
+          "Resources",
+          "Quizzes"
+        ],
+        "admin": [
+          "Administration",
+          "Grades",
+          "Profile"
+        ],
+        "news": [
+          "Latest news",
+          "Older topics..."
+        ],
+        "events": [
+          "Upcoming events",
+          "No events"
+        ],
+        "w1": [
+          "Lecture 6 (final).pdf",
+          "Lecture 6 (final 2).pdf",
+          "Homework 4"
+        ],
+        "w2": [
+          "Link to recording",
+          "Homework 5",
+          "partial solution.doc"
+        ],
+        "w3": [
+          "Lecture 8.ppt",
+          "Untitled file"
+        ]
+      }
+    }
   },
   "footer": {
     "about": "About Havruta",
