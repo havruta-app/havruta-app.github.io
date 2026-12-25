@@ -37,14 +37,12 @@ export function NotesTab({ courseId, courseName, open: openId, compact }: { cour
   const pane = usePane();
   const [sel, setSel] = useState<string | null>(openId ?? null);
   const [q, setQ] = useState("");
-  const [sheet, setSheet] = useState(() => {
-    if (!/[?&]sheet=1/.test(pane.hash())) return false;
-    pane.replace(pane.hash().replace(/[?&]sheet=1/, "").replace(/^([^?]*)&/, "$1?"));
-    return true;
-  });
-  // A cheat-sheet link while this tab is already open (Ctrl+K): open it in place.
+  const [sheet, setSheet] = useState(() => /[?&]sheet=1/.test(pane.hash()));
+  // A cheat-sheet link, also while this tab is already open (Ctrl+K): open it once, then drop it from the address.
+  // Not while drawing: a new address redraws the pane, and the request would be lost.
   useEffect(() => {
     const h = () => { if (/[?&]sheet=1/.test(pane.hash())) { pane.replace(pane.hash().replace(/[?&]sheet=1/, "").replace(/^([^?]*)&/, "$1?")); setSheet(true); } };
+    h();
     const off = pane.listen(h);
     return () => off();
   }, []);
