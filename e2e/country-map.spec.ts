@@ -8,6 +8,8 @@ async function open(page: Page, lang: string, theme: string) {
   page.on("console", (m) => { if (m.type() === "error" && !/Failed to load|net::/.test(m.text())) errors.push(m.text()); });
   await page.addInitScript(([l, t]) => { localStorage.setItem("havruta.lang", l); localStorage.setItem("havruta.theme", t); sessionStorage.setItem("havruta.tour.seen", "1"); }, [lang, theme]);
   await page.goto("./");
+  // The map is built only when someone scrolls towards it.
+  await expect(page.locator("[data-country]")).toHaveCount(0); await page.locator(".l-map-wait").evaluate((e) => scrollTo(0, e.getBoundingClientRect().top + scrollY - innerHeight));
   const map = page.locator("[data-country]"); await map.waitFor();
   const show = () => map.evaluate((e) => scrollTo(0, e.getBoundingClientRect().top + scrollY - 90));
   await show(); await page.waitForTimeout(900); await show();
