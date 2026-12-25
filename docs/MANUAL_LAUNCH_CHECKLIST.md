@@ -64,6 +64,8 @@ When Edge or Firefox approves it, put the address in `EDGE_ADDONS_URL` / `FIREFO
 
 For "sync to Google Calendar" (timetable and exams): Google Cloud Console → APIs & Services → enable **Google Calendar API**; OAuth consent screen → Data access → add the scope `https://www.googleapis.com/auth/calendar.app.created`. Without it, the calendar button explains the missing permission and nothing else is affected. ✅ done; tested with a real account (Dec 2026): the Havruta calendar appeared with the classes.
 
+To try Google on the test site (havruta-dev.pages.dev) too: in Cloudflare Pages add the build variable `VITE_GOOGLE_CLIENT_ID` (the same public client ID), and in Google Cloud Console → Credentials add `https://havruta-dev.pages.dev` to the client's authorised JavaScript origins. Without this the test site shows a calm "not set up on this copy" note.
+
 ## 7. Live checks not done yet
 
 - ⬜ A study room between two real devices on university Wi-Fi. If they cannot connect, set up a TURN server (Settings → Study rooms → TURN; free options are listed there) and press "Test TURN server".
@@ -72,6 +74,8 @@ For "sync to Google Calendar" (timetable and exams): Google Cloud Console → AP
 - ⬜ File attachments from Google Drive and Dropbox at the new address.
 - ⬜ Installing the app to the Home Screen on an iPhone and getting a notification.
 - ⬜ Connecting a real phone to the extension (Settings → Reminders) and getting the test notification with Havruta closed: once on Android, once on iPhone.
+- ⬜ "Connect with Google" (one consent for Drive and Calendar) on a computer, then "Fast restore from Google Drive" on a phone.
+- ⬜ The in-app QR scanner on a real Android phone (iPhones use the camera app, which opens the link).
 - ⬜ A Google Calendar reminder ringing on a real phone after a sync.
 - ⬜ The staff key line in a real Technion Moodle profile: a staff post should show 🎓 ✓.
 - ⬜ Staff tools → course snapshot on a real course with a TA account (the whole-class grade report needs grading rights).
