@@ -118,6 +118,12 @@ export default defineConfig(({ command }) => ({
         globIgnores: ["**/assets/{sdk,dist,Configuration,katex,AdminPage,pdf,eruda}-*.js", "**/assets/katex-*.css", "campus-packs/**"],
         runtimeCaching: [
           {
+            // The two mascot pictures: kept once seen, refreshed quietly. Not part of the first download.
+            urlPattern: ({ url, sameOrigin }) => sameOrigin && /\/assets\/havruta-[a-z0-9-]+\.webp$/.test(url.pathname),
+            handler: "StaleWhileRevalidate",
+            options: { cacheName: "havruta-pictures", expiration: { maxEntries: 4 } },
+          },
+          {
             urlPattern: ({ url, sameOrigin }) => sameOrigin && /\/assets\/[^/]+-[A-Za-z0-9_-]{8}\.(m?js|css|woff2)$/.test(url.pathname),
             handler: "CacheFirst",
             options: { cacheName: "havruta-chunks", expiration: { maxEntries: 80, maxAgeSeconds: 60 * 60 * 24 * 60 } },

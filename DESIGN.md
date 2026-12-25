@@ -44,6 +44,12 @@ Six colours, the same course always has the same one, on every screen (`src/comp
 - Radius: controls 10px, cards 18px, pills round. Page gap 24px, inside a card 20px.
 - A screen has one hero: the thing the student came for, at a clearly bigger size than the rest.
 
+## The two study partners
+A golden fox and a blue cat, one 3D picture each time (`public/assets/`, see its README.txt). They appear in two places only: the front door (`src/landing/HeroMascotStage.tsx`, floating over their own light) and as the assistant's face (`src/chat/DuoAvatar.tsx`). Never beside grades, deadlines or errors. Both have a drawn stand-in for when the picture can't load.
+
+## One way first
+Where there are several ways to do something, the best one for this device is the only main button; the rest wait folded or as quiet links. On a computer that is the extension; on a phone it is "send the link to your computer", with the demo and connecting from the phone always one tap away.
+
 ## Living data
 The day track with its glowing "now" beam, the average ring that fills once, week bars, thin course meters. Data moves because it changed, not to decorate.
 
