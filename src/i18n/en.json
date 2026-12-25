@@ -2870,7 +2870,8 @@
     "backupDone": "The backup was downloaded.",
     "backupFailed": "Backup failed:",
     "copied": "Copied, without names, tokens or grades.",
-    "clearConfirm": "Clear the site cache and reload? Courses, grades, notes and the vault stay."
+    "clearConfirm": "Clear the site cache and reload? Courses, grades, notes and the vault stay.",
+    "updating": "Getting the updated version…"
   },
   "update": {
     "ready": "A new version of Havruta is ready.",

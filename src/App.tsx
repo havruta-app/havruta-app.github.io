@@ -227,7 +227,6 @@ export default function App() {
     { id: "focus", label: t("nav.focus"), icon: "timer", tone: "slate", group: "tools" },
     ...(hasHours ? [{ id: "hours", label: t("nav.hours"), icon: "heart" as const, tone: "rose" as const, group: "tools" as const }] : []),
     ...(ownerDevice ? [{ id: "admin", label: t("nav.admin"), icon: "shield" as const, tone: "slate" as const, group: "end" as const }] : []),
-    { id: "news", label: t("nav.news"), icon: "megaphone", tone: "rose", group: "end" },
   ];
   // Small counters on the menu: deadlines in the next 24 hours, grades not seen yet.
   const badges = useLiveQuery(async () => {

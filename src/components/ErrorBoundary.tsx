@@ -1,27 +1,25 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import i18n from "i18next";
 import { scrub } from "../diag/debugLog";
+import { heal, isLoadError } from "../pwa/heal";
 import { AppIcon } from "./ui/AppIcons";
 import { Duo } from "./ui/Duo";
 
-interface State { error: Error | null; note: string }
+interface State { error: Error | null; note: string; healing: boolean }
 
 /**
  * Catches a crash in one page so the rest of the app stays usable, and offers a way out that never
  * loses data: reload, save an encrypted backup first, copy anonymous details, or clear only the cache.
  */
 export class ErrorBoundary extends Component<{ children: ReactNode; resetKey?: string }, State> {
-  state: State = { error: null, note: "" };
+  state: State = { error: null, note: "", healing: false };
 
-  static getDerivedStateFromError(error: Error): Partial<State> { return { error }; }
+  static getDerivedStateFromError(error: Error): Partial<State> { return { error, healing: isLoadError(error) }; }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error("page crashed", error, info.componentStack?.slice(0, 500));
-    // A page file from before an update is gone: load the new version once instead of showing this screen.
-    if (/dynamically imported module|Importing a module script failed|error loading dynamically imported/i.test(String(error?.message))) {
-      const last = +(sessionStorage.getItem("havruta.reloadedForChunk") ?? 0);
-      if (Date.now() - last > 60_000) { sessionStorage.setItem("havruta.reloadedForChunk", String(Date.now())); location.reload(); }
-    }
+    // A page file from before an update is gone: repair and load the new version once instead of showing this screen.
+    if (isLoadError(error)) void heal().then((ok) => { if (!ok) this.setState({ healing: false }); });
   }
 
   componentDidUpdate(prev: { resetKey?: string }) {
@@ -59,6 +57,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode; resetKey?: s
 
   render() {
     if (!this.state.error) return this.props.children;
+    if (this.state.healing) return <p role="status" className="p-10 text-center text-sm text-slate-600">{this.t("updating")}</p>;
     const btn = "min-h-11 rounded-xl px-4 py-2 text-sm font-medium";
     return (
       <div role="alert" className="mx-auto max-w-lg space-y-3 rounded-2xl border border-red-200 bg-white p-6 text-center shadow-sm">

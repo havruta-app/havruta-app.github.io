@@ -8,6 +8,7 @@ import { linkTabs } from "./sync/tabs";
 import App from "./App";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { startServiceWorker } from "./pwa/update";
+import { heal } from "./pwa/heal";
 import { handleOAuthReturn } from "./cloud/pkce";
 import { isMsalReturn } from "./cloud/msalReturn";
 import { captureConsole } from "./diag/debugLog";
@@ -15,19 +16,13 @@ import { watchLook } from "./theme";
 import { rememberScroll } from "./scroll";
 import { applyDemoParam, isDemo } from "./demo/mode";
 
-// After an update, a tab opened earlier may ask for a file the new version no longer has.
-// Reload once to pick up the new version instead of showing a misleading error.
-window.addEventListener("vite:preloadError", (e) => {
-  // Offline, a reload would land on the browser's "no internet" page: keep the app and let the error card show.
-  if (!navigator.onLine || retryingTexts()) return;
+// After an update, a tab opened earlier may ask for a file the new version no longer has: repair and reload once (pwa/heal.ts).
+window.addEventListener("vite:preloadError", () => {
+  if (retryingTexts()) return;
   // Never throw away what someone is typing.
   const at = document.activeElement;
   if ((at instanceof HTMLInputElement || at instanceof HTMLTextAreaElement) && at.value) return;
-  const last = +(sessionStorage.getItem("havruta.reloadedForUpdate") ?? 0);
-  if (Date.now() - last < 60_000) return; // reloaded a moment ago: let the error show instead of looping
-  sessionStorage.setItem("havruta.reloadedForUpdate", String(Date.now()));
-  e.preventDefault();
-  location.reload();
+  void heal();
 });
 
 captureConsole();

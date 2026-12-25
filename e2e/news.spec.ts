@@ -1,12 +1,13 @@
 /** "About us": posts and videos open, move and close, for visitors and in the app. */
-import { enterDemo, expect, expectNoOverflow, go, test, type Lang } from "./fixtures";
+import { enterDemo, expect, expectNoOverflow, test, type Lang } from "./fixtures";
 
 for (const [w, h, lang, dark] of [[360, 740, "he", false], [375, 812, "en", true], [1280, 800, "he", true], [1280, 800, "en", false]] as [number, number, Lang, boolean][])
   test(`about us ${w}px ${lang}`, async ({ page, errors }) => {
     const he = lang === "he", shot = (n: string) => process.env.SHOTS && page.screenshot({ path: `${process.env.SHOTS}/news-${n}-${w}-${lang}.png` });
     await page.setViewportSize({ width: w, height: h });
     await enterDemo(page, { lang, dark });
-    if (w > 700) await page.locator("aside nav").getByRole("link", { name: he ? "עלינו" : "About us" }).click(); else await go(page, "#/news");
+    if (w > 700) await page.locator("aside").getByRole("link", { name: he ? "עלינו" : "About us" }).click();
+    else { await page.getByRole("button", { name: he ? "עוד" : "More", exact: true }).last().click(); await page.waitForTimeout(400); await shot("menu"); await page.getByRole("dialog").getByRole("link", { name: he ? "עלינו" : "About us" }).click(); }
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(he ? "עלינו" : "About us");
     expect(await page.locator("[data-news-post]").count()).toBeGreaterThanOrEqual(26);
     await expect(page.locator("main").getByRole("button", { name: /^(העתקה|פרסום|שיתוף|copy|share|publish)$/i })).toHaveCount(0);

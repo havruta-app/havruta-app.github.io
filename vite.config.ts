@@ -120,7 +120,7 @@ export default defineConfig(({ command }) => ({
         // Never cache Moodle / AI / Graph calls in the SW: they carry tokens.
         // Heavy chunks that only some users need are not part of the first
         // download: they are cached the first time a page uses them.
-        globIgnores: ["**/assets/{sdk,dist,Configuration,katex,AdminPage,pdf,eruda}-*.js", "**/assets/katex-*.css", "campus-packs/**"],
+        globIgnores: ["**/assets/{sdk,dist,Configuration,katex,AdminPage,pdf,eruda}-*.js", "**/assets/katex-*.css", "campus-packs/**", "404.html"],
         runtimeCaching: [
           {
             // The two mascot pictures: kept once seen, refreshed quietly. Not part of the first download.
@@ -131,7 +131,14 @@ export default defineConfig(({ command }) => ({
           {
             urlPattern: ({ url, sameOrigin }) => sameOrigin && /\/assets\/[^/]+-[A-Za-z0-9_-]{8}\.(m?js|css|woff2)$/.test(url.pathname),
             handler: "CacheFirst",
-            options: { cacheName: "havruta-chunks", expiration: { maxEntries: 80, maxAgeSeconds: 60 * 60 * 24 * 60 } },
+            options: {
+              cacheName: "havruta-chunks", expiration: { maxEntries: 80, maxAgeSeconds: 60 * 60 * 24 * 60 },
+              // Some hosts answer with the home page for a missing file: never keep that as code, nor use one kept earlier.
+              plugins: [{
+                cacheWillUpdate: async ({ response }) => (response.status === 200 && !(response.headers.get("content-type") ?? "").includes("text/html") ? response : null),
+                cachedResponseWillBeUsed: async ({ cachedResponse }) => ((cachedResponse?.headers.get("content-type") ?? "").includes("text/html") ? null : cachedResponse),
+              }],
+            },
           },
         ],
         navigateFallback: "index.html",

@@ -103,7 +103,7 @@ export function Sidebar({ items, active, badge, onLogout, status, attention, nar
         <div className="px-2 pb-1 pt-3 text-[11px] font-semibold text-slate-400">{rail ? <span className="block border-t border-slate-200" aria-hidden /> : t("nav.tools")}</div>
         {items.filter((n) => n.group !== "main").map(link)}
       </nav>
-      <Suspense fallback={<div className="h-[208px] border-t border-slate-200" />}><SidebarFoot rail={rail} settingsOn={active("settings")} status={status} attention={attention} onLogout={onLogout} /></Suspense>
+      <Suspense fallback={<div className="h-[208px] border-t border-slate-200" />}><SidebarFoot rail={rail} active={active} status={status} attention={attention} onLogout={onLogout} /></Suspense>
     </aside>
   );
 }
@@ -115,7 +115,7 @@ export function BottomNav({ items, active, badge, onSearch, onLogout, status }: 
   const first = ["", "courses", "calendar", "grades"];
   const main = first.map((id) => items.find((n) => n.id === id)).filter(Boolean) as NavItem[];
   const rest = items.filter((n) => !first.includes(n.id));
-  const here = rest.find((n) => active(n.id)), moreActive = !!here; // a screen from the menu shows its own icon there
+  const here = rest.find((n) => active(n.id)), moreActive = !!here || active("news"); // a screen from the menu shows its own icon there
   const { run } = useFocusRun();
   const tab = "relative flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] transition";
   return (

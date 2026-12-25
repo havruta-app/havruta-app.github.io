@@ -71,7 +71,7 @@ const EditProfile = ({ onClick }: { onClick?: () => void }) => { const { t } = u
 /** The focus session, then who is signed in; the row opens the look, language and sign-out options. */
 const Avatar = ({ me }: { me: ReturnType<typeof useMe> }) => <ProfileAvatar card={me?.card} name={me?.name ?? ""} />;
 
-export default function SidebarFoot({ rail, settingsOn, status, attention, onLogout }: Pick<NavProps, "status" | "attention" | "onLogout"> & { rail: boolean; settingsOn: boolean }) {
+export default function SidebarFoot({ rail, active, status, attention, onLogout }: Pick<NavProps, "active" | "status" | "attention" | "onLogout"> & { rail: boolean }) {
   const { t } = useTranslation();
   const [more, setMore] = useState(false);
   const me = useMe();
@@ -79,8 +79,12 @@ export default function SidebarFoot({ rail, settingsOn, status, attention, onLog
     <div className="space-y-2 border-t border-slate-200 px-3 py-3">
       <button type="button" data-tour="assistant" onClick={() => dispatchEvent(new Event("havruta:feedback-open"))} aria-label={t("feedback.open")} title={t("feedback.open")}
         className={`flex min-h-10 w-full items-center gap-2.5 rounded-xl px-2.5 text-sm text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 ${rail ? "justify-center" : ""}`}><AppIcon n="help" className="text-lg" />{!rail && t("feedback.short")}</button>
-      <a href="#/settings" aria-current={settingsOn ? "page" : undefined} aria-label={t("nav.settings")} title={rail ? t("nav.settings") : undefined}
-        className={`flex min-h-10 w-full items-center gap-2.5 rounded-xl px-2.5 text-sm transition ${settingsOn ? "nav-on font-semibold" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"} ${rail ? "justify-center" : ""}`}><AppIcon n="gear" className="text-lg" />{!rail && t("nav.settings")}</a>
+      <div className={rail ? "space-y-2" : "flex gap-1"}>
+        {([["settings", "gear"], ["news", "megaphone"]] as const).map(([id, icon]) => (
+          <a key={id} href={`#/${id}`} aria-current={active(id) ? "page" : undefined} aria-label={t(`nav.${id}`)} title={rail ? t(`nav.${id}`) : undefined}
+            className={`flex min-h-10 min-w-0 items-center gap-2 rounded-xl px-2 text-sm transition ${active(id) ? "nav-on font-semibold" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"} ${rail ? "justify-center" : ""}`}><AppIcon n={icon} className="shrink-0 text-lg" />{!rail && <span className="truncate">{t(`nav.${id}`)}</span>}</a>
+        ))}
+      </div>
       {!rail && <FocusCard />}
       {attention && !rail && !more && <div className="flex items-center justify-between gap-2 px-1 text-xs">{status}</div>}
       {more && (
@@ -135,7 +139,10 @@ export function MoreDrawer({ items, active, badge, onSearch, onLogout, status, o
             </a>
           ))}
         </div>
-        <EditProfile onClick={onClose} />
+        <div className="flex gap-1">
+          <EditProfile onClick={onClose} />
+          <a href="#/news" aria-current={active("news") ? "page" : undefined} className={`flex min-h-10 w-full items-center gap-3 rounded-xl px-2 text-sm transition hover:bg-slate-100 ${active("news") ? "font-semibold text-brand-700" : "text-slate-600"}`}><IconBadge n="megaphone" tone="rose" size={28} />{t("nav.news")}</a>
+        </div>
         <div className="flex items-center gap-2"><div className="flex-1"><ThemeSwitch /></div><LangSelect /></div>
         <div className="flex items-center justify-between gap-2 text-xs">{status}</div>
         {onLogout && <button type="button" onClick={() => { onClose(); onLogout(); }} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-slate-100 text-sm text-slate-700"><AppIcon n="logout" /> {t("nav.lock")}</button>}
