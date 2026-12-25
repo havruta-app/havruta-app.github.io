@@ -69,6 +69,9 @@ The words beside it say the same thing; the picture is decoration. Never next to
 ## One way first
 Where there are several ways to do something, the best one for this device is the only main button; the rest wait folded or as quiet links. On a computer that is the extension; on a phone it is "send the link to your computer", with the demo and connecting from the phone always one tap away.
 
+## Tabs and split view
+Nothing is shown until it is needed: one tab has only two quiet buttons in the header, and the bar (36px) comes with the second tab. A course tab carries the course's dot, never a coloured background. In split view the pane in use has a thin accent on top and a bold heading; the other is not dimmed, because people read from it.
+
 ## Living data
 The day track with its glowing "now" beam, the average ring that fills once, week bars, thin course meters. Data moves because it changed, not to decorate.
 

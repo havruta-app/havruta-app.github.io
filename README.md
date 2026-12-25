@@ -50,6 +50,7 @@ Course-centric social learning that runs entirely in the browser. It works with 
 | **Outbox**: every post, vote and report waiting to be sent, with retry, copy and delete; waits grow between tries | ✅ |
 | **Staff tools** (staff courses only): a course grade snapshot (median, quartiles, spread, missing) kept in memory only, FAQ grouping with names and IDs removed before AI, and office-hour slots with an `.ics` and a bilingual announcement | ✅ (grade snapshot not yet tried with a real staff account) |
 | **Reliability**: tabs stay in step (lock one, all lock), a recovery screen on errors with an emergency encrypted backup, a storage meter, and an "update ready" banner instead of a surprise reload | ✅ |
+| **Tabs and split view** (computers): Ctrl-click opens a tab, Alt-click opens beside the current screen, a divider to drag, live data on both sides, kept after a refresh | ✅ |
 | Light / dark / system theme, compact density, phone bottom bar with counters, WhatsApp sharing (with a warning for group invites) | ✅ |
 
 ### Notion, bulk download and Campus Packs

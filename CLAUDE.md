@@ -13,6 +13,7 @@ When the owner hands over a spec to run autonomously, don't stop for small quest
 - Cloud backup is the user's choice: Google Drive, Dropbox, OneDrive, local folder (`src/cloud/`). Grades are sealed in backups.
 - Works without Moodle too (personal courses, demo mode).
 - Social: course feed and open groups on Nostr (public), study groups end-to-end encrypted, rooms over WebRTC with Nostr signalling.
+- Tabs and split view (`src/workspace/`, computers and tablets from 1024px): the address bar is the pane in use. A screen reads and changes its own address through `usePane()` and its own width through `useNarrow()`, never `location.hash` or `matchMedia` directly. Something that may run only once (a live room) goes through `useClaim()`. `paneStyles.ts` makes `sm:`/`md:`/`lg:` follow the pane's width.
 
 ## Hard rules
 - Never call `submit_for_grading` automatically. A draft save is fine; final submission is the student's click.
