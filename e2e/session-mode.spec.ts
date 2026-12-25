@@ -84,7 +84,7 @@ async function browser(withExtension: boolean, lang: "he" | "en", size: { width:
   page.setDefaultTimeout(15_000);
   await page.goto(`${APP}#/connect`);
   // A new device: choose a PIN.
-  const pin = page.locator('input[type="password"]').first(), begin = page.getByRole("button", { name: /start|begin|מתחילים|התחל/i }).first();
+  const pin = page.locator('input[type="password"]').first(), begin = page.getByRole("button", { name: /connect moodle|חברו את ה/i }).first();
   await expect(pin.or(begin).first()).toBeVisible();
   if (!(await pin.isVisible())) await begin.click();
   await pin.fill("test-pin-1"); await page.locator('input[type="password"]').nth(1).fill("test-pin-1");

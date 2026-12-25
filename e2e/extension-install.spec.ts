@@ -4,7 +4,7 @@ const STORE = "https://chromewebstore.google.com/detail/edfgefcgefdhhhpdjkkhpikl
 async function toConnect(page: Page, lang: "he" | "en") {
   await page.addInitScript((l) => { localStorage.setItem("havruta.lang", l); sessionStorage.setItem("havruta.tour.seen", "1"); }, lang);
   await page.goto("./#/connect");
-  const pin = page.locator('input[type="password"]'), begin = page.getByRole("button", { name: /start|מתחילים|התחל/i }).first();
+  const pin = page.locator('input[type="password"]'), begin = page.getByRole("button", { name: /connect moodle|חברו את ה/i }).first();
   await expect(pin.first().or(begin)).toBeVisible();
   if (!(await pin.first().isVisible())) await begin.click();
   await pin.first().fill("test-pin-1"); await pin.nth(1).fill("test-pin-1"); await pin.nth(1).press("Enter");

@@ -77,7 +77,8 @@ for (const [width, lang, dark] of [[375, "he", true], [1440, "en", false]] as co
   await field.fill("javascript:alert(1)"); await expect(page.getByRole("dialog").getByRole("button", { name: he ? "שמירה" : "Save", exact: true })).toBeDisabled();
   await field.fill("https://www.notion.so/My-Course"); if (SHOTS) await page.screenshot({ path: `${SHOTS}/notion-link-${width}.png` });
   await page.getByRole("dialog").getByRole("button", { name: he ? "שמירה" : "Save", exact: true }).click();
-  const pill = page.getByRole("link", { name: he ? "פתח ב-Notion" : "Open in Notion" });
+  await page.getByRole("button", { name: he ? "עוד פעולות בקורס" : "More course actions" }).click();
+  const pill = page.getByRole("menuitem", { name: he ? "פתח ב-Notion" : "Open in Notion" });
   await expect(pill).toHaveAttribute("href", "https://www.notion.so/My-Course"); await expect(pill).toHaveAttribute("rel", "noopener noreferrer");
   await expectNoOverflow(page, "course header");
   expect(errors).toEqual([]);

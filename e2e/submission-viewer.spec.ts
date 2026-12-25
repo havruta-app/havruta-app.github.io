@@ -159,8 +159,8 @@ async function connect(page: Page) {
   await prepare(page, { lang: "en" });
   await page.goto("./#/connect");
   const pin = page.getByLabel("PIN or passphrase (6+ characters)");
-  await pin.or(page.getByRole("button", { name: /start|begin/i }).first()).first().waitFor();
-  if (!(await pin.isVisible())) await page.getByRole("button", { name: /start|begin/i }).first().click();
+  await pin.or(page.getByRole("button", { name: /connect moodle/i }).first()).first().waitFor();
+  if (!(await pin.isVisible())) await page.getByRole("button", { name: /connect moodle/i }).first().click();
   await pin.fill("test-pin-1"); await page.getByLabel("Confirm PIN").fill("test-pin-1");
   await page.getByRole("button", { name: "Create vault" }).click();
   await expect(pin).toBeHidden({ timeout: 20_000 });

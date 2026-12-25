@@ -83,6 +83,7 @@ function Spotlight() {
 
 // [day, first hour, hours] for the same four classes in three timetables
 const PLANS = [[[0, 0, 2], [1, 2, 2], [2, 0, 3], [3, 1, 2], [1, 0, 1]], [[0, 1, 2], [2, 3, 2], [2, 0, 3], [0, 3, 2], [3, 0, 1]], [[1, 0, 2], [3, 0, 2], [1, 2, 3], [3, 3, 2], [0, 4, 1]]];
+const WHAT = ["calc", "ds", "sig", "phys"];
 const HUE = ["#f59e0b", "#f43f5e", "#8b5cf6", "#3b82f6", "#14b8a6"];
 function Timetable() {
   const { t } = useTranslation();
@@ -90,7 +91,7 @@ function Timetable() {
   return (
     <div className="mt-6 flex flex-1 flex-col gap-3">
       <div className="relative l-h56 flex-1 overflow-hidden rounded-2xl l-cells l-ring" style={{ backgroundImage: "linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px)" }} aria-hidden>
-        {PLANS[n].map(([d, h, len], i) => <i key={i} className="l-slot absolute w-1/4 p-1" style={{ insetInlineStart: `${d * 25}%`, insetBlockStart: `${h * 20}%`, height: `${len * 20}%` }}><i className="block h-full rounded-lg l-bs" style={{ borderColor: HUE[i], background: `color-mix(in srgb, ${HUE[i]} 24%, transparent)` }} /></i>)}
+        {PLANS[n].map(([d, h, len], i) => <i key={i} className="l-slot absolute w-1/4 p-1" style={{ insetInlineStart: `${d * 25}%`, insetBlockStart: `${h * 20}%`, height: `${len * 20}%` }}><i className="l-bs block h-full overflow-hidden rounded-lg px-2 py-1 text-xs font-semibold not-italic leading-tight l-i" style={{ borderColor: HUE[i], background: `color-mix(in srgb, ${HUE[i]} 24%, transparent)` }}>{t(i < 4 ? `welcome.course.${WHAT[i]}` : "welcome.kind.lab")}{len > 1 && <span className="mt-0.5 block font-normal opacity-80"><bdi>{`${8 + h * 2}:30`}</bdi></span>}</i></i>)}
       </div>
       <div className="flex items-center justify-between gap-3"><span className="text-sm l-m" aria-live="polite">{t(`welcome.bento.plan${n}`)}</span><button type="button" onClick={() => setN((n + 1) % 3)} className="l-ghost min-h-11 rounded-xl px-4 text-sm font-semibold"><AppIcon n="refresh" /> {t("welcome.bento.next")}</button></div>
     </div>
@@ -132,8 +133,8 @@ export default function Bento({ actions }: { actions: ReactNode }) {
 
       <section id="how" className="scroll-mt-20">
         <h2 className="reveal">{t("welcome.howTitle")}</h2>
-        <ol className="mt-8 grid grid-cols-1 gap-8 sm:grid-cols-3">{(["s1", "s2", "s3"] as const).map((k, i) => (
-          <li key={k} className="reveal border-t-2 l-bi pt-4" style={v({ "--d": `${i * 120}ms` })}><span className="l-spectrum l-fd l-num font-extrabold" aria-hidden>{i + 1}</span><h3 className="mt-2 text-lg">{t(`welcome.steps.${k}.title`)}</h3><p className="mt-1 text-sm l-m">{t(`welcome.steps.${k}.body`)}</p></li>))}</ol>
+        <ol className="l-steps mt-8 grid grid-cols-1 gap-8 sm:grid-cols-3 sm:gap-0">{(["s1", "s2", "s3"] as const).map((k, i) => (
+          <li key={k} className="reveal pt-5 sm:pe-8" style={v({ "--d": `${i * 120}ms` })}><span className="l-spectrum l-fd l-num font-extrabold" aria-hidden>{i + 1}</span><h3 className="mt-2 text-lg">{t(`welcome.steps.${k}.title`)}</h3><p className="mt-1 text-sm l-m">{t(`welcome.steps.${k}.body`)}</p></li>))}</ol>
       </section>
 
       <section className="reveal grid justify-items-center gap-6 pb-6 text-center">

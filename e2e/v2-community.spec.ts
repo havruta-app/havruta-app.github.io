@@ -12,7 +12,8 @@ test("starter pack: build, share, open as a guest and import into a new course",
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await enterDemo(page);
   await course(page);
-  await page.getByRole("button", { name: /חבילת פתיחה/ }).click();
+  await page.getByRole("button", { name: "עוד פעולות בקורס" }).click();
+  await page.getByRole("menuitem", { name: /חבילת פתיחה/ }).click();
   await page.getByLabel("כתובת הקישור").fill("javascript:alert(1)");
   await page.getByRole("button", { name: /הוספה/ }).click();
   await expect(page.getByRole("alert")).toContainText("https");

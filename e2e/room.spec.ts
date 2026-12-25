@@ -54,7 +54,7 @@ async function person(browser: Browser, relay: Relay, opts: { phone?: boolean; b
   const page = await ctx.newPage(), errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto(join);
-  const pins = page.locator('input[type="password"]'), begin = page.getByRole("button", { name: /מתחילים|התחל/ }).first();
+  const pins = page.locator('input[type="password"]'), begin = page.getByRole("button", { name: /חברו את ה/ }).first();
   await expect(pins.first().or(begin)).toBeVisible();
   if (!(await pins.first().isVisible())) await begin.click();
   await pins.first().fill("abc");
@@ -199,9 +199,11 @@ test("whoever came by link straight to the room is in the member list, can be ta
   const relay = new Relay();
   const [phone, pc] = await Promise.all([person(browser, relay, { phone: true }), person(browser, relay, {})]);
   // The computer is the one that opened the group (its own key as the owner).
-  await expect.poll(() => kv(pc.page, "group.members.")).toBeTruthy();
-  const dev = await kv(pc.page, "gtalk.device") as string, known = await kv(pc.page, "group.members.") as Record<string, { devs?: string[] }>;
-  const owner = Object.keys(known).find((pk) => known[pk].devs?.includes(dev))!;
+  let owner = "";
+  await expect.poll(async () => {
+    const dev = await kv(pc.page, "gtalk.device") as string, known = (await kv(pc.page, "group.members.") ?? {}) as Record<string, { devs?: string[] }>;
+    return owner = Object.keys(known).find((pk) => known[pk].devs?.includes(dev)) ?? "";
+  }).toBeTruthy();
   await Promise.all([phone, pc].map(async ({ page }) => {
     await page.evaluate((h) => { location.hash = h; }, linkOf({ ...group, o: owner }));
     await page.getByRole("main").getByRole("button", { name: /הצטרפות ל/ }).click();

@@ -20,7 +20,7 @@ test("a new Havruta starts with a short tour, once", async ({ page, errors }) =>
   void errors;
   await page.addInitScript(() => localStorage.setItem("havruta.lang", "he"));
   await page.goto("./");
-  await page.getByRole("button", { name: /מתחילים|התחל/ }).first().click();
+  await page.getByRole("button", { name: /חברו את ה/ }).first().click();
   for (const i of [0, 1]) await page.locator('input[autocomplete="new-password"]').nth(i).fill("sod-1234-x");
   await page.locator("form button:not([type=button])").first().click();
   const card = page.locator("[aria-labelledby=tour-title]");
@@ -29,6 +29,7 @@ test("a new Havruta starts with a short tour, once", async ({ page, errors }) =>
   await expect(card).toContainText("עכשיו מביאים את הקורסים");
   await card.getByRole("button", { name: "סיום" }).click();
   await expect(card).toHaveCount(0);
+  await expect(page).toHaveURL(/#\/connect$/); // they had asked to connect their Moodle
   expect(await page.evaluate(() => localStorage.getItem("havruta.tour.due"))).toBeNull();
 });
 

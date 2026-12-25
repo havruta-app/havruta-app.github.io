@@ -16,7 +16,7 @@ test("the steps before a connection are counted once each, by fixed names only",
   });
   await page.addInitScript(() => { localStorage.setItem("havruta.lang", "he"); sessionStorage.setItem("havruta.tour.seen", "1"); sessionStorage.setItem("havruta.from", "tau"); });
   await page.goto(`${LIVE}#/connect`);
-  const pin = page.locator('input[type="password"]'), begin = page.getByRole("button", { name: /מתחילים|התחל/ }).first();
+  const pin = page.locator('input[type="password"]'), begin = page.getByRole("button", { name: /חברו את ה/ }).first();
   await expect(pin.first().or(begin)).toBeVisible();
   if (!(await pin.first().isVisible())) await begin.click();
   await pin.first().fill("test-pin-1"); await pin.nth(1).fill("test-pin-1"); await pin.nth(1).press("Enter");

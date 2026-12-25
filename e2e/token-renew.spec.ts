@@ -53,7 +53,7 @@ test("an ended Moodle token is renewed by itself", async () => {
     page.setDefaultTimeout(15_000);
     await page.addInitScript(() => { localStorage.setItem("havruta.lang", "he"); sessionStorage.setItem("havruta.tour.seen", "1"); });
     await page.goto("http://localhost:4180/#/connect");
-    const pin = page.locator('input[type="password"]').first(), begin = page.getByRole("button", { name: /מתחילים|התחל/ }).first();
+    const pin = page.locator('input[type="password"]').first(), begin = page.getByRole("button", { name: /חברו את ה/ }).first();
     await expect(pin.or(begin).first()).toBeVisible();
     if (!(await pin.isVisible())) await begin.click();
     await pin.fill("test-pin-1"); await page.locator('input[type="password"]').nth(1).fill("test-pin-1"); await page.locator('input[type="password"]').nth(1).press("Enter");

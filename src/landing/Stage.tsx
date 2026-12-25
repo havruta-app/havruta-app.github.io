@@ -76,12 +76,12 @@ function Today({ on }: { on: boolean }) {
   const y = (m: number) => ((m - FROM) / (TO - FROM)) * H;
   return (
     <>
-      <Head title={t("welcome.stage.hello")} sub={t("welcome.stage.date")} end={<span className="flex items-center gap-2 rounded-full l-now-p px-3 py-1 text-sm font-semibold "><i className="h-2 w-2 rounded-full l-bsky animate-pulse" /><bdi>{hm(now)}</bdi></span>} />
+      <Head title={t(now < 720 ? "welcome.stage.hello" : "welcome.stage.noon")} sub={t("welcome.stage.date")} end={<span className="flex items-center gap-2 rounded-full l-now-p px-3 py-1 text-sm font-semibold "><i className="h-2 w-2 rounded-full l-bsky animate-pulse" /><bdi>{hm(now)}</bdi></span>} />
       <div className="grid grid-cols-1 gap-5 px-5 pb-6 l-g1 sm:px-6">
         <div className="relative l-rail" style={{ height: H }} aria-hidden>
           {[540, 660, 780, 900, 1020].map((m) => <div key={m} className="absolute inset-x-0 border-t l-hr" style={{ top: y(m) }}><span className="absolute -top-2 l-hour text-[11px] l-t3"><bdi>{hm(m)}</bdi></span></div>)}
-          {DAY.map(([c, kind, a, b, color]) => <div key={c} className="l-block" data-s={now >= b ? "past" : now >= a ? "live" : "next"} style={{ top: y(a), height: y(b) - y(a) - 3, "--c": color } as CSSProperties}><div className="truncate text-sm font-semibold leading-tight">{t(`welcome.course.${c}`)}</div>{b - a > 60 && <div className="truncate text-[11px] l-t2">{t(`welcome.kind.${kind}`)}</div>}</div>)}
           <div className="l-now" style={{ transform: `translateY(${y(now)}px)` }}><i className="absolute -top-1 start-0 h-2.5 w-2.5 rounded-full l-bsky" /></div>
+          {DAY.map(([c, kind, a, b, color]) => <div key={c} className="l-block" data-s={now >= b ? "past" : now >= a ? "live" : "next"} style={{ top: y(a), height: y(b) - y(a) - 3, "--c": color, "--p": `${((now - a) / (b - a)) * 100}%` } as CSSProperties}><div className="truncate text-sm leading-tight"><span className="l-t1 text-xs">{t(`welcome.kind.${kind}`)}</span> <b className="font-semibold">{t(`welcome.course.${c}`)}</b><span className="ms-2 l-t1 text-xs"><bdi>{hm(a)}</bdi></span></div></div>)}
         </div>
         <div className="hidden min-w-0 border-s l-hr ps-5 sm:block">
           <div className="mb-1 text-xs font-medium l-t2">{t("welcome.stage.due")}</div>

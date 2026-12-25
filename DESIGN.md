@@ -25,7 +25,7 @@ The visual language of Havruta. This file wins over any older design note in the
 
 ## Light: Luminous Daylight Studio
 - Canvas `#F3F6FC` with a cream-to-sky wash at the top. Surface `#FFFFFF`, edge `rgba(15,23,42,.06)`, shadow `0 1px 2px rgba(15,23,42,.04), 0 10px 28px -8px rgba(15,35,80,.08)`.
-- Ink `#0A162E`, metadata `#5B6B85`. Main action: Midnight Navy `#0F2142` with a gold detail.
+- Ink `#0A162E`, metadata `#56657F`. Main action: Midnight Navy `#0F2142` with a gold detail.
 
 ## The spectrum
 `#A78BFA → #38BDF8 → #FBBF24`. It is the signature, so it is rare: the headline punchline, the average ring, the bar of the current menu item, the border beam. Never a background for text, never a button.
@@ -34,6 +34,11 @@ The visual language of Havruta. This file wins over any older design note in the
 Six colours, the same course always has the same one, on every screen (`src/components/ui/palette.ts`): Electric Sky `#3B82F6`, Vivid Violet `#8B5CF6`, Emerald Mint `#10B981`, Solar Amber `#F59E0B`, Coral Rose `#F43F5E`, Cyber Teal `#14B8A6`. Tinted layers in light, low-glare accents in dark. A colour the student picked wins everywhere.
 
 ## Surfaces and rhythm
+- **Control heights.** A main button is 44px on a phone and 40px on a computer; a small one 36 / 32. Selects draw their own arrow, so they look the same in every browser.
+- **Nothing floats over content.** Help lives at the foot of the sidebar, and in the top bar on a phone. A screen's rare actions go into one "⋯" menu.
+- **Never a false all-clear.** A list that is still loading shows its skeleton; "nothing is due" appears only once the data was read.
+- **Day names on a phone are single letters in Hebrew.** A cut-off ה׳ reads as ו׳.
+- **CSS of one screen ships with that screen** (`briefing.css`, `course.css`, `grades.css`, `halo.css`, `palette.css`, `landing.css`).
 - **One box deep.** A card holds rows separated by hairlines (`.rows`), not more boxes. A tinted region is for one thing that needs attention.
 - `.card` (or `<Card>`) has the edge light: a soft sheen and a brighter border under the pointer (`src/components/spotlight.ts`). Off for touch and for reduced motion.
 - Radius: controls 10px, cards 18px, pills round. Page gap 24px, inside a card 20px.
