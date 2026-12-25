@@ -52,3 +52,21 @@ describe("help search", () => {
     expect(KB.length).toBeGreaterThanOrEqual(35);
   });
 });
+
+describe("real questions find their answer", () => {
+  const ASK: [string, string][] = [
+    ["איך מוסיפים מילואים", "miluim"], ["הייתי במילואים ופספסתי שיעורים", "miluim"], ["צו 8", "miluim"], ["איפה רושמים שעות פר״ח", "hours"], ["שעות מלגה", "hours"],
+    ["מתי כולם פנויים", "free-windows"], ["עץ תואר", "degree-tree"], ["איזה קורסים אני יכול לקחת סמסטר הבא", "degree-tree"], ["קורסי קדם", "degree-tree"], ["להסיר כלים מהתפריט", "hide-tools"],
+    ["איך מחברים תיקייה של סיכומים", "note-folders"], ["לחבר כמה תיקיות", "note-folders"], ["איך רואים את המחברת בטלפון", "phone-notes"], ["כרטיסיות לא מסתנכרנות לטלפון", "phone-notes"],
+    ["הקורס בסמסטר לא נכון", "semesters"], ["לסנכרן רק מוסד אחד", "sync-one"], ["איך מנתקים אוניברסיטה", "sync-one"], ["להוריד את כל הקבצים של הקורס", "zip"], ["איפה הסילבוס", "syllabus"],
+    ["חוות דעת על מרצה", "reviews"], ["מפה של הקמפוס", "campus"], ["איך מנקים את היומן", "clear-calendar"], ["לפצל מסך", "split"], ["איך משנים תמונת פרופיל", "profile"],
+    ["להוציא מישהו מהקבוצה", "group-manage"], ["איך יוצאים מקבוצה", "group-manage"], ["לערער על ציון", "appeal"], ["ייבוא מנושן", "notion"], ["לסנכרן ליומן גוגל", "gcal"], ["למחוק את כל הנתונים", "wipe"],
+    ["איך מצרפים קובץ מסומן למשוב", "staff-attach"], ["תור לשעות קבלה", "staff-queue"], ["פקטור", "staff-factor"], ["להסתיר פתרון מסטודנטים", "staff-hide"], ["התראות כשהאפליקציה סגורה", "reminders"],
+    ["איך מחליפים שפה", "theme"], ["התנתקתי מהמודל", "expired"], ["איך מגישים מטלה", "submit"], ["כמה אני צריך לקבל במבחן", "need-on-exam"], ["איך בונים מערכת שעות", "timetable"],
+    ["חסרה לי הקלטה", "recordings"], ["מה חדש", "about-us"], ["תרגיל שלא נספר בממוצע", "quota"], ["איך מתקינים את התוסף", "extension"], ["תואר שני", "degrees"],
+  ];
+  it.each(ASK)("%s", (q, id) => { expect(he.search(q).hits.slice(0, 2).map((h) => h.a.id)).toContain(id); });
+  it("most of them are the first answer", () => { const miss = ASK.filter(([q, id]) => top(he, q) !== id).map(([q]) => q); expect(miss.length, miss.join(" | ")).toBeLessThanOrEqual(4); });
+  const EN: [string, string][] = [["how do I add reserve duty", "miluim"], ["degree tree", "degree-tree"], ["link several folders", "note-folders"], ["split screen", "split"], ["attach marked file to feedback", "staff-attach"], ["campus map", "campus"], ["delete everything", "wipe"]];
+  it.each(EN)("%s", (q, id) => expect(top(en, q)).toBe(id));
+});

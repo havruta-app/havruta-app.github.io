@@ -1,7 +1,7 @@
 import { usePane } from "../workspace/pane";
 import "./schedule.css";
 import { MoreMenu, type MenuItem } from "../components/MoreMenu";
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useFocusTrap } from "../components/useFocusTrap";
 import { useTranslation } from "react-i18next";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -33,9 +33,6 @@ import type { Hit } from "../schedule/allCatalogs";
 import { AppIcon } from "../components/ui/AppIcons";
 import { codeTarget, ColorButton } from "../components/CourseColor";
 import { courseBlock, planTones, tonesVersion, toneVars, type Tone } from "../components/ui/palette";
-import { degreeOf } from "../grades/degrees";
-import { useDegrees } from "../grades/degreeStore";
-const DegreeTree = lazy(() => import("../schedule/DegreeTree"));
 const CatalogTools = lazy(() => import("../schedule/CatalogTools"));
 const CourseInsights = lazy(() => import("../campus/CourseInsights"));
 const AdminCatalog = lazy(() => import("../schedule/AdminCatalog"));
@@ -52,7 +49,6 @@ const isBguSem = (s: string) => /^\d{4}-\d$/.test(s);
 interface Plan { source: Source; sem: string; codes: string[]; manual: PlanCourse[]; prefs: Prefs; locked: Record<string, string>; done?: string[]; mode?: "auto" | "self"; build?: Record<string, Record<string, string>>; extra?: { from: string; to: string }[]; /** Teaching dates the student set, by "source:semester". */ dates?: Record<string, { start: string; end: string }> }
 const KEY = "schedule.plan";
 const IMPORTED = "sched.imported";
-const NONE: PlanCourse[] = [], NONE_E: { from: string; to: string }[] = [];
 const EMPTY: Plan = { source: "manual", sem: "", codes: [], manual: [], prefs: DEFAULT_PREFS, locked: {}, done: [] };
 const DAYS = [0, 1, 2, 3, 4, 5];
 const HOURS = Array.from({ length: 17 }, (_, i) => 6 + i); // 06:00 … 22:00
@@ -88,12 +84,6 @@ export function SchedulePage() {
   const [sharedOpen, setSharedOpen] = useState(!!shared);
   /** Courses already taken, from every Moodle account's course list (8-digit codes). */
   const taken = useLiveQuery(async () => new Set((await db.courses.toArray()).flatMap((c) => codeForms(courseCodeOf(c as { courseCode?: string; shortname?: string })).filter((f) => f.length === 8))), []);
-  /** Courses of the newest semester on the list: taken now, not passed yet. */
-  const enrolled = useLiveQuery(async () => {
-    const cs = (await db.courses.toArray()).filter((c) => c.role !== "staff" && c.semester);
-    const last = cs.map((c) => c.semester!).sort().at(-1);
-    return cs.filter((c) => c.semester === last).map((c) => ({ name: c.fullname, forms: codeForms(courseCodeOf(c as { courseCode?: string; shortname?: string })) }));
-  }, []);
   /** The universities this student is connected to, among those with automatic data (none: show them all). */
   const mine = useLiveQuery(async () => {
     const accounts = await db.accounts.toArray(), ids = new Set(accounts.map((a) => a.institutionId)), bySite = new Set<Source | null>(accounts.map((a) => staticSourceOfSite(a.siteUrl)));
@@ -202,23 +192,7 @@ export function SchedulePage() {
   const pastMean = (code: string) => { const h = headline(past, code); return h ? <span className="shrink-0 rounded-md bg-slate-100 px-1.5 py-0.5 text-xs tabular-nums text-slate-600" title={t("campus.meanIn", { sem: shortSem(h.semester, t) })}>{t("campus.mean")} {h.mean.toLocaleString(undefined, { maximumFractionDigits: 1 })}</span> : null; };
 
   const [importOpen, setImportOpen] = useState(false);
-  const [treeOpen, setTreeOpen] = useState(() => /[?&]tree=1/.test(pane.hash()));
-  useEffect(() => {
-    const h = () => { if (/[?&]tree=1/.test(pane.hash())) setTreeOpen(true); };
-    const off = pane.listen(h); return () => off();
-  }, []);
   const [toolsOpen, setToolsOpen] = useState(false);
-  // The tree shows this semester's courses and the basket; anything older on the list counts as passed.
-  const treeBasket = useMemo(() => {
-    const now = (enrolled ?? []).map((e) => catalog?.find((c) => e.forms.includes(c.code)) ?? { code: e.forms.find((f) => f.length === 8) ?? e.forms[0] ?? e.name, name: e.name, groups: [] } as PlanCourse);
-    return [...new Map([...now, ...basket].map((c) => [c.code, c])).values()];
-  }, [enrolled, catalog, basket]);
-  // With more than one degree the tree can show one of them. A planned course that isn't on the Moodle list belongs to the degree studied now.
-  const deg = useDegrees();
-  const codeDegree = useLiveQuery(async () => new Map((await db.courses.filter((c) => c.role !== "staff").toArray()).flatMap((c) => codeForms(courseCodeOf(c as { courseCode?: string; shortname?: string })).map((f) => [f, c.degreeId ?? ""] as const))), []);
-  const treeDegrees = useMemo(() => (deg.multi && deg.active ? { tracks: deg.tracks, view: deg.view, onView: (v: string) => void deg.setView(v), of: (code: string) => (codeDegree?.has(code) ? degreeOf({ degreeId: codeDegree.get(code) }, deg.tracks) : treeBasket.some((c) => c.code === code) ? deg.active!.id : undefined) } : undefined), [deg.multi, deg.tracks, deg.view, codeDegree, treeBasket]);
-  const doneList = plan?.done;
-  const passed = useCallback((code: string) => !!doneList?.includes(code) || (!!taken?.has(code) && !(enrolled ?? []).some((e) => e.forms.includes(code))), [doneList, taken, enrolled]);
   const admin = useIsAdmin();
   const [adminAll, setAdminAll] = useState(false);
   const imported = useLiveQuery(() => db.classes.filter((c) => c.source === "timetable" && !c.deleted).count(), [], 0);
@@ -352,7 +326,7 @@ export function SchedulePage() {
       <div className="flex flex-wrap items-center gap-2">
         <PageTitle n="grid" tone="mint">{t("schedule.title")}</PageTitle>
         <MoreMenu className="ms-auto sm:order-last sm:ms-0" label={t("schedule.moreTools")} items={[
-          { icon: "nodes", label: t("tree.title"), onClick: () => setTreeOpen(!treeOpen) },
+          { icon: "nodes", label: t("tree.title"), href: "#/degree" },
           { icon: "users", label: t("free.title"), href: "#/free" },
           { icon: "download", label: t("catalog.title"), onClick: () => setToolsOpen(!toolsOpen) },
         ]} />
@@ -389,7 +363,6 @@ export function SchedulePage() {
       <p className="text-sm text-slate-600 max-sm:hidden">{t(plan.source === "manual" ? "schedule.introManual" : "schedule.introTechnion")}</p>
       {loadErr && <Alert tone="error">{loadErr}</Alert>}
       {toolsOpen && <Suspense fallback={null}><CatalogTools onClose={() => setToolsOpen(false)} onImport={(cs) => { void setKV(IMPORTED, cs); setCatalog(cs); update({ source: "manual", sem: "", codes: [], locked: {} }); toast(t("catalog.done", { count: cs.length })); }} /></Suspense>}
-      {treeOpen && <Suspense fallback={<div className="h-40 animate-pulse rounded-2xl bg-slate-100" />}><DegreeTree basket={treeBasket} catalog={catalog ?? NONE} has={passed} extra={plan.extra ?? NONE_E} onExtra={(extra) => update({ extra })} degrees={treeDegrees} /></Suspense>}
       {sharedOpen && shared && (
         <Alert tone="info">
           <span className="flex flex-wrap items-center gap-2"><AppIcon n="link" /> {t("schedule.sharedIntro", { n: Object.keys(shared.picks).length })}

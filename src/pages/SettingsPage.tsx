@@ -135,7 +135,7 @@ export function SettingsPage() {
         </Card>
         <a href="#/campus" className="block card rounded-2xl bg-white p-4 text-sm shadow-sm hover:bg-slate-50"><span className="font-semibold"><AppIcon n="building" /> {t("campus.title")}</span><span className="block text-xs text-slate-500">{t("campus.settings")}</span></a>
         {!modsOff.includes("hours") && <a href="#/hours" className="block card rounded-2xl bg-white p-4 text-sm shadow-sm hover:bg-slate-50"><span className="font-semibold"><AppIcon n="users" /> {t("hours.title")}</span><span className="block text-xs text-slate-500">{t("hours.setSub")}</span></a>}
-        <a href="#/miluim" className="block card rounded-2xl bg-white p-4 text-sm shadow-sm hover:bg-slate-50"><span className="font-semibold"><AppIcon n="medal" /> {t("miluim.title")}</span><span className="block text-xs text-slate-500">{t("miluim.setSub")}</span></a>
+        {!modsOff.includes("miluim") && <a href="#/miluim" className="block card rounded-2xl bg-white p-4 text-sm shadow-sm hover:bg-slate-50"><span className="font-semibold"><AppIcon n="medal" /> {t("miluim.title")}</span><span className="block text-xs text-slate-500">{t("miluim.setSub")}</span></a>}
       </SettingsGroup>
       <SettingsGroup id="devices" open={isOpen("devices")} onToggle={() => toggle("devices")}>
         <div id="set-pair" className="scroll-mt-28"><PairPhoneCard /></div>

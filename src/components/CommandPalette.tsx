@@ -132,7 +132,7 @@ export default function CommandPalette({ onClose }: { onClose: () => void }) {
         act("timetable", "grid", t("nav.schedule"), "timetable weekly schedule מערכת שעות", "#/schedule"),
         act("mail", "mail", t("nav.mail"), "mail inbox outlook email דואר מייל תיבת דואר", "#/mail"),
         act("generator", "puzzle", t("palette.act.generator"), "schedule generator timetable builder מערכת שעות בניית מערכת יוצר מערכות", "#/schedule"),
-        act("tree", "nodes", t("palette.act.tree"), "degree tree prerequisites עץ תואר קדמים קדם מפת קורסים", "#/schedule?tree=1"),
+        act("tree", "nodes", t("palette.act.tree"), "degree tree prerequisites עץ תואר קדמים קדם מפת קורסים", "#/degree"),
         act("free", "clock", t("free.title"), "free windows time together חלונות חופשיים זמן פנוי משותף", "#/free"),
         act("miluim", "medal", t("miluim.title"), "miluim reserve duty dossier 3010 מילואים תיק מילואים", "#/miluim"),
         ...(off.includes("hours") ? [] : [act("hours", "heart", t("hours.title"), "volunteering scholarship perach hours פרח פר״ח אימפקט מלגה שעות התנדבות מעורבות", "#/hours")]),

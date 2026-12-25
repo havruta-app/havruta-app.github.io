@@ -33,7 +33,11 @@
     "space": "Study space",
     "profile": "Appearance, language and sign out",
     "campus": "My campus",
-    "news": "About us"
+    "news": "About us",
+    "degreeGroup": "My degree",
+    "degree": "Degree tree",
+    "free": "Shared free time",
+    "miluim": "Reserve duty"
   },
   "common": {
     "save": "Save",
@@ -5221,7 +5225,10 @@
     "hint": "Switching one off hides it from the screens. Nothing is deleted.",
     "staff": "Staff tools",
     "hours": "Scholarship hours",
-    "reviews": "Course reviews and tips"
+    "reviews": "Course reviews and tips",
+    "degree": "Degree tree",
+    "free": "Shared free time",
+    "miluim": "Reserve duty dossier"
   },
   "viewer": {
     "title": "File {{file}}",
@@ -6265,10 +6272,6 @@
     "gotIt": "Got it",
     "open": "Open",
     "v2": {
-      "design": {
-        "title": "A new design",
-        "body": "More on the screen and less scrolling, in light and dark."
-      },
       "split": {
         "title": "Two screens side by side",
         "body": "On a computer, Alt-click a menu item to open it next to the current screen. Ctrl-click opens a tab."
@@ -6288,6 +6291,10 @@
       "devices": {
         "title": "Easier moves between devices",
         "body": "Colors, course names and files you added now travel with your cloud backup."
+      },
+      "degree": {
+        "title": "My degree in one place",
+        "body": "A degree tree that builds itself from your courses, shared free time, reserve duty and scholarship hours, in the menu."
       }
     }
   },
@@ -6311,5 +6318,34 @@
       "off": "Feedback files are off in this assignment.",
       "upload": "Nothing was saved: uploading the marked file failed. {{file}}"
     }
+  },
+  "degree": {
+    "title": "Degree tree",
+    "intro": "Builds itself from your Moodle courses. A course from an earlier semester counts as passed unless a failing grade is recorded. If that is wrong, pick the course and correct it.",
+    "place": "Institution",
+    "ownCourses": "Courses I added",
+    "empty": "No courses yet. Connect Moodle and the tree builds itself.",
+    "connect": "Connect Moodle",
+    "done": "Passed: {{count}}",
+    "now": "Now: {{count}}",
+    "planned": "Planned: {{count}}",
+    "failed": "To retake: {{count}}",
+    "layout": "Layout",
+    "bySemester": "By semester",
+    "byNeeds": "By prerequisites",
+    "noCatalog": "The list of courses and prerequisites did not load, so the tree shows without them.",
+    "retry": "Try again",
+    "noPrereqs": "This institution does not publish prerequisites in a readable form, so courses are arranged by semester. You can add prerequisites by hand below.",
+    "fix": "Correct the course",
+    "open": "Open course",
+    "passed": "I passed",
+    "notPassed": "I did not pass",
+    "auto": "Back to automatic",
+    "notMine": "Not a degree course",
+    "hidden": "Taken off the tree: {{count}}",
+    "back": "Put back",
+    "colPlanned": "Planned",
+    "colNext": "Opens next",
+    "colUnknown": "No semester"
   }
 }

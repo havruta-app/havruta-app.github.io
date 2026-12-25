@@ -39,7 +39,7 @@ test("a browser that refuses to save settings still works", async ({ page, error
 for (const preset of ["empty", "stress"] as const) test(`demo ${preset}: every main screen on a phone`, async ({ page, errors }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await enterDemo(page, {}, preset);
-  for (const r of ["#/", "#/courses", "#/calendar", "#/calendar?view=month", "#/grades", "#/groups", "#/recordings", "#/notes", "#/cards", "#/focus", "#/mail", "#/schedule", "#/free", "#/hours", "#/miluim", "#/settings", "#/connect"]) {
+  for (const r of ["#/", "#/courses", "#/calendar", "#/calendar?view=month", "#/grades", "#/groups", "#/recordings", "#/notes", "#/cards", "#/focus", "#/mail", "#/schedule", "#/free", "#/degree", "#/hours", "#/miluim", "#/settings", "#/connect"]) {
     await go(page, r); await ok(page, r); await expectNoOverflow(page, `${preset} ${r}`);
   }
   expect(errors).toEqual([]);

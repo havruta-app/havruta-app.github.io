@@ -10,7 +10,10 @@ const STOP = new Set(["את", "של", "על", "עם", "זה", "זאת", "איך"
 
 /** Groups of words that mean the same thing; any of them finds the others. */
 const SYNONYMS: string[][] = [
-  ["מודל", "moodle", "מוודל"], ["התחברות", "חיבור", "כניסה", "להתחבר", "login", "connect", "signin"],
+  ["מודל", "moodle", "מוודל"], ["התחברות", "חיבור", "כניסה", "להתחבר", "מתחברים", "לחבר", "מחברים", "login", "connect", "signin"],
+  ["ניתוק", "לנתק", "מנתקים", "התנתקתי", "התנתק", "נותק", "disconnect"], ["סנכרון", "לסנכרן", "מסנכרנים", "מסתנכרן", "מסתנכרנת", "מסתנכרנות", "סנכרן", "sync"],
+  ["תיקייה", "תיקיות", "תיקיה", "folder", "folders"], ["הוספה", "להוסיף", "מוסיפים", "add"], ["מחיקה", "למחוק", "מוחקים", "delete", "remove"], ["לקבל", "קבלה"],
+  ["שינוי", "לשנות", "משנים", "להחליף", "מחליפים", "change"], ["השמטה", "להשמיט", "זורקים", "נזרק", "נספר", "נספרים", "drop", "dropped"], ["מילואים", "מילואימניק", "miluim", "reserve"], ["מלגה", "מלגות", "פרח", "scholarship", "perach"],
   ["תוסף", "אקסטנשן", "הרחבה", "extension", "addon"], ["טלפון", "נייד", "סלולרי", "מובייל", "phone", "mobile"],
   ["הגשה", "מטלה", "תרגיל", "דדליין", "assignment", "homework", "deadline", "due"], ["ציון", "ציונים", "grade", "grades"],
   ["ממוצע", "average", "gpa"], ["מבחן", "בחינה", "בוחן", "exam", "test", "quiz"], ["פתרון", "פתרונות", "solution"],
@@ -106,7 +109,7 @@ export class HelpIndex {
   search(q: string, limit = 5): Answer {
     const terms = this.expand(q);
     const N = this.docs.length, k1 = 1.2, b = 0.75;
-    const hits: Hit[] = [];
+    const hits: Hit[] = [], words = tokens(q).map((t) => new Set(variants(t).flatMap((v) => [v, ...(SYN.get(v) ?? [])])));
     for (const d of this.docs) {
       let score = 0, sure = 0;
       for (const [t, w] of terms) {
@@ -117,7 +120,9 @@ export class HelpIndex {
         score += part;
         if (w > 0.65) sure += part;
       }
-      if (score > 0) hits.push({ a: d.a, score, sure });
+      // An article that answers more of the question beats one that repeats a single word of it.
+      const met = words.filter((w) => [...w].some((x) => d.tf.has(x))).length / Math.max(1, words.length), k = 0.6 + 0.4 * met;
+      if (score > 0) hits.push({ a: d.a, score: score * k, sure: sure * k });
     }
     hits.sort((x, y) => y.score - x.score);
     const top = hits[0]?.score ?? 0, second = hits[1]?.score ?? 0;

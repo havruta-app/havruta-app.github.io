@@ -2,7 +2,7 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, getKV, setKV } from "./db/db";
 
-export const MODULES = ["staff", "hours", "reviews"] as const;
+export const MODULES = ["staff", "degree", "free", "miluim", "hours", "reviews"] as const;
 export type ModuleId = (typeof MODULES)[number];
 const KEY = "modules.off";
 export const modulesOff = () => getKV<ModuleId[]>(KEY, []);

@@ -7,7 +7,7 @@ import { demoTable, enterDemo, expectNoOverflow, go, settle, test, expect, type 
 const VIEWPORTS = [{ w: 360, h: 780 }, { w: 375, h: 812 }, { w: 1440, h: 900 }];
 const ROUTES = [
   "#/", "#/courses", "#/calendar?view=week", "#/calendar?view=month", "#/calendar?view=agenda", "#/calendar?view=board", "#/calendar?view=planner",
-  "#/schedule", "#/free", "#/miluim", "#/grades", "#/recordings", "#/groups", "#/groups/demo-group-ds", "#/groups/demo-group-ds?tab=tasks", "#/mail", "#/cards", "#/notes", "#/focus", "#/messages", "#/settings", "#/about",
+  "#/schedule", "#/free", "#/degree", "#/miluim", "#/grades", "#/recordings", "#/groups", "#/groups/demo-group-ds", "#/groups/demo-group-ds?tab=tasks", "#/mail", "#/cards", "#/notes", "#/focus", "#/messages", "#/settings", "#/about",
 ];
 const COURSE_TABS = ["materials", "recordings", "assignments", "forums", "grades", "feed", "exams", "study", "notes", "ai"];
 

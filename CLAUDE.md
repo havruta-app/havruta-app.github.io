@@ -15,6 +15,9 @@ When the owner hands over a spec to run autonomously, don't stop for small quest
 - Social: course feed and open groups on Nostr (public), study groups end-to-end encrypted, rooms over WebRTC with Nostr signalling.
 - Who is in a room (`src/social/presence.ts`): one entry per device, a person with a phone and a computer counts once; only a "hello" brings someone back after a goodbye.
 - Staff data that should survive moving between tools lives in `useRam` (`src/staff/ram.ts`): memory only, gone on refresh and on lock. Live queue and pulse sessions run outside their screen (`src/staff/liveSessions.ts`).
+- Linked summaries folders (`src/notes/folderLink.ts`, kv `cloud.notesfolder.links`): several, each for one course or for all. Handles never leave the computer; a folder marked "also on the phone" sends its files one way through the student's own cloud (`src/cloud/files.ts`).
+- Degree tree (`#/degree`, `src/pages/DegreePage.tsx`, `src/degree/plan.ts`): built from Moodle courses by semester; prerequisites only from the Technion and Tel Aviv catalogs, elsewhere by hand. The menu groups are in `NavItem.group`; tools a student can hide are in `src/modules.ts`.
+- Help articles (`src/help/kb.ts`) quote button names from the screens: change both together. `tests/help.test.ts` asks real questions; add one with every new article.
 - Marked files as Moodle feedback (`src/staff/attach.ts`): Moodle replaces the whole list of feedback files on save, so the ones there are read and sent again first; if that fails nothing is sent.
 - Tabs and split view (`src/workspace/`, computers and tablets from 1024px): the address bar is the pane in use. A screen reads and changes its own address through `usePane()` and its own width through `useNarrow()`, never `location.hash` or `matchMedia` directly. Something that may run only once (a live room) goes through `useClaim()`. `paneStyles.ts` makes `sm:`/`md:`/`lg:` follow the pane's width.
 

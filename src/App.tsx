@@ -36,6 +36,7 @@ const MailPage = lazy(() => import("./pages/MailPage").then((m) => ({ default: m
 const FreePage = lazy(() => import("./pages/FreePage"));
 const CampusPage = lazy(() => import("./pages/CampusPage"));
 const MiluimPage = lazy(() => import("./pages/MiluimPage"));
+const DegreePage = lazy(() => import("./pages/DegreePage"));
 const HoursPage = lazy(() => import("./pages/HoursPage"));
 const FocusPage = lazy(() => import("./pages/FocusPage").then((m) => ({ default: m.FocusPage })));
 const SettingsPage = lazy(() => import("./pages/SettingsPage").then((m) => ({ default: m.SettingsPage })));
@@ -54,7 +55,7 @@ import { UpdateBanner } from "./components/UpdateBanner";
 const InstallBanner = lazy(() => import("./components/InstallBanner").then((m) => ({ default: m.InstallBanner })));
 // Only the sample data shows it.
 const DemoBanner = lazy(() => import("./components/DemoBanner").then((m) => ({ default: m.DemoBanner })));
-import { modulesOff } from "./modules";
+import { useModulesOff } from "./modules";
 import { useQueueAway } from "./staff/liveFlag";
 import { isDemo } from "./demo/mode";
 import { unseenSince } from "./version/seen";
@@ -86,7 +87,7 @@ const NO_COLORS: CourseColors = {};
 // A #pair= link from another device's QR code: keep it for this tab and clean the address bar.
 capturePairLink();
 
-const TITLED = ["calendar", "campus", "cards", "courses", "focus", "grades", "groups", "hours", "mail", "news", "notes", "recordings", "schedule", "settings"] as const;
+const TITLED = ["calendar", "campus", "cards", "courses", "degree", "focus", "free", "grades", "groups", "hours", "mail", "miluim", "news", "notes", "recordings", "schedule", "settings"] as const;
 
 export default function App() {
   const { t, i18n } = useTranslation();
@@ -216,8 +217,7 @@ export default function App() {
     return () => { live = false; };
   }, [unlocked, route[0]]);
 
-  // Shown in the menu only for students who track scholarship hours.
-  const hasHours = useLiveQuery(async () => unlocked && !(await modulesOff()).includes("hours") && (await db.kv.where("key").startsWith("private.hours.p.").filter((r) => !!r.value).count()) > 0, [unlocked]) ?? false;
+  const off = useModulesOff();
 
   // For universities and colleges that have a Campus Pack, for the site's owner, and in demo mode.
   const hasCampus = useLiveQuery(async () => {
@@ -238,7 +238,12 @@ export default function App() {
     { id: "cards", label: t("nav.cards"), icon: "layers", tone: "violet", group: "tools" },
     { id: "notes", label: t("nav.notes"), icon: "notebook", tone: "mint", group: "tools" },
     { id: "focus", label: t("nav.focus"), icon: "timer", tone: "slate", group: "tools" },
-    ...(hasHours ? [{ id: "hours", label: t("nav.hours"), icon: "heart" as const, tone: "rose" as const, group: "tools" as const }] : []),
+    ...([
+      { id: "degree", label: t("nav.degree"), icon: "nodes", tone: "violet", group: "degree" },
+      { id: "free", label: t("nav.free"), icon: "users", tone: "teal", group: "degree" },
+      { id: "miluim", label: t("nav.miluim"), icon: "medal", tone: "mint", group: "degree" },
+      { id: "hours", label: t("nav.hours"), icon: "heart", tone: "rose", group: "degree" },
+    ] satisfies NavItem[]).filter((n) => !(off as string[]).includes(n.id)),
     ...(ownerDevice ? [{ id: "admin", label: t("nav.admin"), icon: "shield" as const, tone: "slate" as const, group: "end" as const }] : []),
   ];
   // Small counters on the menu: deadlines in the next 24 hours, grades not seen yet.
@@ -289,6 +294,7 @@ export default function App() {
     else if (route[0] === "calendar") page = <CalendarPage />;
     else if (route[0] === "focus") page = <FocusPage />;
     else if (route[0] === "mail") page = <MailPage />;
+    else if (route[0] === "degree" || (route[0] === "schedule" && /[?&]tree=1/.test(hashOf(id)))) page = <DegreePage />; // the tree used to be part of the timetable
     else if (route[0] === "schedule") page = <SchedulePage />;
     else if (route[0] === "free") page = <FreePage />;
     else if (route[0] === "campus") page = <CampusPage />;

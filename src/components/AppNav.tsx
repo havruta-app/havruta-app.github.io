@@ -4,7 +4,7 @@
  * - Phone: a bottom bar with the four main places and "More", which opens a drawer with the rest.
  * The focus timer shows a small live countdown next to its item while a session runs.
  */
-import { Suspense, lazy, useEffect, useState, type ReactNode } from "react";
+import { Fragment, Suspense, lazy, useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { LANGUAGES, setLanguage } from "../i18n";
 import { mmss, useFocusRun } from "../planner/focusRun";
@@ -15,11 +15,12 @@ import { toneVars, type Tone } from "./ui/palette";
 const SidebarFoot = lazy(() => import("./NavExtras"));
 const MoreDrawer = lazy(() => import("./NavExtras").then((m) => ({ default: m.MoreDrawer })));
 
-export interface NavItem { id: string; label: string; icon: IconName; tone: Tone; group: "main" | "tools" | "end" }
+export interface NavItem { id: string; label: string; icon: IconName; tone: Tone; group: "main" | "tools" | "degree" | "end" }
 
 /** The icon of a menu item: a plain colored stroke, and a lit square once its screen is open. */
 const NavIcon = ({ n, tone }: { n: IconName; tone: Tone }) => <span aria-hidden className="nav-i" style={toneVars(tone)}><AppIcon n={n} /></span>;
 
+export const NAV_GROUP = { tools: "nav.tools", degree: "nav.degreeGroup" } as const;
 const COLLAPSE_KEY = "havruta.sidebar.collapsed";
 export const isMac = () => /Mac|iPhone|iPad/.test(navigator.platform);
 
@@ -79,7 +80,7 @@ export function Sidebar({ items, active, badge, onLogout, status, attention, nar
     const on = active(n.id), b = badge(n.id);
     return (
       <a key={n.id} href={`#/${n.id}`} aria-current={on ? "page" : undefined} title={rail ? n.label : undefined}
-        className={`relative flex min-h-10 items-center gap-2.5 rounded-xl px-2.5 text-sm transition ${on ? "nav-on font-semibold" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"} ${rail ? "justify-center" : ""}`}>
+        className={`relative flex min-h-9 items-center gap-2.5 rounded-xl px-2.5 text-sm transition ${on ? "nav-on font-semibold" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"} ${rail ? "justify-center" : ""}`}>
         <NavIcon n={n.icon} tone={n.tone} />
         {rail ? <span className="sr-only">{n.label}</span> : <span className="min-w-0 flex-1 truncate">{n.label}</span>}
         {n.id === "focus" && rail ? <RailDot /> : rail ? (b ? <span className="absolute end-1 top-0.5">{b}</span> : null) : b}
@@ -98,10 +99,14 @@ export function Sidebar({ items, active, badge, onLogout, status, attention, nar
           <AppIcon n={rail ? "next" : "prev"} />
         </button>
       </div>
-      <nav aria-label={t("nav.main")} className="min-h-0 flex-1 space-y-1 overflow-y-auto px-3 py-1 [scrollbar-width:thin]">
-        {items.filter((n) => n.group === "main").map(link)}
-        <div className="px-2 pb-1 pt-3 text-[11px] font-semibold text-slate-400">{rail ? <span className="block border-t border-slate-200" aria-hidden /> : t("nav.tools")}</div>
-        {items.filter((n) => n.group !== "main").map(link)}
+      <nav aria-label={t("nav.main")} className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-3 py-1 [scrollbar-width:thin]">
+        {(["main", "tools", "degree", "end"] as const).map((g) => {
+          const list = items.filter((n) => n.group === g); if (!list.length) return null;
+          return <Fragment key={g}>
+            {g !== "main" && g !== "end" && <div className="px-2 pb-0.5 pt-2 text-[11px] font-semibold text-slate-400">{rail ? <span className="block border-t border-slate-200" aria-hidden /> : t(NAV_GROUP[g])}</div>}
+            {list.map(link)}
+          </Fragment>;
+        })}
       </nav>
       <Suspense fallback={<div className="h-[208px] border-t border-slate-200" />}><SidebarFoot rail={rail} active={active} status={status} attention={attention} onLogout={onLogout} /></Suspense>
     </aside>

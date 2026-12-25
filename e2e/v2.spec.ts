@@ -11,10 +11,11 @@ test("timetable: generator, constraints and prerequisites tree", async ({ page, 
   await expect(page.getByText("לפחות 3 ימים בין מבחני מועד א׳")).toBeVisible();
   await page.getByRole("button", { name: "עוד כלים" }).click();
   await page.getByRole("menuitem", { name: "עץ תואר וקדמים" }).click();
+  await expect(page.getByRole("heading", { name: "עץ התואר", exact: true })).toBeVisible();
   await page.locator('[data-node="02340218"]').click();
   await page.getByLabel("מה אם אדחה או אכשל בקורס הזה?").check();
   await expect(page.getByText(/דחיית .* חוסמת/)).toBeVisible();
-  await expectNoOverflow(page, "schedule + tree");
+  await expectNoOverflow(page, "degree tree");
 });
 
 test("free time: link opens for a guest with no account", async ({ page, errors, context }) => {

@@ -86,7 +86,7 @@ test("quick search opens the new tools, and optional modules can be switched off
   void errors;
   await enterDemo(page, {}, "staff");
   const find = async (q: string) => { await page.keyboard.press("Control+k"); await page.getByRole("dialog").locator("input").fill(q); const first = page.getByRole("dialog").getByRole("option").first(); await expect(first).toBeVisible(); return first; };
-  for (const [q, hash] of [["miluim", "#/miluim"], ["perach", "#/hours"], ["חלונות חופשיים", "#/free"], ["degree tree", "tree=1"], ["factor lab", "tool=factor"], ["מחוון", "tool=snippets"], ["office hours queue", "tool=queue"], ["pulse", "tool=pulse"], ["preflight", "tool=preflight"], ["schedule generator", "#/schedule"]]) {
+  for (const [q, hash] of [["miluim", "#/miluim"], ["perach", "#/hours"], ["חלונות חופשיים", "#/free"], ["degree tree", "#/degree"], ["factor lab", "tool=factor"], ["מחוון", "tool=snippets"], ["office hours queue", "tool=queue"], ["pulse", "tool=pulse"], ["preflight", "tool=preflight"], ["schedule generator", "#/schedule"]]) {
     await (await find(q)).click(); await settle(page, 200);
     expect(decodeURIComponent(page.url()), q).toContain(hash);
   }

@@ -8,7 +8,7 @@ import { newer } from "./seen";
 export type Release = { version: string; id: string; items: { id: string; icon: IconName; to?: string }[] };
 export const RELEASES: Release[] = [
   { version: "2.0.0", id: "v2", items: [
-    { id: "design", icon: "sparkles" },
+    { id: "degree", icon: "nodes", to: "#/degree" },
     { id: "split", icon: "grid" },
     { id: "notify", icon: "bell", to: "#/settings#set-reminders" },
     { id: "login", icon: "key" },

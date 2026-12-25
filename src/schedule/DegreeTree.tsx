@@ -2,11 +2,13 @@
  * The degree and prerequisites tree: an SVG drawn from prereqGraph.ts, right to left in Hebrew.
  * Tap a course for its details; for a course taken now, "what if I postpone it" marks what it blocks.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Card, Select } from "../components/ui";
 import { blockedBy, buildGraph, type GNode, type NodeStatus } from "./prereqGraph";
 import type { PlanCourse } from "./model";
+import { NEXT, PLANNED, UNKNOWN, type SemesterGraph } from "../degree/plan";
+import { semLabel } from "../util/semester";
 import { ALL, type DegreeTrack } from "../grades/degrees";
 import { DegreeSwitch, DegreesButton } from "../components/Degrees";
 import { AppIcon } from "../components/ui/AppIcons";
@@ -25,16 +27,20 @@ const short = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…
 
 export interface TreeDegrees { tracks: DegreeTrack[]; view: string; onView: (v: string) => void; /** Undefined: not on the Moodle list and not planned, so its degree isn't known; it shows wherever it is needed. */ of: (code: string) => string | undefined }
 
-export default function DegreeTree({ basket, catalog, has, extra, onExtra, degrees }: {
+export default function DegreeTree({ basket, catalog, has, extra, onExtra, degrees, graph: given, actions }: {
   basket: PlanCourse[]; catalog: PlanCourse[]; has: (code: string) => boolean;
   extra: { from: string; to: string }[]; onExtra: (e: { from: string; to: string }[]) => void;
   /** Only with more than one degree. */
   degrees?: TreeDegrees;
+  /** A ready layout by semesters, in place of the one by prerequisites. */
+  graph?: SemesterGraph;
+  /** What can be done with the chosen course. */
+  actions?: (code: string) => ReactNode;
 }) {
   const { t, i18n } = useTranslation();
   const rtl = i18n.dir() === "rtl";
   const other = useCallback((code: string) => { if (!degrees || degrees.view === ALL) return undefined; const d = degrees.of(code); return d === degrees.view ? undefined : d; }, [degrees]);
-  const graph = useMemo(() => buildGraph({ basket, catalog, has, extra, other }), [basket, catalog, has, extra, other]);
+  const graph = useMemo(() => given ?? buildGraph({ basket, catalog, has, extra, other }), [given, basket, catalog, has, extra, other]);
   const degreeName = (id?: string) => degrees?.tracks.find((d) => d.id === id)?.name ?? "";
   const tagAll = !!degrees && degrees.view === ALL;
   const from2 = (code: string) => graph.elsewhere.filter((x) => x.to === code);
@@ -45,8 +51,10 @@ export default function DegreeTree({ basket, catalog, has, extra, onExtra, degre
   const blocked = useMemo(() => (postponed ? blockedBy(postponed, { basket, catalog, has, extra }) : []), [postponed, basket, catalog, has, extra]);
   const blockedSet = new Set(blocked.map((c) => c.code));
 
+  const heads = given?.heads, TOP = heads ? 24 : 0;
+  const headName = (h: string) => (h === PLANNED ? t("degree.colPlanned") : h === NEXT ? t("degree.colNext") : h === UNKNOWN ? t("degree.colUnknown") : semLabel(h, t));
   const rows = Math.max(1, ...graph.nodes.map((n) => n.row + 1));
-  const full = { w: graph.layers * (W + GX) - GX + PAD * 2, h: rows * (H + GY) - GY + PAD * 2 };
+  const full = { w: graph.layers * (W + GX) - GX + PAD * 2, h: rows * (H + GY) - GY + PAD * 2 + TOP };
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const svg = useRef<SVGSVGElement>(null);
@@ -66,7 +74,7 @@ export default function DegreeTree({ basket, catalog, has, extra, onExtra, degre
 
   const at = (n: GNode) => {
     const x = PAD + n.layer * (W + GX);
-    return { x: rtl ? full.w - x - W : x, y: PAD + n.row * (H + GY) };
+    return { x: rtl ? full.w - x - W : x, y: PAD + TOP + n.row * (H + GY) };
   };
   const pos = new Map(graph.nodes.map((n) => [n.code, at(n)]));
   const picked = graph.nodes.find((n) => n.code === sel);
@@ -74,19 +82,18 @@ export default function DegreeTree({ basket, catalog, has, extra, onExtra, degre
   const needs = graph.edges.filter((e) => e.to === sel);
   const options = [...graph.nodes].sort((a, b) => a.name.localeCompare(b.name));
 
-  const bar = <div className="mb-2 flex flex-wrap items-center gap-2">{degrees && <DegreeSwitch tracks={degrees.tracks} view={degrees.view} onView={(v) => { setSel(null); setPostponed(null); degrees.onView(v); }} />}<DegreesButton multi={!!degrees} /></div>;
+  const bar = <div className="flex min-w-0 flex-wrap items-center gap-2">{degrees && <DegreeSwitch tracks={degrees.tracks} view={degrees.view} onView={(v) => { setSel(null); setPostponed(null); degrees.onView(v); }} />}<DegreesButton multi={!!degrees} /></div>;
   if (!graph.nodes.length) return <Card>{bar}<p className="text-sm text-slate-500">{t("tree.empty")}</p></Card>;
   return (
     <Card>
       <div className="mb-2 flex flex-wrap items-center gap-2">
-        <h2 className="flex-1 font-semibold"><AppIcon n="nodes" /> {t("tree.title")}</h2>
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">{bar}</div>
         <Button variant="subtle" aria-label={t("tree.zoomIn")} onClick={() => zoomTo(zoom * 1.3)}><AppIcon n="plus" /></Button>
         <Button variant="subtle" aria-label={t("tree.zoomOut")} onClick={() => zoomTo(zoom / 1.3)}><AppIcon n="minus" /></Button>
         <Button variant="subtle" onClick={fit}>{t("tree.fit")}</Button>
       </div>
-      {bar}
       <ul className="mb-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-600">
-        {(["done", "current", "open", "locked"] as const).map((s) => <li key={s}><AppIcon n={LOOK[s].mark} /> {t(`tree.status.${s}`)}</li>)}
+        {(["done", "current", "open", ...(heads ? [] : ["locked" as const])] as const).map((s) => <li key={s}><AppIcon n={LOOK[s].mark} /> {t(`tree.status.${s}`)}</li>)}
         <li>━ {t("tree.and")}</li><li>┅ {t("tree.or")}</li>
       </ul>
 
@@ -102,6 +109,7 @@ export default function DegreeTree({ basket, catalog, has, extra, onExtra, degre
             if (d.moved) setPan({ x: d.px - dx * k, y: d.py - dy * k });
           }}
           onPointerUp={() => { setTimeout(() => { drag.current = null; }, 0); }} onPointerLeave={() => { drag.current = null; }}>
+          {heads?.map((h, i) => { const x = PAD + i * (W + GX), at = rtl ? full.w - x - W / 2 : x + W / 2; return <text key={h} data-head x={at} y={PAD + 8} textAnchor="middle" fontSize={12} fontWeight={700} style={{ fill: v("slate-600") }}>{headName(h)}</text>; })}
           {graph.edges.map((e) => {
             const a = pos.get(e.from)!, b = pos.get(e.to)!;
             const x1 = rtl ? a.x : a.x + W, x2 = rtl ? b.x + W : b.x, y1 = a.y + H / 2, y2 = b.y + H / 2, m = (x1 + x2) / 2;
@@ -139,6 +147,7 @@ export default function DegreeTree({ basket, catalog, has, extra, onExtra, degre
               {t("tree.whatIf")}
             </label>
           )}
+          {actions?.(picked.code)}
         </div>
       )}
       {postponed && (

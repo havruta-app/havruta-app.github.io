@@ -13,7 +13,7 @@ import { ProfileAvatar } from "./ProfileAvatar";
 import { getTheme, setTheme, type ThemeChoice } from "../theme";
 import { useFocusTrap } from "./useFocusTrap";
 import { AppIcon, IconBadge, type IconName } from "./ui/AppIcons";
-import { FocusPill, LangSelect, type NavProps } from "./AppNav";
+import { FocusPill, LangSelect, NAV_GROUP, type NavProps } from "./AppNav";
 
 function ThemeSwitch({ rail }: { rail?: boolean }) {
   const { t } = useTranslation();
@@ -133,15 +133,17 @@ export function MoreDrawer({ items, active, badge, onSearch, onLogout, status, o
           {me?.name && <span className="min-w-0 max-w-[40%]"><span className="block truncate text-sm font-semibold text-slate-900">{me.name}</span>{me.place && <span className="block truncate text-xs text-slate-500">{me.place}</span>}</span>}
           <button type="button" onClick={() => { onClose(); onSearch(); }} className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-xl border border-slate-200 px-3 text-sm text-slate-500"><AppIcon n="search" /> <span className="truncate">{t("nav.search")}</span></button>
         </div>
+        {(["main", "tools", "degree", "end"] as const).map((g) => items.some((n) => n.group === g) && <div key={g} role="group" aria-label={g === "degree" ? t(NAV_GROUP.degree) : undefined}>
+          {g === "degree" && <div className="px-1 pb-1.5 text-xs font-semibold text-slate-500">{t(NAV_GROUP.degree)}</div>}
         <div className="grid grid-cols-3 gap-2">
-          {items.map((n) => (
+          {items.filter((n) => n.group === g).map((n) => (
             <a key={n.id} href={`#/${n.id}`} aria-current={active(n.id) ? "page" : undefined}
               className={`relative flex min-h-20 flex-col items-center justify-center gap-1 rounded-2xl p-2 text-center text-xs transition ${active(n.id) ? "bg-brand-50 font-semibold text-brand-700 ring-1 ring-brand-200" : "bg-slate-50 text-slate-700 hover:bg-slate-100"}`}>
               <IconBadge n={n.icon} tone={n.tone} size={36} className="text-lg" />{n.label}
               {n.id === "focus" ? <FocusPill compact /> : badge(n.id) ? <span className="absolute end-2 top-2">{badge(n.id)}</span> : null}
             </a>
           ))}
-        </div>
+        </div></div>)}
         <div className="flex gap-1">
           <EditProfile onClick={onClose} />
           <a href="#/news" aria-current={active("news") ? "page" : undefined} className={`flex min-h-10 w-full items-center gap-3 rounded-xl px-2 text-sm transition hover:bg-slate-100 ${active("news") ? "font-semibold text-brand-700" : "text-slate-600"}`}><IconBadge n="megaphone" tone="rose" size={28} />{t("nav.news")}</a>
