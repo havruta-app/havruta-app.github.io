@@ -1,6 +1,6 @@
 /** The shared board as a tool for solving together: it opens at once, tidies shapes, keeps arrows attached, has pages, formulas and PDFs. */
 import type { Page } from "@playwright/test";
-import { demoTable, enterDemo, expectNoOverflow, go, test, expect } from "./fixtures";
+import { demoTable, enterDemo, expectNoOverflow, go, pdf, test, expect } from "./fixtures";
 
 const SHOTS = process.env.SHOTS;
 const shot = async (page: Page, name: string) => { if (SHOTS) { await page.waitForTimeout(500); await page.screenshot({ path: `${SHOTS}/${name}.png` }); } };
@@ -9,10 +9,6 @@ const items = async (page: Page): Promise<Item[]> => {
   const row = (await demoTable<{ key: string; value: { els?: Item[] } }>(page, "kv")).find((r) => r.key.includes("demo-group-ds") && Array.isArray(r.value?.els));
   return row?.value.els ?? [];
 };
-/** A tiny PDF with `n` pages; the reader rebuilds its missing table of contents. */
-const pdf = (n: number) => Buffer.from(`%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Count ${n}/Kids[${Array.from({ length: n }, (_, i) => `${10 + i * 2} 0 R`).join(" ")}]>>endobj\n3 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\n${
-  Array.from({ length: n }, (_, i) => { const s = `BT /F1 28 Tf 60 720 Td (Question ${i + 1}) Tj ET`; return `${10 + i * 2} 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</Font<</F1 3 0 R>>>>/Contents ${11 + i * 2} 0 R>>endobj\n${11 + i * 2} 0 obj<</Length ${s.length}>>stream\n${s}\nendstream\nendobj\n`; }).join("")}trailer<</Root 1 0 R>>\n%%EOF`);
-
 for (const [w, h] of [[1440, 900], [360, 780]] as const) {
   test(`board tools ${w}px: opens at once, tidy shapes, held arrows, pages, formula, PDF`, async ({ page, errors }) => {
     void errors;

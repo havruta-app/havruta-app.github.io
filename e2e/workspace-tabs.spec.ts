@@ -79,8 +79,8 @@ test("a change in one pane shows in the other at once", async ({ page, errors })
   const box1 = side(page, "primary").locator('input[type="checkbox"]').first(), box2 = side(page, "secondary").locator('input[type="checkbox"]').first();
   await expect(box1).toBeVisible(); await expect(box2).toBeVisible();
   const was = await box1.isChecked(), done = (s: "primary" | "secondary") => side(page, s).locator('input[type="checkbox"]:checked').count();
+  await expect(async () => { expect(await done("primary")).toBe(await done("secondary")); }).toPass({ timeout: 8000 }); // both have loaded
   const before = await done("secondary");
-  expect(await done("primary")).toBe(before);
   await box1.click();
   await expect.poll(() => done("secondary")).toBe(before + (was ? -1 : 1));
   await expect.poll(() => done("primary")).toBe(before + (was ? -1 : 1));

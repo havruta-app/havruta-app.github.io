@@ -1,4 +1,5 @@
 import { expect, test, type Browser, type BrowserContext, type Page, type WebSocketRoute } from "@playwright/test";
+import { pdf } from "./fixtures";
 
 /** A tiny message relay shared by everyone in the test, in place of the public ones. */
 type Ev = { id: string; kind: number; created_at: number; tags: string[][]; pubkey: string };
@@ -238,6 +239,31 @@ test("whoever came by link straight to the room is in the member list, can be ta
   for (const x of [phone, pc]) await expect(people(x.page)).toHaveCount(2, { timeout: 15_000 });
   await settings();
   await expect(list.getByRole("listitem")).toHaveCount(2, { timeout: 8000 });
+  expect([...phone.errors, ...pc.errors]).toEqual([]);
+  await close(phone.ctx, pc.ctx);
+});
+
+for (const blocked of [false, true]) test(`pages, a tree, a formula and a PDF on the board reach the other person ${blocked ? "without a direct connection" : ""}`, async ({ browser }) => {
+  test.setTimeout(60_000);
+  const relay = new Relay();
+  const [phone, pc] = await Promise.all([person(browser, relay, { phone: true, blocked }), person(browser, relay, { blocked })]);
+  // Straight to the board on both: no button in between.
+  await tab(phone.page, "board"); await tab(pc.page, "board");
+  const label = (page: Page) => page.locator("[data-board] canvas").first(), B = pc.page.locator("[data-board]");
+  await expect(label(phone.page)).toBeVisible(); await expect(label(pc.page)).toBeVisible();
+  await B.getByRole("button", { name: "עמוד חדש" }).click();
+  await B.getByRole("button", { name: "צורות" }).click(); await pc.page.getByRole("menuitem", { name: "עץ" }).click();
+  await B.getByRole("button", { name: "צורות" }).click(); await pc.page.getByRole("menuitem", { name: "נוסחה" }).click();
+  await pc.page.locator("[data-board-math] textarea").fill("\\frac{a}{b}"); await pc.page.keyboard.press("Enter");
+  await expect(label(pc.page)).toHaveAttribute("aria-label", "לוח משותף, 14 פריטים");
+  await pc.page.locator('[data-board] input[type="file"]').setInputFiles({ name: "exam.pdf", mimeType: "application/pdf", buffer: pdf(2) });
+  await expect(label(pc.page)).toHaveAttribute("aria-label", "לוח משותף, 2 פריטים", { timeout: 15_000 });
+  // The phone sees that there are more pages, and what is on them.
+  const next = phone.page.locator("[data-board]").getByRole("button", { name: "העמוד הבא" });
+  await next.click({ timeout: 20_000 });
+  await expect(label(phone.page)).toHaveAttribute("aria-label", "לוח משותף, 14 פריטים", { timeout: 15_000 });
+  // Real exam pages are too big for the message relays, so without a direct connection nothing is promised here.
+  if (!blocked) { await next.click({ timeout: 15_000 }); await expect(label(phone.page)).toHaveAttribute("aria-label", "לוח משותף, 2 פריטים", { timeout: 15_000 }); }
   expect([...phone.errors, ...pc.errors]).toEqual([]);
   await close(phone.ctx, pc.ctx);
 });

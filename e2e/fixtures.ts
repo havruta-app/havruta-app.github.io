@@ -72,3 +72,7 @@ export async function demoTable<T = Record<string, unknown>>(page: Page, table: 
     return new Promise((ok) => { const g = db.transaction(t).objectStore(t).getAll(); g.onsuccess = () => { ok(g.result as never); db.close(); }; });
   }, table);
 }
+
+/** A tiny PDF with `n` pages; the reader rebuilds its missing table of contents. */
+export const pdf = (n: number) => Buffer.from(`%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Count ${n}/Kids[${Array.from({ length: n }, (_, i) => `${10 + i * 2} 0 R`).join(" ")}]>>endobj\n3 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\n${
+  Array.from({ length: n }, (_, i) => { const s = `BT /F1 28 Tf 60 720 Td (Question ${i + 1}) Tj ET`; return `${10 + i * 2} 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</Font<</F1 3 0 R>>>>/Contents ${11 + i * 2} 0 R>>endobj\n${11 + i * 2} 0 obj<</Length ${s.length}>>stream\n${s}\nendstream\nendobj\n`; }).join("")}trailer<</Root 1 0 R>>\n%%EOF`);
