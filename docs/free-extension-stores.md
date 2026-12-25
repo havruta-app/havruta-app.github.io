@@ -2,9 +2,9 @@
 
 | חנות | מצב | קישור |
 |---|---|---|
-| Chrome Web Store | באוויר, גרסה 0.9.0 | https://chromewebstore.google.com/detail/edfgefcgefdhhhpdjkkhpiklbkmcogjo |
-| Edge Add-ons | בבדיקה (עד אז Edge מתקין מהחנות של Chrome) | |
-| Firefox Add-ons | 0.9.0 הוגשה ב-23.12.2026, 0.12.0 מוכנה להעלאה | |
+| Chrome Web Store | 0.9.0 באוויר, 0.12.0 בבדיקה (25.12.2026) | https://chromewebstore.google.com/detail/edfgefcgefdhhhpdjkkhpiklbkmcogjo |
+| Edge Add-ons | 0.12.0 בבדיקה מ-25.12.2026 (עד אז Edge מתקין מהחנות של Chrome) | |
+| Firefox Add-ons | 0.12.0 בבדיקה מ-25.12.2026 | |
 
 כל הקישורים נמצאים בקובץ אחד: `src/moodle/extensionLinks.ts`. כשחנות מאשרת, שמים שם את הכתובת והכפתור מופיע לבד. כשעדכון גרסה מאושר, מעלים שם את `STORE_VERSION`.
 
