@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { exitDemo, isDemo, resetDemo } from "../demo/mode";
 import { startTour } from "../tour/state";
-import { onPhone, TO_COMPUTER } from "../lib/phone";
+import { onPhone, TO_COMPUTER, stayOnPhone } from "../lib/phone";
 import { AppIcon } from "./ui/AppIcons";
 
 const ToComputer = lazy(() => import("./ToComputer"));
@@ -41,7 +41,7 @@ export function DemoBanner() {
         </span>
       </div>
       {more && <div id="demo-more" className="flex flex-wrap gap-2 px-4 pb-2 md:hidden">{extra}</div>}
-      {send && <Suspense fallback={null}><ToComputer onClose={() => setSend(false)} onHere={() => void exitDemo("#/")} /></Suspense>}
+      {send && <Suspense fallback={null}><ToComputer onClose={() => setSend(false)} onHere={() => { stayOnPhone(); void exitDemo("#/"); }} /></Suspense>}
     </div>
   );
 }

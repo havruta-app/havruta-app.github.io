@@ -1,0 +1,169 @@
+/** First minutes: a phone is led to a computer without being blocked, and Google joins the two. Nothing here leaves this machine. */
+import type { BrowserContext, Page } from "@playwright/test";
+import { expect, expectNoOverflow, test } from "./fixtures";
+
+const start = (page: Page, lang = "he") => page.addInitScript((l) => { localStorage.setItem("havruta.lang", l); sessionStorage.setItem("havruta.tour.seen", "1"); }, lang);
+async function newVault(page: Page) {
+  const pin = page.locator('input[autocomplete="new-password"]');
+  await pin.first().fill("sod-1234-x"); await pin.nth(1).fill("sod-1234-x"); await pin.nth(1).press("Enter");
+  await expect(pin).toHaveCount(0, { timeout: 20_000 });
+}
+
+for (const [lang, width] of [["he", 375], ["en", 360]] as const) test.describe(`a phone (${lang}, ${width})`, () => {
+  test.use({ viewport: { width, height: 780 }, screen: { width, height: 780 }, hasTouch: true, isMobile: true,
+    userAgent: "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36" });
+
+  test("connecting Moodle offers the computer first, and still lets them go on here", async ({ page, errors }) => {
+    void errors;
+    await start(page, lang);
+    await page.goto("./");
+    await expect(page.locator("[data-mascot] img")).toBeVisible();
+    await expect.poll(() => page.locator("[data-mascot] img").evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(300);
+    await expectNoOverflow(page, "landing");
+    await page.getByRole("button", { name: /חברו את ה|connect moodle/i }).first().click();
+    const box = page.locator("[data-bridge]");
+    const href = new URL((await box.getByRole("link").getAttribute("href"))!);
+    expect(href.origin + href.pathname).toBe("https://wa.me/");
+    expect(href.searchParams.get("text")).toMatch(/https:\/\/havruta-app\.github\.io\/$/); // no demo, no #address
+    await expectNoOverflow(page, "bridge");
+    await box.getByRole("button", { name: /QR/ }).click();
+    await expect(page.locator("[data-scan] li")).toHaveCount(3);
+    await expectNoOverflow(page, "scan");
+    // Not configured in this build, so it isn't offered.
+    await expect(box.getByRole("button", { name: /Google Drive/ })).toHaveCount(0);
+    await box.getByRole("button", { name: /המשיכו מהטלפון|Continue on this phone/ }).click();
+    await newVault(page);
+    await expect(page.locator("#link-login")).toBeVisible({ timeout: 15_000 }); // straight to connecting, not asked again
+    await expect(page.locator("[data-bridge]")).toHaveCount(0);
+  });
+
+  test("the demo opens from the card in one tap", async ({ page, errors }) => {
+    void errors;
+    await start(page, lang);
+    await page.goto("./");
+    await page.getByRole("button", { name: /חברו את ה|connect moodle/i }).first().click();
+    await page.getByRole("button", { name: /נסו קודם במצב הדגמה|Try the demo first/ }).click();
+    await expect.poll(() => page.evaluate(() => sessionStorage.getItem("havruta.demo")).catch(() => ""), { timeout: 20_000 }).toBe("1");
+    await expect(page.locator("#main h1").first()).toBeVisible({ timeout: 20_000 });
+  });
+
+  test("a shared link opens without any of this", async ({ page }) => {
+    await start(page, lang);
+    await page.goto("./#/s/u/AAAA-this-is-not-a-real-link");
+    await expect(page.locator("main")).toBeVisible();
+    await page.waitForTimeout(800);
+    await expect(page.locator("[data-bridge]")).toHaveCount(0);
+    await expect(page).toHaveURL(/#\/s\//);
+  });
+
+  test("a pasted pairing link is taken, and skips the explanations", async ({ page }) => {
+    await start(page, lang);
+    await page.goto("./");
+    await page.getByRole("button", { name: /חברו את ה|connect moodle/i }).first().click();
+    await page.getByRole("button", { name: /QR/ }).click();
+    await page.locator("[data-scan] summary").click();
+    await page.locator("[data-scan] input").fill("https://havruta-app.github.io/#pair=abcdefghijklmnop");
+    await expect(page.locator('input[autocomplete="new-password"]').first()).toBeVisible({ timeout: 15_000 });
+  });
+});
+
+/** Google's sign-in, Drive and Calendar, played by this test. */
+async function fakeGoogle(context: BrowserContext, scopes: string) {
+  const files = new Map<string, { id: string; body: string }>(), events: string[] = [], asked: string[] = [];
+  await context.route("https://accounts.google.com/gsi/client", (r) => r.fulfill({ contentType: "text/javascript", body:
+    `window.google={accounts:{oauth2:{initTokenClient:(c)=>({requestAccessToken:()=>{window.__asked=c.scope;setTimeout(()=>c.callback({access_token:"t",expires_in:3600,scope:${JSON.stringify(scopes)}}),50)}}),revoke(){}}}}` }));
+  await context.route("https://www.googleapis.com/**", async (r) => {
+    const q = r.request(), u = new URL(q.url()), json = (b: unknown) => r.fulfill({ contentType: "application/json", body: JSON.stringify(b), headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" } });
+    if (q.method() === "OPTIONS") return json({});
+    if (u.pathname.startsWith("/calendar")) { if (q.method() !== "GET") events.push(u.pathname); return json({ id: "cal", items: [] }); }
+    if (u.pathname.endsWith("/about")) return json({ user: { emailAddress: "student@example.com" } });
+    if (u.pathname.startsWith("/upload")) {
+      const raw = q.postData() ?? "", name = /"name":"([^"]+)"/.exec(raw)?.[1] ?? "?";
+      files.set(name, { id: `f${files.size}`, body: raw }); return json({ id: `f${files.size}` });
+    }
+    if (q.method() === "POST") return json({ id: "folder" });
+    return json({ files: [] });
+  });
+  return { files, events, asked };
+}
+const DRIVE = "https://www.googleapis.com/auth/drive.file", CAL = "https://www.googleapis.com/auth/calendar.app.created";
+const setClient = (page: Page) => page.evaluate(async () => {
+  const name = (await indexedDB.databases()).map((d) => d.name!).find((x) => /havruta/i.test(x) && !/demo/i.test(x))!;
+  const db: IDBDatabase = await new Promise((ok) => { const q = indexedDB.open(name); q.onsuccess = () => ok(q.result); });
+  await new Promise((ok) => { const t = db.transaction("kv", "readwrite"); t.objectStore("kv").put({ key: "settings.googleClientId", value: "test.apps.googleusercontent.com", updatedAt: Date.now() }); t.oncomplete = ok; });
+  db.close();
+});
+
+test.describe("a computer", () => {
+  test.use({ viewport: { width: 1440, height: 900 }, serviceWorkers: "block" });
+
+  test("after Moodle connects, Google is one optional click", async ({ page, context, errors }) => {
+    void errors;
+    const g = await fakeGoogle(context, `${DRIVE} ${CAL}`);
+    await context.route("https://moodle.example.edu/**", (r) => {
+      const u = new URL(r.request().url()), p = new URLSearchParams(r.request().postData() ?? u.search), f = p.get("wsfunction") ?? u.searchParams.get("wsfunction");
+      const body = u.pathname.endsWith("token.php") ? { token: "abc" }
+        : f === "core_webservice_get_site_info" ? { userid: 5, fullname: "Noa Levi", username: "noa", sitename: "Example", siteurl: "https://moodle.example.edu", release: "4.1", functions: [] }
+        : f === "core_enrol_get_users_courses" ? [{ id: 7, shortname: "ALG", fullname: "Algebra", startdate: Math.floor(Date.now() / 1000) - 86400 * 20, visible: 1 }] : [];
+      return r.fulfill({ contentType: "application/json", body: JSON.stringify(body), headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" } });
+    });
+    await start(page);
+    await page.goto("./");
+    await page.getByRole("button", { name: /חברו את ה/ }).first().click();
+    await newVault(page);
+    await setClient(page);
+    await page.locator("select").filter({ has: page.locator("option[value=custom]") }).selectOption("custom");
+    await page.locator('input[type="url"]').fill("https://moodle.example.edu");
+    if (!(await page.locator('input[autocomplete="username"]').isVisible())) {
+      if (await page.locator("[data-connect-other][aria-expanded=false]").count()) await page.locator("[data-connect-other]").click();
+      await page.getByRole("tab", { name: "שם משתמש וסיסמה" }).or(page.getByRole("button", { name: "שם משתמש וסיסמה" })).first().click();
+    }
+    await page.locator('input[autocomplete="username"]').fill("noa"); await page.locator('input[autocomplete="current-password"]').fill("x");
+    await page.locator('input[autocomplete="current-password"]').press("Enter");
+    const next = page.locator("[data-after-connect]");
+    await expect(next).toBeVisible({ timeout: 20_000 });
+    if (process.env.SHOTS) { await page.waitForTimeout(600); await page.screenshot({ path: `${process.env.SHOTS}/after.png` }); }
+    await next.getByRole("button", { name: "התחברות עם Google" }).click();
+    await expect(next.getByText(/^מסונכרן/)).toBeVisible({ timeout: 15_000 });
+    expect(await page.evaluate(() => (window as unknown as { __asked: string }).__asked)).toBe(`${DRIVE} ${CAL}`); // never a mail permission
+    expect([...g.files.keys()]).toEqual(expect.arrayContaining(["havruta-backup.json", "havruta-vault.json"]));
+    expect([...g.files.values()].map((f) => f.body).join()).not.toContain('"abc"'); // the Moodle key is only there encrypted
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/after-done.png` });
+    await next.getByRole("button", { name: "לקורסים שלי" }).click();
+    await expect(page.getByText("Algebra").first()).toBeVisible();
+  });
+
+  test("refusing the calendar still leaves the backup working", async ({ page, context, errors }) => {
+    void errors;
+    const g = await fakeGoogle(context, DRIVE);
+    await start(page);
+    await page.goto("./");
+    await page.getByRole("button", { name: /חברו את ה/ }).first().click();
+    await newVault(page);
+    await setClient(page);
+    await page.evaluate(() => { location.hash = "#/settings#set-google"; });
+    const card = page.locator("[data-google-sync]");
+    await card.getByRole("button", { name: "התחברות עם Google" }).click();
+    await expect(card.getByText(/הגיבוי מסונכרן/)).toBeVisible({ timeout: 15_000 });
+    expect(g.files.has("havruta-backup.json")).toBe(true); expect(g.events).toEqual([]);
+    await expect(card.getByText("student@example.com")).toBeVisible();
+  });
+
+  test("where Google is not set up, a calm note and no button", async ({ page, errors }) => {
+    void errors;
+    await start(page);
+    await page.goto("./");
+    await page.getByRole("button", { name: /חברו את ה/ }).first().click();
+    await newVault(page);
+    await page.evaluate(() => { location.hash = "#/settings#set-google"; });
+    await expect(page.locator("[data-google-sync]")).toContainText("לא מוגדר בעותק הזה");
+    await expect(page.locator("[data-google-sync] button")).toHaveCount(0);
+  });
+});
+
+test("without the picture a glowing pair stands in", async ({ page }) => {
+  await start(page);
+  await page.route("**/havruta-mascot-3d.webp", (r) => r.abort());
+  await page.goto("./");
+  await expect(page.locator("[data-mascot] [role=img]")).toBeVisible();
+});

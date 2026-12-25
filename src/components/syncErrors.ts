@@ -15,6 +15,8 @@ export function startReconnect(institutionId: string, siteUrl: string) {
   sessionStorage.setItem("havruta.reconnect", JSON.stringify({ institutionId, siteUrl }));
 }
 
+export const hasReconnect = () => !!sessionStorage.getItem("havruta.reconnect");
+
 export function takeReconnect(): { institutionId: string; siteUrl: string } | null {
   const raw = sessionStorage.getItem("havruta.reconnect");
   sessionStorage.removeItem("havruta.reconnect");

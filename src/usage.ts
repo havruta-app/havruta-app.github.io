@@ -17,7 +17,7 @@ export const USAGE_SITE: string | null = typeof location !== "undefined" && loca
 
 export const SCREENS = ["campus", "dashboard", "courses", "course", "calendar", "schedule", "grades", "recordings", "groups", "mail", "messages", "hours",
   "cards", "notes", "news", "focus", "settings", "connect", "admin", "about", "share", "other"] as const;
-export type Action = "exams-to-calendar" | "timetable-to-calendar" | "gcal-sync" | "connect-pick" | "connect-install" | "connect-login" | "connect-stuck" | "connect-start" | "connect-ok" | "connect-fail" | "pair-ok" | "sync" | "focus-start" | "ai-ask" | "group-create"
+export type Action = "exams-to-calendar" | "timetable-to-calendar" | "gcal-sync" | "onboarding" | "connect-pick" | "connect-install" | "connect-login" | "connect-stuck" | "connect-start" | "connect-ok" | "connect-fail" | "pair-ok" | "sync" | "focus-start" | "ai-ask" | "group-create"
   | "group-join" | "room-join" | "post" | "share-link" | "timetable-share" | "mail-connect" | "mail-send" | "cloud-connect" | "install"
   | "submit-draft" | "export-ics";
 export type Screen = (typeof SCREENS)[number];

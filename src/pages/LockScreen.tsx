@@ -10,6 +10,10 @@ import { AnimatedLogo, codeStrength, confetti, toast } from "../components/fx";
 const RecoverForm = lazy(() => import("../components/RecoveryKey").then((m) => ({ default: m.RecoverForm })));
 import { ensurePersistentStorage } from "../pwa/install";
 import { AppIcon } from "../components/ui/AppIcons";
+import { onPhone, stayOnPhone, staysOnPhone } from "../lib/phone";
+import { pendingPair } from "../moodle/pairLink";
+import { enterDemo } from "../demo/mode";
+const Bridge = lazy(() => import("../components/Bridge"));
 
 /** Its own chunk: only new visitors download it. */
 const loadLanding = () => import("../landing/Landing");
@@ -30,7 +34,8 @@ export function LockScreen() {
   const [busy, setBusy] = useState(false);
   const [restorable, setRestorable] = useState<CloudProvider[]>([]);
   const [showRestore, setShowRestore] = useState(false);
-  const [started, setStarted] = useState(false);
+  const [started, setStarted] = useState(() => !!pendingPair()); // came with a code from the computer: nothing to explain
+  const [bridge, setBridge] = useState(false); // on a phone, before connecting Moodle: "easier on a computer"
   const way = useRef<string>(undefined); // "moodle": straight to connecting once the code is chosen
   const [name, setName] = useState("");
   const [forgot, setForgot] = useState(false);
@@ -77,19 +82,34 @@ export function LockScreen() {
     }
   }
 
+  const google = restorable.find((p) => p.id === "gdrive");
   async function restore(p: CloudProvider) {
     setErr("");
     try {
       if (!(await p.connected())) await p.connect();
       const m = cloud.current!;
       await m.setActiveProvider(p.id);
-      if (await m.restoreVault(p)) { setExists(true); toast(t("lock.restored")); }
+      if (await m.restoreVault(p)) { setBridge(false); setStarted(true); setExists(true); toast(t("lock.restored"), 5000); }
       else fail(t("cloud.nothingToRestore", { name: providerLabel(p, t) }));
-    } catch (e) { fail(errMsg(e)); }
+    } catch (e) {
+      const { cloudErrorKind } = await import("../cloud/errors");
+      fail(t(`cloud.err.${cloudErrorKind(e)}`));
+    }
   }
 
   if (exists === null) return null;
-  if (!exists && !started) return <Suspense fallback={<div className="min-h-dvh" />}><Landing onStart={(w) => { way.current = w; setStarted(true); scrollTo(0, 0); }} /></Suspense>;
+  if (!exists && !started) return <Suspense fallback={<div className="min-h-dvh" />}><Landing onStart={(w) => { way.current = w; if (w === "moodle" && onPhone() && !staysOnPhone()) setBridge(true); setStarted(true); scrollTo(0, 0); }} /></Suspense>;
+  if (!exists && bridge) return (
+    <div className="mx-auto max-w-md pt-2">
+      <button type="button" onClick={() => { setBridge(false); setStarted(false); }} className="mb-2 min-h-11 text-sm text-slate-600 hover:underline">{t("lock.backToAbout")}</button>
+      <div className="card animate-fade-up rounded-2xl bg-white p-5 shadow-sm">
+        <Suspense fallback={<div className="h-96 animate-pulse rounded-2xl bg-slate-100" />}>
+          <Bridge onHere={() => { stayOnPhone(); setBridge(false); scrollTo(0, 0); }} onDemo={enterDemo} onRestore={google && (() => restore(google))} />
+        </Suspense>
+        {err && <div className="mt-3"><Alert tone="error">{err}</Alert></div>}
+      </div>
+    </div>
+  );
 
   const strength = codeStrength(pin);
   const match = !exists && pin2.length > 0 && pin2 === pin;

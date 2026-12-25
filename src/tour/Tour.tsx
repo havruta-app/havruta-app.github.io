@@ -137,7 +137,7 @@ function Stops({ steps, onClose }: { steps: ReturnType<typeof stepsFor>; onClose
           </div>
         )}
         {last && isDemo() && onPhone() && (
-          <button type="button" onClick={() => { finish(); askToComputer(); }} className="mt-3 min-h-11 w-full rounded-lg bg-brand-700 px-4 text-sm font-semibold text-white hover:bg-brand-800"><AppIcon n="send" /> {t("toComputer.open")}</button>
+          <button type="button" onClick={() => { finish(); askToComputer(); }} className="mt-3 min-h-11 w-full rounded-lg bg-brand-700 px-4 text-sm font-semibold text-white hover:bg-brand-800"><AppIcon n="send" /> {t("bridge.open")}</button>
         )}
         <div className="mt-4 flex items-center gap-2">
           {!last && <button type="button" onClick={finish} className="min-h-10 rounded-lg px-1.5 text-sm text-slate-500 hover:text-slate-800">{t("tour.skip")}</button>}

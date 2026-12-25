@@ -10,13 +10,13 @@ test.describe("on a phone", () => {
     await expect(tour).toBeVisible({ timeout: 25_000 });
     await tour.getByRole("button", { name: "דלג" }).click();
     await page.getByRole("button", { name: "חיבור ה-Moodle שלי" }).click();
-    const box = page.getByRole("dialog", { name: "ממשיכים במחשב" });
+    const box = page.getByRole("dialog", { name: /ההתקנה הכי מהירה מתחילה במחשב/ });
     const wa = decodeURIComponent((await box.getByRole("link", { name: /וואטסאפ/ }).getAttribute("href"))!);
     expect(wa).toMatch(/^https:\/\/wa\.me\/\?text=/); expect(wa).toContain("https://havruta-app.github.io/technion");
-    expect(await box.getByRole("link", { name: /במייל/ }).getAttribute("href")).toMatch(/^mailto:\?subject=.*technion$/);
+    await expect(box.getByRole("button", { name: /העתקת הקישור|שיתוף הקישור/ })).toBeVisible();
     await expectNoOverflow(page, "send to computer");
     if (process.env.SHARE_SHOT) await page.screenshot({ path: process.env.SHARE_SHOT });
-    await box.getByRole("button", { name: "להתחבר בכל זאת מהטלפון" }).click();
+    await box.getByRole("button", { name: /המשיכו מהטלפון בלי מחשב/ }).click();
     await expect(page.getByRole("button", { name: /חברו את ה-Moodle/ }).first()).toBeVisible({ timeout: 20_000 });
   });
   test("Ben-Gurion students can connect right on the phone", async ({ page, errors }) => {
@@ -35,7 +35,7 @@ test.describe("on a phone", () => {
     await expect(card).toHaveAttribute("data-tour-step", /^1\//, { timeout: 25_000 });
     for (let i = 0; i < 40 && !(await card.getByRole("button", { name: "סיום" }).isVisible()); i++) await card.getByRole("button", { name: "הבא", exact: true }).click();
     await card.getByRole("button", { name: "לחבר את הקורסים שלי" }).click();
-    await expect(page.getByRole("dialog", { name: "ממשיכים במחשב" }).getByText("havruta-app.github.io/msc")).toBeVisible();
+    await expect(page.getByRole("dialog", { name: /ההתקנה הכי מהירה/ }).getByRole("link", { name: /וואטסאפ/ })).toHaveAttribute("href", /havruta-app\.github\.io%2Fmsc$/);
   });
 });
 
@@ -49,7 +49,9 @@ test("Ben-Gurion: chosen already, password first, no extension offered", async (
   await page.locator("form button:not([type=button])").first().click();
   await expect(page.locator("form input[autocomplete='new-password']")).toHaveCount(0, { timeout: 20_000 });
   await page.evaluate(() => { location.hash = "#/connect"; });
-  await expect(page.locator('input[type="url"]')).toHaveValue("https://moodle.bgu.ac.il/moodle", { timeout: 15_000 });
+  await expect(page.locator("form bdi", { hasText: "moodle.bgu.ac.il" })).toBeVisible({ timeout: 15_000 });
+  await page.getByRole("button", { name: "שינוי הכתובת" }).click();
+  await expect(page.locator('input[type="url"]')).toHaveValue("https://moodle.bgu.ac.il/moodle");
   await expect(page.locator("#ext-install")).toHaveCount(0);
   const user = page.locator('input[autocomplete="username"]'), link = page.locator("#link-login");
   expect((await user.boundingBox())!.y).toBeLessThan((await link.boundingBox())!.y);
@@ -70,7 +72,7 @@ test("Haifa: chosen already, the copied link first, no extension that would fail
   await page.locator("form button:not([type=button])").first().click();
   await expect(page.locator("form input[autocomplete='new-password']")).toHaveCount(0, { timeout: 20_000 });
   await page.evaluate(() => { location.hash = "#/connect"; });
-  await expect(page.locator('input[type="url"]')).toHaveValue(/^https:\/\/mw\d\d\.haifa\.ac\.il$/, { timeout: 15_000 });
+  await expect(page.locator("form bdi", { hasText: /^mw\d\d\.haifa\.ac\.il$/ })).toBeVisible({ timeout: 15_000 });
   await expect(page.locator("#link-login")).toBeVisible();
   await expect(page.locator("#ext-install")).toHaveCount(0);
   await expect(page.locator("[data-link-guide]")).not.toContainText("תוסף");

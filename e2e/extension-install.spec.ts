@@ -8,7 +8,7 @@ async function toConnect(page: Page, lang: "he" | "en") {
   await expect(pin.first().or(begin)).toBeVisible();
   if (!(await pin.first().isVisible())) await begin.click();
   await pin.first().fill("test-pin-1"); await pin.nth(1).fill("test-pin-1"); await pin.nth(1).press("Enter");
-  await expect(page.locator("#link-login")).toBeVisible();
+  await expect(page.locator("select").filter({ has: page.locator("option[value=custom]") })).toBeVisible();
 }
 const fits = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 
@@ -20,6 +20,12 @@ for (const v of [{ lang: "he", w: 1280, cta: "התקן תוסף מ-Chrome Web St
     await expect(cta).toHaveAttribute("href", STORE);
     await expect(cta).toHaveAttribute("target", "_blank");
     await expect(cta).toHaveAttribute("rel", "noopener noreferrer");
+    // The extension is the way; the others wait folded below it, one click away.
+    await expect(page.locator("#link-login")).toHaveCount(0);
+    await page.locator("[data-connect-other]").click();
+    await expect(page.locator("#link-login")).toBeVisible();
+    await page.locator("[data-connect-other]").click();
+    await expect(page.locator("#link-login")).toHaveCount(0);
     const zip = page.locator('a[href$=".zip"]');
     await expect(zip).toBeHidden();
     expect(await fits(page)).toBe(true);
@@ -31,7 +37,7 @@ for (const v of [{ lang: "he", w: 1280, cta: "התקן תוסף מ-Chrome Web St
     // The store's version (0.6.0) installs while the page is open: noticed without a refresh, and not called old.
     await page.evaluate(() => { document.documentElement.dataset.havrutaExtension = "0.6.0"; });
     await expect(page.getByTestId("ext-guide")).toHaveCount(0, { timeout: 5000 });
-    await expect(page.locator(".bg-brand-50 button.w-full").first()).toBeVisible();
+    await expect(page.locator("[data-ext-ready]").getByRole("button").first()).toBeVisible();
     await expect(page.locator(`a[href="${STORE}"]`)).toHaveCount(0);
   });
 }
@@ -41,6 +47,7 @@ test.describe("Firefox", () => {
   test("says the store is coming, with the manual package and the link login", async ({ page }) => {
     await toConnect(page, "en");
     await expect(page.getByText(/coming soon to the Firefox store/)).toBeVisible();
+    await expect(page.locator("#link-login")).toBeVisible(); // nothing to install in one click yet, so the other way is open
     await expect(page.locator(`a[href="${STORE}"]`)).toHaveCount(0);
     await page.getByText("Manual / Developer install (ZIP)").click();
     await expect(page.locator('a[href$=".zip"]')).toHaveAttribute("href", "./havruta-extension-firefox.zip");
@@ -52,6 +59,7 @@ test.describe("phone", () => {
   test("no install button where the extension can't be installed", async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 780 });
     await toConnect(page, "he");
+    await expect(page.locator("#link-login")).toBeVisible();
     await expect(page.locator(`a[href="${STORE}"]`)).toHaveCount(0);
   });
 });

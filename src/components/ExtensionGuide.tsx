@@ -91,7 +91,7 @@ function ManualInstall({ onInstall }: { onInstall?: () => void }) {
  * Installing the extension: one click from the store, with a live check that turns green, and the ZIP folded below.
  * `needs`: the version the feature behind this prompt asks for. When the store doesn't have it yet, it says so.
  */
-export function ExtensionGuide({ onDetected, onInstall, needs = "0.1.0" }: { onDetected?: () => void; onInstall?: () => void; needs?: string }) {
+export function ExtensionGuide({ onDetected, onInstall, needs = "0.1.0", bare }: { onDetected?: () => void; onInstall?: () => void; needs?: string; /** Inside a panel of its own already. */ bare?: boolean }) {
   const { t } = useTranslation();
   const family = browserFamily(), store = storeFor(family), inStore = storeHas(needs);
   const ready = () => !!extensionVersion() && !extensionOutdated(extensionVersion(), needs);
@@ -118,10 +118,10 @@ export function ExtensionGuide({ onDetected, onInstall, needs = "0.1.0" }: { onD
   if (family === "other") return <p className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-600"><AppIcon n="puzzle" /> {t("extGuide.computerOnly")}</p>;
 
   return (
-    <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3" data-testid="ext-guide">
+    <div className={bare ? "space-y-3" : "space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3"} data-testid="ext-guide">
       {store ? (<>
         {!(old && !inStore) && <a href={store.url} target="_blank" rel="noopener noreferrer" onClick={() => { setClicked(true); onInstall?.(); }}
-          className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-brand-700 px-4 py-2 text-center text-sm font-semibold text-white hover:bg-brand-800"><AppIcon n="puzzle" /> {t(`extGuide.install.${store.id}`)}</a>}
+          className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand-700 px-4 py-2 text-center text-base font-semibold text-white hover:bg-brand-800"><AppIcon n="puzzle" /> {t(`extGuide.install.${store.id}`)}</a>}
         {!old && <p className="text-xs text-slate-600">{t(store.id === "chrome" ? "extGuide.works" : "extGuide.worksOther")}</p>}
       </>) : <p className="text-sm text-slate-700">{t(isTestSite() ? "extGuide.testSite" : "extGuide.ffSoon")}</p>}
       {old && inStore && <p className="text-xs text-slate-600">{t("extGuide.updateReady")}</p>}

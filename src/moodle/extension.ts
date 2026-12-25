@@ -15,6 +15,8 @@ export function extensionVersion(): string | null {
   return document.documentElement.dataset.havrutaExtension ?? null;
 }
 
+export const hasExtension = () => !!extensionVersion();
+
 /** Resolves true once the extension's content script answers (or is already marked on <html>). */
 export function detectExtension(timeoutMs = 800): Promise<boolean> {
   if (extensionVersion()) return Promise.resolve(true);

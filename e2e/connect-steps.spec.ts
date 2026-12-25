@@ -21,11 +21,13 @@ test("the steps before a connection are counted once each, by fixed names only",
   if (!(await pin.first().isVisible())) await begin.click();
   await pin.first().fill("test-pin-1"); await pin.nth(1).fill("test-pin-1"); await pin.nth(1).press("Enter");
   const link = page.locator("#link-login");
-  await expect(link).toBeVisible();
+  await expect(page.locator("#ext-install")).toBeVisible();
   const steps = () => sent.filter((p) => p.startsWith("do/connect-")).sort();
   await expect.poll(steps).toEqual(["do/connect-pick/il-tau"]);
 
   await page.getByRole("link", { name: "התקן תוסף מ-Chrome Web Store" }).click();
+  await expect.poll(() => sent.filter((p) => p.includes("onboarding"))).toEqual(["do/onboarding/desktop-extension-click"]);
+  await page.locator("[data-connect-other]").click();
   await page.getByRole("button", { name: "פתיחת Moodle להתחברות" }).click();
   const paste = link.locator("xpath=ancestor::section[1]").locator("input:not([type=password]), textarea").first();
   await paste.fill("https://moodle.tau.ac.il/my/?secret=abc123", { timeout: 5000 });

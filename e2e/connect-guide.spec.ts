@@ -7,6 +7,7 @@ for (const [lang, width] of [["he", 1280], ["he", 360], ["en", 360]] as const) {
     await page.setViewportSize({ width, height: 800 });
     await enterDemo(page, { lang });
     await go(page, "#/connect");
+    await page.locator("[data-connect-other]").click();
     const guide = page.locator("[data-link-guide]");
     await expect(guide).toContainText(he ? "הקליקו כאן אם יישומון Moodle Mobile" : "Click here if the app does not open");
     await guide.getByText(he ? "בטלפון" : "On a phone", { exact: true }).click();

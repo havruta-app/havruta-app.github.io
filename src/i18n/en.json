@@ -76,7 +76,7 @@
     "hello": "Good to see you",
     "welcomeName": "Welcome to Havruta, {{name}}!",
     "welcome": "Welcome to Havruta!",
-    "restored": "Vault restored. Now enter your code",
+    "restored": "Vault restored. Enter the code from your computer, and your courses will follow",
     "show": "Show code",
     "hide": "Hide code",
     "matches": "Codes match",
@@ -172,8 +172,6 @@
       "step1relogin": "Open Moodle. If it says \"Plugin not configured or not available\", that is expected: sign out of Moodle (your picture at the top → Log out) and sign in again, within 15 minutes, in the same browser. Right after signing in, Moodle moves to the page with the \"Click here\" line.",
       "step1sso": "First sign out of Moodle in this browser (your picture at the top → Log out). Then tap here: your institution's sign-in opens, sign in, and the page with the \"Click here\" line appears right away. If you see \"Plugin not configured or not available\", you were still signed in: sign out and tap again.",
       "openDirect": "Open the usual way",
-      "extTitle": "Want one click? Install the browser extension",
-      "extBody": "The extension gets the login link for you, including your university sign-in.",
       "wrong": {
         "highlight": "This is Chrome's \"link to highlight\": it holds only the words, not the link. Go back to the Moodle page and right-click (phone: press and hold) exactly on the \"Click here…\" line → \"Copy link address\".",
         "pageUrl": "This is the address of the Moodle page. What is needed is the link of the \"Click here…\" line inside it: right-click it (phone: press and hold) → \"Copy link address\". It starts with moodlemobile://token=",
@@ -214,7 +212,18 @@
     "experimental": "experimental",
     "unverifiedNote": "We haven't tested this institution with a real account yet. It will most likely work, and if anything behaves oddly we'd love to hear.",
     "unverifiedReport": "Tell us what happened",
-    "passwordFirst": "At this institution you connect right here with your Moodle username and password, on a phone or a computer, with no extension. Only sign in to Moodle through Microsoft 365? There's a way for that at the bottom of the page."
+    "passwordFirst": "At this institution you connect right here with your Moodle username and password, on a phone or a computer, with no extension. Only sign in to Moodle through Microsoft 365? There's a way for that at the bottom of the page.",
+    "ext": {
+      "title": "Connect in one click",
+      "body": "Add the Havruta extension and sign in with your usual university account.",
+      "sso": "One-click SSO sign-in",
+      "sync": "Automatic sync",
+      "safe": "Your password stays with the university",
+      "ready": "Extension active · one-click sign-in",
+      "other": "Connect without the extension: copy a link, password or token"
+    },
+    "changeUrl": "Change address",
+    "solo": "Work without Moodle"
   },
   "course": {
     "materials": "Materials",
@@ -871,7 +880,9 @@
       "campusB": "Universities and colleges across Israel. You can connect several at once.",
       "p1": "Dana",
       "p2": "Yoav"
-    }
+    },
+    "duoSay": "Hey! Your whole semester, upgraded",
+    "duoAlt": "Havruta's two study partners, a golden fox and a blue cat, with open arms"
   },
   "footer": {
     "about": "About Havruta",
@@ -1147,8 +1158,7 @@
     "expired": "The link expired (2 minutes). Show a new code on the computer and scan again.",
     "failed": "Couldn't connect to Moodle with the computer's connections. The connection there may have expired: reconnect on the computer and show a new code.",
     "done": "Phone connected! {{count}} institutions, {{courses}} courses",
-    "connectHint": "Already connected on a computer?",
-    "connectHintLink": "Connect your phone with a QR scan →",
+    "connectHint": "Already connected on another device?",
     "alsoSend": "What else to send (Moodle connections are always sent)",
     "opt": {
       "prefs": "Preferences: language, display name, course colors and names, reminders, timetable and AI settings (without the key)",
@@ -5835,22 +5845,6 @@
     "closed_one": "1 course is closed to students and will appear once it opens",
     "closed_other": "{{count}} courses are closed to students and will appear once they open"
   },
-  "toComputer": {
-    "title": "Continue on your computer",
-    "why": "Connecting Moodle for the first time is easiest on a computer, where the extension installs in one click. Send yourself the link and open it there.",
-    "whatsapp": "Send to myself on WhatsApp",
-    "whatsappHint": "Pick your own name in the list",
-    "mail": "Send to myself by email",
-    "copy": "Copy the link",
-    "after": "Once the computer is connected, a QR code brings everything to your phone.",
-    "here": "Connect from this phone anyway",
-    "open": "Connect my courses",
-    "connectHint": "Easier on a computer. Send myself the link",
-    "subject": "Havruta: connect from the computer",
-    "message": "Havruta: all your courses in one place. Open on the computer and connect Moodle:",
-    "whyEither": "At your institution you can connect right from the phone, with your Moodle username and password. Prefer a computer? Send yourself the link.",
-    "hereNow": "Connect now from this phone"
-  },
   "news": {
     "title": "About us",
     "bio": "Havruta is a free, open-source study app built by a student. See what it can do and what's new with us.",
@@ -5948,5 +5942,80 @@
       "gone": "The phone is no longer connected. Connect again with a new code.",
       "phone": "The phone's browser could not turn on notifications. Try again."
     }
+  },
+  "bridge": {
+    "title": "Fastest setup starts on your computer (30 sec)",
+    "why": "On a computer, a one-click extension connects your Moodle. Then everything moves to your phone.",
+    "whyEither": "At your institution you can also connect right from the phone, with your Moodle username and password.",
+    "hereNow": "Connect now from this phone",
+    "steps": {
+      "install": {
+        "title": "Open on the computer and add the extension",
+        "body": "One click in the Chrome Web Store."
+      },
+      "login": {
+        "title": "Sign in to Moodle",
+        "body": "With your usual university sign-in. Courses and assignments arrive by themselves."
+      },
+      "scan": {
+        "title": "Scan a QR code, and it all shows up here",
+        "body": "Or connect Google Drive."
+      }
+    },
+    "whatsapp": "Send link to your computer via WhatsApp",
+    "share": "Share the link",
+    "copy": "Copy the link",
+    "copied": "Link copied",
+    "message": "Havruta: my whole semester in one place. Open on the computer and connect Moodle (30 seconds):",
+    "scan": "Already connected on desktop? Scan QR",
+    "restore": "Restore from Google Drive",
+    "demo": "Try the demo first",
+    "here": "Continue on this phone without a computer (standalone / token)",
+    "connectHint": "Easier on a computer. Send myself the link",
+    "scanSteps": {
+      "show": "On the computer: Settings → Devices, cloud and backup → \"Show QR to connect your phone\".",
+      "camera": "Open your phone's camera and scan the code. Havruta opens by itself.",
+      "here": "Scan the code here, or with your phone's camera.",
+      "code": "Type the 6 digits shown next to the code."
+    },
+    "openCamera": "Open the camera",
+    "noCamera": "We couldn't open the camera here. Scan with your phone's camera app.",
+    "scanLink": "Scan a QR code",
+    "cloudLink": "Bring the backup from the cloud",
+    "open": "Connect my courses"
+  },
+  "gsync": {
+    "title": "Connect Google for Sync & Calendar",
+    "sub": "Automatic sync with Google (computer ↔ phone)",
+    "backup": {
+      "title": "The same Havruta on every device",
+      "body": "Courses, groups and progress are kept in your own Drive and reach your phone."
+    },
+    "calendar": {
+      "title": "Classes, assignments and exams in Google Calendar",
+      "body": "In a separate \"Havruta\" calendar, with phone alerts even when the app is closed."
+    },
+    "go": "Connect with Google",
+    "again": "Sync now",
+    "step": {
+      "signin": "Waiting for your OK in Google's window…",
+      "backup": "Saving the backup…",
+      "calendar": "Updating the calendar…"
+    },
+    "done": "Synced. {{count}} events in your calendar.",
+    "doneNoCal": "Backup synced. The calendar isn't connected: click again to allow it.",
+    "lastBackup": "Backup: {{date}}",
+    "lastCal": "Calendar: {{date}}",
+    "off": "Google isn't set up on this copy of the site. You can connect your phone with a QR code, or pick another cloud below.",
+    "demo": "The demo never connects to real accounts. In your own Havruta, Google's window opens here.",
+    "privacy": "Zero servers. The backup is kept only in your own Google Drive, with your keys and grades encrypted in it. Havruta sees only files it created: no other file or email.",
+    "mail": "Want your university email too? It connects separately, through Outlook, and stays in your browser.",
+    "mailLink": "Open Mail",
+    "nextTitle": "Now bring it to your phone",
+    "nextSub": "Optional. It's always waiting in Settings → Devices, cloud and backup.",
+    "skip": "Skip, take me to my courses",
+    "toCourses": "To my courses",
+    "qr": "Connect the phone by QR",
+    "doneEmpty": "Synced. Your calendar is ready and fills up once there are classes and deadlines."
   }
 }
