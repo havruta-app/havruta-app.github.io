@@ -5,9 +5,8 @@
 import { extensionOutdated } from "./extension";
 
 export const CHROME_WEB_STORE_URL = "https://chromewebstore.google.com/detail/edfgefcgefdhhhpdjkkhpiklbkmcogjo";
-/** In review. Until then Edge installs from the Chrome Web Store. */
-export const EDGE_ADDONS_URL: string = "";
-/** Not submitted yet. */
+export const EDGE_ADDONS_URL: string = "https://microsoftedge.microsoft.com/addons/detail/iaeccconmecafdjdhommklnacieoopig";
+/** In review. */
 export const FIREFOX_ADDONS_URL: string = "";
 /** The version live in each store. Raise it once that store approves an update: features that need a newer one say so until then. */
 export const STORE_VERSIONS: Record<Store["id"], string> = { chrome: "0.9.0", edge: "0.12.0", firefox: "0.12.0" };

@@ -93,3 +93,12 @@ test("Haifa with extension 0.12.0 and nobody logged in to Moodle: asks for that 
   await expect(first).toHaveCount(0);
   await expect(page.locator("[data-session-connect]")).toBeVisible(); // still refused: now the other way in
 });
+
+test.describe("Edge", () => {
+  test.use({ userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0" });
+  test("installs from Edge's own store", async ({ page }) => {
+    await toConnect(page, "he");
+    await expect(page.getByRole("link", { name: "התקן תוסף מ-Edge Add-ons" })).toHaveAttribute("href", "https://microsoftedge.microsoft.com/addons/detail/iaeccconmecafdjdhommklnacieoopig");
+    await expect(page.locator(`a[href="${STORE}"]`)).toHaveCount(0);
+  });
+});

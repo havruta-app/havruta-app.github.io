@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { execSync } from "node:child_process";
-import { browserFamily, CHROME_WEB_STORE_URL, isTestSite, manualZip, storeFor, storeHas, STORE_VERSIONS, storeVersion } from "../src/moodle/extensionLinks";
+import { browserFamily, CHROME_WEB_STORE_URL, EDGE_ADDONS_URL, isTestSite, manualZip, storeFor, storeHas, STORE_VERSIONS, storeVersion } from "../src/moodle/extensionLinks";
 
 const CHROME = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36";
 const UA = {
@@ -24,9 +24,10 @@ describe("extension store links", () => {
     expect(browserFamily(UA.android, 5)).toBe("other");
     expect(browserFamily(UA.iphone, 5)).toBe("other");
   });
-  it("Edge uses the Chrome store until its own address is set; Firefox has none yet", () => {
+  it("Chrome and Edge each use their own store; Firefox has none yet", () => {
     expect(storeFor("chromium")).toEqual({ id: "chrome", url: CHROME_WEB_STORE_URL });
-    expect(storeFor("edge")).toEqual({ id: "chrome", url: CHROME_WEB_STORE_URL });
+    expect(storeFor("edge")).toEqual({ id: "edge", url: EDGE_ADDONS_URL });
+    expect(storeFor("edge", { chrome: "https://c", edge: "", firefox: "" })).toEqual({ id: "chrome", url: "https://c" });
     expect(storeFor("firefox")).toBeNull();
     expect(storeFor("other")).toBeNull();
     const urls = { chrome: "https://c", edge: "https://e", firefox: "https://f" };
@@ -46,7 +47,7 @@ describe("extension store links", () => {
   });
   it("no other source file has a store address or the ZIP", () => {
     const files = execSync("git ls-files -co --exclude-standard src").toString().trim().split("\n").filter((f) => /\.(tsx?|json)$/.test(f) && f !== "src/moodle/extensionLinks.ts");
-    expect(files.filter((f) => /chromewebstore\.google\.com|havruta-extension(-firefox)?\.zip/.test(readFileSync(f, "utf8")))).toEqual([]);
+    expect(files.filter((f) => /chromewebstore\.google\.com|microsoftedge\.microsoft\.com|havruta-extension(-firefox)?\.zip/.test(readFileSync(f, "utf8")))).toEqual([]);
   });
 });
 

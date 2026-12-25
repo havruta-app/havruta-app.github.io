@@ -3,7 +3,7 @@
 | חנות | מצב | קישור |
 |---|---|---|
 | Chrome Web Store | 0.9.0 באוויר, 0.12.0 בבדיקה (25.12.2026) | https://chromewebstore.google.com/detail/edfgefcgefdhhhpdjkkhpiklbkmcogjo |
-| Edge Add-ons | 0.12.0 אושרה (25.12.2026). חסרה כתובת העמוד; עד שתוכנס, Edge מתקין מהחנות של Chrome | |
+| Edge Add-ons | 0.12.0 באוויר (25.12.2026). הבאה: 0.12.1 | https://microsoftedge.microsoft.com/addons/detail/iaeccconmecafdjdhommklnacieoopig |
 | Firefox Add-ons | 0.12.0 בבדיקה מ-25.12.2026 | |
 
 כל הקישורים נמצאים בקובץ אחד: `src/moodle/extensionLinks.ts`. כשחנות מאשרת, שמים שם את הכתובת והכפתור מופיע לבד. כשעדכון גרסה מאושר, מעלים שם את הגרסה של אותה חנות ב-`STORE_VERSIONS`.
