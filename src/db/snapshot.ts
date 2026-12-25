@@ -2,7 +2,9 @@
  * The backup file: writing it, checking it, and merging one from another device. Its own module, so the first screen
  * does not wait for it.
  */
+import type { SyllabusState } from "../notes/syllabus";
 import { mergeDegree } from "../grades/mergeDegree";
+import { mergeDated, mergeNote, mergeSyllabus, mergeTimes } from "./merge";
 import { mergeGroup } from "../social/groups";
 import { COLORS_AT, COLORS_KEY, db, DB_VERSION, getKV, isDeviceLocalKey, LOOK_KEY, setKV, TOMB, tombstones, type Account, type Deadline, type Discussion, type Grade, type KV, type LookRow } from "./db";
 
@@ -52,31 +54,40 @@ export async function exportSnapshot() {
 }
 
 /**
- * Moodle sites that only the extension on the computer can read: their deadlines and announcements travel in the sealed
+ * Moodle sites that only the extension on the computer can read: their deadlines, grades and announcements travel in the sealed
  * part of the backup, so a phone shows them too. `at` is when the computer last read the site; the newest copy wins.
  */
-interface SiteCopy { account: string; at: number; deadlines: Deadline[]; discussions: Discussion[] }
+interface SiteCopy { account: string; at: number; deadlines: Deadline[]; discussions: Discussion[]; /** Not in copies made before 0.12. */ grades?: Grade[] }
 const copyKey = (account: string) => `cloud.copyAt.${account}`;
 /** With the extension this device reads the site itself, and never takes a copy over it. */
 const readsItself = () => typeof document !== "undefined" && !!document.documentElement?.dataset.havrutaExtension;
 async function siteCopies(accounts: Account[]): Promise<SiteCopy[]> {
   return (await Promise.all(accounts.filter((a) => a.authMode === "extension-session").map(async (a) => {
     const at = readsItself() ? a.lastSyncOk ?? 0 : await getKV<number>(copyKey(a.id), 0), of = `${a.id}:`;
-    return { account: a.id, at, deadlines: await db.deadlines.where("courseId").startsWith(of).toArray(), discussions: (await db.discussions.where("courseId").startsWith(of).toArray()).sort((x, y) => y.modified - x.modified).slice(0, 300) };
+    return { account: a.id, at, deadlines: await db.deadlines.where("courseId").startsWith(of).toArray(), discussions: (await db.discussions.where("courseId").startsWith(of).toArray()).sort((x, y) => y.modified - x.modified).slice(0, 300), grades: await db.grades.where("courseId").startsWith(of).toArray() };
   }))).filter((c) => c.at > 0);
 }
 async function takeCopies(copies: SiteCopy[]) {
   if (readsItself()) return;
-  for (const c of copies) await db.transaction("rw", [db.deadlines, db.discussions, db.kv, db.accounts], async () => {
+  for (const c of copies) await db.transaction("rw", [db.deadlines, db.discussions, db.grades, db.kv, db.accounts], async () => {
     if (!(await db.accounts.get(c.account)) || c.at <= (await getKV<number>(copyKey(c.account), 0))) return;
     const of = `${c.account}:`, mine = <T extends { courseId: string }>(rows: T[]) => rows.filter((r) => typeof r?.courseId === "string" && r.courseId.startsWith(of));
     const read = new Set((await db.discussions.where("courseId").startsWith(of).toArray()).filter((d) => d.read).map((d) => d.id));
     for (const t of [db.deadlines, db.discussions]) await t.where("courseId").startsWith(of).delete();
     await db.deadlines.bulkPut(mine(c.deadlines ?? []));
     await db.discussions.bulkPut(mine(c.discussions ?? []).map((d) => ({ ...d, read: d.read || read.has(d.id) })));
+    if (c.grades?.length) {
+      const had = new Map((await db.grades.where("courseId").startsWith(of).toArray()).map((g) => [g.id, g]));
+      await db.grades.where("courseId").startsWith(of).delete();
+      await db.grades.bulkPut(mine(c.grades).map((g) => { const p = had.get(g.id); return { ...g, isNew: had.size > 0 && g.raw != null && p?.raw !== g.raw ? true : p?.isNew ?? false }; }));
+    }
     await setKV(copyKey(c.account), c.at);
   });
 }
+
+// The names in reminders/index.ts (not imported: this module stays small).
+const OVERRIDES = "private.dueOverrides", OVERRIDES_GONE = "private.dueOverridesGone";
+type Dated = Record<string, { updatedAt: number }>;
 
 export type Snapshot = Awaited<ReturnType<typeof exportSnapshot>>;
 
@@ -128,7 +139,7 @@ export async function importSnapshot(raw: Snapshot) {
   await db.transaction("rw", [db.accounts, db.courses, db.sections, db.assignments, db.posts, db.groups, db.kv, db.classes, db.flashcards, db.plannerItems, db.studyBlocks, db.studySessions, db.notes, db.degrees], async () => {
     // Tombstones first (union of both sides), so deleted rows are skipped below.
     const deleted: Record<string, Record<string, number>> = {};
-    for (const table of ["accounts", "groups", "courses"] as const) {
+    for (const table of ["accounts", "groups", "courses", "flashcards"] as const) {
       const remote = (s.kv.find((r) => r.key === TOMB(table))?.value ?? {}) as Record<string, number>;
       const merged = { ...remote, ...(await tombstones(table)) };
       for (const [id, at] of Object.entries(remote)) merged[id] = Math.max(at, merged[id] ?? 0);
@@ -143,6 +154,7 @@ export async function importSnapshot(raw: Snapshot) {
     // Older backups have no flashcards. Newest review wins.
     for (const c of (s.flashcards ?? []).filter(sane)) {
       if (deleted.courses[c.courseId] >= c.updatedAt) continue; // its personal course was deleted
+      if (deleted.flashcards[c.id] >= c.updatedAt) continue;
       const cur = await db.flashcards.get(c.id);
       if (!cur || cur.updatedAt < c.updatedAt) await db.flashcards.put(c);
     }
@@ -155,10 +167,11 @@ export async function importSnapshot(raw: Snapshot) {
       const cur = await db.studyBlocks.get(b.id);
       if (!cur || cur.updatedAt < b.updatedAt) await db.studyBlocks.put(b);
     }
-    // Older backups have no notes. Newest edit wins; deletion is an edit. Version lists are kept from the winner.
+    // Older backups have no notes. Newest edit wins; deletion is an edit. The other text goes to the note's history.
     for (const n of (s.notes ?? []).filter(sane)) {
       const cur = await db.notes.get(n.id);
-      if (!cur || cur.updatedAt < n.updatedAt) await db.notes.put(n);
+      const m = cur ? mergeNote(cur, n) : n;
+      if (!cur || JSON.stringify(m) !== JSON.stringify(cur)) await db.notes.put(m);
     }
     // Older backups have no degree tracks. Newest edit wins; a deletion is an edit.
     for (const d of (s.degrees ?? []).filter(sane)) {
@@ -185,9 +198,21 @@ export async function importSnapshot(raw: Snapshot) {
     const kept = new Set(courses.map((c) => c.id));
     const isGone = (courseId: string) => !kept.has(courseId) && !!deleted.accounts[courseId.slice(0, courseId.lastIndexOf(":"))];
     const sections = s.sections.filter((x) => !isGone(x.courseId)), assignments = s.assignments.filter((x) => !isGone(x.courseId));
-    const haveS = await db.sections.bulkGet(sections.map((x) => x.id)), haveA = await db.assignments.bulkGet(assignments.map((x) => x.id));
+    const haveS = await db.sections.bulkGet(sections.map((x) => x.id));
     await db.sections.bulkPut(sections.filter((x, i) => !haveS[i] || !fresher.has(x.courseId)));
-    await db.assignments.bulkPut(assignments.filter((x, i) => !haveA[i] || !fresher.has(x.courseId)));
+    // The other device deleted cards that are still here, untouched since.
+    const dropped = Object.keys(deleted.flashcards);
+    if (dropped.length) await db.flashcards.bulkDelete((await db.flashcards.bulkGet(dropped)).filter((c) => c && deleted.flashcards[c.id] >= c.updatedAt).map((c) => c!.id));
+    // A course read here later than there: its list is the right one, also in what it no longer has. A phone cannot read
+    // some sites itself, and takes their newer list whole.
+    const listed = new Set(await db.assignments.orderBy("courseId").uniqueKeys() as string[]), copied = new Set(accounts.filter((a) => a.authMode === "extension-session").map((a) => a.id));
+    if (!readsItself()) for (const c of courses.filter((x) => copied.has(x.accountId) && !fresher.has(x.id) && listed.has(x.id))) {
+      const next = new Set(assignments.filter((x) => x.courseId === c.id).map((x) => x.id));
+      if (next.size) await db.assignments.bulkDelete((await db.assignments.where("courseId").equals(c.id).primaryKeys()).filter((id) => !next.has(id)));
+    }
+    const gaps = new Set(known.filter((a) => a && (!a.lastSyncOk || a.partial?.includes("assignments"))).map((a) => a!.id)); // here the last read didn't get them all
+    const haveA = await db.assignments.bulkGet(assignments.map((x) => x.id)), of = new Map(courses.map((c) => [c.id, c.accountId]));
+    await db.assignments.bulkPut(assignments.filter((x, i) => !fresher.has(x.courseId) || !listed.has(x.courseId) || (!haveA[i] && gaps.has(of.get(x.courseId) ?? ""))));
     const local = await db.posts.bulkGet(s.posts.map((p) => p.id));
     await db.posts.bulkPut(s.posts.map((p, i) => {
       const cur = local[i];
@@ -211,6 +236,8 @@ export async function importSnapshot(raw: Snapshot) {
       } else if (cur && row.key === "courses.prefs") {
         const [a, b] = cur.updatedAt < row.updatedAt ? [cur, row] : [row, cur];
         await db.kv.put({ ...b, value: mergeCoursePrefs((a.value ?? {}) as Record<string, { at?: number }>, (b.value ?? {}) as Record<string, { at?: number }>) });
+      } else if (cur && row.key.startsWith("syllabus.")) {
+        await db.kv.put({ key: row.key, value: mergeSyllabus(cur.value as SyllabusState, row.value as SyllabusState), updatedAt: Math.max(cur.updatedAt, row.updatedAt) });
       } else if (!cur || cur.updatedAt < row.updatedAt) await db.kv.put(row);
     }
   });
@@ -222,7 +249,15 @@ export async function importSnapshot(raw: Snapshot) {
     await db.transaction("rw", [db.grades, db.kv], async () => {
       const have = await db.grades.bulkGet(g.grades.map((r) => r.id));
       await db.grades.bulkPut(g.grades.filter((_, i) => !have[i]).map((r) => ({ ...r, isNew: false })));
+      // Personal deadlines are joined one by one; one taken back on either device stays taken back.
+      const theirs = (k: string) => g.kv.find((r) => r.key === k), dates = theirs(OVERRIDES), back = theirs(OVERRIDES_GONE);
+      if (dates || back) {
+        const gone = mergeTimes(await getKV<Record<string, number>>(OVERRIDES_GONE, {}), (back?.value ?? {}) as Record<string, number>);
+        await setKV(OVERRIDES, mergeDated(await getKV<Dated>(OVERRIDES, {}), (dates?.value ?? {}) as Dated, gone));
+        if (Object.keys(gone).length) await setKV(OVERRIDES_GONE, gone);
+      }
       for (const row of g.kv) {
+        if (row.key === OVERRIDES || row.key === OVERRIDES_GONE) continue;
         const cur = await db.kv.get(row.key);
         if (!cur || cur.updatedAt < row.updatedAt) await db.kv.put(row);
       }

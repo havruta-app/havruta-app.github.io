@@ -41,11 +41,19 @@ describe("a backup from another device", () => {
     await importSnapshot(old);
     return { c: await db.courses.get("h:1:7"), a: await db.assignments.get("h:1:7:3"), n: await db.assignments.count() };
   };
-  it("older than what is here: nothing goes back, missing rows and the chosen degree still arrive", async () => {
+  it("older than what is here: nothing goes back, and the chosen degree still arrives", async () => {
     const { c, a, n } = await roundTrip(1000, 2000);
     expect(c).toMatchObject({ fullname: "new name", lastSync: 2000, degreeId: "d2" });
     expect(a).toMatchObject({ duedate: 200, submissionStatus: "submitted" });
-    expect(n).toBe(2);
+    expect(n).toBe(1); // it is no longer in Moodle: the list here was read later
+  });
+  it("but what the last read here missed is filled in", async () => {
+    await db.accounts.put(acc({ partial: ["assignments"] })); await db.courses.put(course(1000));
+    await db.assignments.bulkPut([task(), task({ id: "h:1:7:4", assignId: 4 })]);
+    const old = await exportSnapshot();
+    await db.assignments.delete("h:1:7:4"); await db.courses.put(course(2000));
+    await importSnapshot(old);
+    expect(await db.assignments.count()).toBe(2);
   });
   it("newer than what is here: it is taken", async () => {
     const { c, a } = await roundTrip(3000, 2000);

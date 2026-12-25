@@ -39,7 +39,7 @@ export async function applySyllabus(courseId: string, d: SyllabusDraft, examTitl
     if (keep) for (const x of await db.sections.where("courseId").equals(courseId).toArray()) { have.add(x.name); for (const m of x.modules) have.add(m.name.trim()); }
     const at = (e: { date: string; time?: string }) => new Date(`${e.date}T${e.time ?? "09:00"}`).getTime();
     const next = d.exams.map(at).filter((x) => x > now).sort((a, b) => a - b)[0];
-    await setKV(key, { ...s, custom: [...s.custom, ...d.topics.filter((x) => !have.has(x)).map((title) => ({ id: crypto.randomUUID(), title }))], ...(next && !(keep && s.examDate && s.examDate > now) ? { examDate: next } : {}), updatedAt: now });
+    await setKV(key, { ...s, custom: [...s.custom, ...d.topics.filter((x) => !have.has(x)).map((title) => ({ id: crypto.randomUUID(), title }))], ...(next && !(keep && s.examDate && s.examDate > now) ? { examDate: next, examAt: now } : {}), updatedAt: now });
     // A fixed id per sitting: scanning again moves the exam instead of adding another one.
     // What the student added to it (steps, notes, a reminder) stays.
     const mine = keep ? await db.plannerItems.filter((p) => p.kind === "exam" && p.courseId === courseId).toArray() : [];

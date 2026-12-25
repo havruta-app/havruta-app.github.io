@@ -45,8 +45,7 @@ export async function identity(): Promise<{ sk: Uint8Array; pk: string }> {
   let hex = await vault.get("nostr:sk");
   if (!hex) {
     const sk = generateSecretKey();
-    hex = [...sk].map((b) => b.toString(16).padStart(2, "0")).join("");
-    await vault.set("nostr:sk", hex);
+    hex = await vault.setOnce("nostr:sk", [...sk].map((b) => b.toString(16).padStart(2, "0")).join(""));
   }
   const sk = new Uint8Array(hex.match(/../g)!.map((h) => parseInt(h, 16)));
   return { sk, pk: getPublicKey(sk) };

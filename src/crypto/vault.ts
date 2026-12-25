@@ -104,6 +104,16 @@ async function upgradeV1(pin: string, { meta, secrets }: VaultBlob): Promise<{ r
   return { raw, blob: { meta: { v: 2, id: meta.id ?? meta.salt, salt: w.salt, iterations: w.iterations, wrapped: w.wrapped }, secrets: moved } };
 }
 
+/** Reads, changes and writes the secrets in one step, so two changes at once (also from two tabs) never undo each other. */
+export function editSecrets(change: (s: Record<string, Sealed>) => void): Promise<Record<string, Sealed>> {
+  return db.transaction("rw", db.kv, async () => {
+    const secrets = { ...(await getKV<Record<string, Sealed>>("vault.secrets", {})) };
+    change(secrets);
+    await setKV("vault.secrets", secrets);
+    return secrets;
+  });
+}
+
 export const isDeviceOnlySecret = (name: string) => /^admin-/.test(name);
 
 export const vault = {
@@ -161,9 +171,15 @@ export const vault = {
 
   async set(name: string, value: string) {
     if (!sessionKey) throw new Error("LOCKED");
-    const secrets = await getKV<Record<string, Sealed>>("vault.secrets", {});
-    secrets[name] = await seal(sessionKey, value);
-    await setKV("vault.secrets", secrets);
+    const sealed = await seal(sessionKey, value);
+    await editSecrets((s) => { s[name] = sealed; });
+  },
+
+  /** For a secret made here once (an identity): when two places make it at the same moment, both get the same one. */
+  async setOnce(name: string, value: string): Promise<string> {
+    if (!sessionKey) throw new Error("LOCKED");
+    const sealed = await seal(sessionKey, value), kept = (await editSecrets((s) => { s[name] ??= sealed; }))[name];
+    return kept === sealed ? value : open(sessionKey, kept);
   },
 
   async get(name: string): Promise<string | null> {
@@ -173,9 +189,7 @@ export const vault = {
   },
 
   async remove(name: string) {
-    const secrets = await getKV<Record<string, Sealed>>("vault.secrets", {});
-    delete secrets[name];
-    await setKV("vault.secrets", secrets);
+    await editSecrets((s) => { delete s[name]; });
   },
 
   async list(): Promise<string[]> {

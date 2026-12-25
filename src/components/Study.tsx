@@ -3,6 +3,7 @@
  * page citations, make flashcards (spaced repetition) and practice quizzes with the student's own AI key.
  * Files are read in the browser; only the passages a question needs are sent to the AI provider.
  */
+import { deleteCard } from "../study/deleteCard";
 import { usePane } from "../workspace/pane";
 import { useEffect, useRef, useState } from "react";
 import { ShowMore, usePaged } from "./ShowMore";
@@ -400,7 +401,7 @@ function CardRow({ c }: { c: FlashCard }) {
       <div className="min-w-0 flex-1"><Markdown text={c.front} /><div className="text-slate-500"><Markdown text={c.back} className="text-xs" /></div></div>
       <button type="button" className={`${btn} ${c.marked ? "text-amber-700" : "text-slate-400"}`} onClick={() => void db.flashcards.update(c.id, { marked: !c.marked, updatedAt: Date.now() })} aria-pressed={!!c.marked} aria-label={t("study.cards.mark")} title={t("study.cards.mark")}><AppIcon n="star" /></button>
       <button type="button" className={`${btn} text-slate-500`} onClick={() => setEdit({ front: c.front, back: c.back })} aria-label={t("study.cards.edit")} title={t("study.cards.edit")}><AppIcon n="pencil" /></button>
-      <button type="button" className={`${btn} text-slate-500 hover:text-red-700`} onClick={() => void db.flashcards.delete(c.id).then(() => toast(t("study.cards.deleted"), 6000, { label: t("dnd.undo"), run: () => void db.flashcards.put(c) }))} aria-label={t("common.delete")} title={t("common.delete")}><AppIcon n="trash" /></button>
+      <button type="button" className={`${btn} text-slate-500 hover:text-red-700`} onClick={() => void deleteCard(c.id).then(() => toast(t("study.cards.deleted"), 6000, { label: t("dnd.undo"), run: () => void db.flashcards.put({ ...c, updatedAt: Date.now() + 1 }) }))} aria-label={t("common.delete")} title={t("common.delete")}><AppIcon n="trash" /></button>
     </li>
   );
 }

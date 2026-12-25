@@ -9,6 +9,7 @@ import { onedrive } from "./onedrive";
 import { gdrive } from "./gdrive";
 import { dropbox } from "./dropbox";
 import { folder } from "./folder";
+import { keepCopy } from "../backup/copies";
 import { captureLook, applySyncedLook } from "./look";
 import { syncFiles, type FilesResult } from "./files";
 import { CloudConflict, MAX_SHARE_BYTES, type CloudProvider, type ProviderId } from "./types";
@@ -47,8 +48,8 @@ async function syncLocked(p: CloudProvider, o: SyncOptions = {}, attempt = 0): P
   const foreign = !o.replace && !!theirs && (await vault.exists())
     && (!(await owns(theirs.data)) || (!!sealed && vault.isUnlocked() && (await vault.openJSON(sealed)) === null));
   if (remote) {
-    // One automatic local copy before merging another device's backup (device-local, never uploaded).
-    await setKV("backup.preMerge", await exportSnapshot());
+    // A local copy from before merging another device's backup (device-local, never uploaded).
+    await keepCopy();
     await importSnapshot(remote.data);
   }
   if (theirs && !foreign && !o.replace) {

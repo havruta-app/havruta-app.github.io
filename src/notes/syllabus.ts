@@ -6,8 +6,8 @@ export type TopicStatus = "none" | "started" | "reviewed" | "mastered";
 export const STATUSES: TopicStatus[] = ["none", "started", "reviewed", "mastered"];
 const WEIGHT: Record<TopicStatus, number> = { none: 0, started: 0.3, reviewed: 0.7, mastered: 1 };
 
-export interface TopicState { status?: TopicStatus; minutes?: number; exam?: boolean; hidden?: boolean }
-export interface SyllabusState { items: Record<string, TopicState>; custom: { id: string; title: string; section?: string }[]; examDate?: number; updatedAt?: number }
+export interface TopicState { status?: TopicStatus; minutes?: number; exam?: boolean; hidden?: boolean; /** When it was last marked (for joining two devices). */ at?: number }
+export interface SyllabusState { items: Record<string, TopicState>; custom: { id: string; title: string; section?: string }[]; examDate?: number; examAt?: number; /** Own topics that were removed, and when. */ gone?: Record<string, number>; updatedAt?: number }
 export interface Topic { key: string; title: string; section: string; custom?: boolean }
 
 /** Modules that are study material (not activities like forums or submissions). */

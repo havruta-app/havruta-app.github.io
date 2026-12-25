@@ -1,13 +1,14 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { downloadJSON, makeBackupFile, restoreBackupFile } from "../backup/localFile";
-import { getKV } from "../db/db";
+import { useLiveQuery } from "dexie-react-hooks";
+import { bringBack, copyDays } from "../backup/copies";
 import { Alert, Button, Card, Field, Input, errMsg } from "./ui";
 import { AppIcon } from "./ui/AppIcons";
 
 /** Download an encrypted backup file, or restore one, with no cloud involved. */
 export function LocalBackupCard() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [pw, setPw] = useState("");
   const [pw2, setPw2] = useState("");
   const [withSecrets, setWithSecrets] = useState(true);
@@ -37,10 +38,13 @@ export function LocalBackupCard() {
     } finally { setBusy(false); }
   }
 
-  async function downloadPreMerge() {
-    const snap = await getKV<unknown>("backup.preMerge", null);
-    if (!snap) return setMsg({ tone: "error", text: t("localBackup.noPreMerge") });
-    downloadJSON("havruta-before-last-cloud-merge.json", snap);
+  const days = useLiveQuery(copyDays, []) ?? [];
+  const dayText = (d: string) => new Date(`${d}T12:00`).toLocaleDateString(i18n.language === "he" ? "he-IL" : "en-GB", { weekday: "long", day: "numeric", month: "long" });
+  async function back(day: string) {
+    if (!confirm(t("localBackup.backConfirm", { day: dayText(day) }))) return;
+    setBusy(true); setMsg(null);
+    try { setMsg({ tone: "success", text: t("localBackup.backDone", { count: await bringBack(day) }) }); }
+    catch (e) { setMsg({ tone: "error", text: t(`localBackup.err.${errMsg(e)}`, { defaultValue: t("localBackup.err.BACKUP_CORRUPT") }) }); } finally { setBusy(false); }
   }
 
   return (
@@ -60,8 +64,14 @@ export function LocalBackupCard() {
           <AppIcon n="upload" /> {t("localBackup.restore")}
           <input type="file" accept=".json,application/json" className="sr-only" disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void restore(f); }} />
         </label>
-        <button type="button" className="text-xs text-slate-500 underline" onClick={downloadPreMerge}>{t("localBackup.preMerge")}</button>
       </div>
+      {days.length > 0 && (
+        <div className="border-t border-slate-200 pt-3" data-day-copies>
+          <p className="text-sm font-medium">{t("localBackup.copies")}</p>
+          <p className="text-xs text-slate-600">{t("localBackup.copiesSub")}</p>
+          <div className="mt-2 flex flex-wrap gap-2">{days.map((d) => <Button key={d} type="button" variant="subtle" disabled={busy} onClick={() => void back(d)}><AppIcon n="undo" /> {dayText(d)}</Button>)}</div>
+        </div>
+      )}
       {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
       <p className="text-xs text-slate-500"><AppIcon n="lock" /> {t("localBackup.privacy")}</p>
     </Card>

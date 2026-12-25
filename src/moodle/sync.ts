@@ -9,6 +9,7 @@ import { isSemester, semesterOf } from "../courses/semesterOf";
 import { canonicalCode, courseHash, courseKey, semesterFromStart } from "../crypto/hash";
 import { AuthExpiredError, MoodleClient, MoodleError, isAuthError, requestToken } from "./client";
 import { getKV, setKV } from "../db/db";
+import { CALENDAR_DAYS } from "../reminders";
 import { decodeEntities } from "../util/text";
 import { classifyRoles, normaliseName, roleFromAdminOptions, type CourseRole, type RoleMap } from "./roles";
 import { institutionById, siteKey } from "./institutions";
@@ -146,6 +147,17 @@ async function dropEmptyCourses(ids: string[]) {
   }
 }
 
+/**
+ * Moodle sometimes answers "nothing" for a moment. True when the answer may be taken as it is: it isn't empty, or it was
+ * already empty at least 12 hours ago and every time since.
+ */
+async function emptyForReal(what: string, empty: boolean, now = Date.now()): Promise<boolean> {
+  const key = `moodle.seen.empty.${what}`, since = await getKV<number>(key, 0);
+  if (!empty) { if (since) await db.kv.delete(key); return true; }
+  if (!since) await setKV(key, now);
+  return !!since && now - since >= 12 * 3600_000;
+}
+
 const running = new Map<string, Promise<number>>();
 /**
  * One sync per account at a time: a second request joins the one that runs.
@@ -246,6 +258,12 @@ async function readAccount(account: Account, onProgress?: (msg: string) => void,
           name: decodeEntities(as.name), intro: as.intro, duedate: as.duedate, submissionStatus: prev?.submissionStatus,
         });
       }
+      // One the lecturer deleted leaves here too.
+      for (const course of a.courses) {
+        const cid = `${account.id}:${course.id}`, list = new Set(course.assignments.map((x) => `${cid}:${x.id}`));
+        const gone = (await db.assignments.where("courseId").equals(cid).primaryKeys()).filter((id) => !list.has(id));
+        if (await emptyForReal(`asg.${cid}`, !list.size && gone.length > 0)) await db.assignments.bulkDelete(gone);
+      }
       // Ask Moodle whether each one was submitted (students only), a few at a time.
       const studying = new Set(courses.map((c) => `${account.id}:${c.id}`));
       const staffIds = new Set((await db.courses.where("accountId").equals(account.id).toArray()).filter((c) => c.role === "staff").map((c) => c.id));
@@ -264,7 +282,7 @@ async function readAccount(account: Account, onProgress?: (msg: string) => void,
     onProgress?.("deadlines");
     try {
       const now = Math.floor(Date.now() / 1000);
-      const { events } = await client.actionEvents(now - 86400, now + 120 * 86400);
+      const { events } = await client.actionEvents(now - 86400, now + CALENDAR_DAYS * 86400);
       const ids = new Set(courses.map((c) => c.id));
       const next = events.filter((e) => e.course && ids.has(e.course.id)).map((e) => ({
         id: `${account.id}:event:${e.id}`, courseId: `${account.id}:${e.course!.id}`, name: decodeEntities(e.name), due: e.timesort,
@@ -327,6 +345,8 @@ export async function syncGrades(account: Account, only?: Set<number>) {
     try { items = (await client.gradeItems(c.moodleId, account.userId)).usergrades[0]?.gradeitems ?? []; }
     catch (e) { console.warn("grade report unavailable", c.fullname, e); return; }
     const before = new Map((await db.grades.where("courseId").equals(c.id).toArray()).map((g) => [g.itemId, g]));
+    // An empty report over grades we already have is usually a site hiccup: they stay until it is empty again another day.
+    if (!(await emptyForReal(`grades.${c.id}`, !items.length && before.size > 0))) return;
     const firstRead = before.size === 0;
     const rows: Grade[] = items.map((it) => {
       const prev = before.get(it.id);

@@ -1836,20 +1836,22 @@
     "withSecrets": "Include connections and keys (Moodle tokens, AI keys, Havruta identity) so a restore reconnects everything at once",
     "download": "Download encrypted backup",
     "restore": "Restore from a file",
-    "preMerge": "The automatic copy from before the last cloud merge",
     "askPassword": "The backup file’s password:",
     "weak": "The password is too short (at least 8 characters).",
     "mismatch": "The passwords don’t match.",
     "saved": "The file was downloaded. Keep the password somewhere safe: without it the file can’t be opened.",
     "restored": "Restore complete. {{count}} connections and keys were added.",
-    "noPreMerge": "There has been no cloud merge on this device yet.",
     "privacy": "The file is encrypted (AES-GCM-256) with the password you chose. Without it the file is useless. The site owner’s admin key is never included.",
     "err": {
       "NOT_A_BACKUP": "This is not a Havruta backup file.",
       "BAD_PASSWORD": "Wrong password, or the file is damaged.",
       "BACKUP_CORRUPT": "The file is damaged. Nothing on this device was changed.",
       "BACKUP_NEWER": "The file was made by a newer version of Havruta. Refresh the site and try again."
-    }
+    },
+    "copies": "Go back to an earlier day",
+    "copiesSub": "Before anything from another device is added from the cloud, a copy is kept here. The last three days stay.",
+    "backConfirm": "Bring back your notes, cards, planner, timetable and syllabus marks as they were on {{day}}? Anything added since stays, and each note's present text is kept in its history.",
+    "backDone": "{{count}} items came back."
   },
   "extend": {
     "button": "Personal extension / reserve duty",

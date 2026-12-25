@@ -1,6 +1,6 @@
 /** One student, several devices, one cloud: recognising a vault, and joining two that were made with different codes. */
-import { db, getKV, setKV } from "../db/db";
-import { internals, isDeviceOnlySecret, open, seal, type Sealed, type VaultBlob, type VaultMeta } from "./vault";
+import { db, getKV } from "../db/db";
+import { editSecrets, internals, isDeviceOnlySecret, open, seal, type Sealed, type VaultBlob, type VaultMeta } from "./vault";
 
 const isSealed = (v: unknown): v is Sealed => !!v && typeof v === "object" && Object.keys(v).length === 2 && typeof (v as Sealed).iv === "string" && typeof (v as Sealed).ct === "string";
 
@@ -19,13 +19,14 @@ export async function owns(blob: VaultBlob): Promise<boolean> {
 export async function takeMissing(blob: VaultBlob, names: string[]): Promise<string[]> {
   const key = internals.key();
   if (!key) return [];
-  const mine = await getKV<Record<string, Sealed>>("vault.secrets", {}), taken: string[] = [];
+  const mine = await getKV<Record<string, Sealed>>("vault.secrets", {}), found: Record<string, Sealed> = {};
   for (const n of names) {
     const s = blob.secrets?.[n];
     if (!s || mine[n] || isDeviceOnlySecret(n)) continue;
-    if (await open(key, s).then(() => true, () => false)) { mine[n] = s; taken.push(n); }
+    if (await open(key, s).then(() => true, () => false)) found[n] = s;
   }
-  if (taken.length) await setKV("vault.secrets", mine);
+  const taken: string[] = [];
+  if (Object.keys(found).length) await editSecrets((s) => { taken.length = 0; for (const [n, v] of Object.entries(found)) if (!s[n]) { s[n] = v; taken.push(n); } });
   return taken;
 }
 

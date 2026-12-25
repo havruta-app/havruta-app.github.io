@@ -30,11 +30,18 @@ export type OverrideReason = "miluim" | "medical" | "extension" | "personal";
 export interface DueOverride { customDue: number; originalDue: number; reason: OverrideReason; note?: string; updatedAt: number }
 export const OVERRIDES_KEY = "private.dueOverrides";
 
+/** How many days ahead Moodle's calendar is read (moodle/sync.ts). */
+export const CALENDAR_DAYS = 120;
+/** Personal dates that were taken back, and when: so another device's copy does not bring them back. */
+export const OVERRIDES_GONE = "private.dueOverridesGone";
 export async function getOverrides() { return getKV<Record<string, DueOverride>>(OVERRIDES_KEY, {}); }
 export async function setOverride(id: string, o: DueOverride | null) {
-  const all = await getOverrides();
-  if (o) all[id] = o; else delete all[id];
-  await setKV(OVERRIDES_KEY, all);
+  await db.transaction("rw", db.kv, async () => {
+    const all = { ...(await getOverrides()) };
+    if (o) all[id] = o; else delete all[id];
+    await setKV(OVERRIDES_KEY, all);
+    if (!o) await setKV(OVERRIDES_GONE, { ...(await getKV<Record<string, number>>(OVERRIDES_GONE, {})), [id]: Date.now() });
+  });
 }
 
 /** effectiveDue = personal date ?? Moodle's date. Every list, reminder and export goes through here. */
@@ -74,7 +81,7 @@ const cmidFromUrl = (url?: string) => /\/mod\/assign\/view\.php\?(?:.*&)?id=(\d+
  * A calendar event of an assignment ("X is due") is matched to the assignment by its id, its activity link (cmid)
  * or its due time in the same course, so each assignment shows once, by its own name.
  */
-export function mergeDeadlines(assignments: Assignment[], events: Deadline[], courses: Course[], fromSec: number, toSec: number, calendarWorks = false): DueItem[] {
+export function mergeDeadlines(assignments: Assignment[], events: Deadline[], courses: Course[], fromSec: number, toSec: number, calendarWorks = false, /** How far ahead the calendar was read (unix seconds). */ calendarUntil = Infinity): DueItem[] {
   const course = new Map(courses.map((c) => [c.id, c]));
   const teaching = (id: string) => course.get(id)?.role === "staff" || isHidden(id); // hidden courses stay out of reminders too
   const route = (courseId: string, tab = "") => `#/course/${encodeURIComponent(courseId)}${tab ? `?tab=${tab}` : ""}`;
@@ -99,7 +106,7 @@ export function mergeDeadlines(assignments: Assignment[], events: Deadline[], co
   for (const a of assignments) {
     if (!a.duedate || a.duedate < fromSec || a.duedate > toSec || teaching(a.courseId)) continue;
     if (isDone(a.submissionStatus)) continue;
-    if (calendarWorks && !hasEvent(a)) continue;
+    if (calendarWorks && a.duedate <= calendarUntil && !hasEvent(a)) continue;
     out.push({ id: a.id, courseId: a.courseId, courseName: courseName(course.get(a.courseId)), name: decodeEntities(a.name), due: a.duedate, kind: "assign", url: route(a.courseId, "assignments") });
   }
   const seenEvents = new Set<string>();
@@ -151,8 +158,10 @@ export async function dueBetween(from: number, to: number, includeDone = false, 
   const accounts = await db.accounts.toArray();
   // It covers yesterday on, so for older deadlines (`past`) only the submission status can tell.
   const calendarWorks = !opts.past && accounts.length > 0 && accounts.every((a) => !!a.lastSyncOk && !a.partial?.includes("calendar"));
+  // Beyond what the last read covered, an assignment without a calendar event says nothing.
+  const calendarUntil = Math.min(...accounts.map((a) => (a.lastSyncOk ?? 0) / 1000)) + (CALENDAR_DAYS - 1) * 86400;
   const semester = new Map(courses.map((c) => [c.id, c.semester])), keep = new Set(await getKV<string[]>(KEEP_OLD, []));
-  const all = mergeDeadlines(assignments, events, courses, qFrom, qTo, calendarWorks);
+  const all = mergeDeadlines(assignments, events, courses, qFrom, qTo, calendarWorks, calendarUntil);
   if (opts.old) return all.filter((x) => afterItsYear(semester.get(x.courseId), x.due) && !overrides[x.id]);
   const fromMoodle = all.filter((x) => keep.has(x.courseId) || overrides[x.id] || !afterItsYear(semester.get(x.courseId), x.due));
   // Assignments Moodle does not know about (typed in the planner) count like any other deadline.

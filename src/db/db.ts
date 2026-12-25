@@ -385,14 +385,15 @@ export const isDeviceLocalKey = (k: string) => /^(vault\.|cloud\.|onedrive\.|vot
 /** Version of the backup format; a backup from a newer app is refused instead of half-applied. */
 export const DB_VERSION = 11;
 
+type TombTable = "accounts" | "groups" | "courses" | "flashcards";
 /* Deletions travel as tombstones (kv "deleted.<table>" = id → time), merged by union, so a
  * disconnected institution or a left group does not come back from another device's backup. */
-export const TOMB = (table: "accounts" | "groups" | "courses") => `deleted.${table}`;
-export async function addTombstone(table: "accounts" | "groups" | "courses", id: string, at = Date.now()) {
+export const TOMB = (table: TombTable) => `deleted.${table}`;
+export async function addTombstone(table: TombTable, id: string, at = Date.now()) {
   const cur = await getKV<Record<string, number>>(TOMB(table), {});
   await setKV(TOMB(table), { ...cur, [id]: at });
 }
-export async function tombstones(table: "accounts" | "groups" | "courses") { return getKV<Record<string, number>>(TOMB(table), {}); }
+export async function tombstones(table: TombTable) { return getKV<Record<string, number>>(TOMB(table), {}); }
 
 /** Language, theme and density as last chosen on any device (cloud/look.ts). */
 export const LOOK_KEY = "settings.look";

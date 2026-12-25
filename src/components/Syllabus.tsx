@@ -36,7 +36,7 @@ export function Syllabus({ courseId }: { courseId: string }) {
   const r = readiness(topics, s, { examOnly });
 
   const save = (next: SyllabusState) => setKV(key, { ...next, updatedAt: Date.now() });
-  const setItem = (k: string, p: Partial<TopicState>) => save({ ...s, items: { ...s.items, [k]: { ...s.items[k], ...p } } });
+  const setItem = (k: string, p: Partial<TopicState>) => save({ ...s, items: { ...s.items, [k]: { ...s.items[k], ...p, at: Date.now() } } });
   const bySection = new Map<string, typeof topics>();
   for (const tp of topics) {
     if (s.items[tp.key]?.hidden && !showHidden) continue;
@@ -61,7 +61,7 @@ export function Syllabus({ courseId }: { courseId: string }) {
             {r.daysLeft !== null && <p className={`text-xs font-medium ${r.daysLeft <= 7 ? "text-red-700" : "text-slate-700"}`}>{r.daysLeft >= 0 ? t("syllabus.daysLeft", { count: r.daysLeft }) : t("syllabus.examPassed")}</p>}
           </div>
           <label className="flex items-center gap-1.5 text-xs">{t("syllabus.examDate")}
-            <Input type="date" value={toDateInput(s.examDate)} onChange={(e) => save({ ...s, examDate: e.target.value ? new Date(`${e.target.value}T09:00`).getTime() : undefined })} className="!w-40 !py-1" />
+            <Input type="date" value={toDateInput(s.examDate)} onChange={(e) => save({ ...s, examDate: e.target.value ? new Date(`${e.target.value}T09:00`).getTime() : undefined, examAt: Date.now() })} className="!w-40 !py-1" />
           </label>
         </div>
         {r.notReviewed.length > 0 && r.total > 0 && (
@@ -98,7 +98,7 @@ export function Syllabus({ courseId }: { courseId: string }) {
                     <input type="number" min={0} max={600} step={10} defaultValue={st.minutes ?? ""} placeholder={t("syllabus.min")} onBlur={(e) => setItem(tp.key, { minutes: e.target.value === "" ? undefined : Math.max(0, Number(e.target.value)) })} aria-label={t("syllabus.minutesFor", { title: tp.title })} className="w-16 rounded-md border border-slate-300 bg-white px-1 py-0.5 text-center" />
                   </label>
                   {tp.custom
-                    ? <button type="button" onClick={() => save({ ...s, custom: s.custom.filter((c) => `c:${c.id}` !== tp.key) })} className="text-xs text-red-700" aria-label={t("syllabus.remove", { title: tp.title })}><AppIcon n="x" /></button>
+                    ? <button type="button" onClick={() => save({ ...s, custom: s.custom.filter((c) => `c:${c.id}` !== tp.key), gone: { ...s.gone, [tp.key.slice(2)]: Date.now() } })} className="text-xs text-red-700" aria-label={t("syllabus.remove", { title: tp.title })}><AppIcon n="x" /></button>
                     : <button type="button" onClick={() => setItem(tp.key, { hidden: !st.hidden })} className="text-xs text-slate-500 hover:underline">{st.hidden ? t("syllabus.unhide") : t("syllabus.hide")}</button>}
                 </li>
               );
