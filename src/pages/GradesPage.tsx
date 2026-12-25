@@ -12,6 +12,7 @@ import { CourseAvatar } from "../components/look";
 import { gradeColor } from "../components/CourseGrades";
 import { syncErrorText } from "../components/syncErrors";
 import { Alert, Button, Card, Input, PageTitle } from "../components/ui";
+import { Pill } from "../components/Tabs";
 import { toast } from "../components/fx";
 import { AskButton } from "../chat/AskButton";
 import { GradeInsights } from "../components/GradeInsights";
@@ -21,6 +22,7 @@ import { PRIMARY, degreeOf, inDegree, totalTarget, type DegreeTrack, type HasDeg
 import { useDegrees } from "../grades/degreeStore";
 import { DegreeSwitch, DegreesButton } from "../components/Degrees";
 import { AppIcon, IconBadge } from "../components/ui/AppIcons";
+import { Duo } from "../components/ui/Duo";
 
 type Meta = CourseMeta;
 const OUTCOMES: Outcome[] = ["numeric", "pass", "exempt", "fail", "pending"];
@@ -80,24 +82,24 @@ export function GradesPage() {
 
   if (!courses) return null;
   return (
-    <div className="mx-auto max-w-3xl space-y-5">
-      <div className="flex flex-wrap items-end gap-2">
-        <div className="min-w-[14rem] flex-1">
+    <div className="mx-auto max-w-3xl space-y-3 sm:space-y-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="min-w-0 flex-1">
           <PageTitle n="chart" tone="amber">{t("grades.title")}</PageTitle>
-          <p className="text-xs text-slate-500"><AppIcon n="lock" /> {t("grades.privateNote")}</p>
-        </div>
-        <AskButton place="grades" />
-        <Button variant="subtle" onClick={() => setKV("grades.hidden", !hidden)}>{hidden ? <><AppIcon n="eye" /> {t("grades.show")}</> : <><AppIcon n="eyeOff" /> {t("grades.hide")}</>}</Button>
-        <Button variant="subtle" onClick={refresh} disabled={busy}><span aria-hidden className={busy ? "inline-block animate-spin" : ""}><AppIcon n="refresh" /></span>{t("grades.refresh")}</Button>
+          </div>
+        <span className="max-sm:hidden"><AskButton place="grades" /></span>
+        <Button variant="subtle" onClick={() => setKV("grades.hidden", !hidden)}><AppIcon n={hidden ? "eye" : "eyeOff"} /> <span className="max-sm:sr-only">{t(hidden ? "grades.show" : "grades.hide")}</span></Button>
+        <Button variant="subtle" onClick={refresh} disabled={busy}><span aria-hidden className={busy ? "inline-block animate-spin" : ""}><AppIcon n="refresh" /></span><span className="max-sm:sr-only">{t("grades.refresh")}</span></Button>
+        <p className="basis-full text-xs text-slate-500"><AppIcon n="lock" /> {t("grades.privateNote")}</p>
       </div>
       {err && <Alert tone="error">{err}</Alert>}
 
-      <div className="!mt-3 flex flex-wrap items-center gap-2"><DegreeSwitch tracks={tracks} view={view} onView={(v) => { setSem("all"); void setView(v); }} /><DegreesButton multi={multi} /></div>
+      <div className="flex flex-wrap items-center gap-2"><DegreeSwitch tracks={tracks} view={view} onView={(v) => { setSem("all"); void setView(v); }} /><DegreesButton multi={multi} /></div>
 
       {semesters.length > 1 && (
-        <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
+        <div role="group" className="seg w-fit max-w-full"><Pill at={sem} />
           {["all", ...semesters].map((s) => (
-            <button key={s} onClick={() => setSem(s)} className={`min-h-8 flex-none whitespace-nowrap rounded-full px-3 text-xs ${sem === s ? "bg-brand-700 text-white" : "bg-white text-slate-700 ring-1 ring-slate-200"}`}>
+            <button key={s} type="button" aria-pressed={sem === s} onClick={() => setSem(s)} className={`relative min-h-9 flex-none whitespace-nowrap rounded-lg px-3 text-xs font-medium transition ${sem === s ? "text-slate-900" : "text-slate-600 hover:text-slate-900"}`}>
               {s === "all" ? t("grades.allSemesters") : semLabel(s, t)}
             </button>
           ))}
@@ -109,24 +111,24 @@ export function GradesPage() {
           {tracks.map((d) => <DegreeCard key={d.id} d={d} blur={blur} rows={visible.filter((r) => degreeOf(r.c, tracks) === d.id)} manual={visibleManual.filter((m) => degreeOf(m, tracks) === d.id)} onOpen={() => { setSem("all"); void setView(d.id); }} />)}
         </div>
       ) : (
-      <section data-tour="grades" className="print-plain hero relative overflow-hidden rounded-2xl p-6 text-white shadow-lg sm:p-8">
+      <section data-tour="grades" className="print-plain hero relative overflow-hidden rounded-2xl p-4 text-white shadow-lg sm:p-6">
         <div className="text-sm text-white/80">{t("grades.weightedAvg")}{track && <span data-hero-degree> · {track.name}</span>}</div>
         {/* The gauge has a place of its own beside the number, and moves under it when there is no room (large text). */}
         <div className="mt-1 flex flex-wrap items-center justify-between gap-x-5 gap-y-3">
           <div>
-            <div key={fmt(avg.average, 2)} data-hero-avg className={`animate-pop text-6xl font-extrabold tracking-tight sm:text-[5.5rem] sm:leading-none ${blur}`}>{fmt(avg.average, 2)}</div>
+            <div key={fmt(avg.average, 2)} data-hero-avg className={`animate-pop text-5xl font-extrabold tracking-tight sm:text-7xl sm:leading-none ${blur}`}>{fmt(avg.average, 2)}</div>
             <div className="mt-1 text-sm text-white/80">{t("grades.creditsCounted", { credits: fmt(avg.averageCredits) })}</div>
           </div>
-          {avg.average != null && <AvgGauge value={avg.average} className={`w-28 shrink-0 sm:w-64 ${blur}`} />}
+          {avg.average != null && <AvgGauge value={avg.average} className={`w-28 shrink-0 sm:w-48 ${blur}`} />}
         </div>
-        <div className="mt-3 inline-flex items-baseline gap-2 rounded-xl bg-white/10 px-3 py-1.5 text-sm"><span className="text-white/80">{t("grades.earnedCredits")}</span><span className="text-xl font-bold tabular-nums">{fmt(avg.earnedCredits)}</span></div>
+        <div className="mt-2 inline-flex items-baseline gap-2 rounded-xl bg-white/10 px-3 py-1.5 text-sm"><span className="text-white/80">{t("grades.earnedCredits")}</span><span className="text-xl font-bold tabular-nums">{fmt(avg.earnedCredits)}</span></div>
         {missingCredits > 0 && <p className="mt-3 rounded-xl bg-white/10 px-3 py-2 text-xs"><AppIcon n="bulb" /> {t("grades.missingCredits", { count: missingCredits })}</p>}
       </section>
       )}
 
       {!rows.length && !manual.length ? (
         <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-10 text-center">
-          <IconBadge n="chart" tone="mint" size={56} className="animate-float" />
+          <Duo mood="welcome" size={84} />
           <p className="max-w-sm text-sm text-slate-500">{t("grades.empty")}</p>
           <a href="#/connect" className="mt-1 inline-flex min-h-9 items-center rounded-lg bg-brand-700 px-3 text-xs font-semibold text-white hover:bg-brand-800"><AppIcon n="building" /> {t("palette.act.connect")}</a>
         </div>

@@ -9,7 +9,7 @@ import { AiChat, type AiPreset } from "../components/AiChat";
 import { useFocusTrap } from "../components/useFocusTrap";
 import { AppIcon } from "../components/ui/AppIcons";
 import { KB } from "../help/kb";
-import { DuoAvatar } from "./DuoAvatar";
+import DuoMoodAvatar from "../components/ui/DuoMoodAvatar";
 import "./ask.css";
 import type { AskDetail } from "./open";
 import type { Source } from "./sources";
@@ -33,7 +33,7 @@ export default function AskPanel({ ask, onClose }: { ask: AskDetail; onClose: ()
       <div ref={box} role="dialog" aria-modal="true" aria-labelledby="ask-title" tabIndex={-1} data-ask-panel
         className="ask-panel flex h-[100dvh] w-full flex-col bg-white shadow-xl outline-none sm:w-[30rem]">
         <div className="flex items-center gap-2 border-b border-slate-200 px-3 py-2" style={{ paddingTop: "max(.5rem, env(safe-area-inset-top))" }}>
-          <DuoAvatar size={40} />
+          <DuoMoodAvatar mood="welcome" size={40} />
           <div className="min-w-0 flex-1"><h2 id="ask-title" className="truncate font-bold text-slate-900">{title}</h2><p className="truncate text-xs text-slate-500">{t(`chat.place.${place}`)}</p></div>
           <button type="button" onClick={onClose} aria-label={t("common.close")} className="flex min-h-11 min-w-11 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100"><AppIcon n="x" /></button>
         </div>

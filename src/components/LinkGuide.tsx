@@ -4,7 +4,7 @@
  */
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Tabs } from "./ui";
+import { Tabs } from "./Tabs";
 import { AppIcon } from "./ui/AppIcons";
 
 /** ext: the extension is offered on this screen, so the note may point to it. */

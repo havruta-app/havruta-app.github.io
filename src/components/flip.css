@@ -1,6 +1,6 @@
 /* Flashcard that turns over (both faces share one grid cell, so the card keeps the taller face's height). */
 .flip { perspective: 1200px; }
-.flip-in { display: grid; transform-style: preserve-3d; transition: transform 0.2s ease-out; }
+.flip-in { display: grid; transform-style: preserve-3d; transition: transform 0.42s cubic-bezier(.3, 1.2, .4, 1); }
 .flip-in > * { grid-area: 1 / 1; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
 .flip-in > :last-child, .flip.on .flip-in { transform: rotateY(180deg); }
 @media (prefers-reduced-motion: reduce) { .flip-in { transition: none; } }

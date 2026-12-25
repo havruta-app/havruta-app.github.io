@@ -1,0 +1,40 @@
+/* The study partners' moods (DuoMoodAvatar): one ring, one movement and one mark each. Nothing here changes layout. */
+@property --duo-a { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+@keyframes duo-spin { to { --duo-a: 360deg; } }
+@keyframes duo-float { 50% { transform: translateY(-4%); } }
+@keyframes duo-hop { 0%, 60%, 100% { transform: none; } 20% { transform: translateY(-9%) rotate(-4deg); } 40% { transform: translateY(-2%) rotate(3deg); } }
+@keyframes duo-breathe { 50% { transform: scale(1.09); opacity: .55; } }
+@keyframes duo-spark { 0% { opacity: 0; transform: translateY(0) scale(.4); } 30% { opacity: 1; } 100% { opacity: 0; transform: translateY(-.3em) scale(1); } }
+.duo { --c1: #f5b82e; --c2: #38bdf8; position: relative; display: inline-grid; flex: none; place-items: center; vertical-align: middle; }
+.duo > * { grid-area: 1 / 1; }
+.duo-face { position: relative; z-index: 1; display: grid; place-items: center; width: 88%; height: 88%; overflow: hidden; border-radius: 50%; background: linear-gradient(#eaf3ff, #dbe8fe); }
+html.dark .duo-face { background: linear-gradient(#1b2c52, #132042); }
+.duo-ring { width: 100%; height: 100%; border-radius: 50%; background: conic-gradient(from var(--duo-a), var(--c1), var(--c2), var(--c1)); box-shadow: 0 0 .3em -.06em var(--c2); }
+.duo-mark { z-index: 2; place-self: end; display: grid; place-items: center; width: clamp(14px, .3em, 20px); height: clamp(14px, .3em, 20px); margin: -2px; border-radius: 50%; border: 1.5px solid var(--card); background: var(--c1); color: #0a162e; }
+.duo-mark svg { width: 78%; height: 78%; }
+.duo[data-mood="welcome"] .duo-face { animation: duo-float 5s ease-in-out infinite; }
+.duo[data-mood="celebrate"] { --c1: #fbbf24; --c2: #f59e0b; }
+.duo[data-mood="celebrate"] .duo-face { animation: duo-hop 1.5s ease-in-out 3; }
+.duo[data-mood="celebrate"] .duo-mark { background: #087f5b; color: #fff; }
+.duo[data-mood="focus"] { --c1: #22d3ee; --c2: #6366f1; }
+.duo[data-mood="focus"] .duo-ring { animation: duo-breathe 4.5s ease-in-out infinite; }
+.duo[data-mood="thinking"] { --c1: #a78bfa; --c2: #38bdf8; }
+.duo[data-mood="thinking"] .duo-ring { background: conic-gradient(from var(--duo-a), transparent 20%, var(--c1), var(--c2) 80%, #f5b82e); animation: duo-spin 1.5s linear infinite; }
+.duo[data-mood="sleepy"] { --c1: #c4b5fd; --c2: #6d5bd0; }
+.duo[data-mood="sleepy"] .duo-face img { filter: brightness(.86) saturate(.85); }
+.duo[data-mood="sleepy"] .duo-mark { animation: duo-float 4s ease-in-out infinite; }
+.duo[data-mood="oops"] { --c1: #fbbf24; --c2: #fcd9a0; }
+.duo[data-mood="oops"] .duo-face { transform: rotate(-7deg); }
+.duo-sparks { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.duo-sparks i { position: absolute; inset: -.06em calc(50% - .04em) 50%; transform-origin: bottom; }
+.duo-sparks i::before { content: ""; display: block; width: .08em; height: .08em; border-radius: 50%; background: #f5b82e; animation: duo-spark 1.5s ease-out 3 backwards; }
+.duo-sparks i:nth-child(even)::before { background: #38bdf8; animation-delay: .18s; }
+
+/* The assistant's button: always at hand, above the phone's bottom bar, away while the page is read downwards. */
+.ask-fab { position: fixed; z-index: 19; inset-inline-end: 1rem; bottom: calc(4.6rem + env(safe-area-inset-bottom)); width: 50px; height: 50px; border-radius: 50%; display: grid; place-items: center; background: var(--card); box-shadow: 0 10px 26px -8px rgb(15 33 66 / .45); transition: transform .28s cubic-bezier(.2, .9, .3, 1.2), opacity .2s; }
+html.dark .ask-fab { --card: #0f182e; box-shadow: 0 10px 26px -6px #000, 0 0 22px -6px #38bdf8; }
+.ask-fab .duo-ring { animation: duo-spin 9s linear infinite; }
+.ask-fab[data-away="true"] { transform: translateY(1.5rem) scale(.7); opacity: 0; visibility: hidden; transition: transform .2s, opacity .2s, visibility 0s .2s; }
+@media (hover: hover) { .ask-fab:hover { transform: translateY(-3px) scale(1.05); } .ask-fab:hover .duo-ring { animation-duration: 2.4s; } }
+@media (min-width: 768px) { .ask-fab { inset-inline-end: .5rem; bottom: 1rem; } }
+@media print { .ask-fab { display: none; } }

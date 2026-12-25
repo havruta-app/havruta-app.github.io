@@ -5,16 +5,18 @@ import { ALL, degreeOf, type DegreeTrack, type HasDegree } from "../grades/degre
 import { AppIcon } from "./ui/AppIcons";
 
 const DegreeManager = lazy(() => import("./DegreeManager"));
+import { Pill } from "./Tabs";
 const SemesterManager = lazy(() => import("./SemesterManager"));
 
 export function DegreeSwitch({ tracks, view, onView, className = "" }: { tracks: DegreeTrack[]; view: string; onView: (v: string) => void; className?: string }) {
   const { t } = useTranslation();
   if (tracks.length < 2) return null;
   return (
-    <div role="group" aria-label={t("degrees.switch")} data-degree-switch className={`no-print flex w-fit max-w-full gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1 text-sm [scrollbar-width:none] ${className}`}>
+    <div role="group" aria-label={t("degrees.switch")} data-degree-switch className={`no-print seg w-fit max-w-full text-sm ${className}`}>
+      <Pill at={view} />
       {[...tracks.map((d) => ({ id: d.id, name: d.name })), { id: ALL, name: t("degrees.all") }].map((d) => (
         <button key={d.id} type="button" aria-pressed={view === d.id} onClick={(e) => { onView(d.id); e.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" }); }}
-          className={`min-h-9 max-w-[12rem] shrink-0 truncate rounded-lg px-3 font-medium transition ${view === d.id ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"}`}>{d.name}</button>
+          className={`relative min-h-9 max-w-[12rem] shrink-0 truncate rounded-lg px-3 font-medium transition ${view === d.id ? "text-slate-900" : "text-slate-600 hover:text-slate-900"}`}>{d.name}</button>
       ))}
     </div>
   );

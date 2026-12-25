@@ -13,7 +13,8 @@ import { makeSlots, officeHoursIcs, type OfficeHoursPlan } from "../staff/office
 import { downloadIcs } from "../reminders";
 import { downloadText } from "../lib/csv";
 import { Markdown } from "./Markdown";
-import { Alert, Button, Card, Input, Tabs, Textarea } from "./ui";
+import { Alert, Button, Card, Input, Textarea } from "./ui";
+import { Tabs } from "./Tabs";
 import { AppIcon } from "./ui/AppIcons";
 
 type Tool = "grading" | "team" | "edit" | "health" | "faq" | "hours" | "factor" | "snippets" | "queue" | "pulse" | "preflight";

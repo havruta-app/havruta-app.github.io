@@ -23,7 +23,8 @@ import type { Account, Course } from "../db/db";
 import { isLocalCourse } from "../courses/local";
 import { AddLocalCourse, ImportFileButton } from "../components/PersonalCourses";
 import { track } from "../usageLazy";
-import { AppIcon, IconBadge } from "../components/ui/AppIcons";
+import { AppIcon } from "../components/ui/AppIcons";
+import { Duo } from "../components/ui/Duo";
 import { useLens } from "../grades/degreeStore";
 import { DegreeSwitch, DegreeTag, DegreesButton, SemestersButton } from "../components/Degrees";
 import { Greeting } from "../greeting/Greeting";
@@ -118,7 +119,7 @@ export function Dashboard({ mode = "home" }: { mode?: "home" | "courses" }) {
           <h1 className="text-2xl font-extrabold text-slate-900">{hello}</h1>
         </div>
         <Card className="space-y-4 p-8">
-          <IconBadge n="cap" size={64} className="animate-float" />
+          <Duo mood="welcome" size={84} />
           <h2 className="text-lg font-bold">{t("dash.emptyTitle")}</h2>
           <p className="text-slate-600">{t("dash.noAccounts")}</p>
           <Button onClick={() => go("connect")} className="shine !rounded-full !px-6 !py-3 text-base">{t("dash.connect")}</Button>
@@ -189,31 +190,32 @@ export function Dashboard({ mode = "home" }: { mode?: "home" | "courses" }) {
   );
 
   return (
-    <div className="space-y-6">
-      <section className="flex flex-col gap-3 sm:flex-row sm:items-end">
+    <div className={coursesMode ? "space-y-4" : "space-y-3 sm:space-y-4"}>
+      <section className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 sm:flex">
         {coursesMode ? (
           <div className="min-w-0 flex-1">
             <PageTitle n="book" tone="sky">{t("nav.courses")}</PageTitle>
-            <p className="mt-1 text-sm text-slate-600">{t("courses.sub", { count: shown.length })}</p>
+            <div className="mt-0.5 flex flex-wrap items-center gap-x-3 text-xs text-slate-600"><span>{t("courses.sub", { count: shown.length })}</span>{shown.length > 0 && <SemestersButton />}</div>
           </div>
         ) : (
           <Greeting name={name} week={week} accounts={accounts} courses={courses ?? NO_COURSES} meta={[today, week && t("brief.week", { n: week }), sem && semLabel(sem, t)].filter(Boolean).join(" · ")} />
         )}
         {coursesMode ? (
-        <div className="grid grid-cols-2 gap-2 sm:flex">
-          <Button variant="subtle" onClick={() => go("connect")}><AppIcon n="plus" /> {t("dash.connectShort")}</Button>
+        <div className="flex gap-2">
+          <Button variant="subtle" onClick={() => go("connect")} title={t("dash.connectShort")}><AppIcon n="plus" /> <span className="max-sm:sr-only">{t("dash.connectShort")}</span></Button>
           {accounts.length > 0 && <Button onClick={() => syncAll()} disabled={busy}>
-            <span aria-hidden className={busy ? "inline-block animate-spin" : ""}><AppIcon n="refresh" /></span>{busy ? t("common.syncing") : t("dash.syncAll")}
+            <span aria-hidden className={busy ? "inline-block animate-spin" : ""}><AppIcon n="refresh" /></span><span className="max-sm:sr-only">{busy ? t("common.syncing") : t("dash.syncAll")}</span>
           </Button>}
         </div>
         ) : (
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="col-start-2 row-start-1 flex items-center gap-2">
           {accounts.length > 0 && <button type="button" onClick={() => syncAll()} disabled={busy} title={t("brief.sync")} aria-label={t("brief.sync")}
-            className="flex h-9 items-center gap-2 rounded-full border border-slate-200 bg-white px-3.5 text-xs text-slate-600 transition hover:border-slate-300 hover:text-brand-700 disabled:opacity-70">
-            {busy ? <AppIcon n="refresh" className="animate-spin" /> : <span aria-hidden className={`h-2 w-2 rounded-full ${Date.now() - newestOf(shown) < 86_400_000 ? "bg-emerald-500" : "bg-amber-400"}`} />}
-            {busy ? t("common.syncing") : lastSync ? t("brief.synced", { when: lastSync }) : t("dash.syncAll")}
+            className="relative flex h-10 min-w-10 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white text-sm text-slate-600 transition hover:border-slate-300 hover:text-brand-700 disabled:opacity-70 sm:px-3 sm:text-xs">
+            <AppIcon n="refresh" className={busy ? "animate-spin" : ""} />
+            {!busy && <span aria-hidden className={`h-2 w-2 rounded-full max-sm:absolute max-sm:end-1.5 max-sm:top-1.5 ${Date.now() - newestOf(shown) < 86_400_000 ? "bg-emerald-500" : "bg-amber-400"}`} />}
+            <span className="max-sm:sr-only">{busy ? t("common.syncing") : lastSync ? t("brief.synced", { when: lastSync }) : t("dash.syncAll")}</span>
           </button>}
-          <Button onClick={() => window.dispatchEvent(new Event("havruta:add-task"))} className="!h-10 !rounded-xl !px-6 !font-semibold"><AppIcon n="plus" /> {t("brief.addTask")}</Button>
+          <Button onClick={() => window.dispatchEvent(new Event("havruta:add-task"))} className="!h-10 !rounded-xl !px-3 !font-semibold sm:!px-5"><AppIcon n="plus" /> <span className="max-[400px]:sr-only">{t("brief.addTask")}</span></Button>
         </div>
         )}
       </section>
@@ -229,7 +231,6 @@ export function Dashboard({ mode = "home" }: { mode?: "home" | "courses" }) {
         </div>
       )}
       {multi && <div className="flex flex-wrap items-center gap-2"><DegreeSwitch tracks={tracks} view={view} onView={(v) => void setView(v)} />{coursesMode && <DegreesButton multi />}</div>}
-      {coursesMode && shown.length > 0 && <SemestersButton />}
       {places.filter((a) => a.status === "expired" && !a.authMode).map((a) => (
         <div key={a.id} role="alert" className="flex animate-fade-up flex-wrap items-center gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4">
           <span className="text-2xl" aria-hidden><AppIcon n="key" /></span>

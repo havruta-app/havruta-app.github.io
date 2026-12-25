@@ -3352,7 +3352,10 @@
     "week": "Week {{n}}",
     "search": "Search courses, deadlines...",
     "taskDone": "Marked as done",
-    "review": "Review now"
+    "review": "Review now",
+    "wholeDay": "All of today and tomorrow",
+    "lessDay": "Short view",
+    "weekClear": "Everything due this week is handed in. Take a breath."
   },
   "side": {
     "grades": "Course grades",

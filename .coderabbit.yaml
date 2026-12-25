@@ -1,0 +1,36 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+language: en-US
+tone_instructions: Report real defects only. Skip style, naming and praise.
+reviews:
+  profile: chill
+  high_level_summary: false
+  poem: false
+  path_filters:
+    - "!dist/**"
+    - "!stats.html"
+    - "!tools/social-studio/output/**"
+    - "!carousels-output/**"
+    - "!reels-output/**"
+    - "!public/*.zip"
+    - "!package-lock.json"
+  path_instructions:
+    - path: "**"
+      instructions: |
+        Havruta is a local-first study app that runs entirely in the browser. There is no server and there must never be one.
+        Flag: anything that sends grades, Moodle tokens, keys, names or private reasons off the device; staff and student
+        submission data written to disk; secrets in code or logs.
+        Never suggest: a backend, a paid service, a heavy dependency (three, framer-motion, gsap), or automatic final submission.
+    - path: "src/**/*.{ts,tsx}"
+      instructions: |
+        Every visible text comes from src/i18n/he.json and en.json, in both.
+        Logical CSS only: ms-/me-/ps-/pe-/start-/end-, never ml-/mr-/pl-/pr-/left-/right-. No `dark:` classes.
+        No raw emoji in the interface: use <AppIcon />.
+        First load stays under 480 KB raw and 155 KB gzip: new screens and heavy code load with import().
+        HTML, Markdown, KaTeX and links from Moodle, Nostr, files or an AI go through the sanitizers. Links are https only.
+        Look for: unhandled rejections, listeners and timers left behind, races between sync and edits, Dexie changes that are not additive.
+    - path: "extension/**"
+      instructions: |
+        Stateless and narrow: messages only from the app's own origins, requests only to the Moodle the user approved,
+        no <all_urls>, no remote code, no storing of cookies, passwords or files. Works in Chrome, Edge and Firefox.
+  auto_review:
+    enabled: false

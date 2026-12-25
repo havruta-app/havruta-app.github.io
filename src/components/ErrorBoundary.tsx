@@ -1,7 +1,8 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import i18n from "i18next";
 import { scrub } from "../diag/debugLog";
-import { AppIcon, IconBadge } from "./ui/AppIcons";
+import { AppIcon } from "./ui/AppIcons";
+import { Duo } from "./ui/Duo";
 
 interface State { error: Error | null; note: string }
 
@@ -61,7 +62,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode; resetKey?: s
     const btn = "min-h-11 rounded-xl px-4 py-2 text-sm font-medium";
     return (
       <div role="alert" className="mx-auto max-w-lg space-y-3 rounded-2xl border border-red-200 bg-white p-6 text-center shadow-sm">
-        <IconBadge n="alert" tone="amber" size={56} />
+        <Duo mood="oops" size={64} />
         <h1 className="text-xl font-bold">{this.t("title")}</h1>
         <p className="text-sm text-slate-600">{this.t("body")}</p>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">

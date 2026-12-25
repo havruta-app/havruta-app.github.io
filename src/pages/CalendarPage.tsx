@@ -1,3 +1,4 @@
+import "../components/now.css";
 import { CourseSelect } from "../components/CourseSelect";
 import { courseName } from "../courses/prefs";
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
@@ -11,6 +12,7 @@ import { KEEP_OLD, dueBetween, type DueItem } from "../reminders";
 import { calStyle, calendarLook, type CalLook } from "../calendar/look";
 import { toneVars } from "../components/ui/palette";
 import { Alert, Button, Card, Field, Input, PageTitle } from "../components/ui";
+import { Pill } from "../components/Tabs";
 import { addDays, fromMin, hourRange, layoutDay, parseIcs, slotId, toMin, weekStart } from "../calendar/timetable";
 import { celebrateAt, toast } from "../components/fx";
 import { draftFromItem, newDraft as newPersonal, resizeTimes, setDone, type PersonalDraft } from "../planner/personal";
@@ -270,10 +272,11 @@ export function CalendarPage() {
       {coloring && <Suspense fallback={null}><CalendarColors courses={courses.filter((c) => sees(c.id))} classes={classes} onClose={() => setColoring(false)} /></Suspense>}
       {clearing && <Suspense fallback={null}><ClearCalendar onClose={() => setClearing(false)} /></Suspense>}
       <DegreeSwitch tracks={lens.tracks} view={lens.view} onView={(v) => void lens.setView(v)} />
-      <div role="tablist" data-tour="cal-views" aria-label={t("planner.views")} className="grid w-full grid-cols-5 gap-1 rounded-xl bg-slate-100 p-1 sm:flex sm:w-fit">
+      <div role="tablist" data-tour="cal-views" aria-label={t("planner.views")} className="seg !grid w-full grid-cols-5 sm:!flex sm:w-fit">
+        <Pill at={view} />
         {VIEWS.map((v) => (
           <button key={v} type="button" role="tab" aria-selected={view === v} onClick={() => setView(v)}
-            className={`min-h-10 min-w-0 rounded-lg px-0.5 text-xs leading-tight sm:min-h-9 sm:px-3 sm:text-sm ${view === v ? "bg-white font-semibold text-brand-700 shadow-sm" : "text-slate-600"}`}>{t(`planner.view.${v}`)}</button>
+            className={`relative min-h-9 min-w-0 rounded-lg px-0.5 text-xs leading-tight transition sm:px-3 sm:text-sm ${view === v ? "font-semibold text-brand-700" : "text-slate-600"}`}>{t(`planner.view.${v}`)}</button>
         ))}
       </div>
 

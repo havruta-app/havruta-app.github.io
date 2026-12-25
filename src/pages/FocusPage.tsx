@@ -1,5 +1,5 @@
 import { CourseSelect } from "../components/CourseSelect";
-import "../components/halo.css";
+import "./focus.css";
 import { useModulesOff } from "../modules";
 import { courseName } from "../courses/prefs";
 import { useEffect, useState } from "react";
@@ -10,6 +10,7 @@ import { PRESETS, heatmap, level, minutesByCourse, streak } from "../planner/foc
 import { Button, Card, Field, Input, Select, PageTitle } from "../components/ui";
 import { MUTE_KEY, mmss, pauseFocus, resumeFocus, setFocusCourse, startFocus, stopFocus, useFocusRun } from "../planner/focusRun";
 import { AppIcon } from "../components/ui/AppIcons";
+import { Duo } from "../components/ui/Duo";
 
 export function FocusPage() {
   const off = useModulesOff();
@@ -51,20 +52,22 @@ export function FocusPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
-      <PageTitle n="timer" tone="slate">{t("focus.title")}</PageTitle>
-      {!off.includes("hours") && <a href="#/hours" className="inline-block text-sm text-brand-700 hover:underline"><AppIcon n="users" /> {t("hours.focusLink")}</a>}
-      <div className="space-y-6">
-        <div className="halo flex flex-col items-center gap-6 py-6">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1"><PageTitle n="timer" tone="slate" className="flex-1">{t("focus.title")}</PageTitle>
+      {!off.includes("hours") && <a href="#/hours" className="inline-block text-sm text-brand-700 hover:underline"><AppIcon n="users" /> {t("hours.focusLink")}</a>}</div>
+      <div className="space-y-4">
+        <div className="flex flex-col items-center gap-4 pb-2 pt-3">
           {block && <p className="text-sm text-violet-800"><AppIcon n="book" /> {block.title}</p>}
-          <div className="relative h-72 w-72 sm:h-80 sm:w-80">
-            <svg viewBox="0 0 200 200" className="h-full w-full -rotate-90" aria-hidden>
+          <div data-orbit-timer={!run ? "idle" : !run.endsAt ? "paused" : run.phase} className="orbit-t relative h-60 w-60 sm:h-72 sm:w-72">
+            <span aria-hidden className="orbit-a" /><span aria-hidden className="orbit-b" />
+            <svg viewBox="0 0 200 200" className="relative h-full w-full -rotate-90" aria-hidden>
               <linearGradient id="halo" x1="0" y1="1" x2="1" y2="0"><stop stopColor="#a78bfa" /><stop offset=".5" stopColor="#38bdf8" /><stop offset="1" stopColor="#fbbf24" /></linearGradient>
               <circle cx="100" cy="100" r={R} className="fill-none stroke-slate-200" strokeWidth="5" />
               <circle cx="100" cy="100" r={R} className="fill-none transition-all duration-500" stroke={run?.phase === "rest" ? "#10b981" : "url(#halo)"} strokeWidth="5" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - frac)} />
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center">
-              <span className="text-xs text-slate-500">{run ? t(`focus.phase.${run.phase}`) : t("focus.ready")}</span>
-              <span className="text-6xl font-extrabold tracking-tight sm:text-7xl" dir="ltr" role="timer" aria-live="off">{mm}:{ss}</span>
+              <Duo mood={run?.phase === "rest" ? "celebrate" : run ? "focus" : "welcome"} size={44} />
+              <span className="mt-1 text-xs text-slate-500">{run ? t(`focus.phase.${run.phase}`) : t("focus.ready")}</span>
+              <span className="font-display text-6xl font-extrabold leading-tight tracking-tight tabular-nums" dir="ltr" role="timer" aria-live="off">{mm}:{ss}</span>
             </div>
           </div>
           <p className="sr-only" aria-live="polite">{run ? t(`focus.phase.${run.phase}`) : ""}</p>

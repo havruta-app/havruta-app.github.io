@@ -226,12 +226,14 @@ html:not(.dark) .only-dark, html.dark .only-light { display: none; }
 @property --lit { syntax: "<number>"; inherits: false; initial-value: 0; }
 .card, .spot { --lit: 0; transition: --lit .25s, transform .25s, box-shadow .25s; }
 .card { border: 1px solid transparent; background: radial-gradient(20rem circle at var(--mx, 50%) var(--my, 0), rgb(59 130 246 / calc(var(--lit) * .055)), transparent) padding-box, linear-gradient(var(--card), var(--card)) padding-box, radial-gradient(13rem circle at var(--mx, 50%) var(--my, 0), rgb(59 130 246 / calc(var(--lit) * .55)), transparent) border-box, var(--edge) border-box; }
-html { --card: #fff; --edge: linear-gradient(rgb(15 23 42 / .06), rgb(15 23 42 / .06)); --spectrum: linear-gradient(to bottom, #a78bfa, #38bdf8 55%, #fbbf24); }
-html.dark { --card: var(--surface); --edge: linear-gradient(rgb(255 255 255 / .13), rgb(255 255 255 / .06) 30%); }
+html { --card: #fff; --edge: linear-gradient(140deg, rgb(56 189 248 / .42), rgb(19 41 75 / .09) 34%, rgb(19 41 75 / .07) 66%, rgb(245 184 46 / .38)); --spectrum: linear-gradient(to bottom, #a78bfa, #38bdf8 55%, #fbbf24); }
+html.dark { --card: var(--surface); --edge: linear-gradient(140deg, rgb(125 211 252 / .26), rgb(255 255 255 / .08) 34%, rgb(255 255 255 / .06) 70%, rgb(245 184 46 / .2)); }
 html.dark main :not([role="dialog"]) > .card { --card: rgb(15 24 46 / .72); }
+html:not(.dark) .card { box-shadow: 0 1px 2px rgb(15 23 42 / .07), 0 18px 36px -18px rgb(30 64 140 / .32); }
 html.dark .card { background-color: transparent; box-shadow: inset 0 1px 0 rgb(255 255 255 / .09), var(--shadow-sm); }
 html.dark .bg-white.rounded-2xl:not(.card) { border-color: rgb(255 255 255 / .08); box-shadow: inset 0 1px 0 rgb(255 255 255 / .07), var(--shadow-sm); }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) { .card:hover, .spot:hover { --lit: 1; } }
+@media (hover: none) and (prefers-reduced-motion: no-preference) { .card:active, .spot:active { --lit: 1.6; } :where(button, a.card):active { scale: .98; } }
 /* Rows inside a card: separated by a hairline, not boxed. */
 .rows > * + * { border-top: 1px solid var(--color-slate-100); }
 .row { transition: background-color .15s; }
@@ -242,15 +244,9 @@ html.dark .bg-white.rounded-2xl:not(.card) { border-color: rgb(255 255 255 / .08
 .seg-on { position: absolute; left: 0; inset-block: .25rem; border-radius: .75rem; background: var(--card); box-shadow: 0 0 0 1px rgb(15 23 42 / .05), 0 6px 16px -8px rgb(15 33 66 / .4); transition: transform .32s cubic-bezier(.2, .9, .3, 1), width .32s cubic-bezier(.2, .9, .3, 1); }
 html.dark .seg-on { background: rgb(255 255 255 / .12); box-shadow: inset 0 1px 0 rgb(255 255 255 / .14); }
 /* The "now" beam: a lit line with the time on it, in the day list and across the day track. It breathes slowly. */
-@keyframes now { 50% { box-shadow: 0 0 4px var(--now-glow); } }
-.now-pill { border-radius: 9px; padding: .1rem .4rem; font-size: .75rem; font-weight: 600; color: #fff; background: var(--now); }
-html.dark .now-pill { color: #07101f; }
-.now-line { height: 2px; flex: 1; border-radius: 2px; background: linear-gradient(to var(--end, left), var(--now), #a78bfa); box-shadow: 0 0 14px var(--now-glow); animation: now 2.6s ease-in-out infinite; }
 [dir="ltr"] { --end: right; }
-.live { box-shadow: 0 0 0 1.5px var(--course-accent), 0 10px 30px -12px var(--course-accent); }
-.track { position: relative; height: 3.4rem; border-bottom: 1px solid var(--color-slate-200); }
 /* The sky behind every screen: fixed, so the page scrolls over it. */
-body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(56rem 26rem at var(--at) -9rem, #fffaf0, transparent), radial-gradient(48rem 26rem at calc(100% - var(--at)) -10rem, #dcebff, transparent), radial-gradient(40rem 30rem at 50% 115%, #ebe7ff99, transparent); }
+body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(56rem 28rem at var(--at) -9rem, #fff3d6, transparent), radial-gradient(48rem 30rem at calc(100% - var(--at)) -10rem, #cfe4ff, transparent), radial-gradient(40rem 30rem at 50% 115%, #ebe7ff99, transparent); }
 body { --at: 15%; --sx: calc(50vw + 6rem); }
 :has(> main) { overflow-x: clip; }
 html.dark .bg-slate-100 > .bg-white { background: rgb(255 255 255 / .12); }

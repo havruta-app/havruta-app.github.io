@@ -1,0 +1,3 @@
+/* The "now" beam in the day list, the day track and the calendar. */
+@keyframes now { 50% { box-shadow: 0 0 4px var(--now-glow); } }
+.now-line { height: 2px; flex: 1; border-radius: 2px; background: linear-gradient(to var(--end, left), var(--now), #a78bfa); box-shadow: 0 0 14px var(--now-glow); animation: now 2.6s ease-in-out infinite; }

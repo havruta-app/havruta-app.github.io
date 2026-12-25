@@ -9,7 +9,8 @@ import { db } from "../db/db";
 import { cramNext, cramQueue, review, type Card as FlashCard, type Grade } from "../study/srs";
 import { Markdown } from "./Markdown";
 import { Button, Card } from "./ui";
-import { AppIcon, IconBadge } from "./ui/AppIcons";
+import { AppIcon } from "./ui/AppIcons";
+import { Duo } from "./ui/Duo";
 
 const GRADES: Grade[] = ["again", "hard", "good", "easy"];
 interface Step { queue: FlashCard[]; done: number; before: FlashCard }
@@ -75,7 +76,7 @@ export function CardReview({ mode: startMode, queue: start, onDone, source }: { 
 
   if (!c) return (
     <Card className="space-y-3 text-center">
-      <IconBadge n="party" tone="amber" size={56} />
+      <Duo mood="celebrate" size={72} />
       <p className="font-semibold" role="status">{t(mode === "cram" ? "study.cards.cramDone" : "study.cards.srsDone", { count: total, tries: t("study.cards.tries", { count: tries }) })}</p>
       <Button onClick={onDone}>{t("study.cards.back")}</Button>
     </Card>

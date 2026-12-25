@@ -16,7 +16,8 @@ import { ankiTsv, cramQueue, newCard, parseAnki, parseJsonArray, toCards, validC
 import { CiteContext, Markdown } from "./Markdown";
 import { CitationPanel, type CiteTarget } from "./CitationPanel";
 import { parseSourceRef } from "../study/cite";
-import { Alert, Button, Card, Input, Select, Tabs, Textarea, errMsg } from "./ui";
+import { Alert, Button, Card, Input, Select, Textarea, errMsg } from "./ui";
+import { Tabs } from "./Tabs";
 import { toast } from "./fx";
 import type { FileSource } from "./AiChat";
 import { ShareButton } from "../share/ShareButton";

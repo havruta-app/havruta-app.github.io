@@ -333,14 +333,14 @@ export default function App() {
         <UpdateBanner />
         {unlocked && <Suspense fallback={null}><AnnouncementBanner /><LockNotice /></Suspense>}
         <p className="sr-only" aria-live="polite">{unlocked && (!route.length || route[0] === "course" || (TITLED as readonly string[]).includes(route[0])) ? pageName : ""}</p>
-        <main id="main" tabIndex={-1} className="mx-auto max-w-6xl px-4 pt-6 pb-24 outline-none md:px-8">
+        <main id="main" tabIndex={-1} className="mx-auto max-w-6xl px-4 pb-24 pt-3 outline-none sm:pt-5 md:px-8">
           <ErrorBoundary resetKey={route.join("/")}>
             <Suspense fallback={<PageSkeleton />}>
               <div key={route.join("/")} className="animate-fade-up [animation-duration:.35s]">{page}</div>
             </Suspense>
           </ErrorBoundary>
         </main>
-        <footer className={`mx-auto max-w-6xl space-y-4 px-4 md:px-8 ${shell ? "pb-24 md:pb-8" : "pb-8"}`}>
+        <footer className={`mx-auto max-w-6xl space-y-4 px-4 md:px-8 ${shell ? "pb-36 md:pb-8" : "pb-8"}`}>
           {unlocked && <Suspense fallback={null}><AdSlot variant="banner" context="general" seed={new Date().getDate()} /></Suspense>}
           <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 border-t border-slate-200 pt-4 text-xs text-slate-500">
             <a href="#/about" className="hover:underline">{t("footer.about")}</a>

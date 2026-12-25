@@ -19,7 +19,7 @@ function Row({ c, course }: { c: Change; course?: string }) {
     : c.kind === "file" && c.where ? t("changes.inFolder", { where: c.where }) : t(`changes.kind.${c.kind}`);
   return (
     <li>
-      <a href={c.href} onClick={() => void markChangesRead((x) => x.id === c.id)} className="flex items-start gap-2.5 rounded-xl px-2 py-2 transition hover:bg-slate-50">
+      <a href={c.href} onClick={() => void markChangesRead((x) => x.id === c.id)} className="flex items-start gap-2.5 rounded-xl px-2 py-1.5 transition hover:bg-slate-50">
         <IconBadge n={ICON[c.kind]} tone={TONE[c.kind]} size={30} />
         <span className="min-w-0 flex-1">
           <span className={`block break-words text-sm ${c.read ? "text-slate-600" : "font-semibold text-slate-900"}`}><bdi>{c.title}</bdi></span>
@@ -45,28 +45,28 @@ export default function Changes({ courseId, sees = () => true }: { courseId?: st
   if (!list.length || (!courseId && !unread && !open)) return null;
   const isOpen = open ?? (courseId ? unread > 0 : matchMedia("(min-width: 768px)").matches); // one line on a phone
   const base = courseId ? list : list.filter((c) => !c.read || open);
-  const first = courseId ? 5 : 3; // one line on the dashboard
+  const first = courseId ? 5 : 3;
   const shown = base.slice(0, more ? 100 : first);
   const days = [...new Set(shown.map((c) => new Date(c.at).toDateString()))];
   const dayName = (d: string) => new Intl.DateTimeFormat(i18n.language === "he" ? "he-IL" : "en-GB", { weekday: "long", day: "numeric", month: "long" }).format(new Date(d));
   return (
-    <section data-changes className={`card rounded-2xl bg-white px-4 shadow-sm ${isOpen ? "py-4" : "py-1"} ${courseId ? "" : "lg:order-first lg:col-span-12"}`}>
+    <section data-changes className={`card rounded-2xl bg-white px-4 shadow-sm ${isOpen ? "py-2.5" : "py-0.5"}`}>
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="min-w-0 flex-1">
-          <button type="button" onClick={() => setOpen(!isOpen)} aria-expanded={isOpen} className="flex min-h-10 w-full items-center gap-2 text-start text-sm font-bold text-slate-900 sm:text-base">
+          <button type="button" onClick={() => setOpen(!isOpen)} aria-expanded={isOpen} className="flex min-h-10 w-full items-center gap-2 text-start text-sm font-bold text-slate-900">
             <span className="min-w-0">{courseId ? t("changes.log") : <><span className="sm:hidden">{t("changes.short")}</span><span className="max-sm:hidden">{t("changes.title")}</span></>}</span>
             {unread > 0 && <span className="pill-info rounded-full px-2 py-0.5 text-xs">{unread}</span>}
             <span aria-hidden className={`text-slate-400 transition ${isOpen ? "rotate-180" : ""}`}><AppIcon n="chevron" /></span>
           </button>
         </h2>
-        {unread > 0 && <button type="button" className="shrink-0 rounded-lg px-2 py-1 text-xs font-medium text-brand-700 transition hover:bg-brand-50" onClick={() => void markChangesRead((c) => (courseId ? c.courseId === courseId : !isHidden(c.courseId, prefs) && sees(c.courseId)))}><AppIcon n="check" /> {t("changes.markAll")}</button>}
+        {unread > 0 && <button type="button" title={t("changes.markAll")} className="min-h-8 shrink-0 rounded-lg px-2 text-xs font-medium text-brand-700 transition hover:bg-brand-50" onClick={() => void markChangesRead((c) => (courseId ? c.courseId === courseId : !isHidden(c.courseId, prefs) && sees(c.courseId)))}><AppIcon n="check" /> <span className={courseId ? "" : "xl:sr-only"}>{t("changes.markAll")}</span></button>}
       </div>
       {isOpen && (
-        <div className="mt-2 space-y-2">
+        <div className="mt-1 space-y-1.5">
           {days.map((d) => (
             <div key={d}>
               <h3 className="px-1 text-xs font-medium text-slate-500">{dayName(d)}</h3>
-              <ul className={`-mx-2 ${courseId ? "" : "grid md:grid-cols-3"}`}>{shown.filter((c) => new Date(c.at).toDateString() === d).map((c) => <Row key={c.id} c={c} course={courseId ? undefined : names.get(c.courseId)} />)}</ul>
+              <ul className="-mx-2">{shown.filter((c) => new Date(c.at).toDateString() === d).map((c) => <Row key={c.id} c={c} course={courseId ? undefined : names.get(c.courseId)} />)}</ul>
             </div>
           ))}
           {base.length > first && <button type="button" onClick={() => setMore(!more)} className="text-xs font-medium text-brand-700 hover:underline">{more ? t("changes.less") : t("changes.more", { count: base.length - first })}</button>}

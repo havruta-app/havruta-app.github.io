@@ -1,0 +1,11 @@
+/* The focus timer: a lit field behind the ring and one body on an orbit around it. It breathes only while the clock runs. */
+.orbit-t::before { content: ""; position: absolute; inset: -14%; border-radius: 50%; background: radial-gradient(closest-side, rgb(56 189 248 / .2), rgb(139 92 246 / .1) 62%, transparent); }
+.orbit-t[data-orbit-timer="rest"]::before { background: radial-gradient(closest-side, rgb(16 185 129 / .22), transparent); }
+.orbit-a, .orbit-b { position: absolute; inset: -5%; border-radius: 50%; border: 1px solid rgb(59 130 246 / .28); }
+.orbit-b { inset: -10%; border: 1px dashed rgb(139 92 246 / .28); }
+.orbit-a::after { content: ""; position: absolute; top: -5px; inset-inline-start: calc(50% - 5px); width: 10px; height: 10px; border-radius: 50%; background: #f5b82e; box-shadow: 0 0 14px 2px #f5b82e99; }
+@keyframes orbit-turn { to { rotate: 1turn; } }
+@keyframes orbit-breathe { 50% { transform: scale(1.06); opacity: .6; } }
+.orbit-t:is([data-orbit-timer="work"], [data-orbit-timer="rest"])::before { animation: orbit-breathe 7s ease-in-out infinite; }
+.orbit-t:is([data-orbit-timer="work"], [data-orbit-timer="rest"]) .orbit-a { animation: orbit-turn 24s linear infinite; }
+.orbit-t:is([data-orbit-timer="work"], [data-orbit-timer="rest"]) .orbit-b { animation: orbit-turn 60s linear infinite reverse; }

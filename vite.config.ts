@@ -10,8 +10,11 @@ import { VitePWA } from "vite-plugin-pwa";
 import { createHash } from "node:crypto";
 import type { Plugin, PluginOption } from "vite";
 import { visualizer } from "rollup-plugin-visualizer";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { splitDict } from "./tools/i18n-split.mjs";
+
+// Moods of the study partners that have a picture of their own (ui/DuoMoodAvatar.tsx, public/assets/README.txt).
+const DUO_ART = readdirSync("public/assets").flatMap((f) => /^havruta-duo-(\w+)\.webp$/.exec(f)?.[1] ?? []);
 
 /**
  * Content-Security-Policy for the built site (GitHub Pages cannot send headers, so it is a <meta> tag).
@@ -73,7 +76,7 @@ function i18nSplit(): Plugin {
 
 export default defineConfig(({ command }) => ({
   base: "./",
-  define: { __APP_VERSION__: JSON.stringify(APP_VERSION) },
+  define: { __APP_VERSION__: JSON.stringify(APP_VERSION), __DUO_ART__: JSON.stringify(DUO_ART) },
   // npm run dev:phone opens the dev server through a temporary https://*.trycloudflare.com address.
   server: { allowedHosts: [".trycloudflare.com"] },
   plugins: [

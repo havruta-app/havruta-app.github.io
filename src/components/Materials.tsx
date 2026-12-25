@@ -18,6 +18,7 @@ import { MODULE_ICON, fileIcon } from "./look";
 import { AppIcon } from "./ui/AppIcons";
 import { toast } from "./fx";
 import { errMsg } from "./ui";
+import { Pill } from "./Tabs";
 import { browserDownload, withDownload } from "../moodle/fileLinks";
 
 const StudyStudio = lazy(() => import("./StudyStudio"));
@@ -77,10 +78,11 @@ async function downloadFile(courseId: string, f: File) {
 export function ViewToggle({ view, onChange }: { view: MaterialsView; onChange: (v: MaterialsView) => void }) {
   const { t } = useTranslation();
   return (
-    <div role="radiogroup" aria-label={t("materials.view")} className="inline-flex rounded-xl bg-slate-100 p-1 text-xs">
+    <div role="radiogroup" aria-label={t("materials.view")} className="seg w-fit text-xs">
+      <Pill at={view} />
       {(["normal", "compact"] as const).map((v) => (
         <button key={v} type="button" role="radio" aria-checked={view === v} onClick={() => { onChange(v); try { localStorage.setItem(VIEW_KEY, v); } catch { /* storage blocked */ } }}
-          className={`min-h-8 rounded-lg px-3 font-medium transition ${view === v ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-900"}`}>
+          className={`relative min-h-8 whitespace-nowrap rounded-lg px-3 font-medium transition ${view === v ? "text-slate-900" : "text-slate-500 hover:text-slate-900"}`}>
           {v === "normal" ? <><AppIcon n="menu" /> {t("materials.normal")}</> : <><AppIcon n="rows" /> {t("materials.compact")}</>}
         </button>
       ))}

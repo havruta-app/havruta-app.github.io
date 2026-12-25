@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, getKV, type Account, type Course } from "../db/db";
 import { isDemo } from "../demo/mode";
+import { Duo } from "../components/ui/Duo";
 import { useAllQuotaRules } from "../components/useQuota";
 import { courseName, isHidden, useCoursePrefs } from "../courses/prefs";
 import { pct, type CourseMeta } from "../grades/calc";
@@ -90,19 +91,21 @@ export function Greeting({ name, meta, accounts, courses, week }: { name?: strin
   const hour = part === "late" ? "night" : part;
 
   return (
-    <div className="min-w-0 flex-1">
-      <h1 className="flex items-center gap-2.5 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-[2rem] sm:leading-tight">
-        <GreetingEmblem part={part} mood={weather?.mood} />
+    <div className="contents sm:block sm:min-w-0 sm:flex-1">
+      <h1 className="flex min-w-0 items-center gap-2 text-xl font-extrabold leading-tight tracking-tight text-slate-900 sm:text-2xl">
+        {part === "late" ? <Duo mood="sleepy" size={34} /> : <GreetingEmblem part={part} mood={weather?.mood} />}
         <span className="min-w-0">{name ? t(`dash.greeting.${hour}`, { name }) : t(`dash.greetingNoName.${hour}`)}</span>
       </h1>
+      <div className="col-span-2 flex min-w-0 flex-col sm:mt-0.5 sm:flex-row sm:flex-wrap sm:items-baseline sm:gap-x-2">
       <button type="button" data-greet={shown?.key} title={t("greet.more")} disabled={!shown} onClick={() => setTap((x) => ({ seed, n: (x.seed === seed ? x.n : 0) + 1 }))}
-        className="-ms-1 mt-0.5 block min-h-8 max-w-full rounded-lg px-1 text-start text-sm text-slate-600 transition hover:text-slate-900">
+        className="-ms-1 block max-w-full rounded-lg px-1 text-start text-[13px] leading-snug text-slate-700 transition hover:text-slate-900 sm:text-sm">
         {shown && <span key={shown.key} className="em-line inline-block" aria-live="polite">{t(`greet.${shown.key}`, shown.vars)}</span>}
       </button>
-      <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
+      <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 sm:mt-0">
         <span>{meta}</span>
         {weather && <span data-campus-temp title={t("greet.weatherAt", { city: weather.city })} className="rounded-full bg-slate-100 px-2 py-0.5 font-medium tabular-nums text-slate-600"><bdi dir="ltr">{weather.temp}°</bdi><span className="sr-only"> {t("greet.weatherAt", { city: weather.city })}</span></span>}
       </p>
+      </div>
     </div>
   );
 }

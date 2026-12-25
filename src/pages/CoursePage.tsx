@@ -26,7 +26,8 @@ import { clientFor, freshenContents, refreshStaffRoster, setCourseCode, syncCour
 import { RoleBadge } from "../components/RoleBadge";
 import { Feed } from "../components/Feed";
 import { AiChat, type AiPreset, type FileSource } from "../components/AiChat";
-import { Alert, Button, Card, Field, Input, Tabs, Textarea, errMsg, formatDate } from "../components/ui";
+import { Alert, Button, Card, Field, Input, Textarea, errMsg, formatDate } from "../components/ui";
+import { Tabs } from "../components/Tabs";
 import { Materials, ViewToggle, savedView, type MaterialsView, type StaffEyes } from "../components/Materials";
 import { CourseAvatar, courseLook } from "../components/look";
 import { ColorButton, colorTarget } from "../components/CourseColor";

@@ -1,4 +1,8 @@
 /* Only the Today screen: the day track, the grade ring, the exam strip. */
+.now-pill { border-radius: 9px; padding: .1rem .4rem; font-size: .75rem; font-weight: 600; color: #fff; background: var(--now); }
+html.dark .now-pill { color: #07101f; }
+.live { box-shadow: 0 0 0 1.5px var(--course-accent), 0 10px 30px -12px var(--course-accent); }
+.track { position: relative; height: 3.4rem; border-bottom: 1px solid var(--color-slate-200); }
 .track-now { height: 2px; flex: 1; border-radius: 2px; background: linear-gradient(to var(--end, left), var(--now), #a78bfa); box-shadow: 0 0 14px var(--now-glow); animation: now 2.6s ease-in-out infinite; }
 html.dark [data-exam-strip] a { color: #fbc94a; box-shadow: inset 0 0 0 1px rgb(245 184 46 / .55); }
 .track-h { position: absolute; bottom: 0; height: 100%; padding-inline-start: .3rem; border-inline-start: 1px solid var(--color-slate-100); font-size: .68rem; color: var(--color-slate-500); }
@@ -8,3 +12,28 @@ html.dark [data-exam-strip] a { color: #fbc94a; box-shadow: inset 0 0 0 1px rgb(
 .track-now::before { content: ""; position: absolute; top: -4px; inset-inline-start: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--now); }
 @keyframes ring-in { from { stroke-dasharray: 0 999; } }
 .ring-in { animation: ring-in 1s .1s cubic-bezier(.2, .8, .2, 1) backwards; }
+/* The average has a soft light of its own. */
+.gpa::before { content: ""; position: absolute; inset: -8%; border-radius: 50%; background: radial-gradient(closest-side, transparent 62%, rgb(56 189 248 / .2) 78%, transparent); }
+/* The average has a soft light of its own. */
+.gpa::before { content: ""; position: absolute; inset: -8%; border-radius: 50%; background: radial-gradient(closest-side, transparent 62%, rgb(56 189 248 / .2) 78%, transparent); }
+/* The home screen's columns: one on a phone, two on a small laptop (the third becomes a row of two), three on a computer. */
+.dash-cols, .dash-cols > div { display: flex; flex-direction: column; gap: .75rem; min-width: 0; }
+.gpa-row { display: grid; flex: 1; gap: 1rem; grid-template-columns: minmax(7.5rem, auto) minmax(0, 1fr); }
+.gpa-row:has(> :only-child) { grid-template-columns: 1fr; }
+.course-quick { display: none; }
+@media (min-width: 640px) { .dash-cols, .dash-cols > div { gap: 1rem; } }
+@media (min-width: 768px) {
+  .course-quick { display: flex; flex: none; align-items: center; opacity: 0; transition: opacity .15s; }
+  .row:hover > .course-quick, .course-quick:focus-within { opacity: 1; }
+}
+@media (min-width: 768px) and (pointer: coarse) { .course-quick { opacity: 1; } }
+@media (min-width: 1024px) {
+  .dash-cols { display: grid; align-items: start; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dash-cols > :last-child { display: grid; align-items: start; grid-column: 1 / -1; grid-template-columns: inherit; }
+}
+@media (min-width: 1280px) {
+  .dash-cols { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .dash-cols > :last-child { display: flex; align-items: stretch; grid-column: auto; }
+  .course-quick { position: absolute; inset-block: 4px; inset-inline-end: 1.75rem; border-radius: .75rem; padding-inline: 4px; background: var(--surface, #fff); }
+}
+@media (min-width: 1280px) and (pointer: coarse) { .course-quick { display: none; } }

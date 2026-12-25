@@ -8,8 +8,8 @@ The visual language of Havruta. This file wins over any older design note in the
 
 | | Front door (`src/landing/`) | Workspace (everything behind the lock) |
 |---|---|---|
-| Feeling | A spaceship just landed | A cockpit: instant, quiet, precise |
-| Motion | One landing sequence, slow aurora, border beam, 3D stage | State changes only, 120–250 ms. The only thing that keeps moving is the "now" beam |
+| Feeling | A spaceship just landed, on a phone first | A cockpit: instant, quiet, precise |
+| Motion | A 3D core that turns by itself and under a finger, a tilting stage, slow aurora, border beam | State changes only, 120–250 ms. The "now" beam, a running focus timer and the pair's small moods are all that keeps moving |
 | Loaded | Its own lazy chunk (JS and CSS). Signed-in students never download it | First load, inside the budget |
 
 ## Type
@@ -27,6 +27,11 @@ The visual language of Havruta. This file wins over any older design note in the
 - Canvas `#F3F6FC` with a cream-to-sky wash at the top. Surface `#FFFFFF`, edge `rgba(15,23,42,.06)`, shadow `0 1px 2px rgba(15,23,42,.04), 0 10px 28px -8px rgba(15,35,80,.08)`.
 - Ink `#0A162E`, metadata `#56657F`. Main action: Midnight Navy `#0F2142` with a gold detail.
 
+## The front door
+- `orbit.ts` draws the core on two canvases, one behind the pair and one in front of it: a point sphere, arcs, three gyroscope rings. Our own projection on Canvas 2D, no library. 132 points on a phone, 200 on a computer; it stops when out of sight or when the tab is hidden, and is one still drawing with reduced motion.
+- **The phone is the flagship.** The core, the pair, the headline and both buttons are inside 375×812. Nothing 3D is hidden on a phone or waits for a mouse. A sideways swipe spins it; `touch-action: pan-y` leaves the page free to scroll.
+- **Two drawings, not one dimmed.** Night adds light on midnight; day uses solid ink (navy, sapphire, amber) on a studio canvas.
+
 ## The spectrum
 `#A78BFA → #38BDF8 → #FBBF24`. It is the signature, so it is rare: the headline punchline, the average ring, the bar of the current menu item, the border beam. Never a background for text, never a button.
 
@@ -35,17 +40,31 @@ Six colours, the same course always has the same one, on every screen (`src/comp
 
 ## Surfaces and rhythm
 - **Control heights.** A main button is 44px on a phone and 40px on a computer; a small one 36 / 32. Selects draw their own arrow, so they look the same in every browser.
-- **Nothing floats over content.** Help lives at the foot of the sidebar, and in the top bar on a phone. A screen's rare actions go into one "⋯" menu.
+- **One thing floats:** the assistant's 50px button (`src/chat/AskFab.tsx`), above the phone's bottom bar. It leaves while the page is read downwards and on screens with a chat of their own. Help lives at the foot of the sidebar, and in the top bar on a phone. A screen's rare actions go into one "⋯" menu.
 - **Never a false all-clear.** A list that is still loading shows its skeleton; "nothing is due" appears only once the data was read.
 - **Day names on a phone are single letters in Hebrew.** A cut-off ה׳ reads as ו׳.
-- **CSS of one screen ships with that screen** (`briefing.css`, `course.css`, `grades.css`, `halo.css`, `palette.css`, `landing.css`).
+- **CSS of one screen ships with that screen** (`briefing.css`, `course.css`, `grades.css`, `focus.css`, `duo.css`, `halo.css`, `palette.css`, `landing.css`).
 - **One box deep.** A card holds rows separated by hairlines (`.rows`), not more boxes. A tinted region is for one thing that needs attention.
-- `.card` (or `<Card>`) has the edge light: a soft sheen and a brighter border under the pointer (`src/components/spotlight.ts`). Off for touch and for reduced motion.
-- Radius: controls 10px, cards 18px, pills round. Page gap 24px, inside a card 20px.
+- `.card` (or `<Card>`) has the edge light: a soft sheen and a brighter border under the pointer (`src/components/spotlight.ts`). On a touch screen it lights under the finger. Off for reduced motion.
+- Radius: controls 10px, cards 18px, pills round. Page gap 16px (12 on a phone), inside a card 16px (14 on a phone).
+- **Dense, not crowded.** Icons 16–20px, badges 30–32px, a page title 20–24px in one band with its actions. On 1440×900 the home screen shows the day, the deadlines, the grades, the messages and the courses together (three columns); on 375×812 the greeting, the day and the first deadlines. `e2e/workspace.spec.ts` checks it.
+- **Card edge:** a hairline from sky to gold, in both themes. By day a white card with a blue-tinted shadow in two layers; by night smoked glass with a lit top rim.
+- A row of choices is `.seg` with a `<Pill at={value} />` that slides to the chosen one.
 - A screen has one hero: the thing the student came for, at a clearly bigger size than the rest.
 
 ## The two study partners
-A golden fox and a blue cat, one 3D picture each time (`public/assets/`, see its README.txt). They appear in two places only: the front door (`src/landing/HeroMascotStage.tsx`, floating over their own light) and as the assistant's face (`src/chat/DuoAvatar.tsx`). Never beside grades, deadlines or errors. Both have a drawn stand-in for when the picture can't load.
+A golden fox and a blue cat, one 3D picture each time (`public/assets/`, see its README.txt): on the front door (`src/landing/HeroMascotStage.tsx`), and small, with a mood, inside the app (`src/components/ui/DuoMoodAvatar.tsx`; `ui/Duo.tsx` loads it lazily).
+
+| Mood | Where |
+|---|---|
+| welcome | The assistant, a first empty screen, the timer before it starts |
+| thinking | The assistant is writing |
+| focus | The focus timer is running |
+| celebrate | Everything due this week is handed in, a pack of cards is done, a break has started |
+| sleepy | The greeting between 01:00 and 05:00 |
+| oops | The assistant failed, a page crashed |
+
+The words beside it say the same thing; the picture is decoration. Never next to a low grade or a late assignment. A drawn mark stands in when the picture can't load.
 
 ## One way first
 Where there are several ways to do something, the best one for this device is the only main button; the rest wait folded or as quiet links. On a computer that is the extension; on a phone it is "send the link to your computer", with the demo and connecting from the phone always one tap away.
