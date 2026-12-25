@@ -20,6 +20,8 @@ export interface MyFile {
   previews?: Blob[];
   /** "folder" = mirrors a file in the linked folder (path inside it). */
   source: "import" | "folder";
+  /** Which linked folder it came from; none = the first one. */
+  link?: string;
   path?: string;
   /** Folder files: the course's folder inside the linked folder, and the subfolder inside it ("" = top). */
   base?: string;

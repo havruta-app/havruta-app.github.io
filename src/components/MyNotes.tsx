@@ -29,7 +29,7 @@ export function MyNotes({ courseId, onToNote }: { courseId: string; onToNote: (t
   const groups = useMemo(() => {
     const coll = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
     const m = new Map<string, MyFile[]>();
-    for (const f of shown) { const k = f.source === "folder" ? (f.dir ?? "") : "\u0000"; (m.get(k) ?? m.set(k, []).get(k)!).push(f); }
+    for (const f of shown) { const k = f.source === "folder" || f.dir ? (f.dir ?? "") : "\u0000"; (m.get(k) ?? m.set(k, []).get(k)!).push(f); }
     for (const [k, v] of m) if (k !== "\u0000") v.sort((a, b) => coll.compare(a.name, b.name));
     return [...m].sort(([a], [b]) => (a === "\u0000" ? -1 : b === "\u0000" ? 1 : a === "" ? -1 : b === "" ? 1 : coll.compare(a, b)));
   }, [shown]);

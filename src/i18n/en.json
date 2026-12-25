@@ -3698,14 +3698,14 @@
   "notesApps": {
     "title": "Connect notes apps",
     "intro": "Bring notes in from Samsung Notes, Apple Notes, GoodNotes and Notability, and send Havruta notes out to them. All in the browser, no server.",
-    "folderTitle": "Linked notes folder",
-    "folderText": "Pick a folder on this computer, such as your notes app's export folder or a folder inside OneDrive, iCloud Drive, Dropbox or Google Drive. Make a subfolder per course named after the course or its number; its files appear in that course's \"My notes\".",
+    "folderTitle": "Linked summaries folders",
+    "folderText": "Pick a folder on the computer, also inside OneDrive, iCloud Drive, Dropbox or Google Drive. You can link several: one for each course, or a general one with a subfolder for each course.",
     "link": "Choose folder",
     "scan": "Scan now",
     "scanning": "Scanning…",
     "unlink": "Unlink folder",
     "unlinkConfirm": "Also remove the notes that came from this folder? (OK = remove, Cancel = keep them)",
-    "lastScan": "Last scan {{at}} · {{n}} notes in all",
+    "lastScan": "Last read {{at}}",
     "subfolder": "Subfolder",
     "course": "Course",
     "courseFor": "Course for folder {{folder}}",
@@ -3716,7 +3716,7 @@
     "scanned": "Scan done: {{added}} new, {{updated}} updated, {{removed}} removed",
     "scanFailed": "Scan failed. Try choosing the folder again",
     "permission": "Havruta needs permission to read the folder. Press \"Scan now\" and allow it",
-    "unsupported": "Folder linking works in Chrome and Edge on a computer. On a phone, import files from a course's \"My notes\".",
+    "unsupported": "Linking a folder works in Chrome and Edge on a computer. There you can tick \"Also on my phone\", and the files get here through your cloud.",
     "guides": "Guides per app",
     "dir": {
       "in": "From the app to Havruta",
@@ -3741,7 +3741,14 @@
         "out": "In a Havruta note: \"Send to Notes\" → \"Save as PDF\" | Open the PDF in Notability or GoodNotes and write on it with the pen | On iPad: \"Share from phone\" and pick the app"
       }
     },
-    "notion": "Notion: import pages from a course's Notebook tab. Export deadlines and grades from the Grades and Calendar screens."
+    "notion": "Notion: import pages from a course's Notebook tab. Export deadlines and grades from the Grades and Calendar screens.",
+    "another": "Link another folder",
+    "belongs": "The files belong to",
+    "byName": "All courses, by folder names",
+    "phone": "Also on my phone",
+    "phoneHint": "A copy of the files goes through your cloud to your other devices. Deleting on the phone never touches the folder.",
+    "phoneNoCloud": "No cloud is connected on this device yet. Connect one above, in backup and sync.",
+    "cantRead": "The folder could not be read. It may have been moved, renamed, or be on a drive that is not connected. Files that already came are kept."
   },
   "grading": {
     "tab": "Grading",
@@ -3979,7 +3986,15 @@
     "imported_one": "1 imported file",
     "imported_other": "{{count}} imported files",
     "unmatched_one": "1 folder with no course: {{list}}",
-    "unmatched_other": "{{count}} folders with no course: {{list}}"
+    "unmatched_other": "{{count}} folders with no course: {{list}}",
+    "linkCourse": "Link a folder to this course",
+    "phone": {
+      "noCloud": "Notes, flashcards and files from the computer get here through your cloud. Phones can't pick a folder, so connect the same cloud as on the computer.",
+      "off": "Notes and flashcards already go through the cloud. Files can come too.",
+      "on": "Files from the computer get here through the cloud. For a whole folder: on the computer, Settings → Notes apps, tick \"Also on my phone\".",
+      "connect": "Connect a cloud",
+      "turnOn": "Bring the files"
+    }
   },
   "gimport": {
     "button": "Import grades",

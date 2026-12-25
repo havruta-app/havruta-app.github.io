@@ -91,4 +91,36 @@ describe("the student's own files", () => {
     await other(); await syncFiles(c, 20);
     expect(c.blobs.size).toBe(1);
   });
+  it("a linked folder reaches the phone when asked, follows changes, and the phone never touches it", async () => {
+    const c = cloud(), dir = { name: "n", kind: "directory", values: async function* () {}, queryPermission: async () => "prompt" };
+    const { LINKS_KEY } = await import("../src/notes/folderLink");
+    const doc = (extra = {}) => file("dddddddd", { source: "folder", path: "a/d.txt", dir: "a", lastModified: 5, ...extra });
+    let phone = true;
+    // A stand-in folder can't be stored in the database with its functions, so its row is answered here.
+    const real = db.kv.get.bind(db.kv), spy = vi.spyOn(db.kv, "get").mockImplementation(((k: string) => (k === LINKS_KEY ? Promise.resolve({ key: k, value: [{ id: "main", name: "n", handle: dir, phone }] }) : real(k))) as any);
+    try {
+      await other([doc()]);
+      expect(await syncFiles(c, 10)).toMatchObject({ up: 1 });
+      phone = false; await other();
+      expect(await syncFiles(c, 20)).toMatchObject({ down: 1 });
+      expect(await db.myFiles.get("dddddddd")).toMatchObject({ source: "import", dir: "a", lastModified: 5 });
+      // Deleted on the phone: the folder's file stays, and does not come back by itself.
+      await db.myFiles.delete("dddddddd"); await syncFiles(c, 30);
+      phone = true; await other([doc()], ["dddddddd"]);
+      expect(await syncFiles(c, 40)).toMatchObject({ up: 0, gone: 0 });
+      expect(await db.myFiles.count()).toBe(1);
+      // Changed in the folder: goes again.
+      await other([doc({ lastModified: 9 })], []);
+      expect(await syncFiles(c, 50)).toMatchObject({ up: 1 });
+      // The phone had the earlier copy and gets the new one.
+      phone = false; await other([file("dddddddd", { lastModified: 5 })], ["dddddddd"]);
+      expect(await syncFiles(c, 60)).toMatchObject({ down: 1 });
+      expect((await db.myFiles.get("dddddddd"))!.lastModified).toBe(9);
+      // Switched off on the computer: the copies leave the cloud, the folder's file stays.
+      await other([doc({ lastModified: 9 })], ["dddddddd"]);
+      await syncFiles(c, 70);
+      expect(c.blobs.size).toBe(0); expect(await db.myFiles.count()).toBe(1);
+      phone = true; expect(await syncFiles(c, 80)).toMatchObject({ up: 1 }); // and on again
+    } finally { spy.mockRestore(); }
+  });
 });
