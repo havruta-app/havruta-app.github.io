@@ -17,6 +17,7 @@ import { CiteContext, CiteNames, Markdown } from "./Markdown";
 import { MoreMenu } from "./MoreMenu";
 import { Alert, Button, errMsg } from "./ui";
 import { toast } from "./fx";
+import { DuoAvatar } from "../chat/DuoAvatar";
 import { AppIcon, IconBadge } from "./ui/AppIcons";
 
 const CitationPanel = lazy(() => import("./CitationPanel").then((m) => ({ default: m.CitationPanel })));
@@ -287,7 +288,7 @@ export function AiChat({ scope, about, who = "student", courseId, everything, co
 
   const answer = (m: StoredTurn, i: number) => (
     <div className="w-full min-w-0 rounded-2xl rounded-se-sm bg-white px-3.5 py-3 shadow-sm ring-1 ring-slate-200 sm:max-w-[94%] sm:px-4" data-answer>
-      {m.local && <p className="mb-1.5 text-xs font-medium text-slate-500"><AppIcon n="search" /> {t("chat.localBadge")}</p>}
+      <p className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-slate-500"><DuoAvatar size={24} /> {m.local ? t("chat.localBadge") : t("app.name")}</p>
       <CiteNames.Provider value={(n) => m.cites?.[n - 1]?.label}>
         <CiteContext.Provider value={(n) => jump(m.cites?.[n - 1]?.go)}><Markdown text={m.text} /></CiteContext.Provider>
       </CiteNames.Provider>
@@ -322,7 +323,7 @@ export function AiChat({ scope, about, who = "student", courseId, everything, co
           {!hasKey && !demo && showPresets && <SetupCard onLeave={onJump} />}
           {showPresets && canAsk && (
             <div className="space-y-2">
-              <p className="text-sm text-slate-600">{t("chat.start")}</p>
+              <div className="flex items-center gap-3 py-1"><DuoAvatar size={64} /><p className="min-w-0 flex-1 text-sm text-slate-700">{t("chat.start")}</p></div>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-[repeat(auto-fit,minmax(13rem,1fr))]">
                 {presets.map((p) => (
                   <button key={p.id} type="button"
@@ -351,6 +352,7 @@ export function AiChat({ scope, about, who = "student", courseId, everything, co
           {busy && (
             <div className="flex justify-end">
               <div className="w-full min-w-0 rounded-2xl rounded-se-sm bg-white px-3.5 py-3 shadow-sm ring-1 ring-slate-200 sm:max-w-[94%] sm:px-4">
+                <DuoAvatar size={24} className="mb-1.5" />
                 {streaming ? <div data-writing><Markdown text={dropCites(streaming)} /></div> : <span className="inline-flex gap-1 text-slate-400"><Dot d="0s" /><Dot d=".15s" /><Dot d=".3s" /></span>}
               </div>
             </div>

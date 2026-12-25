@@ -3,6 +3,7 @@
  * fully offline. Confident answers show the steps and a button that opens the right screen;
  * unsure ones offer close matches, topics, and the contact options.
  */
+import { DuoAvatar } from "../chat/DuoAvatar";
 import "./assistant.css";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -91,7 +92,7 @@ export default function Assistant({ info, onClose }: { info: string; onClose: ()
       <div ref={box} role="dialog" aria-modal="true" aria-labelledby="help-title" tabIndex={-1}
         className="flex h-[85dvh] w-full flex-col overflow-hidden rounded-t-2xl bg-slate-50 shadow-xl ring-1 ring-slate-200 sm:h-[min(38rem,calc(100dvh-2.5rem))] sm:w-[25rem] sm:rounded-2xl">
         <div className="flex items-center gap-2 border-b border-slate-200 bg-white px-4 py-3">
-          <span aria-hidden className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-50 text-lg"><AppIcon n="compass" /></span>
+          <DuoAvatar size={40} />
           <div className="min-w-0 flex-1">
             <h2 id="help-title" className="font-bold text-slate-900">{t("help.title")}</h2>
             <p className="text-xs text-slate-500">{t("help.sub")}</p>
