@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { execSync } from "node:child_process";
-import { browserFamily, CHROME_WEB_STORE_URL, isTestSite, manualZip, storeFor, storeHas, STORE_VERSION } from "../src/moodle/extensionLinks";
+import { browserFamily, CHROME_WEB_STORE_URL, isTestSite, manualZip, storeFor, storeHas, STORE_VERSIONS, storeVersion } from "../src/moodle/extensionLinks";
 
 const CHROME = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36";
 const UA = {
@@ -37,7 +37,12 @@ describe("extension store links", () => {
     expect(storeHas("0.6.0", "0.6.0")).toBe(true);
     expect(storeHas("0.7.0", "0.6.0")).toBe(false);
     expect(storeHas("0.7.0", "0.10.0")).toBe(true);
-    expect(storeHas("0.6.0", STORE_VERSION)).toBe(true);
+    expect(storeHas("0.6.0", STORE_VERSIONS.chrome)).toBe(true);
+  });
+  it("goes by the version in the store this browser installs from", () => {
+    expect(storeVersion("chromium")).toBe(STORE_VERSIONS.chrome);
+    expect(storeVersion("other")).toBe(STORE_VERSIONS.chrome);
+    expect(storeVersion("edge")).toBe(STORE_VERSIONS[storeFor("edge")!.id]);
   });
   it("no other source file has a store address or the ZIP", () => {
     const files = execSync("git ls-files -co --exclude-standard src").toString().trim().split("\n").filter((f) => /\.(tsx?|json)$/.test(f) && f !== "src/moodle/extensionLinks.ts");

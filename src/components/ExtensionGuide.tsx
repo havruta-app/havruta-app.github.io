@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { detectExtension, extensionOutdated, extensionVersion } from "../moodle/extension";
-import { browserFamily, isTestSite, manualZip, STORE_VERSION, storeFor, storeHas } from "../moodle/extensionLinks";
+import { browserFamily, isTestSite, manualZip, storeFor, storeHas, storeVersion } from "../moodle/extensionLinks";
 import { AppIcon } from "./ui/AppIcons";
 
 type Browser = "chrome" | "edge" | "brave" | "firefox";
@@ -125,7 +125,7 @@ export function ExtensionGuide({ onDetected, onInstall, needs = "0.1.0", bare }:
         {!old && <p className="text-xs text-slate-600">{t(store.id === "chrome" ? "extGuide.works" : "extGuide.worksOther")}</p>}
       </>) : <p className="text-sm text-slate-700">{t(isTestSite() ? "extGuide.testSite" : "extGuide.ffSoon")}</p>}
       {old && inStore && <p className="text-xs text-slate-600">{t("extGuide.updateReady")}</p>}
-      {store && !inStore && <p className="text-xs text-amber-800">{t("extGuide.notInStore", { needs, store: STORE_VERSION })}</p>}
+      {store && !inStore && <p className="text-xs text-amber-800">{t("extGuide.notInStore", { needs, store: storeVersion(family) })}</p>}
       {!old && (store || clicked) && <p aria-live="polite" className="flex items-center gap-2 text-xs text-slate-500">
         <span aria-hidden className="h-3 w-3 shrink-0 animate-spin rounded-full border-2 border-slate-300 border-t-brand-600" /> {t(clicked ? "extGuide.refresh" : "extGuide.waiting")}
       </p>}

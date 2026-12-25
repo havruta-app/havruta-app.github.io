@@ -9,8 +9,8 @@ export const CHROME_WEB_STORE_URL = "https://chromewebstore.google.com/detail/ed
 export const EDGE_ADDONS_URL: string = "";
 /** Not submitted yet. */
 export const FIREFOX_ADDONS_URL: string = "";
-/** The version live in the stores. Raise it once an update is approved: features that need a newer one say so until then. */
-export const STORE_VERSION = "0.9.0";
+/** The version live in each store. Raise it once that store approves an update: features that need a newer one say so until then. */
+export const STORE_VERSIONS: Record<Store["id"], string> = { chrome: "0.9.0", edge: "0.12.0", firefox: "0.12.0" };
 /** The first version that works where Moodle gives the key only right after a login (Haifa): it logs in again by itself. */
 export const RELOGIN_VERSION = "0.12.0";
 
@@ -38,5 +38,8 @@ export function storeFor(family: BrowserFamily, urls = { chrome: CHROME_WEB_STOR
   return family === "other" ? null : { id: "chrome", url: urls.chrome };
 }
 
+/** What this browser's store gives. On a phone we can't know which computer it will be, so the first store counts. */
+export const storeVersion = (family = browserFamily()) => STORE_VERSIONS[storeFor(family)?.id ?? "chrome"];
+
 /** Does the version in the store have what this feature needs? */
-export const storeHas = (needs: string, store = STORE_VERSION) => isTestSite() || !extensionOutdated(store, needs);
+export const storeHas = (needs: string, store = storeVersion()) => isTestSite() || !extensionOutdated(store, needs);
