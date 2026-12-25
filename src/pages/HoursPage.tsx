@@ -120,7 +120,7 @@ function ProgramView({ p, entries, lang, focus }: { p: Program; entries: Entry[]
           <Select aria-label={t("hours.month")} value={month} onChange={(e) => setMonth(e.target.value)} className="!w-auto">{months.map((m) => <option key={m} value={m}>{monthName(m)}</option>)}</Select>
         </div>
         <div className="hidden print:block"><h1 className="text-xl font-bold">{t("hours.reportTitle", { name: p.name })}</h1><p>{monthName(month)}{name && ` · ${name}`}</p></div>
-        <div className="overflow-x-auto"><table className="w-full text-sm">
+        <div className="relative overflow-x-auto"><table className="w-full text-sm">
           <thead><tr className="border-b border-slate-200 text-xs text-slate-600">{head.map((h, i) => <th key={i} scope="col" className={`px-1.5 py-1.5 text-start font-medium ${i === 1 || i === 2 || i === 5 ? NARROW : ""}`}>{h}</th>)}<th className="no-print"><span className="sr-only">{t("hours.remove")}</span></th></tr></thead>
           <tbody>{rows.map((e) => (
             <tr key={e.id} className="border-b border-slate-100"><td className="whitespace-nowrap px-1.5 py-2">{day(e.date)}</td><td className={`px-1.5 py-2 tabular-nums ${NARROW}`}>{e.from ?? ""}</td><td className={`px-1.5 py-2 tabular-nums ${NARROW}`}>{e.to ?? ""}</td><td className="px-1.5 py-2 font-semibold tabular-nums">{hoursText(e.min)}</td><td className="px-1.5 py-2" dir="auto">{e.what}</td><td className={`px-1.5 py-2 ${NARROW}`} dir="auto">{e.who ?? ""}</td>
