@@ -73,6 +73,7 @@ for (const lang of ["he", "en"] as const) test(`${lang}: the divider follows the
 
 test("a change in one pane shows in the other at once", async ({ page, errors }) => {
   await start(page, "#/");
+  await expect(page.getByRole("button", { name: "פצל מסך" })).toBeVisible(); // the shortcuts load together with the buttons
   await page.keyboard.press("Alt+\\");
   await expect(side(page, "secondary")).toBeVisible();
   await page.evaluate(() => { location.hash = "#/"; }); // the home screen in both

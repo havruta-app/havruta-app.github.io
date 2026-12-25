@@ -15,6 +15,7 @@ test.describe("phone", () => {
   test.use({ viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true });
 
   test("the day and the deadlines start on the first screen, and the whole day opens with a tap", async ({ page }) => {
+    const noon = new Date(); noon.setHours(12, 0, 0, 0); await page.clock.setFixedTime(noon); // in the evening the whole day is shown, and it is longer
     await enterDemo(page);
     await expect(page.locator('[data-tour="deadlines"] li').first()).toBeAttached();
     const [day, work] = await tops(page, ['[data-tour="agenda"]', '[data-tour="deadlines"]']);

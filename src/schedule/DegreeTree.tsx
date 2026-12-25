@@ -87,7 +87,7 @@ export default function DegreeTree({ basket, catalog, has, extra, onExtra, degre
   return (
     <Card>
       <div className="mb-2 flex flex-wrap items-center gap-2">
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">{bar}</div>
+        <div className="flex min-w-0 grow basis-full flex-wrap items-center gap-2 sm:basis-0">{bar}</div>
         <Button variant="subtle" aria-label={t("tree.zoomIn")} onClick={() => zoomTo(zoom * 1.3)}><AppIcon n="plus" /></Button>
         <Button variant="subtle" aria-label={t("tree.zoomOut")} onClick={() => zoomTo(zoom / 1.3)}><AppIcon n="minus" /></Button>
         <Button variant="subtle" onClick={fit}>{t("tree.fit")}</Button>

@@ -80,7 +80,7 @@ export function Sidebar({ items, active, badge, onLogout, status, attention, nar
     const on = active(n.id), b = badge(n.id);
     return (
       <a key={n.id} href={`#/${n.id}`} aria-current={on ? "page" : undefined} title={rail ? n.label : undefined}
-        className={`relative flex min-h-9 items-center gap-2.5 rounded-xl px-2.5 text-sm transition ${on ? "nav-on font-semibold" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"} ${rail ? "justify-center" : ""}`}>
+        className={`relative flex min-h-9 [@media(max-height:860px)]:min-h-8 items-center gap-2.5 rounded-xl px-2.5 text-sm transition ${on ? "nav-on font-semibold" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"} ${rail ? "justify-center" : ""}`}>
         <NavIcon n={n.icon} tone={n.tone} />
         {rail ? <span className="sr-only">{n.label}</span> : <span className="min-w-0 flex-1 truncate">{n.label}</span>}
         {n.id === "focus" && rail ? <RailDot /> : rail ? (b ? <span className="absolute end-1 top-0.5">{b}</span> : null) : b}
