@@ -5926,7 +5926,8 @@
     "more": "Announcements and grades keep arriving in the background.",
     "courseClosed": "This course is closed to students right now. It will update when the university opens it.",
     "closed_one": "1 course is closed to students and will appear once it opens",
-    "closed_other": "{{count}} courses are closed to students and will appear once they open"
+    "closed_other": "{{count}} courses are closed to students and will appear once they open",
+    "connectTried": "The regular login to {{site}} did not finish. You can connect now through the extension, with your normal login in this browser. You will be asked to allow this site only."
   },
   "news": {
     "title": "About us",

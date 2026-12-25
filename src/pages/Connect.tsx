@@ -81,6 +81,7 @@ export function Connect() {
   // How this Moodle lets apps in, asked without logging in. A site that gives them no key goes through the extension's session mode.
   const [caps, setCaps] = useState<{ site: string; c: Capabilities } | null>(null);
   const [refused, setRefused] = useState(""); // the site whose app page showed an error just now
+  const [failed, setFailed] = useState(""); // the site where the extension just stopped for any other reason: the tab was closed, no answer…
   const site = siteUrl.trim().replace(/\/+$/, "");
   useEffect(() => {
     let live = true;
@@ -89,7 +90,7 @@ export function Connect() {
     const id = setTimeout(() => void probe(site).then((c) => { if (live) setCaps({ site, c }); }), 500);
     return () => { live = false; clearTimeout(id); };
   }, [site, inst]);
-  const noKey = caps?.site === site && caps.c.recommendedMode === "extension_session", blocked = refused === site;
+  const noKey = caps?.site === site && caps.c.recommendedMode === "extension_session", blocked = refused === site, tried = !noKey && !blocked && failed === site;
   // Reconnecting an account whose token expired: same institution and address, nothing to choose.
   useEffect(() => {
     const r = takeReconnect();
@@ -203,7 +204,8 @@ export function Connect() {
       const code = e instanceof ExtensionTokenError ? e.code : errMsg(e);
       stuck(code);
       if (code === "LAUNCH_BLOCKED") { setRefused(site); setMsg(null); return; }
-      setMsg({ tone: "error", text: code === "CANCELLED" ? t("connect.extCancelled") : t("connect.extError", { code }) });
+      setFailed(site); // the other way in is offered at once, not only after a second try
+      setMsg(code === "CANCELLED" ? null : { tone: "error", text: t("connect.extError", { code }) });
     }
   }
 
@@ -358,8 +360,8 @@ export function Connect() {
         {passwordFirst && <Alert tone="info"><AppIcon n="key" /> {t("connect.passwordFirst")}</Alert>}
         {!browserLogin && <Alert tone="info"><AppIcon n="key" /> {t("connect.passwordSite")}</Alert>}
         {relogin && !inst?.ssoWantsUrl && <Alert tone="info"><AppIcon n="refresh" /> {t("connect.link.reloginSite")}</Alert>}
-        {(noKey || blocked) && <Suspense fallback={null}><SessionConnect siteUrl={site} busy={busy} onLogin={() => void viaSession()} onStandalone={() => go("courses")} onExtension={onExtFound} /></Suspense>}
-        {blocked && !noKey && <p className="text-xs text-slate-600">{t("session.orToken")}</p>}
+        {(noKey || blocked || tried) && <Suspense fallback={null}><SessionConnect siteUrl={site} show={blocked || tried} tried={tried} busy={busy} onLogin={() => void viaSession()} onStandalone={() => go("courses")} onExtension={onExtFound} /></Suspense>}
+        {(blocked || tried) && !noKey && <p className="text-xs text-slate-600">{t("session.orToken")}</p>}
         {linkFirst && linkLogin}
         {extFirst && !later && (hasExt ? (
           <section data-ext-ready className="space-y-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-5">

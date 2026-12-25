@@ -1,5 +1,5 @@
 /** Everything on screen that belongs to session mode (a Moodle read through the browser extension). Loaded only when there is one. */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, getKV, type Account } from "../db/db";
@@ -90,18 +90,20 @@ function KeepAlive({ account }: { account: Account }) {
 }
 
 /** Connect screen, for a Moodle that gives apps no key: through the extension, or go on without Moodle. */
-export function SessionConnect({ siteUrl, busy, onLogin, onStandalone, onExtension }: { siteUrl: string; busy: boolean; onLogin: () => void; onStandalone: () => void; onExtension: () => void }) {
+export function SessionConnect({ siteUrl, show, tried, busy, onLogin, onStandalone, onExtension }: { siteUrl: string; /** It appears after a failed try: bring it into view. */ show?: boolean; /** The site did not refuse; the try just did not finish. */ tried?: boolean; busy: boolean; onLogin: () => void; onStandalone: () => void; onExtension: () => void }) {
   const { t } = useTranslation();
   const [ext, setExt] = useState<"no" | "old" | "yes" | "">("");
   const look = useCallback(() => void detectExtension().then((has) => setExt(!has ? "no" : extensionSupportsSession() ? "yes" : "old")), []);
   useEffect(look, [look]);
+  const box = useRef<HTMLElement>(null);
+  useEffect(() => { if (show && ext) box.current?.scrollIntoView({ block: "center" }); }, [show, ext]);
   const found = useCallback(() => { look(); onExtension(); }, [look, onExtension]);
   let host = siteUrl;
   try { host = new URL(siteUrl).host; } catch { /* still being typed */ }
   return (
-    <section aria-labelledby="session-login" data-session-connect={ext} className="space-y-3 rounded-xl border border-brand-100 bg-brand-50 p-4 text-sm">
+    <section ref={box} role={show ? "status" : undefined} aria-labelledby="session-login" data-session-connect={ext} className="space-y-3 rounded-xl border border-brand-100 bg-brand-50 p-4 text-sm">
       <h2 id="session-login" className="font-semibold"><AppIcon n="puzzle" /> {t("session.connectTitle")}</h2>
-      <p className="text-slate-700 [overflow-wrap:anywhere]">{t(ext === "yes" ? "session.connectBody" : "session.connectNoExt", { site: host })}</p>
+      <p className="text-slate-700 [overflow-wrap:anywhere]">{t(tried ? "session.connectTried" : ext === "yes" ? "session.connectBody" : "session.connectNoExt", { site: host })}</p>
       {ext === "yes" ? <Button type="button" className="w-full" onClick={onLogin} disabled={busy}><AppIcon n="cap" /> {t("session.connect")}</Button> : ext && (
         <ExtensionGuide needs={SESSION_VERSION} onDetected={found} />
       )}

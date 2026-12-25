@@ -195,6 +195,30 @@ test("a site that only refuses at its app page is offered the same way in", asyn
   } finally { await ctx.close(); m.server.close(); }
 });
 
+test("the first try stops halfway (the tab was closed): the way through the extension is offered at once", async () => {
+  const m = await oldMoodle(); m.mobile = 1; m.sso = false;
+  const { ctx, page, errors } = await browser(true, "he", { width: 1280, height: 900 });
+  try {
+    await choose(page, m.url);
+    const go = page.getByRole("button", { name: /האוניברסיטה|אוניברסיטה|המוסד/ }).first();
+    const [tab] = await Promise.all([ctx.waitForEvent("page"), go.click()]);
+    await tab.waitForLoadState();
+    await tab.goto(`${m.url}/auth/saml2/login.php`); // the university's login page
+    await tab.close();
+    const box = page.locator('[data-session-connect="yes"]');
+    await expect(box).toBeInViewport();
+    await expect(box).toContainText("לא הושלמה");
+    await expect(go, "the usual way can still be tried again").toBeVisible();
+    await fits(page, "after a try that stopped");
+    if (process.env.SESSION_SHOTS) await page.screenshot({ path: `${process.env.SESSION_SHOTS}/tried.png` });
+    m.sso = true;
+    const [consent] = await Promise.all([ctx.waitForEvent("page"), box.getByRole("button").first().click()]);
+    await consent.locator("#allow").click();
+    await expect.poll(async () => (await tables(page)).accounts[0]?.lastSyncOk, { timeout: 30_000 }).toBeTruthy();
+    expect(errors).toEqual([]);
+  } finally { await ctx.close(); m.server.close(); }
+});
+
 for (const lang of ["he", "en"] as const) test(`without the extension: an explanation, the extension, or going on without Moodle (${lang})`, async () => {
   const m = await oldMoodle(), { ctx, page, errors } = await browser(false, lang, { width: 360, height: 760 });
   try {
