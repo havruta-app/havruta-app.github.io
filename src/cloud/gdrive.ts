@@ -2,6 +2,7 @@
  * Google Drive with Google Identity Services (token model, no client secret).
  * Scope drive.file: the app sees only files it created itself, in a visible "Havruta" folder.
  */
+import { stopOr } from "../util/timeout";
 import { db, getKV, setKV } from "../db/db";
 import { errorTag } from "./errors";
 import { CloudConflict, CloudNotConfigured, safeFileName, type CloudFile, type CloudProvider } from "./types";
@@ -88,26 +89,42 @@ async function token(): Promise<string> {
 }
 
 async function api(url: string, init: RequestInit = {}) {
-  const res = await fetch(url, { ...init, headers: { ...(init.headers ?? {}), authorization: `Bearer ${await token()}` } });
+  const res = await fetch(url, { ...init, signal: stopOr(init.signal, init.body instanceof Blob ? 30 * 60_000 : 120_000), headers: { ...(init.headers ?? {}), authorization: `Bearer ${await token()}` } });
   if (res.status === 401) { access = null; }
   return res;
 }
 
 const q = (s: string) => s.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
 
-async function findOrCreateFolder(name: string, parent?: string): Promise<string> {
+/** One look per folder at a time: two files uploaded together must not make two folders. */
+const finding = new Map<string, Promise<string>>();
+/** Folders seen in Drive since the page opened. One remembered from before may have been deleted there meanwhile. */
+const seen = new Set<string>();
+function findOrCreateFolder(name: string, parent?: string): Promise<string> {
   const cacheKey = `cloud.gdrive.folder.${parent ?? "root"}.${name}`;
+  const p = finding.get(cacheKey) ?? lookForFolder(cacheKey, name, parent).finally(() => finding.delete(cacheKey));
+  finding.set(cacheKey, p);
+  return p;
+}
+async function lookForFolder(cacheKey: string, name: string, parent?: string): Promise<string> {
   const cached = await getKV<string>(cacheKey, "");
-  if (cached) return cached;
+  if (cached && seen.has(cached)) return cached;
+  if (cached) {
+    const r = await api(`${API}/files/${cached}?fields=trashed`);
+    if (r.ok && !(await r.json()).trashed) { seen.add(cached); return cached; }
+    if (!r.ok && r.status !== 404) throw new Error(`Google Drive ${r.status} ${await errorTag(r)}`);
+  }
   const query = `name='${q(name)}' and mimeType='${FOLDER_MIME}' and trashed=false${parent ? ` and '${parent}' in parents` : ""}`;
-  const list = await (await api(`${API}/files?q=${encodeURIComponent(query)}&fields=files(id)&spaces=drive`)).json();
-  let id: string | undefined = list.files?.[0]?.id;
+  const found = await api(`${API}/files?q=${encodeURIComponent(query)}&fields=files(id)&orderBy=createdTime&spaces=drive`);
+  if (!found.ok) throw new Error(`Google Drive ${found.status} ${await errorTag(found)}`); // not "there is none"
+  let id: string | undefined = (await found.json()).files?.[0]?.id;
   if (!id) {
     const res = await api(`${API}/files?fields=id`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name, mimeType: FOLDER_MIME, parents: parent ? [parent] : undefined }) });
     if (!res.ok) throw new Error(`Google Drive ${res.status} ${await errorTag(res)}`);
     id = (await res.json()).id as string;
   }
   await setKV(cacheKey, id);
+  seen.add(id);
   return id;
 }
 

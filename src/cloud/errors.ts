@@ -4,7 +4,7 @@
  */
 export type CloudErrorKind =
   | "cancelled" | "popupBlocked" | "folderPermission" | "signedOut" | "permission" | "notFound"
-  | "quota" | "rateLimit" | "conflict" | "corrupt" | "tooBig" | "offline" | "server" | "dropboxSharing" | "unsupported" | "unknown";
+  | "quota" | "rateLimit" | "conflict" | "corrupt" | "newer" | "tooBig" | "offline" | "server" | "dropboxSharing" | "unsupported" | "unknown";
 
 /** A short machine reason from a failed cloud response ("path/insufficient_space", "storageQuotaExceeded"), never user data. */
 export async function errorTag(res: Response): Promise<string> {
@@ -25,13 +25,15 @@ export function cloudErrorKind(e: unknown): CloudErrorKind {
   if (m === "FOLDER_UNSUPPORTED" || m === "NOT_CONFIGURED" || name === "CloudNotConfigured") return "unsupported";
   if (m === "NO_SHARE") return "permission";
   if (name === "SyntaxError") return "corrupt";
+  if (name === "TimeoutError") return "offline";
   if (/insufficient_space|storageQuotaExceeded|quotaExceeded|quotaLimitReached/i.test(m)) return "quota";
   if (/rateLimitExceeded|userRateLimitExceeded|too_many_requests|activityLimitReached/i.test(m)) return "rateLimit";
   if (m === "FOLDER_PERMISSION") return "folderPermission";
   if (m === "DROPBOX_SHARING_SCOPE") return "dropboxSharing";
   if (m === "NOT_SIGNED_IN" || m === "NO_REFRESH_TOKEN" || m === "NO_CLOUD" || m === "GOOGLE_AUTH_FAILED" || /\bauth\b/i.test(m)) return "signedOut";
   if (m === "CONFLICT") return "conflict";
-  if (m === "CORRUPT_BACKUP_FILE") return "corrupt";
+  if (m === "CORRUPT_BACKUP_FILE" || m === "BACKUP_CORRUPT") return "corrupt";
+  if (m === "BACKUP_NEWER") return "newer";
   if (m === "TOO_BIG") return "tooBig";
   if ((typeof navigator !== "undefined" && navigator.onLine === false) || /failed to fetch|networkerror|load failed|network/i.test(m)) return "offline";
   const status = Number(/\b([45]\d\d)\b/.exec(m)?.[1]);

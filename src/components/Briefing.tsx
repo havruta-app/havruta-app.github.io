@@ -43,6 +43,8 @@ const DAY = 86400;
 const startOfDay = (d = new Date()) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
 const fmtTime = (sec: number, lang: string) => new Intl.DateTimeFormat(lang === "he" ? "he-IL" : "en-GB", { hour: "2-digit", minute: "2-digit" }).format(sec * 1000);
 
+/** `n` calendar days after a day, at an hour. Not +24 h: twice a year a day has 23 or 25. */
+export const daysOn = (day: Date, n: number, hour = 0) => new Date(day.getFullYear(), day.getMonth(), day.getDate() + n, hour);
 /** Whole calendar days from today to the deadline: 0 today, 1 tomorrow. */
 export function daysUntil(dueSec: number, now = new Date()): number {
   return Math.round((startOfDay(new Date(dueSec * 1000)).getTime() - startOfDay(now).getTime()) / (DAY * 1000));
@@ -287,13 +289,13 @@ function AgendaWidget({ onAdd, sees }: { sees: Lens["sees"]; onAdd: (d: Personal
   const [read, setDue] = useState<DueItem[] | null>(null), due = read ?? NO_DUE;
   const [later, setLater] = useState<DueItem[]>([]);
   useEffect(() => {
-    const from = Math.floor(startOfDay().getTime() / 1000);
-    void dueBetween(from, from + 2 * DAY - 1, true).then(setDue);
-    void dueBetween(from + 2 * DAY, from + 120 * DAY).then((l) => setLater(lookahead(l, from + 2 * DAY)));
+    const from = Math.floor(startOfDay().getTime() / 1000), third = daysOn(startOfDay(), 2).getTime() / 1000;
+    void dueBetween(from, third - 1, true).then(setDue);
+    void dueBetween(third, from + 120 * DAY).then((l) => setLater(lookahead(l, third)));
   }, [stamp]);
   const names = useMemo(() => new Map(courses.map((c: Course) => [c.id, courseName(c, prefs)])), [courses, prefs]);
   const today = startOfDay();
-  const tomorrow = new Date(today.getTime() + DAY * 1000);
+  const tomorrow = daysOn(today, 1);
   const dayName = (d: Date) => new Intl.DateTimeFormat(lang === "he" ? "he-IL" : "en-GB", { weekday: "long", day: "numeric", month: "numeric" }).format(d);
   const hidden = (id: string) => isHidden(id, prefs) || !sees(id);
 
@@ -469,7 +471,7 @@ function Ring({ value, blur }: { value: number | null; blur: string }) {
 /** Hours in the focus timer, last seven days, today last. */
 function StudyBars() {
   const { t, i18n } = useTranslation();
-  const days = useMemo(() => Array.from({ length: 7 }, (_, n) => new Date(startOfDay().getTime() - (6 - n) * DAY * 1000 + 12 * 3600_000)), []);
+  const days = useMemo(() => Array.from({ length: 7 }, (_, n) => daysOn(startOfDay(), n - 6, 12)), []);
   const sessions = useLiveQuery(() => db.studySessions.where("start").above(days[0].getTime() - DAY * 500).toArray(), [days]) ?? [];
   const hours = days.map((d) => sessions.filter((x) => dayKey(x.start) === dayKey(d.getTime())).reduce((n, x) => n + x.minutes, 0) / 60);
   const total = hours.reduce((a, b) => a + b, 0), max = Math.max(1, ...hours);
@@ -580,7 +582,7 @@ function CoursesStrip({ courses }: { courses: Course[] }) {
       // the next class this week, today's if it hasn't started
       let next = "";
       for (let n = 0; n < 7 && !next; n++) {
-        const day = new Date(startOfDay(now).getTime() + n * DAY * 1000 + 3 * 3600_000);
+        const day = daysOn(startOfDay(now), n, 3);
         const slot = slots.filter((x) => !x.deleted && x.courseId === c.id && x.day === day.getDay() && classInWeek(x, day) && (n > 0 || toMin(x.start) > nowMin)).sort((a, b) => toMin(a.start) - toMin(b.start))[0];
         if (slot) next = `${t(`cal.kinds.${slot.kind}`)} · ${n === 0 ? t("brief.today") : n === 1 ? t("brief.tomorrow") : new Intl.DateTimeFormat(lang === "he" ? "he-IL" : "en-GB", { weekday: "long" }).format(day)} ${slot.start}`;
       }
@@ -637,7 +639,7 @@ function ExamStrip({ sees }: { sees: Lens["sees"] }) {
   const { t } = useTranslation(), prefs = useCoursePrefs(), courses = useCourseMap();
   const list = useLiveQuery(async () => {
     const from = startOfDay().getTime() / 1000;
-    return (await db.plannerItems.where("due").between(from, from + 2 * DAY).toArray()).filter((p) => p.kind === "exam" && !p.deleted && p.status !== "done").sort((a, b) => a.due - b.due);
+    return (await db.plannerItems.where("due").between(from, daysOn(startOfDay(), 2).getTime() / 1000).toArray()).filter((p) => p.kind === "exam" && !p.deleted && p.status !== "done").sort((a, b) => a.due - b.due);
   }, []) ?? [];
   const x = list.find((p) => !p.courseId || (sees(p.courseId) && !isHidden(p.courseId, prefs)));
   if (!x) return null;

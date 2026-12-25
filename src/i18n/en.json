@@ -551,14 +551,15 @@
       "quota": "Your cloud storage is full. Free up space and try again.",
       "rateLimit": "The cloud asked us to slow down. Try again in a minute.",
       "conflict": "Another device saved at the same moment. Press \"Sync now\" again; changes from both devices will merge.",
-      "corrupt": "The backup file in the cloud is damaged. Your data on this device is safe; syncing will write a new good backup.",
+      "corrupt": "The backup file in the cloud is damaged. Your data on this device is safe. If it does not sort itself out, the next sync writes a good backup from this device in its place.",
       "tooBig": "The file is too big to share.",
       "offline": "You're offline. Syncing resumes by itself when you're back online.",
       "server": "The cloud is not available right now. Try again later.",
       "dropboxSharing": "To attach files from Dropbox, disconnect and connect again once (a sharing permission was added).",
       "unknown": "Sync failed. Try again, and if it keeps happening send us feedback.",
       "autoFailed": "The last automatic sync failed:",
-      "unsupported": "This option isn't available in this browser or isn't set up on this site yet."
+      "unsupported": "This option isn't available in this browser or isn't set up on this site yet.",
+      "newer": "The backup in the cloud was made by a newer version of Havruta. Refresh the site and sync again."
     },
     "files": {
       "on": "Also copy the files I imported (\"My notes\")",
@@ -4438,7 +4439,8 @@
     "shortcuts": "Once installed, long-press the icon for shortcuts to the calendar, quick add, timetable and focus.",
     "rings": "Your phone will ring before deadlines and exams at the times you chose in Settings.",
     "ringsEdit": "Change the times",
-    "classRing": "Also ring 15 minutes before every class"
+    "classRing": "Also ring 15 minutes before every class",
+    "someFailed": "{{n}} were not written because Google did not answer. Try again in a minute."
   },
   "examHub": {
     "tab": "Exam hub",

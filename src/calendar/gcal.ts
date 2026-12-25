@@ -6,6 +6,7 @@
  */
 import { classInWeek, db, getKV, setKV, type ClassSlot } from "../db/db";
 import type { DueItem } from "../reminders";
+import { within } from "../util/timeout";
 import { termAt, termDates } from "../schedule/semesterDates";
 
 export const GCAL_SCOPE = "https://www.googleapis.com/auth/calendar.app.created";
@@ -79,14 +80,25 @@ export function buildEvents(classes: ClassSlot[], due: DueItem[], o: { tz: strin
 }
 
 async function call(token: string, path: string, init: RequestInit = {}): Promise<Response> {
-  return fetch(`${API}${path}`, { ...init, headers: { ...(init.headers ?? {}), authorization: `Bearer ${token}`, "content-type": "application/json" } });
+  return fetch(`${API}${path}`, { ...init, signal: within(30_000), headers: { ...(init.headers ?? {}), authorization: `Bearer ${token}`, "content-type": "application/json" } });
+}
+
+/** Google asks to slow down, or is out for a moment: try again twice, a little later. Permission errors are not that. */
+export async function patient(send: () => Promise<Response>, waitMs = 800): Promise<Response> {
+  for (let n = 0; ; n++) {
+    const r = await send().catch((e) => { if (n >= 2) throw e; return null; });
+    const later = !r || r.status === 429 || r.status >= 500 || (r.status === 403 && /rateLimitExceeded|quotaExceeded/i.test(await r.clone().text().catch(() => "")));
+    if (r && (!later || n >= 2)) return r;
+    await new Promise((ok) => setTimeout(ok, waitMs * 2 ** n));
+  }
 }
 
 async function calendarId(token: string, tz: string): Promise<string> {
   const saved = await getKV<string>(CAL_KEY, "");
   if (saved) {
-    const r = await call(token, `/calendars/${encodeURIComponent(saved)}`);
+    const r = await patient(() => call(token, `/calendars/${encodeURIComponent(saved)}`));
     if (r.ok) return saved;
+    if (r.status !== 404 && r.status !== 410) throw new Error(`GCAL_${r.status}`); // only a deleted calendar is made again
   }
   const r = await call(token, "/calendars", { method: "POST", body: JSON.stringify({ summary: GCAL_NAME, timeZone: tz, description: "https://havruta-app.github.io" }) });
   if (!r.ok) throw new Error(`GCAL_${r.status}`);
@@ -126,18 +138,20 @@ export async function calendarState(): Promise<{ last: number; changed: number }
 }
 
 /** Push everything for the next ~4 months. Returns how many events were written and removed. */
-export async function syncToGoogle(token: string, opts: { deadlinePrefix: string; onProgress?: (done: number, total: number) => void }): Promise<{ written: number; removed: number }> {
+export async function syncToGoogle(token: string, opts: { deadlinePrefix: string; onProgress?: (done: number, total: number) => void }): Promise<{ written: number; removed: number; failed: number }> {
   const s = await gather(opts.deadlinePrefix), { tz, events } = s;
   const cal = encodeURIComponent(await calendarId(token, tz));
   const ids = await Promise.all(events.map((e) => eventId(e.key)));
   let done = 0, written = 0;
-  const queue = events.map((e, k) => ({ id: ids[k], body: { ...e.body, id: ids[k], status: "confirmed" } }));
+  const failed: string[] = [];
+  const queue = events.map((e, k) => ({ key: e.key, id: ids[k], body: { ...e.body, id: ids[k], status: "confirmed" } }));
   const worker = async () => {
     for (let job = queue.shift(); job; job = queue.shift()) {
-      let r = await call(token, `/calendars/${cal}/events/${job.id}`, { method: "PUT", body: JSON.stringify(job.body) });
-      if (r.status === 404) r = await call(token, `/calendars/${cal}/events`, { method: "POST", body: JSON.stringify(job.body) });
-      if (r.status === 401 || r.status === 403) throw new Error(`GCAL_${r.status}`);
-      if (r.ok) written++;
+      const { id, key, body } = job;
+      let r = await patient(() => call(token, `/calendars/${cal}/events/${id}`, { method: "PUT", body: JSON.stringify(body) })).catch(() => null);
+      if (r?.status === 404) r = await patient(() => call(token, `/calendars/${cal}/events`, { method: "POST", body: JSON.stringify(body) })).catch(() => null);
+      if (r?.status === 401 || (r?.status === 403 && !/rateLimitExceeded|quotaExceeded/i.test(await r.clone().text().catch(() => "")))) throw new Error(`GCAL_${r.status}`);
+      if (r?.ok) written++; else failed.push(key);
       opts.onProgress?.(++done, events.length);
     }
   };
@@ -145,12 +159,17 @@ export async function syncToGoogle(token: string, opts: { deadlinePrefix: string
   const keep = new Set(ids);
   const before = await getKV<string[]>(IDS_KEY, []);
   let removed = 0;
+  const left: string[] = []; // could not be removed now: tried again next time
   for (const id of before.filter((x) => !keep.has(x))) {
-    const r = await call(token, `/calendars/${cal}/events/${id}`, { method: "DELETE" });
-    if (r.ok || r.status === 404 || r.status === 410) removed++;
+    const r = await patient(() => call(token, `/calendars/${cal}/events/${id}`, { method: "DELETE" })).catch(() => null);
+    if (r && (r.ok || r.status === 404 || r.status === 410)) removed++; else left.push(id);
   }
-  await setKV(IDS_KEY, ids);
-  await setKV(SENT_KEY, s.marks);
+  if (events.length && failed.length === events.length) throw new Error("GCAL_503");
+  await setKV(IDS_KEY, [...ids, ...left]);
+  // What did not get there is not marked as sent, so the app keeps saying that Google is behind.
+  const marks = { ...s.marks, due: { ...s.marks.due } };
+  for (const k of failed) if (k.startsWith("due:")) delete marks.due[k.slice(4)]; else marks.classes = "";
+  await setKV(SENT_KEY, marks);
   await setKV("gcal.lastSync", Date.now());
-  return { written, removed };
+  return { written, removed, failed: failed.length };
 }

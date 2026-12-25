@@ -36,7 +36,7 @@ export default function PhoneCalendarDialog({ onClose }: { onClose: () => void }
       const { token } = await googleToken(gcal.GCAL_SCOPE);
       const r = await gcal.syncToGoogle(token, { deadlinePrefix: t("remind.calPrefix"), onProgress: (d, n) => setBusy(t("phonecal.progress", { done: d, total: n })) });
       track("gcal-sync");
-      setMsg({ tone: "success", text: t("phonecal.done", { count: r.written }) });
+      setMsg({ tone: r.failed ? "info" : "success", text: t("phonecal.done", { count: r.written }) + (r.failed ? ` ${t("phonecal.someFailed", { n: r.failed })}` : "") });
     } catch (e) {
       const m = (e as Error).message;
       setMsg({ tone: "error", text: e instanceof CloudNotConfigured ? t("phonecal.noClient") : m === "CANCELLED" ? t("phonecal.cancelled")

@@ -1,4 +1,5 @@
 import { track } from "../usageLazy";
+import { within } from "../util/timeout";
 /**
  * Minimal Moodle Web Services REST client that runs in the browser.
  * webservice/rest/server.php sends `Access-Control-Allow-Origin: *`, so direct calls work.
@@ -37,6 +38,8 @@ export interface MoodleClientOptions {
   renew?: () => Promise<string | null>;
 }
 
+/** Moodle can be slow on a course list, but not this slow: a site that never answers must not hold the sync forever. */
+const ANSWER_MS = 75_000;
 export const MOBILE_SERVICE = "moodle_mobile_app";
 const SITE_INFO = "core_webservice_get_site_info";
 
@@ -64,7 +67,7 @@ export async function requestToken(siteUrl: string, username: string, password: 
   const body = new URLSearchParams({ username, password, service: MOBILE_SERVICE });
   let res: Response;
   try {
-    res = await f(`${base(siteUrl, opts.proxyUrl)}/login/token.php`, { method: "POST", body });
+    res = await f(`${base(siteUrl, opts.proxyUrl)}/login/token.php`, { method: "POST", body, signal: within(ANSWER_MS) });
   } catch {
     throw new MoodleError("CORS_OR_NETWORK", "cors");
   }
@@ -119,12 +122,12 @@ export class MoodleClient {
     const body = encodeParams({ ...params, wstoken: token, wsfunction, moodlewsrestformat: "json" });
     let res: Response;
     try {
-      res = await f(`${base(this.o.siteUrl, this.o.proxyUrl)}/webservice/rest/server.php`, { method: "POST", body });
+      res = await f(`${base(this.o.siteUrl, this.o.proxyUrl)}/webservice/rest/server.php`, { method: "POST", body, signal: within(ANSWER_MS) });
     } catch {
       throw new MoodleError("CORS_OR_NETWORK", "cors");
     }
     if (!res.ok) throw new MoodleError(`HTTP ${res.status}`);
-    const json = await res.json();
+    const json = await res.json().catch((e) => { throw e?.name === "TimeoutError" || e?.name === "AbortError" ? new MoodleError("CORS_OR_NETWORK", "cors") : e; });
     if (json && typeof json === "object" && "exception" in json) throw new MoodleError(json.message, json.errorcode, json.debuginfo);
     return json as T;
   }

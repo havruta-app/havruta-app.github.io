@@ -2,6 +2,7 @@
  * Dropbox with OAuth 2 + PKCE from the browser (no app secret), "App folder" access:
  * the app sees only Apps/<app name>/ in the user's Dropbox.
  */
+import { stopOr } from "../util/timeout";
 import { getKV, setKV } from "../db/db";
 import { errorTag } from "./errors";
 import { parseJson } from "../lib/safe";
@@ -38,7 +39,7 @@ async function accessToken(): Promise<string> {
 }
 
 async function api(url: string, init: RequestInit) {
-  return fetch(url, { ...init, headers: { ...(init.headers ?? {}), authorization: `Bearer ${await accessToken()}` } });
+  return fetch(url, { ...init, signal: stopOr(init.signal, init.body instanceof Blob ? 30 * 60_000 : 120_000), headers: { ...(init.headers ?? {}), authorization: `Bearer ${await accessToken()}` } });
 }
 
 async function isConflict(res: Response) {

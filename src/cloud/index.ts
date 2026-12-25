@@ -2,9 +2,10 @@ import { isDemo } from "../demo/mode";
 import { withTabLock } from "../sync/tabs";
 /** Cloud registry + sync engine shared by every provider. */
 import { db, getKV, setKV, type Attachment } from "../db/db";
-import { exportSnapshot, importSnapshot, snapshotHash, type Snapshot } from "../db/snapshot";
+import { exportSnapshot, importSnapshot, snapshotHash, validateSnapshot, type Snapshot } from "../db/snapshot";
 import { vault, type VaultBlob } from "../crypto/vault";
 import { adopt, owns, takeMissing } from "../crypto/vaultJoin";
+import { cloudErrorKind } from "./errors";
 import { onedrive } from "./onedrive";
 import { gdrive } from "./gdrive";
 import { dropbox } from "./dropbox";
@@ -12,7 +13,7 @@ import { folder } from "./folder";
 import { keepCopy } from "../backup/copies";
 import { captureLook, applySyncedLook } from "./look";
 import { syncFiles, type FilesResult } from "./files";
-import { CloudConflict, MAX_SHARE_BYTES, type CloudProvider, type ProviderId } from "./types";
+import { CloudConflict, MAX_SHARE_BYTES, type CloudFile, type CloudProvider, type ProviderId } from "./types";
 
 export const PROVIDERS: CloudProvider[] = [gdrive, onedrive, dropbox, folder];
 export const BACKUP = "havruta-backup.json";
@@ -39,9 +40,26 @@ export async function syncNow(p: CloudProvider, o: SyncOptions = {}): Promise<Sy
 export const FOREIGN = "cloud.foreign";
 const PENDING = "cloud.pendingRestore";
 
+const DAMAGED = "cloud.damagedAt";
+/**
+ * The two files in the cloud. One that can't be read may still be on its way there (another device is writing it), so the
+ * first time only says so. Still unreadable at the next sync: this device writes a good one over it.
+ */
+async function readBoth(p: CloudProvider): Promise<{ remote: CloudFile<Snapshot> | null; theirs: CloudFile<VaultBlob> | null }> {
+  let damaged: unknown = null;
+  const damage = (e: unknown) => { if (cloudErrorKind(e) !== "corrupt") throw e; damaged = e; return null; };
+  const remote = await p.read<Snapshot>(BACKUP).then(async (r) => { if (r) await validateSnapshot(r.data); return r; }).catch(damage);
+  const theirs = await p.read<VaultBlob>(VAULT).catch(damage);
+  if (!damaged) { await setKV(DAMAGED, null); return { remote, theirs }; }
+  const since = await getKV<string | null>(DAMAGED, null), [who, at] = (since ?? "|0").split("|");
+  if (who === p.id && Date.now() - Number(at) >= 60_000) { await setKV(DAMAGED, null); return { remote, theirs }; }
+  if (who !== p.id) await setKV(DAMAGED, `${p.id}|${Date.now()}`);
+  throw damaged;
+}
+
 async function syncLocked(p: CloudProvider, o: SyncOptions = {}, attempt = 0): Promise<SyncResult> {
   await captureLook();
-  const remote = await p.read<Snapshot>(BACKUP), theirs = await p.read<VaultBlob>(VAULT);
+  const { remote, theirs } = await readBoth(p);
   // Keys and grades made with another code can't be opened here. They are left exactly as they are: writing ours over them
   // would destroy the only copy of the other device's. Everything else still merges both ways.
   const sealed = remote?.data.sealedGrades;

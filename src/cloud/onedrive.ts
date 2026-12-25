@@ -1,4 +1,5 @@
 /** OneDrive via Microsoft Graph + MSAL (auth code + PKCE). Data lives in the app folder (approot). */
+import { stopOr, within } from "../util/timeout";
 import type { PublicClientApplication } from "@azure/msal-browser";
 import { errorTag } from "./errors";
 import { getKV } from "../db/db";
@@ -46,7 +47,7 @@ async function token(interactive: boolean): Promise<string> {
 }
 
 async function graph(path: string, init: RequestInit = {}) {
-  return fetch(`${GRAPH}${path}`, { ...init, headers: { ...(init.headers ?? {}), authorization: `Bearer ${await token(true)}` } });
+  return fetch(`${GRAPH}${path}`, { ...init, signal: stopOr(init.signal, init.body instanceof Blob ? 30 * 60_000 : 120_000), headers: { ...(init.headers ?? {}), authorization: `Bearer ${await token(true)}` } });
 }
 
 export const onedrive: CloudProvider = {
@@ -74,7 +75,8 @@ export const onedrive: CloudProvider = {
     if (meta.status === 404) return null;
     if (!meta.ok) throw new Error(`OneDrive ${meta.status} ${await errorTag(meta)}`);
     const item = await meta.json();
-    const res = await fetch(item["@microsoft.graph.downloadUrl"]);
+    const res = await fetch(item["@microsoft.graph.downloadUrl"], { signal: within(120_000) });
+    if (!res.ok) throw new Error(`OneDrive ${res.status} download`); // an error page is not a damaged backup
     return { data: (await res.json()) as T, etag: item.eTag as string };
   },
   async write(name, data, etag) {
