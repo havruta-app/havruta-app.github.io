@@ -665,7 +665,9 @@
     "controls": "Room controls",
     "inRoom_one": "1 in the room",
     "inRoom_other": "{{count}} in the room",
-    "relayHint": "This network blocks a direct connection between the devices. The board, timer, notes and chat still work, encrypted, a second or two behind. Pictures and PDFs on the board, voice, camera and screen sharing need a direct connection: try putting the devices on the same Wi-Fi, or set up a TURN server in Settings → Network."
+    "relayHint": "This network blocks a direct connection between the devices. The board, timer, notes and chat still work, encrypted, a second or two behind. Pictures and PDFs on the board, voice, camera and screen sharing need a direct connection: try putting the devices on the same Wi-Fi, or set up a TURN server in Settings → Network.",
+    "devices_one": "1 device",
+    "devices_other": "{{count}} devices"
   },
   "remind": {
     "title": "{{name}}",
@@ -2847,7 +2849,7 @@
     "intro": "Tools for lecturers and TAs in this course. Everything stays on this device; a grade goes to Moodle only when you press \"Save to Moodle\" and confirm.",
     "health": {
       "title": "Course snapshot",
-      "privacy": "Grades are loaded from Moodle into memory only and are not saved. You can also paste a grade column from a spreadsheet.",
+      "privacy": "Grades are loaded from Moodle into memory only, are shared with the factor tool, and are gone after a refresh or a lock. You can also paste a grade column from a spreadsheet.",
       "load": "Load class grades from Moodle",
       "item": "Grade item",
       "pasteOption": "Paste by hand",
@@ -2868,7 +2870,9 @@
         "min": "Min",
         "max": "Max"
       },
-      "demo": "The demo has no Moodle connection. Paste a grade column to see how it works."
+      "demo": "The demo has no Moodle connection. Paste a grade column to see how it works.",
+      "reload": "Load again",
+      "loadedAt": "Loaded at {{time}}"
     },
     "faq": {
       "title": "FAQ",
@@ -2980,8 +2984,8 @@
     "fromBlock": "from the recordings block",
     "blockOpen": "Open the recordings on the course page in Moodle",
     "lookingFor": "Looking for recordings? No link in the course materials. You can check:",
-    "coursePage": "the course page in Moodle",
-    "tools": "the course's external tools",
+    "coursePage": "Course page in Moodle",
+    "tools": "External tools of the course",
     "videoFile": "video file",
     "tab": "Recordings",
     "openTab": "Own tab",
@@ -3027,7 +3031,9 @@
       "learnedSite_other": "{{count}} recordings from {{host}} added. New links there will join the list too",
       "more_one": "(and one more from this site)",
       "more_other": "(and {{count}} more from this site)"
-    }
+    },
+    "none": "No recordings found",
+    "inMoodle": "The recordings are on the course page in Moodle"
   },
   "courseGroups": {
     "title": "Course groups",
@@ -4933,7 +4939,7 @@
     "max": "Most in the queue (0 = no limit)",
     "open": "Open the queue",
     "makeRoom": "Create a Havruta video room",
-    "keepOpen": "Keep this page open: it runs the session, with no server.",
+    "keepOpen": "You can go to other screens in Havruta and the session goes on. Closing the browser tab stops it: it runs from here, with no server.",
     "waiting_one": "1 waiting",
     "waiting_other": "{{count}} waiting",
     "served_one": "1 helped",
@@ -4999,7 +5005,8 @@
     ],
     "endPulse": "End",
     "newPulse": "New pulse",
-    "pulseQuestion": "How was the pace today?"
+    "pulseQuestion": "How was the pace today?",
+    "dock": "Live queue"
   },
   "liveGuest": {
     "privacy": "Your name and answer reach only the lecturer or TA, encrypted, and aren't stored by us.",
@@ -6267,6 +6274,27 @@
         "title": "Easier moves between devices",
         "body": "Colors, course names and files you added now travel with your cloud backup."
       }
+    }
+  },
+  "attach": {
+    "bar": "To feedback",
+    "onHint": "The marked file goes to the Moodle feedback when the grade is saved. Press to switch off",
+    "offHint": "The marked file will not be sent. Press to send it with the grade",
+    "label_one": "Attach the marked file to the feedback",
+    "label_other": "Attach the {{count}} marked files to the feedback",
+    "confirm_one": "The file with your marks goes too, and the student sees it in the Moodle feedback.",
+    "confirm_other": "{{count}} files with your marks go too, and the student sees them in the Moodle feedback.",
+    "sending": "Saving…",
+    "saved": "The grade and the marked file are in Moodle",
+    "savedDemo": "Demo: the grade and the marked file are marked as saved, nothing was sent to Moodle",
+    "off": "\"Feedback files\" is off in this assignment, so the marked file can't be attached. Turn it on in Moodle: assignment settings → Feedback types → Feedback files. Until then you can download it.",
+    "notThere": "The grade was saved, but Moodle did not take the marked file. Check that \"Feedback files\" is on in the assignment, or download the file and upload it by hand.",
+    "err": {
+      "open": "Nothing was sent: open the file {{file}} again and then save.",
+      "read": "Nothing was sent: the feedback files already in Moodle could not be read, and we did not want to delete them. Try again, or switch the attachment off.",
+      "group": "Nothing was sent: a group member has a feedback file of their own, and saving for the whole group would delete it. Save for each one separately.",
+      "off": "Feedback files are off in this assignment.",
+      "upload": "Nothing was saved: uploading the marked file failed. {{file}}"
     }
   }
 }

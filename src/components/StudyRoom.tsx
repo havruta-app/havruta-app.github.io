@@ -13,6 +13,7 @@ import { leaveActiveRoom, setFloating } from "../social/activeRoom";
 import { joinRoom } from "../social/joinRoom";
 import { OverflowMenu, type MenuItem } from "./OverflowMenu";
 import { roomContext } from "./aiContext";
+import { byPerson } from "../social/presence";
 import { AppIcon } from "./ui/AppIcons";
 
 /** Who is in the group's room right now, without entering it. */
@@ -82,7 +83,7 @@ export function RoomStrip({ room, onOpen, bare }: { room: StudyRoom; onOpen?: ()
   const { t } = useTranslation();
   useRoom(room);
   const { mic, err } = useVoice(room);
-  const n = room.view().length + 1;
+  const n = room.people().others.length + 1;
   const count = <><span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-emerald-500" />{bare && <span aria-hidden className="text-xs tabular-nums sm:hidden">{n}</span>}<span className={bare ? "truncate max-sm:sr-only" : "truncate"}>{t("room.inRoom", { count: n })}</span></>;
   return (
     <div className={`flex items-center gap-0.5 card rounded-2xl bg-white/95 p-1 ${bare ? "shadow-lg" : "shadow-sm"}`}>
@@ -164,30 +165,35 @@ function MutedByNotice({ room }: { room: StudyRoom }) {
   return null;
 }
 
+const rank = (s: PeerView["status"]) => ["failed", "connecting", "relay", "connected"].indexOf(s);
 function Participants({ room, peers }: { room: StudyRoom; peers: PeerView[] }) {
   const { t } = useTranslation();
+  const { mine, others } = byPerson(peers, room.authorKey || undefined);
+  const devices = (n: number) => n > 1 && <span className="rounded bg-white/70 px-1 text-[11px]">{t("room.devices", { count: n })}</span>;
   const me = room.me.name, muted = room.muted, voice = !!room.localStream;
   const dot = (s: PeerView["status"]) => (s === "connected" || s === "relay" ? "bg-emerald-500" : s === "failed" ? "bg-red-500" : "bg-amber-400");
   return (
     <div className="min-w-0 flex-1">
       <ul className="flex flex-wrap gap-2 text-sm" aria-label={t("room.participants")}>
         <li className="flex items-center gap-1 rounded-full bg-brand-50 px-3 py-1 text-brand-700">
-          <span className="h-2 w-2 rounded-full bg-emerald-500" /> {me} ({t("room.you")}){voice && (muted ? <span role="img" aria-label={t("room.muted")} title={t("room.muted")}><AppIcon n="volumeOff" /></span> : <span role="img" aria-label={t("room.micOn")} title={t("room.micOn")}><AppIcon n="mic" /></span>)}
+          <span className="h-2 w-2 rounded-full bg-emerald-500" /> {me} ({t("room.you")}){voice && (muted ? <span role="img" aria-label={t("room.muted")} title={t("room.muted")}><AppIcon n="volumeOff" /></span> : <span role="img" aria-label={t("room.micOn")} title={t("room.micOn")}><AppIcon n="mic" /></span>)}{devices(mine.length + 1)}
         </li>
-        {peers.map((p) => (
-          <li key={p.id} className={`flex items-center gap-1 rounded-full py-1 ps-3 pe-1 ${room.mutedPeers.has(p.id) ? "bg-slate-200 text-slate-500" : "bg-slate-100"}`} title={t(`room.status.${p.status}`)}>
-            <span className={`h-2 w-2 rounded-full ${dot(p.status)}`} /> {p.card && <ProfileAvatar card={p.card} name={p.name} size={24} />}{p.name}{p.stream?.getAudioTracks().length ? <span role="img" aria-label={t("room.micOn")}><AppIcon n="volume" /></span> : ""}
-            {p.status === "connected" && p.path && <span className="rounded bg-white px-1 text-[11px] text-slate-500" title={t(`room.path.${p.path}Hint`)}>{t(`room.path.${p.path}`)}</span>}
-            {p.stream?.getAudioTracks().length ? (
-              <button className="ms-1 rounded-full px-1.5 py-0.5 text-xs hover:bg-white" onClick={() => room.togglePeerMute(p.id)} aria-pressed={room.mutedPeers.has(p.id)}
-                aria-label={room.mutedPeers.has(p.id) ? t("room.unmutePeer", { name: p.name }) : t("room.mutePeer", { name: p.name })} title={room.mutedPeers.has(p.id) ? t("room.unmutePeer", { name: p.name }) : t("room.mutePeer", { name: p.name })}>
-                {room.mutedPeers.has(p.id) ? <AppIcon n="volumeOff" /> : <AppIcon n="volume" />}
-              </button>
-            ) : null}
-          </li>
-        ))}
+        {others.map(({ sessions }) => {
+          // One person, maybe on a phone and a computer: the best connection speaks for them.
+          const p = [...sessions].sort((a, b) => rank(b.status) - rank(a.status))[0];
+          const heard = sessions.filter((x) => x.stream?.getAudioTracks().length), off = heard.length > 0 && heard.every((x) => room.mutedPeers.has(x.id));
+          const toggle = () => { for (const x of heard) if (room.mutedPeers.has(x.id) === off) room.togglePeerMute(x.id); };
+          const label = off ? t("room.unmutePeer", { name: p.name }) : t("room.mutePeer", { name: p.name });
+          return (
+            <li key={p.who ?? p.id} className={`flex items-center gap-1 rounded-full py-1 ps-3 pe-1 ${off ? "bg-slate-200 text-slate-500" : "bg-slate-100"}`} title={t(`room.status.${p.status}`)}>
+              <span className={`h-2 w-2 rounded-full ${dot(p.status)}`} /> {p.card && <ProfileAvatar card={p.card} name={p.name} size={24} />}{p.name}{devices(sessions.length)}{heard.length ? <span role="img" aria-label={t("room.micOn")}><AppIcon n="volume" /></span> : ""}
+              {p.status === "connected" && p.path && <span className="rounded bg-white px-1 text-[11px] text-slate-500" title={t(`room.path.${p.path}Hint`)}>{t(`room.path.${p.path}`)}</span>}
+              {heard.length ? <button className="ms-1 rounded-full px-1.5 py-0.5 text-xs hover:bg-white" onClick={toggle} aria-pressed={off} aria-label={label} title={label}><AppIcon n={off ? "volumeOff" : "volume"} /></button> : null}
+            </li>
+          );
+        })}
       </ul>
-      {peers.some((p) => p.card?.status) && <ul data-room-status className="mt-2 space-y-0.5 text-xs text-slate-600">{peers.filter((p) => p.card?.status).map((p) => <li key={p.id} className="break-words"><b>{p.name}:</b> <bdi>{p.card!.status}</bdi></li>)}</ul>}
+      {others.some((x) => x.sessions[0].card?.status) && <ul data-room-status className="mt-2 space-y-0.5 text-xs text-slate-600">{others.map((x) => x.sessions[0]).filter((p) => p.card?.status).map((p) => <li key={p.id} className="break-words"><b>{p.name}:</b> <bdi>{p.card!.status}</bdi></li>)}</ul>}
       {peers.length === 0 && <p className="mt-2 text-xs text-slate-500">{t("room.waiting")}</p>}
       {peers.some((p) => p.status === "relay") && <p data-room-relay className="mt-2 text-xs text-slate-600"><AppIcon n="info" /> {t("room.relayHint")}</p>}
       {peers.some((p) => p.status === "failed") && <p className="mt-2 text-xs text-red-700">{t("room.failedHint")}</p>}

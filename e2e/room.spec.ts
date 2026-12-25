@@ -267,3 +267,26 @@ for (const blocked of [false, true]) test(`pages, a tree, a formula and a PDF on
   expect([...phone.errors, ...pc.errors]).toEqual([]);
   await close(phone.ctx, pc.ctx);
 });
+
+test("leaving, refreshing and coming in again: still one person for everyone, at once", async ({ browser }) => {
+  test.setTimeout(50_000);
+  const relay = new Relay();
+  const [phone, pc] = await Promise.all([person(browser, relay, { phone: true }), person(browser, relay, {})]);
+  await enter(phone.page); await enter(pc.page);
+  await expect(people(phone.page)).toHaveCount(2, { timeout: 10_000 });
+  // The most entries the phone ever saw together, checked all the time.
+  await phone.page.evaluate(() => { const w = window as unknown as { most: number }; w.most = 0; const list = [...document.querySelectorAll("ul")].find((u) => /משתתפים|בחדר/.test(u.getAttribute("aria-label") ?? ""))!; new MutationObserver(() => { w.most = Math.max(w.most, list.children.length); }).observe(list, { childList: true }); });
+  await pc.page.getByRole("button", { name: /יציאה מהחדר/ }).first().click();
+  await expect(people(phone.page)).toHaveCount(1, { timeout: 4000 });
+  await enter(pc.page);
+  await expect(people(phone.page)).toHaveCount(2, { timeout: 6000 });
+  for (let i = 0; i < 2; i++) {
+    await pc.page.reload();
+    await pc.page.locator('input[type="password"]').first().fill("test-pin-1"); await pc.page.keyboard.press("Enter");
+    await enter(pc.page);
+    await expect(people(pc.page)).toHaveCount(2, { timeout: 8000 });
+    await expect(people(phone.page)).toHaveCount(2);
+  }
+  expect(await phone.page.evaluate(() => (window as unknown as { most: number }).most)).toBeLessThanOrEqual(2);
+  await close(phone.ctx, pc.ctx);
+});

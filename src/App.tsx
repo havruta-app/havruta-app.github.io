@@ -55,6 +55,7 @@ const InstallBanner = lazy(() => import("./components/InstallBanner").then((m) =
 // Only the sample data shows it.
 const DemoBanner = lazy(() => import("./components/DemoBanner").then((m) => ({ default: m.DemoBanner })));
 import { modulesOff } from "./modules";
+import { useQueueAway } from "./staff/liveFlag";
 import { isDemo } from "./demo/mode";
 import { unseenSince } from "./version/seen";
 const AnnouncementBanner = lazy(() => import("./components/ModerationUI").then((m) => ({ default: m.AnnouncementBanner })));
@@ -69,6 +70,7 @@ const WorkspaceTabBar = lazy(() => import("./workspace/WorkspaceTabBar"));
 const Launcher = lazy(() => import("./workspace/Launcher"));
 const Tour = lazy(() => import("./tour/Tour"));
 const WhatsNewBanner = lazy(() => import("./version/WhatsNew").then((m) => ({ default: m.WhatsNewBanner })));
+const LiveDock = lazy(() => import("./components/LiveDock"));
 const RoomDock = lazy(() => import("./components/RoomDock"));
 import { useActiveRoom } from "./social/activeRoom";
 import { tourIsDue } from "./tour/state";
@@ -104,7 +106,7 @@ export default function App() {
   usePageTitle(unlocked && route[0] === "course" ? null : route.length && !(TITLED as readonly string[]).includes(route[0]) ? "" : pageName, t("app.name"));
   // For returning to a scroll position (scroll.ts): which page is really on the screen.
   useEffect(() => { document.documentElement.dataset.page = unlocked || route[0] === "s" ? route.join("/") : "locked"; });
-  const liveRoom = useActiveRoom();
+  const liveRoom = useActiveRoom(), queueAway = useQueueAway();
   // A shared item waiting to be saved ("Save to my Havruta"): offered once the app is unlocked.
   const [importing, setImporting] = useState(false);
   useEffect(() => { if (unlocked && route[0] !== "s" && pendingPayload()) setImporting(true); }, [unlocked, route[0]]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -393,6 +395,7 @@ export default function App() {
       {shell && <Suspense fallback={null}><FeedbackBubble /></Suspense>}
       {tour && unlocked && <Suspense fallback={null}><Tour onClose={() => setTour(false)} /></Suspense>}
       {liveRoom && unlocked && <Suspense fallback={null}><RoomDock /></Suspense>}
+      {queueAway && shell && <Suspense fallback={null}><LiveDock /></Suspense>}
     </div>
   );
 }

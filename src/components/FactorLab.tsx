@@ -1,10 +1,12 @@
-/** Trying a factor on the class. Grades are held in this component's state only: nothing is written to storage, logs or the network. */
+/** Trying a factor on the class. Grades are held in memory only (staff/ram.ts): nothing is written to storage, logs or the network. */
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Account, Course } from "../db/db";
 import { isDemo } from "../demo/mode";
 import { parseCsv } from "../lib/csv";
-import { demoClass, loadClassItems, noPermission } from "../staff/classGrades";
+import { demoClass, loadClassItems, noPermission, type ClassGrades } from "../staff/classGrades";
+import { useRam } from "../staff/ram";
+import { LoadedAt } from "./LoadedAt";
 import { applyFactor, buckets, compileExpr, DEFAULT_OPTS, gradeColumns, kpis, moodleFormula, saved, type Curve, type FactorOpts } from "../staff/factor";
 import { toast } from "./fx";
 import { Alert, Button, Card, errMsg, Input, Select } from "./ui";
@@ -12,14 +14,20 @@ import { AppIcon } from "./ui/AppIcons";
 
 const KINDS = ["none", "add", "mul", "sqrt", "linear", "expr"] as const;
 type Kind = (typeof KINDS)[number];
+type Set = { name: string; values: number[]; min?: number; max?: number };
 
 export default function FactorLab({ course, account }: { course: Course; account?: Account }) {
   const { t } = useTranslation();
-  const [sets, setSets] = useState<{ name: string; values: number[]; min?: number; max?: number }[]>(() => (isDemo() ? [{ name: t("factor.demoExam"), values: demoClass() }] : []));
-  const [sel, setSel] = useState(0);
-  const [kind, setKind] = useState<Kind>("add");
-  const [p, setP] = useState({ c: 5, k: 1.05, a: 10, b: 0, lo: 40, hi: 100, src: "10*sqrt(x)" });
-  const [o, setO] = useState<FactorOpts>(DEFAULT_OPTS);
+  const id = course.id;
+  // What the class snapshot loaded is here too, and the other way round.
+  const [cls, setCls] = useRam<ClassGrades | null>(`class:${id}`, null);
+  /** A file, or the demo class. */
+  const [own, setOwn] = useRam<Set[] | null>(`factor.own:${id}`, () => (isDemo() ? [{ name: t("factor.demoExam"), values: demoClass() }] : null));
+  const sets = useMemo<Set[]>(() => own ?? (cls?.items ?? []).map((i) => ({ name: i.name, min: i.min, max: i.max, values: i.values.filter((v): v is number => v !== null) })).filter((i) => i.values.length > 1), [own, cls]);
+  const [picked, setSel] = useRam(`factor.sel:${id}`, 0), sel = picked < sets.length ? picked : 0;
+  const [kind, setKind] = useRam<Kind>(`factor.kind:${id}`, "add");
+  const [p, setP] = useRam(`factor.p:${id}`, { c: 5, k: 1.05, a: 10, b: 0, lo: 40, hi: 100, src: "10*sqrt(x)" });
+  const [o, setO] = useRam<FactorOpts>(`factor.o:${id}`, DEFAULT_OPTS);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [over, setOver] = useState(false);
@@ -34,9 +42,9 @@ export default function FactorLab({ course, account }: { course: Course; account
     if (!account) return;
     setBusy(true); setErr("");
     try {
-      const items = (await loadClassItems(course, account, t("staffTools.health.courseTotal"))).map((i) => ({ name: i.name, min: i.min, max: i.max, values: i.values.filter((v): v is number => v !== null) })).filter((i) => i.values.length > 1);
-      setSets(items); setSel(0);
-      if (!items.length) setErr(t("staffTools.health.none"));
+      const items = await loadClassItems(course, account, t("staffTools.health.courseTotal"));
+      setCls({ items, at: Date.now() }); setOwn(null); setSel(0);
+      if (!items.some((i) => i.values.filter((v) => v !== null).length > 1)) setErr(t("staffTools.health.none"));
     } catch (e) { setErr(noPermission(e) ? t("factor.noPermission") : errMsg(e)); } finally { setBusy(false); }
   }
   async function file(f?: File) {
@@ -45,7 +53,7 @@ export default function FactorLab({ course, account }: { course: Course; account
     if (f.size > 5_000_000) { setErr(t("factor.badFile")); return; }
     const cols = gradeColumns(parseCsv(await f.text()));
     if (!cols.length) { setErr(t("factor.badFile")); return; }
-    setSets(cols); setSel(cols.length - 1);
+    setOwn(cols); setSel(cols.length - 1);
   }
   const copy = (text: string, done: string) => void navigator.clipboard.writeText(text).then(() => toast(done), () => setErr(t("factor.copyFailed")));
   const f1 = (n: number) => (Number.isFinite(n) ? n.toFixed(1) : "—");
@@ -62,10 +70,11 @@ export default function FactorLab({ course, account }: { course: Course; account
         <h3 className="font-bold text-slate-900"><AppIcon n="ruler" /> {t("factor.title")}</h3>
         <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-800"><AppIcon n="lock" /> {t("factor.ram")}</span>
         <span className="flex w-full flex-wrap gap-2">
-          {!isDemo() && <Button onClick={() => void load()} disabled={busy || !account}>{busy ? t("common.loading") : <><AppIcon n="download" /> {t("staffTools.health.load")}</>}</Button>}
+          {!isDemo() && <Button onClick={() => void load()} disabled={busy || !account}>{busy ? t("common.loading") : cls ? <><AppIcon n="refresh" /> {t("staffTools.health.reload")}</> : <><AppIcon n="download" /> {t("staffTools.health.load")}</>}</Button>}
+          {cls && !own && <LoadedAt at={cls.at} />}
           <label className="inline-flex min-h-10 cursor-pointer items-center rounded-lg border border-slate-300 px-3 text-sm font-medium text-slate-700 hover:bg-slate-50"><AppIcon n="file" /> {t("factor.file")}
             <input type="file" accept=".csv,.tsv,.txt,text/csv" className="sr-only" onChange={(e) => { void file(e.target.files?.[0]); e.target.value = ""; }} /></label>
-          {sets.length > 0 && <Button variant="ghost" onClick={() => { setSets([]); setSel(0); }}><AppIcon n="trash" /> {t("factor.clear")}</Button>}
+          {sets.length > 0 && <Button variant="ghost" onClick={() => { setOwn(null); setCls(null); setSel(0); }}><AppIcon n="trash" /> {t("factor.clear")}</Button>}
         </span>
       </div>
       {err && <Alert tone="warn">{err}</Alert>}

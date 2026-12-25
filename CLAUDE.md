@@ -13,6 +13,9 @@ When the owner hands over a spec to run autonomously, don't stop for small quest
 - Cloud backup is the user's choice: Google Drive, Dropbox, OneDrive, local folder (`src/cloud/`). Grades are sealed in backups.
 - Works without Moodle too (personal courses, demo mode).
 - Social: course feed and open groups on Nostr (public), study groups end-to-end encrypted, rooms over WebRTC with Nostr signalling.
+- Who is in a room (`src/social/presence.ts`): one entry per device, a person with a phone and a computer counts once; only a "hello" brings someone back after a goodbye.
+- Staff data that should survive moving between tools lives in `useRam` (`src/staff/ram.ts`): memory only, gone on refresh and on lock. Live queue and pulse sessions run outside their screen (`src/staff/liveSessions.ts`).
+- Marked files as Moodle feedback (`src/staff/attach.ts`): Moodle replaces the whole list of feedback files on save, so the ones there are read and sent again first; if that fails nothing is sent.
 - Tabs and split view (`src/workspace/`, computers and tablets from 1024px): the address bar is the pane in use. A screen reads and changes its own address through `usePane()` and its own width through `useNarrow()`, never `location.hash` or `matchMedia` directly. Something that may run only once (a live room) goes through `useClaim()`. `paneStyles.ts` makes `sm:`/`md:`/`lg:` follow the pane's width.
 
 ## Hard rules

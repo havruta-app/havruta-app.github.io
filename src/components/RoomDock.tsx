@@ -79,7 +79,7 @@ function Floating({ room, groupId, groupName }: { room: StudyRoom; groupId: stri
     return () => removeEventListener("resize", fit);
   }, [w, size]);
 
-  const peers = room.view();
+  const peers = room.view(), people = room.people().others;
   const mine = useMemo(() => (room.videoTrack ? new MediaStream([room.videoTrack]) : undefined), [room.videoTrack]);
   const tiles = [
     ...(mine ? [{ id: "me", name: t("room.you"), stream: mine, mirror: room.videoKind === "camera" }] : []),
@@ -157,11 +157,11 @@ function Floating({ room, groupId, groupName }: { room: StudyRoom; groupId: stri
       ) : <p className="rounded-xl bg-slate-100 px-3 py-4 text-center text-xs text-slate-500">{t("room.dock.noVideo")}</p>)}
       <div className="mt-1.5 flex items-center gap-2">
         <div className="flex gap-0.5" aria-label={t("room.participants")}>
-          {[{ id: "me", name: room.me.name }, ...peers].slice(0, 4).map((p) => (
+          {[{ id: "me", name: room.me.name }, ...people.map((x) => x.sessions[0])].slice(0, 4).map((p) => (
             <span key={p.id} title={p.name} className="flex h-7 w-7 items-center justify-center rounded-full bg-brand-100 text-[11px] font-bold text-brand-800 ring-2 ring-white">{p.name.slice(0, 1)}</span>
           ))}
         </div>
-        <span className="min-w-0 flex-1 truncate text-xs font-medium text-slate-600">{groupName} · {peers.length + 1}</span>
+        <span className="min-w-0 flex-1 truncate text-xs font-medium text-slate-600">{groupName} · {people.length + 1}</span>
       </div>
       <div className="mt-1">{controls}</div>
     </div>

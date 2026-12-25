@@ -12,6 +12,7 @@ import { StudyRoom, nostrTransport } from "./rtc";
 import { boardKey } from "./boardKey";
 import { shareBoard, watchBoard } from "./boardKeep";
 import { keepTalk } from "./roomTalk";
+import { deviceKey } from "./presence";
 import { watchMembers } from "./groupSync";
 
 const SAVE_MS = 1500, SHARE_MS = 45_000, QUICK_MS = 5_000;
@@ -32,6 +33,7 @@ export async function joinRoom(group: Group, name: string): Promise<StudyRoom> {
   const room = new StudyRoom(await nostrTransport(group), name);
   const profile = await getProfile();
   if (profile.share) room.card = cleanCard(profile) ?? undefined;
+  room.device = await deviceKey(group.id);
   const pk = await identity().then((i) => i.pk, () => "");
   if (pk) {
     const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${group.id}:${pk}`));

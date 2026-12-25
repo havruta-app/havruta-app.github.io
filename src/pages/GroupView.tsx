@@ -58,8 +58,10 @@ export function GroupView({ g, courseName }: { g: Group; courseName: string }) {
   useEffect(() => pane.listen(() => { if (pane.hash().startsWith(`#/groups/${g.id}`)) setTabState(tabFromHash(pane.hash())); }), [g.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const [dialog, setDialog] = useState<"invite" | "settings" | null>(null);
   // The address keeps the tab, so a refresh or the back button lands in the same place.
+  // "Enter the room" elsewhere (the live queue) leads straight in.
+  const wants = new URLSearchParams(pane.hash().split("?")[1] ?? "").has("enter");
   const setTab = (x: Tab) => { setTabState(x); pane.replace(`#/groups/${g.id}${x === "chat" ? "" : `?tab=${x}`}`); };
-  const here = room ? room.view().length + 1 : present.length;
+  const here = room ? room.people().others.length + 1 : present.length;
 
   const tabs = (
     <div role="tablist" data-tour="group-tabs" aria-label={g.name} className="flex w-full gap-0.5 rounded-2xl bg-slate-100 p-1 xl:w-auto">
@@ -102,7 +104,7 @@ export function GroupView({ g, courseName }: { g: Group; courseName: string }) {
         {tab === "tasks" && <GroupBoard g={g} />}
         {tab === "ai" && <GroupAi g={g} courseName={courseName} />}
         {tab === "room" && (room ? <Once what={`room:${g.id}`}><RoomView room={room} groupName={g.name} onBoard={() => setTab("board")} /></Once>
-          : <Enter g={g} staffName={staffName} icon="headphones" title={t("room.title")} body={present.length ? t("room.presentNow", { count: present.length, names: present.join(", ") }) : t("group.roomEmpty")} cta={t("room.join")} />)}
+          : <Enter g={g} staffName={staffName} icon="headphones" title={t("room.title")} auto={wants && !active && !left.current} body={present.length ? t("room.presentNow", { count: present.length, names: present.join(", ") }) : t("group.roomEmpty")} cta={t("room.join")} />)}
         {tab === "board" && (room
           ? <Once what={`board:${g.id}`} board><Fill>{(h) => <Suspense fallback={<div className="skeleton rounded-2xl" style={{ height: h }} />}><Whiteboard room={room} height={h} corner={<RoomStrip room={room} bare />} /></Suspense>}</Fill></Once>
           : <Enter g={g} staffName={staffName} auto={!active && !left.current} icon="shapes" title={t("board.title")} body={t("group.boardEmpty")} cta={t("group.openBoard")} />)}

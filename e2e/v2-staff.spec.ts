@@ -20,6 +20,13 @@ test("factor lab: live curve, and grades never reach storage", async ({ page, er
   await page.getByLabel("נוסחה משלכם").fill("x+20");
   await expect(page.getByTestId("factor-saved")).toHaveText("3");
   await expect(page.locator("code")).toHaveText("=round(min(100,[[exam]]+20))");
+  // Another tool and back, or another screen and back: the file and the factor are still there.
+  await page.getByRole("tab", { name: "תמונת מצב" }).click();
+  await page.getByRole("tab", { name: "פקטור" }).click();
+  await expect(page.getByTestId("factor-saved")).toHaveText("3");
+  await go(page, "#/calendar");
+  await open(page, "tab=staff&tool=factor");
+  await expect(page.getByTestId("factor-saved")).toHaveText("3");
   const kept = JSON.stringify([await demoTable(page, "kv"), await demoTable(page, "grades"), await page.evaluate(() => [{ ...localStorage }, { ...sessionStorage }])]);
   expect(kept).not.toMatch(/40\.25|313131313|Zebulon/);
   await expectNoOverflow(page, "factor");
@@ -105,4 +112,34 @@ test("course check and clarifications", async ({ page, errors }) => {
   await expect(text).not.toHaveValue(/נועם|יואב|שיניתי במקום/);
   await page.getByRole("checkbox").last().check();
   await expect(text).toHaveValue(/שיניתי במקום/);
+});
+
+test("live queue: its Havruta room opens beside it, and the queue goes on from any screen", async ({ page, errors, context }) => {
+  void errors;
+  await enterDemo(page, {}, "staff");
+  await open(page, "tab=staff&tool=queue");
+  await page.getByRole("button", { name: /חדר חברותא|יצירת חדר/ }).click();
+  await expect(page.getByLabel(/^חדר או קישור/)).toHaveValue(/#join=/);
+  await page.getByRole("button", { name: /פתיחת התור/ }).click();
+  const link = await page.getByRole("link", { name: "פתיחת מסך הסטודנט" }).getAttribute("href");
+  const pages = context.pages().length;
+  await page.getByRole("link", { name: /כניסה לחדר/ }).click();
+  await expect(page.locator("[data-pane]")).toHaveCount(2);
+  await expect(page.getByRole("timer").first()).toBeVisible();
+  await expect(page.getByText("3 ממתינים")).toBeVisible();
+  expect(context.pages().length).toBe(pages);
+  await expect(page.locator("[data-live-dock]")).toHaveCount(0);
+  // Away from the queue altogether: a new student is still answered.
+  await page.setViewportSize({ width: 375, height: 800 });
+  await go(page, "#/calendar");
+  await expect(page.locator("[data-live-dock]")).toContainText("3 ממתינים");
+  const guest = await context.newPage();
+  await guest.goto(link!);
+  await guest.getByLabel("איך לקרוא לך?").fill("נגה");
+  await guest.getByRole("button", { name: "הצטרפות לתור" }).click();
+  await expect(guest.getByTestId("queue-place")).toContainText("4");
+  await expect(page.locator("[data-live-dock]")).toContainText("4 ממתינים");
+  await expectNoOverflow(page, "queue dock");
+  await page.locator("[data-live-dock]").click();
+  await expect(page.getByText("נגה")).toBeVisible();
 });

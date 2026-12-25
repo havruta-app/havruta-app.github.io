@@ -10,8 +10,10 @@ import { useFocusTrap } from "./useFocusTrap";
 import { missingQuestions, PIN_CATS, asOverride, applyToGroup, emptyGrade, feedbackText, rubricMax, shownTotal, totalFor, type Grade, type Pin, type PinCat, type Question, type Rubric, type Sub } from "../staff/grading";
 import { DEFAULT_RUBRIC, loadOneSubmission, updateWs } from "../staff/workspace";
 import { bestFile, kindByName } from "../staff/submissionFormats";
-import { docKey, dropDed, setTool, stampedPoints, useDedMarks, useDoc, useTool } from "../staff/annotate";
+import { docKey, dropDed, setTool, stampedPoints, useDedMarks, useDoc, useMarkedFiles, useTool } from "../staff/annotate";
 import { keepQuote, quietSave, quoteOf, withQuotes } from "../staff/session";
+import { AttachContext, AttachError, arrived, draftWith, feedbackFilesOn, makeMarked, sent } from "../staff/attach";
+import { useRam } from "../staff/ram";
 import { typing } from "../staff/MarkBar";
 import { parseSnippet, signed, type SnippetSet } from "../staff/snippets";
 import type { Point } from "../staff/aiReview";
@@ -64,6 +66,14 @@ export function GradeDesk({ course, account, a, sub, all, nav, team, grade, grad
   const open = picked ?? bestFile(files, (f) => f.name)?.url ?? TEXT;
   const file = files.find((f) => f.url === open);
   const id = `${a.id}:${sub.groupId && team ? `g${sub.groupId}` : sub.userid}`;
+  // The marked file goes to the student with the grade, unless it is switched off here or in the assignment.
+  const marks = useMarkedFiles(id), markedFiles = useMemo(() => marks.split("\n").filter(Boolean), [marks]);
+  const [filesOn, setFilesOn] = useState<boolean | undefined>(undefined);
+  useEffect(() => { if (marks && !isDemo() && account) void feedbackFilesOn(account, course, a.assignId).then(setFilesOn); }, [!marks, account, a.assignId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [wants, setWants] = useRam(`attach:${a.id}`, true), attaching = markedFiles.length > 0 && wants && filesOn !== false;
+  const attach = useMemo(() => (filesOn === false ? null : { on: wants, toggle: () => setWants(!wants) }), [wants, filesOn]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [busy, setBusy] = useState(false);
+  const [sentFiles, setSentFiles] = useRam<string[]>(`attached:${id}`, []);
   const taken = stampedPoints(useDoc(docKey(id, open)).pages);
   const graderUrl = account && a.cmid ? `${account.siteUrl.replace(/\/$/, "")}/mod/assign/view.php?id=${a.cmid}&action=grader&userid=${sub.userid}` : "";
   const members = useMemo(() => (sub.groupId ? all.filter((s) => s.groupId === sub.groupId).map((s) => s.userid) : [sub.userid]), [all, sub]);
@@ -158,18 +168,26 @@ export function GradeDesk({ course, account, a, sub, all, nav, team, grade, grad
 
   async function toMoodle(then: "stay" | "next") {
     setConfirm(false);
-    if (total === null) return;
+    if (total === null || busy) return;
+    setBusy(true);
     const fb = words().replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/\n/g, "<br>");
     try {
+      const files = attaching ? await makeMarked(markedFiles) : [], group = toGroup && !!sub.groupId;
+      let came: boolean | null = true;
       if (!isDemo()) {
         const { clientFor } = await import("../moodle/sync");
-        const c = await clientFor(account!);
-        await c.saveGrade(a.assignId, sub.userid, total, fb, toGroup && !!sub.groupId);
+        const c = await clientFor(account!), who = { assignId: a.assignId, userid: sub.userid, groupid: sub.groupId };
+        const draft = files.length ? await draftWith(c, { ...who, members: group ? members : undefined }, files.map((f) => f.file)) : undefined;
+        await c.saveGrade(a.assignId, sub.userid, total, fb, group, draft);
+        if (files.length) came = await arrived(c, who, files.map((f) => f.file));
       }
       await save((x) => ({ ...x, comment, savedToMoodle: Date.now() }));
-      toast(isDemo() ? t("grading.savedDemo") : t("grading.saved"), 3500);
+      if (files.length && came !== false) { sent(files); setSentFiles(files.map((f) => f.file.name)); }
+      if (came === false) { toast(t("attach.notThere"), 8000); return; } // stay here, so the file can still be downloaded
+      toast(isDemo() ? t(files.length ? "attach.savedDemo" : "grading.savedDemo") : t(files.length ? "attach.saved" : "grading.saved"), 3500);
       if (then === "next") onNext();
-    } catch (e) { toast(`${t("grading.saveFailed")} ${(e as Error).message}`.trim(), 5000); }
+    } catch (e) { toast(e instanceof AttachError ? t(`attach.err.${e.code}`, { file: e.message }) : `${t("grading.saveFailed")} ${(e as Error).message}`.trim(), 8000); }
+    finally { setBusy(false); }
   }
 
   const pins = g.pins.filter((p) => !p.draft);
@@ -220,7 +238,7 @@ export function GradeDesk({ course, account, a, sub, all, nav, team, grade, grad
 
       <div className={`desk-in ${view.panel ? "open" : ""}`}>
         <div ref={main} className="desk-main" onMouseUp={onSelect} onTouchEnd={onSelect} onKeyUp={onSelect}>
-          {file ? <Suspense fallback={<div className="sv-body animate-pulse bg-slate-100" />}><SubmissionViewer key={file.url} file={file} account={account} submission={id} tabs={tabs} /></Suspense> : (
+          {file ? <Suspense fallback={<div className="sv-body animate-pulse bg-slate-100" />}><AttachContext value={attach}><SubmissionViewer key={file.url} file={file} account={account} submission={id} tabs={tabs} /></AttachContext></Suspense> : (
             <div className="sv">
               <div className="flex border-b border-slate-200 px-2 py-1">{tabs}</div>
               <div className="sv-col"><div ref={box} className="sv-body staff-sub p-4" dir="auto" tabIndex={0} role="region" aria-label={t("desk.onlineText")}>
@@ -282,12 +300,15 @@ export function GradeDesk({ course, account, a, sub, all, nav, team, grade, grad
                   ); })}
                 </ul>
               )}
+              {markedFiles.length > 0 && (filesOn === false
+                ? <p className="rounded-xl pill-warn px-3 py-2 text-xs" data-attach-off>{t("attach.off")}</p>
+                : <label className="flex items-center gap-2 text-sm" data-attach><input type="checkbox" checked={wants} onChange={(e) => setWants(e.target.checked)} /> <span><AppIcon n="clip" /> {t("attach.label", { count: markedFiles.length })}</span></label>)}
               <div className="flex flex-wrap items-center gap-2">
-                <Button variant="subtle" onClick={() => askSave("stay")} disabled={total === null || (!isDemo() && !account)}><AppIcon n="upload" /> {t("grading.toMoodle")}</Button>
+                <Button variant="subtle" onClick={() => askSave("stay")} disabled={busy || total === null || (!isDemo() && !account)}><AppIcon n="upload" /> {t("grading.toMoodle")}</Button>
                 <Button variant="subtle" onClick={() => void navigator.clipboard?.writeText(words()).then(() => toast(t("md.copied")), () => {})} disabled={!words().trim()}><AppIcon n="copy" /> {t("desk.copyFeedback")}</Button>
               </div>
               {total === null && <p className="text-xs text-slate-500">{t("desk.needGrade")}</p>}
-              {g.savedToMoodle && <p className="text-xs text-emerald-700"><AppIcon n="check" /> {t("grading.savedAt", { at: new Date(g.savedToMoodle).toLocaleString() })}</p>}
+              {g.savedToMoodle && <p className="text-xs text-emerald-700"><AppIcon n="check" /> {t("grading.savedAt", { at: new Date(g.savedToMoodle).toLocaleString() })}{sentFiles.length > 0 && <> · <AppIcon n="clip" /> <bdi>{sentFiles.join(", ")}</bdi></>}</p>}
             </section>
 
             {!fetching && <AiReview id={id} course={course.fullname || course.shortname} text={htmlText(text ?? "")} files={files} account={account} rubric={rubric} names={all.map((s) => s.name)} onInsert={insert} onPin={fromAi} />}
@@ -308,7 +329,7 @@ export function GradeDesk({ course, account, a, sub, all, nav, team, grade, grad
         <span className="ms-auto flex items-center gap-2">
           {byQ ? <Button onClick={onNext}>{t("grading.next")} <AppIcon n="next" /></Button> : <>
             <Button variant="subtle" onClick={onNext} aria-label={t("grading.next")} title={t("desk.skip")}><span className="max-sm:hidden">{t("grading.next")} </span><AppIcon n="next" /></Button>
-            <Button onClick={() => askSave("next")} disabled={total === null || (!isDemo() && !account)} title="Ctrl+Enter" data-testid="save-next"><AppIcon n="check" /> {t("desk.saveNext")}</Button></>}
+            <Button onClick={() => askSave("next")} disabled={busy || total === null || (!isDemo() && !account)} title="Ctrl+Enter" data-testid="save-next"><AppIcon n="check" /> {busy ? t("attach.sending") : t("desk.saveNext")}</Button></>}
         </span>
       </div>
 
@@ -318,6 +339,7 @@ export function GradeDesk({ course, account, a, sub, all, nav, team, grade, grad
             <h3 className="font-bold">{t("grading.confirmTitle")}</h3>
             <p className="text-sm">{t("grading.confirmText", { name: sub.name, total, max: rubricMax(rubric) })}{toGroup && sub.groupId ? ` ${t("grading.confirmGroup", { n: members.length })}` : ""}</p>
             <pre className="max-h-40 overflow-auto whitespace-pre-wrap rounded-xl bg-slate-50 p-2 font-sans text-xs" dir="auto">{words() || t("grading.noFeedback")}</pre>
+            {attaching && <p className="flex items-start gap-2 text-sm" data-attach-confirm><AppIcon n="clip" /> <span>{t("attach.confirm", { count: markedFiles.length })}</span></p>}
             {missing.length > 0 && <p className="rounded-xl pill-warn px-3 py-2 text-sm">{t("desk.missing", { list: missing.map((x) => x.label).join(", ") })}</p>}
             <p className="text-xs text-slate-500">{t("grading.confirmNote")}</p>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={quiet} onChange={(e) => setQuiet(e.target.checked)} />{t("desk.quiet")}</label>

@@ -300,3 +300,51 @@ test("syncing one institution asks only that institution", async ({ page }) => {
   await expect(page.getByText(/1 course synced/)).toBeVisible({ timeout: 15_000 });
   expect(new Set(asked)).toEqual(new Set(["moodle.example.org"]));
 });
+
+test("the marked file goes to the student's Moodle feedback with the grade, next to the files already there", async ({ page, errors }) => {
+  void errors;
+  await moodle(page, true);
+  const saved: string[] = [], up: string[] = []; let on = "1", there = ["solution.pdf"];
+  const json = (r: import("@playwright/test").Route, body: unknown) => r.fulfill({ json: body, headers: { "access-control-allow-origin": "*" } });
+  await page.route(`${SITE}/**/feedback_files/**`, (r) => r.fulfill({ body: "old", headers: { "access-control-allow-origin": "*" } }));
+  await page.route(`${SITE}/webservice/upload.php*`, async (r) => {
+    const body = r.request().postDataBuffer()!.toString("latin1"), name = /filename="([^"]+)"/.exec(body)![1];
+    up.push(name); return json(r, [{ itemid: 55, filename: name }]);
+  });
+  await page.route(`${SITE}/webservice/rest/server.php*`, async (r) => {
+    const q = new URLSearchParams(r.request().postData() ?? ""), fn = q.get("wsfunction");
+    if (fn === "mod_assign_get_assignments") return json(r, { courses: [{ id: 5, assignments: [{ id: 11, cmid: 21, name: "HW 1", intro: "", duedate: 0, configs: [{ plugin: "file", subtype: "assignfeedback", name: "enabled", value: on }] }] }] });
+    if (fn === "mod_assign_get_submission_status") return json(r, { feedback: { plugins: [{ type: "file", fileareas: [{ area: "feedback_files", files: there.map((n) => ({ filename: n, fileurl: `${SITE}/webservice/pluginfile.php/9/assignfeedback_file/feedback_files/1/${n}` })) }] }] } });
+    if (fn === "mod_assign_save_grade") { saved.push(q.toString()); there = [...new Set(up)]; return json(r, null); }
+    return r.fallback();
+  });
+  await connect(page);
+  await show(page, "hw.pdf");
+  await expect.poll(() => drawn(page)).toBeGreaterThan(20);
+  const layer = page.locator('[data-page="1"]').getByTestId("marks");
+  await expect(page.locator("[data-attach]")).toHaveCount(0); // nothing marked, nothing to attach
+  await page.keyboard.press("p");
+  const b = (await layer.boundingBox())!;
+  await page.mouse.move(b.x + 60, b.y + 60); await page.mouse.down(); await page.mouse.move(b.x + 160, b.y + 90, { steps: 5 }); await page.mouse.up();
+  await expect(layer).toHaveAttribute("data-marks", "1");
+  await expect(page.locator("[data-attach] input")).toBeChecked();
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/attach.png` });
+  await page.locator("[data-scores] input").first().fill("9");
+  let downloads = 0; page.on("download", () => downloads++);
+  await page.getByRole("button", { name: "Save to Moodle" }).click();
+  await expect(page.locator("[data-attach-confirm]")).toBeVisible();
+  expect(up).toEqual([]); // nothing leaves before the confirmation
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/attach-confirm.png` });
+  await page.getByRole("dialog", { name: /Save this grade/ }).getByRole("button", { name: /^Yes/ }).click();
+  await expect(page.getByText("The grade and the marked file are in Moodle")).toBeVisible();
+  expect(up).toEqual(["solution.pdf", "hw_graded.pdf"]);
+  expect(saved).toHaveLength(1); expect(saved[0]).toContain("plugindata%5Bfiles_filemanager%5D=55");
+  expect(downloads).toBe(0);
+  // Switched off by the grader: the grade alone, and Moodle's files are left as they are.
+  await page.getByTestId("attach-marked").click();
+  await page.getByRole("button", { name: "Save to Moodle" }).click();
+  await expect(page.locator("[data-attach-confirm]")).toHaveCount(0);
+  await page.getByRole("dialog", { name: /Save this grade/ }).getByRole("button", { name: /^Yes/ }).click();
+  await expect.poll(() => saved.length).toBe(2); expect(saved[1]).not.toContain("files_filemanager");
+  void on;
+});

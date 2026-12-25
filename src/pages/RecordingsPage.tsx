@@ -87,6 +87,18 @@ export function RecordingsPage() {
               const look = courseLook(c);
               const s = site(c);
               const count = r.items.length + r.blockLinks.length;
+              // Nothing to open: one quiet line, with the places to look.
+              if (!count) return (
+                <div key={c.id} data-rec-none style={look.vars} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-sm">
+                  <span className="h-6 w-1.5 shrink-0 rounded-full" style={{ background: "var(--course-accent)" }} aria-hidden />
+                  <span className="min-w-0 break-words font-medium text-slate-700">{courseName(c, prefs)}</span>
+                  <span className="text-xs text-slate-500">{r.hasBlock ? t("rec.inMoodle") : t("rec.none")}</span>
+                  {s && <span className="flex gap-1 sm:ms-auto">
+                    <a className="act" href={coursePageUrl(s, c.moodleId)} target="_blank" rel="noopener noreferrer">{t("rec.coursePage")}</a>
+                    {!r.hasBlock && <a className="act" href={courseToolsUrl(s, c.moodleId)} target="_blank" rel="noopener noreferrer">{t("rec.tools")}</a>}
+                  </span>}
+                  <Suspense fallback={null}><MarkRecording sections={data!.by.get(c.id) ?? []} /></Suspense>
+                </div>);
               return (
                 <details key={`${c.id}:${!!q.trim() || !!view.picked}`} data-rec-course style={look.vars} open={!!q.trim() || !!view.picked} className="group">
                   <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3 px-4 py-2 row [&::-webkit-details-marker]:hidden">
@@ -100,13 +112,6 @@ export function RecordingsPage() {
                       {r.items.map((i) => <RecordingRow key={i.id} courseId={c.id} id={i.id} href={i.href} name={i.name} sub={i.section} host={i.host} st={data!.states[c.id]?.[i.id]} />)}
                       {r.blockLinks.map((l) => <RecordingRow key={l.href} courseId={c.id} id={`b:${l.href}`} href={l.href} name={l.title} sub={t("rec.fromBlock")} st={data!.states[c.id]?.[`b:${l.href}`]} />)}
                     </ul>
-                    {!count && s && (
-                      <p className="px-2 py-2 text-xs text-slate-500">
-                        {r.hasBlock ? t("rec.blockOpen") : t("rec.lookingFor")}{" "}
-                        <a className="text-brand-700 hover:underline" href={coursePageUrl(s, c.moodleId)} target="_blank" rel="noopener noreferrer">{t("rec.coursePage")}</a>{" · "}
-                        <a className="text-brand-700 hover:underline" href={courseToolsUrl(s, c.moodleId)} target="_blank" rel="noopener noreferrer">{t("rec.tools")}</a>
-                      </p>
-                    )}
                     <div className="px-2"><Suspense fallback={null}><MarkRecording sections={data!.by.get(c.id) ?? []} /></Suspense></div>
                   </div>
                 </details>

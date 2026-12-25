@@ -108,12 +108,25 @@ export const docKey = (submission: string, file: string) => `${submission}|${fil
 export const getDoc = (key: string) => docs.get(key) ?? EMPTY;
 export function editDoc(key: string, fn: (d: Doc) => Doc) { const cur = getDoc(key), next = fn(cur); if (next !== cur) { docs.set(key, next); tell(); } }
 /** Forget every mark: leaving the course, or logging out. */
-export function clearMarks() { if (docs.size) { docs.clear(); saved.clear(); tell(); } }
+export function clearMarks() { makers.clear(); if (docs.size) { docs.clear(); saved.clear(); tell(); } }
 /** Remembers what was already downloaded, to warn before the tab closes with marks that were not. */
 const saved = new Map<string, Pages>();
 export const markSaved = (key: string) => void saved.set(key, getDoc(key).pages);
 export const unsavedMarks = () => [...docs].some(([k, d]) => countMarks(d.pages) > 0 && saved.get(k) !== d.pages);
 export const useDoc = (key: string) => useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, () => getDoc(key));
+
+/** How to make the marked PDF of each file that was opened. It holds the file itself, so only the latest ones are kept. */
+export type Make = (pages: Pages) => Promise<{ bytes: Uint8Array; redrawn: boolean }>;
+export const makers = new Map<string, { name: string; make: Make }>();
+const KEEP = 20;
+export function canMake(key: string, name: string, make: Make) {
+  makers.delete(key); makers.set(key, { name, make });
+  for (const k of [...makers.keys()]) { if (makers.size <= KEEP) break; if (k !== key && !countMarks(getDoc(k).pages)) makers.delete(k); }
+  while (makers.size > KEEP * 2) makers.delete(makers.keys().next().value!);
+}
+/** The files of this submission that have marks on them, one key in a line. */
+const marked = (submission: string) => mineOf(submission).filter(([, d]) => countMarks(d.pages) > 0).map(([k]) => k).sort().join("\n");
+export const useMarkedFiles = (submission: string) => useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, () => marked(submission));
 
 /* ---------- marks that stand for a deduction in the grade ---------- */
 const mineOf = (submission: string) => [...docs].filter(([k]) => k.startsWith(`${submission}|`));

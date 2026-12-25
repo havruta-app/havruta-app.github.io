@@ -5,6 +5,9 @@ import { toPercent } from "./stats";
 
 export interface ItemStats { id: number; name: string; values: (number | null)[]; min: number; max: number }
 
+/** Kept in memory while the page is open (staff/ram.ts). */
+export interface ClassGrades { items: ItemStats[]; at: number }
+
 export async function loadClassItems(course: Course, account: Account, totalLabel: string): Promise<ItemStats[]> {
   const c = await clientFor(account);
   // userid 0 = every student; Moodle allows it only to people who can see all grades in the course.

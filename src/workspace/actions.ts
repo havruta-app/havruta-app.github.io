@@ -1,6 +1,7 @@
 /** Everything the tab bar, the shortcuts and quick search do with tabs. Loaded with them, not with the first screen. */
 import {
   KEEP_CLOSED, MAX_TABS, apply, clampRatio, cleanRoute, closeSplit, focusedId, fresh, getState, here, makeTab, outside, put, setTab, show, tabOf, type WorkspaceState,
+  isEnabled,
 } from "./workspaceStore";
 
 export const NEW_TAB = "#/new";
@@ -61,6 +62,8 @@ export const openTab = (route: string, o?: OpenOptions) => { if (!outside(route)
 const upToDate = () => { const s = getState(), id = focusedId(s); return outside(location.hash) || tabOf(s, id)?.route === here() ? s : setTab(s, id, { route: here() }); };
 export const closeTab = (id: string) => apply(close(upToDate(), id), false);
 export const closeOtherTabs = (id: string) => apply(closeOthers(upToDate(), id), false);
+/** Next to what is on the screen now, where there is room for two; on a phone, in its place. */
+export const openBeside = (route: string) => { if (isEnabled()) openTab(route, { inSplit: true }); else location.hash = route; };
 export const swapPanes = () => apply(swap(getState()));
 export const reorderTabs = (from: number, to: number) => put(reorder(getState(), from, to));
 export const duplicateTab = (id: string) => { const t = tabOf(getState(), id); if (t) openTab(id === focusedId(getState()) ? here() : t.route, { duplicate: true }); };

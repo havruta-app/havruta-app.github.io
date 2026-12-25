@@ -1,64 +1,28 @@
-/**
- * The teacher's side of the live queue and the pulse. This tab is the "server": it holds the session (in
- * sessionStorage, gone when the tab closes) and sends students the current state. Students' names stay here.
- */
-import { useCallback, useEffect, useRef, useState } from "react";
+/** The teacher's side of the live queue and the pulse. The session itself runs in staff/liveSessions.ts. */
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import QRCode from "qrcode";
 import type { Course } from "../db/db";
 import { isDemo } from "../demo/mode";
 import { courseName } from "../courses/prefs";
-import { badLocation, safeHref } from "../lib/safe";
-import { avgMinutes, callNext, endQueue, finishNow, liveUrl, newNonce, newPulse, newQueue, newSession, openChannel, paceCounts, PACES, pulseMsg, pulseView, queueMsg, queueView, removeFrom, type Channel, type LiveSecret, type LiveType, type PulseState, type QueueState } from "../staff/live";
+import { badLocation } from "../lib/safe";
+import { avgMinutes, callNext, endQueue, finishNow, liveUrl, newNonce, newPulse, newQueue, newSession, paceCounts, PACES, pulseMsg, pulseView, queueMsg, queueView, removeFrom, type LiveType, type PulseState, type QueueState } from "../staff/live";
+import { liveSession, useLiveSessions, type Rules } from "../staff/liveSessions";
+import { queueShown } from "../staff/liveFlag";
+import { RoomLink, roomHere } from "./RoomLink";
 import { useFocusTrap } from "./useFocusTrap";
 import { toast } from "./fx";
 import { Alert, Button, Card, Field, Input } from "./ui";
 import { AppIcon, IconBadge } from "./ui/AppIcons";
 
 const endPulse = (s: PulseState): PulseState => ({ ...s, ended: true });
-type Live<S> = { secret: LiveSecret; state: S };
-function useHost<S extends { ended: boolean }>(courseId: string, type: LiveType, onMsg: (s: S, m: Record<string, unknown>, pk: string, now: number) => S, view: (s: S) => object, finish: (s: S) => S) {
-  const key = `havruta.live.${isDemo() ? "demo." : ""}${type}.${courseId}`;
-  const [live, setLive] = useState<Live<S> | null>(() => { try { return JSON.parse(sessionStorage.getItem(key) ?? "null") as Live<S> | null; } catch { return null; } });
-  const [ok, setOk] = useState<boolean | null>(null);
-  const ref = useRef(live), ch = useRef<Channel | null>(null), timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined), last = useRef(0);
-  const fns = useRef({ onMsg, view, finish });
-  fns.current = { onMsg, view, finish };
-
-  const put = useCallback((l: Live<S> | null) => {
-    ref.current = l; setLive(l);
-    try { if (l) sessionStorage.setItem(key, JSON.stringify(l)); else sessionStorage.removeItem(key); } catch { /* private mode: lives in memory */ }
-  }, [key]);
-  const send = useCallback(async () => {
-    clearTimeout(timer.current); timer.current = undefined; last.current = Date.now();
-    if (ref.current && ch.current) setOk(await ch.current.send({ ...fns.current.view(ref.current.state), n: Date.now() }).catch(() => false));
-  }, []);
-  // Several joins at once go out as one message: relays limit how often one key may write.
-  const soon = useCallback(() => { timer.current ??= setTimeout(() => void send(), Math.max(250, 1500 - (Date.now() - last.current))); }, [send]);
-  const change = useCallback((fn: (s: S) => S) => {
-    const cur = ref.current;
-    if (!cur) return;
-    const state = fn(cur.state);
-    if (state !== cur.state) { put({ ...cur, state }); soon(); }
-  }, [put, soon]);
-
-  const id = live?.secret.id;
-  useEffect(() => {
-    if (!id || !ref.current) return;
-    let dead = false;
-    void openChannel(ref.current.secret, ref.current.secret.sk, (m, pk) => { if (m.t !== "hello") change((s) => fns.current.onMsg(s, m, pk, Date.now())); soon(); /* also after a repeat: the student missed the last answer */ })
-      .then((c) => { if (dead) c.close(); else { ch.current = c; void send(); } }, () => setOk(false));
-    const beat = setInterval(() => void send(), 25_000);
-    return () => { dead = true; clearInterval(beat); clearTimeout(timer.current); timer.current = undefined; ch.current?.close(); ch.current = null; };
-  }, [id, change, send, soon]);
-
-  return {
-    live, ok, change,
-    start: (state: S) => put({ secret: newSession(type, isDemo()), state }),
-    end: async () => { const cur = ref.current; if (!cur) return; put({ ...cur, state: fns.current.finish(cur.state) }); await send(); },
-    clear: () => put(null),
-  };
+const QUEUE = { onMsg: queueMsg, view: queueView, finish: endQueue }, PULSE = { onMsg: pulseMsg, view: pulseView, finish: endPulse };
+/** The running session of this course (staff/liveSessions.ts). It goes on when this screen is left. */
+function useHost<S extends { ended: boolean }>(courseId: string, type: LiveType, rules: Rules<S>) {
+  useLiveSessions();
+  const s = liveSession(courseId, type, rules);
+  return { live: s.live, ok: s.ok, change: s.change, start: (state: S) => s.put({ secret: newSession(type, isDemo()), state }), end: () => s.end(), clear: () => s.put(null) };
 }
 
 function Share({ url, title }: { url: string; title: string }) {
@@ -97,16 +61,17 @@ function Status({ ok, demo }: { ok: boolean | null; demo: boolean }) {
 
 const fakePk = () => [...crypto.getRandomValues(new Uint8Array(32))].map((b) => b.toString(16).padStart(2, "0")).join("");
 
-export function QueueHost({ course }: { course: Course }) {
+export function QueueHost({ course, shown }: { course: Course; shown: boolean }) {
   const { t } = useTranslation();
-  const h = useHost<QueueState>(course.id, "queue", queueMsg, queueView, endQueue);
+  useEffect(() => (shown ? queueShown() : undefined), [shown]);
+  const h = useHost<QueueState>(course.id, "queue", QUEUE);
   const [title, setTitle] = useState(() => t("live.queueName", { course: courseName(course) }));
   const [room, setRoom] = useState("");
   const [max, setMax] = useState(0);
   const [now, setNow] = useState(Date.now());
   useEffect(() => { const i = setInterval(() => setNow(Date.now()), 10_000); return () => clearInterval(i); }, []);
   const s = h.live?.state;
-  const badRoom = badLocation(room);
+  const badRoom = badLocation(room) && !roomHere(room);
 
   if (!h.live || !s) return (
     <Card className="space-y-3">
@@ -149,7 +114,7 @@ export function QueueHost({ course }: { course: Course }) {
           <div className="flex flex-wrap gap-2">
             <Button disabled={!s.list.length} onClick={() => h.change((x) => callNext(x, Date.now()))}><AppIcon n="megaphone" /> {t("live.next")}</Button>
             <Button variant="subtle" aria-pressed={s.paused} onClick={() => h.change((x) => ({ ...x, paused: !x.paused }))}>{s.paused ? <><AppIcon n="play" /> {t("live.resume")}</> : <><AppIcon n="pause" /> {t("live.pause")}</>}</Button>
-            {safeHref(s.room) && <a href={safeHref(s.room)} target="_blank" rel="noopener noreferrer" className="act"><AppIcon n="video" /> {t("live.enterRoom")}</a>}
+            <RoomLink room={s.room} beside className="act"><AppIcon n="video" /> {t("live.enterRoom")}</RoomLink>
             {h.live.secret.demo && <Button variant="ghost" onClick={() => h.change((x) => queueMsg(x, { t: "join", j: newNonce(), name: t("live.demoName", { n: x.served + x.list.length + 1 }), q: "" }, fakePk(), Date.now()))}><AppIcon n="plus" /> {t("live.demoAdd")}</Button>}
           </div>
           {!s.list.length ? <p className="rounded-xl border border-dashed border-slate-300 p-4 text-center text-sm text-slate-500">{t("live.emptyQueue")}</p> : (
@@ -168,7 +133,7 @@ export function QueueHost({ course }: { course: Course }) {
 const PACE_LOOK = { fast: "fill-amber-400", ok: "fill-emerald-600", slow: "fill-sky-600" } as const;
 export function PulseHost({ course }: { course: Course }) {
   const { t } = useTranslation();
-  const h = useHost<PulseState>(course.id, "pulse", pulseMsg, pulseView, endPulse);
+  const h = useHost<PulseState>(course.id, "pulse", PULSE);
   const s = h.live?.state, demo = isDemo();
   // Demo mode: an invented class answers over a few seconds.
   const change = h.change, running = !!s && !s.ended;

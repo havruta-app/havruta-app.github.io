@@ -6,6 +6,7 @@
  * Where the network blocks a direct connection, everything but sound and picture (board, timer, notes, chat) goes through
  * the relays instead, encrypted with the group key like the signaling.
  */
+import { byPerson, Sessions } from "./presence";
 import { chunks, cleanLines, keptLines, mergeChat, type Line, type Talk } from "./roomTalk";
 import { cleanCard, type ProfileCard } from "../profile";
 import { SimplePool, finalizeEvent, generateSecretKey, getPublicKey, verifyEvent, type Event } from "nostr-tools";
@@ -39,7 +40,7 @@ export const MESH_LIMIT = 6;
 // ---------- signaling ----------
 
 export type SignalMsg =
-  | { type: "hello"; from: string; name: string; ts: number }
+  | { type: "hello"; from: string; name: string; ts: number; /** see presence.ts */ dev?: string; who?: string; since?: number }
   | { type: "bye"; from: string; ts: number }
   | { type: "signal"; from: string; name: string; to: string; ts: number; description?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit | null }
   /** Room messages for people without a direct connection to me: deflated JSON of DataMsg[]. */
@@ -47,6 +48,8 @@ export type SignalMsg =
 
 export interface SignalTransport {
   send(msg: SignalMsg): Promise<void>;
+  /** Gets a message ready so that it can go out at once, while the page is closing. */
+  ready?(msg: SignalMsg): Promise<() => void>;
   /** Returns an unsubscribe function. */
   listen(onMsg: (m: SignalMsg) => void, /** the connections were replaced: something may have been missed */ onRenew?: (/** the group has a new key: everyone in the room meets again with it */ newKey?: boolean) => void): () => void;
 }
@@ -75,6 +78,13 @@ export async function nostrTransport(group: Group): Promise<SignalTransport> {
       sentAt = Date.now();
       const now = Date.now(), free = urls.filter((u) => (resting.get(u) ?? 0) < now), to = free.length ? free : urls;
       await Promise.allSettled(pool.publish(to, ev).map((p, i) => p.catch((e) => { if (/rate-limit|banned/.test(String((e as Error)?.message ?? e))) resting.set(to[i], Date.now() + 120_000); })));
+    },
+    async ready(msg) {
+      const content = await encryptForGroup(key, JSON.stringify(msg));
+      return () => {
+        const ev = finalizeEvent({ kind: SIGNAL_KIND, created_at: realSec(), tags: [["t", "havruta-rtc"], ["g", tag]], content }, sk);
+        for (const p of pool.publish(urls, ev)) p.catch(() => {});
+      };
     },
     listen(onMsg, onRenew) {
       const seen = new Set<string>();
@@ -113,15 +123,20 @@ export async function nostrTransport(group: Group): Promise<SignalTransport> {
 /** Who is in the room right now, without joining it. */
 export async function watchPresence(group: Group, onCount: (names: string[]) => void): Promise<() => void> {
   const t = await nostrTransport(group);
-  const seen = new Map<string, { name: string; at: number }>();
+  const seen = new Map<string, { id: string; name: string; at: number; who?: string }>(), sessions = new Sessions();
   const report = () => {
     const now = Date.now();
     for (const [id, p] of seen) if (now - p.at > PEER_TIMEOUT) seen.delete(id);
-    onCount([...seen.values()].map((p) => p.name));
+    onCount(byPerson([...seen.values()]).others.map((p) => p.sessions[0].name));
   };
   const stop = t.listen((m) => {
-    if (m.type === "hello") seen.set(m.from, { name: m.name, at: Date.now() });
-    if (m.type === "bye") seen.delete(m.from);
+    if (sessions.late(m)) return;
+    if (m.type === "hello") {
+      const { ok, replaced } = sessions.hello(m);
+      for (const id of replaced) seen.delete(id);
+      if (ok) seen.set(m.from, { id: m.from, name: m.name, at: Date.now(), who: sessions.who(m.from) });
+    }
+    if (m.type === "bye") { sessions.end(m.from, m.ts); seen.delete(m.from); }
     report();
   });
   const timer = setInterval(report, 5_000);
@@ -167,7 +182,7 @@ const fromWire = (w: WireTimer): TimerState => ({ phase: w.phase, running: w.run
 export const timeLeft = (s: TimerState) => Math.max(0, s.running ? s.endsAt - Date.now() : s.remainingMs);
 export const freshTimer = (phase: "focus" | "break" = "focus", ts = 0): TimerState => ({ phase, running: false, remainingMs: (phase === "focus" ? FOCUS_MIN : BREAK_MIN) * 60_000, endsAt: 0, ts });
 
-export interface PeerView { id: string; name: string; card?: ProfileCard; /** relay: no direct connection, so everything but sound and picture goes through the message relays */ status: "connecting" | "connected" | "failed" | "relay"; stream?: MediaStream; /** sending live video now */ video: boolean; /** direct, or relayed through TURN */ path?: "p2p" | "turn" }
+export interface PeerView { id: string; name: string; who?: string; card?: ProfileCard; /** relay: no direct connection, so everything but sound and picture goes through the message relays */ status: "connecting" | "connected" | "failed" | "relay"; stream?: MediaStream; /** sending live video now */ video: boolean; /** direct, or relayed through TURN */ path?: "p2p" | "turn" }
 
 export type VideoKind = "camera" | "screen";
 /** Mesh rooms send one copy per participant, so video stays light. */
@@ -342,7 +357,11 @@ class PeerConn {
 export class StudyRoom {
   /** Set before starting, only when the student chose to show it. */
   card?: ProfileCard;
-  readonly me = { id: crypto.randomUUID(), name: "" };
+  readonly me = { id: crypto.randomUUID(), name: "", since: Date.now() };
+  /** This browser, inside this group (presence.ts). */
+  device?: string;
+  private sessions = new Sessions();
+  private sayBye?: () => void;
   peers = new Map<string, PeerConn>();
   chat: ChatLine[] = [];
   /** Counts what I wrote myself (notes and chat), for roomTalk.ts. */
@@ -384,8 +403,13 @@ export class StudyRoom {
     await this.hello();
     this.tick = setInterval(() => { void this.hello(); this.prune(); }, HELLO_EVERY);
     addEventListener("online", this.onNetChange);
+    addEventListener("pagehide", this.onHide); addEventListener("pageshow", this.onShow);
     (navigator as Navigator & { connection?: EventTarget }).connection?.addEventListener?.("change", this.onNetChange);
   }
+
+  /** The page is closing or being refreshed: say so, or everyone keeps seeing me for half a minute. */
+  private onHide = () => { this.sayBye?.(); };
+  private onShow = (e: PageTransitionEvent) => { if (e.persisted) void this.hello(); };
 
   /** The device changed networks: ask every connection for fresh routes. */
   private onNetChange = () => { for (const p of this.peers.values()) { try { p.pc.restartIce(); } catch { /* closed */ } } };
@@ -416,12 +440,15 @@ export class StudyRoom {
     }
   }
 
+  private left = false;
   async leave() {
     clearInterval(this.tick);
     if (this.outTimer) { clearTimeout(this.outTimer); this.flush(); }
     removeEventListener("online", this.onNetChange);
+    removeEventListener("pagehide", this.onHide); removeEventListener("pageshow", this.onShow);
     (navigator as Navigator & { connection?: EventTarget }).connection?.removeEventListener?.("change", this.onNetChange);
     if (this.presenter?.id === this.me.id) this.broadcast({ t: "present", on: false, ts: Date.now() });
+    this.left = true; // nothing after the goodbye, or others would see me again
     await this.transport.send({ type: "bye", from: this.me.id, ts: Date.now() }).catch(() => {});
     this.stop?.();
     for (const p of this.peers.values()) p.close();
@@ -438,14 +465,23 @@ export class StudyRoom {
 
   view(): PeerView[] {
     return [...this.peers.values()].map((p) => ({
-      id: p.id, name: p.name, card: p.card, status: p.relay ? "relay" : p.status, stream: p.stream, path: p.path,
+      id: p.id, name: p.name, who: this.sessions.who(p.id), card: p.card,
+      // Through the relays, once they answered: until then it may be someone who is already gone.
+      status: p.relay ? (p.synced ? "relay" : "connecting") : p.status, stream: p.stream, path: p.path,
       video: !!p.stream?.getVideoTracks().some((t) => t.readyState === "live" && !t.muted),
     }));
   }
 
-  private hello() { return this.transport.send({ type: "hello", from: this.me.id, name: this.me.name, ts: Date.now() }).catch(() => {}); }
+  private hello() {
+    if (this.left) return Promise.resolve();
+    void this.transport.ready?.({ type: "bye", from: this.me.id, ts: Date.now() }).then((f) => { this.sayBye = f; }, () => {});
+    return this.transport.send({ type: "hello", from: this.me.id, name: this.me.name, ts: Date.now(), dev: this.device, who: this.authorKey || undefined, since: this.me.since }).catch(() => {});
+  }
+  /** The people here, me first: one entry for each person, whatever number of devices they came in with. */
+  people() { return byPerson(this.view(), this.authorKey || undefined); }
 
   signal(part: { to: string; description?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit | null }) {
+    if (this.left) return Promise.resolve();
     return this.transport.send({ type: "signal", from: this.me.id, name: this.me.name, ts: Date.now(), ...part });
   }
 
@@ -463,9 +499,15 @@ export class StudyRoom {
   }
 
   private onSignal(m: SignalMsg) {
-    if (!m || m.from === this.me.id) return;
-    if (m.type === "hello") this.peer(m.from, m.name);
-    else if (m.type === "bye") this.drop(m.from);
+    if (this.left || !m || m.from === this.me.id) return;
+    if (this.sessions.late(m)) return;
+    if (m.type === "hello") {
+      if (m.dev && m.dev === this.device && m.ts <= this.me.since) return; // me, before I came in again
+      const { ok, replaced } = this.sessions.hello(m);
+      for (const id of replaced) this.drop(id);
+      if (ok) this.peer(m.from, m.name);
+    }
+    else if (m.type === "bye") { this.sessions.end(m.from, m.ts); this.drop(m.from); }
     else if (m.type === "signal" && m.to === this.me.id) {
       let p = this.peer(m.from, m.name);
       const sid = m.description ? sidOf(m.description) : "";
@@ -540,7 +582,7 @@ export class StudyRoom {
         for (const m of this.chatMsgs()) this.relayTo([p.id], [m]);
         if (this.hasBoard()) for (const part of snapshotParts({ ...this.board, els: Object.fromEntries(Object.entries(this.board.els).filter(([, e]) => e.kind !== "image")) }, PART)) this.relayTo([p.id], [{ t: "wb2snap", ...(part as { els: El[] }) }]);
       } else if (d && d.t !== "cur" && d.t !== "present") {
-        if (d.t === "state") p.synced = true;
+        if (d.t === "state" && !p.synced) { p.synced = true; this.emit(); }
         try { this.onData(p, d); } catch { /* ignore malformed */ }
       }
     }
@@ -555,7 +597,10 @@ export class StudyRoom {
   private prune() {
     const now = Date.now();
     for (const p of this.peers.values()) {
-      if (p.direct) continue;
+      if (p.direct) { // a channel still open to someone who has gone silent for good is of no use
+        if (!p.sure && now - p.lastSeen > PEER_TIMEOUT) this.drop(p.id);
+        continue;
+      }
       if (now - p.lastSeen > PEER_TIMEOUT) { this.drop(p.id); continue; }
       if (p.relay && !p.synced) this.askSync(p);
       if (p.polite) continue; // the other side starts, and starts over

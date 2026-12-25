@@ -9,7 +9,7 @@ export const EDGE_ADDONS_URL: string = "https://microsoftedge.microsoft.com/addo
 /** In review. */
 export const FIREFOX_ADDONS_URL: string = "";
 /** The version live in each store. Raise it once that store approves an update: features that need a newer one say so until then. */
-export const STORE_VERSIONS: Record<Store["id"], string> = { chrome: "0.9.0", edge: "0.12.0", firefox: "0.12.0" };
+export const STORE_VERSIONS: Record<Store["id"], string> = { chrome: "0.9.0", edge: "0.12.1", firefox: "0.12.0" };
 /** The first version that works where Moodle gives the key only right after a login (Haifa): it logs in again by itself. */
 export const RELOGIN_VERSION = "0.12.0";
 /** The first version that does so also for a student who is not logged in to Moodle. For 0.12.0 the connect screen asks for that login first. */

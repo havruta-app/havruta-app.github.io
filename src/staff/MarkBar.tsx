@@ -1,7 +1,8 @@
 /** The marking tools above a page, and the button that downloads the marked file. */
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { INKS, MARKERS, PEN_W, STAMPS, clearPage, countMarks, editDoc, getDoc, markSaved, pointsStamp, redo, setTool, stampColor, undo, useDoc, useTool, type Pages, type Tool } from "./annotate";
+import { AttachContext } from "./attach";
+import { canMake, type Make, INKS, MARKERS, PEN_W, STAMPS, clearPage, countMarks, editDoc, getDoc, markSaved, pointsStamp, redo, setTool, stampColor, undo, useDoc, useTool, type Tool } from "./annotate";
 import { gradedName } from "./gradedName";
 import { AppIcon } from "../components/ui/AppIcons";
 import { toast } from "../components/fx";
@@ -10,13 +11,14 @@ const KEYS: Record<string, Tool> = { KeyV: "select", KeyP: "pen", KeyH: "hl", Ke
 const TOOLS: [Tool, string, string][] = [["select", "pointer", "V"], ["pen", "pencil", "P"], ["hl", "mark", "H"], ["text", "text", "T"], ["stamp", "checkCircle", "S"], ["eraser", "eraser", "E"]];
 export const typing = (e: Event) => { const el = e.target as HTMLElement; return el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName); };
 
-export function MarkBar({ dkey, page, name, make }: { dkey: string; page: number; name: string; make: (pages: Pages) => Promise<{ bytes: Uint8Array; redrawn: boolean }> }) {
+export function MarkBar({ dkey, page, name, make }: { dkey: string; page: number; name: string; make: Make }) {
   const { t } = useTranslation();
   const doc = useDoc(dkey), tl = useTool(), count = countMarks(doc.pages);
   const [menu, setMenu] = useState<"" | "style" | "stamps">("");
   const [custom, setCustom] = useState("");
   const [busy, setBusy] = useState(false);
-  const box = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDivElement>(null), attach = useContext(AttachContext);
+  useEffect(() => { canMake(dkey, name, make); }); // so it can go to Moodle with the grade, also from another file's tab
   useEffect(() => {
     if (!menu) return;
     const away = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) setMenu(""); };
@@ -77,8 +79,11 @@ export function MarkBar({ dkey, page, name, make }: { dkey: string; page: number
       {act("undo", t("marks.undo"), () => editDoc(dkey, undo), !doc.undo.length, "Ctrl+Z")}
       {act("redo", t("marks.redo"), () => editDoc(dkey, redo), !doc.redo.length, "Ctrl+Y")}
       {act("trash", t("marks.clear"), () => { if (confirm(t("marks.clearConfirm", { n: page }))) editDoc(dkey, (d) => clearPage(d, page)); }, !doc.pages[page]?.length)}
+      {attach && count > 0 && <button type="button" aria-pressed={attach.on} onClick={attach.toggle} data-testid="attach-marked" title={t(attach.on ? "attach.onHint" : "attach.offHint")}
+        className={`ms-auto inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-[11px] font-medium sm:text-xs ${attach.on ? "bg-emerald-50 text-emerald-800" : "text-slate-600 hover:bg-slate-100"}`}>
+        <AppIcon n={attach.on ? "check" : "clip"} /> {t("attach.bar")}</button>}
       <button type="button" onClick={() => void exportIt()} disabled={!count || busy} title={count ? t("marks.keepHint") : t("marks.exportHint")} data-testid="export-marked"
-        className="ms-auto inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-lg bg-brand-700 px-2 text-[11px] sm:px-3 sm:text-xs font-medium text-white hover:bg-brand-800 disabled:opacity-40">
+        className={`${attach && count > 0 ? "" : "ms-auto "}inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-lg bg-brand-700 px-2 text-[11px] sm:px-3 sm:text-xs font-medium text-white hover:bg-brand-800 disabled:opacity-40`}>
         <AppIcon n="download" /> {busy ? t("marks.making") : t("marks.export")}{count > 0 && <span className="rounded-full bg-white/20 px-1.5 tabular-nums" aria-label={t("marks.count", { count })}>{count}</span>}
       </button>
       </span>

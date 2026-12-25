@@ -7,6 +7,7 @@ import { cleanPulseView, cleanQueueView, newNonce, openChannel, PACES, parseLive
 import { safeHref } from "../lib/safe";
 import { Alert, Button, Card, Field, Input } from "../components/ui";
 import { go } from "../components/hooks";
+import { RoomLink } from "../components/RoomLink";
 import { AppIcon, IconBadge, type IconName } from "../components/ui/AppIcons";
 
 const read = <T,>(s: Storage, k: string): T | null => { try { return JSON.parse(s.getItem(k) ?? "null") as T | null; } catch { return null; } };
@@ -108,7 +109,7 @@ function QueueGuest({ live }: { live: LiveRef }) {
       {called ? (
         <Card className="space-y-3 text-center ring-2 ring-emerald-600"><IconBadge n="bell" tone="mint" size={56} className="animate-float" />
           <p className="text-2xl font-extrabold text-emerald-800" role="alert">{t("liveGuest.yourTurn")}</p>
-          {room ? <a href={room} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center rounded-lg bg-brand-700 px-4 font-semibold text-white hover:bg-brand-800"><AppIcon n="video" /> {t("live.enterRoom")}</a> : view.room ? <p className="break-words font-medium" dir="auto"><AppIcon n="place" /> {view.room}</p> : <p className="text-sm text-slate-600">{t("liveGuest.goIn")}</p>}
+          {room ? <RoomLink room={room} className="inline-flex min-h-11 items-center rounded-lg bg-brand-700 px-4 font-semibold text-white hover:bg-brand-800"><AppIcon n="video" /> {t("live.enterRoom")}</RoomLink> : view.room ? <p className="break-words font-medium" dir="auto"><AppIcon n="place" /> {view.room}</p> : <p className="text-sm text-slate-600">{t("liveGuest.goIn")}</p>}
         </Card>
       ) : active ? (
         <Card className="space-y-3 text-center" >{place ? <div aria-live="polite" data-testid="queue-place">

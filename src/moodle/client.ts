@@ -152,7 +152,7 @@ export class MoodleClient {
   }
 
   assignments(courseids: number[]) {
-    return this.call<{ courses: { id: number; assignments: { id: number; cmid: number; name: string; intro: string; duedate: number }[] }[] }>("mod_assign_get_assignments", { courseids });
+    return this.call<{ courses: { id: number; assignments: { id: number; cmid: number; name: string; intro: string; duedate: number; configs?: { plugin: string; subtype: string; name: string; value: string }[] }[] }[] }>("mod_assign_get_assignments", { courseids });
   }
 
   /**
@@ -307,14 +307,14 @@ export class MoodleClient {
 
   /** One student's submission as the grader sees it (with the group's submission in team assignments). */
   submissionFor(assignid: number, userid: number, groupid?: number) {
-    return this.call<{ lastattempt?: { submission?: RawSubmission; teamsubmission?: RawSubmission } }>("mod_assign_get_submission_status", groupid ? { assignid, userid, groupid } : { assignid, userid });
+    return this.call<SubmissionStatus>("mod_assign_get_submission_status", groupid ? { assignid, userid, groupid } : { assignid, userid });
   }
 
-  /** Saves a grade and feedback comment. Only called after the staff member confirms; applytoall = the whole group. */
-  saveGrade(assignmentid: number, userid: number, grade: number, comment: string, applytoall: boolean) {
+  /** Saves a grade and feedback comment. Only called after the staff member confirms; applytoall = the whole group. `files`: a draft area that becomes the whole list of feedback files (staff/attach.ts). */
+  saveGrade(assignmentid: number, userid: number, grade: number, comment: string, applytoall: boolean, files?: number) {
     return this.call("mod_assign_save_grade", {
       assignmentid, userid, grade, attemptnumber: -1, addattempt: 0, workflowstate: "", applytoall: applytoall ? 1 : 0,
-      plugindata: { assignfeedbackcomments_editor: { text: comment, format: 2 } },
+      plugindata: { assignfeedbackcomments_editor: { text: comment, format: 2 }, ...(files ? { files_filemanager: files } : {}) },
     });
   }
 
@@ -329,6 +329,10 @@ export class MoodleClient {
   }
 }
 
+export interface SubmissionStatus {
+  lastattempt?: { submission?: RawSubmission; teamsubmission?: RawSubmission };
+  feedback?: { plugins?: { type: string; fileareas?: { area?: string; files?: { filename: string; fileurl: string }[] }[] }[] };
+}
 export interface RawSubmission {
   userid: number; status: string; groupid?: number; timemodified?: number;
   plugins?: { type: string; editorfields?: { text: string }[]; fileareas?: { files?: { filename: string; fileurl: string }[] }[] }[];

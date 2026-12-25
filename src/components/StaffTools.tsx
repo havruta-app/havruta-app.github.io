@@ -8,7 +8,9 @@ import { clientFor } from "../moodle/sync";
 import { estimateChatCost, streamChat } from "../llm/client";
 import { histogram } from "../grades/calc";
 import { scrubPII, splitQuestions } from "../staff/pii";
-import { loadClassItems, noPermission, type ItemStats } from "../staff/classGrades";
+import { loadClassItems, noPermission, type ClassGrades } from "../staff/classGrades";
+import { useRam } from "../staff/ram";
+import { LoadedAt } from "./LoadedAt";
 import { parseGradeColumn, summarize } from "../staff/stats";
 import { makeSlots, officeHoursIcs, type OfficeHoursPlan } from "../staff/officeHours";
 import { downloadIcs } from "../reminders";
@@ -59,7 +61,7 @@ export function StaffTools({ course, account }: { course: Course; account?: Acco
         {tool === "factor" && <FactorLab course={course} account={account} />}
         {tool === "snippets" && <Snippets course={course} />}
         {/* Once opened they stay mounted: the session runs in them while other tools are used. */}
-        {opened.queue && <div hidden={tool !== "queue"}><QueueHost course={course} /></div>}
+        {opened.queue && <div hidden={tool !== "queue"}><QueueHost course={course} shown={tool === "queue"} /></div>}
         {opened.pulse && <div hidden={tool !== "pulse"}><PulseHost course={course} /></div>}
         {tool === "preflight" && <Preflight course={course} account={account} />}
       </Suspense>
@@ -75,9 +77,10 @@ export function StaffTools({ course, account }: { course: Course; account?: Acco
 
 function CourseHealth({ course, account }: { course: Course; account?: Account }) {
   const { t } = useTranslation();
-  const [items, setItems] = useState<ItemStats[]>([]);
-  const [sel, setSel] = useState<number | "paste">("paste");
-  const [paste, setPaste] = useState("");
+  // Shared with the factor tool (same key), so the class is loaded once.
+  const [cls, setCls] = useRam<ClassGrades | null>(`class:${course.id}`, null), items = cls?.items ?? [];
+  const [sel, setSel] = useRam<number | "paste">(`class.item:${course.id}`, items[0]?.id ?? "paste");
+  const [paste, setPaste] = useRam(`class.paste:${course.id}`, "");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
 
@@ -86,7 +89,7 @@ function CourseHealth({ course, account }: { course: Course; account?: Account }
     setBusy(true); setErr("");
     try {
       const list = await loadClassItems(course, account, t("staffTools.health.courseTotal"));
-      setItems(list);
+      setCls({ items: list, at: Date.now() });
       if (list.length) setSel(list[0].id);
       else setErr(t("staffTools.health.none"));
     } catch (e) {
@@ -104,7 +107,8 @@ function CourseHealth({ course, account }: { course: Course; account?: Account }
     <Card className="space-y-3">
       <p className="text-xs text-slate-500">{t("staffTools.health.privacy")}</p>
       <div className="flex flex-wrap gap-2">
-        <Button onClick={load} disabled={busy || !account}>{busy ? t("common.loading") : <><AppIcon n="download" /> {t("staffTools.health.load")}</>}</Button>
+        <Button onClick={load} disabled={busy || !account}>{busy ? t("common.loading") : cls ? <><AppIcon n="refresh" /> {t("staffTools.health.reload")}</> : <><AppIcon n="download" /> {t("staffTools.health.load")}</>}</Button>
+        {cls && <LoadedAt at={cls.at} />}
         {items.length > 0 && (
           <select className="rounded-lg border border-slate-300 bg-white px-2 text-sm" value={sel} onChange={(e) => setSel(e.target.value === "paste" ? "paste" : Number(e.target.value))} aria-label={t("staffTools.health.item")}>
             {items.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
