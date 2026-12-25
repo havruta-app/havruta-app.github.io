@@ -203,7 +203,7 @@ for (const lang of ["he", "en"] as const) test(`without the extension: an explan
     await expect(box).toBeVisible();
     await expect(page.locator("#link-login")).toHaveCount(0);
     await expect(box.locator('a[href^="https://chromewebstore.google.com/"]')).toBeVisible();
-    await expect(box).toContainText("0.9.0"); // the store has an older one for now, and the box says so
+    await expect(box).not.toContainText("0.9.0"); // the store has it: nothing to warn about
     await box.locator("summary").click();
     await expect(box.locator('a[download]').first()).toBeVisible();
     await fits(page, "connect without the extension");

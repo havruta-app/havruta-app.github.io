@@ -78,6 +78,7 @@ export function GradesPage() {
     } catch (e) { setErr(syncErrorText(e, t)); } finally { setBusy(false); }
   }
 
+  const [edit, setEdit] = useState("");
   const nameOfDegree = (x: HasDegree) => (multi ? tracks.find((d) => d.id === degreeOf(x, tracks))?.name : undefined);
 
   if (!courses) return null;
@@ -111,17 +112,18 @@ export function GradesPage() {
           {tracks.map((d) => <DegreeCard key={d.id} d={d} blur={blur} rows={visible.filter((r) => degreeOf(r.c, tracks) === d.id)} manual={visibleManual.filter((m) => degreeOf(m, tracks) === d.id)} onOpen={() => { setSem("all"); void setView(d.id); }} />)}
         </div>
       ) : (
-      <section data-tour="grades" className="print-plain hero relative overflow-hidden rounded-2xl p-4 text-white shadow-lg sm:p-6">
-        <div className="text-sm text-white/80">{t("grades.weightedAvg")}{track && <span data-hero-degree> · {track.name}</span>}</div>
+      <section data-tour="grades" className="print-plain hero relative overflow-hidden rounded-2xl p-4 text-white shadow-lg sm:px-6">
         {/* The gauge has a place of its own beside the number, and moves under it when there is no room (large text). */}
-        <div className="mt-1 flex flex-wrap items-center justify-between gap-x-5 gap-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
           <div>
-            <div key={fmt(avg.average, 2)} data-hero-avg className={`animate-pop text-5xl font-extrabold tracking-tight sm:text-7xl sm:leading-none ${blur}`}>{fmt(avg.average, 2)}</div>
-            <div className="mt-1 text-sm text-white/80">{t("grades.creditsCounted", { credits: fmt(avg.averageCredits) })}</div>
+            <div className="text-sm text-white/80">{t("grades.weightedAvg")}{track && <span data-hero-degree> · {track.name}</span>}</div>
+            <div key={fmt(avg.average, 2)} data-hero-avg className={`animate-pop text-5xl font-extrabold leading-tight tracking-tight sm:text-6xl sm:leading-none ${blur}`}>{fmt(avg.average, 2)}</div>
           </div>
-          {avg.average != null && <AvgGauge value={avg.average} className={`w-28 shrink-0 sm:w-48 ${blur}`} />}
+          <dl className="hero-facts">
+            {[["earnedCredits", avg.earnedCredits], ["countedShort", avg.averageCredits]].map(([k, v]) => <div key={k}><dt>{t(`grades.${k}`)}</dt><dd>{fmt(v as number)}</dd></div>)}
+          </dl>
+          {avg.average != null && <AvgGauge value={avg.average} className={`w-28 shrink-0 sm:w-40 ${blur}`} />}
         </div>
-        <div className="mt-2 inline-flex items-baseline gap-2 rounded-xl bg-white/10 px-3 py-1.5 text-sm"><span className="text-white/80">{t("grades.earnedCredits")}</span><span className="text-xl font-bold tabular-nums">{fmt(avg.earnedCredits)}</span></div>
         {missingCredits > 0 && <p className="mt-3 rounded-xl bg-white/10 px-3 py-2 text-xs"><AppIcon n="bulb" /> {t("grades.missingCredits", { count: missingCredits })}</p>}
       </section>
       )}
@@ -138,15 +140,17 @@ export function GradesPage() {
         return !list.length && !typed.length ? null : (
         <section key={d?.id ?? "one"} className="space-y-3">
         {d && <h2 className="pt-1 text-lg font-bold text-slate-900"><AppIcon n="cap" /> {d.name}</h2>}
-        <ul className="space-y-3">
+        <ul className="space-y-2">
           {list.map((r, i) => (
-            <li key={r.c.id} className="animate-fade-up card rounded-2xl bg-white p-4 shadow-sm" style={{ animationDelay: `${Math.min(i, 8) * 50}ms` }}>
-              <div className="flex items-start gap-3">
-                <CourseAvatar course={r.c} size={42} />
+            <li key={r.c.id} data-grade-row className="animate-fade-up card rounded-2xl bg-white px-4 py-3 shadow-sm" style={{ animationDelay: `${Math.min(i, 8) * 50}ms` }}>
+              <div className="flex items-center gap-3">
+                <CourseAvatar course={r.c} size={36} />
                 <div className="min-w-0 flex-1">
                   <a href={`#/course/${encodeURIComponent(r.c.id)}?tab=grades`} className="font-semibold hover:text-brand-700">{courseName(r.c)}</a>
                   <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
                     {r.c.semester && <span>{semLabel(r.c.semester, t)}</span>}
+                    {r.m.credits! > 0 ? <span>{t("grades.creditsN", { n: r.m.credits })}</span>
+                      : <button type="button" onClick={() => setEdit(r.c.id)} className="rounded-full bg-amber-50 px-2 font-medium text-amber-800 hover:underline">{t("grades.addCredits")}</button>}
                     {r.m.outcome && r.m.outcome !== "numeric" && <span className="rounded-full bg-emerald-50 px-2 text-emerald-800">{t(`grades.outcome.${r.m.outcome}`)}</span>}
                     {r.res.attemptId && <span className="rounded-full bg-amber-50 px-2 text-amber-800">{t("grades.countsTag", { term: t(`grades.term.${r.m.attempts?.find((a) => a.id === r.res.attemptId)?.term ?? "a"}`) })}</span>}
                     {r.isNew && <span className="animate-pop rounded-full bg-amber-400 px-2 font-bold text-[#3d2c05]">{t("grades.new")}</span>}
@@ -157,11 +161,13 @@ export function GradesPage() {
                   </div>
                 </div>
                 <div className={`text-end ${blur}`}>
-                  <div className="text-3xl font-extrabold tabular-nums text-brand-800">{fmt(r.final ?? null)}</div>
+                  <div className="text-2xl font-extrabold tabular-nums text-brand-800">{fmt(r.final ?? null)}</div>
                 </div>
+                <button type="button" data-grade-edit onClick={() => setEdit(edit === r.c.id ? "" : r.c.id)} aria-expanded={edit === r.c.id} aria-controls={`grade-${r.c.id}`} aria-label={`${t("grades.edit")}: ${courseName(r.c)}`} title={t("grades.edit")}
+                  className="-me-1.5 grid h-10 w-10 shrink-0 place-items-center rounded-xl text-slate-500 transition hover:bg-slate-100 hover:text-slate-800"><AppIcon n="chevron" className={`transition-transform ${edit === r.c.id ? "rotate-180" : ""}`} /></button>
               </div>
-              {r.final != null && <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-slate-100"><div className={`h-full rounded-full ${gradeColor(r.final)} ${blur}`} style={{ width: `${r.final}%` }} /></div>}
-              <div className="mt-3 flex flex-wrap items-center gap-3 text-xs">
+              {r.final != null && <div className="mt-2.5 h-1 overflow-hidden rounded-full bg-slate-100"><div className={`h-full rounded-full ${gradeColor(r.final)} ${blur}`} style={{ width: `${r.final}%` }} /></div>}
+              {edit === r.c.id && <div id={`grade-${r.c.id}`} className="mt-3 flex flex-wrap items-center gap-3 border-t border-slate-100 pt-3 text-xs">
                 <label className="flex items-center gap-1.5">
                   {t("grades.credits")}
                   <Input type="number" min={0} max={20} step={0.5} defaultValue={r.m.credits ?? ""} placeholder="–" className="!w-20 !py-1 text-center"
@@ -184,7 +190,7 @@ export function GradesPage() {
                 </label>
                 {(r.m.outcome ?? "numeric") === "numeric" && <Sittings id={r.c.id} m={r.m} blur={blur} onChange={(patch) => setMeta(r.c.id, patch)} />}
                 <a href={`#/course/${encodeURIComponent(r.c.id)}?tab=grades`} className="ms-auto font-medium text-brand-700 hover:underline">{t("grades.details")} <span className="ltr:hidden">←</span><span className="rtl:hidden">→</span></a>
-              </div>
+              </div>}
             </li>
           ))}
           {typed.map((m) => <ManualRow key={m.id} m={m} blur={blur} />)}

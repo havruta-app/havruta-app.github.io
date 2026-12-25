@@ -67,7 +67,7 @@ export function startOrbit(back: HTMLCanvasElement, front: HTMLCanvasElement, st
     const r = { width: box.clientWidth, height: box.clientHeight }; if (!r.width || !r.height) return;
     w = r.width; h = r.height; dpr = Math.min(devicePixelRatio || 1, w < 640 ? 1.75 : 2);
     for (const c of [back, front]) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
-    R = Math.min(h / 3.02, w / 2.7);
+    R = Math.min(h / (w < 640 ? 3.02 : 3.45), w / 2.7);
     const n = w < 640 ? 132 : 200;
     if (nodes.length !== n) { nodes = fibonacci(n); links = neighbours(nodes); arcs.forEach(pick); }
     draw();

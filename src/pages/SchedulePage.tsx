@@ -1,3 +1,4 @@
+import "./schedule.css";
 import { MoreMenu, type MenuItem } from "../components/MoreMenu";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useFocusTrap } from "../components/useFocusTrap";
@@ -289,7 +290,8 @@ export function SchedulePage() {
   const lock = (code: string, group: string) => update({ locked: { ...plan.locked, [code]: group } });
   const unlock = (code: string) => { const locked = { ...plan.locked }; delete locked[code]; update({ locked }); };
 
-  const importBtn = <Button onClick={() => setImportOpen(true)}><AppIcon n="calendar" /> {t(imported ? "schedule.imp.buttonUpdate" : "schedule.imp.button")}</Button>;
+  const importLabel = t(imported ? "schedule.imp.buttonUpdate" : "schedule.imp.button");
+  const importBtn = <Button onClick={() => setImportOpen(true)} aria-label={importLabel} title={importLabel}><AppIcon n="calendar" /><span className="max-sm:hidden">{importLabel}</span></Button>;
   const exportIcs = () => {
     if (!picks) return;
     const blob = new Blob([timetableIcs(basket, picks, bounds)], { type: "text/calendar" });
@@ -543,10 +545,12 @@ export function SchedulePage() {
                   <Button variant="subtle" disabled={idx === 0} onClick={() => setIdx(idx - 1)} aria-label={t("schedule.prev")}>{he ? "→" : "←"}</Button>
                   <span className="text-sm font-semibold">{t("schedule.option", { i: idx + 1, n: result.options.length })}{!result.complete && "+"}</span>
                   <Button variant="subtle" disabled={idx >= result.options.length - 1} onClick={() => setIdx(idx + 1)} aria-label={t("schedule.next")}>{he ? "←" : "→"}</Button>
+                  <div className="stat-row">
                   <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">{t("schedule.daysOn", { n: opt.days })}</span>
                   <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">{t("schedule.gaps", { h: (opt.gaps / 60).toFixed(1).replace(/\.0$/, "") })}</span>
                   {opt.examGapMin != null && <span className={`rounded-full px-2 py-0.5 text-xs ${opt.examGapMin < Math.max(1, plan.prefs.examGap ?? 0) ? "bg-amber-50 text-amber-800" : "bg-slate-100 text-slate-600"}`}>{t("schedule.examGapBadge", { count: opt.examGapMin })}</span>}
                   {!!opt.overlap && <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs text-amber-800">{t("schedule.overlapBadge", { m: opt.overlap })}</span>}
+                  </div>
                   {solving && <span className="animate-pulse text-xs text-slate-500" role="status">{t("schedule.solving")}</span>}
                   <fieldset disabled={solving} className="ms-auto flex items-center gap-1">
                     {importBtn}
@@ -560,7 +564,7 @@ export function SchedulePage() {
                     <div />
                     {days.map((d) => <div key={d} className="pb-1 text-center text-xs font-semibold text-slate-600"><DayHead d={d} /></div>)}
                     <div className="relative" style={{ height: hours.length * 48 }}>
-                      {hours.map((h, i) => <div key={h} className="absolute text-[11px] text-slate-400" style={{ top: i * 48 - 6, insetInlineEnd: 6 }}>{hhmm(h * 60)}</div>)}
+                      {hours.map((h, i) => <div key={h} className="absolute text-[11px] text-slate-500" style={{ top: i * 48 - 6, insetInlineEnd: 6 }}>{hhmm(h * 60)}</div>)}
                     </div>
                     {days.map((d) => (
                       <div key={d} className="relative border-s border-slate-100" style={{ height: hours.length * 48, backgroundImage: "repeating-linear-gradient(to bottom, transparent 0 47px, var(--color-slate-100) 47px 48px)" }}>
@@ -572,9 +576,9 @@ export function SchedulePage() {
                               onClick={() => (locked ? unlock(l.code) : lock(l.code, l.group))}
                               data-lesson={l.code} className="absolute inset-x-0.5 overflow-hidden rounded-md px-1.5 py-1 text-start text-[11px] leading-tight shadow-sm"
                               style={{ ...courseBlock(tones.get(l.code) ?? "slate"), top, height: h }}>
-                              <div className="truncate font-semibold">{locked ? <><AppIcon n="lock" />{" "}</> : ""}{l.name}</div>
-                              <div className="truncate">{l.type} · <span dir="ltr">{hhmm(l.start)}–{hhmm(l.end)}</span></div>
-                              {l.where && h > 50 && <div className="truncate">{l.where}</div>}
+                              <div className="line-clamp-1 break-words font-semibold" style={{ WebkitLineClamp: Math.max(1, Math.floor((h - 24) / 14)) }}>{locked ? <><AppIcon n="lock" />{" "}</> : ""}{l.name}</div>
+                              <div className="truncate"><span className="max-sm:hidden">{l.type} · </span><span dir="ltr">{hhmm(l.start)}<span className="max-sm:hidden">–{hhmm(l.end)}</span></span></div>
+                              {l.where && h > 50 && <div className="truncate max-sm:hidden">{l.where}</div>}
                             </button>
                           );
                         })}
@@ -801,7 +805,7 @@ function SelfBuilder({ built, tones, prefs, onPick, onClear, actions }: {
           <div />
           {days.map((d) => <div key={d} className="pb-1 text-center text-xs font-semibold text-slate-600"><DayHead d={d} /></div>)}
           <div className="relative" style={{ height: hours.length * 48 }}>
-            {hours.map((h, i) => <div key={h} className="absolute text-[11px] text-slate-400" style={{ top: i * 48 - 6, insetInlineEnd: 6 }}>{hhmm(h * 60)}</div>)}
+            {hours.map((h, i) => <div key={h} className="absolute text-[11px] text-slate-500" style={{ top: i * 48 - 6, insetInlineEnd: 6 }}>{hhmm(h * 60)}</div>)}
           </div>
           {days.map((d) => (
             <div key={d} className="relative border-s border-slate-100" style={{ height: hours.length * 48, backgroundImage: "repeating-linear-gradient(to bottom, transparent 0 47px, var(--color-slate-100) 47px 48px)" }}>

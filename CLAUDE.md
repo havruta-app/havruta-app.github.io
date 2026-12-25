@@ -54,7 +54,7 @@ npm run check:bundle  # initial JS ≤ 480,000 B raw / 155,000 B gzip; CSS ≤ 1
 
 ## CodeRabbit review loop
 Rules for the reviewer are in `.coderabbit.yaml`. After a large change, on `dev`:
-1. `coderabbit --prompt-only --base main` (or `--type uncommitted` before a commit).
+1. `coderabbit review --agent --base main` (or `--uncommitted` before a commit).
 2. Fix only real defects: bugs, races, leaks, security and privacy, accessibility and RTL, bundle growth, broken tests. Check each finding against the code first. Skip style, naming and anything that adds a server or a heavy library.
 3. `npm run verify`, then run it again. At most 4 rounds. Never push to `main` because of it.
 

@@ -10,6 +10,9 @@ import { askAi } from "./open";
 
 const OWN = new Set(["groups", "connect", "join", "mail", "admin", "news"]);
 
+/** A broken address ("%zz") must not take the screen down. */
+const decoded = (s: string) => { try { return decodeURIComponent(s); } catch { return undefined; } };
+
 export default function AskFab() {
   const { t } = useTranslation(), route = useRoute();
   const [away, setAway] = useState(false);
@@ -22,7 +25,7 @@ export default function AskFab() {
   useEffect(() => setAway(false), [route[0], route[1]]); // eslint-disable-line react-hooks/exhaustive-deps
   const inChat = /[?&]tab=(ai|staff|study|notes)\b/.test(location.hash);
   if (OWN.has(route[0] ?? "") || inChat) return null;
-  const courseId = route[0] === "course" && route[1] ? decodeURIComponent(route[1]) : undefined;
+  const courseId = route[0] === "course" && route[1] ? decoded(route[1]) : undefined;
   return (
     <button type="button" className="ask-fab" data-ask-fab data-away={away} aria-label={t("chat.askAi")} title={t("chat.askAi")} onClick={() => askAi({ place: route[0] === "grades" ? "grades" : "general", courseId })}>
       <DuoMoodAvatar mood="welcome" size={50} />

@@ -5,6 +5,8 @@ test("greeting: a drawing, one line that a tap changes, and the campus temperatu
   const weather: string[] = [];
   page.on("request", (r) => { if (r.url().includes("open-meteo")) weather.push(r.url()); });
   await page.setViewportSize({ width: 360, height: 780 });
+  // Midday: after midnight the sleepy pair stands here instead of the drawing.
+  await page.clock.setFixedTime(new Date(new Date().setHours(12, 0, 0, 0)));
   await enterDemo(page);
   await expect(page.locator("h1 [data-emblem]")).toBeVisible();
   const line = page.locator("[data-greet]");

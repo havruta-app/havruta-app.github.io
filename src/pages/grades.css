@@ -1,1 +1,7 @@
 .hero { background: radial-gradient(60% 120% at 90% 0, #1d4ed8aa, transparent), radial-gradient(55% 120% at 10% 100%, #6d28d999, transparent), #0a1630; box-shadow: inset 0 1px 0 rgb(255 255 255 / .16), var(--shadow-lg); }
+/* Credits beside the average: number over word on a computer, one line under it on a phone. */
+.hero-facts { display: flex; gap: .25rem 1.5rem; font-size: .875rem; }
+.hero-facts > div { display: flex; flex-direction: column-reverse; }
+.hero-facts dt { color: rgb(255 255 255 / .8); }
+.hero-facts dd { font-size: 1.5rem; line-height: 2rem; font-weight: 700; }
+@media (max-width: 639px) { .hero-facts { order: 1; width: 100%; } .hero-facts > div { flex-direction: row-reverse; align-items: baseline; gap: .4rem; } .hero-facts dd { font-size: 1.25rem; } }

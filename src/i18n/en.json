@@ -1061,7 +1061,6 @@
     "finalWouldBe": "the final grade would be",
     "calcNote": "This uses what is in Moodle. The official grade is set in your institution's grading system.",
     "weightedAvg": "Weighted average",
-    "creditsCounted": "Over {{credits}} credits",
     "missingCredits_one": "1 graded course has no credits, so it is not in the average. Add credits below.",
     "missingCredits_other": "{{count}} graded courses have no credits, so they are not in the average. Add credits below.",
     "allSemesters": "All semesters",
@@ -1093,7 +1092,6 @@
     "notifyOne": "{{item}} · {{course}}",
     "notifyMany": "{{count}} new grades published",
     "newOnCard": "New grade",
-    "earnedCredits": "Total credits earned",
     "outcomeLabel": "Type",
     "outcome": {
       "numeric": "Grade",
@@ -1122,7 +1120,11 @@
     "belowMin": "Below the minimum exam grade: the course is not passed.",
     "basedOn": "Based on {{x}} of {{y}} graded items ({{z}} not yet graded)",
     "noneYet": "No grades yet",
-    "moodleTotalNote": "Some items have no grade yet. Some Moodle sites count them as 0 in this total, so the average so far is more accurate."
+    "moodleTotalNote": "Some items have no grade yet. Some Moodle sites count them as 0 in this total, so the average so far is more accurate.",
+    "edit": "Edit credits, grade and exam dates",
+    "addCredits": "Add credits",
+    "countedShort": "credits in the average",
+    "earnedCredits": "Credits earned"
   },
   "sync": {
     "expired": "Your Moodle connection expired. Your data is safe; just reconnect.",
@@ -1256,7 +1258,7 @@
     "import": "Import .ics",
     "add": "Weekly class",
     "edit": "Edit class",
-    "addOn": "Add a class on {{day}}",
+    "addOn": "Add on {{day}}",
     "prev": "Previous week",
     "next": "Next week",
     "today": "This week",

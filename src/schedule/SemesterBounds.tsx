@@ -14,7 +14,7 @@ export function SemesterBounds({ term, bounds, onChange }: { term: Term; bounds:
   return (
     <div data-bounds={bounds.by} className="rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-600">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        <span className="min-w-0 flex-1"><AppIcon n="calendar" /> {semLabel(termKey(term), t)}: <bdi dir="ltr" className="font-medium tabular-nums text-slate-800">{show(bounds.startIso)} – {show(bounds.endIso)}</bdi> ({t(`schedule.bounds.${bounds.by}`)})</span>
+        <span className="min-w-0 flex-1"><AppIcon n="calendar" /> {semLabel(termKey(term), t)}: <bdi dir="ltr" className="whitespace-nowrap font-medium tabular-nums text-slate-800">{show(bounds.startIso)} – {show(bounds.endIso)}</bdi> ({t(`schedule.bounds.${bounds.by}`)})</span>
         {!edit && <button type="button" onClick={() => setEdit({ start: bounds.startIso, end: bounds.endIso })} className="min-h-8 rounded-lg px-2 font-medium text-brand-700 hover:bg-brand-50"><AppIcon n="pencil" /> {t("schedule.bounds.change")}</button>}
         {!edit && bounds.by === "user" && <button type="button" onClick={() => onChange(undefined)} className="min-h-8 rounded-lg px-2 font-medium text-brand-700 hover:bg-brand-50"><AppIcon n="undo" /> {t("schedule.bounds.reset")}</button>}
       </div>

@@ -53,7 +53,7 @@ When a friend tries, ask them to press **Settings → Moodle check → Copy repo
 
 The extension is optional (connecting without it works on desktop, and phones pair by QR).
 
-1. **Chrome Web Store**: ✅ live, version 0.6.0: https://chromewebstore.google.com/detail/edfgefcgefdhhhpdjkkhpiklbkmcogjo
+1. **Chrome Web Store**: ✅ live, version 0.9.0: https://chromewebstore.google.com/detail/edfgefcgefdhhhpdjkkhpiklbkmcogjo
    - ⬜ Upload the newer `havruta-extension.zip` as an update (Package → Upload new package) with the permission and data-use answers from `docs/chrome-web-store.md`. After approval raise `STORE_VERSION` in `src/moodle/extensionLinks.ts`.
 2. **Edge Add-ons**: in review. ⏳ Until then Edge installs from the Chrome Web Store.
 3. **Firefox Add-ons**: not submitted yet. The zip is built and passes Mozilla's linter.

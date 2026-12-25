@@ -2,7 +2,7 @@
 
 | חנות | מצב | קישור |
 |---|---|---|
-| Chrome Web Store | באוויר, גרסה 0.6.0 | https://chromewebstore.google.com/detail/edfgefcgefdhhhpdjkkhpiklbkmcogjo |
+| Chrome Web Store | באוויר, גרסה 0.9.0 | https://chromewebstore.google.com/detail/edfgefcgefdhhhpdjkkhpiklbkmcogjo |
 | Edge Add-ons | בבדיקה (עד אז Edge מתקין מהחנות של Chrome) | |
 | Firefox Add-ons | עוד לא הוגש | |
 

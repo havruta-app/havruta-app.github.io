@@ -34,8 +34,8 @@ for (const v of [{ lang: "he", w: 1280, cta: "התקן תוסף מ-Chrome Web St
     await expect(zip).toHaveAttribute("href", "./havruta-extension.zip");
     await expect(page.getByText(/Load unpacked/)).toBeVisible();
     expect(await fits(page)).toBe(true);
-    // The store's version (0.6.0) installs while the page is open: noticed without a refresh, and not called old.
-    await page.evaluate(() => { document.documentElement.dataset.havrutaExtension = "0.6.0"; });
+    // The store's version (0.9.0) installs while the page is open: noticed without a refresh, and not called old.
+    await page.evaluate(() => { document.documentElement.dataset.havrutaExtension = "0.9.0"; });
     await expect(page.getByTestId("ext-guide")).toHaveCount(0, { timeout: 5000 });
     await expect(page.locator("[data-ext-ready]").getByRole("button").first()).toBeVisible();
     await expect(page.locator(`a[href="${STORE}"]`)).toHaveCount(0);

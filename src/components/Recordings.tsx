@@ -104,7 +104,7 @@ export function Recordings({ courseId, moodleId, sections, account, full, onOpen
 
   return (
     <details open={open} onToggle={(e) => { const o = (e.currentTarget as HTMLDetailsElement).open; if (o !== open) { setOpen(o); saveOpen(courseId, o); } }}
-      className="card group rounded-2xl bg-white px-4 py-3 shadow-sm">
+      className="card group rounded-2xl bg-white px-4 shadow-sm open:pb-3 sm:py-1">
       <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 font-semibold text-slate-900 [&::-webkit-details-marker]:hidden">
         <span aria-hidden><AppIcon n="video" /></span>
         <span className="flex-1">{t("rec.title")} <span className="text-sm font-normal text-slate-500">({count})</span></span>

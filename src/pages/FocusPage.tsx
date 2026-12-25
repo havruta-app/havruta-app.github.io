@@ -52,12 +52,12 @@ export function FocusPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1"><PageTitle n="timer" tone="slate" className="flex-1">{t("focus.title")}</PageTitle>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1"><PageTitle n="timer" tone="slate" className="flex-[1_0_auto]">{t("focus.title")}</PageTitle>
       {!off.includes("hours") && <a href="#/hours" className="inline-block text-sm text-brand-700 hover:underline"><AppIcon n="users" /> {t("hours.focusLink")}</a>}</div>
       <div className="space-y-4">
         <div className="flex flex-col items-center gap-4 pb-2 pt-3">
           {block && <p className="text-sm text-violet-800"><AppIcon n="book" /> {block.title}</p>}
-          <div data-orbit-timer={!run ? "idle" : !run.endsAt ? "paused" : run.phase} className="orbit-t relative h-60 w-60 sm:h-72 sm:w-72">
+          <div data-orbit-timer={!run ? "idle" : !run.endsAt ? "paused" : run.phase} className="orbit-t relative mb-7 h-60 w-60 sm:h-72 sm:w-72">
             <span aria-hidden className="orbit-a" /><span aria-hidden className="orbit-b" />
             <svg viewBox="0 0 200 200" className="relative h-full w-full -rotate-90" aria-hidden>
               <linearGradient id="halo" x1="0" y1="1" x2="1" y2="0"><stop stopColor="#a78bfa" /><stop offset=".5" stopColor="#38bdf8" /><stop offset="1" stopColor="#fbbf24" /></linearGradient>

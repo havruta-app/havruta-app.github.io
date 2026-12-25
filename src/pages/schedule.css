@@ -1,0 +1,4 @@
+/* The three facts about a suggested timetable: beside its number on a computer, a row of their own on a phone. */
+.stat-row { display: flex; align-items: center; gap: .375rem; }
+.stat-row > * { flex: none; white-space: nowrap; }
+@media (max-width: 639px) { .stat-row { order: 1; width: 100%; overflow-x: auto; scrollbar-width: none; } }

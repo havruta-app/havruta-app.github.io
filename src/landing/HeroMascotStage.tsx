@@ -16,8 +16,8 @@ const RING = 2 * Math.PI * 9;
 export function HeroMascotStage() {
   const { t } = useTranslation();
   const [broken, setBroken] = useState(false), [touched, setTouched] = useState(false);
-  const orbit = useRef<Orbit | null>(null), planes = useRef<HTMLDivElement>(null), stage = useRef<HTMLDivElement>(null), at = useRef<{ x: number; y: number; id: number } | null>(null);
-  const tilt = useCallback((rx: number, ry: number) => { if (planes.current) planes.current.style.transform = `rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`; }, []);
+  const orbit = useRef<Orbit | null>(null), planes = useRef<HTMLDivElement>(null), over = useRef<HTMLDivElement>(null), stage = useRef<HTMLDivElement>(null), at = useRef<{ x: number; y: number; id: number } | null>(null);
+  const tilt = useCallback((rx: number, ry: number) => { for (const p of [planes.current, over.current]) if (p) p.style.transform = `rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`; }, []);
   const [finger] = useState(() => matchMedia("(pointer: coarse)").matches);
 
   useEffect(() => {
@@ -47,13 +47,16 @@ export function HeroMascotStage() {
               ? <div className="l-pair" role="img" aria-label={t("app.name")}><i /><i /></div>
               : <img src={`${import.meta.env.BASE_URL}assets/havruta-mascot-3d.webp`} alt={t("welcome.duoAlt")} width={800} height={769} fetchPriority="high" decoding="async" draggable={false} onError={() => setBroken(true)} />}
           </div>
-          <div className="l-chips" aria-hidden>
-            <span className="l-chip" style={{ "--n": 0 } as CSSProperties}><svg viewBox="0 0 24 24" className="h-5 w-5 -rotate-90"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeOpacity=".18" strokeWidth="3.4" /><circle className="l-chip-arc" cx="12" cy="12" r="9" fill="none" stroke="var(--gold-ink)" strokeWidth="3.4" strokeLinecap="round" strokeDasharray={RING} style={{ "--full": RING, strokeDashoffset: RING * 0.086 } as CSSProperties} /></svg><b>91.4</b> {t("welcome.chip.avg")}</span>
-            <span className="l-chip" style={{ "--n": 1 } as CSSProperties}><AppIcon n="lock" className="l-c4" /><span className="max-sm:hidden">AES-256 ·</span> {t("welcome.proof.server")}</span>
-            <span className="l-chip" style={{ "--n": 2 } as CSSProperties}><AppIcon n="check" className="l-c5" />{t("welcome.chip.miluim")}</span>
-          </div>
         </div>
       </HavrutaOrbit3DCanvas>
+      {/* In front of the rings, so a ring never crosses a word. */}
+      <div className="l-planes l-over" ref={over}>
+        <div className="l-chips" aria-hidden>
+          <span className="l-chip" style={{ "--n": 0 } as CSSProperties}><svg viewBox="0 0 24 24" className="h-5 w-5 -rotate-90"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeOpacity=".18" strokeWidth="3.4" /><circle className="l-chip-arc" cx="12" cy="12" r="9" fill="none" stroke="var(--gold-ink)" strokeWidth="3.4" strokeLinecap="round" strokeDasharray={RING} style={{ "--full": RING, strokeDashoffset: RING * 0.086 } as CSSProperties} /></svg><b>91.4</b> {t("welcome.chip.avg")}</span>
+          <span className="l-chip" style={{ "--n": 1 } as CSSProperties}><AppIcon n="lock" className="l-c4" /><span className="max-sm:hidden">AES-256 ·</span> {t("welcome.proof.server")}</span>
+          <span className="l-chip" style={{ "--n": 2 } as CSSProperties}><AppIcon n="check" className="l-c5" />{t("welcome.chip.miluim")}</span>
+        </div>
+      </div>
       <p className="l-hint" data-gone={touched || undefined} aria-hidden><AppIcon n="refresh" /> {t(finger ? "welcome.spin.touch" : "welcome.spin.mouse")}</p>
     </div>
   );

@@ -99,23 +99,23 @@ export default function CourseSidePanel({ course, recCount, onTab, onOpenMessage
         )}
       </Panel>
 
-      {(student || recCount > 0) && (
+      {student && (
         <Panel icon="alarm" title={t("side.next")}>
-          {student && (next ? (
+          {(next ? (
             <button type="button" onClick={() => onTab("assignments")} className="block w-full rounded-xl bg-slate-50 p-3 text-start hover:bg-slate-100">
               <span className="block text-sm font-medium text-slate-800">{next.name}</span>
               <span className={`mt-1 inline-block rounded-full border px-2 py-0.5 text-xs ${next.due - Date.now() / 1000 < 86400 ? "pill-urgent" : next.due - Date.now() / 1000 < 3 * 86400 ? "pill-warn" : "pill-quiet"}`}>{timeLeftText(next.due - Date.now() / 1000, lang)}</span>
             </button>
           ) : next === null && assignCount > 0 ? (
             <p className="pill-ok rounded-xl border px-3 py-2 text-sm font-medium"><AppIcon n="check" /> {t("side.allDone")}</p>
-          ) : next === null ? <p className="text-sm text-slate-500">{t("side.nothingDue")}</p> : null)}
-          {recCount > 0 && (
-            <button type="button" onClick={() => onTab("recordings")} className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 transition hover:border-brand-200 hover:text-brand-700">
+          ) : next === null ? <p className="text-sm text-slate-500">{t("side.nothingDue")}</p> : <div aria-hidden className="h-14 animate-pulse rounded-xl bg-slate-100" />)}
+        </Panel>
+      )}
+      {recCount > 0 && (
+            <button type="button" onClick={() => onTab("recordings")} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:border-brand-200 hover:text-brand-700">
               <AppIcon n="video" /> {t("side.recordings", { count: recCount })}
             </button>
           )}
-        </Panel>
-      )}
       {!phone && campus && code && <Panel icon="chart" title={t("campus.about")}><CourseInsights institutionId={`il-${campus}`} code={code} own={false} /></Panel>}
     </div>
   );

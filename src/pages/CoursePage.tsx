@@ -245,7 +245,7 @@ export function CoursePage({ courseId }: { courseId: string }) {
           <div className="space-y-3">
             <Recordings courseId={courseId} moodleId={course.moodleId} sections={sections} account={account} onOpenTab={() => setTab("recordings")} />
             <div className="flex flex-wrap items-center justify-between gap-2">
-              {hasFiles(sections) ? <button type="button" onClick={() => setBulk("")} className="min-h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50"><AppIcon n="download" /> {t("bulk.course")}</button> : <span />}
+              {hasFiles(sections) ? <button type="button" onClick={() => setBulk("")} aria-label={t("bulk.course")} title={t("bulk.course")} className="min-h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50"><AppIcon n="download" /><span className="ms-1.5 max-sm:hidden">{t("bulk.course")}</span></button> : <span />}
               <ViewToggle view={matView} onChange={setMatView} /></div>
             {bulk !== null && <Suspense fallback={null}><BulkDownloadModal course={course} sections={asStudent ? forStudents(sections) : sections} only={bulk || undefined} onClose={() => setBulk(null)} /></Suspense>}
             <Materials courseId={courseId} view={matView} onBulk={setBulk} doneCmids={doneCmids}

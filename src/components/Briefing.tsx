@@ -281,9 +281,9 @@ function AgendaWidget({ onAdd, sees }: { sees: Lens["sees"]; onAdd: (d: Personal
   const lang = i18n.language;
   const stamp = useDueStamp();
   const prefs = useCoursePrefs();
-  const classes = useLiveQuery(() => db.classes.toArray(), []) ?? [];
+  const loaded = useLiveQuery(() => db.classes.toArray(), []), classes = loaded ?? [];
   const courses = useLiveQuery(() => db.courses.toArray(), []) ?? [];
-  const [due, setDue] = useState<DueItem[]>([]);
+  const [read, setDue] = useState<DueItem[] | null>(null), due = read ?? NO_DUE;
   const [later, setLater] = useState<DueItem[]>([]);
   useEffect(() => {
     const from = Math.floor(startOfDay().getTime() / 1000);
@@ -356,10 +356,9 @@ function AgendaWidget({ onAdd, sees }: { sees: Lens["sees"]; onAdd: (d: Personal
     <Widget tour="agenda" icon="calendar" tone="violet" title={t("brief.agenda")}
       sub={<>{dayName(today)}{todayRows.length > 0 && <> · {t("brief.planned", { count: todayRows.length })}</>}</>}
       action={<span className="flex shrink-0 items-center gap-2">
-        {timed > 0 && <span aria-hidden className="flex items-center lg:hidden gap-1.5 rounded-full px-2 py-1 text-xs font-medium tabular-nums text-[var(--now-ink)] sm:px-3" style={{ background: ld("#e6f1ff", "#38bdf824") }}><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-current" /><span className="sm:hidden">{clock(nowMin)}</span><span className="max-sm:hidden">{t("brief.now", { time: clock(nowMin) })}</span></span>}
         <button type="button" onClick={() => onAdd(newDraft(new Date(), undefined, "task"))} title={t("brief.add")} className={linkCls}><AppIcon n="plus" /> <span className="xl:sr-only">{t("brief.add")}</span></button>
       </span>}>
-      <div className="space-y-3">
+      {!read || !loaded ? <div className="space-y-2" aria-hidden>{[0, 1, 2].map((n) => <div key={n} className="h-10 animate-pulse rounded-xl bg-slate-100" />)}</div> : <div className="space-y-3">
         {!short && timed > 1 && <DayTrack rows={todayRows} now={nowMin} course={(id) => (id ? byId.get(id) : undefined)} />}
         {!todayRows.length ? <p className="py-2 text-sm text-slate-500"><AppIcon n="leaf" /> {t("brief.freeDay")}</p> : (
           <ul className="space-y-1.5">{rows.flatMap((r, n) => (n === lineAt ? [nowLine, block(r)] : [block(r)]))}{lineAt === rows.length && nowLine}</ul>
@@ -379,10 +378,10 @@ function AgendaWidget({ onAdd, sees }: { sees: Lens["sees"]; onAdd: (d: Personal
         {quiet && !todayRows.length && !tomorrowRows.length && !laterShown.length && (
           <button type="button" onClick={() => onAdd(newDraft(new Date(), undefined, "task"))} className="w-full rounded-xl border border-dashed border-slate-300 py-3 text-sm font-medium text-brand-700 hover:bg-brand-50"><AppIcon n="plus" /> {t("brief.addFirst")}</button>
         )}
-      </div>
+      </div>}
       <div className="mt-auto flex items-center justify-between gap-3 pt-2 text-xs font-medium text-brand-700">
-        <a href="#/calendar" className="hover:underline">{t("brief.fullCalendar")}</a>
-        {long && ahead.length > 0 && <button type="button" data-whole-day aria-expanded={!short} onClick={() => setWhole(!whole)} className="hover:underline sm:hidden">{t(short ? "brief.wholeDay" : "brief.lessDay")}</button>}
+        <a href="#/calendar" className="inline-flex items-center hover:underline max-sm:min-h-10">{t("brief.fullCalendar")}</a>
+        {long && ahead.length > 0 && <button type="button" data-whole-day aria-expanded={!short} onClick={() => setWhole(!whole)} className="min-h-10 hover:underline sm:hidden">{t(short ? "brief.wholeDay" : "brief.lessDay")}</button>}
       </div>
     </Widget>
   );

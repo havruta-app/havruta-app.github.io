@@ -342,7 +342,7 @@ export function CalendarPage() {
             );
           })}
           <div className="relative" style={{ height: hours.length * HOUR_PX }}>
-            {hours.map((h, i) => <div key={h} className="absolute inset-x-0 -translate-y-2 pe-1 text-end text-[11px] text-slate-400" style={{ top: i * HOUR_PX }}>{i ? `${h}:00` : ""}</div>)}
+            {hours.map((h, i) => <div key={h} className="absolute inset-x-0 -translate-y-2 pe-1 text-end text-[11px] text-slate-500" style={{ top: i * HOUR_PX }}>{i ? `${h}:00` : ""}</div>)}
           </div>
           {days.map((d) => {
             const today = isThisWeek && d === now.getDay();
