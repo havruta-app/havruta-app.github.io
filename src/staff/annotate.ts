@@ -16,7 +16,8 @@ export const TEXT_H = 0.024;
 export const STAMP_H = 0.045;
 
 export interface Ink { id: string; k: "ink"; pts: number[]; c: string; w: number; hl?: boolean }
-export interface Note { id: string; k: "text"; x: number; y: number; text: string; c: string }
+/** `ded`: the common deduction this comment stands for; the grade follows it (see useDedMarks). */
+export interface Note { id: string; k: "text"; x: number; y: number; text: string; c: string; ded?: string }
 export interface Stamp { id: string; k: "stamp"; x: number; y: number; s: string; c: string }
 export type Mark = Ink | Note | Stamp;
 export type Pages = Record<number, Mark[]>;
@@ -114,9 +115,20 @@ export const markSaved = (key: string) => void saved.set(key, getDoc(key).pages)
 export const unsavedMarks = () => [...docs].some(([k, d]) => countMarks(d.pages) > 0 && saved.get(k) !== d.pages);
 export const useDoc = (key: string) => useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, () => getDoc(key));
 
+/* ---------- marks that stand for a deduction in the grade ---------- */
+const mineOf = (submission: string) => [...docs].filter(([k]) => k.startsWith(`${submission}|`));
+/** The deductions marked on this submission's pages, as one string; null when no marks are kept at all (nothing yet, or all forgotten). */
+export const dedMarks = (submission: string) => (docs.size ? [...new Set(mineOf(submission).flatMap(([, d]) => Object.values(d.pages).flat().flatMap((m) => (m.k === "text" && m.ded ? [m.ded] : []))))].sort().join(" ") : null);
+export const useDedMarks = (submission: string) => useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, () => dedMarks(submission));
+/** Takes a deduction's marks off the pages, when it is switched off in the grade. */
+export function dropDed(submission: string, ded: string) {
+  for (const [k, d] of mineOf(submission)) for (const [n, list] of Object.entries(d.pages)) for (const m of list) if (m.k === "text" && m.ded === ded) editDoc(k, (x) => dropMark(x, Number(n), m.id));
+}
+
 /* ---------- the chosen tool: kept while moving between students ---------- */
-export type Tool = "select" | "pen" | "hl" | "text" | "stamp" | "eraser";
-export interface ToolState { tool: Tool; ink: string; marker: string; width: number; stamp: string }
+/** "place": the next press on the page puts `put` there, once. */
+export type Tool = "select" | "pen" | "hl" | "text" | "stamp" | "eraser" | "place";
+export interface ToolState { put?: { ded: string; text: string }; tool: Tool; ink: string; marker: string; width: number; stamp: string }
 let tools: ToolState = { tool: "select", ink: INKS[0], marker: MARKERS[0], width: 1, stamp: "✓" };
 const toolSubs = new Set<() => void>();
 export function setTool(patch: Partial<ToolState>) { tools = { ...tools, ...patch }; toolSubs.forEach((f) => f()); }

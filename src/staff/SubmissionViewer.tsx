@@ -11,8 +11,9 @@ import { MAX_FILE, SubmissionError } from "./submissionLoader";
 import { openFile } from "./openFile";
 import { docKey } from "./annotate";
 import { MarkBar } from "./MarkBar";
+import { lastPage } from "./session";
 import { MarkLayer } from "./Marks";
-import { ZipError, decodeText, extOf, imageMime, kindByName, kindOf, listZip, notebookCells, readDocx, readZipEntry, type Block, type Cell, type Kind, type ZipEntry } from "./submissionFormats";
+import { ZipError, bestFile, decodeText, extOf, imageMime, kindByName, kindOf, listZip, notebookCells, readDocx, readZipEntry, type Block, type Cell, type Kind, type ZipEntry } from "./submissionFormats";
 import { AppIcon } from "../components/ui/AppIcons";
 
 const ExtensionGuide = lazy(() => import("../components/ExtensionGuide").then((m) => ({ default: m.ExtensionGuide })));
@@ -163,7 +164,7 @@ function PdfView({ bytes, name, dkey }: { bytes: Uint8Array; name: string; dkey:
   const [zoom, setZoom] = useState(1);
   const [rot, setRot] = useState(0);
   const [typed, setTyped] = useState<string | null>(null);
-  const box = useRef<HTMLDivElement>(null), keep = useRef(1), jump = useRef(-1);
+  const box = useRef<HTMLDivElement>(null), keep = useRef(lastPage.on ? lastPage.n : 1), jump = useRef(-1);
   const width = useWidth(box);
 
   useEffect(() => {
@@ -185,7 +186,7 @@ function PdfView({ bytes, name, dkey }: { bytes: Uint8Array; name: string; dkey:
     if (!el || !p) return;
     el.scrollTop = p.offsetTop - 8;
     // The last page may not reach the top; it is still the page that was asked for.
-    jump.current = el.scrollTop; keep.current = n; setPage(n);
+    jump.current = el.scrollTop; keep.current = n; lastPage.n = n; setPage(n);
   }, []);
   const onScroll = () => {
     const el = box.current; if (!el || Math.abs(el.scrollTop - jump.current) < 2) return;
@@ -193,10 +194,10 @@ function PdfView({ bytes, name, dkey }: { bytes: Uint8Array; name: string; dkey:
     const line = el.scrollTop + el.clientHeight / 3;
     let n = 1;
     while (n < pages && (sheet(n + 1)?.offsetTop ?? Infinity) <= line) n++;
-    keep.current = n; setPage(n);
+    keep.current = n; lastPage.n = n; setPage(n);
   };
   // After zooming or turning, stay on the page that was being read.
-  useLayoutEffect(() => { if (doc) to(keep.current); }, [zoom, rot, width, doc, to]);
+  useLayoutEffect(() => { if (doc) to(Math.min(keep.current, doc.numPages)); }, [zoom, rot, width, doc, to]);
 
   const keys = (e: KeyboardEvent) => {
     if (e.target !== e.currentTarget || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -374,32 +375,40 @@ function ZipView({ bytes, depth, dkey }: { bytes: Uint8Array; depth: number; dke
   const [list, setList] = useState<ZipEntry[] | null>(null);
   const [err, setErr] = useState("");
   const [open, setOpen] = useState<{ entry: ZipEntry; data?: Uint8Array; err?: string } | null>(null);
+  const [all, setAll] = useState(false);
   const seq = useRef(0);
   const fail = (e: unknown) => (e instanceof ZipError ? e.code : "bad");
   const pick = useCallback(async (entry: ZipEntry) => {
     const n = ++seq.current;
-    setOpen({ entry });
+    setOpen({ entry }); setAll(false);
     try { const data = await readZipEntry(bytes, entry.path); if (n === seq.current) setOpen({ entry, data }); } catch (e) { if (n === seq.current) setOpen({ entry, err: fail(e) }); }
   }, [bytes]);
   useEffect(() => {
     let live = true;
-    void listZip(bytes).then((l) => { if (!live) return; setList(l); const one = l.length === 1 ? l[0] : undefined; if (one) void pick(one); }, (e) => { if (live) setErr(fail(e)); });
+    void listZip(bytes).then((l) => { if (!live) return; setList(l); const one = bestFile(l, (f) => f.label); if (one) void pick(one); }, (e) => { if (live) setErr(fail(e)); });
     return () => { live = false; seq.current++; };
   }, [bytes, pick]);
   if (err) return <NoView name="submission.zip" bytes={bytes} text={t(`viewer.zip.${err}`)} />;
   if (!list) return <div className="h-32 animate-pulse bg-slate-100" />;
+  const now = list.findIndex((f) => f.path === open?.entry.path);
+  const step = (n: "prev" | "next", d: number) => <button type="button" className={BTN} disabled={!list[now + d]} onClick={() => void pick(list[now + d])} aria-label={t(`viewer.zip.${n}`)} title={t(`viewer.zip.${n}`)}><AppIcon n={n} /></button>;
   return (
     <div className="sv-col">
       <div className="border-b border-slate-200 p-2">
-        <p className="mb-1 px-1 text-xs font-semibold text-slate-600">{t("viewer.zip.inside", { count: list.length })}</p>
-        <ul className="sv-zip" data-testid="zip-list">
+        <div className="flex items-center gap-1">
+          <button type="button" onClick={() => setAll(!all)} aria-expanded={all} disabled={list.length < 2} data-testid="zip-files" className="flex min-h-9 min-w-0 flex-1 items-center gap-2 rounded-lg px-2 text-start text-sm hover:bg-slate-100">
+            <AppIcon n="archive" /><bdi dir="ltr" className="min-w-0 truncate font-medium">{open?.entry.label}</bdi><span className="ms-auto shrink-0 text-xs text-slate-500">{t("viewer.zip.inside", { count: list.length })}</span>{list.length > 1 && <AppIcon n="chevron" className={all ? "rotate-180" : undefined} />}
+          </button>
+          {list.length > 1 && step("prev", -1)}{list.length > 1 && step("next", 1)}
+        </div>
+        {all && <ul className="sv-zip" data-testid="zip-list">
           {list.map((f) => (
             <li key={f.path}><button type="button" onClick={() => void pick(f)} aria-current={open?.entry.path === f.path ? "true" : undefined}
               className="flex min-h-9 w-full items-center gap-2 rounded-lg px-2 text-start text-sm hover:bg-slate-100 sv-on">
               <span aria-hidden><AppIcon n={KIND_ICON[kindByName(f.label)]} /></span><span className="min-w-0 flex-1 truncate"><bdi dir="ltr">{f.label}</bdi></span><span className="shrink-0 text-xs text-slate-500" dir="ltr">{fileSize(f.size)}</span>
             </button></li>
           ))}
-        </ul>
+        </ul>}
       </div>
       {open?.err ? <p className="p-4 text-sm text-slate-600">{t(`viewer.zip.${open.err}`)}</p>
         : open?.data ? <FileView key={open.entry.path} name={open.entry.label} bytes={open.data} depth={depth + 1} dkey={`${dkey}!${open.entry.path}`} />

@@ -15,7 +15,7 @@ import { downloadIcs } from "../reminders";
 import { downloadText } from "../lib/csv";
 import { Markdown } from "./Markdown";
 import { Alert, Button, Card, Input, Textarea } from "./ui";
-import { Tabs } from "./Tabs";
+import { CourseTabs } from "./CourseTabs";
 import { AppIcon } from "./ui/AppIcons";
 
 type Tool = "grading" | "team" | "edit" | "health" | "faq" | "hours" | "factor" | "snippets" | "queue" | "pulse" | "preflight";
@@ -45,20 +45,13 @@ export function StaffTools({ course, account }: { course: Course; account?: Acco
   }, []);
   return (
     <div className="space-y-4">
-      <Alert tone="info"><AppIcon n="cap" /> {t("staffTools.intro")}</Alert>
-      <Tabs value={tool} onChange={setTool} items={[
-        { id: "grading", icon: "write", label: t("grading.tab") },
-        { id: "snippets", icon: "chat", label: t("snippets.tab") },
-        { id: "factor", icon: "ruler", label: t("factor.tab") },
-        { id: "queue", icon: "hand", label: t("live.queueTab") },
-        { id: "pulse", icon: "pulse", label: t("live.pulseTab") },
-        { id: "preflight", icon: "send", label: t("preflight.tab") },
-        { id: "team", icon: "users", label: t("staffTeam.tab") },
-        { id: "edit", icon: "pencil", label: t("staffEdit.tab") },
-        { id: "health", icon: "trend", label: t("staffTools.health.title") },
-        { id: "faq", icon: "help", label: t("staffTools.faq.title") },
-        { id: "hours", icon: "clock", label: t("staffTools.hours.title") },
+      <CourseTabs value={tool} onChange={setTool} memory={`staff:${course.id}`} groups={[
+        { id: "check", icon: "write", label: t("staffTools.group.check"), tabs: [{ id: "grading", label: t("grading.tab") }, { id: "snippets", label: t("snippets.tab") }] },
+        { id: "marks", icon: "trend", label: t("staffTools.group.marks"), tabs: [{ id: "health", label: t("staffTools.health.title") }, { id: "factor", label: t("factor.tab") }] },
+        { id: "live", icon: "pulse", label: t("staffTools.group.live"), tabs: [{ id: "queue", label: t("live.queueTab") }, { id: "pulse", label: t("live.pulseTab") }] },
+        { id: "manage", icon: "sliders", label: t("staffTools.group.manage"), tabs: [{ id: "team", label: t("staffTeam.tab") }, { id: "edit", label: t("staffEdit.tab") }, { id: "preflight", label: t("preflight.tab") }, { id: "hours", label: t("staffTools.hours.title") }, { id: "faq", label: t("staffTools.faq.title") }] },
       ]} />
+
       <Suspense fallback={<div className="h-40 animate-pulse rounded-2xl bg-slate-100" />}>
         {tool === "grading" && <StaffGrading course={course} account={account} />}
         {tool === "team" && <StaffTeam course={course} account={account} />}
@@ -73,6 +66,7 @@ export function StaffTools({ course, account }: { course: Course; account?: Acco
       {tool === "health" && <CourseHealth course={course} account={account} />}
       {tool === "faq" && <FaqTool course={course} account={account} />}
       {tool === "hours" && <OfficeHours course={course} />}
+      <p className="text-xs text-slate-500"><AppIcon n="lock" /> {t("staffTools.intro")}</p>
     </div>
   );
 }

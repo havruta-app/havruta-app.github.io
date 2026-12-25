@@ -107,3 +107,17 @@ describe("team pack", async () => {
     expect(() => mergePack(a, { kind: "other" } as never)).toThrow("NOT_A_PACK");
   });
 });
+
+describe("grading by question", () => {
+  it("goes round the submitted works without points for that question, and names what is missing", async () => {
+    const { nextForQuestion, leftForQuestion, missingQuestions, emptyGrade } = await import("../src/staff/grading");
+    const subs = [1, 2, 3, 4].map((userid) => ({ userid, name: `s${userid}`, status: userid === 3 ? "new" as const : "submitted" as const }));
+    const g = { 2: { ...emptyGrade(), q: { q1: 0 } } };
+    expect(nextForQuestion(subs, g, "q1", 1)?.userid).toBe(4);
+    expect(nextForQuestion(subs, g, "q1", 4)?.userid).toBe(1);
+    expect(leftForQuestion(subs, g, "q1")).toBe(2);
+    const r = { questions: [{ id: "q1", label: "1", max: 5 }, { id: "q2", label: "2", max: 5 }], deductions: [] };
+    expect(missingQuestions(g[2], r).map((q) => q.id)).toEqual(["q2"]);
+    expect(missingQuestions(emptyGrade(), r)).toEqual([]);
+  });
+});

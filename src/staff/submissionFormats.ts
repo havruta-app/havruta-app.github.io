@@ -20,6 +20,9 @@ function magic(b: Uint8Array): "pdf" | "zip" | "png" | "jpg" | "gif" | "webp" | 
 }
 
 /** By name, before the file is here (for the icon). */
+const RANK: Kind[] = ["pdf", "docx", "notebook", "image", "markdown", "text", "zip", "other"];
+/** The file to open first: the one most likely to be the work itself, in the order it was handed in. */
+export const bestFile = <T,>(list: T[], name: (x: T) => string): T | undefined => list.reduce<T | undefined>((a, b) => (a === undefined || RANK.indexOf(kindByName(name(b))) < RANK.indexOf(kindByName(name(a))) ? b : a), undefined);
 export function kindByName(name: string): Kind {
   const x = extOf(name);
   if (x === "pdf") return "pdf";

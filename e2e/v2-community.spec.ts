@@ -131,6 +131,7 @@ test("a staff tool link leaves the student preview, and the same link works twic
     await expect(page.getByRole("tab", { name: /פקטור/ })).toHaveAttribute("aria-selected", "true");
   };
   await factor();
+  await page.getByRole("tab", { name: "שיעור חי" }).click();
   await page.getByRole("tab", { name: /תור חי/ }).click();
   await factor();
 });

@@ -44,6 +44,7 @@ Six colours, the same course always has the same one, on every screen (`src/comp
 - **The assistant** floats only on a computer (`src/chat/AskFab.tsx`). On a phone it is a small face in the top bar, so nothing covers the content. Help lives at the foot of the sidebar, and in the top bar on a phone.
 - **Three kinds of action, no more:** one main button per screen (`<Button>`), quiet grey ones for the rest (`.act`, `variant="subtle"`), and icon buttons. Blue text is only a link inside a sentence. A screen's or a post's rare actions go into one "⋯" menu (`MoreMenu`).
 - **A course has five tabs** (`src/components/CourseTabs.tsx`): materials, assignments, grades, study, community, and staff tools for staff. The parts of a tab sit in a quiet second row. A new part joins an existing tab; there is no sixth.
+- **Staff tools have four** the same way: grading, grades, live class, manage. Grading fills the screen: the work, the panel beside it, and a foot that is always there with the grade and one main button.
 - **Never a false all-clear.** A list that is still loading shows its skeleton; "nothing is due" appears only once the data was read.
 - **Day names on a phone are single letters in Hebrew.** A cut-off ה׳ reads as ו׳.
 - **CSS of one screen ships with that screen** (`briefing.css`, `course.css`, `grades.css`, `focus.css`, `duo.css`, `halo.css`, `palette.css`, `landing.css`).

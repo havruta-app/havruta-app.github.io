@@ -223,6 +223,16 @@ export function nextToGrade(list: Sub[], grades: Record<number, Grade>, r: Rubri
   return null;
 }
 
+/** Grading question by question: the next submitted work without points for this question. */
+export function nextForQuestion(list: Sub[], grades: Record<number, Grade>, q: string, last?: number): Sub | null {
+  const i = last === undefined ? -1 : list.findIndex((s) => s.userid === last);
+  for (let k = 1; k <= list.length; k++) { const s = list[(i + k + list.length) % list.length]; if (s.status === "submitted" && typeof grades[s.userid]?.q[q] !== "number") return s; }
+  return null;
+}
+export const leftForQuestion = (list: Sub[], grades: Record<number, Grade>, q: string) => list.filter((s) => s.status === "submitted" && typeof grades[s.userid]?.q[q] !== "number").length;
+/** Questions still without points, once at least one has them. */
+export const missingQuestions = (g: Grade | undefined, r: Rubric) => (r.questions.some((q) => typeof g?.q[q.id] === "number") ? r.questions.filter((q) => typeof g?.q[q.id] !== "number") : []);
+
 export function stats(values: number[]) {
   if (!values.length) return null;
   const v = [...values].sort((a, b) => a - b);

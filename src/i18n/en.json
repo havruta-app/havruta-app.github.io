@@ -2872,6 +2872,12 @@
       "eventTitle": "Office hours",
       "announcement": "Office hours for {{course}}: {{days}}, {{start}}–{{end}}, {{place}}.{{slot}}",
       "slotNote": " {{min}}-minute slots."
+    },
+    "group": {
+      "check": "Grading",
+      "marks": "Grades",
+      "live": "Live class",
+      "manage": "Manage"
     }
   },
   "crash": {
@@ -3793,7 +3799,14 @@
     "fetching": "Loading the submission from Moodle…",
     "notSubmitted": "Not submitted yet.",
     "nothingFound": "No text or files found in this submission.",
-    "openInMoodle": "Open Moodle's grading screen"
+    "openInMoodle": "Open Moodle's grading screen",
+    "exportCsv": "Export to CSV",
+    "way": "Way of grading",
+    "byStudent": "By student",
+    "byQuestion": "By question",
+    "questionLeft": "{{q}} · {{n}} left",
+    "nextQuestion": "{{done}}: graded for everyone. Next: {{next}}",
+    "q": "Question {{q}}"
   },
   "staffTeam": {
     "tab": "Team",
@@ -5194,7 +5207,9 @@
       "tooBig": "The content is too large to open here. You can download the archive.",
       "bad": "Couldn't open it. The file may be damaged or password-protected.",
       "inside_one": "1 file in the archive",
-      "inside_other": "{{count}} files in the archive"
+      "inside_other": "{{count}} files in the archive",
+      "prev": "Previous file",
+      "next": "Next file"
     },
     "lines_one": "1 line",
     "lines_other": "{{count}} lines",
@@ -5299,7 +5314,19 @@
     "inserted": "Added to the feedback",
     "pinAdded": "Added to your notes",
     "ram": "Files stay in memory only: the file, your marks and the AI suggestions are gone when you leave the course. The grade and feedback are kept on this device.",
-    "toGrade": "Go to the grade and feedback"
+    "toGrade": "Go to the grade and feedback",
+    "place": "Press the place on the page:",
+    "noPlace": "No mark",
+    "dedPh": "New deduction, e.g. Overflow −10",
+    "newDed": "New deduction",
+    "dedHint": "Add the points too, e.g. Overflow −10",
+    "otherQuestions": "Other questions:",
+    "finish": "Finish this submission",
+    "leftQ": "{{n}} submissions left for this question",
+    "missing": "No points yet: {{list}}",
+    "skip": "Next submission without saving to Moodle. The grade stays on this device.",
+    "saveNext": "Save and next",
+    "quiet": "Don't ask again for this assignment until I leave the course"
   },
   "aiRev": {
     "title": "AI Grading Suggestions",

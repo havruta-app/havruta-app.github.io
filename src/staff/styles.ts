@@ -14,6 +14,7 @@ const CSS = `
 .desk-side{position:relative;border-top:0;border-inline-start:1px solid var(--color-slate-200)}.desk-scroll{position:absolute;inset:0;overflow-y:auto}
 .desk-in{height:min(100vh - 9rem,64rem);min-height:34rem}.desk-main{min-height:0;overflow:hidden}
 }
+.desk-foot{display:flex;align-items:center;gap:.5rem;padding:.5rem .75rem;border-top:1px solid var(--color-slate-200)}
 .desk.full{position:fixed;inset:0;z-index:70;border-radius:0}
 .desk.full>.desk-in{flex:1 1 0;height:auto;min-height:0;overflow-y:auto}
 @media (max-width:1023.9px){.desk-in{display:block}.desk.full .sv-body{height:62vh}}

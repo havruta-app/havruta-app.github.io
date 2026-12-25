@@ -6,15 +6,18 @@ import { useTranslation } from "react-i18next";
 import { db, type Account, type Course } from "../db/db";
 import { isDemo } from "../demo/mode";
 import {
-  PIN_CATS, filterSubs, gradesCsv, mine, myQuestions, nextToGrade, progressByTa, rubricMax, shownTotal, sortSubs, stats, totalFor, type Filter, type PinCat, type SortBy, type Sub,
+  PIN_CATS, filterSubs, gradesCsv, leftForQuestion, mine, myQuestions, nextForQuestion, nextToGrade, progressByTa, rubricMax, shownTotal, sortSubs, stats, totalFor, type Filter, type PinCat, type SortBy, type Sub,
 } from "../staff/grading";
-import { DEFAULT_RUBRIC, loadSubs, updateWs, useWorkspace } from "../staff/workspace";
-import { watchGrading } from "../staff/session";
+import { DEFAULT_RUBRIC, loadSubs, readWs, updateWs, useWorkspace } from "../staff/workspace";
+import { lastPage, watchGrading } from "../staff/session";
+import { visibleRoutes } from "../workspace/pane";
+import { MoreMenu } from "./MoreMenu";
 import { downloadText } from "../lib/csv";
-import { GradeDesk, type DeskView } from "./GradeDesk";
+import { GradeDesk, questionName, type DeskView } from "./GradeDesk";
 import { Alert, Button, Select } from "./ui";
 import { toast } from "./fx";
 import { RubricEditor } from "./RubricEditor";
+import { Pill } from "./Tabs";
 import { AppIcon } from "./ui/AppIcons";
 
 const GradeImport = lazy(() => import("./GradeImport"));
@@ -28,7 +31,7 @@ export function StaffGrading({ course, account }: { course: Course; account?: Ac
   const a = assignments.find((x) => x.id === aid) ?? assignments[0];
   const [subs, setSubs] = useState<Sub[] | null>(null);
   const [team, setTeam] = useState(false);
-  const [view, setView] = useState<DeskView>({ full: false, panel: true });
+  const [view, setView] = useState<DeskView>(() => ({ full: visibleRoutes().length < 2, panel: true }));
   // Students' files, marks and AI suggestions live in memory only, until this course is left or the vault is locked.
   useEffect(() => watchGrading(course.id), [course.id]);
   const [err, setErr] = useState("");
@@ -37,10 +40,13 @@ export function StaffGrading({ course, account }: { course: Course; account?: Ac
   const [sortBy, setSortBy] = useState<SortBy | null>(null);
   const [sel, setSel] = useState<number | null>(null);
   const [editRubric, setEditRubric] = useState(false);
+  // Grading by question: question 1 for everyone, then question 2. null = by student.
+  const [byQ, setByQ] = useState<string | null>(null);
+  useEffect(() => { lastPage.on = byQ !== null; return () => { lastPage.on = false; }; }, [byQ]);
 
   useEffect(() => {
     if (!a) return;
-    setSubs(null); setErr(""); setSel(null);
+    setSubs(null); setErr(""); setSel(null); setByQ(null);
     loadSubs(account, a).then((r) => { setSubs(r.subs); setTeam(r.team); }).catch((e: Error) => setErr(e.message === "NO_ACCOUNT" ? t("grading.noAccount") : /access|capab|permission|required/i.test(e.message) ? t("grading.noAccess") : t("grading.loadFailed")));
   }, [a?.id, account]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -71,7 +77,22 @@ export function StaffGrading({ course, account }: { course: Course; account?: Ac
   };
   // The arrows follow the list on screen; a student just graded keeps the place in it.
   const nav = sortSubs(scope.filter((s) => s.userid === sel || list.includes(s)), order);
-  const cont = () => { const n = nextToGrade(scope, grades, rubric, ws.last[a.id]); if (n) open(n.userid); else toast(t("grading.allDone")); };
+  const editable = myQuestions(split, rubric, me);
+  const q = editable.find((x) => x.id === byQ);
+  const work = team ? sortSubs(scope, order) : scope;
+  /** Read again: a number typed a moment ago is already saved, but may not be on this screen yet. */
+  const fresh = async () => (await readWs(course.id)).grades[a.id] ?? {};
+  /** The next submission without points for this question; when there is none, the next question that still has some. */
+  const nextQ = async (from?: number) => {
+    if (!q) return;
+    const grades = await fresh();
+    const n = nextForQuestion(work, grades, q.id, from);
+    if (n) return open(n.userid);
+    const at = editable.indexOf(q), then = [...editable.slice(at + 1), ...editable.slice(0, at)].find((x) => leftForQuestion(work, grades, x.id));
+    if (!then) return toast(t("grading.allDone"));
+    toast(t("grading.nextQuestion", { done: questionName(q, t), next: questionName(then, t) })); lastPage.n = 1; setByQ(then.id); open(nextForQuestion(work, grades, then.id)!.userid);
+  };
+  const cont = () => { if (q) return nextQ(ws.last[a.id]); const n = nextToGrade(scope, grades, rubric, ws.last[a.id]); if (n) open(n.userid); else toast(t("grading.allDone")); };
   const labels = Object.fromEntries(PIN_CATS.map((c) => [c, t(`grading.cat.${c}`)])) as Record<PinCat, string>;
 
   function exportCsv() {
@@ -82,20 +103,22 @@ export function StaffGrading({ course, account }: { course: Course; account?: Ac
   if (current) return (
     <div data-tour="staff-grading">
       <GradeDesk key={`${a.id}-${current.userid}`} course={course} account={account} a={a} sub={current} all={all} nav={nav.length ? nav : [current]} team={team} grade={grades[current.userid]} grades={grades} rubric={rubric}
-        snippets={ws.snippets?.[a.id] ?? ws.snippets?.course} editable={myQuestions(split, rubric, me).map((q) => q.id)} me={ws.team.find((x) => x.id === me)?.name} labels={labels} view={view} setView={setView}
-        onOpen={open} onBack={() => { setView({ ...view, full: false }); setSel(null); }} onNext={() => { const n = nextToGrade(scope, grades, rubric, current.userid); if (n) open(n.userid); else toast(t("grading.allDone")); }} />
+        snippets={ws.snippets?.[a.id] ?? ws.snippets?.course} editable={editable.map((x) => x.id)} byQ={q} left={q ? leftForQuestion(work, grades, q.id) : 0} questions={editable} setByQ={setByQ} me={ws.team.find((x) => x.id === me)?.name} labels={labels} view={view} setView={setView}
+        onOpen={open} onBack={() => setSel(null)} onNext={async () => { if (q) return nextQ(current.userid); const n = nextToGrade(scope, await fresh(), rubric, current.userid); if (n) open(n.userid); else toast(t("grading.allDone")); }} />
     </div>
   );
   return (
     <div className="space-y-3" data-tour="staff-grading">
       <div className="flex flex-wrap items-end gap-2">
-        <label className="min-w-0 flex-1 text-xs text-slate-600">{t("grading.assignment")}
+        <label className="min-w-0 basis-full text-xs text-slate-600 sm:flex-1 sm:basis-0">{t("grading.assignment")}
           <Select value={a.id} onChange={(e) => setAid(e.target.value)} className="mt-0.5">{assignments.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select>
         </label>
         <Button variant="subtle" onClick={() => setEditRubric((v) => !v)} aria-expanded={editRubric}><AppIcon n="copy" /> {t("grading.rubric")} ({rubricMax(rubric)})</Button>
         <AskButton place="staff" courseId={course.id} />
-        <Button variant="subtle" onClick={exportCsv} disabled={!all.length}><AppIcon n="download" /> CSV</Button>
-        <Button variant="subtle" onClick={() => setImporting((v) => !v)} aria-expanded={importing} disabled={!all.length}><AppIcon n="upload" /> {t("gimport.button")}</Button>
+        {all.length > 0 && <MoreMenu items={[
+          { icon: "download", label: t("grading.exportCsv"), onClick: exportCsv },
+          { icon: "upload", label: t("gimport.button"), onClick: () => setImporting((v) => !v) },
+        ]} />}
       </div>
       {importing && <Suspense fallback={null}><GradeImport subs={all} rubric={rubric} max={rubricMax(rubric)} grades={grades} by={me}
         onClose={() => setImporting(false)}
@@ -117,6 +140,13 @@ export function StaffGrading({ course, account }: { course: Course; account?: Ac
             <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-valuemin={0} aria-valuemax={prog.assigned} aria-valuenow={prog.done}>
               <div className="h-full rounded-full bg-emerald-500 transition-[width]" style={{ width: `${prog.assigned ? (prog.done / prog.assigned) * 100 : 0}%` }} />
             </div>
+            {editable.length > 1 && <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+              <div className="seg" role="group" aria-label={t("grading.way")}>
+                <Pill at={!!q} />
+                {[false, true].map((on) => <button key={String(on)} type="button" aria-pressed={!!q === on} onClick={() => setByQ(on ? (editable.find((x) => leftForQuestion(work, grades, x.id)) ?? editable[0]).id : null)} className={`relative min-h-9 rounded-xl px-3 text-xs font-medium ${!!q === on ? "text-slate-900" : "text-slate-600"}`}>{t(on ? "grading.byQuestion" : "grading.byStudent")}</button>)}
+              </div>
+              {q && <Select value={q.id} onChange={(e) => setByQ(e.target.value)} aria-label={t("grading.byQuestion")} className="!w-auto">{editable.map((x) => <option key={x.id} value={x.id}>{t("grading.questionLeft", { q: questionName(x, t), n: leftForQuestion(work, grades, x.id) })}</option>)}</Select>}
+            </div>}
             <div className="mt-2 flex flex-wrap items-center gap-1.5" role="group" aria-label={t("grading.filters")}>
               {(["todo", "graded", "late", "group", "recheck", "all"] as Filter[]).map((f) => (
                 <button key={f} type="button" aria-pressed={filter === f} onClick={() => setFilter(f)} className={`rounded-full px-2.5 py-0.5 text-xs ${filter === f ? "bg-brand-700 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"}`}>{t(`grading.f.${f}`)} · {counts[f]}</button>

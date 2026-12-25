@@ -2,7 +2,7 @@
 import { memo, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
-  HL_W, PEN_W, SIGNS, STAMP_H, TEXT_H, dropMark, editDoc, fitNote, hitMark, isPoints, isRtl, level, markBox, markId, putMark, stampColor, thin, toPage, useDoc, useTool, wrapNote,
+  HL_W, INKS, PEN_W, SIGNS, STAMP_H, TEXT_H, dropMark, editDoc, fitNote, hitMark, isPoints, isRtl, level, markBox, markId, putMark, setTool, stampColor, thin, toPage, useDoc, useTool, wrapNote,
   type Ink, type Mark, type Note,
 } from "./annotate";
 
@@ -40,6 +40,7 @@ export function MarkLayer({ dkey, page, w, h, rot }: { dkey: string; page: numbe
     if (e.button !== 0 || tool === "select" || (e.target as HTMLElement).closest("textarea")) return;
     const [x, y] = at(e);
     if (edit) { commit(); e.preventDefault(); return; }
+    if (tool === "place") { if (tl.put) put(fitNote({ id: markId(), k: "text", x, y, text: wrapNote(tl.put.text), c: INKS[0], ded: tl.put.ded }, ratio)); setTool({ tool: "select", put: undefined }); return; }
     if (tool === "stamp") { put({ id: markId(), k: "stamp", x, y, s: tl.stamp, c: stampColor(tl.stamp) }); return; }
     if (tool === "text") { e.preventDefault(); const had = hitMark(list.filter((m) => m.k === "text"), x, y, ratio, 0); setEdit((had as Note) ?? { id: markId(), k: "text", x, y, text: "", c: tl.ink }); return; }
     root.current!.setPointerCapture(e.pointerId);

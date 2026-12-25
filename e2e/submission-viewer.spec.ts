@@ -47,13 +47,16 @@ for (const [lang, width] of [["he", 1280], ["en", 1280], ["he", 375], ["en", 360
     await page.screenshot({ path: `${process.env.SHOTS ?? "test-results"}/viewer-pdf-${lang}-${width}.png` });
 
     await back(); await student(1).click();
+    // The first file of the ZIP is already open; the list is one press away.
+    await expect(page.getByTestId("zip-list")).toHaveCount(0); await expect(view.locator(".sv-col .sv-body").first()).toBeVisible();
+    await page.getByTestId("zip-files").click();
     await expect(page.getByTestId("zip-list").getByRole("button")).toHaveCount(5);
     await page.getByTestId("zip-list").getByText("sum.py").click();
     await expect(page.getByTestId("viewer-code")).toContainText("def array_sum(a):");
     expect(await page.getByTestId("viewer-code").evaluate((e) => getComputedStyle(e).direction)).toBe("ltr");
     await expectNoOverflow(page, "zip");
     await page.screenshot({ path: `${process.env.SHOTS ?? "test-results"}/viewer-zip-${lang}-${width}.png` });
-    await page.getByTestId("zip-list").getByText("tree.svg").click();
+    await page.getByTestId("zip-files").click(); await page.getByTestId("zip-list").getByText("tree.svg").click();
     await expect.poll(() => view.locator("img").evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(640);
     await view.getByRole("button", { name: L.rotate }).click();
     await expectNoOverflow(page, "image");
@@ -81,7 +84,7 @@ for (const [lang, width] of [["he", 1440], ["en", 375]] as const) {
     if (await mine.count()) await mine.uncheck();
     await page.getByRole("button", { name: new RegExp(W("נועה לוי", "Noa Levi")) }).first().click();
     await expect.poll(() => drawn(page)).toBeGreaterThan(20);
-    await page.getByRole("button", { name: W("מצב מיקוד", "Focus mode") }).click();
+    await expect(page.locator("#grade-pane")).toHaveAttribute("aria-modal", "true"); // full screen from the start
     const layer = page.locator('[data-page="1"]').getByTestId("marks"), exp = page.getByTestId("export-marked");
     await expect(exp).toBeDisabled();
     const at = async (x: number, y: number) => { const b = (await layer.boundingBox())!; return [b.x + b.width * x, b.y + b.width * y] as const; };
@@ -117,6 +120,52 @@ for (const [lang, width] of [["he", 1440], ["en", 375]] as const) {
     await page.keyboard.press("Escape"); const here = page.url(); await go(page, "#/courses"); await page.goto(here);
     await page.getByRole("button", { name: new RegExp(W("נועה לוי", "Noa Levi")) }).first().or(layer).first().click();
     await expect(layer).toHaveAttribute("data-marks", "0");
+  });
+}
+
+for (const width of [1440, 360]) {
+  test(`a deduction is one thing in the grade and on the page, save and next, and grading by question (${width}px)`, async ({ page, errors }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await enterDemo(page, {}, "staff");
+    await openGrading(page);
+    await expect(page.locator('[data-tour="tabs"]').last().getByRole("tab")).toHaveCount(4);
+    await expectNoOverflow(page, "list");
+    await page.getByRole("button", { name: T.he.all }).first().click();
+    const mine = page.getByRole("checkbox", { name: "רק שלי" }); if (await mine.count()) await mine.uncheck();
+    await page.getByRole("button", { name: /נועה לוי/ }).first().click();
+    await expect.poll(() => drawn(page)).toBeGreaterThan(20);
+    const layer = page.locator('[data-page="1"]').getByTestId("marks"), total = page.getByTestId("desk-total"), chip = page.locator("button[aria-pressed]").filter({ hasText: "גלישה מהמערך" });
+    // Written once: it takes points off, waits for its place on the page, and is in the feedback.
+    await page.getByLabel("הורדה חדשה").fill("גלישה מהמערך -10"); await page.getByLabel("הורדה חדשה").press("Enter");
+    await expect(chip).toHaveAttribute("aria-pressed", "true"); await expect(page.getByTestId("place-hint")).toContainText("גלישה מהמערך");
+    const full = Number(await total.innerText()); expect(full).toBeGreaterThan(0);
+    await layer.click({ position: { x: 120, y: 90 } });
+    await expect(layer).toHaveAttribute("data-marks", "1"); await expect(page.getByTestId("place-hint")).toHaveCount(0); await expect(total).toHaveText(String(full));
+    await expect(layer.locator(".mk-note")).toContainText("גלישה מהמערך");
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/desk-${width}.png` });
+    // Undo on the page gives the points back; redo takes them again; the chip clears the page.
+    await page.getByRole("button", { name: "ביטול הפעולה" }).or(page.locator('[title*="Ctrl+Z"]')).first().click(); await expect(chip).toHaveAttribute("aria-pressed", "false");
+    await page.locator('[title*="Ctrl+Y"]').click(); await expect(chip).toHaveAttribute("aria-pressed", "true");
+    await chip.click(); await expect(layer).toHaveAttribute("data-marks", "0"); await expect(chip).toHaveAttribute("aria-pressed", "false");
+    await chip.click(); await page.keyboard.press("Escape"); await expect(page.getByTestId("place-hint")).toHaveCount(0); await expect(page.locator("#grade-pane")).toHaveAttribute("aria-modal", "true");
+    // Save and next: asks once, then moves on.
+    const student = page.getByLabel("מעבר להגשה אחרת"), first = await student.inputValue();
+    await page.getByTestId("save-next").click();
+    const ask = page.getByRole("dialog", { name: "לשמור את הציון ב-Moodle?" }); await expect(ask).toContainText("גלישה מהמערך");
+    await ask.getByRole("checkbox").check(); await ask.getByRole("button", { name: "כן, לשמור" }).click();
+    await expect(student).not.toHaveValue(first);
+    await expectNoOverflow(page, "desk");
+    // By question: only that question, Enter goes on, and the next student opens at once.
+    await page.getByRole("button", { name: T.he.back }).click();
+    await page.getByRole("button", { name: "לפי שאלה" }).click();
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/list-${width}.png` });
+    await page.getByRole("button", { name: /המשך מהמקום/ }).click();
+    const score = page.locator("[data-scores] input"); await expect(score).toHaveCount(1);
+    const who = await student.inputValue();
+    await score.fill("7"); await score.press("Enter");
+    await expect(student).not.toHaveValue(who); await expect(score).toHaveValue("");
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/question-${width}.png` });
+    expect(errors).toEqual([]);
   });
 }
 

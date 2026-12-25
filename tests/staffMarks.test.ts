@@ -107,3 +107,20 @@ describe("the marked PDF", () => {
     expect(gradedName("a/b.zip/x.pdf")).not.toMatch(/[\\/]/);
   });
 });
+
+describe("deductions marked on the page", () => {
+  it("are found per submission, follow undo, and are taken off together", async () => {
+    const m = await import("../src/staff/annotate");
+    m.clearMarks();
+    expect(m.dedMarks("a:1")).toBeNull();
+    const note = (id: string, ded?: string) => ({ id, k: "text" as const, x: 0.1, y: 0.1, text: "x", c: "#000", ded });
+    m.editDoc("a:1|f", (d) => m.putMark(d, 1, note("n1", "d1")));
+    m.editDoc("a:1|g", (d) => m.putMark(d, 2, note("n2", "d2")));
+    m.editDoc("a:12|f", (d) => m.putMark(d, 1, note("n3", "other")));
+    expect(m.dedMarks("a:1")).toBe("d1 d2");
+    m.editDoc("a:1|g", m.undo); expect(m.dedMarks("a:1")).toBe("d1");
+    m.dropDed("a:1", "d1"); expect(m.dedMarks("a:1")).toBe("");
+    expect(m.dedMarks("a:12")).toBe("other");
+    m.clearMarks(); expect(m.dedMarks("a:12")).toBeNull();
+  });
+});
