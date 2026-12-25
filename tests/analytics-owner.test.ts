@@ -24,5 +24,11 @@ describe("visit counting", () => {
     setCountedHere(true);
     expect(startAnalytics(TOKEN, { hash: "" }, doc().d)).toBe(true);
   });
+  it("is off when the person turned statistics off in Settings", () => {
+    localStorage.setItem("havruta.usage.off", "1");
+    expect(startAnalytics(TOKEN, { hash: "" }, doc().d)).toBe(false);
+    localStorage.removeItem("havruta.usage.off");
+    expect(startAnalytics(TOKEN, { hash: "" }, doc().d)).toBe(true);
+  });
   it("does nothing without a token", () => { expect(startAnalytics(null, { hash: "" }, doc().d)).toBe(false); });
 });

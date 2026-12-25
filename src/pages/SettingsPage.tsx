@@ -20,6 +20,7 @@ import { LANGUAGES, setLanguage } from "../i18n";
 import { db, getKV, setKV } from "../db/db";
 import { exportSnapshot, importSnapshot } from "../db/snapshot";
 import { vault } from "../crypto/vault";
+import { isDemo } from "../demo/mode";
 import { DEFAULT_LLM, MODELS, getLlmSettings, keyName, monthSpend, type LlmSettings, type Provider } from "../llm/client";
 import { CloudSettings } from "../components/CloudSettings";
 import { ReminderSettings } from "../components/Reminders";
@@ -133,7 +134,7 @@ export function SettingsPage() {
           {MODULES.map((m) => <label key={m} className="flex min-h-9 items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4" checked={!modsOff.includes(m)} onChange={(e) => void setModule(m, e.target.checked)} />{t(`modules.${m}`)}</label>)}
         </Card>
         <a href="#/campus" className="block card rounded-2xl bg-white p-4 text-sm shadow-sm hover:bg-slate-50"><span className="font-semibold"><AppIcon n="building" /> {t("campus.title")}</span><span className="block text-xs text-slate-500">{t("campus.settings")}</span></a>
-        <a href="#/hours" className="block card rounded-2xl bg-white p-4 text-sm shadow-sm hover:bg-slate-50"><span className="font-semibold"><AppIcon n="users" /> {t("hours.title")}</span><span className="block text-xs text-slate-500">{t("hours.setSub")}</span></a>
+        {!modsOff.includes("hours") && <a href="#/hours" className="block card rounded-2xl bg-white p-4 text-sm shadow-sm hover:bg-slate-50"><span className="font-semibold"><AppIcon n="users" /> {t("hours.title")}</span><span className="block text-xs text-slate-500">{t("hours.setSub")}</span></a>}
         <a href="#/miluim" className="block card rounded-2xl bg-white p-4 text-sm shadow-sm hover:bg-slate-50"><span className="font-semibold"><AppIcon n="medal" /> {t("miluim.title")}</span><span className="block text-xs text-slate-500">{t("miluim.setSub")}</span></a>
       </SettingsGroup>
       <SettingsGroup id="devices" open={isOpen("devices")} onToggle={() => toggle("devices")}>
@@ -178,7 +179,7 @@ export function SettingsPage() {
         <AnimatedLogo size={40} className="mx-auto mb-2" />
         <h2 className="font-semibold">{t("settings.about")}</h2>
         <p className="text-sm text-slate-600">{t("settings.aboutBody")}</p>
-        <p className="mt-2 text-xs text-slate-400" dir="ltr">{t("settings.version")}: {__APP_VERSION__}</p>
+        <p className="mt-2 text-xs text-slate-400" dir="ltr">{t("settings.version")}: {__RELEASE__} ({__APP_VERSION__})</p>
         <button type="button" onClick={() => { location.hash = "#/"; setTimeout(startTour, 300); }} className="mt-2 text-sm font-medium text-brand-700 underline-offset-2 hover:underline"><AppIcon n="compass" /> {t("tour.replay")}</button>
         <button type="button" onClick={() => setNews(true)} className="ms-3 mt-2 text-sm font-medium text-brand-700 underline-offset-2 hover:underline"><AppIcon n="sparkles" /> {t("whatsNew.title")}</button>
         {news && <Suspense fallback={null}><WhatsNewDialog onClose={() => setNews(false)} /></Suspense>}
@@ -282,6 +283,8 @@ function AiSettings() {
     await setKV("settings.llm", next);
   };
 
+  // Costs are known only for the listed models; for any other the budget can't be kept, so say so.
+  const priced = MODELS[s.provider].some((m) => m.id === s.model && m.outPerM > 0);
   return (
     <Card className="space-y-3">
       <h2 className="font-semibold"><AppIcon n="sparkles" /> {t("settings.ai")}</h2>
@@ -309,9 +312,9 @@ function AiSettings() {
         </div>
       </Field>
       <Field label={t("settings.budget")}>
-        <Input type="number" min={0} step={1} value={s.monthlyBudgetUsd} onChange={(e) => update({ monthlyBudgetUsd: Number(e.target.value) })} />
+        <Input type="number" min={0} step={1} disabled={!priced} value={s.monthlyBudgetUsd} onChange={(e) => update({ monthlyBudgetUsd: Number(e.target.value) })} />
       </Field>
-      <p className="text-xs text-slate-500">{t("settings.spent", { amount: spent.toFixed(2) })}</p>
+      <p className="text-xs text-slate-500">{priced ? t("settings.spent", { amount: spent.toFixed(2) }) : t("settings.noPrice")}</p>
       {msg && <Alert tone="success">{msg}</Alert>}
     </Card>
   );
@@ -323,6 +326,7 @@ function DataSettings() {
   return (
     <Card className="space-y-3">
       <h2 className="font-semibold"><AppIcon n="save" /> {t("settings.data")}</h2>
+      <p className="text-xs text-slate-500">{t("settings.dataHint")}</p>
       <div className="flex flex-wrap gap-2">
         <Button variant="subtle" onClick={async () => {
           const blob = new Blob([JSON.stringify({ snapshot: await exportSnapshot(), vault: await vault.exportBlob() })], { type: "application/json" });
@@ -337,10 +341,10 @@ function DataSettings() {
           <input type="file" accept="application/json" className="hidden" onChange={async (e) => {
             const f = e.target.files?.[0];
             if (!f) return;
-            try { const j = JSON.parse(await f.text()); await importSnapshot(j.snapshot ?? j); setMsg(t("settings.imported")); } catch (err) { setMsg(errMsg(err)); }
+            try { const j = JSON.parse(await f.text()); const snap = j.snapshot ?? j; await importSnapshot(snap); setMsg(t(snap.sealedGrades && !(await vault.openJSON(snap.sealedGrades)) ? "settings.importedNoGrades" : "settings.imported")); } catch (err) { setMsg(errMsg(err)); }
           }} />
         </label>
-        <Button variant="subtle" className="!border-red-200 !text-red-700 hover:!bg-red-50" onClick={async () => { if (confirm(t("settings.wipeAllConfirm"))) { await db.delete(); localStorage.clear(); sessionStorage.clear(); location.reload(); } }}>{t("settings.wipeAll")}</Button>
+        <Button variant="subtle" className="!border-red-200 !text-red-700 hover:!bg-red-50" onClick={async () => { if (confirm(t(isDemo() ? "demo.resetConfirm" : "settings.wipeAllConfirm"))) await (await import("../db/wipe")).wipeDevice(); }}>{t("settings.wipeAll")}</Button>
       </div>
       {msg && <Alert tone="info">{msg}</Alert>}
     </Card>

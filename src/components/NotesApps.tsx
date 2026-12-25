@@ -66,6 +66,7 @@ export function NotesAppsCard() {
     <Card>
       <h2 className="text-lg font-bold"><AppIcon n="download" /> {t("notesApps.title")}</h2>
       <p className="mt-1 text-sm text-slate-600">{t("notesApps.intro")}</p>
+      <p className="mt-1 text-sm text-slate-600">{t("notesApps.notion")}</p>
 
       <div className="mt-3 rounded-2xl bg-slate-50 p-3">
         <h3 className="text-sm font-semibold"><AppIcon n="folder" /> {t("notesApps.folderTitle")}</h3>

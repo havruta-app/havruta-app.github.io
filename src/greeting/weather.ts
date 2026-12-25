@@ -29,7 +29,7 @@ interface Saved extends Now { city: City; at: number }
 let memo: Saved | null = null, failedAt = 0;
 
 function read(city: City, now: number): Now | null {
-  if (!memo) try { memo = JSON.parse(sessionStorage.getItem(CACHE) ?? "null") as Saved | null; } catch { /* private mode, or not ours */ }
+  if (!memo) try { memo = JSON.parse(localStorage.getItem(CACHE) ?? "null") as Saved | null; } catch { /* private mode, or not ours */ }
   return memo?.city === city && now - memo.at < FRESH && Number.isFinite(memo.temp) ? { temp: memo.temp, mood: memo.mood } : null;
 }
 
@@ -46,7 +46,7 @@ export async function campusWeather(city: City, { cachedOnly = false, now = Date
     const temp = c.temperature_2m, code = c.weather_code;
     if (typeof temp !== "number" || typeof code !== "number") throw new Error("shape");
     memo = { city, at: now, temp: Math.round(temp), mood: moodOf(code, Number(c.wind_speed_10m) || 0) };
-    try { sessionStorage.setItem(CACHE, JSON.stringify(memo)); } catch { /* kept in memory */ }
+    try { localStorage.setItem(CACHE, JSON.stringify(memo)); } catch { /* kept in memory */ }
     return { temp: memo.temp, mood: memo.mood };
   } catch { failedAt = now; return null; }
 }

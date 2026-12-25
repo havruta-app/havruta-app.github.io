@@ -25,6 +25,7 @@ export function startAnalytics(token = CF_ANALYTICS_TOKEN, loc: Pick<Location, "
   if (started || !token || !/^[0-9a-f]{32}$/i.test(token)) return false;
   if (isDemo()) return false;
   if (notCountedHere()) return false; // the owner's own devices
+  try { if (localStorage.getItem("havruta.usage.off") === "1") return false; } catch { /* private mode */ } // the switch in Settings (usage.ts)
   if (!safeToCount(loc.hash)) return false;
   started = true;
   const s = doc.createElement("script");

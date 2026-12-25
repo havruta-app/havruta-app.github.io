@@ -410,7 +410,7 @@
     "import": "Import backup file",
     "imported": "Imported.",
     "wipeAll": "Delete all local data",
-    "wipeAllConfirm": "Delete everything stored by Havruta on this device?",
+    "wipeAllConfirm": "Delete everything Havruta stored in this browser?\n\nThis removes your school connections, grades, notes, groups and all keys, including an admin key if there is one here. It cannot be undone.\n\nA backup in the cloud or in a file is not deleted.",
     "about": "About",
     "aboutBody": "Havruta runs entirely in your browser. No Havruta server stores your data.",
     "version": "Version",
@@ -453,7 +453,7 @@
       },
       "notesapps": {
         "title": "Notes apps",
-        "desc": "Notion, OneNote, Goodnotes and a notes folder"
+        "desc": "Samsung Notes, Apple Notes, Goodnotes, Notion and a notes folder"
       },
       "checks": {
         "title": "Checks and problems",
@@ -470,7 +470,10 @@
     },
     "groupsHint": "Click a topic to open it.",
     "openAll": "Open all",
-    "closeAll": "Close all"
+    "closeAll": "Close all",
+    "noPrice": "We have no price list for this provider or model, so there is no cost estimate and the budget here does not stop requests. Set a spending limit in your account with the provider.",
+    "dataHint": "A file for restoring in this browser. Courses, notes and groups are written in it without encryption, so keep it to yourself. Grades and keys are encrypted. To move to a new device, use \"Backup to a file\" under \"Devices, cloud and backup\".",
+    "importedNoGrades": "Imported, except for the grades: they are encrypted and open only in the vault the file was made in. They will come back with the next Moodle sync."
   },
   "ads": {
     "sponsored": "Sponsored",
@@ -3676,7 +3679,8 @@
         "in": "In Notability or GoodNotes: Share / Export → PDF | Save to Files, or to the auto-backup folder (iCloud / Dropbox / Google Drive) | In Havruta: Import notes, or link that folder on a computer",
         "out": "In a Havruta note: \"Send to Notes\" → \"Save as PDF\" | Open the PDF in Notability or GoodNotes and write on it with the pen | On iPad: \"Share from phone\" and pick the app"
       }
-    }
+    },
+    "notion": "Notion: import pages from a course's Notebook tab. Export deadlines and grades from the Grades and Calendar screens."
   },
   "grading": {
     "tab": "Grading",
@@ -4310,7 +4314,7 @@
   },
   "usage": {
     "title": "Anonymous statistics",
-    "intro": "To learn which parts of Havruta are useful, the site counts feature use without knowing who you are.",
+    "intro": "To learn which parts of Havruta are useful, the site counts visits and feature use without knowing who you are. The switch stops both counts.",
     "has": "Sent: the name of a screen or action (e.g. \"calendar\", \"connecting Technion succeeded\"), and once a day which things are set up",
     "hasNot": "Not sent: names, courses, grades, content, links, tokens or a user ID",
     "toggle": "Send anonymous statistics"

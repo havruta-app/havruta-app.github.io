@@ -15,7 +15,7 @@ test("greeting: a drawing, one line that a tap changes, and the campus temperatu
   await line.click();
   await expect(line).not.toHaveText(first);
   await expect(page.locator("[data-campus-temp]")).toHaveCount(0);
-  await page.evaluate(() => sessionStorage.setItem("havruta.weather", JSON.stringify({ city: "haifa", at: Date.now(), temp: 17, mood: "rain" })));
+  await page.evaluate(() => localStorage.setItem("havruta.weather", JSON.stringify({ city: "haifa", at: Date.now(), temp: 17, mood: "rain" })));
   await page.reload();
   await expect(page.locator("[data-campus-temp]")).toContainText("17°");
   await expect(page.locator('h1 [data-emblem="rain"]')).toBeVisible();
