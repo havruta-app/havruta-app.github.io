@@ -5937,7 +5937,6 @@
     "offline": "You're offline, so the pictures and videos can't load right now.",
     "hebrewOnly": "The pictures and videos are in Hebrew.",
     "videos": "Short videos",
-    "posts": "Posts",
     "prev": {
       "post": "Previous post",
       "video": "Previous video"
@@ -5949,7 +5948,9 @@
     "pictures": "The post's pictures",
     "prevPicture": "Previous picture",
     "nextPicture": "Next picture",
-    "pictureOf": "Picture {{at}} of {{n}}"
+    "pictureOf": "Picture {{at}} of {{n}}",
+    "fresh": "New",
+    "earlier": "Earlier posts"
   },
   "notify": {
     "title": "What notifies you, and where",
@@ -6154,5 +6155,39 @@
     "roomOpen": "The study room is already open in the other pane",
     "boardOpen": "The board is already open in the other pane",
     "goToPane": "Go to that pane"
+  },
+  "whatsNew": {
+    "title": "What's new",
+    "version": "Version {{v}}",
+    "updated": "Havruta was updated to version {{v}}.",
+    "ask": "What's new?",
+    "gotIt": "Got it",
+    "open": "Open",
+    "v2": {
+      "design": {
+        "title": "A new design",
+        "body": "More on the screen and less scrolling, in light and dark."
+      },
+      "split": {
+        "title": "Two screens side by side",
+        "body": "On a computer, Alt-click a menu item to open it next to the current screen. Ctrl-click opens a tab."
+      },
+      "notify": {
+        "title": "Notifications while Havruta is closed",
+        "body": "Assignment and exam reminders through Google Calendar. Your phone can also tell you about a new grade, with the updated extension on a computer."
+      },
+      "login": {
+        "title": "Fewer repeated logins",
+        "body": "When your Moodle connection ends, Havruta usually renews it by itself."
+      },
+      "groups": {
+        "title": "The study room remembers",
+        "body": "Its summary and chat are kept for the group, also for people who join later."
+      },
+      "devices": {
+        "title": "Easier moves between devices",
+        "body": "Colors, course names and files you added now travel with your cloud backup."
+      }
+    }
   }
 }

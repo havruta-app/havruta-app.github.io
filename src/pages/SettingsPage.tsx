@@ -13,6 +13,7 @@ import { Suspense, lazy, useEffect, useState, type ReactNode } from "react";
 const SessionSettings = lazy(() => import("../components/SessionMode").then((m) => ({ default: m.SessionSettings })));
 const GoogleSync = lazy(() => import("../components/GoogleSync"));
 const NotifyCenter = lazy(() => import("../components/NotifyCenter"));
+const WhatsNewDialog = lazy(() => import("../version/WhatsNew").then((m) => ({ default: m.WhatsNewDialog })));
 const NotesAppsCard = lazy(() => import("../components/NotesApps").then((m) => ({ default: m.NotesAppsCard })));
 import { useTranslation } from "react-i18next";
 import { LANGUAGES, setLanguage } from "../i18n";
@@ -78,6 +79,7 @@ function CourseSettings() {
 }
 
 export function SettingsPage() {
+  const [news, setNews] = useState(false);
   const pane = usePane();
   const modsOff = useModulesOff();
   const { t, i18n } = useTranslation();
@@ -178,6 +180,8 @@ export function SettingsPage() {
         <p className="text-sm text-slate-600">{t("settings.aboutBody")}</p>
         <p className="mt-2 text-xs text-slate-400" dir="ltr">{t("settings.version")}: {__APP_VERSION__}</p>
         <button type="button" onClick={() => { location.hash = "#/"; setTimeout(startTour, 300); }} className="mt-2 text-sm font-medium text-brand-700 underline-offset-2 hover:underline"><AppIcon n="compass" /> {t("tour.replay")}</button>
+        <button type="button" onClick={() => setNews(true)} className="ms-3 mt-2 text-sm font-medium text-brand-700 underline-offset-2 hover:underline"><AppIcon n="sparkles" /> {t("whatsNew.title")}</button>
+        {news && <Suspense fallback={null}><WhatsNewDialog onClose={() => setNews(false)} /></Suspense>}
         <StuckHelp className="mt-2" />
       </Card>
     </div>

@@ -50,6 +50,12 @@ npm run check:bundle  # initial JS ≤ 480,000 B raw / 155,000 B gzip; CSS ≤ 1
 - `src/pages/AdminPage.tsx` owner panel (`#/admin`, needs the admin key).
 - `docs/` architecture, security model, launch checklist, social content.
 
+## Telling people what changed ("What's new")
+- `src/version/`: after an update to a new release, one line on the home screen opens a short list, once per device. It follows `version` in `package.json`, not the build, so ordinary deploys show nothing. Never in the demo or to a new person.
+- When a publish brings something students will notice: raise `version` (also in `package-lock.json`), add an entry on top of `releases.ts` (3 to 6 items, plain words, only what is really in that version) and its texts under `whatsNew` in both languages. `tests/whatsNew.test.ts` checks they match.
+- After publishing, check by hand on a device that already used Havruta: refresh, the line appears once, "הבנתי", refresh again, it stays away.
+- In Hebrew write מודל, with one ו.
+
 ## Testing in the browser
 `npx vite --port 5173`, then Playwright (preinstalled; in this container launch with `executablePath: '/opt/pw-browsers/chromium'` if versions differ). Set localStorage `havruta.lang=he` and sessionStorage `havruta.tour.seen=1`, click "נסו עכשיו" for demo mode. Playwright MCP is configured in `.mcp.json`; GitHub MCP is off by default (turn on with `/mcp`).
 
@@ -71,3 +77,4 @@ The CLI needs a CodeRabbit plan and key, which this project does not have: witho
 - "About us" screen (`#/news`): posts in `src/news/posts.json`, media in `public/news/`, both written by `node scripts/news/build.mjs` from the carousels and reels (without the Instagram-only parts).
 - Notifications while closed: `src/reminders/` (extension reminders, background check, phone push by code), `extension/{reminders,watch,webpush}.js`, `NotifyCenter.tsx`. A notice never carries a grade; the Moodle key never reaches the extension's disk.
 - Social content: `tools/social-studio/` (see its README); reels in `scripts/reels/`; carousels: `node scripts/carousels/render.mjs --all` or `--only=02` (output in `carousels-output/`, not committed); narrated Hebrew reels: `node scripts/reels-factory/render.mjs --all` or `--only=03` (see its README, output in `reels-output/`, not committed).
+- Newer social content: `scripts/social-v2/` (`capture.mjs`, `render-carousels.mjs`, `render-reels.mjs`, `kit.mjs` for the preview hub; output in `social-v2-output/`, not committed). `site.mjs` puts its carousels on top of the "About us" screen.

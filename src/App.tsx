@@ -56,6 +56,7 @@ const InstallBanner = lazy(() => import("./components/InstallBanner").then((m) =
 const DemoBanner = lazy(() => import("./components/DemoBanner").then((m) => ({ default: m.DemoBanner })));
 import { modulesOff } from "./modules";
 import { isDemo } from "./demo/mode";
+import { unseenSince } from "./version/seen";
 const AnnouncementBanner = lazy(() => import("./components/ModerationUI").then((m) => ({ default: m.AnnouncementBanner })));
 const LockNotice = lazy(() => import("./components/ModerationUI").then((m) => ({ default: m.LockNotice })));
 import { ADMIN_PUBKEY, ownerEnabled } from "./config/owner";
@@ -67,6 +68,7 @@ const CommandPalette = lazy(() => import("./components/CommandPalette"));
 const WorkspaceTabBar = lazy(() => import("./workspace/WorkspaceTabBar"));
 const Launcher = lazy(() => import("./workspace/Launcher"));
 const Tour = lazy(() => import("./tour/Tour"));
+const WhatsNewBanner = lazy(() => import("./version/WhatsNew").then((m) => ({ default: m.WhatsNewBanner })));
 const RoomDock = lazy(() => import("./components/RoomDock"));
 import { useActiveRoom } from "./social/activeRoom";
 import { tourIsDue } from "./tour/state";
@@ -149,6 +151,10 @@ export default function App() {
     window.addEventListener("havruta:tour", h);
     return () => window.removeEventListener("havruta:tour", h);
   }, []);
+
+  // After an update to a new release: what changed, once, on the home screen. Checked before a new vault can be made.
+  const [since, setSince] = useState<string | null>(null);
+  useEffect(() => { void unseenSince().then(setSince); }, []);
 
   // Timetable classes from older versions could run past the semester.
   useEffect(() => { if (unlocked) void import("./schedule/cleanup").then((m) => m.trimTimetable()).catch(() => {}); }, [unlocked]);
@@ -349,6 +355,7 @@ export default function App() {
         {unlocked && <Suspense fallback={null}><Shortcuts /></Suspense>}
         {unlocked && <Suspense fallback={null}><div className="has-[div]:pt-4"><InstallBanner /></div></Suspense>}
         <UpdateBanner />
+        {home && since && !tour && <Suspense fallback={null}><WhatsNewBanner since={since} onDone={() => setSince(null)} /></Suspense>}
         {unlocked && <Suspense fallback={null}><AnnouncementBanner /><LockNotice /></Suspense>}
         <p className="sr-only" aria-live="polite">{unlocked && (!route.length || route[0] === "course" || (TITLED as readonly string[]).includes(route[0])) ? pageName : ""}</p>
         <main id="main" tabIndex={-1} className={view.split ? "min-h-0 flex-1 outline-none" : "mx-auto max-w-6xl px-4 pb-24 pt-3 outline-none sm:pt-5 md:px-8"}>

@@ -1,0 +1,34 @@
+import { readFileSync } from "node:fs";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import he from "../src/i18n/he.json";
+import en from "../src/i18n/en.json";
+const exists = vi.fn(async () => false), demo = vi.fn(() => false);
+vi.mock("../src/crypto/vault", () => ({ vault: { exists: () => exists() } }));
+vi.mock("../src/demo/mode", () => ({ isDemo: () => demo() }));
+import { markSeen, newer, RELEASE, unseenSince } from "../src/version/seen";
+import { RELEASES, releasesSince } from "../src/version/releases";
+
+const store = new Map<string, string>();
+beforeEach(() => { store.clear(); exists.mockResolvedValue(false); demo.mockReturnValue(false); vi.stubGlobal("localStorage", { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) }); });
+
+describe("what's new after an update", () => {
+  it("the newest entry is the release in package.json, and every line has words in both languages", () => {
+    expect(RELEASES[0].version).toBe(JSON.parse(readFileSync("package.json", "utf8")).version);
+    expect(RELEASE).toBe(RELEASES[0].version);
+    for (const r of RELEASES) {
+      expect(r.items.length).toBeGreaterThanOrEqual(3); expect(r.items.length).toBeLessThanOrEqual(6);
+      for (const d of [he, en]) for (const x of r.items) { const w = (d.whatsNew as unknown as Record<string, Record<string, { title: string; body: string }>>)[r.id][x.id]; expect(w.title && w.body).toBeTruthy(); }
+    }
+  });
+  it("compares release numbers as numbers", () => { expect(newer("2.10.0", "2.9.1")).toBe(true); expect(newer("2.0.0", "2.0.0")).toBe(false); expect(newer("1.9.0", "2.0.0")).toBe(false); });
+  it("someone who already used Havruta hears once, a new person does not", async () => {
+    exists.mockResolvedValue(true);
+    expect(await unseenSince()).toBe("0"); expect(releasesSince("0")).toHaveLength(1);
+    markSeen(); expect(await unseenSince()).toBeNull();
+    store.clear(); exists.mockResolvedValue(false);
+    expect(await unseenSince()).toBeNull(); expect([...store.values()]).toEqual([RELEASE]);
+    exists.mockResolvedValue(true); expect(await unseenSince(), "after choosing a code").toBeNull();
+  });
+  it("the demo neither shows nor remembers anything", async () => { demo.mockReturnValue(true); exists.mockResolvedValue(true); expect(await unseenSince()).toBeNull(); expect(store.size).toBe(0); });
+  it("an older number shows the releases in between", async () => { store.set("havruta.seenVersion", "1.0.0"); expect(await unseenSince()).toBe("1.0.0"); expect(releasesSince("1.0.0").length).toBeGreaterThan(0); });
+});

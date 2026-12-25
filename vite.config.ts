@@ -4,6 +4,8 @@ import { execSync } from "node:child_process";
 // Shown in Settings and in the Moodle check report, so we know which build a user runs.
 const sha = process.env.GITHUB_SHA?.slice(0, 7) ?? (() => { try { return execSync("git rev-parse --short HEAD").toString().trim(); } catch { return "dev"; } })();
 const APP_VERSION = `${sha} · ${new Date().toISOString().slice(0, 10)}`;
+// The release number people see in "What's new" (src/version).
+const RELEASE: string = JSON.parse(readFileSync("package.json", "utf8")).version;
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { VitePWA } from "vite-plugin-pwa";
@@ -76,7 +78,7 @@ function i18nSplit(): Plugin {
 
 export default defineConfig(({ command }) => ({
   base: "./",
-  define: { __APP_VERSION__: JSON.stringify(APP_VERSION), __DUO_ART__: JSON.stringify(DUO_ART) },
+  define: { __APP_VERSION__: JSON.stringify(APP_VERSION), __RELEASE__: JSON.stringify(RELEASE), __DUO_ART__: JSON.stringify(DUO_ART) },
   // npm run dev:phone opens the dev server through a temporary https://*.trycloudflare.com address.
   server: { allowedHosts: [".trycloudflare.com"] },
   plugins: [

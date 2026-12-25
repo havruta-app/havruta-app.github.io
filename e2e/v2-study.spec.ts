@@ -126,8 +126,8 @@ test("partner mode: room, task, link and hand-in", async ({ page, errors }) => {
   await box.getByLabel("הוספת קישור עבודה").fill("overleaf.com/project/1");
   await box.getByLabel("הוספת קישור עבודה").press("Enter");
   await expect(box.getByRole("link", { name: "Overleaf" })).toHaveAttribute("href", "https://overleaf.com/project/1");
-  await box.getByRole("button", { name: "הוגש למוודל" }).click();
-  await expect(box.getByRole("status")).toContainText("הוגש למוודל על ידי");
+  await box.getByRole("button", { name: "הוגש למודל" }).click();
+  await expect(box.getByRole("status")).toContainText("הוגש למודל על ידי");
   await expectNoOverflow(page, "partner");
   await go(page, "#/groups");
   await expect(page.getByText(/^בזוג:/)).toHaveCount(0);
