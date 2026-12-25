@@ -8,6 +8,7 @@ import { isDone } from "../../moodle/submission";
 import { decodeEntities } from "../../util/text";
 import { pct } from "../../grades/calc";
 import { AppIcon } from "../ui/AppIcons";
+import { useHold } from "../settle";
 import { ld } from "../ui/palette";
 import { averageChange, averageOf, gradeRows, type ManualCourse } from "../../grades/overview";
 import { inDegree } from "../../grades/degrees";
@@ -69,6 +70,7 @@ export function GradesWidget({ lens }: { lens: Lens }) {
       getKV<Record<string, CourseMeta>>("grades.meta", NO_META), getKV<ManualCourse[]>("grades.manual", NO_MANUAL), db.assignments.where("duedate").between(1, Date.now() / 1000).toArray()]);
     return { courses, grades, meta, manual, assignments };
   }, []);
+  useHold(!raw);
   // More than one degree: the one chosen for the page, and in "all" the one studied now. The tag switches to the next one.
   const { tracks, active } = lens;
   const [peek, setPeek] = useState("");

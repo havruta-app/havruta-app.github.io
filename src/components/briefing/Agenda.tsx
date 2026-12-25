@@ -10,6 +10,7 @@ import { MODULE_ICON } from "../look";
 import { complete, KIND_ICON, newDraft, setDone, type PersonalDraft } from "../../planner/personal";
 import { celebrateAt, toast } from "../fx";
 import { AppIcon } from "../ui/AppIcons";
+import { useHold } from "../settle";
 import { startOfDay, fmtTime, varsOf, type Lens, useDueStamp, NO_DUE, daysOn, DAY, Stripe, Widget, linkCls } from "./shared";
 
 interface AgendaRow { key: string; time: string; sort: number; icon: string; title: string; sub: string; href: string; courseId?: string; start?: number; end?: number; personal?: { id: string; done: boolean } }
@@ -71,9 +72,10 @@ export function AgendaWidget({ onAdd, sees }: { sees: Lens["sees"]; onAdd: (d: P
   const stamp = useDueStamp();
   const prefs = useCoursePrefs();
   const loaded = useLiveQuery(() => db.classes.toArray(), []), classes = loaded ?? [];
-  const courses = useLiveQuery(() => db.courses.toArray(), []) ?? [];
+  const listed = useLiveQuery(() => db.courses.toArray(), []), courses = listed ?? [];
   const [read, setDue] = useState<DueItem[] | null>(null), due = read ?? NO_DUE;
-  const [later, setLater] = useState<DueItem[]>([]);
+  const [after, setLater] = useState<DueItem[] | null>(null), later = after ?? NO_DUE;
+  useHold(!loaded || !listed || !read || !after);
   useEffect(() => {
     const from = Math.floor(startOfDay().getTime() / 1000), third = daysOn(startOfDay(), 2).getTime() / 1000;
     void dueBetween(from, third - 1, true).then(setDue);

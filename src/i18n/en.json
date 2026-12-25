@@ -1,7 +1,7 @@
 {
   "app": {
     "name": "Havruta",
-    "tagline": "Your whole course in one place, learning together"
+    "tagline": "All your courses, deadlines and grades in one place"
   },
   "nav": {
     "dashboard": "My day",
@@ -364,7 +364,6 @@
     "inviteNote": "Anyone with this link can read and write in the group. The key is in the part after #, which is never sent to any server.",
     "joinTitle": "Join study group",
     "join": "Join \"{{name}}\"",
-    "empty": "No groups yet.",
     "leave": "Leave group",
     "intro": "A private, encrypted group for a course: a shared feed, a live study room with voice, and an invite link for friends.",
     "inviteHow": "Friends scan the code or open the link and join right away.",
@@ -494,7 +493,8 @@
     "price": {
       "in": "Input price (USD per million tokens)",
       "out": "Output price (USD per million tokens)"
-    }
+    },
+    "estimated": "Estimated — editable. Check the price on OpenAI's site."
   },
   "ads": {
     "sponsored": "Sponsored",
@@ -760,7 +760,7 @@
     "privacy": "The report has no IP addresses, keys or content."
   },
   "welcome": {
-    "subtitle": "Your courses, deadlines, recordings and grades on one fast screen. Connect your university's Moodle, and everything stays on your device.",
+    "subtitle": "Courses, deadlines, what changed in Moodle, grades with magen, one-click downloads, notes and flashcards. Private, and great on your own.",
     "cta": "Connect Moodle",
     "back": "Back to Havruta",
     "featuresTitle": "What's in Havruta",
@@ -800,6 +800,14 @@
       "cloud": {
         "title": "Backup to your own cloud",
         "body": "Everything syncs to your own Google Drive or Dropbox. Connect your phone from the computer by scanning one QR code."
+      },
+      "files": {
+        "title": "All the files and recordings",
+        "body": "Download a whole course as one ZIP, sorted by week. Recordings from every course wait in one list that marks what you've watched."
+      },
+      "notes": {
+        "title": "Notebook and flashcards",
+        "body": "Notes for each course, a formula sheet ready to print, and flashcards that come back just before you'd forget."
       }
     },
     "privacyTitle": "Privacy isn't a clause in the terms. It's how it's built.",
@@ -814,8 +822,8 @@
         "body": "Choose your institution and sign in as usual, with your university's own login. At most institutions you copy one link, with nothing to install."
       },
       "s3": {
-        "title": "Learn together",
-        "body": "Open the course feed, start a study group and send friends a link or QR code."
+        "title": "Learn, alone or together",
+        "body": "Your semester is in order from the first minute. When you want company, send a link to a group or a deck."
       }
     },
     "staffTitle": "TAs and lecturers?",
@@ -1413,10 +1421,8 @@
     "unread": "Files not read yet. Tap one to read it on this device, so answers can point to its pages:",
     "sourcesHint": "Only the passages that match your question are sent, and only to the AI provider you chose, with your own key.",
     "sourcesHintStaff": "Only course material is sent. Students' grades, submissions and names are never included.",
-    "setupTitle": "The assistant runs on your own AI key",
     "setup1": "Paste a Claude, OpenAI or Gemini key once. It is stored encrypted on this device and never passes through us.",
     "setup2": "You pay the provider directly for what you use, up to a monthly cap you set.",
-    "setup3": "You can ask without a key too: it searches the material on this device and shows where it is written.",
     "addKey": "Add a key",
     "sources": "Sources",
     "copyFailed": "The browser blocked copying. Select the text and copy it instead.",
@@ -1472,7 +1478,16 @@
       "help": "How to do things in Havruta"
     },
     "reattach": "The file isn't kept on this device. Attach it again and send: {{names}}",
-    "aiName": "Havruta AI"
+    "aiName": "Havruta AI",
+    "findTitle": "Search the course material",
+    "findAll": "Search all your courses",
+    "findPh": "Slides, notes and messages",
+    "findPhAll": "Slides, notes and messages",
+    "findNote": "Works right away, on your device, with no AI key. You get the places where it is written, and jump to the page.",
+    "readAll_one": "Add 1 file to the search",
+    "readAll_other": "Add {{count}} files to the search",
+    "readingAll": "Reading file {{n}} of {{of}}…",
+    "keyPill": "Want AI answers too? Connect your own key"
   },
   "chatPresets": {
     "course": {
@@ -3048,7 +3063,7 @@
   },
   "courseGroups": {
     "title": "Course groups",
-    "empty": "No groups in this course yet. Open one, and anyone in the course can join.",
+    "empty": "Everything in the course works without a group. When you want a shared board and a live room, open one, and anyone in the course can join.",
     "openTitle": "Open groups in this course",
     "join": "Join",
     "new": "New group for this course",
@@ -3613,7 +3628,7 @@
   "pexams": {
     "title": "Past exams from the course files",
     "found": "Found {{exams}} past exams and {{sols}} solutions",
-    "none": "No exams found in the course files. If there are some, try \"Rescan\".",
+    "none": "We found no exams in the course files. If the staff added some, \"Rescan\" will find them.",
     "rescan": "Rescan Moodle",
     "filter": {
       "all": "All",
@@ -6360,5 +6375,25 @@
     "colPlanned": "Planned",
     "colNext": "Opens next",
     "colUnknown": "No semester"
+  },
+  "solo": {
+    "course": "Your course is ready. Make a formula sheet, flashcards or a course starter pack, and send a direct link to the course's WhatsApp group. It opens without signing up.",
+    "exams": "Getting ready for the exam? Make flashcards or a formula sheet from the material and send classmates a link. Have an exam from a past year? It helps everyone.",
+    "groups": "Everything works without a group: make a formula sheet or flashcards and send a link that opens without signing up. Want a shared board and a live study room? Open a group.",
+    "sheet": "Formula sheet",
+    "cards": "Flashcards",
+    "pack": "Course starter pack"
+  },
+  "firstSync": {
+    "title": "Your Moodle is here",
+    "courses_one": "1 course synced",
+    "courses_other": "{{count}} courses synced",
+    "due_one": "1 deadline coming up",
+    "due_other": "{{count}} deadlines coming up",
+    "next": "first:",
+    "average": "Weighted average {{n}}",
+    "calendar": "Calendar and reminders",
+    "files": "Download course files",
+    "degree": "Set up your degree"
   }
 }

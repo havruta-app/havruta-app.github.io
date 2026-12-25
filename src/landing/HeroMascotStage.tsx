@@ -45,7 +45,7 @@ export function HeroMascotStage() {
           <div className="l-duo">
             {broken
               ? <div className="l-pair" role="img" aria-label={t("app.name")}><i /><i /></div>
-              : <img src={`${import.meta.env.BASE_URL}assets/havruta-mascot-3d.webp`} srcSet={`${import.meta.env.BASE_URL}assets/havruta-mascot-3d-480.webp 480w, ${import.meta.env.BASE_URL}assets/havruta-mascot-3d.webp 800w`} sizes="(max-width: 639px) 160px, 560px" alt={t("welcome.duoAlt")} width={800} height={769} fetchPriority="high" decoding="async" draggable={false} onError={() => setBroken(true)} />}
+              : <img src={`${import.meta.env.BASE_URL}assets/havruta-mascot-3d.webp`} srcSet={`${import.meta.env.BASE_URL}assets/havruta-mascot-3d-480.webp 480w, ${import.meta.env.BASE_URL}assets/havruta-mascot-3d.webp 800w`} sizes="(max-width: 639px) 160px, 560px" alt={t("welcome.duoAlt")} width={800} height={769} fetchPriority="high" decoding="sync" draggable={false} onError={() => setBroken(true)} />}
           </div>
         </div>
       </HavrutaOrbit3DCanvas>

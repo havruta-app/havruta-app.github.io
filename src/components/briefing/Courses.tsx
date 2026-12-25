@@ -9,6 +9,7 @@ import { toast } from "../fx";
 import { QuotaPills } from "../Quota";
 import { SemesterFolds } from "../SemesterFolds";
 import { AppIcon } from "../ui/AppIcons";
+import { useHold } from "../settle";
 import type { CourseMeta } from "../../grades/calc";
 import { daysOn, startOfDay, linkCls, codeOf, type Lens, useCourseMap, urgency } from "./shared";
 import { toMin, hm } from "./Agenda";
@@ -19,7 +20,7 @@ export function CoursesStrip({ courses }: { courses: Course[] }) {
   const lang = i18n.language;
   const prefs = useCoursePrefs();
   const ids = courses.map((c) => c.id).join();
-  const info = useLiveQuery(async () => {
+  const read = useLiveQuery(async () => {
     const [{ findRecordings }, slots, meta] = await Promise.all([import("../../moodle/recordings"), db.classes.toArray(), getKV<Record<string, CourseMeta>>("grades.meta", NO_META)]);
     const out: Record<string, { recs: number; pct: number | null; done: number; all: number; credits?: number; next: string }> = {};
     const now = new Date(), nowMin = toMin(hm(now));
@@ -36,7 +37,8 @@ export function CoursesStrip({ courses }: { courses: Course[] }) {
       out[c.id] = { recs: findRecordings(sections).length + (block?.links.length ?? 0) + (block?.hasBlock ? 1 : 0), done, all: known.length, pct: known.length ? Math.round((done / known.length) * 100) : null, credits: meta[c.id]?.credits, next };
     }
     return out;
-  }, [ids, lang]) ?? {};
+  }, [ids, lang]), info = read ?? {};
+  useHold(!read);
   if (!courses.length) return null;
   const quick = "rounded-lg p-1.5 text-sm text-slate-500 transition hover:bg-slate-100 hover:text-brand-700";
   return (
@@ -84,10 +86,11 @@ export function CoursesStrip({ courses }: { courses: Course[] }) {
 /** An exam today or tomorrow outranks everything else on this screen. */
 export function ExamStrip({ sees }: { sees: Lens["sees"] }) {
   const { t } = useTranslation(), prefs = useCoursePrefs(), courses = useCourseMap();
-  const list = useLiveQuery(async () => {
+  const found = useLiveQuery(async () => {
     const from = startOfDay().getTime() / 1000;
     return (await db.plannerItems.where("due").between(from, daysOn(startOfDay(), 2).getTime() / 1000).toArray()).filter((p) => p.kind === "exam" && !p.deleted && p.status !== "done").sort((a, b) => a.due - b.due);
-  }, []) ?? [];
+  }, []), list = found ?? [];
+  useHold(!found);
   const x = list.find((p) => !p.courseId || (sees(p.courseId) && !isHidden(p.courseId, prefs)));
   if (!x) return null;
   const c = x.courseId ? courses.get(x.courseId) : undefined, u = urgency(x.due);

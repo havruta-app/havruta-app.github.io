@@ -2,12 +2,14 @@ import { useTranslation } from "react-i18next";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useModulesOff } from "../modules";
 import { hoursText, listEntries, listPrograms, progress } from "../life/hours";
+import { useHold } from "./settle";
 import { IconBadge } from "./ui/AppIcons";
 
 /** Scholarship hours on the dashboard, once there is a program. */
 export default function HoursWidget() {
   const { t } = useTranslation();
-  const programs = useLiveQuery(listPrograms, []) ?? [], entries = useLiveQuery(listEntries, []) ?? [];
+  const all = useLiveQuery(listPrograms, []), logged = useLiveQuery(listEntries, []), programs = all ?? [], entries = logged ?? [];
+  useHold(!all || !logged);
   const off = useModulesOff();
   if (!programs.length || off.includes("hours")) return null;
   return (

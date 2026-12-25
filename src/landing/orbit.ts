@@ -45,17 +45,27 @@ function bead(color: string, dark: boolean) {
 
 // radius, tilt around x, tilt around z, own speed
 const RINGS: [number, number, number, number][] = [[1.2, 0.16, 0.12, 0.34], [1.37, 0.95, 0.42, -0.26], [1.56, 0.62, -0.62, 0.2]];
-const SEG = 90;
+
+/** How much of the scene a device draws. */
+export interface Detail { nodes: number; sparks: number; arcs: number; seg: number; tail: number; dpr: number; /** Frames per second to begin with; 60 falls to 30 by itself when the device can't keep up. */ fps: 30 | 60 }
+export const FULL: Detail = { nodes: 200, sparks: 44, arcs: 6, seg: 90, tail: 20, dpr: 2, fps: 60 };
+export const LIGHT_SCENE: Detail = { nodes: 60, sparks: 18, arcs: 3, seg: 54, tail: 12, dpr: 1.5, fps: 60 };
+/** Phones, computers with few cores and "save data" get the lighter scene; only the weak ones start at half the frames. */
+export function detailFor(d: { width: number; cores?: number; saveData?: boolean }): Detail {
+  const weak = (d.cores ?? 8) <= 4 || !!d.saveData;
+  return weak || d.width < 768 ? { ...LIGHT_SCENE, fps: weak ? 30 : 60 } : FULL;
+}
 
 export interface Orbit { drag(dx: number, dy: number): void; release(): void; hover(x: number, y: number): void; stop(): void; readonly yaw: number }
 
-export function startOrbit(back: HTMLCanvasElement, front: HTMLCanvasElement, still: boolean, onTilt: (rx: number, ry: number) => void): Orbit {
+export function startOrbit(back: HTMLCanvasElement, front: HTMLCanvasElement, still: boolean, onTilt: (rx: number, ry: number) => void, detail: Detail = FULL): Orbit {
+  const { seg: SEG, tail: TAIL } = detail, light = detail.nodes < 100;
   const g = back.getContext("2d")!, f = front.getContext("2d")!, box = back.parentElement!;
   let w = 0, h = 0, R = 1, dpr = 1, nodes: V3[] = [], links: [number, number][] = [];
   let look = DARK, beads: HTMLCanvasElement[] = [];
-  let yaw = 0.6, pitch = 0.3, vy = still ? 0 : 6, vp = 0, held = false, hx = 0, hy = 0, sx = 0, sy = 0, scroll = 0, t = 0, last = 0, raf = 0, seen = true;
-  const sparks = Array.from({ length: 44 }, (_, i) => ({ p: fibonacci(44)[i].map((n, k) => n * (1.35 + ((i * 7 + k) % 10) / 9)) as V3, k: i % 3, o: i * 1.7 }));
-  const arcs = Array.from({ length: 6 }, (_, i) => ({ a: 0, b: 1, at: -i * 0.45, k: i % 3 }));
+  let yaw = 0.6, pitch = 0.3, vy = still ? 0 : 6, vp = 0, held = false, hx = 0, hy = 0, sx = 0, sy = 0, scroll = 0, t = 0, last = 0, raf = 0, seen = true, fps = detail.fps, slow = 0, count = 0;
+  const sparks = Array.from({ length: detail.sparks }, (_, i) => ({ p: fibonacci(detail.sparks)[i].map((n, k) => n * (1.35 + ((i * 7 + k) % 10) / 9)) as V3, k: i % 3, o: i * 1.7 }));
+  const arcs = Array.from({ length: detail.arcs }, (_, i) => ({ a: 0, b: 1, at: -i * 0.45, k: i % 3 }));
   const spin = 0.3;
 
   const pick = (arc: (typeof arcs)[number]) => {
@@ -65,10 +75,10 @@ export function startOrbit(back: HTMLCanvasElement, front: HTMLCanvasElement, st
   const theme = () => { look = document.documentElement.classList.contains("dark") ? DARK : LIGHT; beads = [...look.dots, look.head].map((c) => bead(c, look.dark)); if (still || !raf) draw(); };
   const size = () => {
     const r = { width: box.clientWidth, height: box.clientHeight }; if (!r.width || !r.height) return;
-    w = r.width; h = r.height; dpr = Math.min(devicePixelRatio || 1, w < 640 ? 1.75 : 2);
+    w = r.width; h = r.height; dpr = Math.min(devicePixelRatio || 1, detail.dpr);
     for (const c of [back, front]) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
     R = Math.min(h / (w < 640 ? 3.02 : 3.45), w / 2.7);
-    const n = w < 640 ? 132 : 200;
+    const n = detail.nodes;
     if (nodes.length !== n) { nodes = fibonacci(n); links = neighbours(nodes); arcs.forEach(pick); }
     draw();
   };
@@ -95,9 +105,9 @@ export function startOrbit(back: HTMLCanvasElement, front: HTMLCanvasElement, st
     // Two pulses racing along every ring, each with a tail
     for (const from of [0, 0.5]) {
       const head = (((t * (0.16 + i * 0.035) * (i === 1 ? -1 : 1) + from) % 1) + 1) % 1 * SEG;
-      for (let k = 0; k < 20; k++) {
+      for (let k = 0; k < TAIL; k++) {
         const s = Math.floor(head - k * (i === 1 ? -1 : 1) + SEG * 2) % SEG, p = pts[s], q = pts[s + 1]; if (nearOnly && p[3] > 0) continue;
-        const a = (1 - k / 20) ** 1.6 * over(p[1]) * (p[3] > 0 ? 0.55 : 1); if (a < 0.03) continue;
+        const a = (1 - k / TAIL) ** 1.6 * over(p[1]) * (p[3] > 0 ? 0.55 : 1); if (a < 0.03) continue;
         c.globalAlpha = a; c.lineWidth = (3.4 - k * 0.12) * p[2] * Math.max(1, R / 150); c.beginPath(); c.moveTo(p[0] * R, p[1] * R); c.lineTo(q[0] * R, q[1] * R); c.stroke();
         if (!k) { const d = (look.dark ? 0.2 : 0.13) * R * p[2]; c.globalAlpha = a; c.drawImage(beads[look.dark ? 3 : i === 0 ? 0 : i === 1 ? 1 : 2], p[0] * R - d / 2, p[1] * R - d / 2, d, d); }
       }
@@ -129,7 +139,7 @@ export function startOrbit(back: HTMLCanvasElement, front: HTMLCanvasElement, st
     }
     const order = P.map((_, i) => i).sort((a, b) => P[b][3] - P[a][3]);
     for (const i of order) {
-      const p = P[i], near = (1 - p[3]) / 2, tw = 0.8 + 0.2 * Math.sin(t * 2 + i), d = R * p[2] * (look.dark ? 0.05 + near * 0.13 : 0.022 + near * 0.05) * (i % 9 === 0 ? 1.55 : 1);
+      const p = P[i], near = (1 - p[3]) / 2, tw = 0.8 + 0.2 * Math.sin(t * 2 + i), d = R * p[2] * (look.dark ? 0.05 + near * 0.13 : 0.022 + near * 0.05) * (light ? 1.25 : 1) * (i % 9 === 0 ? 1.55 : 1);
       g.globalAlpha = (look.dark ? 0.12 + near * 0.88 : 0.1 + near ** 1.3 * 0.9) * tw; g.drawImage(beads[i % 9 === 0 ? 0 : i % 3 === 0 ? 2 : 1], p[0] * R - d / 2, p[1] * R - d / 2, d, d);
     }
     // Arcs of light that jump from point to point above the surface
@@ -145,6 +155,8 @@ export function startOrbit(back: HTMLCanvasElement, front: HTMLCanvasElement, st
 
   function frame(now: number) {
     raf = requestAnimationFrame(frame);
+    if (fps === 30 && now - last < 28) return;
+    if (fps === 60 && ++count > 20) { slow += now - last > 24 ? 1 : 0; if (count > 80) { if (slow > 30) fps = 30; count = slow = 0; } } // can't keep up: a steady 30 looks calmer than a jumpy 45
     const dt = Math.min(0.05, (now - last) / 1000 || 0.016); last = now; t += dt;
     if (!held) { vy += (spin * Math.sign(vy || 1) - vy) * Math.min(1, dt * 1.5); yaw += vy * dt; vp += ((0.3 + scroll * 0.5 - pitch) * 14 - vp * 6) * dt; pitch += vp * dt; }
     for (const a of arcs) { a.at += dt * 0.62; if (a.at > 1.05) { a.at = -Math.random() * 0.6; pick(a); } }

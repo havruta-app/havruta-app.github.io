@@ -2,7 +2,6 @@
 .reveal { opacity: 0; transform: translateY(22px); transition: opacity 0.7s cubic-bezier(0.2, 0.8, 0.2, 1), transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1); transition-delay: var(--d, 0ms); }
 .reveal.shown { opacity: 1; transform: none; }
 @media (prefers-reduced-motion: reduce) { .reveal { opacity: 1; transform: none; } }
-@property --beam { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
 .l { --gold: #f5b82e; --gold-ink: #d97706; --ink: #0a162e; --mute: #46556e; --line: rgb(15 40 90 / .12); --glow: #5b9dff; --sky1: #9ecbff; --sky2: #cdc3ff; --sky3: #ffe2a1; --tile: #fff; --glass: rgb(255 255 255 / .93); --shade: 0 1px 2px rgb(19 41 75 / .06), 0 22px 48px -26px rgb(30 70 160 / .42);
   --c-sky: #2563eb; --c-violet: #7c3aed; --c-mint: #059669; --c-amber: #d97706; --c-rose: #e11d48; position: relative; }
 html.dark .l { --gold-ink: #f5b82e; --ink: #f4f7fc; --mute: #a9b6cc; --line: rgb(255 255 255 / .11); --glow: #38bdf8; --sky1: #1b4da8; --sky2: #46329f; --sky3: #7d5a16; --tile: rgb(17 27 54 / .82); --glass: rgb(14 24 50 / .92); --shade: inset 0 1px 0 rgb(255 255 255 / .1), 0 26px 60px -30px rgb(0 0 0 / .8);
@@ -37,15 +36,15 @@ html.dark .l-sky i:nth-child(3) { opacity: .22; }
 /* The stage */
 .l-hold { position: relative; width: 100%; height: clamp(15.5rem, 34svh, 18rem); perspective: 1000px; touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; animation: l-boom 1.1s cubic-bezier(.16, 1, .3, 1) backwards; }
 .l-hold:active { cursor: grabbing; }
-@keyframes l-boom { from { opacity: 0; transform: scale(.45); } 45% { opacity: 1; } }
+@keyframes l-boom { from { transform: scale(.72); } } /* never from invisible: the two partners are the first big thing people see */
 .l-orbit { position: absolute; inset-block: -2.6rem; inset-inline: calc(50% - 50vw); pointer-events: none; }
-.l-orbit canvas { display: block; width: 100%; height: 100%; }
+.l-orbit canvas { display: block; width: 100%; height: 100%; opacity: 0; transition: opacity .6s; } .l-orbit canvas[data-on] { opacity: 1; }
 .l-orbit-front { z-index: 2; }
 .l-planes { position: absolute; inset: 0; transform-style: preserve-3d; will-change: transform; }
 .l-planes > * { position: absolute; } .l-over { z-index: 3; pointer-events: none; }
 .l-bloom { inset: 4% 14%; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--gold) 34%, transparent), transparent); transform: translateZ(-20px); }
-.l-energy { top: 50%; inset-inline-start: 50%; width: 15.5rem; height: 15.5rem; margin-block-start: -7.75rem; margin-inline-start: -7.75rem; border-radius: 50%; background: conic-gradient(from var(--beam), transparent 0 40%, var(--c-violet) 58%, var(--c-sky) 74%, var(--gold) 92%, transparent); mask: radial-gradient(closest-side, transparent 96.5%, #000 97.5%); -webkit-mask: radial-gradient(closest-side, transparent 96.5%, #000 97.5%); transform: translateZ(8px); animation: l-beam 6s linear infinite; }
-@keyframes l-beam { to { --beam: 360deg; } }
+.l-energy { top: 50%; inset-inline-start: 50%; width: 15.5rem; height: 15.5rem; margin-block-start: -7.75rem; margin-inline-start: -7.75rem; border-radius: 50%; background: conic-gradient(transparent 0 40%, var(--c-violet) 58%, var(--c-sky) 74%, var(--gold) 92%, transparent); mask: radial-gradient(closest-side, transparent 96.5%, #000 97.5%); -webkit-mask: radial-gradient(closest-side, transparent 96.5%, #000 97.5%); transform: translateZ(8px); animation: l-beam 6s linear infinite; }
+@keyframes l-beam { to { rotate: 360deg; } } /* turned as a whole, by the graphics card, instead of being painted again on every frame */
 .l-duo { inset: 0; display: grid; grid-template-rows: 100%; place-items: center; transform: translateZ(34px); }
 .l-duo img, .l-pair { width: auto; height: 84%; max-width: none; margin-block-start: 5%; animation: l-float 4.5s ease-in-out infinite; pointer-events: none; mask: linear-gradient(#000 91%, transparent 99%); -webkit-mask: linear-gradient(#000 91%, transparent 99%); }
 html:not(.dark) .l-duo img { filter: drop-shadow(0 14px 16px rgb(19 41 75 / .3)); } html.dark .l-duo img { filter: drop-shadow(0 0 22px rgb(56 140 255 / .5)); }
@@ -63,6 +62,7 @@ html:not(.dark) .l-duo img { filter: drop-shadow(0 14px 16px rgb(19 41 75 / .3))
 .l-hint[data-gone] { opacity: 0; }
 .l-up { animation: l-up .7s cubic-bezier(.2, .8, .2, 1) backwards; animation-delay: var(--d, 0ms); }
 @keyframes l-up { from { opacity: 0; transform: translateY(1.2rem); } }
+.l-sub.l-up { animation-name: l-rise; } @keyframes l-rise { from { transform: translateY(.6rem); } } /* the biggest text on a phone: readable from its first frame */
 .l-hold + .l-acts { margin-block-start: .7rem; }
 
 @media (min-width: 640px) { .l-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: .75rem; } .l-hold { height: 24rem; } .l-energy { width: 21rem; height: 21rem; margin-block-start: -10.5rem; margin-inline-start: -10.5rem; } .l-chip { height: 2.5rem; border-radius: 1.25rem; padding-inline: .7rem .95rem; font-size: .88rem; gap: .5rem; } .l-chip:nth-child(1), .l-chip:nth-child(3) { inset-inline-start: 10%; } .l-chip:nth-child(2) { inset-inline-end: 8%; } }

@@ -1,7 +1,9 @@
 import { usePane } from "../workspace/pane";
 import { courseName, isHidden, setHidden, useCoursePrefs } from "../courses/prefs";
 import { HiddenCourses } from "../components/HiddenCourses";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { Hold, Settle } from "../components/settle";
+import { FIRST_SYNC, type FirstSync } from "../moodle/firstSync";
 import { isDemo } from "../demo/mode";
 import { SemesterFolds } from "../components/SemesterFolds";
 import { useTranslation } from "react-i18next";
@@ -31,6 +33,7 @@ import { DegreeSwitch, DegreeTag, DegreesButton, SemestersButton } from "../comp
 import { Greeting } from "../greeting/Greeting";
 import { currentSemester, semLabel, teachingWeek } from "../util/semester";
 
+const FirstSyncCard = lazy(() => import("../components/FirstSyncCard"));
 const SessionPill = lazy(() => import("../components/SessionMode").then((m) => ({ default: m.SessionPill })));
 const CalendarNudge = lazy(() => import("../components/NotifyCenter").then((m) => ({ default: m.CalendarNudge })));
 const CloudNudge = lazy(() => import("../components/CloudNudge"));
@@ -80,6 +83,7 @@ export function Dashboard({ mode = "home" }: { mode?: "home" | "courses" }) {
     finally { setSyncing(""); }
   }
 
+  const first = useLiveQuery(async () => { const f = isDemo() ? null : await getKV<FirstSync | null>(FIRST_SYNC, null); return !!f && !f.closed; }, []);
   const pane = usePane();
   // #/?sync=1 (the Ctrl+K "sync with Moodle" action): sync once, then drop the flag from the address.
   useEffect(() => {
@@ -192,6 +196,8 @@ export function Dashboard({ mode = "home" }: { mode?: "home" | "courses" }) {
     </div>
   );
 
+  // The home screen appears whole (Settle); the list of courses has nothing to wait for.
+  const whole = (x: ReactNode) => (coursesMode ? <>{x}</> : <Settle className="space-y-3 sm:space-y-4">{x}</Settle>);
   return (
     <div className={coursesMode ? "space-y-4" : "space-y-3 sm:space-y-4"}>
       <section className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 sm:flex">
@@ -215,20 +221,21 @@ export function Dashboard({ mode = "home" }: { mode?: "home" | "courses" }) {
           {accounts.length > 0 && <button type="button" onClick={() => syncAll()} disabled={busy} title={t("brief.sync")} aria-label={t("brief.sync")}
             className="relative flex h-10 min-w-10 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white text-sm text-slate-600 transition hover:border-slate-300 hover:text-brand-700 disabled:opacity-70 sm:px-3 sm:text-xs">
             <AppIcon n="refresh" className={busy ? "animate-spin" : ""} />
-            {!busy && <span aria-hidden className={`h-2 w-2 rounded-full max-sm:absolute max-sm:end-1.5 max-sm:top-1.5 ${Date.now() - newestOf(shown) < 86_400_000 ? "bg-emerald-500" : "bg-amber-400"}`} />}
-            <span className="max-sm:sr-only">{busy ? t("common.syncing") : lastSync ? t("brief.synced", { when: lastSync }) : t("dash.syncAll")}</span>
+            <span aria-hidden className={`h-2 w-2 rounded-full max-sm:absolute max-sm:end-1.5 max-sm:top-1.5 ${busy ? "invisible" : Date.now() - newestOf(shown) < 86_400_000 ? "bg-emerald-500" : "bg-amber-400"}`} />
+            <span className="max-sm:sr-only sm:min-w-24 sm:text-center">{busy ? t("common.syncing") : lastSync ? t("brief.synced", { when: lastSync }) : t("dash.syncAll")}</span>
           </button>}
           <Button onClick={() => window.dispatchEvent(new Event("havruta:add-task"))} className="!h-10 !rounded-xl !px-3 !font-semibold sm:!px-5"><AppIcon n="plus" /> <span className="max-[400px]:sr-only">{t("brief.addTask")}</span></Button>
         </div>
         )}
       </section>
 
-
-      {!coursesMode && <Suspense fallback={null}><CloudNudge /><CalendarNudge /></Suspense>}
+      {whole(<>
+      {!coursesMode && first && <Suspense fallback={<Hold />}><FirstSyncCard courses={shown.filter((c) => !isLocalCourse(c))} /></Suspense>}
+      {!coursesMode && <Suspense fallback={<Hold />}><CloudNudge /><CalendarNudge /></Suspense>}
       {!coursesMode && recoveryNudge && (
         <div className="flex animate-fade-up flex-wrap items-center gap-3 card rounded-2xl bg-white p-4 shadow-sm">
           <span className="text-2xl" aria-hidden><AppIcon n="key" /></span>
-          <p className="min-w-0 flex-1 text-sm text-slate-700">{t("recovery.nudge")}</p>
+          <p className="min-w-0 flex-1 basis-56 text-sm text-slate-700">{t("recovery.nudge")}</p>
           <a href="#/settings" onClick={() => sessionStorage.setItem("havruta.scrollTo", "set-recovery")} className="rounded-lg bg-brand-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-800">{t("recovery.create")}</a>
           <button className="text-xs text-slate-500 hover:underline" onClick={() => setKV("recovery.nudgeDismissed", true)}>{t("pwa.later")}</button>
         </div>
@@ -252,7 +259,7 @@ export function Dashboard({ mode = "home" }: { mode?: "home" | "courses" }) {
       {!coursesMode && !isDemo() && places.filter((a) => a.authMode).map((a) => <Suspense key={a.id} fallback={null}><SessionPill account={a} name /></Suspense>)}
       {err && <Alert tone="error">{err}</Alert>}
 
-      {!coursesMode ? <Suspense fallback={<div className="h-96 animate-pulse rounded-2xl bg-slate-100" />}><Briefing lens={lens} courses={shown.filter((c) => c.role !== "staff").concat(shown.filter((c) => c.role === "staff"))} /></Suspense> : (
+      {!coursesMode ? <Suspense fallback={<Hold />}><Briefing lens={lens} courses={shown.filter((c) => c.role !== "staff").concat(shown.filter((c) => c.role === "staff"))} /></Suspense> : (
       <div className="space-y-6">
         <div className="space-y-6">
           {!lens.all && !shown.length && <p className="rounded-2xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">{t("degrees.emptyView")}</p>}
@@ -299,6 +306,7 @@ export function Dashboard({ mode = "home" }: { mode?: "home" | "courses" }) {
         </div>
       </div>
       )}
+      </>)}
     </div>
   );
 }

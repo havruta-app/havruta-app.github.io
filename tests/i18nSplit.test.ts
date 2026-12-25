@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, normalize } from "node:path";
 import he from "../src/i18n/he.json";
 import en from "../src/i18n/en.json";
-import { CORE, CORE_KEYS, splitDict } from "../tools/i18n-split.mjs";
+import { CORE, CORE_KEYS, LATER_KEYS, splitDict } from "../tools/i18n-split.mjs";
 
 /** Files the first screen loads: static imports from main.tsx, plus the lazy parts of the landing and lock screens. */
 function firstScreenFiles() {
@@ -26,7 +26,9 @@ describe("first-screen texts", () => {
   it("core and rest together are the whole dictionary", () => {
     for (const d of [he, en]) {
       const { core, rest } = splitDict(d);
-      expect({ ...core, ...rest }).toEqual(d);
+      const whole: Record<string, unknown> = { ...core };
+      for (const [g, v] of Object.entries(rest)) whole[g] = { ...(core[g] as object), ...(v as object) };
+      expect(whole).toEqual(d);
       expect(Object.keys(core).length).toBeGreaterThan(10);
       expect(JSON.stringify(core).length).toBeLessThan(JSON.stringify(d).length / 5);
     }
@@ -37,5 +39,9 @@ describe("first-screen texts", () => {
       if (m[1] in he && !CORE.includes(m[1]) && !CORE_KEYS.includes(`${m[1]}.${m[2]}`) && new RegExp(`\\bt\\([^)]*["'\`]${m[1]}\\.`).test(readFileSync(f, "utf8"))) missing.push(`${f}: ${m[1]}.${m[2]}`);
     }
     expect(missing).toEqual([]);
+  });
+  it("only the part below the fold uses the texts that come later", () => {
+    const early = firstScreenFiles().filter((f) => !/landing\/(Bento|Compare|CountryMap)\.tsx$/.test(f));
+    for (const f of early) for (const k of LATER_KEYS) expect(readFileSync(f, "utf8"), `${f} uses ${k}`).not.toContain(k);
   });
 });

@@ -7,9 +7,19 @@ import type { Tone } from "../components/ui/palette";
 import { Compare } from "./Compare";
 
 const CountryMap = lazy(() => import("./CountryMap"));
+/** The map is built when it is about two screens away. */
+function NearMap({ onPick }: { onPick?: (id: string) => void }) {
+  const box = useRef<HTMLDivElement>(null), [near, setNear] = useState(false);
+  useEffect(() => {
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { io.disconnect(); setNear(true); } }, { rootMargin: "1400px 0px" });
+    io.observe(box.current!); return () => io.disconnect();
+  }, []);
+  const wait = <div ref={box} className="l-map-wait" />;
+  return near ? <Suspense fallback={wait}><CountryMap onPick={onPick} /></Suspense> : wait;
+}
 
 const v = (o: Record<string, string | number>) => o as CSSProperties;
-const MORE = "courses book sky,reminders alarm amber,exams target rose,ai sparkles violet,rooms headphones teal,feed chat mint,mail mail sky,cloud cloud violet".split(",").map((x) => x.split(" "));
+const MORE = "courses book sky,reminders alarm amber,files download teal,exams target rose,notes notebook mint,ai sparkles violet,mail mail sky,cloud cloud violet,feed chat mint".split(",").map((x) => x.split(" "));
 const Tile = ({ w, title, body, children, i = 0 }: { w: string; title: string; body: string; children: ReactNode; i?: number }) => (
   <article className={`l-tile l-kin l-in reveal spot ${w}`} style={v({ "--d": `${i * 90}ms` })}><h3 className="text-xl sm:text-2xl">{title}</h3><p className="mt-1.5 max-w-lg text-base">{body}</p>{children}</article>
 );
@@ -146,16 +156,16 @@ export default function Bento({ actions, onPick }: { actions: ReactNode; onPick?
           <Tile w="l-w7" title={t("welcome.bento.gradesT")} body={t("welcome.bento.gradesB")}><Grades /></Tile>
           <Tile w="l-w5" i={1} title={t("welcome.privacyTitle")} body={t("welcome.bento.vaultB")}><VaultTile /></Tile>
           <Tile w="l-w5" title={t("welcome.bento.shareT")} body={t("welcome.bento.shareB")}><Flash /></Tile>
-          <Tile w="l-w7" i={1} title={t("welcome.bento.cmdT")} body={t("welcome.bento.cmdB")}><Spotlight /></Tile>
-          <Tile w="l-w7" title={t("welcome.features.schedule.title")} body={t("welcome.features.schedule.body")}><Timetable /></Tile>
+          <Tile w="l-w7" i={1} title={t("welcome.features.schedule.title")} body={t("welcome.features.schedule.body")}><Timetable /></Tile>
+          <Tile w="l-w7" title={t("welcome.bento.cmdT")} body={t("welcome.bento.cmdB")}><Spotlight /></Tile>
           <Tile w="l-w5" i={1} title={t("welcome.features.rooms.title")} body={t("welcome.features.rooms.body")}><Room /></Tile>
-          <Tile w="l-w12" title={t("welcome.bento.campusT")} body={t("welcome.bento.campusB")}><Suspense fallback={<div className="l-map-wait" />}><CountryMap onPick={onPick} /></Suspense></Tile>
+          <Tile w="l-w12" title={t("welcome.bento.campusT")} body={t("welcome.bento.campusB")}><NearMap onPick={onPick} /></Tile>
         </div>
       </section>
 
       <section aria-labelledby="l-all">
         <h2 id="l-all" className="reveal">{t("welcome.featuresTitle")}</h2>
-        <ul className="mt-6 grid grid-cols-1 gap-x-12 md:grid-cols-2">{MORE.filter(([k]) => k !== "rooms").map(([k, icon, tone]) => (
+        <ul className="mt-6 grid grid-cols-1 gap-x-12 md:grid-cols-2">{MORE.map(([k, icon, tone]) => (
           <li key={k} className="reveal flex gap-4 border-t l-hl py-5"><IconBadge n={icon} tone={tone as Tone} size={42} /><div className="min-w-0"><h3 className="font-bold l-i">{t(`welcome.features.${k}.title`)}</h3><p className="mt-1 text-sm l-m">{t(`welcome.features.${k}.body`)}</p></div></li>))}
           <li className="reveal flex gap-4 border-t l-hl py-5"><IconBadge n="cap" tone="violet" size={42} /><div className="min-w-0"><h3 className="font-bold l-i">{t("welcome.staffTitle")}</h3><p className="mt-1 text-sm l-m">{t("welcome.staffBody")}</p></div></li>
         </ul>

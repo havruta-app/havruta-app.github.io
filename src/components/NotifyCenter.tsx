@@ -10,6 +10,7 @@ import type { ExtStatus } from "../reminders/viaExtension";
 import { Alert, Button, Card, Input, formatDate } from "./ui";
 import { AppIcon, type IconName } from "./ui/AppIcons";
 import { toast } from "./fx";
+import { useHold } from "./settle";
 
 const PhoneCalendarDialog = lazy(() => import("./PhoneCalendarDialog"));
 type State = "on" | "off" | "act";
@@ -165,13 +166,14 @@ function ComputerOnPhone({ since }: { since: number }) {
 /** On the main screen, only for those who already use it: the Google calendar rings by an old list. */
 export function CalendarNudge() {
   const { t } = useTranslation();
-  const [n, setN] = useState(0);
+  const [n, setN] = useState(0), [asked, setAsked] = useState(false);
   const [dialog, setDialog] = useState(false);
+  useHold(!asked);
   useEffect(() => { void (async () => {
     if (isDemo() || (await getKV("gcal.nudgeUntil", 0)) > Date.now()) return;
     const s = await (await import("../calendar/gcal")).calendarState();
     if (s.last) setN(s.changed);
-  })().catch(() => {}); }, []);
+  })().catch(() => {}).then(() => setAsked(true)); }, []);
   if (!n) return null;
   return (
     <div data-calendar-nudge className="flex animate-fade-up flex-wrap items-center gap-3 card rounded-2xl bg-white p-4 shadow-sm">

@@ -1,3 +1,4 @@
+import { markFirstSync } from "./firstSync";
 import { pool, submissionState, toCheck } from "./submission";
 import { isDemo } from "../demo/mode";
 import { addTombstone, db, type Grade, type Account, type Deadline } from "../db/db";
@@ -14,7 +15,7 @@ import { decodeEntities } from "../util/text";
 import { classifyRoles, normaliseName, roleFromAdminOptions, type CourseRole, type RoleMap } from "./roles";
 import { institutionById, siteKey } from "./institutions";
 import { panoptoFromBlocks } from "./recordings";
-import { PREFS_KEY, setRemoved, type CoursePrefs } from "../courses/prefs";
+import { courseName, PREFS_KEY, setRemoved, type CoursePrefs } from "../courses/prefs";
 
 export async function proxyUrl(): Promise<string | undefined> {
   const url = (await getKV<string>("settings.proxyUrl", "")).trim();
@@ -325,6 +326,7 @@ async function readAccount(account: Account, onProgress?: (msg: string) => void,
   if (roles.size < due.length) partial.push("roles");
   // The assignments didn't come: read these courses again next time. (One closed forum is no reason to.)
   if (account.authMode && !partial.includes("assignments")) await setKV(readKey, { ...readAt, ...Object.fromEntries(dueIds.map((id) => [id, Date.now()])) });
+  await markFirstSync(account, (await db.accounts.toArray()).filter((a) => a.id !== account.id), courses.length);
   await db.accounts.update(account.id, { status: "ok", partial, lastSyncOk: Date.now() });
   return courses.length;
 }
@@ -354,7 +356,7 @@ export async function syncGrades(account: Account, only?: Set<number>) {
       const changed = raw !== null && raw !== undefined && prev?.raw !== raw;
       const isNew = changed && !firstRead ? true : prev?.isNew ?? false;
       if (changed && !firstRead && it.itemtype !== "course" && it.itemtype !== "category") {
-        announced.push({ course: c.fullname, item: it.itemname || "", courseId: c.id });
+        announced.push({ course: courseName(c), item: it.itemname || "", courseId: c.id });
         news.push(gradeChange(c.id, it.id, decodeEntities(it.itemname || "")));
       }
       return {

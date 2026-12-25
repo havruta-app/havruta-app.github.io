@@ -98,8 +98,8 @@ export function Greeting({ name, meta, accounts, courses, week }: { name?: strin
       </h1>
       <div className="col-span-2 flex min-w-0 flex-col sm:mt-0.5 sm:flex-row sm:flex-wrap sm:items-baseline sm:gap-x-2">
       <button type="button" data-greet={shown?.key} title={t("greet.more")} disabled={!shown} onClick={() => setTap((x) => ({ seed, n: (x.seed === seed ? x.n : 0) + 1 }))}
-        className="-ms-1 block max-w-full rounded-lg px-1 text-start text-[13px] leading-snug text-slate-700 transition hover:text-slate-900 sm:text-sm">
-        {shown && <span key={shown.key} className="em-line inline-block" aria-live="polite">{t(`greet.${shown.key}`, shown.vars)}</span>}
+        className="-ms-1 block min-h-[1.15rem] max-w-full rounded-lg px-1 text-start text-[13px] leading-snug text-slate-700 transition hover:text-slate-900 sm:text-sm">
+        {!shown ? "\u00a0" : <span key={shown.key} className="em-line inline-block" aria-live="polite">{t(`greet.${shown.key}`, shown.vars)}</span>}
       </button>
       <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 sm:mt-0">
         <span>{meta}</span>

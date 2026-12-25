@@ -85,7 +85,7 @@ function i18nSplit(): Plugin {
 /** Modules of the home screen and of a session's start (see the "home" group below). Nothing here may be needed by the first screen. */
 const HOME = [
   "pages/Dashboard", "greeting/\\w+", "sync/(outbox|backoff)", "social/(groups|boardKey|reviewBody|moderationStore|kanban)", "db/snapshot", "cloud/(?!msal|pkce)\\w+", "crypto/(vaultJoin|hash)",
-  "components/(PersonalCourses|HiddenCourses|SemesterFolds|RoleBadge|Reminders|CourseColor|look|Modal|syncErrors|Degrees|Tabs|useQuota|Shortcuts|InstallBanner|ModerationUI|FeedbackBubble|StuckHelp|DemoBanner|NavExtras|ProfileAvatar|toSetting|useFocusTrap|CloudNudge|CloudSettings|Briefing)",
+  "components/(PersonalCourses|HiddenCourses|SemesterFolds|RoleBadge|Reminders|CourseColor|look|Modal|syncErrors|Degrees|Tabs|useQuota|Shortcuts|InstallBanner|settle|ModerationUI|FeedbackBubble|StuckHelp|DemoBanner|NavExtras|ProfileAvatar|toSetting|useFocusTrap|CloudNudge|CloudSettings|Briefing)",
   "courses/(arrange|semesterOf|local)", "util/(semester|text)", "moodle/(client|sync|visibility|roles|recordingHosts|recordings|submission|diffEngine)", "grades/(degrees|degreeStore|quota|calc|overview)",
   "pwa/badge", "calendar/look", "ads/(manifest|AdSlot)", "reminders/(index|daily)", "study/srs", "schedule/(cleanup|semesterDates)", "lib/keys", "profile", "usage", "chat/open", "miluim/dossier", "life/hours",
 ].join("|");

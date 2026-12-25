@@ -9,6 +9,7 @@ import { useRecentDiscussions } from "../Announcements";
 import { htmlText } from "../SafeHtml";
 import { toast } from "../fx";
 import { AppIcon } from "../ui/AppIcons";
+import { useHold } from "../settle";
 import { DAY, type Lens, useCourseMap, Widget, linkCls, Empty, varsOf, ROW } from "./shared";
 
 const ago = (sec: number, lang: string) => {
@@ -33,7 +34,8 @@ export function MessagesWidget({ sees }: { sees: Lens["sees"] }) {
   const lang = i18n.language;
   const prefs = useCoursePrefs();
   const all = useRecentDiscussions(40, sees);
-  const dismissed = useLiveQuery(() => getKV<string[]>(DISMISSED, []), []) ?? [];
+  const put0 = useLiveQuery(() => getKV<string[]>(DISMISSED, []), []), dismissed = put0 ?? [];
+  useHold(!all || !put0);
   const [showRead, setShowRead] = useState(false);
   const { shown, put } = splitDismissed(all ?? [], dismissed, 3);
   const recent = showRead ? [...shown, ...put.slice(0, 10)] : shown;

@@ -7,6 +7,7 @@ import { courseName, isHidden, useCoursePrefs } from "../courses/prefs";
 import { getChanges, markChangesRead, type Change, type ChangeKind } from "../moodle/diffEngine";
 import { AppIcon, IconBadge, type IconName } from "./ui/AppIcons";
 import type { Tone } from "./ui/palette";
+import { useHold } from "./settle";
 import type { Sees } from "../grades/degreeStore";
 
 const ICON: Record<ChangeKind, IconName> = { file: "file", recording: "video", solution: "bulb", assignment: "clipboard", deadline: "alarm", description: "pencil", grade: "chart", announcement: "pin", forum: "chat" };
@@ -35,7 +36,8 @@ export default function Changes({ courseId, sees = () => true }: { courseId?: st
   const { t, i18n } = useTranslation();
   const prefs = useCoursePrefs();
   const all = useLiveQuery(getChanges, []);
-  const courses = useLiveQuery(() => db.courses.toArray(), []) ?? [];
+  const listed = useLiveQuery(() => db.courses.toArray(), []), courses = listed ?? [];
+  useHold(!all || !listed);
   const names = useMemo(() => new Map(courses.map((c) => [c.id, courseName(c, prefs)])), [courses, prefs]);
   const [open, setOpen] = useState<boolean | null>(null);
   const [more, setMore] = useState(false);

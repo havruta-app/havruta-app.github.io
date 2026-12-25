@@ -10,6 +10,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { type Course } from "../db/db";
 import { newDraft, type PersonalDraft } from "../planner/personal";
 import Changes from "./Changes";
+import { Hold } from "./settle";
 import { type Lens } from "./briefing/shared";
 import { DeadlinesWidget } from "./briefing/Deadlines";
 import { AgendaWidget } from "./briefing/Agenda";
@@ -38,7 +39,7 @@ export default function Briefing({ courses, lens }: { courses: Course[]; lens: L
       <div className="dash-cols">
         <div><AgendaWidget onAdd={setDraft} sees={lens.sees} /><Changes sees={lens.sees} /></div>
         <div><DeadlinesWidget lens={lens} /><MessagesWidget sees={lens.sees} /></div>
-        <div><GradesWidget lens={lens} /><CoursesStrip courses={courses} /><Suspense fallback={null}><HoursWidget /></Suspense></div>
+        <div><GradesWidget lens={lens} /><CoursesStrip courses={courses} /><Suspense fallback={<Hold />}><HoursWidget /></Suspense></div>
       </div>
       {draft && <Suspense fallback={null}><PersonalItemDialog draft={draft} onClose={() => setDraft(null)} /></Suspense>}
     </div>

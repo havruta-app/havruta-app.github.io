@@ -5,15 +5,17 @@ import { pausedCloud, syncNow, type CloudProvider } from "../cloud";
 import { cloudErrorKind } from "../cloud/errors";
 import { setKV } from "../db/db";
 import { providerLabel } from "./CloudSettings";
+import { useHold } from "./settle";
 import { AppIcon } from "./ui/AppIcons";
 import { toast } from "./fx";
 import { formatDate } from "./ui";
 
 export default function CloudNudge() {
   const { t, i18n } = useTranslation();
-  const [at, setAt] = useState<{ provider: CloudProvider; last: number; pending?: boolean } | null>(null);
+  const [at, setAt] = useState<{ provider: CloudProvider; last: number; pending?: boolean } | null>(null), [asked, setAsked] = useState(false);
+  useHold(!asked);
   const [busy, setBusy] = useState(false);
-  useEffect(() => { void pausedCloud().then(setAt).catch(() => {}); }, []);
+  useEffect(() => { void pausedCloud().then(setAt).catch(() => {}).then(() => setAsked(true)); }, []);
   if (!at) return null;
   const renew = async () => {
     setBusy(true);

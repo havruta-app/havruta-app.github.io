@@ -12,6 +12,7 @@ import { complete, setDone } from "../../planner/personal";
 import { celebrateAt, toast } from "../fx";
 import { ExtendDeadline } from "../Reminders";
 import { AppIcon } from "../ui/AppIcons";
+import { useHold } from "../settle";
 import { ALL } from "../../grades/degrees";
 import { type Lens, useDueStamp, NO_DUE, DAY, useCourseMap, Widget, linkCls, Empty, urgency, varsOf, ROW, Stripe, fmtTime } from "./shared";
 
@@ -32,18 +33,20 @@ export function DeadlinesWidget({ lens }: { lens: Lens }) {
   }, [stamp]);
   const courses = useCourseMap();
   // Only institutions with a course in the chosen degree.
-  const accounts = (useLiveQuery(() => db.accounts.toArray(), []) ?? []).filter((a) => lens.all || [...courses.values()].some((c) => c.accountId === a.id && sees(c.id)));
-  const filter = useLiveQuery(() => getKV<string>("dash.upcomingFilter", "all"), []) ?? "all";
+  const places = useLiveQuery(() => db.accounts.toArray(), []);
+  const accounts = (places ?? []).filter((a) => lens.all || [...courses.values()].some((c) => c.accountId === a.id && sees(c.id)));
+  const filterSet = useLiveQuery(() => getKV<string>("dash.upcomingFilter", "all"), []), filter = filterSet ?? "all";
   const active = filter !== "all" && accounts.some((a) => a.id === filter) ? filter : "all";
   const shown = active === "all" ? items : items.filter((i) => i.courseId.startsWith(`${active}:`));
   // Recently submitted: peace of mind, folded away by default.
-  const submitted = useLiveQuery(async () => {
+  const sent = useLiveQuery(async () => {
     const now = Date.now() / 1000;
     const list = await db.assignments.where("duedate").between(now - 14 * DAY, now + 60 * DAY, true, true).toArray();
     const courses = new Map((await db.courses.toArray()).map((c) => [c.id, c]));
     return list.filter((a) => isDone(a.submissionStatus) && !isHidden(a.courseId, prefs) && courses.get(a.courseId)?.role !== "staff" && sees(a.courseId))
       .sort((a, b) => b.duedate - a.duedate).map((a) => ({ ...a, course: courseName(courses.get(a.courseId)) }));
-  }, [prefs, sees]) ?? [];
+  }, [prefs, sees]), submitted = sent ?? [];
+  useHold(!loaded || !sent || !places || filterSet === undefined);
   const nowSec = Date.now() / 1000;
   // "2 of 5 done this week": what is due in the next seven days, submitted or not.
   const week = nowSec + 7 * DAY;

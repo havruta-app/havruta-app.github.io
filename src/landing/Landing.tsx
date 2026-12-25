@@ -2,13 +2,15 @@
  * The front door: what a new visitor sees first. A lazy chunk of its own (with landing.css),
  * so people who already use Havruta never download it. The look is described in DESIGN.md.
  */
+import { useAllTexts } from "../i18n";
 import "./landing.css";
-import { lazy, Suspense, useEffect, type CSSProperties } from "react";
+import { lazy, Suspense, useEffect, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import { enterDemo } from "../demo/mode";
 import { AppIcon, loadIcons } from "../components/ui/AppIcons";
 import { reducedMotion } from "../components/fx";
 import { watchSpotlight } from "../components/spotlight";
+import { whenIdle } from "./idle";
 import { HeroMascotStage } from "./HeroMascotStage";
 import { pickOnMap } from "../moodle/institutions";
 
@@ -31,6 +33,9 @@ function magnet() {
 export default function Landing({ onStart, started }: { onStart: (way?: Way) => void; started?: boolean }) {
   const { t } = useTranslation();
   useEffect(magnet, []);
+  // Everything below the fold is built once the first screen stands.
+  const [idle, setBelow] = useState(false), texts = useAllTexts(), below = idle && texts;
+  useEffect(() => whenIdle(() => setBelow(true)), []);
   useEffect(() => { const d = document.documentElement.dataset; d.landing = "1"; watchSpotlight(); void loadIcons(); return () => { delete d.landing; }; }, []);
   const actions = started ? (
     <button type="button" onClick={() => onStart()} className="l-btn l-gold">{t("welcome.back")}</button>
@@ -53,7 +58,7 @@ export default function Landing({ onStart, started }: { onStart: (way?: Way) => 
           {!started && <li><button type="button" onClick={() => onStart("solo")} className="min-h-9 font-semibold l-i underline l-u">{t("welcome.solo")}</button></li>}
         </ul>
       </section>
-      <Suspense fallback={<div className="min-h-screen" />}><Bento actions={actions} onPick={started ? undefined : (id) => { pickOnMap(id); onStart("moodle"); }} /></Suspense>
+      {!below ? <div className="min-h-screen" /> : <Suspense fallback={<div className="min-h-screen" />}><Bento actions={actions} onPick={started ? undefined : (id) => { pickOnMap(id); onStart("moodle"); }} /></Suspense>}
     </div>
   );
 }
