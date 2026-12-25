@@ -118,6 +118,19 @@ export const carousels = [
   hook: "כמה פעמים רעננתם היום את עמוד הציונים?", body: ["בגרסה החדשה: התוסף בודק במקומכם, וההתראה מגיעה לטלפון גם כשחברותא סגורה.", "היא אומרת שיש ציון, לא כמה. הציון נשאר בתוך חברותא.", "צריך את התוסף, ודפדפן פתוח במחשב. בלי מחשב: תזכורות להגשות דרך יומן Google.", "יגיע בקרוב."], ask: "שלחו למי שמרענן עכשיו.", tags: "#ציונים #תקופתמבחנים #סטודנטים #מודל #חברותא #בקרוב", story: "כמה פעמים רעננתם היום את הציונים? מדבקת סליידר" },
 ];
 
+/** For the About us screen (site.mjs): order, English titles, and words that are true once this version is the live one. */
+export const siteTitles = {
+  "01": "How many servers do we have? None", "11": "Split screen and tabs, on a computer", "02": "What do I need on the exam?", "12": "A grade is up, and your phone knows",
+  "03": "My campus, inside Havruta", "08": "AI that shows the page", "06": "The whole course in one ZIP", "05": "Notion and Havruta, both ways",
+  "09": "A study room and a board that stays", "04": "Choosing courses with the full picture", "07": "WebWork and Webcourse in your calendar", "10": "Back from reserve duty: where to start",
+};
+export const siteOrder = ["01", "11", "02", "12", "03", "08", "06", "05", "09", "04", "07", "10"];
+export const siteText = {
+  "11": ["מפצלים את המסך: שני מסכים זה לצד זה, ולשוניות בפנים.", "מסמנים משימה בצד אחד, והיא מתעדכנת בשני.", "במחשב ובטאבלט רחב."],
+  "12": ["התוסף בודק במקומכם, וההתראה מגיעה לטלפון גם כשחברותא סגורה.", "היא אומרת שיש ציון, לא כמה. הציון נשאר בתוך חברותא.", "צריך את התוסף, ודפדפן פתוח במחשב. בלי מחשב: תזכורות להגשות דרך יומן Google."],
+};
+export const siteSlides = (c) => c.slides.filter((s) => s.k !== "end" && s.art !== "soon");
+
 export const reelKit = {
   "01": ["כמה שרתים צריך בשביל אפליקציית לימודים שלמה? אפס.", "הכול אצלכם במכשיר, והקוד פתוח.", L.il, "#סטודנטים #פרטיות #קודפתוח #חברותא", "שדרוג של הריל המנצח: הזרימה האמיתית, והסוף ״תבדקו אותנו״."],
   "02": ["״יש לי 90 בתרגילים. כמה אני צריך במבחן?״", "בוחרים יעד ומקבלים מספר. כולל מגן ומינימום.", L.tau, "#תקופתמבחנים #ציונים #סטודנטים #חברותא", "שדרוג של הריל השני: השאלה נשמעת בשנייה הראשונה, והמספר ממלא את המסך."],

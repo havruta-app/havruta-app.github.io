@@ -8,7 +8,7 @@ for (const [w, h, lang, dark] of [[360, 740, "he", false], [375, 812, "en", true
     await enterDemo(page, { lang, dark });
     if (w > 700) await page.locator("aside nav").getByRole("link", { name: he ? "עלינו" : "About us" }).click(); else await go(page, "#/news");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(he ? "עלינו" : "About us");
-    expect(await page.locator("[data-news-post]").count()).toBeGreaterThanOrEqual(14);
+    expect(await page.locator("[data-news-post]").count()).toBeGreaterThanOrEqual(26);
     await expect(page.locator("main").getByRole("button", { name: /^(העתקה|פרסום|שיתוף|copy|share|publish)$/i })).toHaveCount(0);
     await expect.poll(() => page.locator("[data-news-post] img").first().evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(100);
     await expectNoOverflow(page, "news"); await shot("grid");

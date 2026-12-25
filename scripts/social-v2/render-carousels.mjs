@@ -1,11 +1,12 @@
-// node scripts/social-v2/render-carousels.mjs [--only=01,06]   Slides at 1080×1350, from the captured screens and the drawn scenes.
-import { ROOT, SOON } from "./env.mjs";
+// node scripts/social-v2/render-carousels.mjs [--only=01,06] [--site]  (--site: for the About us screen, see site.mjs)   Slides at 1080×1350, from the captured screens and the drawn scenes.
+import { ROOT, SOON as LABEL } from "./env.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { icon, ICONS } from "./icons.mjs";
-import { carousels } from "./content.mjs";
-const { OUT, SHOTS, launch } = await import("../carousels/lib.mjs");
-const only = process.argv.find((a) => a.startsWith("--only="))?.slice(7).split(","), list = carousels.filter((c) => !only || only.includes(c.id));
+import { carousels, siteSlides } from "./content.mjs";
+const { OUT: BASE, SHOTS, launch } = await import("../carousels/lib.mjs");
+const site = process.argv.includes("--site"), OUT = site ? path.join(BASE, "_site") : BASE, SOON = site ? "" : LABEL;
+const only = process.argv.find((a) => a.startsWith("--only="))?.slice(7).split(","), list = carousels.filter((c) => !only || only.includes(c.id)).map((c) => (site ? { ...c, slides: siteSlides(c) } : c));
 const b64 = (f) => fs.readFileSync(f).toString("base64"), fd = path.join(ROOT, "node_modules/@fontsource-variable/rubik/files");
 const fonts = [["hebrew", "U+0590-05FF,U+20AA,U+FB1D-FB4F"], ["latin", "U+0000-00FF,U+2000-206F,U+20AC,U+2190-2193,U+2212"]].map(([s, u]) => `@font-face{font-family:R;font-weight:300 900;unicode-range:${u};src:url(data:font/woff2;base64,${b64(path.join(fd, `rubik-${s}-wght-normal.woff2`))}) format("woff2")}`).join("");
 const logo = `data:image/png;base64,${b64(path.join(ROOT, "public/icon-512.png"))}`, duo = `data:image/webp;base64,${b64(path.join(ROOT, "public/assets/havruta-mascot-3d.webp"))}`;
@@ -37,9 +38,9 @@ function html(c, s, i) {
   if (s.img) b += `<div class="scr" id="scr" data-box="${s.box ?? ""}" data-r="${size(s.img)[1] / size(s.img)[0] * (s.box ? (s.box[3] - s.box[1]) / (s.box[2] - s.box[0]) : 1)}" data-crop="${s.crop ?? 0}" data-wide="${s.wide ?? ""}"><img src="data:image/png;base64,${b64(path.join(SHOTS, `${s.img}.png`))}"></div>${soon}`;
   if (s.art) b += `<div id="sc" data-art="${s.art}"></div>`;
   if (s.rows) b += `<div class="rows" id="rows">${s.rows.map(([ic, a, x], k) => { const col = (light ? COLL : COL)[k % 4]; return `<div class="r"><div class="ic" style="background:${col}22;border:3px solid ${col}66">${icon(ic, 68, col, 2)}</div><p>${rich(a)}<span>${rich(x)}</span></p></div>`; }).join("")}</div>`;
-  if (s.k === "cover") b += `<div class="go">החליקו<svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#0A1728" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4M11 5l-7 7 7 7"/></svg></div>`;
+  if (s.k === "cover" && !site) b += `<div class="go">החליקו<svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#0A1728" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4M11 5l-7 7 7 7"/></svg></div>`;
   if (s.k === "end") b += `<img src="${duo}" style="position:absolute;left:240px;top:430px;width:600px;filter:drop-shadow(0 40px 60px rgba(2,8,18,.6))"><div style="position:absolute;inset:auto 60px 60px;text-align:center"><div class="s" style="margin-bottom:28px;color:#fff;text-shadow:0 4px 24px #0A1728">${rich(s.s)}</div><div style="display:inline-flex;gap:20px;align-items:center;background:#F5C431;color:#0A1728;font-weight:900;font-size:58px;border-radius:99px;padding:26px 60px;box-shadow:0 18px 60px rgba(2,8,18,.55)">${icon("link", 62, "#0A1728", 2.6)}הקישור בביו</div></div>`;
-  return `<!doctype html><html lang="he" dir="rtl"><meta charset="utf-8"><style>${css}</style><body class="${light ? "l" : ""}">${ribbon(i, n, light)}<div class="brand"><img src="${logo}">חברותא</div><div class="dots">${c.slides.map((_, k) => `<i class="${k === i ? "on" : ""}"></i>`).join("")}</div>${b}<script>window.LOGO=${JSON.stringify(logo)};window.DUO=${JSON.stringify(duo)};window.ICONS=${JSON.stringify(ICONS)};{const ICONS=window.ICONS;window.icon=${icon.toString()};${fs.readFileSync(path.join(ROOT, "scripts/reels-factory/stage.js"), "utf8")}\n${fs.readFileSync(path.join(ROOT, "scripts/social-v2/scenes.js"), "utf8")};window.scenes=scenes;}</script></body></html>`;
+  return `<!doctype html><html lang="he" dir="rtl"><meta charset="utf-8"><style>${css}</style><body class="${light ? "l" : ""}">${ribbon(i, n, light)}<div class="brand"><img src="${logo}">חברותא</div>${site ? "" : `<div class="dots">${c.slides.map((_, k) => `<i class="${k === i ? "on" : ""}"></i>`).join("")}</div>`}${b}<script>window.LOGO=${JSON.stringify(logo)};window.DUO=${JSON.stringify(duo)};window.ICONS=${JSON.stringify(ICONS)};{const ICONS=window.ICONS;window.icon=${icon.toString()};${fs.readFileSync(path.join(ROOT, "scripts/reels-factory/stage.js"), "utf8")}\n${fs.readFileSync(path.join(ROOT, "scripts/social-v2/scenes.js"), "utf8")};window.scenes=scenes;}</script></body></html>`;
 }
 /** Fits the title and puts the screen or the rows in the space that is left. Returns what looks wrong. */
 const fit = ({ k }) => {

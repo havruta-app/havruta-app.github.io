@@ -13,13 +13,16 @@ import { AnimatedLogo } from "../components/fx";
 import { AppIcon } from "../components/ui/AppIcons";
 import { Alert } from "../components/ui";
 
-type Post = (typeof data.posts)[number];
+type Post = { id: string; date: string; he: string; en: string; hook: string; text: string[]; slides: string[]; fresh?: boolean };
+const POSTS: Post[] = data.posts; // the fresh ones come first (scripts/social-v2/site.mjs)
 type Video = (typeof data.videos)[number];
 const file = (n: string) => `./news/${n}`;
 /** The viewer's own layout, here rather than in the first load's CSS: pictures on top on a phone, beside the text on a computer. */
 const CSS = `.nv{height:100dvh}.nv-m{flex-shrink:0}.nv-l{display:none}.nv-a:disabled{display:none}
 @media(min-width:640px){.nv{height:auto;max-height:92dvh}}
 @media(min-width:768px){.nv{flex-direction:row;overflow:hidden}.nv-m{width:min(56%,calc(92dvh*.8))}.nv-t{overflow-y:auto}.nv-s{display:none}.nv-l{display:block}}`;
+/** Wide screens: the first post takes four tiles, the earlier ones are smaller. */
+const GRID = "@media(min-width:640px){.news-lead{grid-column:span 2;grid-row:span 2}.news-old{grid-template-columns:repeat(5,minmax(0,1fr))}}";
 /** The pictures' own background, the same in light and dark. */
 const NAVY = "#17304f";
 const INSTAGRAM = "https://www.instagram.com/havrutaapp/";
@@ -47,6 +50,7 @@ export function NewsPage() {
           </p>
         </div>
       </header>
+      <style>{GRID}</style>
       {!online && <Alert tone="info">{t("news.offline")}</Alert>}
       {lang === "en" && <p className="text-sm text-slate-500">{t("news.hebrewOnly")}</p>}
 
@@ -66,22 +70,33 @@ export function NewsPage() {
         </ul>
       </section>
 
-      <section aria-labelledby="news-posts" className="space-y-3">
-        <h2 id="news-posts" className="font-bold text-slate-900">{t("news.posts")}</h2>
+      <section aria-labelledby="news-fresh" className="space-y-3">
+        <h2 id="news-fresh" className="font-bold text-slate-900">{t("news.fresh")}</h2>
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          {data.posts.map((p, i) => (
-            <li key={p.id}>
-              <button type="button" data-news-post={p.id} aria-label={p[lang]} onClick={() => setOpen({ kind: "post", i })}
-                className="relative block w-full overflow-hidden rounded-2xl bg-slate-200 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md" style={{ aspectRatio: "4/5" }}>
-                <img src={file(`p${p.id}-s.webp`)} alt="" loading="lazy" draggable={false} className="h-full w-full object-cover" />
-              </button>
-            </li>
+          {POSTS.map((p, i) => p.fresh && (
+            <li key={p.id} className={i ? "" : "news-lead"}><Tile post={p} big={!i} label={p[lang]} onOpen={() => setOpen({ kind: "post", i })} /></li>
           ))}
+        </ul>
+      </section>
+
+      <section aria-labelledby="news-posts" className="space-y-3">
+        <h2 id="news-posts" className="font-bold text-slate-900">{t("news.earlier")}</h2>
+        <ul className="news-old grid grid-cols-3 gap-2">
+          {POSTS.map((p, i) => !p.fresh && <li key={p.id}><Tile post={p} label={p[lang]} onOpen={() => setOpen({ kind: "post", i })} /></li>)}
         </ul>
       </section>
 
       {open && <Viewer key={open.kind} kind={open.kind} start={open.i} onClose={() => setOpen(null)} />}
     </div>
+  );
+}
+
+function Tile({ post, big, label, onOpen }: { post: Post; big?: boolean; label: string; onOpen: () => void }) {
+  return (
+    <button type="button" data-news-post={post.id} aria-label={label} onClick={onOpen}
+      className="relative block h-full w-full overflow-hidden rounded-2xl shadow-sm transition hover:-translate-y-0.5 hover:shadow-md" style={{ aspectRatio: "4/5", background: NAVY }}>
+      <img src={file(`p${post.id}-${big ? 1 : "s"}.webp`)} alt="" loading="lazy" draggable={false} className="h-full w-full object-cover" />
+    </button>
   );
 }
 
@@ -96,7 +111,7 @@ function Viewer({ kind, start, onClose }: { kind: "post" | "video"; start: numbe
     document.body.style.overflow = "hidden";
     return () => { document.body.style.overflow = was; };
   }, []);
-  const list: (Post | Video)[] = kind === "post" ? data.posts : data.videos;
+  const list: (Post | Video)[] = kind === "post" ? POSTS : data.videos;
   const item = list[i];
   const step = (d: number) => setI((x) => Math.min(list.length - 1, Math.max(0, x + d)));
   return createPortal(
