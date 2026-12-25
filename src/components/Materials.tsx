@@ -4,6 +4,7 @@
  * - compact: one line per item, for scanning many at once.
  * Long names never overlap: every text box can shrink (min-w-0) and breaks long words.
  */
+import { usePane } from "../workspace/pane";
 import { Suspense, lazy, useState, useEffect, useMemo, useRef } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useTranslation } from "react-i18next";
@@ -98,6 +99,7 @@ export function Materials({ courseId, sections, view, doneCmids, eyes, onBulk }:
   eyes?: StaffEyes; onBulk?: (sectionId: string) => void;
 }) {
   const { t } = useTranslation();
+  const pane = usePane();
   const compact = view === "compact";
   const root = useRef<HTMLDivElement>(null);
   const [studio, setStudio] = useState<File | null>(null);
@@ -107,7 +109,7 @@ export function Materials({ courseId, sections, view, doneCmids, eyes, onBulk }:
   useEffect(() => {
     let timer = 0;
     const show = () => {
-      const id = new URLSearchParams(location.hash.split("?")[1]).get("m");
+      const id = new URLSearchParams(pane.hash().split("?")[1]).get("m");
       const el = id && /^\d+$/.test(id) ? root.current?.querySelector<HTMLElement>(`[data-mod="${id}"]`) : null;
       if (!el) return;
       const box = el.closest("details"); if (box) box.open = true;
@@ -116,8 +118,8 @@ export function Materials({ courseId, sections, view, doneCmids, eyes, onBulk }:
       clearTimeout(timer); timer = window.setTimeout(() => { el.style.boxShadow = ""; }, 2500);
     };
     show();
-    addEventListener("hashchange", show);
-    return () => { clearTimeout(timer); removeEventListener("hashchange", show); };
+    const off = pane.listen(show);
+    return () => { clearTimeout(timer); off(); };
   }, []);
   return (
     <div ref={root} className={compact ? "space-y-2" : "space-y-3"}>

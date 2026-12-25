@@ -1,6 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { flushSync } from "react-dom";
 import { vault } from "../crypto/vault";
+import { useInUse } from "../workspace/pane";
 
 export function useOnline() {
   const [online, setOnline] = useState(typeof navigator === "undefined" ? true : navigator.onLine);
@@ -17,28 +17,16 @@ export function useUnlocked() {
   return useSyncExternalStore(vault.subscribe, vault.isUnlocked);
 }
 
-type VTDoc = { startViewTransition?: (cb: () => void) => { ready: Promise<void>; finished: Promise<void> } };
-/** Tiny hash router: #/path/segments. With `animate`, moving to another screen cross-fades (View Transitions, where supported). */
-export function useRoute(animate = false): string[] {
-  const get = () => location.hash.replace(/^#\/?/, "").split(/[?#]/)[0].split("/").filter(Boolean);
-  const [r, setR] = useState(get);
+/** #/path/segments of an address. */
+export const segments = (hash: string) => hash.replace(/^#\/?/, "").split(/[?#]/)[0].split("/").filter(Boolean);
+/** Tiny hash router: the address of the pane in use. */
+export function useRoute(): string[] {
+  const [r, setR] = useState(() => segments(location.hash));
   useEffect(() => {
-    let cur = get()[0];
-    const h = () => {
-      const next = get();
-      const d = document as unknown as VTDoc;
-      const fade = animate && next[0] !== cur && d.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches;
-      cur = next[0];
-      if (fade) {
-        // Moving again before the fade ends skips it, which the browser reports as an error: nothing to do about it.
-        const v = d.startViewTransition!(() => flushSync(() => setR(next)));
-        v.ready.catch(() => {}); v.finished.catch(() => {});
-      }
-      else setR(next);
-    };
+    const h = () => setR(segments(location.hash));
     window.addEventListener("hashchange", h);
     return () => window.removeEventListener("hashchange", h);
-  }, [animate]);
+  }, []);
   return r;
 }
 
@@ -49,7 +37,8 @@ export const fromUrl = (s: string) => { try { return decodeURIComponent(s); } ca
 
 /** The name of the page on the screen: in the browser's tab and Back list, and read out by screen readers. `null` leaves it to someone else (a course sets its own). */
 export function usePageTitle(name: string | null | undefined, app: string) {
-  useEffect(() => { if (name !== null) document.title = name ? `${name} · ${app}` : app; }, [name, app]);
+  const inUse = useInUse(); // in split view the pane in use names the page
+  useEffect(() => { if (name !== null && inUse) document.title = name ? `${name} · ${app}` : app; }, [name, app, inUse]);
 }
 
 /** State that survives leaving the page and coming back, until the tab is closed (filters, open tabs). */

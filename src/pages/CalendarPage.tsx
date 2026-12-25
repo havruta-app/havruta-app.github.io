@@ -1,3 +1,4 @@
+import { usePane } from "../workspace/pane";
 import "../components/now.css";
 import { CourseSelect } from "../components/CourseSelect";
 import { courseName } from "../courses/prefs";
@@ -50,17 +51,18 @@ export function CalendarPage() {
   const [anchor, setAnchor] = useState(() => weekStart(new Date()));
   const [day, setDay] = useState(() => new Date().getDay());
   const [draft, setDraft] = useState<Draft | null>(null);
-  const [suggest, setSuggest] = useState(() => location.hash.includes("suggest=1"));
+  const pane = usePane();
+  const [suggest, setSuggest] = useState(() => pane.hash().includes("suggest=1"));
   const [view, setViewState] = useState<View>(() => {
-    const v = new URLSearchParams(location.hash.split("?")[1]).get("view") as View;
+    const v = new URLSearchParams(pane.hash().split("?")[1]).get("view") as View;
     return VIEWS.includes(v) ? v : "week";
   });
-  const setView = (v: View) => { setViewState(v); history.replaceState(history.state, "", `#/calendar${v === "week" ? "" : `?view=${v}`}`); };
+  const setView = (v: View) => { setViewState(v); pane.replace(`#/calendar${v === "week" ? "" : `?view=${v}`}`); };
   // A link to #/calendar?view=… (help articles, the dashboard) while the calendar is already open.
   useEffect(() => {
-    const on = () => { if (!location.hash.startsWith("#/calendar")) return; const v = new URLSearchParams(location.hash.split("?")[1]).get("view") as View; setViewState(VIEWS.includes(v) ? v : "week"); };
-    addEventListener("hashchange", on);
-    return () => removeEventListener("hashchange", on);
+    const on = () => { if (!pane.hash().startsWith("#/calendar")) return; const v = new URLSearchParams(pane.hash().split("?")[1]).get("view") as View; setViewState(VIEWS.includes(v) ? v : "week"); };
+    const off = pane.listen(on);
+    return () => off();
   }, []);
   const [now, setNow] = useState(() => new Date());
   const fileRef = useRef<HTMLInputElement>(null);
@@ -82,15 +84,15 @@ export function CalendarPage() {
     // An item already open for editing is never replaced, so unsaved edits are not lost.
     const keep = (d: PersonalDraft) => setPdraft((cur) => cur ?? d);
     const open = () => {
-      if (!/^#\/calendar(\?|$)/.test(location.hash)) return;
-      const id = new URLSearchParams(location.hash.split("?")[1]).get("item");
+      if (!/^#\/calendar(\?|$)/.test(pane.hash())) return;
+      const id = new URLSearchParams(pane.hash().split("?")[1]).get("item");
       if (id) void db.plannerItems.get(id).then((p) => { if (p && !p.deleted) keep(draftFromItem(p)); });
       // #/calendar?quickAdd=1 (home-screen shortcut): open a new item right away.
-      if (/[?&]quickAdd=1/.test(location.hash)) { keep(newPersonal(new Date())); history.replaceState(history.state, "", "#/calendar"); }
+      if (/[?&]quickAdd=1/.test(pane.hash())) { keep(newPersonal(new Date())); pane.replace("#/calendar"); }
     };
     open();
-    addEventListener("hashchange", open);
-    return () => removeEventListener("hashchange", open);
+    const off = pane.listen(open);
+    return () => off();
   }, []);
   const [phone, setPhone] = useState(false);
   const [allDue, setDue] = useState<DueItem[]>([]);
@@ -381,7 +383,7 @@ export function CalendarPage() {
       </>}
 
       {draft && <ClassDialog draft={draft} onClose={() => setDraft(null)} />}
-      {pdraft && <Suspense fallback={null}><PersonalItemDialog draft={pdraft} onClose={() => { setPdraft(null); if (location.hash.includes("item=")) history.replaceState(history.state, "", "#/calendar"); }}
+      {pdraft && <Suspense fallback={null}><PersonalItemDialog draft={pdraft} onClose={() => { setPdraft(null); if (pane.hash().includes("item=")) pane.replace("#/calendar"); }}
         onWeeklyClass={() => { const d = new Date(pdraft.date); setPdraft(null); setDraft(newDraft(d.getDay(), pdraft.allDay ? undefined : pdraft.start)); }} /></Suspense>}
       <Suspense fallback={null}><FinishedNote sees={sees} /></Suspense>
       {phone && <Suspense fallback={null}><PhoneCalendarDialog onClose={() => setPhone(false)} /></Suspense>}

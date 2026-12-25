@@ -1,3 +1,4 @@
+import { usePane } from "../workspace/pane";
 import { courseName, isHidden, setHidden, useCoursePrefs } from "../courses/prefs";
 import { HiddenCourses } from "../components/HiddenCourses";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
@@ -79,10 +80,11 @@ export function Dashboard({ mode = "home" }: { mode?: "home" | "courses" }) {
     finally { setSyncing(""); }
   }
 
+  const pane = usePane();
   // #/?sync=1 (the Ctrl+K "sync with Moodle" action): sync once, then drop the flag from the address.
   useEffect(() => {
-    if (!accounts || !/[?&]sync=1/.test(location.hash)) return;
-    history.replaceState(history.state, "", "#/");
+    if (!accounts || !/[?&]sync=1/.test(pane.hash())) return;
+    pane.replace("#/");
     if (accounts.length && !isDemo()) void syncAll();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [accounts]);

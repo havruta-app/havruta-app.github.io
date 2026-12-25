@@ -1,3 +1,4 @@
+import { usePane } from "../workspace/pane";
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { llmErrorText } from "../llm/errorText";
 import { loadAllLanguages } from "../i18n";
@@ -31,15 +32,16 @@ const Preflight = lazy(() => import("./Preflight"));
 /** Tools for teaching staff in one course. Shown only when Moodle says you teach it. */
 export function StaffTools({ course, account }: { course: Course; account?: Account }) {
   const { t } = useTranslation();
-  const asked = () => new URLSearchParams(location.hash.split("?")[1]).get("tool") as Tool | null;
+  const pane = usePane();
+  const asked = () => new URLSearchParams(pane.hash().split("?")[1]).get("tool") as Tool | null;
   const [tool, setTool] = useState<Tool>(() => asked() || "grading");
   const [opened, setOpened] = useState<{ queue?: boolean; pulse?: boolean }>({});
   useEffect(() => { if (tool === "queue" || tool === "pulse") setOpened((o) => (o[tool] ? o : { ...o, [tool]: true })); }, [tool]);
   // A link to another tool while this page is already open.
   useEffect(() => {
     const h = () => { const x = asked(); if (x) setTool(x); };
-    addEventListener("hashchange", h);
-    return () => removeEventListener("hashchange", h);
+    const off = pane.listen(h);
+    return () => off();
   }, []);
   return (
     <div className="space-y-4">

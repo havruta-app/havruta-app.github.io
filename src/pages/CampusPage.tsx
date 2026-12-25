@@ -1,4 +1,5 @@
 /** The extras for the student's own university: links, past grade statistics, deadlines from other systems, and how fresh the data is. */
+import { usePane } from "../workspace/pane";
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CAMPUS_IDS, COLLEGE_IDS, type CampusId, type CampusManifest, type CampusPack, type ExternalPortal } from "../campus/types";
@@ -152,9 +153,10 @@ function CourseFinder({ pack }: { pack: CampusPack }) {
 const TABS = [["courses", "search"], ["map", "map"], ["deadlines", "clock"], ["sites", "building"]] as const;
 /** The open tab, and the place to show on the map, are in the address. */
 function useTab() {
-  const read = () => { const p = new URLSearchParams(location.hash.split("?")[1] ?? ""); return { tab: TABS.find(([k]) => k === p.get("tab"))?.[0] ?? "courses", place: p.get("place") }; };
+  const pane = usePane();
+  const read = () => { const p = new URLSearchParams(pane.hash().split("?")[1] ?? ""); return { tab: TABS.find(([k]) => k === p.get("tab"))?.[0] ?? "courses", place: p.get("place") }; };
   const [v, setV] = useState(read);
-  useEffect(() => { const h = () => setV(read()); window.addEventListener("hashchange", h); return () => window.removeEventListener("hashchange", h); }, []);
+  useEffect(() => { const h = () => setV(read()); const off = pane.listen(h); return () => off(); }, []);
   return v;
 }
 

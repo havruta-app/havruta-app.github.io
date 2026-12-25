@@ -8,7 +8,6 @@ import { linkTabs } from "./sync/tabs";
 import App from "./App";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { startServiceWorker } from "./pwa/update";
-import { startOutbox } from "./sync/outbox";
 import { handleOAuthReturn } from "./cloud/pkce";
 import { isMsalReturn } from "./cloud/msalReturn";
 import { captureConsole } from "./diag/debugLog";
@@ -42,7 +41,7 @@ if (isMsalReturn()) {
   // Mobile debug console, only when the link asks for it (?debug=1): a separate file, never loaded otherwise.
   if (/[?&]debug=1\b/.test(location.search + location.hash)) void import("eruda").then((m) => m.default.init()).catch(() => {});
   startServiceWorker();
-  startOutbox();
+  void import("./sync/outbox").then((m) => m.startOutbox()).catch(() => {});
   // Several open tabs act as one: lock together, switch language together.
   void i18nReady.then(() => linkTabs({
     isUnlocked: vault.isUnlocked, subscribeVault: vault.subscribe, lockVault: () => { if (!isDemo()) vault.lock(); }, // the demo has no password to come back with

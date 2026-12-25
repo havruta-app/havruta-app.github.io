@@ -1,3 +1,4 @@
+import { usePane } from "../workspace/pane";
 import { CourseSelect } from "../components/CourseSelect";
 import { courseName } from "../courses/prefs";
 import { useRef, useState } from "react";
@@ -35,7 +36,8 @@ export function GroupsPage({ groupId }: { groupId?: string }) {
     });
     return out;
   }, []) ?? {};
-  const [creating, setCreating] = useState(() => new URLSearchParams(location.hash.split("?")[1] ?? "").get("new") === "1");
+  const pane = usePane();
+  const [creating, setCreating] = useState(() => new URLSearchParams(pane.hash().split("?")[1] ?? "").get("new") === "1");
   const { myLock } = useModeration();
   const current = groups?.find((g) => g.id === groupId);
 

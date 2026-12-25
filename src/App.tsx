@@ -93,7 +93,7 @@ export default function App() {
   useEffect(watchSpotlight, []);
   useEffect(() => { const id = setTimeout(() => void loadIcons(), 1500); return () => clearTimeout(id); }, []);
   useCoursePrefs(); // keeps course names of your own and hidden courses fresh across the app
-  const route = useRoute(true);
+  const route = useRoute();
   const pageName = !unlocked || !texts ? "" : t(`nav.${(TITLED as readonly string[]).includes(route[0] ?? "") ? route[0] : route[0] === "course" ? "courses" : route.length ? "main" : "dashboard"}`);
   usePageTitle(unlocked && route[0] === "course" ? null : route.length && !(TITLED as readonly string[]).includes(route[0]) ? "" : pageName, t("app.name"));
   // For returning to a scroll position (scroll.ts): which page is really on the screen.

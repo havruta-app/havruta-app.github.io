@@ -1,3 +1,4 @@
+import { usePane } from "../workspace/pane";
 import { MoreMenu } from "../components/MoreMenu";
 import { safeHref } from "../lib/safe";
 import "./course.css";
@@ -58,28 +59,29 @@ type Tab = "materials" | "recordings" | "assignments" | "forums" | "grades" | "f
 
 export function CoursePage({ courseId }: { courseId: string }) {
   const { t, i18n } = useTranslation();
-  const params = new URLSearchParams(location.hash.split("?")[1]);
+  const pane = usePane();
+  const params = new URLSearchParams(pane.hash().split("?")[1]);
   const prefs = useCoursePrefs(), nbUrl = notebookUrl(prefs[courseId]?.externalNotebookUrl);
-  const [pack, setPack] = useState(() => /[?&]pack=1/.test(location.hash));
+  const [pack, setPack] = useState(() => /[?&]pack=1/.test(pane.hash()));
   const [openMsg, setOpenMsg] = useState<string | null>(null);
   const initialTab = (params.get("tab") as Tab) || (courseId.startsWith("local:") ? "notes" : "materials");
   const [kept, keepTab] = useSticky(`tab.${courseId}`, "");
   const [picked, setPicked] = useState<Tab>(params.get("tab") ? initialTab : (kept as Tab) || initialTab);
   const setTab = (x: Tab) => {
     setPicked(x); keepTab(x);
-    if (/[?&]tab=/.test(location.hash)) history.replaceState(history.state, "", `#/course/${encodeURIComponent(courseId)}?tab=${x}`); // a refresh opens this tab, not the one the link named
+    if (/[?&]tab=/.test(pane.hash())) pane.replace(`#/course/${encodeURIComponent(courseId)}?tab=${x}`); // a refresh opens this tab, not the one the link named
   };
   // A link to another tab of the same course (help assistant, tour, dashboard) switches tabs in place.
   useEffect(() => {
     const h = () => {
-      const q = new URLSearchParams(location.hash.split("?")[1]);
+      const q = new URLSearchParams(pane.hash().split("?")[1]);
       const t2 = q.get("tab") as Tab | null; if (t2) { setPicked(t2); keepTab(t2); }
       if (t2 === "staff" && q.get("tool")) setAsStudentState(false); // a link to a staff tool leaves the student preview
       if (q.get("pack")) setPack(true);
       const d = q.get("d"); if (d) setOpenMsg(d); // a link to one message while the forums tab is already open
     };
-    window.addEventListener("hashchange", h);
-    return () => window.removeEventListener("hashchange", h);
+    const off = pane.listen(h);
+    return () => off();
   }, []);
   const course = useLiveQuery(() => db.courses.get(courseId), [courseId]);
   // The course's own number, from the university's open course list, when the short name does not say it.
@@ -148,7 +150,7 @@ export function CoursePage({ courseId }: { courseId: string }) {
   const overrides = useOverrides();
   const { tracks: degreeTracks } = useDegrees();
   // Staff can preview the course as a student sees it (this tab only).
-  const [asStudent, setAsStudentState] = useState(() => !/[?&]tab=staff&tool=/.test(location.hash) && sessionStorage.getItem(`havruta.asStudent.${courseId}`) === "1");
+  const [asStudent, setAsStudentState] = useState(() => !/[?&]tab=staff&tool=/.test(pane.hash()) && sessionStorage.getItem(`havruta.asStudent.${courseId}`) === "1");
   usePageTitle(course ? courseName(course) : "", t("app.name"));
   const setAsStudent = (v: boolean) => { sessionStorage.setItem(`havruta.asStudent.${courseId}`, v ? "1" : "0"); setAsStudentState(v); if (v && tab === "staff") setTab("materials"); };
   if (!course) return null;
@@ -199,7 +201,7 @@ export function CoursePage({ courseId }: { courseId: string }) {
             </div>
         </div>
       </header>
-      {pack && <Suspense fallback={null}><StarterDialog course={course} onClose={() => { setPack(false); if (/[?&]pack=1/.test(location.hash)) history.replaceState(history.state, "", location.hash.replace(/([?&])pack=1&?/, "$1").replace(/[?&]$/, "")); }} /></Suspense>}
+      {pack && <Suspense fallback={null}><StarterDialog course={course} onClose={() => { setPack(false); if (/[?&]pack=1/.test(pane.hash())) pane.replace(pane.hash().replace(/([?&])pack=1&?/, "$1").replace(/[?&]$/, "")); }} /></Suspense>}
       {err && <Alert tone="error">{err}</Alert>}
       <div data-course-grid className={local ? "" : "grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_17rem] xl:grid-cols-[minmax(0,1fr)_18rem]"}>
       <div className="min-w-0 space-y-4">
@@ -258,7 +260,7 @@ export function CoursePage({ courseId }: { courseId: string }) {
           <div className="space-y-3">{!isStaff && <QuotaPills courseId={courseId} />}{assignments.map((a) => <AssignmentCard key={a.id} a={a} courseHash={course.courseHash} lang={i18n.language} isStaff={isStaff} courseName={courseName(course)} files={aiFiles} hidden={isStaff && hiddenCmids.has(a.cmid)} />)}</div>
       )}
       {tab === "grades" && course.role !== "staff" && <CourseGrades courseId={courseId} />}
-      {tab === "examhub" && <Suspense fallback={<MaterialsSkeleton />}><ExamHub courseId={courseId} onTab={(to, extra) => { history.replaceState(history.state, "", `#/course/${encodeURIComponent(courseId)}?tab=${to}${extra ? `&${extra}` : ""}`); setPicked(to as Tab); keepTab(to); }} /></Suspense>}
+      {tab === "examhub" && <Suspense fallback={<MaterialsSkeleton />}><ExamHub courseId={courseId} onTab={(to, extra) => { pane.replace(`#/course/${encodeURIComponent(courseId)}?tab=${to}${extra ? `&${extra}` : ""}`); setPicked(to as Tab); keepTab(to); }} /></Suspense>}
       {tab === "feed" && <CourseGroups course={course} />}
       {tab === "feed" && isStaff && account && <StaffKeyCard courseId={course.id} courseHash={course.courseHash} moodleUserId={account.userId} siteUrl={account.siteUrl} />}
       {tab === "feed" && <Feed courseHash={course.courseHash} courseKey={course.courseKey} altKey={course.altKey} context={`${course.fullname} ${course.shortname}`} staffName={staffName} />}
@@ -291,7 +293,8 @@ function AssignmentCard({ a, courseHash, lang, isStaff, courseName, files, hidde
   // Set for a Moodle read through the extension: handing in happens there.
   const bySession = useLiveQuery(async () => { const c = await db.courses.get(a.courseId), acc = c && (await db.accounts.get(c.accountId)); return acc?.authMode ? acc.siteUrl : ""; }, [a.courseId]);
   const { t } = useTranslation();
-  const [mode, setMode] = useState<"none" | "plan" | "submit" | "pair">(() => (new URLSearchParams(location.hash.split("?")[1]).get("partner") === String(a.assignId) ? "pair" : "none"));
+  const pane = usePane();
+  const [mode, setMode] = useState<"none" | "plan" | "submit" | "pair">(() => (new URLSearchParams(pane.hash().split("?")[1]).get("partner") === String(a.assignId) ? "pair" : "none"));
   const ai = (
     <AiChat compact scope={`assign:${a.id}`} courseId={a.courseId} about={`${courseName} — ${a.name}`} who={isStaff ? "staff" : "student"} contextLabel={t("chat.assignCtx")}
       context={`Assignment: ${a.name}\nDue: ${a.duedate ? new Date(a.duedate * 1000).toLocaleString(lang) : "-"}\n\nInstructions:\n${stripHtml(a.intro) || "(no instructions in Moodle)"}`}

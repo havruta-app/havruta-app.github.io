@@ -1,4 +1,5 @@
 /** Outlook mail inside Havruta: folders, list, reading, compose, reply, forward, flag, archive and delete. */
+import { usePane } from "../workspace/pane";
 import { useFocusTrap } from "../components/useFocusTrap";
 import type { MailAcc } from "../mail/outlook";
 import { useCallback, useEffect, useMemo, useState, useRef } from "react";
@@ -46,7 +47,8 @@ export function MailPage() {
   const composeBox = useRef<HTMLDivElement>(null);
   const closeCompose = useCallback(() => setCompose(null), []);
   useFocusTrap(composeBox, !!compose, closeCompose);
-  const params = new URLSearchParams(location.hash.split("?")[1] ?? "");
+  const pane = usePane();
+  const params = new URLSearchParams(pane.hash().split("?")[1] ?? "");
   const [course, setCourse] = useState(params.get("course") ?? "");
   const sigs = useCourseSigs();
   const tagOf = useMemo(() => new Map(list.map((m) => [m.id, courseOf(m, sigs)])), [list, sigs]);

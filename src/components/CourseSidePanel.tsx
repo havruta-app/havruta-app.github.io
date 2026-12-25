@@ -2,6 +2,7 @@
  * The course page's side panel (desktop: sticky beside the content; phone: below it).
  * The course average so far, the latest messages, the next thing to hand in, and the recordings.
  */
+import { useNarrow } from "../workspace/pane";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -35,7 +36,7 @@ const more = "shrink-0 rounded-lg px-1.5 py-0.5 text-xs font-medium text-brand-7
 
 export default function CourseSidePanel({ course, recCount, onTab, onOpenMessage }: { course: Course; recCount: number; onTab: (t: Tab) => void; onOpenMessage: (id: string) => void }) {
   // On a phone the panel sits above the whole course: grades and opinions stay in the timetable and on the computer.
-  const [phone] = useState(() => matchMedia("(max-width: 639px)").matches);
+  const phone = useNarrow(640);
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const student = course.role !== "staff";

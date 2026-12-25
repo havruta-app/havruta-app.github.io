@@ -1,4 +1,5 @@
 /** Rows of choices: the sliding pill, and the tab row. Apart from ui.tsx, so the first screen doesn't load them. */
+import { useNarrow } from "../workspace/pane";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppIcon } from "./ui/AppIcons";
 
@@ -26,9 +27,8 @@ export function Pill({ at }: { at: unknown }) {
  */
 /** On a phone, tabs marked `extra` sit in a "More" menu at the end of the row; the open one stays visible. */
 export function Tabs<T extends string>({ value, onChange, items: all, moreLabel }: { value: T; onChange: (v: T) => void; items: { id: T; label: string; icon?: string; badge?: number; extra?: boolean }[]; moreLabel?: string }) {
-  const [narrow, setNarrow] = useState(() => matchMedia("(max-width: 639px)").matches);
+  const narrow = useNarrow(640);
   const [menu, setMenu] = useState(false);
-  useEffect(() => { const m = matchMedia("(max-width: 639px)"), h = () => setNarrow(m.matches); m.addEventListener("change", h); return () => m.removeEventListener("change", h); }, []);
   const tucked = moreLabel && narrow ? all.filter((i) => i.extra && i.id !== value) : [];
   const items = all.filter((i) => !tucked.includes(i)), moreBadge = tucked.reduce((n, i) => n + (i.badge ?? 0), 0);
   const row = useRef<HTMLDivElement>(null), thumb = useRef<HTMLSpanElement>(null);

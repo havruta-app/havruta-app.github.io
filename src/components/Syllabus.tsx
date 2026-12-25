@@ -1,3 +1,4 @@
+import { usePane } from "../workspace/pane";
 import { Suspense, lazy, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -28,8 +29,9 @@ export function Syllabus({ courseId }: { courseId: string }) {
   const [showHidden, setShowHidden] = useState(false);
   const [title, setTitle] = useState("");
   // "?scan=1" opens the scanner once; removed from the address after mounting, so a reload doesn't reopen it.
-  const [scan, setScan] = useState(() => /[?&]scan=1/.test(location.hash));
-  useEffect(() => { if (/&scan=1/.test(location.hash)) history.replaceState(history.state, "", location.hash.replace("&scan=1", "")); }, []);
+  const pane = usePane();
+  const [scan, setScan] = useState(() => /[?&]scan=1/.test(pane.hash()));
+  useEffect(() => { if (/&scan=1/.test(pane.hash())) pane.replace(pane.hash().replace("&scan=1", "")); }, []);
   const topics = topicsFrom(sections, s);
   const r = readiness(topics, s, { examOnly });
 

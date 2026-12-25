@@ -2,6 +2,7 @@ import { addTombstone, db, type Group } from "../db/db";
 import { b64 } from "../crypto/vault";
 import { track } from "../usageLazy";
 import { boardKey, talkKey } from "./boardKey";
+export { parseInvite } from "./invite";
 
 /** Create a study group with a fresh 256-bit shared key. */
 export async function createGroup(name: string, courseHash: string, open = false, pair?: Group["pair"]): Promise<Group> {
@@ -26,18 +27,6 @@ export async function leaveGroup(id: string) {
 export function inviteLink(g: Group, origin = `${location.origin}${location.pathname}`): string {
   const payload = b64.encode(new TextEncoder().encode(JSON.stringify({ i: g.id, n: g.name, c: g.courseHash, k: g.key, ...(g.owner ? { o: g.owner } : {}), ...(g.keyAt ? { t: g.keyAt } : {}), ...(g.pair ? { p: g.pair.a } : {}) })));
   return `${origin}#join=${encodeURIComponent(payload)}`;
-}
-
-export function parseInvite(hash: string): Group | null {
-  const m = hash.match(/join=([^&]+)/);
-  if (!m) return null;
-  try {
-    const j = JSON.parse(new TextDecoder().decode(b64.decode(decodeURIComponent(m[1]))));
-    if (!j.i || !j.k || !j.c) return null;
-    return { id: j.i, name: j.n ?? "Group", courseHash: j.c, key: j.k, createdAt: Date.now(), ...(/^[0-9a-f]{64}$/.test(j.o) ? { owner: j.o } : {}), ...(Number.isInteger(j.t) && j.t > 0 ? { keyAt: j.t } : {}), ...(Number.isInteger(j.p) && j.p > 0 ? { pair: { a: j.p } } : {}) };
-  } catch {
-    return null;
-  }
 }
 
 /** Joining, or opening a new link of a group I am already in: its earlier keys stay, so old messages still open. */

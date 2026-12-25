@@ -3,6 +3,7 @@
  * page citations, make flashcards (spaced repetition) and practice quizzes with the student's own AI key.
  * Files are read in the browser; only the passages a question needs are sent to the AI provider.
  */
+import { usePane } from "../workspace/pane";
 import { useEffect, useRef, useState } from "react";
 import { ShowMore, usePaged } from "./ShowMore";
 import { useTranslation } from "react-i18next";
@@ -55,7 +56,8 @@ const money = (usd: number) => (usd < 0.01 ? "<$0.01" : `~$${usd.toFixed(2)}`);
 export function StudyTab({ courseId, files, courseName = "" }: { courseId: string; files: FileSource[]; courseName?: string }) {
   const { t } = useTranslation();
   const docs = useLiveQuery(() => db.studyDocs.where("courseId").equals(courseId).sortBy("addedAt"), [courseId]) ?? [];
-  const [sub, setSub] = useState<Sub>(() => { const v = new URLSearchParams(location.hash.split("?")[1]).get("view"); return v === "cards" || v === "quiz" ? v : "ask"; });
+  const pane = usePane();
+  const [sub, setSub] = useState<Sub>(() => { const v = new URLSearchParams(pane.hash().split("?")[1]).get("view"); return v === "cards" || v === "quiz" ? v : "ask"; });
   return (
     <div className="space-y-4">
       <Materials courseId={courseId} files={files} docs={docs} />

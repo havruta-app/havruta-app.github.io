@@ -1,3 +1,4 @@
+import { usePane } from "../workspace/pane";
 import "./schedule.css";
 import { MoreMenu, type MenuItem } from "../components/MoreMenu";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -82,7 +83,8 @@ export function SchedulePage() {
   const [idx, setIdx] = useState(0);
   const [editing, setEditing] = useState<PlanCourse | null>(null);
   const [info, setInfo] = useState<string | null>(null), aboutBox = useRef<HTMLElement>(null);
-  const [shared] = useState(() => { const x = new URLSearchParams(location.hash.split("?")[1] ?? "").get("plan"); return x ? decodePlan(x) : null; });
+  const pane = usePane();
+  const [shared] = useState(() => { const x = new URLSearchParams(pane.hash().split("?")[1] ?? "").get("plan"); return x ? decodePlan(x) : null; });
   const [sharedOpen, setSharedOpen] = useState(!!shared);
   /** Courses already taken, from every Moodle account's course list (8-digit codes). */
   const taken = useLiveQuery(async () => new Set((await db.courses.toArray()).flatMap((c) => codeForms(courseCodeOf(c as { courseCode?: string; shortname?: string })).filter((f) => f.length === 8))), []);
@@ -100,9 +102,17 @@ export function SchedulePage() {
   const home = mine === undefined ? undefined : (mine[0] ?? "manual");
 
   // Load the saved plan; first visit picks the Technion catalog when a Technion account is connected.
-  useEffect(() => { void getKV<Plan | null>(KEY, null).then((p) => { if (p) setPlan({ ...EMPTY, ...p, prefs: { ...DEFAULT_PREFS, ...p.prefs } }); }); }, []);
+  // Changes made elsewhere (the other pane, another browser tab) show here too; our own writes come back and are skipped.
+  const stored = useLiveQuery(() => getKV<Plan | null>(KEY, null), []), wrote = useRef<string[]>([]);
+  const save = (p: Plan) => { wrote.current.push(JSON.stringify(p)); void setKV(KEY, p); };
+  useEffect(() => {
+    if (!stored) return;
+    const own = wrote.current.lastIndexOf(JSON.stringify(stored));
+    if (own >= 0) { wrote.current.splice(0, own); return; }
+    setPlan({ ...EMPTY, ...stored, prefs: { ...DEFAULT_PREFS, ...stored.prefs } });
+  }, [stored]);
   useEffect(() => { if (plan === null && home !== undefined) void getKV<Plan | null>(KEY, null).then((p) => { if (!p) setPlan({ ...EMPTY, source: home as Source }); }); }, [home, plan]);
-  const update = (p: Partial<Plan>) => setPlan((cur) => { const n = { ...(cur ?? EMPTY), ...p }; void setKV(KEY, n); return n; });
+  const update = (p: Partial<Plan>) => setPlan((cur) => { const n = { ...(cur ?? EMPTY), ...p }; save(n); return n; });
 
   // Technion catalog
   // Only the latest request may fill the list, and a semester list may only change the source it was asked for.
@@ -192,10 +202,10 @@ export function SchedulePage() {
   const pastMean = (code: string) => { const h = headline(past, code); return h ? <span className="shrink-0 rounded-md bg-slate-100 px-1.5 py-0.5 text-xs tabular-nums text-slate-600" title={t("campus.meanIn", { sem: shortSem(h.semester, t) })}>{t("campus.mean")} {h.mean.toLocaleString(undefined, { maximumFractionDigits: 1 })}</span> : null; };
 
   const [importOpen, setImportOpen] = useState(false);
-  const [treeOpen, setTreeOpen] = useState(() => /[?&]tree=1/.test(location.hash));
+  const [treeOpen, setTreeOpen] = useState(() => /[?&]tree=1/.test(pane.hash()));
   useEffect(() => {
-    const h = () => { if (/[?&]tree=1/.test(location.hash)) setTreeOpen(true); };
-    window.addEventListener("hashchange", h); return () => window.removeEventListener("hashchange", h);
+    const h = () => { if (/[?&]tree=1/.test(pane.hash())) setTreeOpen(true); };
+    const off = pane.listen(h); return () => off();
   }, []);
   const [toolsOpen, setToolsOpen] = useState(false);
   // The tree shows this semester's courses and the basket; anything older on the list counts as passed.
@@ -263,12 +273,12 @@ export function SchedulePage() {
       if (st) update({ source: st.src, sem: st.sem, codes: Object.keys(shared.picks), locked: shared.picks });
       else update({ source: isTauSem(shared.sem) ? "tau" : "technion", sem: shared.sem, codes: Object.keys(shared.picks), locked: shared.picks });
     }
-    setSharedOpen(false); history.replaceState(history.state, "", "#/schedule");
+    setSharedOpen(false); pane.replace("#/schedule");
   };
   /** Ben-Gurion: fetch the course's groups, then keep it with the plan (works offline afterwards). */
   const addBgu = async (c: PlanCourse) => {
     setAdding(c.code); setQ("");
-    try { const full = await bguCourse(plan.sem, c.code); setPlan((cur) => { const n = { ...(cur ?? EMPTY), manual: [...(cur?.manual ?? []), full] }; void setKV(KEY, n); return n; }); setInfo(full.code); }
+    try { const full = await bguCourse(plan.sem, c.code); setPlan((cur) => { const n = { ...(cur ?? EMPTY), manual: [...(cur?.manual ?? []), full] }; save(n); return n; }); setInfo(full.code); }
     catch { toast(t("schedule.loadFailed")); }
     finally { setAdding(""); }
   };
@@ -384,7 +394,7 @@ export function SchedulePage() {
         <Alert tone="info">
           <span className="flex flex-wrap items-center gap-2"><AppIcon n="link" /> {t("schedule.sharedIntro", { n: Object.keys(shared.picks).length })}
             <Button onClick={() => void loadShared()}>{t("schedule.sharedLoad")}</Button>
-            <Button variant="subtle" onClick={() => { setSharedOpen(false); history.replaceState(history.state, "", "#/schedule"); }}>{t("common.cancel")}</Button>
+            <Button variant="subtle" onClick={() => { setSharedOpen(false); pane.replace("#/schedule"); }}>{t("common.cancel")}</Button>
           </span>
         </Alert>
       )}

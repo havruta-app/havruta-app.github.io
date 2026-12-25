@@ -4,6 +4,7 @@
  * the latest course messages, grades with study hours; then the courses, each in its own color.
  * Loaded lazily so the first screen stays light.
  */
+import { useNarrow } from "../workspace/pane";
 import "./now.css";
 import "./briefing.css";
 import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
@@ -315,7 +316,7 @@ function AgendaWidget({ onAdd, sees }: { sees: Lens["sees"]; onAdd: (d: Personal
     </li>
   );
   // A phone starts with what is still ahead; the whole day and tomorrow open with one tap.
-  const [whole, setWhole] = useState(() => !matchMedia("(max-width: 639px)").matches);
+  const phone = useNarrow(640), [whole, setWhole] = useState(!phone);
   const long = todayRows.length + tomorrowRows.length > 4, ahead = todayRows.filter((r) => !r.personal?.done && (r.end ?? r.start ?? 1e4) > nowMin).slice(0, 3);
   const short = long && !whole && ahead.length > 0, rows = short ? ahead : todayRows;
   // The line sits before the first item that hasn't started yet.

@@ -1,3 +1,4 @@
+import { useInUse, useNarrow, usePane } from "../workspace/pane";
 import { CourseNotesStatus } from "../components/NotesFolderStatus";
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -33,18 +34,19 @@ const ago = (t: number, lang: string) => new Intl.DateTimeFormat(lang, { dateSty
 export function NotesTab({ courseId, courseName, open: openId, compact }: { courseId: string; courseName: string; open?: string; /** Inside the split study screen: one narrow column. */ compact?: boolean }) {
   const { t, i18n } = useTranslation();
   const notes = useLiveQuery(() => db.notes.where("courseId").equals(courseId).filter((n) => !n.deleted).toArray(), [courseId]) ?? [];
+  const pane = usePane();
   const [sel, setSel] = useState<string | null>(openId ?? null);
   const [q, setQ] = useState("");
   const [sheet, setSheet] = useState(() => {
-    if (!/[?&]sheet=1/.test(location.hash)) return false;
-    history.replaceState(history.state, "", location.hash.replace(/[?&]sheet=1/, "").replace(/^([^?]*)&/, "$1?"));
+    if (!/[?&]sheet=1/.test(pane.hash())) return false;
+    pane.replace(pane.hash().replace(/[?&]sheet=1/, "").replace(/^([^?]*)&/, "$1?"));
     return true;
   });
   // A cheat-sheet link while this tab is already open (Ctrl+K): open it in place.
   useEffect(() => {
-    const h = () => { if (/[?&]sheet=1/.test(location.hash)) { history.replaceState(history.state, "", location.hash.replace(/[?&]sheet=1/, "").replace(/^([^?]*)&/, "$1?")); setSheet(true); } };
-    addEventListener("hashchange", h);
-    return () => removeEventListener("hashchange", h);
+    const h = () => { if (/[?&]sheet=1/.test(pane.hash())) { pane.replace(pane.hash().replace(/[?&]sheet=1/, "").replace(/^([^?]*)&/, "$1?")); setSheet(true); } };
+    const off = pane.listen(h);
+    return () => off();
   }, []);
   const [studio, setStudio] = useState(false);
   const [notion, setNotion] = useState(false);
@@ -60,6 +62,7 @@ export function NotesTab({ courseId, courseName, open: openId, compact }: { cour
   const fold = (x: boolean) => { setFolded(x); localStorage.setItem("havruta.notes.list", x ? "0" : "1"); };
   const [pinOnly, setPinned] = useState(false);
   const pinned = pinOnly && notes.some((n) => n.pinToCheatSheet);
+  const inUse = useRef(true); inUse.current = useInUse(); // Back in the other pane leaves this one alone
   const inNote = () => !!(history.state as { note?: boolean } | null)?.note;
   const leaving = useRef(false);
   const show = (id: string) => {
@@ -72,10 +75,10 @@ export function NotesTab({ courseId, courseName, open: openId, compact }: { cour
   const sheetOpen = useRef(false); sheetOpen.current = sheet;
   useEffect(() => {
     if (compact) return;
-    if (inNote()) history.replaceState(null, ""); // left from before a refresh or another tab
+    if (inNote()) history.replaceState({ ...(history.state as object), note: undefined }, ""); // left from before a refresh or another tab
     const h = () => {
       leaving.current = false;
-      if (inNote()) return;
+      if (inNote() || !inUse.current) return;
       if (sheetOpen.current) { setSheet(false); history.pushState({ note: true }, ""); } // back from the sheet returns to the note
       else setReading(false);
     };
@@ -101,7 +104,7 @@ export function NotesTab({ courseId, courseName, open: openId, compact }: { cour
     return [...notes].filter((n) => (!pinned || n.pinToCheatSheet) && (!nq || normalize(`${n.title} ${n.tags.join(" ")} ${n.unit ?? ""} ${n.body}`).includes(nq))).sort((a, b) => b.updatedAt - a.updatedAt);
   }, [notes, q, pinned]);
 
-  const [view, setView] = useState<"notes" | "mine" | "syllabus" | "map">(() => { const v = new URLSearchParams(location.hash.split("?")[1]).get("view"); return v === "syllabus" || v === "mine" || v === "map" ? v : "notes"; });
+  const [view, setView] = useState<"notes" | "mine" | "syllabus" | "map">(() => { const v = new URLSearchParams(pane.hash().split("?")[1]).get("view"); return v === "syllabus" || v === "mine" || v === "map" ? v : "notes"; });
   if (sheet) return <CheatSheet notes={notes} courseName={courseName} onClose={() => setSheet(false)} />;
 
   const switcher = (
@@ -171,7 +174,9 @@ function Editor({ note, all, onOpen, compact, onSheet, onList, onUnfold, courseN
   const { t, i18n } = useTranslation();
   const [body, setBody] = useState(note.body);
   const [title, setTitle] = useState(note.title);
-  const [mode, setMode] = useState<"split" | "edit" | "preview">(() => (!compact && matchMedia("(min-width: 1024px)").matches ? "split" : "edit"));
+  const tight = useNarrow(1024);
+  const [mode, setMode] = useState<"split" | "edit" | "preview">(() => (!compact && !tight ? "split" : "edit"));
+  useEffect(() => { if (tight) setMode((m) => (m === "split" ? "edit" : m)); }, [tight]);
   const [cursor, setCursor] = useState(0);
   const [history, setHistory] = useState(false);
   const [cards, setCards] = useState<{ title: string; body: string }[] | null>(null);

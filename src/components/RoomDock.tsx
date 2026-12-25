@@ -9,7 +9,8 @@ import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { leaveActiveRoom, setFloating, useActiveRoom, useFloating } from "../social/activeRoom";
 import type { StudyRoom } from "../social/rtc";
-import { useRoute } from "./hooks";
+import { segments, useRoute } from "./hooks";
+import { visibleRoutes } from "../workspace/pane";
 import { AppIcon } from "./ui/AppIcons";
 
 type Size = "pill" | "tile" | "wide";
@@ -45,11 +46,11 @@ const usableH = () => innerHeight - (innerWidth < 768 ? 72 : 0);
 export default function RoomDock() {
   const active = useActiveRoom();
   const floating = useFloating();
-  const route = useRoute();
+  useRoute();
   const room = active?.room;
   useRoomTick(room);
   if (!active || !room) return null;
-  const onRoomPage = route[0] === "groups" && route[1] === active.groupId;
+  const onRoomPage = visibleRoutes().map(segments).some((r) => r[0] === "groups" && r[1] === active.groupId);
   return (
     <>
       {/* Sound for the whole room lives here, so it keeps playing on every screen. */}

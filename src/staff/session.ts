@@ -1,4 +1,5 @@
 /** What lives only while a course's grading is open: files, marks, AI suggestions and quotes. Never written anywhere. */
+import { visibleRoutes } from "../workspace/pane";
 import { vault } from "../crypto/vault";
 import { clearMarks, unsavedMarks } from "./annotate";
 import { submissionCache } from "./submissionLoader";
@@ -18,7 +19,7 @@ let stop: (() => void) | null = null;
 /** Forgets everything on logout and when another page of the site opens; other tabs of the same course keep it. */
 export function watchGrading(courseId: string) {
   stop?.();
-  const here = () => location.hash.split("?")[0] === `#/course/${encodeURIComponent(courseId)}`;
+  const here = () => visibleRoutes().some((h) => h.split("?")[0] === `#/course/${encodeURIComponent(courseId)}`); // also beside another screen
   const leave = () => { if (!here()) { endGrading(); stop?.(); } };
   const lock = () => { if (!vault.isUnlocked()) endGrading(); };
   const closing = (e: BeforeUnloadEvent) => { if (unsavedMarks()) e.preventDefault(); };
