@@ -13,7 +13,7 @@ export const BASE = (process.env.CAROUSELS_URL || "http://localhost:5173").repla
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export const failures = [];
 
-const CSS = `div[role=region].bg-violet-50,[data-feedback-bubble],.feedback-bubble,[data-tour-bubble]{display:none!important}
+const CSS = `div[role=region].bg-violet-50,[data-feedback-bubble],.feedback-bubble,[data-tour-bubble],[data-ask-fab]{display:none!important}
 *{scrollbar-width:none!important;caret-color:transparent!important}*::-webkit-scrollbar{display:none!important}
 *,*::before,*::after{animation-duration:.001s!important;animation-delay:0s!important;transition-duration:.001s!important}
 [data-toasts],.pointer-events-none.fixed{display:none!important}

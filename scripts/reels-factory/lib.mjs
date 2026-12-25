@@ -10,7 +10,7 @@ export const CLIPS = path.join(OUT, "_clips"), STILLS = path.join(OUT, "_stills"
 export const VIEW = { width: 390, height: 470 };
 export const failures = [];
 
-const CSS = `div[role=region].bg-violet-50,[data-feedback-bubble],.feedback-bubble,[data-tour-bubble],nav.fixed.bottom-0,header.sticky.top-0,[data-reel] aside.h-dvh{display:none!important}
+const CSS = `div[role=region].bg-violet-50,[data-feedback-bubble],.feedback-bubble,[data-tour-bubble],[data-ask-fab],nav.fixed.bottom-0,header.sticky.top-0,[data-reel] aside.h-dvh{display:none!important}
 *{scrollbar-width:none!important}*::-webkit-scrollbar{display:none!important}
 #reel-cursor{position:fixed;z-index:2147483647;width:30px;height:30px;pointer-events:none;transform:translate(-3px,-2px);filter:drop-shadow(0 2px 3px rgba(0,0,0,.4))}
 .reel-ripple{position:fixed;z-index:2147483646;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:99px;border:3px solid #3e63ad;pointer-events:none;animation:reelrip .5s ease-out forwards}

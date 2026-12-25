@@ -10,6 +10,7 @@ carousels-output/
 .playwright-mcp/
 .claude/.verified-hash
 social-output/
+social-v2-output/
 stats.html
 tools/social-studio/output/
 qa-shots/

@@ -53,7 +53,7 @@ def clean(x, words):
 END, end_wav = unicodedata.normalize("NFD", "הַקִּישּׁוּר בַּבַּאיְוֹ."), sf.read(HERE / "link-in-bio.wav", dtype="float32")[0]
 level = lambda x: np.sqrt(np.mean(x[np.abs(x) > 0.02] ** 2))
 
-lines = json.loads((HERE / "voice-lines.json").read_text()); OUT.mkdir(parents=True, exist_ok=True)
+lines = json.loads(Path(os.environ.get("VOICE_LINES", HERE / "voice-lines.json")).read_text()); OUT.mkdir(parents=True, exist_ok=True)
 i, n = map(int, (sys.argv[2] if len(sys.argv) > 2 and "/" in sys.argv[2] else "0/1").split("/"))
 redo = next((a[7:].split(",") for a in sys.argv if a.startswith("--redo=")), [])
 for k, (key, text) in enumerate(lines.items()):
