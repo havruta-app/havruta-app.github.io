@@ -62,7 +62,7 @@ test("Ben-Gurion: chosen already, password first, no extension offered", async (
   expect(await page.evaluate(() => document.body.dataset.opened)).toMatch(/^https:\/\/moodle\.bgu\.ac\.il\/moodle\/auth\/saml2\/login\.php\?passive=off&wants=https%3A%2F%2Fmoodle\.bgu\.ac\.il%2Fmoodle%2Fadmin%2Ftool%2Fmobile%2Flaunch\.php/);
 });
 
-test("Haifa: chosen already, the copied link first, no extension that would fail there", async ({ page, errors }) => {
+test("Haifa: chosen already, the extension first now that the stores have the one that works there, and the link without it", async ({ page, errors }) => {
   void errors;
   await page.addInitScript(() => { sessionStorage.setItem("havruta.tour.seen", "1"); sessionStorage.setItem("havruta.from", "haifa"); localStorage.setItem("havruta.lang", "he"); });
   await page.goto("./haifa.html"); // no page of its own now: it leads to the app
@@ -73,9 +73,9 @@ test("Haifa: chosen already, the copied link first, no extension that would fail
   await expect(page.locator("form input[autocomplete='new-password']")).toHaveCount(0, { timeout: 20_000 });
   await page.evaluate(() => { location.hash = "#/connect"; });
   await expect(page.locator("form bdi", { hasText: /^mw\d\d\.haifa\.ac\.il$/ })).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator("#ext-install")).toBeVisible();
+  await page.getByRole("button", { name: /חיבור בלי תוסף/ }).click();
   await expect(page.locator("#link-login")).toBeVisible();
-  await expect(page.locator("#ext-install")).toHaveCount(0);
-  await expect(page.locator("[data-link-guide]")).not.toContainText("תוסף");
   if (process.env.HAIFA_SHOT) await page.screenshot({ path: process.env.HAIFA_SHOT, fullPage: true });
 });
 

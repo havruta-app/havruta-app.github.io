@@ -8,9 +8,10 @@ export function HavrutaOrbit3DCanvas({ orbit, onTilt, children }: { orbit: RefOb
   const back = useRef<HTMLCanvasElement>(null), front = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const cancel = whenIdle(() => {
+      if (!back.current || !front.current) return; // the page was left in the meantime
       const net = (navigator as { connection?: { saveData?: boolean } }).connection;
-      orbit.current = startOrbit(back.current!, front.current!, reducedMotion(), onTilt, detailFor({ width: innerWidth, cores: navigator.hardwareConcurrency, saveData: net?.saveData }));
-      for (const c of [back.current, front.current]) c!.dataset.on = "1";
+      orbit.current = startOrbit(back.current, front.current, reducedMotion(), onTilt, detailFor({ width: innerWidth, cores: navigator.hardwareConcurrency, saveData: net?.saveData }));
+      for (const c of [back.current, front.current]) c.dataset.on = "1";
     });
     return () => { cancel(); orbit.current?.stop(); orbit.current = null; };
   }, [orbit, onTilt]);
