@@ -134,7 +134,7 @@ export default defineConfig(({ command }) => ({
         // Never cache Moodle / AI / Graph calls in the SW: they carry tokens.
         // Heavy chunks that only some users need are not part of the first
         // download: they are cached the first time a page uses them.
-        globIgnores: ["**/assets/{sdk,dist,Configuration,katex,AdminPage,pdf,eruda}-*.js", "**/assets/katex-*.css", "campus-packs/**", "404.html", "tools/**"],
+        globIgnores: ["**/assets/{sdk,dist,Configuration,katex,AdminPage,pdf,eruda}-*.js", "**/assets/katex-*.css", "campus-packs/**", "404.html", "tools/**", "whats-new/**"],
         runtimeCaching: [
           { urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.includes("/tools/"), handler: "NetworkFirst", options: { cacheName: "havruta-tools", expiration: { maxEntries: 30 } } },
           {

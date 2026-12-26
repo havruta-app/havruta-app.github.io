@@ -71,7 +71,7 @@ const CommandPalette = lazy(() => import("./components/CommandPalette"));
 const WorkspaceTabBar = lazy(() => import("./workspace/WorkspaceTabBar"));
 const Launcher = lazy(() => import("./workspace/Launcher"));
 const Tour = lazy(() => import("./tour/Tour"));
-const WhatsNewBanner = lazy(() => import("./version/WhatsNew").then((m) => ({ default: m.WhatsNewBanner })));
+const WhatsNew = lazy(() => import("./version/WhatsNew").then((m) => ({ default: m.WhatsNewOnce })));
 const LiveDock = lazy(() => import("./components/LiveDock"));
 const RoomDock = lazy(() => import("./components/RoomDock"));
 import { useActiveRoom } from "./social/activeRoom";
@@ -377,7 +377,7 @@ export default function App() {
         {unlocked && <Suspense fallback={null}><Shortcuts /></Suspense>}
         {unlocked && <Suspense fallback={null}><div className="has-[div]:pt-4"><InstallBanner /></div></Suspense>}
         <UpdateBanner />
-        {home && since && !tour && <Suspense fallback={null}><WhatsNewBanner since={since} onDone={() => setSince(null)} /></Suspense>}
+        {home && since && !tour && <Suspense fallback={null}><WhatsNew since={since} onDone={() => setSince(null)} /></Suspense>}
         {unlocked && <Suspense fallback={null}><AnnouncementBanner /><LockNotice /></Suspense>}
         <p className="sr-only" aria-live="polite">{unlocked && (!route.length || route[0] === "course" || (TITLED as readonly string[]).includes(route[0])) ? pageName : ""}</p>
         {/* The first screens are long: the footer waits below the fold instead of being pushed down as they fill. */}

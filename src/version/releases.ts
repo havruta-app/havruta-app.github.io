@@ -2,17 +2,19 @@ import type { IconName } from "../components/ui/AppIcons";
 import { newer } from "./seen";
 
 /**
- * What a student would notice, newest first: 3 to 6 lines per release, never a list of commits.
+ * What a student would notice, newest first: 3 to 7 per release, never a list of commits. Those with `pic`
+ * get a screen of their own, with public/whats-new/<item>-<he|en>-<light|dark>.webp (scripts/whats-new/capture.mjs); the rest share the last one.
  * The words are in he.json and en.json under whatsNew.<id>.<item>. `to` opens the place itself.
  */
-export type Release = { version: string; id: string; items: { id: string; icon: IconName; to?: string }[] };
+export type Release = { version: string; id: string; items: { id: string; icon: IconName; pic?: true; to?: string }[] };
 export const RELEASES: Release[] = [
   { version: "2.0.0", id: "v2", items: [
-    { id: "degree", icon: "nodes", to: "#/degree" },
-    { id: "split", icon: "grid" },
-    { id: "notify", icon: "bell", to: "#/settings#set-reminders" },
+    { id: "grades", icon: "chart", pic: true, to: "#/courses" },
+    { id: "split", icon: "grid", pic: true },
+    { id: "groups", icon: "users", pic: true, to: "#/groups" },
+    { id: "degree", icon: "nodes", pic: true, to: "#/degree" },
+    { id: "notify", icon: "bell", pic: true, to: "#/settings#set-reminders" },
     { id: "login", icon: "key" },
-    { id: "groups", icon: "users", to: "#/groups" },
     { id: "devices", icon: "phone", to: "#/settings#set-cloud" },
   ] },
 ];

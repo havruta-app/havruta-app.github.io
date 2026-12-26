@@ -6286,36 +6286,41 @@
     "goToPane": "Go to that pane"
   },
   "whatsNew": {
-    "title": "What's new",
+    "title": "What's new in Havruta",
     "version": "Version {{v}}",
-    "updated": "Havruta was updated to version {{v}}.",
-    "ask": "What's new?",
     "gotIt": "Got it",
-    "open": "Open",
+    "open": "Take a look",
+    "next": "Next",
+    "step": "{{n}} of {{total}}",
+    "more": "And also",
     "v2": {
+      "grades": {
+        "title": "What do I need on the exam? Now by your course's rules",
+        "body": "Protective or counted parts, a midterm, and exam sittings A, B and C. Pick a target in the course's Grades tab and see what it takes."
+      },
       "split": {
         "title": "Two screens side by side",
-        "body": "On a computer, Alt-click a menu item to open it next to the current screen. Ctrl-click opens a tab."
+        "body": "Read the slides and take notes next to them. On a computer, hold Alt and click a menu item."
+      },
+      "groups": {
+        "title": "A board to solve on together",
+        "body": "Draw, write formulas and mark up an exam PDF while everyone sees it live."
+      },
+      "degree": {
+        "title": "Your degree tree",
+        "body": "It builds itself from your courses: what you passed, what you take now, and what each course opens."
       },
       "notify": {
         "title": "Notifications while Havruta is closed",
-        "body": "Assignment and exam reminders through Google Calendar. Your phone can also tell you about a new grade, with the updated extension on a computer."
+        "body": "A new grade or assignment reaches your phone, with the extension on your computer. Deadline reminders also come through Google Calendar."
       },
       "login": {
         "title": "Fewer repeated logins",
         "body": "When your Moodle connection ends, Havruta usually renews it by itself."
       },
-      "groups": {
-        "title": "A board to solve on together",
-        "body": "Pages, formulas, an exam PDF to write on, and crooked circles that straighten. The notes and chat are kept for people who join later."
-      },
       "devices": {
         "title": "Easier moves between devices",
         "body": "Colors, course names and files you added now travel with your cloud backup."
-      },
-      "degree": {
-        "title": "My degree in one place",
-        "body": "A degree tree that builds itself from your courses, shared free time, reserve duty and scholarship hours, in the menu."
       }
     }
   },

@@ -68,9 +68,9 @@ npm run check:bundle  # initial JS ≤ 480,000 B raw / 155,000 B gzip; CSS ≤ 1
 - `docs/` architecture, security model, launch checklist, social content.
 
 ## Telling people what changed ("What's new")
-- `src/version/`: after an update to a new release, one line on the home screen opens a short list, once per device. It follows `version` in `package.json`, not the build, so ordinary deploys show nothing. Never in the demo or to a new person.
-- When a publish brings something students will notice: raise `version` (also in `package-lock.json`), add an entry on top of `releases.ts` (3 to 6 items, plain words, only what is really in that version) and its texts under `whatsNew` in both languages. `tests/whatsNew.test.ts` checks they match.
-- After publishing, check by hand on a device that already used Havruta: refresh, the line appears once, "הבנתי", refresh again, it stays away.
+- `src/version/`: after an update to a new release, a window opens once per device on the home screen: one improvement per screen with a real picture, and the small ones together at the end. Settings opens it again. It follows `version` in `package.json`, not the build, so ordinary deploys show nothing. Never in the demo or to a new person.
+- When a publish brings something students will notice: raise `version` (also in `package-lock.json`), add an entry on top of `releases.ts` (3 to 7 items, plain words, `pic: true` for those worth a picture, only what is really in that version) and its texts under `whatsNew` in both languages. Pictures: add the item to `scripts/whats-new/capture.mjs` and run it (demo data, he/en, light/dark, into `public/whats-new/`). `tests/whatsNew.test.ts` checks that texts and pictures are there.
+- After publishing, check by hand on a device that already used Havruta: refresh, the window opens once, "הבנתי", refresh again, it stays away.
 - In Hebrew write מודל, with one ו.
 
 ## Testing in the browser

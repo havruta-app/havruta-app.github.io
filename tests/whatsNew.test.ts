@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import he from "../src/i18n/he.json";
 import en from "../src/i18n/en.json";
@@ -16,7 +16,8 @@ describe("what's new after an update", () => {
     expect(RELEASES[0].version).toBe(JSON.parse(readFileSync("package.json", "utf8")).version);
     expect(RELEASE).toBe(RELEASES[0].version);
     for (const r of RELEASES) {
-      expect(r.items.length).toBeGreaterThanOrEqual(3); expect(r.items.length).toBeLessThanOrEqual(6);
+      expect(r.items.length).toBeGreaterThanOrEqual(3); expect(r.items.length).toBeLessThanOrEqual(7);
+      for (const x of r.items) if (x.pic) for (const l of ["he", "en"]) for (const t of ["light", "dark"]) expect(existsSync(`public/whats-new/${x.id}-${l}-${t}.webp`), `${x.id} ${l} ${t}`).toBe(true);
       for (const d of [he, en]) for (const x of r.items) { const w = (d.whatsNew as unknown as Record<string, Record<string, { title: string; body: string }>>)[r.id][x.id]; expect(w.title && w.body).toBeTruthy(); }
     }
   });
