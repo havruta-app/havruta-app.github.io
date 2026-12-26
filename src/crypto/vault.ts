@@ -229,6 +229,7 @@ export const vault = {
 
   async wipe() {
     await db.kv.bulkDelete(["vault.meta", "vault.secrets"]);
+    globalThis.localStorage?.removeItem("havruta.account");
     sessionKey = null;
     sessionRaw = null;
     notify();

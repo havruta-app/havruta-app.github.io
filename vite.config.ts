@@ -39,7 +39,7 @@ function csp(): Plugin {
         "font-src 'self' data:",
         "media-src 'self' blob: mediastream:",
         "connect-src 'self' https: wss: http://localhost:* ws://localhost:* http://127.0.0.1:* ws://127.0.0.1:*",
-        "frame-src https:",
+        "frame-src 'self' https:",
         "worker-src 'self' blob:",
         "object-src 'none'",
         "base-uri 'self'",
@@ -136,6 +136,7 @@ export default defineConfig(({ command }) => ({
         // download: they are cached the first time a page uses them.
         globIgnores: ["**/assets/{sdk,dist,Configuration,katex,AdminPage,pdf,eruda}-*.js", "**/assets/katex-*.css", "campus-packs/**", "404.html", "tools/**"],
         runtimeCaching: [
+          { urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.includes("/tools/"), handler: "NetworkFirst", options: { cacheName: "havruta-tools", expiration: { maxEntries: 30 } } },
           {
             // The mascot pictures: kept once seen, refreshed quietly. Not part of the first download.
             urlPattern: ({ url, sameOrigin }) => sameOrigin && /\/assets\/havruta-[a-z0-9-]+\.webp$/.test(url.pathname),

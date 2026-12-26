@@ -1,6 +1,7 @@
 /** The public pages people reach from a search: the calculators work, nothing overflows, nothing is stored or sent. */
 import { expect, test } from "@playwright/test";
 import { readdirSync } from "node:fs";
+import { enterDemo } from "./fixtures";
 const pages = readdirSync("public/tools").filter((f) => f.endsWith(".html"));
 
 for (const [width, scheme] of [[360, "dark"], [1280, "light"]] as const) test(`every page fits ${width}px and is quiet (${scheme})`, async ({ page }) => {
@@ -38,4 +39,33 @@ test.describe("installed", () => {
   await page.locator('footer a[href="./tools/"]').click(); await expect(page.locator("h1")).toHaveText("כלים ומדריכים לסטודנטים");
   await page.locator('a[href="./magen"]').click(); await expect(page.locator("h1")).toHaveText("מחשבון ציון עם מגן");
 });
+});
+
+test("inside the app: an own tab on a computer, no invitation to join, the app's theme, and the menu stays", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 }); await enterDemo(page);
+  await page.locator('footer a[href="#/guides"]').click(); await expect(page).toHaveURL(/#\/guides$/);
+  expect(page.context().pages()).toHaveLength(1); await expect(page.locator("aside").first()).toContainText("כלי לימוד");
+  await expect(page.locator("[data-tabs]").getByText("כלים ומדריכים")).toBeVisible();
+  const f = page.frameLocator('iframe[title="כלים ומדריכים"]');
+  await expect(f.locator("h1")).toBeVisible(); await expect(f.locator(".app")).toBeHidden(); await expect(f.locator(".brand")).toBeHidden();
+  await f.locator('a[href="./magen"]').click(); await expect(f.locator(".out")).toContainText("80.1");
+  await page.evaluate(() => document.documentElement.classList.add("dark")); await expect(f.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect.poll(() => page.locator("main iframe").evaluate((e: HTMLIFrameElement) => e.contentDocument!.documentElement.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(1);
+  if (process.env.TOOL_SHOTS) await page.screenshot({ path: `${process.env.TOOL_SHOTS}/inside-1280.png` });
+});
+test("inside the app on a phone: the same screen, nothing overflows", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 }); await enterDemo(page);
+  await page.evaluate(() => { location.hash = "#/guides/exam-grade"; });
+  await expect(page.frameLocator("main iframe").locator(".out")).toContainText("78");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  if (process.env.TOOL_SHOTS) await page.screenshot({ path: `${process.env.TOOL_SHOTS}/inside-360.png` });
+});
+test("someone who has Havruta gets a way back, out of the demo too, and never an invitation", async ({ page }) => {
+  await enterDemo(page); await page.goto("./tools/magen.html");
+  await expect(page.locator(".app .btn")).toHaveText(["חזרה להדגמה"]);
+  await page.evaluate(() => localStorage.setItem("havruta.account", "1")); await page.reload();
+  await expect(page.locator(".app .btn")).toHaveText(["חזרה לחברותא"]); await expect(page.locator(".brand")).toContainText("חזרה לחברותא");
+  await page.goto("./"); await expect(page.getByRole("button", { name: "חזרה לחברותא שלי" })).toBeVisible();
+  await page.goto("./tools/magen.html"); await page.locator(".app .btn").click(); await page.waitForURL(/\/(#\/)?$/);
+  expect(await page.evaluate(() => sessionStorage.getItem("havruta.demo"))).toBeNull();
 });

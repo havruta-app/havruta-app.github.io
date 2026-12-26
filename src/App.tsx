@@ -27,6 +27,7 @@ const GroupsPage = lazy(() => import("./pages/GroupsPage").then((m) => ({ defaul
 const CalendarPage = lazy(() => import("./pages/CalendarPage").then((m) => ({ default: m.CalendarPage })));
 const GradesPage = lazy(() => import("./pages/GradesPage").then((m) => ({ default: m.GradesPage })));
 const RecordingsPage = lazy(() => import("./pages/RecordingsPage").then((m) => ({ default: m.RecordingsPage })));
+const ToolsPage = lazy(() => import("./pages/ToolsPage").then((m) => ({ default: m.ToolsPage })));
 const NewsPage = lazy(() => import("./pages/NewsPage").then((m) => ({ default: m.NewsPage })));
 const Announcements = lazy(() => import("./components/Announcements"));
 const StudyToolsPage = lazy(() => import("./pages/StudyToolsPage").then((m) => ({ default: m.StudyToolsPage })));
@@ -87,7 +88,7 @@ const NO_COLORS: CourseColors = {};
 // A #pair= link from another device's QR code: keep it for this tab and clean the address bar.
 capturePairLink();
 
-const TITLED = ["calendar", "campus", "cards", "courses", "degree", "focus", "free", "grades", "groups", "hours", "mail", "miluim", "news", "notes", "recordings", "schedule", "settings"] as const;
+const TITLED = ["calendar", "campus", "cards", "courses", "degree", "focus", "free", "grades", "groups", "hours", "mail", "miluim", "news", "notes", "recordings", "schedule", "settings", "guides"] as const;
 
 export default function App() {
   const { t, i18n } = useTranslation();
@@ -268,6 +269,7 @@ export default function App() {
   // Tabs and split view: on wide screens, once unlocked, and never over an invitation or a pairing.
   const wide = useSyncExternalStore((f) => { const m = matchMedia("(min-width: 1024px)"); m.addEventListener("change", f); return () => m.removeEventListener("change", f); }, () => matchMedia("(min-width: 1024px)").matches);
   const tabbed = shell && wide && texts && !pair && !invite;
+  useEffect(() => { if (unlocked && !isDemo()) try { localStorage.setItem("havruta.account", "1"); } catch { /* storage is blocked */ } }, [unlocked]); // for the public pages (public/tools/frame.js) and the demo bar
   useLayoutEffect(() => setEnabled(tabbed), [tabbed]);
   const bar = useSyncExternalStore(subscribe, () => getState().tabs.length > 1) && tabbed || view.split;
 
@@ -296,6 +298,7 @@ export default function App() {
     else if (route[0] === "mail") page = <MailPage />;
     else if (route[0] === "degree" || (route[0] === "schedule" && /[?&]tree=1/.test(hashOf(id)))) page = <DegreePage />; // the tree used to be part of the timetable
     else if (route[0] === "schedule") page = <SchedulePage />;
+    else if (route[0] === "guides") page = <ToolsPage id={route[1]} />;
     else if (route[0] === "free") page = <FreePage />;
     else if (route[0] === "campus") page = <CampusPage />;
     else if (route[0] === "miluim") page = <MiluimPage />;
@@ -393,7 +396,7 @@ export default function App() {
             <a href="#/about" className="hover:underline">{t("footer.about")}</a>
             <a href={`./privacy.html${i18n.language === "en" ? "#en" : ""}`} className="hover:underline">{t("footer.privacy")}</a>
             <a href={`./terms.html${i18n.language === "en" ? "#en" : ""}`} className="hover:underline">{t("footer.terms")}</a>
-            <a href="./tools/" className="hover:underline">{t("footer.tools")}</a>
+            <a href={shell ? "#/guides" : "./tools/"} onClick={(e) => { if (tabbed && !e.ctrlKey && !e.metaKey && !e.shiftKey) { e.preventDefault(); void import("./workspace/actions").then((m) => m.openTab("#/guides")); } }} className="hover:underline">{t("footer.tools")}</a>
             <a href="https://github.com/havruta-app/havruta-app.github.io" target="_blank" rel="noopener noreferrer" className="hover:underline">{t("footer.source")}</a>
             <span>{t("footer.disclaimer")}</span>
           </div>

@@ -185,6 +185,7 @@ const page = ({ id, title, desc, name, lead, tool = "", body = "", app }) => {
 <link rel="canonical" href="${url}">
 <link rel="icon" type="image/svg+xml" href="../favicon.svg">
 <link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<script src="./frame.js"></script>
 <link rel="stylesheet" href="./tools.css">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="חברותא לסטודנטים">
@@ -203,7 +204,7 @@ ${keep(`<h1>${name}</h1>
 ${tool}
 ${tool ? `<noscript><p class="card">המחשבון צריך JavaScript כדי לעבוד.</p></noscript>\n<p class="lead" style="font-size:15px">הכול קורה בדף עצמו. שום דבר לא נשמר ולא נשלח.</p>` : ""}
 ${body}
-<section class="app"><h2>${app[0]}</h2><p>${app[1]}</p><div class="bar"><a class="btn" href="../">לחברותא, בחינם</a><a class="btn" style="background:none;color:inherit;border-color:currentColor" href="../?demo=student">הצצה בלי להתחבר</a></div></section>
+<section class="app"><h2>${app[0]}</h2><p>${app[1]}</p><div class="bar"><a class="btn" data-start href="../">לחברותא, בחינם</a><a class="btn" data-demo style="background:none;color:inherit;border-color:currentColor" href="../?demo=student">הצצה בלי להתחבר</a></div></section>
 ${id ? "<h2>עוד כלים ומדריכים</h2>" + more(id) : ""}`)}
 </main>
 <footer>חברותא היא פרויקט עצמאי של סטודנט, ואינה קשורה ל‑Moodle או למוסדות הלימוד.<br><a href="../privacy.html">פרטיות</a> · <a href="../terms.html">תנאי שימוש</a></footer>

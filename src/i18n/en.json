@@ -37,7 +37,9 @@
     "degreeGroup": "My degree",
     "degree": "Degree tree",
     "free": "Shared free time",
-    "miluim": "Reserve duty"
+    "miluim": "Reserve duty",
+    "guides": "Free tools (Hebrew)",
+    "guidesOffline": "You're offline, so the tools didn't load. Once opened, they also work without a connection."
   },
   "common": {
     "save": "Save",
@@ -2455,7 +2457,8 @@
     "staffMode": "Teaching staff mode",
     "more": "More demo options",
     "opening": "Opening the demo…",
-    "openFailed": "The demo didn't open in this browser."
+    "openFailed": "The demo didn't open in this browser.",
+    "back": "Back to my Havruta"
   },
   "share": {
     "whatsappCourse": "Share on WhatsApp",
