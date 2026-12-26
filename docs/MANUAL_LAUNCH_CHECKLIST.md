@@ -53,8 +53,8 @@ When a friend tries, ask them to press **Settings → Moodle check → Copy repo
 
 The extension is optional (connecting without it works on desktop, and phones pair by QR).
 
-1. **Chrome Web Store**: ✅ live, version 0.9.0: https://chromewebstore.google.com/detail/edfgefcgefdhhhpdjkkhpiklbkmcogjo
-   - ⬜ 0.12.1 was submitted on December 25, 2026 and is in review. After approval raise `STORE_VERSIONS.chrome` in `src/moodle/extensionLinks.ts`.
+1. **Chrome Web Store**: ✅ live, version 0.12.1: https://chromewebstore.google.com/detail/edfgefcgefdhhhpdjkkhpiklbkmcogjo
+   - After each approved update raise `STORE_VERSIONS.chrome` in `src/moodle/extensionLinks.ts`.
 2. **Edge Add-ons**: ✅ live, version 0.12.1: https://microsoftedge.microsoft.com/addons/detail/iaeccconmecafdjdhommklnacieoopig
 3. **Firefox Add-ons**: 0.12.1 in review since December 25, 2026.
 
