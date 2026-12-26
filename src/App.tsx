@@ -393,6 +393,7 @@ export default function App() {
             <a href="#/about" className="hover:underline">{t("footer.about")}</a>
             <a href={`./privacy.html${i18n.language === "en" ? "#en" : ""}`} className="hover:underline">{t("footer.privacy")}</a>
             <a href={`./terms.html${i18n.language === "en" ? "#en" : ""}`} className="hover:underline">{t("footer.terms")}</a>
+            <a href="./tools/" className="hover:underline">{t("footer.tools")}</a>
             <a href="https://github.com/havruta-app/havruta-app.github.io" target="_blank" rel="noopener noreferrer" className="hover:underline">{t("footer.source")}</a>
             <span>{t("footer.disclaimer")}</span>
           </div>

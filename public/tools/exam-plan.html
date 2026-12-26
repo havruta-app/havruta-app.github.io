@@ -1,0 +1,51 @@
+<!doctype html>
+<!-- Written by scripts/tool-pages/build.mjs. Edit there. -->
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f3f6fc" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#060b18" media="(prefers-color-scheme: dark)">
+<title>לוח הכנה למבחן: תוכנית לימודים לפי ימים | חברותא לסטודנטים</title>
+<meta name="description" content="כותבים את תאריך המבחן ואת הנושאים, ומקבלים תוכנית לימודים יום אחרי יום, עם זמן למבחנים מהעבר. אפשר להוריד ליומן. חינם.">
+<link rel="canonical" href="https://havruta-app.github.io/tools/exam-plan">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="./tools.css">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="חברותא לסטודנטים">
+<meta property="og:title" content="לוח הכנה למבחן: תוכנית לימודים לפי ימים">
+<meta property="og:description" content="כותבים את תאריך המבחן ואת הנושאים, ומקבלים תוכנית לימודים יום אחרי יום, עם זמן למבחנים מהעבר. אפשר להוריד ליומן. חינם.">
+<meta property="og:url" content="https://havruta-app.github.io/tools/exam-plan">
+<meta property="og:image" content="https://havruta-app.github.io/og-image.jpg">
+<meta property="og:locale" content="he_IL">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"לוח הכנה למבחן","url":"https://havruta-app.github.io/tools/exam-plan","description":"כותבים את תאריך המבחן ואת הנושאים, ומקבלים תוכנית לימודים יום אחרי יום, עם זמן למבחנים מהעבר. אפשר להוריד ליומן. חינם.","inLanguage":"he","applicationCategory":"EducationalApplication","operatingSystem":"Any","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"ILS"}}</script>
+</head>
+<body>
+<header><a class="brand" href="../"><img src="../favicon.svg" alt="" width="34" height="34">חברותא</a><a href="./">כל הכלים</a></header>
+<main>
+<h1>לוח הכנה למבחן</h1>
+<p class="lead">כותבים מתי המבחן ומה הנושאים, ומקבלים מה ללמוד בכל יום. את התוכנית אפשר להוריד ליומן.</p>
+<section class="card" data-tool="plan" aria-label="לוח הכנה"><div class="fields"><label>תאריך המבחן<input name="exam" value="" type="date"></label></div><label>הנושאים, כל נושא בשורה<textarea name="topics">גבולות ורציפות
+נגזרות
+חקירת פונקציה
+אינטגרלים
+סדרות וטורים</textarea></label><div class="out" role="status"></div><ul class="days"></ul><div class="bar"><button type="button" class="go" data-save hidden>הורדה ליומן</button></div></section>
+<noscript><p class="card">המחשבון צריך JavaScript כדי לעבוד.</p></noscript>
+<p class="lead" style="font-size:15px">הכול קורה בדף עצמו. שום דבר לא נשמר ולא נשלח.</p>
+<h2>איך התוכנית נבנית?</h2>
+<ul><li>הנושאים מתחלקים שווה בין הימים, לפי הסדר שכתבתם.</li><li>החמישית האחרונה של הזמן שמורה למבחנים מהעבר ולחזרה על טעויות.</li><li>אם יש יותר ימים מנושאים, הימים הפנויים הם לחזרה.</li></ul>
+<h2>איך להפיק ממנה יותר</h2>
+<ul><li><b>נושא גדול? פצלו אותו.</b> "אינטגרלים" יכול להיות שלוש שורות.</li>
+<li><b>הקשים קודם.</b> אם משהו נתקע, עוד יש זמן לשאול בשעת קבלה.</li>
+<li><b>פתרו מבחן שלם בזמן אמת</b> לפחות פעם אחת, עם שעון ובלי פתרונות ליד.</li></ul>
+<h2>איך מכניסים ליומן?</h2>
+<p>הקובץ שיורד (ics) נפתח ביומן של אייפון, ב‑Outlook וב‑Google Calendar. ב‑Google נכנסים מהמחשב: הגדרות ← ייבוא וייצוא ← ייבוא.</p>
+<section class="app"><h2>הכול על המבחן במקום אחד</h2><p>בחברותא יש לכל מבחן מסך משלו: ימים שנשארו, כמה צריך, כרטיסיות ודף נוסחאות.</p><div class="bar"><a class="btn" href="../">לחברותא, בחינם</a><a class="btn" style="background:none;color:inherit;border-color:currentColor" href="../?demo=student">הצצה בלי להתחבר</a></div></section>
+<h2>עוד כלים ומדריכים</h2><ul class="list"><li><a href="./magen"><b>מחשבון ציון עם מגן</b><span>כמה יוצא הציון הסופי, והאם המגן עזר.</span></a></li><li><a href="./exam-grade"><b>כמה צריך במבחן</b><span>איזה ציון צריך במבחן כדי לעבור או להגיע ליעד.</span></a></li><li><a href="./average"><b>מחשבון ממוצע תואר</b><span>ממוצע לפי נקודות זכות, וכמה צריך כדי להעלות אותו.</span></a></li><li><a href="./pomodoro"><b>טיימר פומודורו</b><span>סבבי לימוד והפסקה, ישר בדפדפן.</span></a></li><li><a href="./moodle-download"><b>הורדת כל החומרים מהמודל</b><span>כל המצגות והתרגילים של קורס, בקובץ אחד.</span></a></li><li><a href="./moodle-calendar"><b>הגשות מהמודל ליומן</b><span>תאריכי ההגשה ביומן של הטלפון, עם תזכורות.</span></a></li><li><a href="./timetable"><b>בניית מערכת שעות</b><span>מאיפה מתחילים, ומה בודקים לפני ההרשמה.</span></a></li><li><a href="./flashcards"><b>כרטיסיות וחזרה מרווחת</b><span>מתי לחזור על כל דבר, ואיך כותבים כרטיסייה טובה.</span></a></li><li><a href="./formula-sheet"><b>דף נוסחאות למבחן</b><span>מה לכתוב, מה להשאיר בחוץ ואיך לסדר.</span></a></li></ul>
+</main>
+<footer>חברותא היא פרויקט עצמאי של סטודנט, ואינה קשורה ל‑Moodle או למוסדות הלימוד.<br><a href="../privacy.html">פרטיות</a> · <a href="../terms.html">תנאי שימוש</a></footer>
+<script src="./tools.js"></script>
+</body>
+</html>

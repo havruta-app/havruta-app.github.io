@@ -134,7 +134,7 @@ export default defineConfig(({ command }) => ({
         // Never cache Moodle / AI / Graph calls in the SW: they carry tokens.
         // Heavy chunks that only some users need are not part of the first
         // download: they are cached the first time a page uses them.
-        globIgnores: ["**/assets/{sdk,dist,Configuration,katex,AdminPage,pdf,eruda}-*.js", "**/assets/katex-*.css", "campus-packs/**", "404.html"],
+        globIgnores: ["**/assets/{sdk,dist,Configuration,katex,AdminPage,pdf,eruda}-*.js", "**/assets/katex-*.css", "campus-packs/**", "404.html", "tools/**"],
         runtimeCaching: [
           {
             // The mascot pictures: kept once seen, refreshed quietly. Not part of the first download.
@@ -156,6 +156,7 @@ export default defineConfig(({ command }) => ({
           },
         ],
         navigateFallback: "index.html",
+        navigateFallbackDenylist: [/\/tools\//], // public pages for visitors from a search: always from the network
         importScripts: ["sw-notify.js?v=3"], // raise the number when that file changes: browsers may keep the old one for minutes,
       },
     }),

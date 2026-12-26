@@ -1,0 +1,54 @@
+<!doctype html>
+<!-- Written by scripts/tool-pages/build.mjs. Edit there. -->
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f3f6fc" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#060b18" media="(prefers-color-scheme: dark)">
+<title>כמה צריך במבחן כדי לעבור? מחשבון ציון נדרש | חברותא לסטודנטים</title>
+<meta name="description" content="מחשבון שמראה איזה ציון צריך במבחן הסופי כדי לעבור או להגיע ליעד, כולל תרגילים, אמצע, מגן ומינימום במבחן. חינם ובלי הרשמה.">
+<link rel="canonical" href="https://havruta-app.github.io/tools/exam-grade">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="./tools.css">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="חברותא לסטודנטים">
+<meta property="og:title" content="כמה צריך במבחן כדי לעבור? מחשבון ציון נדרש">
+<meta property="og:description" content="מחשבון שמראה איזה ציון צריך במבחן הסופי כדי לעבור או להגיע ליעד, כולל תרגילים, אמצע, מגן ומינימום במבחן. חינם ובלי הרשמה.">
+<meta property="og:url" content="https://havruta-app.github.io/tools/exam-grade">
+<meta property="og:image" content="https://havruta-app.github.io/og-image.jpg">
+<meta property="og:locale" content="he_IL">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"כמה צריך במבחן","url":"https://havruta-app.github.io/tools/exam-grade","description":"מחשבון שמראה איזה ציון צריך במבחן הסופי כדי לעבור או להגיע ליעד, כולל תרגילים, אמצע, מגן ומינימום במבחן. חינם ובלי הרשמה.","inLanguage":"he","applicationCategory":"EducationalApplication","operatingSystem":"Any","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"ILS"}}</script>
+</head>
+<body>
+<header><a class="brand" href="../"><img src="../favicon.svg" alt="" width="34" height="34">חברותא</a><a href="./">כל הכלים</a></header>
+<main>
+<h1>כמה צריך במבחן</h1>
+<p class="lead">כותבים מה כבר יש ומה היעד, ומקבלים את הציון הנמוך ביותר במבחן שמספיק.</p>
+<section class="card" data-tool="grade" data-mode="need" aria-label="מחשבון">
+<div data-rows><div class="row parts"><label class="name">רכיב<input data-f="name" value="תרגילי בית" placeholder="למשל תרגילי בית"></label><label>משקל %<input data-f="weight" inputmode="decimal" value="20"></label><label>ציון<input data-f="score" inputmode="decimal" value="88"></label><label>איך נספר<select data-f="rule"><option value="magen">מגן</option><option value="always" selected>תקף</option></select></label><button type="button" class="del" aria-label="מחיקת הרכיב">×</button></div><div class="row parts"><label class="name">רכיב<input data-f="name" value="מבחן אמצע" placeholder="למשל תרגילי בית"></label><label>משקל %<input data-f="weight" inputmode="decimal" value="20"></label><label>ציון<input data-f="score" inputmode="decimal" value="65"></label><label>איך נספר<select data-f="rule"><option value="magen" selected>מגן</option><option value="always">תקף</option></select></label><button type="button" class="del" aria-label="מחיקת הרכיב">×</button></div></div><template><div class="row parts"><label class="name">רכיב<input data-f="name" value="" placeholder="למשל תרגילי בית"></label><label>משקל %<input data-f="weight" inputmode="decimal" value=""></label><label>ציון<input data-f="score" inputmode="decimal" value=""></label><label>איך נספר<select data-f="rule"><option value="magen" selected>מגן</option><option value="always">תקף</option></select></label><button type="button" class="del" aria-label="מחיקת הרכיב">×</button></div></template>
+<div class="bar"><button type="button" data-add>הוספת רכיב</button></div>
+<p>משקל המבחן הסופי: <b data-left></b></p>
+<div class="fields"><label>הציון הסופי שאני רוצה<input name="target" value="80" inputmode="decimal"></label><label>מינימום לעבור במבחן (אם יש)<input name="min" value="55" inputmode="decimal"></label></div>
+<div class="out" role="status"></div>
+<div class="wide" data-table hidden><table><thead><tr><th>ציון במבחן</th><th>ציון סופי</th><th>מגן שנספר</th></tr></thead><tbody></tbody></table></div>
+</section>
+<noscript><p class="card">המחשבון צריך JavaScript כדי לעבוד.</p></noscript>
+<p class="lead" style="font-size:15px">הכול קורה בדף עצמו. שום דבר לא נשמר ולא נשלח.</p>
+<h2>איך מחשבים את זה?</h2>
+<p>בלי מגן זה פשוט: מחסרים מהיעד את מה שכבר צברתם, ומחלקים במשקל המבחן.</p>
+<p>למשל, תרגילים 20% עם ציון 90 ומבחן 80%, והיעד הוא 80. מהתרגילים יש כבר 18 נקודות. חסרות 62, ולכן צריך במבחן <bdi dir="ltr">62 ÷ 0.8 = <b>77.5</b></bdi>.</p>
+<p>עם מגן החישוב תלוי בציון עצמו: מתחת לציון המגן הוא נספר, ומעליו לא. המחשבון בודק את זה בשבילכם.</p>
+<h2>מה אם יש מינימום במבחן?</h2>
+<p>יש קורסים שבהם חייבים לעבור את המבחן עצמו, גם אם התרגילים גבוהים. כתבו את המינימום, והתשובה לא תהיה נמוכה ממנו.</p>
+<h2>יצא יותר מ‑100?</h2>
+<p>אז היעד לא אפשרי עם הציונים שכבר יש. המחשבון יראה מה הציון הכי גבוה שעוד אפשר לקבל.</p>
+<section class="app"><h2>רוצים לראות את זה לכל הקורסים?</h2><p>חברותא מביאה את הציונים מהמודל ומראה בכל קורס כמה צריך במבחן, לצד הימים שנשארו.</p><div class="bar"><a class="btn" href="../">לחברותא, בחינם</a><a class="btn" style="background:none;color:inherit;border-color:currentColor" href="../?demo=student">הצצה בלי להתחבר</a></div></section>
+<h2>עוד כלים ומדריכים</h2><ul class="list"><li><a href="./magen"><b>מחשבון ציון עם מגן</b><span>כמה יוצא הציון הסופי, והאם המגן עזר.</span></a></li><li><a href="./average"><b>מחשבון ממוצע תואר</b><span>ממוצע לפי נקודות זכות, וכמה צריך כדי להעלות אותו.</span></a></li><li><a href="./exam-plan"><b>לוח הכנה למבחן</b><span>מחלק את הנושאים לימים שנשארו עד המבחן.</span></a></li><li><a href="./pomodoro"><b>טיימר פומודורו</b><span>סבבי לימוד והפסקה, ישר בדפדפן.</span></a></li><li><a href="./moodle-download"><b>הורדת כל החומרים מהמודל</b><span>כל המצגות והתרגילים של קורס, בקובץ אחד.</span></a></li><li><a href="./moodle-calendar"><b>הגשות מהמודל ליומן</b><span>תאריכי ההגשה ביומן של הטלפון, עם תזכורות.</span></a></li><li><a href="./timetable"><b>בניית מערכת שעות</b><span>מאיפה מתחילים, ומה בודקים לפני ההרשמה.</span></a></li><li><a href="./flashcards"><b>כרטיסיות וחזרה מרווחת</b><span>מתי לחזור על כל דבר, ואיך כותבים כרטיסייה טובה.</span></a></li><li><a href="./formula-sheet"><b>דף נוסחאות למבחן</b><span>מה לכתוב, מה להשאיר בחוץ ואיך לסדר.</span></a></li></ul>
+</main>
+<footer>חברותא היא פרויקט עצמאי של סטודנט, ואינה קשורה ל‑Moodle או למוסדות הלימוד.<br><a href="../privacy.html">פרטיות</a> · <a href="../terms.html">תנאי שימוש</a></footer>
+<script src="./tools.js"></script>
+</body>
+</html>

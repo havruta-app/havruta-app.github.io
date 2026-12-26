@@ -1,0 +1,49 @@
+<!doctype html>
+<!-- Written by scripts/tool-pages/build.mjs. Edit there. -->
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f3f6fc" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#060b18" media="(prefers-color-scheme: dark)">
+<title>מחשבון ממוצע תואר לפי נקודות זכות | חברותא לסטודנטים</title>
+<meta name="description" content="חישוב ממוצע משוקלל לפי נקודות זכות (נ״ז), וכמה צריך בקורסים שנשארו כדי להגיע לממוצע היעד. חינם, בלי הרשמה.">
+<link rel="canonical" href="https://havruta-app.github.io/tools/average">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="./tools.css">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="חברותא לסטודנטים">
+<meta property="og:title" content="מחשבון ממוצע תואר לפי נקודות זכות">
+<meta property="og:description" content="חישוב ממוצע משוקלל לפי נקודות זכות (נ״ז), וכמה צריך בקורסים שנשארו כדי להגיע לממוצע היעד. חינם, בלי הרשמה.">
+<meta property="og:url" content="https://havruta-app.github.io/tools/average">
+<meta property="og:image" content="https://havruta-app.github.io/og-image.jpg">
+<meta property="og:locale" content="he_IL">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"מחשבון ממוצע תואר","url":"https://havruta-app.github.io/tools/average","description":"חישוב ממוצע משוקלל לפי נקודות זכות (נ״ז), וכמה צריך בקורסים שנשארו כדי להגיע לממוצע היעד. חינם, בלי הרשמה.","inLanguage":"he","applicationCategory":"EducationalApplication","operatingSystem":"Any","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"ILS"}}</script>
+</head>
+<body>
+<header><a class="brand" href="../"><img src="../favicon.svg" alt="" width="34" height="34">חברותא</a><a href="./">כל הכלים</a></header>
+<main>
+<h1>מחשבון ממוצע תואר</h1>
+<p class="lead">כותבים נקודות זכות וציון לכל קורס. אפשר גם להוסיף יעד, ולראות איזה ממוצע צריך בהמשך.</p>
+<section class="card" data-tool="average" aria-label="מחשבון"><div data-rows><div class="row"><label class="name">קורס (לא חובה)<input data-f="name"></label><label>נקודות זכות<input data-f="credits" inputmode="decimal" value="5"></label><label>ציון<input data-f="grade" inputmode="decimal" value="78"></label><button type="button" class="del" aria-label="מחיקת הקורס">×</button></div><div class="row"><label class="name">קורס (לא חובה)<input data-f="name"></label><label>נקודות זכות<input data-f="credits" inputmode="decimal" value="3.5"></label><label>ציון<input data-f="grade" inputmode="decimal" value="91"></label><button type="button" class="del" aria-label="מחיקת הקורס">×</button></div><div class="row"><label class="name">קורס (לא חובה)<input data-f="name"></label><label>נקודות זכות<input data-f="credits" inputmode="decimal" value="2"></label><label>ציון<input data-f="grade" inputmode="decimal" value="85"></label><button type="button" class="del" aria-label="מחיקת הקורס">×</button></div></div><template><div class="row"><label class="name">קורס (לא חובה)<input data-f="name"></label><label>נקודות זכות<input data-f="credits" inputmode="decimal" value=""></label><label>ציון<input data-f="grade" inputmode="decimal" value=""></label><button type="button" class="del" aria-label="מחיקת הקורס">×</button></div></template>
+<div class="bar"><button type="button" data-add>הוספת קורס</button></div>
+<div class="fields"><label>הממוצע שאני רוצה (לא חובה)<input name="target" value="85" inputmode="decimal"></label><label>נקודות זכות שנשארו<input name="left" value="20" inputmode="decimal"></label></div><div class="out" role="status"></div></section>
+<noscript><p class="card">המחשבון צריך JavaScript כדי לעבוד.</p></noscript>
+<p class="lead" style="font-size:15px">הכול קורה בדף עצמו. שום דבר לא נשמר ולא נשלח.</p>
+<h2>איך מחשבים ממוצע משוקלל?</h2>
+<p>כופלים כל ציון בנקודות הזכות של הקורס, מחברים הכול, ומחלקים בסך הנקודות. קורס של 5 נקודות משפיע פי שניים וחצי מקורס של 2.</p>
+<p>למשל: 78 בקורס של 5 נקודות, 91 בקורס של 3.5 ו‑85 בקורס של 2. יוצא <bdi dir="ltr">(390 + 318.5 + 170) ÷ 10.5 = <b>83.67</b></bdi>.</p>
+<h2>איך מעלים את הממוצע?</h2>
+<p>ככל שצברתם יותר נקודות, כל קורס חדש משפיע פחות. לכן שיפור ציון בקורס עם הרבה נקודות בתחילת התואר שווה יותר משיפור קטן בקורס בחירה בסוף.</p>
+<h2>מה לא נכנס לממוצע?</h2>
+<ul><li>קורסים בציון עובר או נכשל, בדרך כלל.</li><li>קורסים שקיבלתם עליהם פטור.</li><li>קורס שעשיתם פעמיים: בכל מוסד יש כלל אחר איזה ציון נספר.</li></ul>
+<p>את הכלל המדויק תמצאו בתקנון הלימודים של המוסד שלכם.</p>
+<section class="app"><h2>ממוצע שמתעדכן לבד</h2><p>חברותא מביאה ציונים מהמודל ומחשבת את הממוצע. מי שלומד לשני תארים רואה כל תואר לחוד.</p><div class="bar"><a class="btn" href="../">לחברותא, בחינם</a><a class="btn" style="background:none;color:inherit;border-color:currentColor" href="../?demo=student">הצצה בלי להתחבר</a></div></section>
+<h2>עוד כלים ומדריכים</h2><ul class="list"><li><a href="./magen"><b>מחשבון ציון עם מגן</b><span>כמה יוצא הציון הסופי, והאם המגן עזר.</span></a></li><li><a href="./exam-grade"><b>כמה צריך במבחן</b><span>איזה ציון צריך במבחן כדי לעבור או להגיע ליעד.</span></a></li><li><a href="./exam-plan"><b>לוח הכנה למבחן</b><span>מחלק את הנושאים לימים שנשארו עד המבחן.</span></a></li><li><a href="./pomodoro"><b>טיימר פומודורו</b><span>סבבי לימוד והפסקה, ישר בדפדפן.</span></a></li><li><a href="./moodle-download"><b>הורדת כל החומרים מהמודל</b><span>כל המצגות והתרגילים של קורס, בקובץ אחד.</span></a></li><li><a href="./moodle-calendar"><b>הגשות מהמודל ליומן</b><span>תאריכי ההגשה ביומן של הטלפון, עם תזכורות.</span></a></li><li><a href="./timetable"><b>בניית מערכת שעות</b><span>מאיפה מתחילים, ומה בודקים לפני ההרשמה.</span></a></li><li><a href="./flashcards"><b>כרטיסיות וחזרה מרווחת</b><span>מתי לחזור על כל דבר, ואיך כותבים כרטיסייה טובה.</span></a></li><li><a href="./formula-sheet"><b>דף נוסחאות למבחן</b><span>מה לכתוב, מה להשאיר בחוץ ואיך לסדר.</span></a></li></ul>
+</main>
+<footer>חברותא היא פרויקט עצמאי של סטודנט, ואינה קשורה ל‑Moodle או למוסדות הלימוד.<br><a href="../privacy.html">פרטיות</a> · <a href="../terms.html">תנאי שימוש</a></footer>
+<script src="./tools.js"></script>
+</body>
+</html>
