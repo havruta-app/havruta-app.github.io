@@ -22,6 +22,7 @@ const noOverflow = async (p: Page) => {
 test("one tab shows no tab bar; Ctrl+click, middle click and + open more; closing goes back to none", async ({ page, errors }) => {
   await start(page);
   await expect(page.locator("[data-tabs]")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "פתח לשונית חדשה" })).toBeVisible(); // the tabs' code comes a moment after the screen; before it the browser opens its own tab
   await nav(page, "#/grades").click({ modifiers: ["Control"] });
   await expect(tabs(page)).toHaveCount(2);
   expect(await page.evaluate(() => location.hash)).toBe("#/"); // it opened behind

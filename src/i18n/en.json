@@ -419,7 +419,7 @@
     "syncNow": "Sync now",
     "lastSync": "Last sync: {{date}}",
     "syncVault": "Also back up my encrypted keys (zero-knowledge)",
-    "restore": "Restore encrypted keys from OneDrive",
+    "restore": "Restore encrypted keys from the cloud",
     "relays": "Nostr relays (one per line)",
     "proxy": "Personal Moodle proxy URL",
     "ads": "Ad manifest URL",
