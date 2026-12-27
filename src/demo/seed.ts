@@ -326,6 +326,10 @@ async function seed(lang: "he" | "en") {
     due: t + 5 * DAY, hours: 6, checklist: [{ id: "s1", text: he ? "לקרוא את ההנחיות" : "Read the brief", done: true }, { id: "s2", text: he ? "לכתוב קוד" : "Write the code", done: false }], status: "doing", updatedAt: Date.now() });
   await db.studySessions.bulkPut([1, 2, 3, 5, 6, 9, 12].map((n, i) => ({ id: `demo-ss-${n}`, start: (t - n * DAY) * 1000, minutes: [50, 25, 90, 50, 25, 50, 75][i], courseId: cid((i % 3) + 1), updatedAt: Date.now() })));
 
+  // Three finished exercises of course 1, each with the time it took: the planner learns from them.
+  await db.plannerItems.bulkPut([20, 14, 8].map((n, i) => ({ id: `demo-past-${i}`, title: he ? `תרגיל ${i + 1}` : `Exercise ${i + 1}`, courseId: cid(1), due: t - n * DAY, checklist: [], status: "done" as const, updatedAt: Date.now() })));
+  await db.studySessions.bulkPut([22, 21, 16, 15, 10].map((n, i) => ({ id: `demo-hw-${n}`, start: (t - n * DAY) * 1000, minutes: [120, 100, 110, 100, 200][i], courseId: cid(1), updatedAt: Date.now() })));
+
   const isoDay = (off: number) => { const x = new Date(); x.setDate(x.getDate() + off); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; };
   const day = (d: number, start: string, end: string, n: number, kind: "lecture" | "tutorial") =>
     ({ id: `demo-class-${n}-${d}-${start}`, courseId: cid(n), title: courses[n - 1].fullname, day: d, start, end, kind, source: "manual" as const, from: isoDay(-50), until: isoDay(48), updatedAt: Date.now() });

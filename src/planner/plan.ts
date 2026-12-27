@@ -1,7 +1,7 @@
 /**
  * Study planning, all pure functions (tested in tests/planner.test.ts):
  * - workload(): stretches with many deadlines close together, and exams too close to each other;
- * - schedule(): a greedy backward scheduler that places study sessions before each deadline,
+ * - schedule(): places study sessions before each deadline, spread over the days,
  *   inside the hours the student said are free, around classes and existing blocks.
  * Times are epoch milliseconds in the browser's local time zone.
  */
@@ -37,7 +37,7 @@ export function examClashes(items: DueLike[], gapH = 48): [string, string][] {
   return out;
 }
 
-export interface Task { id: string; title: string; due: number; hoursLeft: number; courseId?: string }
+export interface Task { id: string; title: string; due: number; hoursLeft: number; courseId?: string; exam?: boolean; /** How much it matters, 1 is ordinary (planner/learn.ts). */ weight?: number }
 export interface Busy { start: number; end: number }
 export interface PlanOptions {
   from: number;               // plan from this moment on
@@ -48,6 +48,9 @@ export interface PlanOptions {
   breakMin?: number;          // gap kept between sessions
   bufferH?: number;           // finish this many hours before the deadline
   busy?: Busy[];              // classes and existing blocks
+  planned?: Busy[];           // study already in the calendar: counts towards the day's hours
+  dailyMax?: number;          // hours of study in one day, at most
+  taste?: number[] | null;    // how much the student studies at each hour, 0 to 1
 }
 export interface Planned { taskId: string; title: string; courseId?: string; start: number; end: number }
 export interface PlanResult { blocks: Planned[]; short: { taskId: string; hours: number }[] }
@@ -86,27 +89,44 @@ export function freeSlots(o: PlanOptions): Busy[] {
 }
 
 /**
- * Greedy backward: tasks in order of deadline; each takes the latest free slots before
- * (deadline − buffer), so work sits close to when it is needed and earlier slots stay open for
- * tasks due sooner. Whatever does not fit is reported in `short`, never silently dropped.
+ * Spreads each task over the days before its deadline instead of piling it on the last evening.
+ * - The day before an exam or a big hand-in stays free when there is room, as a safety margin.
+ * - No more than `dailyMax` hours a day in all, and two sessions a day of one task, unless there is no other way.
+ * - When there is not enough time for everything, work that matters more (`weight`) chooses first among close deadlines.
+ * - Hours at which the student usually studies (`taste`) are preferred.
+ * Whatever does not fit is reported in `short`, never silently dropped.
  */
 export function schedule(tasks: Task[], o: PlanOptions): PlanResult {
-  const free = freeSlots(o);
-  const taken = new Set<number>();
-  const blocks: Planned[] = [];
-  const short: PlanResult["short"] = [];
-  const sessionH = o.sessionMin / 60;
-  const ordered = [...tasks].filter((t) => t.hoursLeft > 0).sort((a, b) => a.due - b.due);
-  for (const t of ordered) {
-    let need = Math.ceil(t.hoursLeft / sessionH - 1e-9);
-    const latest = t.due - (o.bufferH ?? 6) * H;
-    for (let i = free.length - 1; i >= 0 && need > 0; i--) {
-      if (taken.has(i) || free[i].end > latest) continue;
-      taken.add(i);
-      blocks.push({ taskId: t.id, title: t.title, courseId: t.courseId, start: free[i].start, end: free[i].end });
-      need--;
+  const free = freeSlots(o), day = free.map((s) => dayStart(s.start)), hours = o.sessionMin / 60;
+  const taken = new Set<number>(), load = new Map<number, number>();
+  for (const b of o.planned ?? []) { const d = dayStart(b.start); load.set(d, (load.get(d) ?? 0) + (b.end - b.start) / H); }
+  const cap = Math.max(hours, o.dailyMax ?? Infinity), fits = (d: number) => (load.get(d) ?? 0) + hours <= cap + 0.01;
+  const blocks: Planned[] = [], short: PlanResult["short"] = [];
+  // A task worth twice as much goes before one due up to two days earlier, no more.
+  const turn = (t: Task) => t.due - Math.min(2, Math.max(-1, 2 * ((t.weight ?? 1) - 1))) * DAY;
+  for (const t of [...tasks].filter((x) => x.hoursLeft > 0).sort((a, b) => turn(a) - turn(b) || a.due - b.due)) {
+    let need = Math.ceil(t.hoursLeft / hours - 1e-9);
+    const latest = t.due - (o.bufferH ?? 6) * H, big = t.exam || t.hoursLeft >= 4, eve = shiftDays(dayStart(t.due), -1);
+    const mine = new Map<number, number>();
+    /** Free slots of this task by day, for one level of strictness. */
+    const open = (margin: boolean, perDay: number) => {
+      const by = new Map<number, number[]>();
+      free.forEach((s, i) => { if (!taken.has(i) && s.end <= latest && !(margin && s.start >= eve) && fits(day[i]) && (mine.get(day[i]) ?? 0) < perDay) by.set(day[i], [...(by.get(day[i]) ?? []), i]); });
+      return by;
+    };
+    for (const [margin, perDay] of [[big, 1], [big, 2], [false, 2], [false, 99]] as [boolean, number][]) {
+      while (need > 0) {
+        const by = open(margin, perDay), days = [...by.keys()].sort((a, b) => a - b);
+        if (!days.length) break;
+        // The least busy day, then the one furthest from this task's other sessions, then the later one.
+        const far = (d: number) => (mine.size ? Math.min(...[...mine.keys()].map((m) => Math.abs(m - d) / DAY)) : 0);
+        const d = days.reduce((a, b) => { const x = (load.get(b) ?? 0) - (load.get(a) ?? 0); return x < -0.01 || (Math.abs(x) <= 0.01 && far(b) >= far(a) - 0.1) ? b : a; });
+        const taste = (i: number) => o.taste?.[new Date(free[i].start).getHours()] ?? 0, i = by.get(d)!.reduce((a, b) => (taste(b) > taste(a) + 0.05 ? b : a));
+        taken.add(i); load.set(d, (load.get(d) ?? 0) + hours); mine.set(d, (mine.get(d) ?? 0) + 1); need--;
+        blocks.push({ taskId: t.id, title: t.title, courseId: t.courseId, start: free[i].start, end: free[i].end });
+      }
     }
-    if (need > 0) short.push({ taskId: t.id, hours: Math.round(need * sessionH * 10) / 10 });
+    if (need > 0) short.push({ taskId: t.id, hours: Math.round(need * hours * 10) / 10 });
   }
   return { blocks: blocks.sort((a, b) => a.start - b.start), short };
 }

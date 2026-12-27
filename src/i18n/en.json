@@ -2524,7 +2524,7 @@
     "external": "Assignments outside Moodle",
     "externalHint": "Work handed in on a course website, Git or a submission server. It gets reminders, a calendar entry and goes into the .ics file like any assignment.",
     "auto": "Automatic study plan",
-    "autoHint": "Splits the work into sessions before each deadline, in the hours you choose and around your classes. You see it all before saving.",
+    "autoHint": "Spreads the work over several days before each deadline and exam, in the free hours you chose, around classes and reserve duty. What counts more or is weaker goes first. You see it all before saving.",
     "from": "From",
     "to": "Until",
     "session": "Session length",
@@ -2538,7 +2538,7 @@
     "clearConfirm": "Delete every planned study session from now on?",
     "nothingDue": "No deadlines in the next two weeks, so nothing to plan.",
     "preview": "Preview: {{count}} sessions",
-    "short": "Not enough time for {{name}}: {{hours}} hours missing. Widen your hours or free a day.",
+    "short": "Not enough time for {{name}}: {{hours}} hours missing. Widen your hours, free a day, or raise the daily limit.",
     "earlier": "A day earlier",
     "later": "A day later",
     "save": "Save to calendar",
@@ -2566,7 +2566,9 @@
     "steps": "{{done}}/{{total}} steps",
     "openSubmit": "Open the submission page",
     "deleteConfirm": "Delete this assignment?",
-    "openWeek": "Open this week"
+    "openWeek": "Open this week",
+    "dailyMax": "Most in one day",
+    "learned": "~{{hours}} hours (from your history in this course)"
   },
   "focus": {
     "title": "Focus timer",
@@ -6372,6 +6374,10 @@
       "cards": {
         "title": "Flashcards that come back at the right time",
         "body": "A new review engine: fewer needless repeats, and each button says when the card returns. After 100 answers the schedule fits itself to you."
+      },
+      "planner": {
+        "title": "A study plan that is not all on the last evening",
+        "body": "Work is spread over several days, with a spare day before an exam, and the focus timer teaches it how long things really take you."
       }
     }
   },

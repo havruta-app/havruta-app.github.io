@@ -35,13 +35,30 @@ describe("scheduler", () => {
     expect(slots.filter((s) => new Date(s.start).getDate() === new Date(at(0, 0)).getDate())).toHaveLength(4);
   });
 
-  it("places sessions before the deadline minus the buffer, latest first", () => {
+  it("spreads the work over the days before the deadline", () => {
     const r = schedule([{ id: "hw", title: "HW", due: at(3, 12), hoursLeft: 2.5 }], base);
     expect(r.short).toEqual([]);
     expect(r.blocks).toHaveLength(3); // 2.5h in 50-minute sessions
     for (const b of r.blocks) expect(b.end).toBeLessThanOrEqual(at(3, 12) - 6 * H);
-    // Latest possible: all on Tuesday evening (day 2).
-    expect(new Set(r.blocks.map((b) => new Date(b.start).getDate()))).toEqual(new Set([new Date(at(2, 0)).getDate()]));
+    expect(new Set(r.blocks.map((b) => new Date(b.start).getDate())).size).toBe(3);
+  });
+  it("keeps the day before an exam free when it can, and uses it when it must", () => {
+    const eve = new Date(at(4, 0)).getDate(), on = (h: number) => schedule([{ id: "e", title: "E", due: at(5, 9), hoursLeft: h, exam: true }], base);
+    expect(on(5).blocks.some((b) => new Date(b.start).getDate() === eve)).toBe(false); expect(on(5).short).toEqual([]);
+    expect(on(15).blocks.some((b) => new Date(b.start).getDate() === eve)).toBe(true);
+  });
+  it("respects the most hours in one day, counting what is already planned", () => {
+    const r = schedule([{ id: "a", title: "A", due: at(4, 12), hoursLeft: 20 }], { ...base, dailyMax: 2, planned: [{ start: at(0, 9), end: at(0, 11) }] });
+    for (const h of Object.values(hoursByDay(r.blocks))) expect(h).toBeLessThanOrEqual(2);
+    expect(r.blocks.some((b) => new Date(b.start).getDate() === new Date(at(0, 0)).getDate())).toBe(false); expect(r.short).toHaveLength(1);
+  });
+  it("when there is not enough time, what matters more chooses first, but never over something far more urgent", () => {
+    const two = (wa: number, dayB: number) => schedule([{ id: "a", title: "A", due: at(2, 12), hoursLeft: 5, weight: 1 }, { id: "b", title: "B", due: at(dayB, 12), hoursLeft: 5, weight: wa }], base).short.map((s) => s.taskId);
+    expect(two(1, 2)).toEqual(["b"]); expect(two(2, 2)).toEqual(["a"]); expect(two(3, 6)).toEqual([]);
+  });
+  it("prefers the hours the student usually studies in", () => {
+    const taste = new Array(24).fill(0); taste[18] = 1;
+    expect(new Date(schedule([{ id: "h", title: "H", due: at(3, 12), hoursLeft: 0.8 }], { ...base, taste }).blocks[0].start).getHours()).toBe(18);
   });
 
   it("gives earlier deadlines their slots first and reports what does not fit", () => {

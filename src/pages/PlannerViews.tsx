@@ -17,6 +17,8 @@ import { calStyle, calendarLook, type CalLook, type CalendarLook } from "../cale
 import { toast } from "../components/fx";
 import { AppIcon } from "../components/ui/AppIcons";
 import { HIDE_MOODLE } from "../calendar/clear";
+import { gather, type Known } from "../planner/inputs";
+import { COLD, workOf } from "../planner/learn";
 import type { Sees } from "../grades/degreeStore";
 
 const { H } = MS;
@@ -219,7 +221,7 @@ export function AgendaView({ courses, sees }: { courses: Course[]; sees: Sees })
   );
 }
 
-interface PlanSettings { start: string; end: string; freeDays: number[]; sessionMin: number }
+interface PlanSettings { start: string; end: string; freeDays: number[]; sessionMin: number; dailyMax?: number }
 const DEFAULT_SETTINGS: PlanSettings = { start: "16:00", end: "21:00", freeDays: [5, 6], sessionMin: 50 };
 
 export function PlannerPanel({ courses, sees }: { courses: Course[]; sees: Sees }) {
@@ -230,25 +232,26 @@ export function PlannerPanel({ courses, sees }: { courses: Course[]; sees: Sees 
   const estimates = useLiveQuery(() => getKV<Record<string, number>>("planner.hours", {}), []) ?? {};
   const [preview, setPreview] = useState<{ blocks: Planned[]; short: { taskId: string; hours: number }[] } | null>(null);
   const [allDue, setDue] = useState<DueItem[]>([]);
+  const [known, setKnown] = useState<Known | null>(null);
   const due = allDue.filter((x) => sees(x.courseId));
   const now = Date.now();
-  useEffect(() => { void dueBetween(Math.floor(now / 1000), Math.floor(shiftDays(now, 14) / 1000)).then((d) => setDue(d.filter((x) => !x.personal || x.personal.kind === "homework"))); }, [items.length, JSON.stringify(estimates)]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { void dueBetween(Math.floor(now / 1000), Math.floor(shiftDays(now, 14) / 1000)).then((d) => { const mine = d.filter((x) => !x.personal || x.personal.kind === "homework" || x.personal.kind === "exam"); setDue(mine); return gather(mine).then(setKnown); }); }, [items.length, JSON.stringify(estimates)]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const hoursFor = (d: DueItem) => {
     const ext = items.find((p) => plannerDueId(p.id) === d.id);
-    return estimates[d.id] ?? ext?.hours ?? (d.kind === "assign" || d.kind === "external" ? 3 : d.kind === "quiz" ? 2 : 0);
+    return estimates[d.id] ?? ext?.hours ?? known?.about[d.id]?.hours ?? (workOf(d.kind) ? COLD[workOf(d.kind)!] : 0);
   };
   const saveSettings = (p: Partial<PlanSettings>) => setKV("planner.settings", { ...settings, ...p });
   const time = (ms: number) => new Date(ms).toLocaleString(i18n.language, { weekday: "short", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" });
 
   async function suggest() {
-    const classes = await db.classes.toArray();
+    const classes = await db.classes.toArray(), k = await gather(due, now);
     const existing = (await db.studyBlocks.where("start").above(now).toArray()).filter((b) => !b.deleted);
     const done = new Map<string, number>();
     for (const b of existing) if (b.taskId) done.set(b.taskId, (done.get(b.taskId) ?? 0) + (b.end - b.start) / H);
-    const tasks = due.map((d) => ({ id: d.id, title: d.name, courseId: d.courseId || undefined, due: d.due * 1000, hoursLeft: Math.max(0, hoursFor(d) - (done.get(d.id) ?? 0)) }));
-    const busy = [...expandClasses(classes, now, 14), ...existing];
-    setPreview(schedule(tasks, { from: now, days: 14, window: { start: settings.start, end: settings.end }, freeDays: settings.freeDays, sessionMin: settings.sessionMin, bufferH: 6, busy }));
+    const tasks = due.map((d) => ({ id: d.id, title: d.name, courseId: d.courseId || undefined, due: d.due * 1000, hoursLeft: Math.max(0, hoursFor(d) - (done.get(d.id) ?? 0) - (k.about[d.id]?.done ?? 0)), exam: k.about[d.id]?.exam, weight: k.about[d.id]?.weight }));
+    const busy = [...expandClasses(classes, now, 14), ...existing, ...k.away];
+    setPreview(schedule(tasks, { from: now, days: 14, window: { start: settings.start, end: settings.end }, freeDays: settings.freeDays, sessionMin: settings.sessionMin, bufferH: 6, busy, planned: existing, dailyMax: settings.dailyMax ?? 4, taste: k.taste }));
   }
   async function savePlan() {
     if (!preview) return;
@@ -288,6 +291,11 @@ export function PlannerPanel({ courses, sees }: { courses: Course[]; sees: Sees 
               {[25, 50, 90].map((m) => <option key={m} value={m}>{t("planner.minutes", { count: m })}</option>)}
             </Select>
           </Field>
+          <Field label={t("planner.dailyMax")}>
+            <Select value={settings.dailyMax ?? 4} onChange={(e) => void saveSettings({ dailyMax: Number(e.target.value) })}>
+              {[2, 3, 4, 5, 6, 8].map((m) => <option key={m} value={m}>{t("planner.hoursShort", { count: m })}</option>)}
+            </Select>
+          </Field>
         </div>
         <fieldset className="flex flex-wrap gap-1.5">
           <legend className="mb-1 text-sm font-medium text-slate-700">{t("planner.freeDays")}</legend>
@@ -307,7 +315,8 @@ export function PlannerPanel({ courses, sees }: { courses: Course[]; sees: Sees 
             <ul className="mt-2 space-y-1.5">
               {due.map((d) => (
                 <li key={d.id} className="flex items-center gap-2">
-                  <span className="min-w-0 flex-1 truncate"><AppIcon n={MODULE_ICON[d.kind] ?? "clipboard"} /> {d.name}</span>
+                  <span className="min-w-0 flex-1 truncate"><AppIcon n={MODULE_ICON[d.kind] ?? "clipboard"} /> {d.name}
+                    {!!known?.about[d.id]?.from && estimates[d.id] === undefined && items.find((p) => plannerDueId(p.id) === d.id)?.hours === undefined && <span data-learned className="block whitespace-normal text-xs text-slate-500">{t("planner.learned", { hours: known.about[d.id].hours })}</span>}</span>
                   <Input type="number" min={0} max={60} step={0.5} className="!w-20" aria-label={t("planner.hoursFor", { name: d.name })} value={hoursFor(d)}
                     onChange={async (e) => setKV("planner.hours", { ...(await getKV<Record<string, number>>("planner.hours", {})), [d.id]: Math.max(0, Number(e.target.value) || 0) })} />
                   <span className="text-xs text-slate-500">{t("planner.h")}</span>

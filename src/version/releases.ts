@@ -8,13 +8,14 @@ import { newer } from "./seen";
  */
 export type Release = { version: string; id: string; items: { id: string; icon: IconName; pic?: true; to?: string }[] };
 export const RELEASES: Release[] = [
-  { version: "2.1.2", id: "v21", items: [
+  { version: "2.1.3", id: "v21", items: [
     { id: "messages", icon: "bulb", to: "#/calendar?suggest=1" },
     { id: "cancelled", icon: "calendar", to: "#/calendar" },
     { id: "mail", icon: "mail", to: "#/mail" },
     { id: "search", icon: "search" },
     { id: "recordings", icon: "video", to: "#/recordings" },
     { id: "cards", icon: "layers", to: "#/cards" },
+    { id: "planner", icon: "bulb", to: "#/calendar?view=planner" },
   ] },
   { version: "2.0.0", id: "v2", items: [
     { id: "grades", icon: "chart", pic: true, to: "#/courses" },
