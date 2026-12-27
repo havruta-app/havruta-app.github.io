@@ -1,11 +1,11 @@
 {
- "updated": "2026-12-22",
+ "updated": "2026-12-27",
  "source": "https://yedion.ono.ac.il",
  "semesters": [
   {
    "id": "2027.1",
    "label": "סמסטר א׳ תשפ\"ז",
-   "count": 1168
+   "count": 1169
   },
   {
    "id": "2027.2",
