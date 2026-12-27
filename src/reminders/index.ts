@@ -142,7 +142,7 @@ export async function upcoming(days = 14, now = Date.now()): Promise<DueItem[]> 
 }
 
 /** Deadlines between two times (unix seconds). Finished personal items only when asked (the calendar shows them with ✓). */
-export async function dueBetween(from: number, to: number, includeDone = false, opts: { past?: boolean; /** Only the ones left out because their course is from an earlier year. */ old?: boolean } = {}): Promise<DueItem[]> {
+export async function dueBetween(from: number, to: number, includeDone = false, opts: { past?: boolean; /** Also things of several days that began earlier (calendars). */ spans?: boolean; /** Only the ones left out because their course is from an earlier year. */ old?: boolean } = {}): Promise<DueItem[]> {
   // Read a window wide enough to catch items whose personal date moved them into [from, to].
   const overrides = await getOverrides();
   let qFrom = from, qTo = to;
@@ -166,14 +166,24 @@ export async function dueBetween(from: number, to: number, includeDone = false, 
   const fromMoodle = all.filter((x) => keep.has(x.courseId) || overrides[x.id] || !afterItsYear(semester.get(x.courseId), x.due));
   // Assignments Moodle does not know about (typed in the planner) count like any other deadline.
   const name = new Map(courses.map((c) => [c.id, courseName(c)]));
-  const external = (await db.plannerItems.where("due").between(qFrom, qTo, true, true).toArray())
-    .filter((p) => !p.deleted && (includeDone || p.status !== "done"))
-    .map((p): DueItem => ({
+  const item = (p: PlannerItem): DueItem => ({
       id: plannerDueId(p.id), courseId: p.courseId ?? "", courseName: name.get(p.courseId ?? "") ?? "", name: p.title, due: p.due,
       kind: p.kind && p.kind !== "homework" ? `personal-${p.kind}` : "external", url: `#/calendar?item=${encodeURIComponent(p.id)}`,
       personal: { id: p.id, kind: p.kind ?? "homework", end: p.endAt, allDay: p.allDay, done: p.status === "done", remindMin: p.remindMin },
-    }));
-  return applyOverrides([...fromMoodle, ...external].sort((a, b) => a.due - b.due), overrides, from, to);
+    });
+  const external = (await db.plannerItems.where("due").between(qFrom, qTo, true, true).toArray())
+    .filter((p) => !p.deleted && (includeDone || p.status !== "done"))
+    .map(item);
+  const list = applyOverrides([...fromMoodle, ...external].sort((a, b) => a.due - b.due), overrides, from, to);
+  if (!opts.spans) return list;
+  const running = await db.plannerItems.where("due").between(from - 62 * 86400, from, true, false).filter((p) => !p.deleted && !!p.allDay && (p.endAt ?? 0) >= from).toArray();
+  return [...running.map(item), ...list];
+}
+
+/** The days an item is on: one, or all of an all-day item that has a last day. */
+export function onDay(x: DueItem, day: Date): boolean {
+  const from = new Date(day.getFullYear(), day.getMonth(), day.getDate()).getTime() / 1000, next = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1).getTime() / 1000;
+  return x.due < next && (x.due >= from || (!!x.personal?.allDay && (x.personal.end ?? 0) >= from));
 }
 
 /**

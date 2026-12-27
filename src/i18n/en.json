@@ -1357,7 +1357,15 @@
     "thisMonth": "This month",
     "busyDay": "A busy stretch of deadlines",
     "from": "From (optional)",
-    "until": "Until"
+    "until": "Until",
+    "cancelled": "Cancelled",
+    "single": "Changes on single days",
+    "asUsual": "Back to normal",
+    "change": {
+      "sub": "Substitute",
+      "room": "Other place",
+      "time": "Other time"
+    }
   },
   "chat": {
     "title": "AI assistant",
@@ -3397,7 +3405,9 @@
     "saved": "Saved",
     "added": "Added to your calendar",
     "deleted": "Deleted",
-    "weekly": "Is this a weekly class?"
+    "weekly": "Is this a weekly class?",
+    "until": "Due by",
+    "lastDay": "Last day"
   },
   "dnd": {
     "moved": "Moved to {{date}}",
@@ -4065,7 +4075,7 @@
   "suggest": {
     "button": "Suggestions from messages",
     "title": "Calendar suggestions from course messages",
-    "hint": "We read the last 45 days of messages: what is new, moved, cancelled or got more time. Edit, approve or dismiss. Nothing in your calendar changes without your approval.",
+    "hint": "We read the last 45 days of messages and compared them with your calendar: what is new, moved, cancelled or changed. Edit, approve or dismiss. Nothing in your calendar changes without your approval.",
     "none": "No new suggestions right now.",
     "dismiss": "Not relevant",
     "dismissAll": "Dismiss all",
@@ -4080,18 +4090,40 @@
     "privacy": "The regular scan runs on your device. Scanning with AI sends recent messages to your AI provider with your own key.",
     "moved": "The date in your calendar was updated",
     "cancelled": "Marked as cancelled, for this date only",
-    "cancelNone": "It was not in your calendar, so there is nothing to take off",
+    "cancelNone": "The cancellation was noted in your calendar",
     "extended": "Your personal deadline for the assignment was updated",
     "is": {
       "move": "Moved",
       "cancel": "Cancelled",
-      "extend": "More time"
+      "extend": "More time",
+      "update": "Class change"
     },
     "do": {
       "new": "Add to calendar",
       "move": "Move to {{date}}",
-      "cancel": "Mark as cancelled",
-      "extend": "Move the deadline to {{date}}"
+      "extend": "Move the deadline to {{date}}",
+      "cancelClass": "Cancel {{kind}} ({{when}})",
+      "cancelNote": "Mark as cancelled ({{date}})",
+      "updateClass": "Update {{kind}} ({{when}}): {{what}}",
+      "deadline": "Update deadline: {{name}}, {{from}} to {{to}}"
+    },
+    "updated": "The class was updated, for this date only",
+    "alt": "Alternative in the message:",
+    "nextWeek": "Put off to next week, choose a date",
+    "putOff": "Put off, choose a date",
+    "pickDate": "Choose a date",
+    "cancelTitle": "Cancelled: {{title}}",
+    "kind": {
+      "lecture": "lecture",
+      "tutorial": "tutorial",
+      "lab": "lab",
+      "other": "class"
+    },
+    "had": {
+      "lecture": "existing lecture",
+      "tutorial": "existing tutorial",
+      "lab": "existing lab",
+      "other": "existing class"
     }
   },
   "digest": {
@@ -6353,11 +6385,11 @@
     "v21": {
       "messages": {
         "title": "Messages are understood, not just scanned",
-        "body": "Havruta tells a new exam from a moved one, a cancelled class or more time, and suggests the right step for your calendar."
+        "body": "Havruta tells a new exam from a moved one, a cancelled class, a substitute or more time, and updates what is already in your calendar instead of adding it twice."
       },
       "cancelled": {
-        "title": "A cancelled class comes off that day only",
-        "body": "Approve it with one click and the other weeks stay. You can undo it."
+        "title": "A cancelled class is crossed out on that day only",
+        "body": "Approve it with one click and the other weeks stay. Open the class to bring it back."
       },
       "mail": {
         "title": "Emails reach the right course",

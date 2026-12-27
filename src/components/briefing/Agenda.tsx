@@ -3,7 +3,7 @@ import { useNarrow } from "../../workspace/pane";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useLiveQuery } from "dexie-react-hooks";
-import { classInWeek, db, type ClassSlot, type Course } from "../../db/db";
+import { classOn, db, type ClassSlot, type Course } from "../../db/db";
 import { courseName, isHidden, useCoursePrefs } from "../../courses/prefs";
 import { dueBetween, type DueItem } from "../../reminders";
 import { MODULE_ICON } from "../look";
@@ -13,7 +13,7 @@ import { AppIcon } from "../ui/AppIcons";
 import { useHold } from "../settle";
 import { startOfDay, fmtTime, varsOf, type Lens, useDueStamp, NO_DUE, daysOn, DAY, Stripe, Widget, linkCls } from "./shared";
 
-interface AgendaRow { key: string; time: string; sort: number; icon: string; title: string; sub: string; href: string; courseId?: string; start?: number; end?: number; personal?: { id: string; done: boolean } }
+interface AgendaRow { key: string; time: string; sort: number; icon: string; title: string; sub: string; href: string; courseId?: string; start?: number; end?: number; personal?: { id: string; done: boolean }; off?: boolean }
 
 export const toMin = (x: string) => { const [h, m] = x.split(":").map(Number); return h * 60 + m; };
 export const hm = (d: Date) => `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
@@ -21,10 +21,11 @@ const clock = (min: number) => `${String(Math.floor(min / 60)).padStart(2, "0")}
 
 export function agendaRows(day: Date, classes: ClassSlot[], due: DueItem[], names: Map<string, string>, hidden: (id: string) => boolean, lang: string, t: (k: string) => string): AgendaRow[] {
   const rows: AgendaRow[] = [];
-  for (const c of classes) {
-    if (c.deleted || c.day !== day.getDay() || !classInWeek(c, day) || (c.courseId && hidden(c.courseId))) continue;
+  for (const slot of classes) {
+    const c = classOn(slot, day);
+    if (!c || (c.courseId && hidden(c.courseId))) continue;
     const [h, m] = c.start.split(":").map(Number);
-    rows.push({ key: `c:${c.id}`, time: `${c.start}–${c.end}`, sort: h * 60 + m, icon: c.kind === "tutorial" ? "pencil" : c.kind === "lab" ? "flask" : "mic", title: c.courseId ? names.get(c.courseId) ?? c.title : c.title, sub: [t(`cal.kinds.${c.kind}`), c.location].filter(Boolean).join(" · "), href: "#/calendar", courseId: c.courseId, start: h * 60 + m, end: toMin(c.end) });
+    rows.push({ key: `c:${c.id}`, time: c.cancelled ? c.start : `${c.start}–${c.end}`, sort: h * 60 + m, off: c.cancelled, icon: c.kind === "tutorial" ? "pencil" : c.kind === "lab" ? "flask" : "mic", title: c.courseId ? names.get(c.courseId) ?? c.title : c.title, sub: [c.cancelled ? t("cal.cancelled") : c.change && t(`cal.change.${c.change.what}`), t(`cal.kinds.${c.kind}`), c.location].filter(Boolean).join(" · "), href: "#/calendar", courseId: c.courseId, ...(c.cancelled ? {} : { start: h * 60 + m, end: toMin(c.end) }) });
   }
   for (const i of due) {
     const d = new Date(i.due * 1000);
@@ -123,8 +124,8 @@ export function AgendaWidget({ onAdd, sees }: { sees: Lens["sees"]; onAdd: (d: P
           {r.personal && <input type="checkbox" checked={r.personal.done} onChange={(e) => { const on = e.target.checked; if (!on) void setDone(r.personal!.id, false); else { celebrateAt(e.target); void complete(r.personal!.id).then((run) => toast(t("brief.taskDone"), 5000, { label: t("dnd.undo"), run })); } }}
             aria-label={`${t("pitem.done")}: ${r.title}`} className="tick" />}
           <a href={r.href} className="min-w-0 flex-1">
-            <span className={`block truncate text-sm font-semibold ${past || r.personal?.done ? "text-slate-600" : "text-slate-900"} ${r.personal?.done ? "line-through" : ""}`} title={r.title}>{r.title}</span>
-            <span className="block truncate text-xs" style={{ color: "var(--course-text)" }}>{range && <span className="sm:hidden xl:inline"><bdi dir="ltr">{range}</bdi>{r.sub && " · "}</span>}{!open && !r.personal && <>{r.time} · </>}{r.sub}</span>
+            <span className={`block truncate text-sm font-semibold ${past || r.personal?.done ? "text-slate-600" : "text-slate-900"} ${r.personal?.done || r.off ? "line-through" : ""}`} title={r.title}>{r.title}</span>
+            <span className="block truncate text-xs" style={{ color: "var(--course-text)" }}>{range && <span className="sm:hidden xl:inline"><bdi dir="ltr">{range}</bdi>{r.sub && " · "}</span>}{!open && !r.personal && !r.off && <>{r.time} · </>}{r.sub}</span>
           </a>
           {range ? <bdi className="hidden shrink-0 text-xs font-medium tabular-nums sm:block xl:hidden" style={{ color: "var(--course-text)" }}>{range}</bdi> : !r.personal && <AppIcon n={r.icon} className="text-[var(--course-text)]" />}
         </div>

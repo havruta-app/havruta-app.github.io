@@ -21,6 +21,10 @@ export interface PersonalDraft {
   notes: string;
   remindMin: number; // 0 = the general reminder times
   done?: boolean;
+  /** A deadline: `start` is when it closes and there is no end. */
+  until?: boolean;
+  /** The last day of something that takes several days (all-day only). */
+  endDate?: string;
 }
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -37,19 +41,20 @@ export function newDraft(day: Date, time?: string, kind: PersonalKind = time ? "
   const start = time ?? "10:00";
   const [h, m] = start.split(":").map(Number);
   const endMin = Math.min(h * 60 + m + 60, 23 * 60 + 59);
-  return { title: "", kind, date: dateKey(day), allDay: !time && (kind === "task" || kind === "homework"), start, end: `${pad(Math.floor(endMin / 60))}:${pad(endMin % 60)}`, courseId: "", notes: "", remindMin: 0 };
+  return { title: "", kind, date: dateKey(day), allDay: !time && (kind === "task" || kind === "homework"), until: kind === "homework" || undefined, start, end: `${pad(Math.floor(endMin / 60))}:${pad(endMin % 60)}`, courseId: "", notes: "", remindMin: 0 };
 }
 
 export function draftFromItem(p: PlannerItem): PersonalDraft {
   const s = new Date(p.due * 1000);
   const e = p.endAt ? new Date(p.endAt * 1000) : new Date(p.due * 1000 + 3600_000);
-  return { id: p.id, title: p.title, kind: p.kind ?? "homework", date: dateKey(s), allDay: !!p.allDay, start: timeKey(s), end: timeKey(e), courseId: p.courseId ?? "", notes: p.notes ?? "", remindMin: p.remindMin ?? 0, done: p.status === "done" };
+  return { id: p.id, title: p.title, kind: p.kind ?? "homework", date: dateKey(s), allDay: !!p.allDay, start: timeKey(s), end: timeKey(e), courseId: p.courseId ?? "", notes: p.notes ?? "", remindMin: p.remindMin ?? 0, done: p.status === "done",
+    until: ((p.kind ?? "homework") === "homework" && !p.allDay && !p.endAt) || undefined, endDate: p.allDay && p.endAt ? dateKey(new Date(p.endAt * 1000)) : undefined };
 }
 
 /** Draft → stored item. All-day items are due at 23:59 (like a deadline); timed ones start at `start`. */
 export function itemFromDraft(d: PersonalDraft, prev?: PlannerItem, now = Date.now()): PlannerItem {
   const due = d.allDay ? at(d.date, "23:59") : at(d.date, d.start);
-  let endAt = d.allDay ? undefined : at(d.date, d.end);
+  let endAt = d.allDay ? (d.endDate && d.endDate > d.date ? at(d.endDate, "23:59") : undefined) : d.until ? undefined : at(d.date, d.end);
   if (endAt !== undefined && endAt <= due) endAt = due + 3600;
   return {
     ...prev, deleted: undefined, // keeps what the dialog does not show: tags, and where the task came from

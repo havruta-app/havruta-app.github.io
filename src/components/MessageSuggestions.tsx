@@ -57,13 +57,26 @@ export default function MessageSuggestions({ onClose }: { onClose: () => void })
   const rows = [...list, ...aiItems.filter((a) => !list.some((x) => x.key === a.key))].map((c) => ({ ...c, ...edits[c.key] }));
   const edit = (key: string, p: Partial<Candidate>) => setEdits((e) => ({ ...e, [key]: { ...e[key], ...p } }));
 
-  async function approve(c: Candidate) {
+  /** "tomorrow" and "Mon 28.12" read better than a bare date. */
+  const near = (d: string) => { const n = Math.round((+new Date(`${d}T12:00:00`) - +new Date(new Date().setHours(12, 0, 0, 0))) / 864e5); return n === 0 ? t("brief.today") : n === 1 ? t("brief.tomorrow") : day(d); };
+  const hours = (x: { start: string; end: string }) => `\u2066${x.start}${x.end !== x.start ? `\u2060–\u2060${x.end}` : ""}\u2069`;
+  const what = (c: Candidate) => {
+    const s = c.slots?.[0], kind = s && t(`suggest.had.${s.kind}`);
+    if (c.intent === "cancel") return s ? t("suggest.do.cancelClass", { kind, when: `${near(c.date)} ${hours(s)}` }) : t("suggest.do.cancelNote", { date: near(c.date) });
+    if (c.intent === "update" && s) return t("suggest.do.updateClass", { kind, when: near(c.date), what: [t(`cal.change.${c.change!.what}`), c.change!.location, c.change!.what === "time" && `\u2066${c.start}\u2069`].filter(Boolean).join(" · ") });
+    if (!c.date) return t("suggest.pickDate");
+    if (c.was) { const same = c.was.slice(0, 10) === c.date, at = (d: string, h: string) => (same ? h : `${day(d)}${h !== c.start ? ` ${h}` : ""}`); return t("suggest.do.deadline", { name: c.title, from: at(c.was.slice(0, 10), c.was.slice(11)), to: same ? c.start : `${day(c.date)}${c.was.slice(11) !== c.start ? ` ${c.start}` : ""}` }); }
+    return t(`suggest.do.${c.intent === "update" ? "new" : c.intent ?? "new"}`, { date: day(c.date) });
+  };
+
+  async function approve(raw: Candidate) {
+    const c = raw.intent === "cancel" && !raw.slots ? { ...raw, title: t("suggest.cancelTitle", { title: raw.title }) } : raw;
     const done = await applyEvent(c, `${t("suggest.from")}: ${c.source.subject}\n${c.source.snippet}`), first = list.find((x) => x.key === c.key);
     setAiItems((x) => x.filter((y) => y.key !== c.key));
     const say = (x: Candidate) => `${x.intent ?? "new"} ${x.kind} ${x.date} ${x.allDay ? "" : x.start}`.trim();
     if (first) { void learn({ task: "date", text: c.source.snippet, said: say(first), want: say(c) }); if (c.intent !== "new") await dismiss([c.key]); }
-    const what = c.intent === "cancel" ? (done.missing ? "cancelNone" : "cancelled") : c.intent === "move" ? (done.missing ? "added" : "moved") : c.intent === "extend" && !done.missing ? "extended" : "added";
-    toast(t(`suggest.${what}`), 6000, { label: t("dnd.undo"), run: () => { void done.undo(); if (c.intent !== "new") void restore(c.key); } });
+    const said = c.intent === "cancel" ? (done.missing ? "cancelNone" : "cancelled") : c.intent === "update" && !done.missing ? "updated" : c.intent === "move" ? (done.missing ? "added" : "moved") : (c.intent === "extend" || c.target) && !done.missing ? "extended" : "added";
+    toast(t(`suggest.${said}`), 6000, { label: t("dnd.undo"), run: () => { void done.undo(); if (c.intent !== "new") void restore(c.key); } });
   }
 
   async function scanAi() {
@@ -87,7 +100,7 @@ export default function MessageSuggestions({ onClose }: { onClose: () => void })
           const kind = (PERSONAL_KINDS as string[]).includes(x.kind) ? x.kind as PersonalKind : "task";
           const timed = /^\d{2}:\d{2}$/.test(x.start ?? "");
           const key = `${m.courseId}|${x.date}|${timed ? x.start : ""}|${kind}`;
-          return [{ key, title: String(x.title ?? "").slice(0, 90), kind, date: x.date, allDay: !timed, start: timed ? x.start : "09:00", end: /^\d{2}:\d{2}$/.test(x.end ?? "") ? x.end : timed ? x.start : "10:00", courseId: m.courseId, source: { id: m.id, subject: m.subject, snippet: String(x.quote ?? "").slice(0, 220) } }];
+          return [{ key, title: String(x.title ?? "").slice(0, 90), kind, date: x.date, allDay: !timed, until: (timed && kind === "homework") || undefined, start: timed ? x.start : "09:00", end: /^\d{2}:\d{2}$/.test(x.end ?? "") ? x.end : timed ? x.start : "10:00", courseId: m.courseId, source: { id: m.id, subject: m.subject, snippet: String(x.quote ?? "").slice(0, 220) } }];
         }));
       }
       const found = JSON.parse(reply) as Candidate[];
@@ -111,11 +124,12 @@ export default function MessageSuggestions({ onClose }: { onClose: () => void })
           {rows.map((c) => (
             <li key={c.key} data-intent={c.intent ?? "new"} className="space-y-2 rounded-xl bg-slate-50 p-3 ring-1 ring-slate-200">
               {c.intent && c.intent !== "new" && <p className="flex flex-wrap items-center gap-2 text-sm font-medium text-slate-900">
-                <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${c.intent === "cancel" ? "pill-urgent" : c.intent === "move" ? "pill-warn" : "pill-ok"}`}>{t(`suggest.is.${c.intent}`)}</span>
+                <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${c.intent === "cancel" ? "pill-urgent" : c.intent === "move" || c.intent === "update" ? "pill-warn" : "pill-ok"}`}>{t(`suggest.is.${c.intent}`)}</span>
                 {c.oldDate && <span className="text-slate-500 line-through">{day(c.oldDate)}</span>}
-                <span>{day(c.date)}</span>
+                {c.was && <span className="text-slate-500 line-through">{day(c.was.slice(0, 10))} <bdi>{c.was.slice(11)}</bdi></span>}
+                {c.date ? <span>{day(c.date)}{c.target && <> <bdi>{c.start}</bdi></>}{c.slots && <> · {t(`suggest.kind.${c.slots[0].kind}`)} {hours(c.slots[0])}</>}</span> : <span>{t(c.shift === 7 ? "suggest.nextWeek" : "suggest.putOff")}</span>}
               </p>}
-              <div className="flex flex-wrap items-center gap-2">
+              {!c.slots && <><div className="flex flex-wrap items-center gap-2">
                 <Select value={c.kind} aria-label={t("pitem.kind")} onChange={(e) => edit(c.key, { kind: e.target.value as PersonalKind })} className="!w-auto !py-1 text-sm">
                   {PERSONAL_KINDS.map((k) => <option key={k} value={k}>{t(`pitem.k.${k}`)}</option>)}
                 </Select>
@@ -124,19 +138,23 @@ export default function MessageSuggestions({ onClose }: { onClose: () => void })
               <div className="flex flex-wrap items-center gap-2 text-sm">
                 <Input type="date" value={c.date} aria-label={t("pitem.date")} onChange={(e) => edit(c.key, { date: e.target.value })} className="!w-auto !py-1" />
                 <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={c.allDay} onChange={(e) => edit(c.key, { allDay: e.target.checked })} />{t("pitem.allDay")}</label>
-                {!c.allDay && <>
+                {c.allDay && c.endDate && <><span aria-hidden>–</span><Input type="date" min={c.date} value={c.endDate} aria-label={t("pitem.lastDay")} onChange={(e) => edit(c.key, { endDate: e.target.value })} className="!w-auto !py-1" /></>}
+                {!c.allDay && (c.until || c.kind === "homework") && <label className="flex items-center gap-1.5 text-xs">{t("brief.until")} <Input type="time" value={c.start} aria-label={t("pitem.until")} onChange={(e) => edit(c.key, { start: e.target.value, end: e.target.value })} className="!w-auto !py-1" /></label>}
+                {!c.allDay && !(c.until || c.kind === "homework") && <>
                   <Input type="time" value={c.start} aria-label={t("pitem.start")} onChange={(e) => edit(c.key, { start: e.target.value })} className="!w-auto !py-1" />
                   <span aria-hidden>–</span>
                   <Input type="time" value={c.end} aria-label={t("pitem.end")} onChange={(e) => edit(c.key, { end: e.target.value })} className="!w-auto !py-1" />
                 </>}
                 <span className="text-xs text-brand-700">{names.get(c.courseId) ?? ""}</span>
-              </div>
+              </div></>}
+              {c.slots && <p className="text-sm font-medium text-slate-900">{names.get(c.courseId) ?? ""}</p>}
+              {c.alt && <p className="text-xs text-slate-600" data-alt><AppIcon n="info" /> {t("suggest.alt")}{c.alt.time ? <> <bdi dir="ltr">{hours(c.alt.time)}</bdi></> : <>: <span dir="auto">{c.alt.quote}</span></>}</p>}
               <blockquote className="border-s-2 border-slate-100 ps-2 text-xs text-slate-600" dir="auto">
                 <a href={c.source.id.startsWith("mail:") ? `#/mail?m=${encodeURIComponent(c.source.id.slice(5))}` : `#/course/${encodeURIComponent(c.courseId)}?tab=forums&d=${encodeURIComponent(c.source.id)}`} className="font-medium text-slate-700 hover:underline">{c.source.subject}</a>
                 {c.source.snippet && <>: “{c.source.snippet}”</>}
               </blockquote>
               <div className="flex flex-wrap gap-2">
-                <Button className="!py-1" onClick={() => void approve(c)}><AppIcon n="check" /> {t(`suggest.do.${c.intent ?? "new"}`, { date: day(c.date) })}</Button>
+                <Button className="!py-1 text-start" disabled={!c.date} onClick={() => void approve(c)}><AppIcon n="check" /> {what(c)}</Button>
                 <Button variant="ghost" className="!py-1" onClick={() => { if (c.intent) void learn({ task: "date", text: c.source.snippet, said: `${c.intent} ${c.kind} ${c.date}`, want: "" }); void dismiss([c.key]); setAiItems((x) => x.filter((y) => y.key !== c.key)); }}>{t("suggest.dismiss")}</Button>
               </div>
             </li>

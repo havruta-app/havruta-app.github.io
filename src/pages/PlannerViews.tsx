@@ -7,8 +7,8 @@ import { useFocusTrap } from "../components/useFocusTrap";
 import { safeHref } from "../lib/safe";
 import { useTranslation } from "react-i18next";
 import { useLiveQuery } from "dexie-react-hooks";
-import { classInWeek, db, getKV, setKV, type ClassSlot, type Course, type PlannerItem, type StudyBlock } from "../db/db";
-import { KEEP_OLD, dueBetween, plannerDueId, type DueItem } from "../reminders";
+import { classOn, db, getKV, setKV, type ClassSlot, type Course, type PlannerItem, type StudyBlock } from "../db/db";
+import { KEEP_OLD, dueBetween, plannerDueId, type DueItem, onDay } from "../reminders";
 import { addDays, toMin, weekStart } from "../calendar/timetable";
 import { MS, atLocal, shiftDays, crunches, examClashes, schedule, type Planned } from "../planner/plan";
 import { Alert, Button, Card, Field, Input, Select } from "../components/ui";
@@ -31,7 +31,7 @@ export function expandClasses(classes: ClassSlot[], from: number, days: number) 
   const out: { start: number; end: number; c: ClassSlot }[] = [];
   for (let i = 0; i <= days; i++) {
     const d = new Date(startOfDay(from)); d.setDate(d.getDate() + i);
-    for (const c of classes) if (!c.deleted && c.day === d.getDay() && classInWeek(c, d)) out.push({ start: atLocal(d, toMin(c.start)), end: atLocal(d, toMin(c.end)), c });
+    for (const s of classes) { const c = classOn(s, d); if (c && !c.cancelled) out.push({ start: atLocal(d, toMin(c.start)), end: atLocal(d, toMin(c.end)), c }); }
   }
   return out;
 }
@@ -39,7 +39,7 @@ export function expandClasses(classes: ClassSlot[], from: number, days: number) 
 function useDue(from: number, to: number, sees: Sees) {
   const stamp = useLiveQuery(async () => `${await db.deadlines.count()}:${await db.assignments.count()}:${(await db.plannerItems.toArray()).map((p) => p.updatedAt).join()}:${(await db.kv.get("private.dueOverrides"))?.updatedAt ?? 0}:${(await getKV<string[]>(KEEP_OLD, [])).join()}`, []);
   const [due, setDue] = useState<DueItem[]>([]);
-  useEffect(() => { let live = true; void dueBetween(Math.floor(from / 1000), Math.floor(to / 1000), true).then((d) => { if (live) setDue(d); }); return () => { live = false; }; }, [from, to, stamp]);
+  useEffect(() => { let live = true; void dueBetween(Math.floor(from / 1000), Math.floor(to / 1000), true, { spans: true }).then((d) => { if (live) setDue(d); }); return () => { live = false; }; }, [from, to, stamp]);
   const hideMoodle = useLiveQuery(() => getKV<boolean>(HIDE_MOODLE, false), []) ?? false;
   return useMemo(() => due.filter((x) => sees(x.courseId) && (x.personal || !hideMoodle)), [due, sees, hideMoodle]);
 }
@@ -60,19 +60,19 @@ function Crunch({ due }: { due: DueItem[] }) {
   );
 }
 
-interface DayRow { key: string; look: CalLook; name: string; time: string; at: number; done?: boolean; late?: boolean; course?: string; where?: string; drag?: DueItem; href?: string; personal?: string }
+interface DayRow { key: string; look: CalLook; name: string; time: string; at: number; done?: boolean; late?: boolean; course?: string; where?: string; drag?: DueItem; /** An i18n key: cancelled, or what is different that day. */ note?: string; href?: string; personal?: string }
 
 /** Everything on one day: what must be handed in or taken first, then the day by the clock. */
 export function dayRows(d: Date, src: { due: DueItem[]; blocks: StudyBlock[]; classes: ClassSlot[] }, look: CalendarLook, className: (c: ClassSlot) => string, lang: string): DayRow[] {
   const k = dayKey(d.getTime()), time = (ms: number) => new Date(ms).toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" });
-  const due = src.due.filter((x) => dayKey(x.due * 1000) === k).map((x): DayRow => {
+  const due = src.due.filter((x) => onDay(x, d)).map((x): DayRow => {
     const l = look.ofDue(x), p = x.personal;
     return { key: x.id, look: l, name: x.name, course: x.courseName, done: p?.done, late: !p && x.due * 1000 < Date.now(), drag: x, at: x.due * 1000,
       time: p?.allDay ? "" : p?.end ? `${time(x.due * 1000)}–${time(p.end * 1000)}` : time(x.due * 1000), ...(p ? { personal: p.id } : { href: x.url }) };
   }).sort((a, b) => Number(b.look.type === "exam") - Number(a.look.type === "exam") || a.at - b.at);
   const rest = [
     ...src.blocks.filter((b) => !b.deleted && dayKey(b.start) === k).map((b): DayRow => ({ key: b.id, look: look.ofStudy(b), name: b.title, at: b.start, time: `${time(b.start)}–${time(b.end)}`, href: `#/focus?block=${encodeURIComponent(b.id)}` })),
-    ...src.classes.filter((c) => !c.deleted && c.day === d.getDay() && classInWeek(c, d)).map((c): DayRow => ({ key: c.id, look: look.ofClass(c), name: className(c), where: c.location, at: atLocal(d, toMin(c.start)), time: `${c.start}–${c.end}` })),
+    ...src.classes.flatMap((x) => classOn(x, d) ?? []).map((c): DayRow => ({ late: c.cancelled, note: c.cancelled ? "cal.cancelled" : c.change && `cal.change.${c.change.what}`, key: c.id, look: look.ofClass(c), name: className(c), where: c.location, at: atLocal(d, toMin(c.start)), time: `${c.start}–${c.end}` })),
   ].sort((a, b) => a.at - b.at);
   return [...due, ...rest];
 }
@@ -87,7 +87,7 @@ function DaySheet({ day, rows, onClose, onItem, onAdd, onWeek }: { day: Date; ro
     <span aria-hidden className="shrink-0"><AppIcon n={r.done ? "check" : r.look.icon} /></span>
     <span className="min-w-0 flex-1">
       <span className={`block font-semibold ${r.done || r.late ? "line-through" : ""}`}>{r.name}</span>
-      <span className="block text-xs">{[t(`cal.type.${r.look.type}`), r.course !== r.name && r.course, r.where].filter(Boolean).join(" · ")}</span>
+      <span className="block text-xs">{[t(`cal.type.${r.look.type}`), r.note && t(r.note), r.course !== r.name && r.course, r.where].filter(Boolean).join(" · ")}</span>
     </span>
     {r.time && <bdi dir="ltr" className="shrink-0 text-xs font-medium tabular-nums">{r.time}</bdi>}
   </>;
@@ -208,7 +208,7 @@ export function AgendaView({ courses, sees }: { courses: Course[]; sees: Sees })
               <li key={r.key} data-tone={r.look.tone}>
                 <Row href={r.href ?? r.drag?.url} style={calStyle(r.look)} className="flex items-center gap-2.5 rounded-lg px-2.5 py-1.5">
                   <span aria-hidden className="shrink-0"><AppIcon n={r.done ? "check" : r.look.icon} /></span>
-                  <span className="min-w-0 flex-1"><span className={`font-semibold ${r.done ? "line-through" : ""}`}>{r.name}</span>{[r.course !== r.name && r.course, r.where].filter(Boolean).map((x) => <span key={String(x)} className="text-xs"> · {x}</span>)}
+                  <span className="min-w-0 flex-1"><span className={`font-semibold ${r.done || r.note === "cal.cancelled" ? "line-through" : ""}`}>{r.name}</span>{[r.note && t(r.note), r.course !== r.name && r.course, r.where].filter(Boolean).map((x) => <span key={String(x)} className="text-xs"> · {x}</span>)}
                     {r.drag?.overrideReason && <span className="ms-1 whitespace-nowrap rounded-full bg-violet-100 px-1.5 text-xs font-normal text-violet-800">{t(`extend.tag.${r.drag.overrideReason}`)}</span>}</span>
                   {r.time && <bdi dir="ltr" className="shrink-0 text-xs font-medium tabular-nums">{r.time}</bdi>}
                 </Row>

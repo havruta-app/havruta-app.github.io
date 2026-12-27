@@ -4,9 +4,10 @@
  * event a later message moved or cancelled is not offered with its old date. Runs on the device. Every suggestion keeps
  * the sentence it came from, and nothing reaches the calendar without an approval.
  */
+import type { ClassSlot } from "../db/db";
 import type { PersonalKind } from "../planner/personal";
 import { cosine, vectors } from "../algorithms/hebrewText";
-import { datesIn, kindIn, sentences, timeIn, understand, type Intent } from "../algorithms/messageIntent";
+import { datesIn, kindIn, sentences, timeIn, understand, type Change, type Intent } from "../algorithms/messageIntent";
 
 export type CardIntent = Exclude<Intent, "grades">;
 export interface Candidate {
@@ -24,6 +25,19 @@ export interface Candidate {
   oldDate?: string; addHours?: number;
   /** The assignment that got more time (calendar/applyEvent.ts). */
   target?: string;
+  /** The last day, when it takes several days. */
+  endDate?: string;
+  /** `start` is when it closes; there is no end ("עד 11:30"). */
+  until?: boolean;
+  /** The classes in the timetable it is about, on `date`. */
+  slots?: { id: string; kind: ClassSlot["kind"]; start: string; end: string }[];
+  change?: Change;
+  alt?: { time: { start: string; end: string } | null; quote: string };
+  /** Put off without a date: this many days after what is in the calendar. Without a match the student chooses the date. */
+  shift?: number;
+  /** The date a known deadline has now, "yyyy-mm-dd HH:MM". */
+  was?: string;
+  sent?: number;
   confidence?: number;
   source: { id: string; subject: string; snippet: string };
 }
@@ -67,17 +81,19 @@ export function extractCandidates(msgs: SourceMsg[], opts: { now?: Date; known?:
       if (oldDate) after.push(`${c}|${oldDate}|${e.kind}`);
       if (e.intent !== "new" && no) after.push(`${c}|#${no}`);
       if (e.intent !== "new") after.push(`${c}|${date}|${e.kind}`);
-      if (date && date < today) continue;
+      const last = e.endDate ? ymd(e.endDate) : date, over = last === today && !!e.time && `${pad(now.getHours())}:${pad(now.getMinutes())}` > e.time.end;
+      if (date && (last < today || over)) continue; // read by when it was sent, so it may be long gone
+      if (!date && !e.addHours && !e.shift && e.intent !== "update") continue; // no date, no card: never "today"
       if (settled.has(`${c}|${date}|${e.kind}`) || (no && settled.has(`${c}|#${no}`) && e.kind === "homework")) continue;
       const same = `${c}|${date}|${e.kind}|${e.addHours ?? ""}`; // the time may be missing in one of two messages
       const twin = seen.has(same) && [...out.values()].find((x) => x.courseId === c && x.date === date && x.kind === e.kind);
       if (seen.has(same) && !(twin && !twin.allDay && e.time && twin.start !== e.time.start)) continue;
-      const base = `${c}|${date}|${e.time?.start ?? ""}|${e.kind}`, key = e.intent === "new" ? base : `${e.intent}:${base}${e.addHours ? `|+${e.addHours}|${msg.id}` : ""}`;
+      const base = `${c}|${date}|${e.time?.start ?? ""}|${e.kind}`, key = e.intent === "new" ? base : `${e.intent}:${base}${e.addHours ? `|+${e.addHours}|${msg.id}` : date ? "" : `|${msg.id}`}`;
       if (out.has(key) || opts.dismissed?.has(key) || (e.intent !== "cancel" && opts.known?.has(base))) continue;
       seen.add(same);
       out.set(key, {
         key, title: titleFor(e.quote, msg.subject, e.kind), kind: e.kind, date, allDay: !e.time, start: e.time?.start ?? "09:00", end: e.time?.end ?? "10:00", courseId: c,
-        intent: e.intent, oldDate, addHours: e.addHours, confidence: e.confidence, source: { id: msg.id, subject: msg.subject, snippet: e.quote },
+        intent: e.intent, oldDate, addHours: e.addHours, endDate: e.endDate && ymd(e.endDate), until: e.cutoff, change: e.change, alt: e.alt, shift: e.shift, sent: msg.created, confidence: e.confidence, source: { id: msg.id, subject: msg.subject, snippet: e.quote },
       });
     }
     for (const x of after) settled.add(x);

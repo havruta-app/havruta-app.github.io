@@ -4,7 +4,7 @@
  * user's other calendars. Event ids are derived from Havruta ids, so syncing again updates the same
  * events; events Havruta made last time that are gone now are deleted. Runs only on the user's click.
  */
-import { classInWeek, db, getKV, setKV, type ClassSlot } from "../db/db";
+import { classInWeek, classOn, db, getKV, setKV, type ClassSlot } from "../db/db";
 import type { DueItem } from "../reminders";
 import { within } from "../util/timeout";
 import { termAt, termDates } from "../schedule/semesterDates";
@@ -54,16 +54,25 @@ export function buildEvents(classes: ClassSlot[], due: DueItem[], o: { tz: strin
     out.push({ key: `class:${c.id}`, body: {
       summary: c.title, location: c.location || undefined, description: c.who || undefined,
       start: { dateTime: localIso(s), timeZone: o.tz }, end: { dateTime: localIso(e), timeZone: o.tz },
-      recurrence: [`RRULE:FREQ=WEEKLY;UNTIL=${until.replace(/-/g, "")}T235959Z`, ...(c.off ?? []).map((d) => `EXDATE;TZID=${o.tz}:${d.replace(/-/g, "")}T${String(sh).padStart(2, "0")}${String(sm).padStart(2, "0")}00`)], colorId: c.kind === "tutorial" ? "2" : c.kind === "lab" ? "6" : "9",
+      recurrence: [`RRULE:FREQ=WEEKLY;UNTIL=${until.replace(/-/g, "")}T235959Z`, ...[...new Set([...(c.off ?? []), ...Object.keys(c.changes ?? {})])].map((d) => `EXDATE;TZID=${o.tz}:${d.replace(/-/g, "")}T${String(sh).padStart(2, "0")}${String(sm).padStart(2, "0")}00`)], colorId: c.kind === "tutorial" ? "2" : c.kind === "lab" ? "6" : "9",
       reminders: rings(o.classMin ? [o.classMin] : []),
     } });
+    // A day that is different is taken out of the series and stands on its own.
+    for (const d of Object.keys(c.changes ?? {})) {
+      const x = classOn(c, new Date(`${d}T12:00:00`)); if (!x || x.cancelled) continue;
+      out.push({ key: `class:${c.id}:${d}`, body: {
+        summary: c.title, location: x.location || undefined, description: [x.change?.note, c.who].filter(Boolean).join("\n") || undefined,
+        start: { dateTime: `${d}T${x.start}:00`, timeZone: o.tz }, end: { dateTime: `${d}T${x.end}:00`, timeZone: o.tz },
+        colorId: c.kind === "tutorial" ? "2" : c.kind === "lab" ? "6" : "9", reminders: rings(o.classMin ? [o.classMin] : []),
+      } });
+    }
   }
   for (const i of due) {
     if (i.personal?.done) continue;
     const at = new Date(i.due * 1000);
     const link = `${o.site}${i.url}`;
     let start: Record<string, string>, end: Record<string, string>;
-    if (i.personal?.allDay) { const n = new Date(at); n.setDate(n.getDate() + 1); start = { date: dayIso(at) }; end = { date: dayIso(n) }; }
+    if (i.personal?.allDay) { const n = new Date(at); if (i.personal.end) n.setTime(i.personal.end * 1000); n.setDate(n.getDate() + 1); start = { date: dayIso(at) }; end = { date: dayIso(n) }; }
     else if (i.personal?.end) { start = { dateTime: localIso(at), timeZone: o.tz }; end = { dateTime: localIso(new Date(i.personal.end * 1000)), timeZone: o.tz }; }
     else if (i.personal && i.personal.kind !== "homework") { start = { dateTime: localIso(at), timeZone: o.tz }; end = { dateTime: localIso(new Date(at.getTime() + 3600_000)), timeZone: o.tz }; }
     else { start = { dateTime: localIso(new Date(at.getTime() - 1800_000)), timeZone: o.tz }; end = { dateTime: localIso(at), timeZone: o.tz }; }

@@ -7,9 +7,9 @@ import { useFocusTrap } from "../components/useFocusTrap";
 import { useTranslation } from "react-i18next";
 import { useOverrides } from "../components/Reminders";
 import { useLiveQuery } from "dexie-react-hooks";
-import { classInWeek, db, getKV, setKV, type ClassSlot } from "../db/db";
+import { classOn, db, getKV, setKV, type ClassSlot, type ClassToday } from "../db/db";
 import { termAt, termDates } from "../schedule/semesterDates";
-import { KEEP_OLD, dueBetween, type DueItem } from "../reminders";
+import { KEEP_OLD, dueBetween, type DueItem, onDay } from "../reminders";
 import { calStyle, calendarLook, type CalLook } from "../calendar/look";
 import { toneVars } from "../components/ui/palette";
 import { Alert, Button, Card, Field, Input, PageTitle } from "../components/ui";
@@ -101,13 +101,13 @@ export function CalendarPage() {
   const due = allDue.filter((x) => sees(x.courseId) && (x.personal || !hideMoodle));
   const overrides = useOverrides();
   const weekEnd = addDays(anchor, 7);
-  useEffect(() => { let live = true; void dueBetween(anchor.getTime() / 1000, weekEnd.getTime() / 1000, true).then((d) => { if (live) setDue(d); }); return () => { live = false; }; }, [anchor.getTime(), stamp, JSON.stringify(overrides)]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { let live = true; void dueBetween(anchor.getTime() / 1000, weekEnd.getTime() / 1000, true, { spans: true }).then((d) => { if (live) setDue(d); }); return () => { live = false; }; }, [anchor.getTime(), stamp, JSON.stringify(overrides)]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const isTimed = (x: DueItem) => !!x.personal && !x.personal.allDay && !!x.personal.end;
-  const dueByDay = (d: number) => due.filter((x) => new Date(x.due * 1000).getDay() === d).sort((a, b) => a.due - b.due);
+  const dueByDay = (d: number) => due.filter((x) => onDay(x, addDays(anchor, (d - anchor.getDay() + 7) % 7))).sort((a, b) => a.due - b.due);
   const chipsByDay = (d: number) => dueByDay(d).filter((x) => !isTimed(x));
   const timedByDay = (d: number) => dueByDay(d).filter(isTimed);
-  const classesByDay = (d: number) => classes.filter((c) => c.day === d && classInWeek(c, addDays(anchor, (d - anchor.getDay() + 7) % 7)));
+  const classesByDay = (d: number): ClassToday[] => classes.flatMap((c) => classOn(c, addDays(anchor, (d - anchor.getDay() + 7) % 7)) ?? []);
   const blocks = (useLiveQuery(() => db.studyBlocks.where("start").between(anchor.getTime(), weekEnd.getTime()).toArray(), [anchor.getTime()]) ?? []).filter((b) => !b.deleted && sees(b.courseId));
   const blocksByDay = (d: number) => blocks.filter((b) => new Date(b.start).getDay() === d);
   const minOf = (ms: number) => { const x = new Date(ms); return x.getHours() * 60 + x.getMinutes(); };
@@ -139,7 +139,7 @@ export function CalendarPage() {
     if (!slots.length) { toast(t("cal.importNone")); return; }
     const at = Date.now();
     const had = await db.classes.bulkGet(slots.map(slotId));
-    await db.classes.bulkPut(slots.map((s, i) => ({ ...s, id: slotId(s), source: "ics" as const, off: had[i]?.off, updatedAt: at })));
+    await db.classes.bulkPut(slots.map((s, i) => ({ ...s, id: slotId(s), source: "ics" as const, off: had[i]?.off, changes: had[i]?.changes, updatedAt: at })));
     toast(t("cal.imported", { count: slots.length }));
   }
 
@@ -148,7 +148,7 @@ export function CalendarPage() {
   const openItem = (id: string) => void db.plannerItems.get(id).then((p) => p && setPdraft(draftFromItem(p)));
   /** Nothing else at that time: the block may take the whole width of the day. */
   const alone = (d: number, from: number, to: number, id: string) => ![
-    ...classesByDay(d).map((c) => ({ id: c.id, a: toMin(c.start), b: toMin(c.end) })),
+    ...classesByDay(d).filter((c) => !c.cancelled).map((c) => ({ id: c.id, a: toMin(c.start), b: toMin(c.end) })),
     ...blocksByDay(d).map((b) => ({ id: b.id, a: minOf(b.start), b: minOf(b.start) + (b.end - b.start) / 60000 })),
     ...timedByDay(d).map((x) => ({ id: x.id, a: minOf(x.due * 1000), b: minOf(x.due * 1000) + (x.personal!.end! - x.due) / 60 })),
   ].some((o) => o.id !== id && o.a < minOf(from) + (to - from) / 60000 && o.b > minOf(from));
@@ -162,7 +162,7 @@ export function CalendarPage() {
           <label className={row ? "grid h-12 w-11 shrink-0 place-items-center" : "contents"}><input type="checkbox" checked={p.done} onChange={(e) => { if (e.target.checked) celebrateAt(e.target); void setDone(p.id, e.target.checked); }} onClick={(e) => e.stopPropagation()}
             aria-label={t("pitem.done")} className={row ? "tick" : "h-3.5 w-3.5 shrink-0 accent-emerald-600"} /></label>
           <button type="button" onClick={() => openItem(p.id)} className={`min-w-0 flex-1 truncate text-start ${row ? "min-h-12 font-medium" : ""} ${p.done ? "line-through" : ""}`}>
-            {!p.allDay && `${timeOf(x.due)} · `}{x.name}
+            {!p.allDay && `${p.kind === "homework" ? `${t("brief.until")} ` : ""}${timeOf(x.due)} · `}{x.name}
           </button>
         </div>
       );
@@ -224,14 +224,15 @@ export function CalendarPage() {
     );
   };
 
-  const ClassBlock = ({ c, style }: { c: ClassSlot; style?: React.CSSProperties }) => {
+  const ClassBlock = ({ c, style }: { c: ClassToday; style?: React.CSSProperties }) => {
     const l = look.ofClass(c);
     return (
-      <button type="button" onClick={() => setDraft({ ...c, days: [c.day], location: c.location ?? "" })} style={{ ...calStyle(l), ...style }}
+      <button type="button" data-off={c.cancelled} title={c.change?.note} onClick={() => { const w = classes.find((x) => x.id === c.id)!; setDraft({ ...w, days: [w.day], location: w.location ?? "" }); }} style={{ ...calStyle(l), ...style, ...(c.cancelled ? { opacity: 0.65 } : {}) }}
         className="overflow-hidden rounded-lg p-1.5 text-start text-xs leading-tight transition hover:z-10 hover:shadow-md">
-        <div className="font-semibold"><span aria-hidden><AppIcon n={l.icon} /></span> {c.title}</div>
-        <div><bdi dir="ltr">{c.start}–{c.end}</bdi></div>
-        {c.location && <div className="truncate"><AppIcon n="place" /> {c.location}</div>}
+        <div className={`font-semibold ${c.cancelled ? "line-through" : ""}`}><span aria-hidden><AppIcon n={l.icon} /></span> {c.title}</div>
+        {(c.cancelled || c.change) && <div className={`w-fit max-w-full truncate rounded-full px-1.5 text-[11px] font-semibold ${c.cancelled ? "pill-urgent" : "pill-warn"}`}>{t(c.cancelled ? "cal.cancelled" : `cal.change.${c.change!.what}`)}{!c.cancelled && c.change?.location && ` · ${c.change.location}`}</div>}
+        <div className={c.cancelled ? "line-through" : ""}><bdi dir="ltr">{c.start}–{c.end}</bdi></div>
+        {c.location && !c.change?.location && <div className="truncate"><AppIcon n="place" /> {c.location}</div>}
       </button>
     );
   };
@@ -406,7 +407,7 @@ function ClassDialog({ draft, onClose }: { draft: Draft; onClose: () => void }) 
 
   async function save() {
     const at = Date.now();
-    const base = { courseId: d.courseId || undefined, title: d.title.trim(), start: d.start, end: d.end, kind: d.kind, location: d.location?.trim() || undefined, who: d.who, from: d.from || undefined, until: d.until || undefined, updatedAt: at };
+    const base = { courseId: d.courseId || undefined, title: d.title.trim(), start: d.start, end: d.end, kind: d.kind, location: d.location?.trim() || undefined, who: d.who, off: d.off, changes: d.changes, from: d.from || undefined, until: d.until || undefined, updatedAt: at };
     if (editing) await db.classes.put({ ...base, id: d.id!, day: d.days[0], source: "manual" });
     else await db.classes.bulkPut(d.days.map((day) => ({ ...base, day, id: `cls:${crypto.randomUUID()}`, source: "manual" as const })));
     onClose();
@@ -458,6 +459,11 @@ function ClassDialog({ draft, onClose }: { draft: Draft; onClose: () => void }) 
           </div>
           {!!d.from && !!d.until && d.from > d.until && <p className="text-sm text-red-600">{t("schedule.imp.badDates")}</p>}
           <Field label={t("cal.location")}><Input value={d.location ?? ""} onChange={(e) => set({ location: e.target.value })} placeholder={t("cal.locationPh")} /></Field>
+          {!!(d.off?.length || Object.keys(d.changes ?? {}).length) && <ul className="space-y-1 rounded-xl bg-slate-50 p-3 text-sm" aria-label={t("cal.single")}>
+            {[...(d.off ?? []).map((k) => [k, t("cal.cancelled"), ""]), ...Object.entries(d.changes ?? {}).map(([k, x]) => [k, [t(`cal.change.${x.what}`), x.location, x.start].filter(Boolean).join(" · "), x.note ?? ""])].sort().map(([k, what, note]) => (
+              <li key={k + what} className="flex items-start gap-2"><span className="min-w-0 flex-1"><b>{new Date(`${k}T12:00:00`).toLocaleDateString(i18n.language, { weekday: "short", day: "numeric", month: "numeric" })}</b> · {what}{note && <span className="block text-xs text-slate-600" dir="auto">{note}</span>}</span>
+                <button type="button" className="act shrink-0" onClick={() => set({ off: d.off?.filter((x) => x !== k), changes: Object.fromEntries(Object.entries(d.changes ?? {}).filter(([x]) => x !== k)) })}>{t("cal.asUsual")}</button></li>))}
+          </ul>}
           <div className="flex gap-2 pt-2">
             <Button type="submit" disabled={!valid} className="flex-1">{t("common.save")}</Button>
             <Button type="button" variant="subtle" onClick={onClose}>{t("common.cancel")}</Button>

@@ -68,6 +68,7 @@ npm run check:bundle  # initial JS ≤ 480,000 B raw / 155,000 B gzip; CSS ≤ 1
 - `docs/` architecture, security model, launch checklist, social content.
 
 ## Algorithms (no AI, on the device)
+- Messages to the calendar: `messageIntent` says what a message asks (dates by when it was sent, "עד 11:30" is a cutoff, an optional alternative is only a remark), `calendar/extract.ts` makes one list, `calendar/applyEvent.ts` `withTargets` finds the class or assignment it is about and drops what is already there. No date in the message means no date on the card, never today. One day of a weekly class: `off` (cancelled) and `changes` on ClassSlot; read it with `classOn(c, day)`, not by hand.
 - `src/algorithms/`: Hebrew text and search (`hebrewText`), what a message asks (`messageIntent`), the student's corrections (`feedback`). Also `src/mail/match.ts`, `src/moodle/recordings.ts`, `src/flashcards/fsrs.ts` (FSRS-5, checked against the published package), `src/planner/learn.ts` and `plan.ts`.
 - `npm run test:algo` prints the scores; `npm test` fails below the floors. Read `src/algorithms/__benchmarks__/README.md` first: when changing a rule, write new examples before looking at what fails, and report the first score.
 - `tinyNet.ts` is trained by `scripts/tiny-clf/train.mjs` and is not used by the app: `gate.test.ts` found it does not beat the rules. Do not wire it in unless the gate passes.

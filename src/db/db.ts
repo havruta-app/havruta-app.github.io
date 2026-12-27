@@ -226,15 +226,27 @@ export interface ClassSlot {
   /** Where a timetable class's dates came from (schedule/semesterDates.ts). */
   bound?: "user" | "catalog" | "exams" | "default";
   who?: string;
-  /** Days it was cancelled, yyyy-mm-dd: not shown on them. */
+  /** Days it was cancelled, yyyy-mm-dd: crossed out on the calendar, and free time everywhere else. */
   off?: string[];
+  /** What is different on one day only, by yyyy-mm-dd: another teacher, room or hour. The rest of the semester stays. */
+  changes?: Record<string, ClassChange>;
   updatedAt: number;
   deleted?: boolean; // kept as a marker so a cloud backup does not bring it back
 }
 
+export interface ClassChange { what: "sub" | "room" | "time"; location?: string; start?: string; end?: string; note?: string }
+const isoDay = (day: Date) => `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
+export type ClassToday = ClassSlot & { cancelled?: boolean; change?: ClassChange };
+/** The class as it is on `day`: its room and hours that day, or cancelled. Null when it has nothing to do with the day. */
+export function classOn(c: ClassSlot, day: Date): ClassToday | null {
+  if (c.deleted || c.day !== day.getDay() || !classInWeek({ ...c, off: undefined }, day)) return null;
+  const k = isoDay(day), x = c.changes?.[k];
+  return { ...c, ...(x?.start && x.end ? { start: x.start, end: x.end } : {}), location: x?.location ?? c.location, change: x, cancelled: c.off?.includes(k) || undefined };
+}
+
 /** Whether a weekly class takes place on `day` (always, unless it has teaching dates). A timetable class with no last day never runs past 16 weeks. */
 export function classInWeek(c: Pick<ClassSlot, "from" | "until" | "off"> & { source?: string; updatedAt?: number }, day: Date): boolean {
-  const iso = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
+  const iso = isoDay(day);
   if (c.source === "timetable" && !c.until && +day - (c.from ? +new Date(c.from) : c.updatedAt ?? 0) > 112 * 864e5) return false;
   if (c.off?.includes(iso)) return false;
   return (!c.from || iso >= c.from) && (!c.until || iso <= c.until);

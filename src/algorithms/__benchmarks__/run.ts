@@ -16,13 +16,32 @@ export function tally(s: Score, label: string, got: string[], want: string[]) {
 }
 const dm = (d: Date) => `${d.getDate()}.${d.getMonth() + 1}`;
 const hhmm = (t?: { start: string } | null) => (t ? ` ${t.start.replace(/^0/, "")}` : "");
-export const LETTER = { new: "N", move: "M", cancel: "C", extend: "E", grades: "G" } as const;
+export const LETTER = { update: "U", new: "N", move: "M", cancel: "C", extend: "E", grades: "G" } as const;
 /** An event in the short form of the example set. */
-export const label = (e: MsgEvent) => (e.intent === "grades" ? "G" : e.intent === "cancel" ? `C ${e.date ? dm(e.date) : "-"}` : e.intent === "extend" && !e.date ? `E +${e.addHours}h` : `${LETTER[e.intent]} ${e.intent === "move" ? `${e.oldDate ? dm(e.oldDate) : "?"}>` : ""}${e.date ? dm(e.date) : "?"}${hhmm(e.time)}`);
+export const label = (e: MsgEvent) => (e.intent === "grades" ? "G" : e.intent === "update" ? `U ${e.change!.what} ${e.date ? dm(e.date) : "-"}` : e.intent === "cancel" ? `C ${e.date ? dm(e.date) : "-"}` : e.intent === "extend" && !e.date ? `E +${e.addHours}h` : `${LETTER[e.intent]} ${e.intent === "move" ? `${e.oldDate ? dm(e.oldDate) : "?"}>` : ""}${e.date ? dm(e.date) : "?"}${hhmm(e.time)}`);
 const today = new Date(NOW.getFullYear(), NOW.getMonth(), NOW.getDate()).getTime();
 export function messages(cases: MsgCase[], read: (text: string, subject: string) => string[] = (t, s) => understand(t, s, NOW).filter((e) => !e.date || e.date.getTime() >= today).map(label)): Score {
   const s = blank();
   for (const [text, want, subject = ""] of cases) tally(s, text, read(text, subject), want);
+  return s;
+}
+
+import type { LiveCase } from "./live";
+const dates = (e: MsgEvent) => (e.date ? ` ${dm(e.date)}${e.endDate ? `-${dm(e.endDate)}` : ""}` : " -");
+const clock = (t: { start: string; end: string }, ends?: boolean) => { const z = (x: string) => x.replace(/^0/, ""); return ` ${ends ? "<" : ""}${z(t.start)}${!ends && e2h(t) !== 60 && t.end !== t.start ? `-${z(t.end)}` : ""}`; };
+const e2h = (t: { start: string; end: string }) => { const m = (x: string) => +x.slice(0, 2) * 60 + +x.slice(3); return m(t.end) - m(t.start); };
+/** The fuller labels of live.ts. An hour's length is what a single hour is given, so it is not shown as a range. */
+export const liveLabel = (e: MsgEvent): string => {
+  if (e.intent === "grades") return "G";
+  const at = e.time ? clock(e.time, e.cutoff) : "", put = e.shift ? ` +${e.shift}d` : "";
+  if (e.intent === "cancel") return `C${dates(e)}${e.alt ? ` alt${e.alt.time ? clock(e.alt.time) : ""}` : ""}`;
+  if (e.intent === "update") return `U ${e.change!.what}${dates(e)}${e.change!.what === "time" ? at : ""}`;
+  if (e.intent === "extend") return e.date ? `E${dates(e)}${at}` : `E +${(e.addHours ?? 0) / 24}d`;
+  return e.intent === "move" ? `M${put || ` ${e.oldDate ? dm(e.oldDate) : "?"}>${e.date ? dm(e.date) : "?"}${at}`}` : `N${dates(e)}${at}`;
+};
+export function live(cases: LiveCase[], of = liveLabel): Score {
+  const s = blank();
+  for (const [sent, text, want, subject = ""] of cases) tally(s, `${sent.slice(5, 10)} ${text}`, understand(text, subject, new Date(sent)).map(of), want);
   return s;
 }
 

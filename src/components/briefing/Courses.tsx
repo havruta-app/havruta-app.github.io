@@ -1,7 +1,7 @@
 /** The courses, each in its own color, and an exam that is close. */
 import { useTranslation } from "react-i18next";
 import { useLiveQuery } from "dexie-react-hooks";
-import { classInWeek, db, getKV, type Course } from "../../db/db";
+import { classOn, db, getKV, type Course } from "../../db/db";
 import { courseName, isHidden, setHidden, useCoursePrefs } from "../../courses/prefs";
 import { isDone } from "../../moodle/submission";
 import { courseLook } from "../look";
@@ -31,7 +31,7 @@ export function CoursesStrip({ courses }: { courses: Course[] }) {
       let next = "";
       for (let n = 0; n < 7 && !next; n++) {
         const day = daysOn(startOfDay(now), n, 3);
-        const slot = slots.filter((x) => !x.deleted && x.courseId === c.id && x.day === day.getDay() && classInWeek(x, day) && (n > 0 || toMin(x.start) > nowMin)).sort((a, b) => toMin(a.start) - toMin(b.start))[0];
+        const slot = slots.flatMap((x) => (x.courseId === c.id ? classOn(x, day) ?? [] : [])).filter((x) => !x.cancelled && (n > 0 || toMin(x.start) > nowMin)).sort((a, b) => toMin(a.start) - toMin(b.start))[0];
         if (slot) next = `${t(`cal.kinds.${slot.kind}`)} · ${n === 0 ? t("brief.today") : n === 1 ? t("brief.tomorrow") : new Intl.DateTimeFormat(lang === "he" ? "he-IL" : "en-GB", { weekday: "long" }).format(day)} ${slot.start}`;
       }
       out[c.id] = { recs: findRecordings(sections).length + (block?.links.length ?? 0) + (block?.hasBlock ? 1 : 0), done, all: known.length, pct: known.length ? Math.round((done / known.length) * 100) : null, credits: meta[c.id]?.credits, next };

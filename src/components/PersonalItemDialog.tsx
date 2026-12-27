@@ -39,7 +39,7 @@ export function PersonalItemDialog({ draft, onClose, onWeeklyClass }: { draft: P
         <form className="mt-3 space-y-3" onSubmit={(e) => { e.preventDefault(); void save(); }}>
           <div role="radiogroup" aria-label={t("pitem.kind")} className="grid grid-cols-4 gap-1 rounded-xl bg-slate-100 p-1">
             {PERSONAL_KINDS.map((k) => (
-              <button key={k} type="button" role="radio" aria-checked={d.kind === k} onClick={() => set({ kind: k, allDay: k === "meeting" ? false : d.allDay })}
+              <button key={k} type="button" role="radio" aria-checked={d.kind === k} onClick={() => set({ kind: k, allDay: k === "meeting" ? false : d.allDay, until: k === "homework" || undefined })}
                 className={`flex min-h-12 flex-col items-center justify-center rounded-lg text-[11px] transition ${d.kind === k ? "bg-white font-semibold text-brand-700 shadow-sm" : "text-slate-600 hover:text-slate-900"}`}>
                 <span aria-hidden className="text-base"><AppIcon n={KIND_ICON[k]} /></span>{t(`pitem.k.${k}`)}
               </button>
@@ -56,7 +56,11 @@ export function PersonalItemDialog({ draft, onClose, onWeeklyClass }: { draft: P
               <input type="checkbox" checked={d.allDay} onChange={(e) => set({ allDay: e.target.checked })} className="h-4 w-4" /> {t("pitem.allDay")}
             </label>
           </div>
-          {!d.allDay && (
+          {d.allDay && (d.endDate || d.kind === "exam") && (
+            <label className="block text-sm font-medium text-slate-700">{t("pitem.lastDay")}<input type="date" min={d.date} value={d.endDate ?? ""} onChange={(e) => set({ endDate: e.target.value || undefined })} className={field} /></label>
+          )}
+          {!d.allDay && d.until && <label className="block text-sm font-medium text-slate-700">{t("pitem.until")}<input type="time" value={d.start} onChange={(e) => set({ start: e.target.value })} className={field} /></label>}
+          {!d.allDay && !d.until && (
             <div className="grid grid-cols-2 gap-2">
               <label className="block text-sm font-medium text-slate-700">{t("pitem.start")}<input type="time" value={d.start} onChange={(e) => set({ start: e.target.value })} className={field} /></label>
               <label className="block text-sm font-medium text-slate-700">{t("pitem.end")}<input type="time" value={d.end} onChange={(e) => set({ end: e.target.value })} className={field} /></label>

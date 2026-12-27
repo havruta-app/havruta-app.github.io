@@ -21,10 +21,15 @@ comparing versions and for catching regressions, and too kind as a promise about
 | Recordings, written after the scorer (32) | 25.0% | 88.9% | 96.0% |
 | Messages, blind (36) | | 55.3% | 98.1% |
 | Messages, sealed (24) | 47.4%* | 63.2% | 97.3% |
+| Messages, real cases (44) | 5.5% | 90.9% | 100% |
+| Messages, real cases, sealed (20) | 6.3% | 83.3% | 100% |
 | Course of an email, blind (20) | | 76.2% | 94.7% |
 | Course of an email, sealed (10) | | 80.0% | 100% |
 | Recordings, blind (19) | | 80.0% | 100% |
 | Recordings, sealed (8) | 80.0%* | 100% | 100% |
+
+"Real cases" (`live.ts`) are what went wrong with real semester messages, names and courses replaced, with variations. Their labels ask for
+more (the cutoff, the last day, the alternative, what changed in a class), so their "before" is 2.2.0 scored on things it could not say.
 
 \* with the rules of 2.1.3. On wordings nobody prepared for, expect something like the first scores, not the last column.
 
