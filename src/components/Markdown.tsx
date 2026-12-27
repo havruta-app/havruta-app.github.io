@@ -82,7 +82,8 @@ function CodeBlock({ code, lang }: { code: string; lang: string }) {
 // Inline tokens. Math is $x$ with no space just inside the dollars and no digit right after the closing one,
 // so "$5 and $10" stays text.
 // A sign after a backslash is just that sign; . + - ) only where a list could start, so \d+\.\d+ in running text stays.
-const INLINE = /(`[^`]+`)|(\*\*[^*]+\*\*)|(__[^_]+__)|(\*[^*\s][^*]*\*)|(\[[^\]]+\]\([^)\s]+\))|(\$[^\s$](?:[^$\n]*[^\s$])?\$(?!\d))|(\[\[[^\[\]\n]{1,80}\]\])|(\[\d{1,2}\](?!\())|(\\[*_|$#>]|(?<=^\s*\d{0,9})\\[.+)-])/g;
+// ==marked== as in Obsidian and <u>…</u>, which Markdown has no sign for; both stay text inside x==1&&y==2.
+export const INLINE = /(`[^`]+`)|(\*\*[^*]+\*\*)|(__[^_]+__)|(\*[^*\s][^*]*\*)|(\[[^\]]+\]\([^)\s]+\))|(\$[^\s$](?:[^$\n]*[^\s$])?\$(?!\d))|(\[\[[^\[\]\n]{1,80}\]\])|(\[\d{1,2}\](?!\())|(\\[*_|$#>]|(?<=^\s*\d{0,9})\\[.+)-])|((?<![\w=])==[^\s=](?:[^=\n]*[^\s=])?==(?![\w=]))|(<u>[^<\n]+<\/u>)/g;
 
 /** Notes pass a handler so [[Title]] opens that note. Elsewhere [[…]] stays text. */
 export const WikiContext = createContext<((title: string) => void) | null>(null);
@@ -112,6 +113,8 @@ function inline(text: string, key = ""): ReactNode[] {
     if (m.index > last) out.push(text.slice(last, m.index));
     const tok = m[0], k = `${key}-${i++}`;
     if (m[9]) out.push(tok[1]);
+    else if (m[10]) out.push(<mark key={k} className="md-mark">{inline(tok.slice(2, -2), k)}</mark>);
+    else if (m[11]) out.push(<u key={k}>{inline(tok.slice(3, -4), k)}</u>);
     else if (m[1]) out.push(<code key={k} className="rounded bg-slate-100 px-1 py-0.5 font-mono text-[0.85em]" dir="ltr" style={ISOLATE}>{tok.slice(1, -1)}</code>);
     else if (m[6]) out.push(<MathTex key={k} tex={tok.slice(1, -1)} />);
     else if (m[7]) out.push(<WikiLink key={k} title={tok.slice(2, -2).trim()} />);
@@ -133,7 +136,7 @@ function inline(text: string, key = ""): ReactNode[] {
 export const texDelims = (s: string) => (/\\[([]/.test(s) ? s.split(/(```[\s\S]*?(?:```|$)|`[^`\n]*`)/).map((x, i) => (i % 2 ? x
   : x.replace(/\\\[([\s\S]*?)\\\]/g, (_, m: string) => `\n$$${m.trim().replace(/\s*\n\s*/g, " ")}$$\n`).replace(/\\\(([^\n]*?)\\\)/g, (_, m: string) => `$${m.trim()}$`))).join("") : s);
 
-const BLOCK_START = /^(```|#{1,4}\s|\s*([-*•]|\d+[.)])\s+|>|\||\s*\$\$)/;
+export const BLOCK_START = /^(```|#{1,4}\s|\s*([-*•]|\d+[.)])\s+|>|\||\s*\$\$)/;
 
 /** Printing shows what is inside toggles; on screen they start closed. */
 export const OpenToggles = createContext(false);

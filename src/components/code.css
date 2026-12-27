@@ -8,3 +8,4 @@
 .md-box[aria-checked="true"] { background: var(--color-brand-700); border-color: var(--color-brand-700); color: #fff; }
 .md-box svg { width: .8em; height: .8em; }
 .md-callout { border-inline-start: 3px solid var(--color-sky-500); }
+.md-mark { background: #fde68a; color: inherit; border-radius: .2em; padding-inline: .1em; } html.dark .md-mark { background: rgb(245 184 46 / .35); }

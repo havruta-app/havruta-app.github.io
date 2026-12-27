@@ -17,7 +17,8 @@ import { semLabel } from "../util/semester";
 import { ColorButton, colorTarget } from "../components/CourseColor";
 import { CourseAvatar, courseLook } from "../components/look";
 import { Card, Input, PageTitle, Select } from "../components/ui";
-import { Suspense, lazy, useState } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
+import { usePane } from "../workspace/pane";
 import { AppIcon, IconBadge } from "../components/ui/AppIcons";
 // The notes-folder status (and the folder code) loads only on the notebooks page.
 const CourseNotesStatus = lazy(() => import("../components/NotesFolderStatus").then((m) => ({ default: m.CourseNotesStatus })));
@@ -25,11 +26,34 @@ const deckHub = () => import("../components/cards/DeckHub");
 const DeckTile = lazy(() => deckHub().then((m) => ({ default: m.DeckTile })));
 const DeckSummary = lazy(() => deckHub().then((m) => ({ default: m.DeckSummary })));
 const FoundCards = lazy(() => deckHub().then((m) => ({ default: m.FoundCards })));
+const NotesTab = lazy(() => import("./NotesTab").then((m) => ({ default: m.NotesTab })));
 const FolderSummary = lazy(() => import("../components/NotesFolderStatus").then((m) => ({ default: m.FolderSummary })));
+
+/** Notes of no course (`GENERAL` in notes/tree.ts, which loads only with the notebook). */
+const GENERAL = "general";
+
+export function StudyToolsPage(p: { kind: "cards" | "notes" }) {
+  const pane = usePane();
+  const [hash, setHash] = useState(pane.hash);
+  useEffect(() => { setHash(pane.hash()); return pane.listen(() => setHash(pane.hash())); }, [pane]);
+  const at = new URLSearchParams(hash.split("?")[1]), note = at.get("note") ?? undefined;
+  return p.kind === "notes" && (note || at.has("general")) ? <GeneralNotes note={note} /> : <ToolsHub {...p} />;
+}
+
+/** The general notes: the notebook itself, with a way back to all of them. */
+function GeneralNotes({ note }: { note?: string }) {
+  const { t } = useTranslation();
+  return (
+    <div className="mx-auto max-w-6xl space-y-3">
+      <div className="flex flex-wrap items-center gap-3"><a href="#/notes" className="act"><AppIcon n="prev" /> {t("tools.allBooks")}</a><h1 className="min-w-0 flex-1 text-lg font-bold text-slate-900">{t("notes.general")}</h1></div>
+      <Suspense fallback={<div style={{ minHeight: "20rem" }} />}><NotesTab courseId={GENERAL} courseName={t("notes.general")} open={note} /></Suspense>
+    </div>
+  );
+}
 
 const GROUPS: ToolsGroup[] = ["semester", "institution", "degree", "none"];
 
-export function StudyToolsPage({ kind }: { kind: "cards" | "notes" }) {
+function ToolsHub({ kind }: { kind: "cards" | "notes" }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language as "he" | "en";
   const prefs = useCoursePrefs();
@@ -63,7 +87,7 @@ export function StudyToolsPage({ kind }: { kind: "cards" | "notes" }) {
   const rows = named.map((c) => ({ c, ...(count.get(c.id) ?? { total: 0, due: 0 }) })).sort((a, b) => (b.due - a.due) || (b.total - a.total) || courseName(a.c, prefs).localeCompare(courseName(b.c, prefs), lang));
   const dueAll = rows.reduce((n, r) => n + r.due, 0);
   const inScope = new Map(scope.map((c) => [c.id, c]));
-  const recent = data.notes.filter((n) => inScope.has(n.courseId) && (!q.trim() || matchesCourse(q, n.title, n.body, courseName(inScope.get(n.courseId), prefs))))
+  const recent = data.notes.filter((n) => (inScope.has(n.courseId) || (n.courseId === GENERAL && !inPlace && !inSem)) && (!q.trim() || matchesCourse(q, n.title, n.body, courseName(inScope.get(n.courseId), prefs))))
     .sort((a, b) => b.updatedAt - a.updatedAt).slice(0, q.trim() ? 20 : 6);
   const fmt = new Intl.DateTimeFormat(lang === "he" ? "he-IL" : "en-GB", { day: "numeric", month: "short" });
   const sections = arrange(rows, group, (r) => ({ semester: r.c.semester ?? "", institution: isLocalCourse(r.c) ? "" : r.c.accountId, degree: lens.homes.get(r.c.id) ?? "" }), lens.tracks.map((d) => d.id));
@@ -106,15 +130,22 @@ export function StudyToolsPage({ kind }: { kind: "cards" | "notes" }) {
           <h2 className="text-sm font-semibold text-slate-700">{t(q.trim() ? "tools.foundNotes" : "tools.recentNotes")}</h2>
           <ul className="divide-y divide-slate-100">
             {recent.map((n) => (
-              <li key={n.id}><a href={href(n.courseId, "notes", `&note=${encodeURIComponent(n.id)}`)} className="flex min-h-11 items-center gap-3 rounded-lg px-1 py-2 hover:bg-slate-50">
+              <li key={n.id}><a href={n.courseId === GENERAL ? `#/notes?note=${encodeURIComponent(n.id)}` : href(n.courseId, "notes", `&note=${encodeURIComponent(n.id)}`)} className="flex min-h-11 items-center gap-3 rounded-lg px-1 py-2 hover:bg-slate-50">
                 <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ ...(inScope.get(n.courseId) && courseLook(inScope.get(n.courseId)!).vars), background: "var(--course-accent)" }} />
                 <span className="min-w-0 flex-1"><span className="block break-words text-sm font-medium text-slate-800">{n.title || t("tools.untitled")}</span>
-                  <span className="block text-xs text-slate-500">{courseName(inScope.get(n.courseId), prefs)}</span></span>
+                  <span className="block text-xs text-slate-500">{n.courseId === GENERAL ? t("notes.general") : courseName(inScope.get(n.courseId), prefs)}</span></span>
                 <span className="shrink-0 text-xs text-slate-400">{fmt.format(n.updatedAt)}</span>
               </a></li>
             ))}
           </ul>
         </Card>
+      )}
+      {kind === "notes" && !q.trim() && (
+        <a href="#/notes?general=1" data-general-notes className="card lift flex items-center gap-3 rounded-2xl bg-white p-4 shadow-sm">
+          <IconBadge n="notebook" tone="mint" size={40} />
+          <span className="min-w-0 flex-1"><span className="block font-semibold text-slate-800">{t("notes.general")}</span><span className="block text-xs text-slate-500">{t("tools.generalSub")}</span></span>
+          <span className="shrink-0 text-xs text-slate-500">{t("tools.noteCount", { count: count.get(GENERAL)?.total ?? 0 })}</span>
+        </a>
       )}
       {inCards.length > 0 && <Suspense fallback={null}><FoundCards cards={inCards} nameOf={(id) => courseName(inScope.get(id), prefs)} /></Suspense>}
       {rows.length === 0 ? (

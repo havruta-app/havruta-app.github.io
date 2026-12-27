@@ -67,7 +67,7 @@ export const reels = {
       } },
     { dur: 7, caption: ["מסיכומים עם נוסחאות וקוד,", "לדף נוסחאות להדפסה וכרטיסיות ״המבחן מחר״."], hl: "דף נוסחאות", async setup(page) { await go(page, C(1, "?tab=notes")); },
       async run(page) {
-        await step("note", () => click(page, btn(page, /תצוגה מקדימה/), { pause: 700 }));
+        await step("note", () => click(page, btn(page, /קריאה/), { pause: 700 }));
         await step("sheet", () => click(page, btn(page, /דף נוסחאות/), { pause: 900 }));
         await step("cols", () => click(page, btn(page, /^3$/), { pause: 700 }));
         await step("font", async () => { const r = page.locator("input[type=range]").first(); const b = await r.boundingBox(); await moveTo(page, b.x + b.width * 0.5, b.y + b.height / 2); await page.mouse.down(); for (let k = 1; k <= 10; k++) { await page.mouse.move(b.x + b.width * (0.5 - k * 0.025), b.y + b.height / 2); await sleep(30); } await page.mouse.up(); await sleep(500); });

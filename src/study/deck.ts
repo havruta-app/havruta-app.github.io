@@ -20,3 +20,11 @@ export function sessionStats(answers: Answer[]) {
     firstTry: ids.size - missed.size, stronger: [...last.values()].filter((a) => a.up).length, missed: [...missed],
   };
 }
+
+/** "Heap: a tree where…", "BFS - …", "x :: y" or a heading with text under it, as a question and its answer. */
+export function splitTerm(text: string): { front: string; back: string } | null {
+  const s = text.trim(), h = s.match(/^#{1,4}\s+([^\n]+)\n+([\s\S]+)$/);
+  if (h) return { front: h[1].trim(), back: h[2].trim() };
+  const m = s.match(/^((?:\$[^$\n]+\$|[^\n:$]){2,60}?)\s*(?:::|:(?=\s)|\s[-–—](?=\s))\s*([\s\S]+)$/);
+  return m && m[1].split(/\s+/).length <= 7 ? { front: m[1].replace(/^\s*(?:[-*•]|\d+[.)])\s+/, "").trim(), back: m[2].trim() } : null;
+}

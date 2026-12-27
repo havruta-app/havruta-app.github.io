@@ -49,7 +49,7 @@ test("split study: quote and flashcard from a PDF", async ({ page, errors }) => 
   await page.getByRole("button", { name: "העמוד הבא" }).click();
   await expect(page.locator(".pdfText")).toContainText("Rotations");
   await selectText(page);
-  await page.getByRole("button", { name: "הפוך לכרטיסייה" }).click();
+  await page.getByRole("toolbar", { name: "פעולות על הטקסט שסומן" }).getByRole("button", { name: "הפוך לכרטיסייה" }).click(); // the notebook beside it has one too
   await page.getByLabel("שאלה", { exact: true }).fill("מה עושים אחרי הכנסה?");
   await page.getByRole("button", { name: "שמירת הכרטיסייה" }).click();
   await expect(page.getByText("הכרטיסייה נשמרה")).toBeVisible();
@@ -60,6 +60,7 @@ test("split study: quote and flashcard from a PDF", async ({ page, errors }) => 
 
 test("split study from the notebook: a quote survives closing at once", async ({ page, errors }) => {
   void errors;
+  await page.addInitScript(() => localStorage.setItem("havruta.notes.mode", "raw"));
   await enterDemo(page);
   await open(page, "tab=notes");
   await page.getByRole("button", { name: "לימוד עם PDF לצד המחברת" }).click();

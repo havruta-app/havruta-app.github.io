@@ -118,8 +118,8 @@ export const families = {
   async notes(b) {
     const p = await open(b); await seed(p);
     await go(p, course(1, "?tab=notes"));
-    await step("editor", async () => { await p.getByRole("button", { name: /^עצי AVL/ }).click(); await sleep(400); await phone(p, "note-edit", "יחידה", 120); });
-    await step("preview", async () => { await btn(p, /^תצוגה מקדימה$/).click(); await sleep(700); await phone(p, "note-phone", "יחידה", 120); });
+    await step("editor", async () => { await p.locator("[data-note]", { hasText: "עצי AVL" }).first().click(); await sleep(400); await phone(p, "note-edit", "יחידה", 120); });
+    await step("preview", async () => { await btn(p, /^קריאה$/).click(); await sleep(700); await phone(p, "note-phone", "יחידה", 120); });
     await step("scan", async () => {
       await go(p, "#/"); await go(p, course(1, "?tab=notes&view=syllabus&scan=1")); await sleep(1200); if (!(await p.getByText("או הדביקו את הטקסט של הסילבוס").count())) await btn(p, /סרוק סילבוס/).click(); await sleep(400); await p.getByText("או הדביקו את הטקסט של הסילבוס").click();
       await p.getByRole("textbox", { name: "או הדביקו את הטקסט של הסילבוס" }).fill("מבחן סופי 70%\nתרגילי בית 30% (מגן)\nיש להגיש 9 מתוך 11 תרגילים\nמועד א׳: 12.2.2027\nשבוע 1: ערימות בינומיות\nשבוע 2: עצי AVL\nשבוע 3: טבלאות ערבול");

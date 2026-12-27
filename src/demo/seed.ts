@@ -236,14 +236,7 @@ async function seed(lang: "he" | "en") {
   });
   await setKV("grades.degreeTarget", 155);
   await setKV(`syllabus.${cid(1)}`, { items: { "m:101": { status: "mastered", exam: true }, "m:151": { status: "reviewed", exam: true }, "m:102": { status: "started", exam: true, minutes: 90 }, "m:103": { exam: true, minutes: 120 } }, custom: [{ id: "r24", title: he ? "שחזור 2024 מועד א׳" : "2024 exam reconstruction" }], examDate: (t + 12 * DAY) * 1000 });
-  const note = (id: string, n: number, title: string, body: string, p: Record<string, unknown> = {}) => ({ id, courseId: cid(n), title, body, tags: [], versions: [], createdAt: t * 1000, updatedAt: t * 1000 - id.length * 60_000, ...p });
-  await db.notes.bulkPut([
-    note("demo-note-1", 1, he ? "דייקסטרה" : "Dijkstra", he
-      ? "## רעיון\nמוציאים מהתור את הקודקוד עם המרחק הקטן ביותר ומרפים את שכניו.\n\nסיבוכיות: $O((V+E)\\log V)$ עם ערימה בינארית.\n\nלא עובד עם משקלים שליליים: ראו [[בלמן-פורד]]. השוואה ל-[[BFS]]."
-      : "## Idea\nPop the vertex with the smallest distance and relax its neighbours.\n\nComplexity: $O((V+E)\\log V)$ with a binary heap.\n\nNo negative weights: see [[Bellman-Ford]]. Compare with [[BFS]].", { unit: he ? "גרפים" : "Graphs", pinToCheatSheet: true, tags: ["exam"] }),
-    note("demo-note-2", 1, "BFS", he ? "מרחקים בגרף לא ממושקל: $O(V+E)$.\n\n```python\nq = deque([s]); dist[s] = 0\n```" : "Distances in an unweighted graph: $O(V+E)$.\n\n```python\nq = deque([s]); dist[s] = 0\n```", { unit: he ? "גרפים" : "Graphs", pinToCheatSheet: true }),
-    note("demo-note-3", 1, he ? "משפט המאסטר" : "Master theorem", "$T(n)=aT(n/b)+f(n)$\n\n$$T(n)=\\Theta(n^{\\log_b a})\\text{ if } f(n)=O(n^{\\log_b a-\\epsilon})$$", { unit: he ? "רקורסיה" : "Recursion", pinToCheatSheet: true }),
-  ]);
+  { const { demoNotes } = await import("./notes"); await db.notes.bulkPut(demoNotes(he, cid, t * 1000)); }
   { 
     for (const d of demoDocs(he)) {
       const id = `${cid(1)}:moodle:${d.title}`, meta = { docId: id, courseId: cid(1), docTitle: d.title };

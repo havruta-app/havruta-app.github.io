@@ -7,28 +7,29 @@ const rows = (page: Page, table: string) => page.evaluate((tb) => new Promise<Re
 
 for (const width of [375, 1440]) test(`note editor: toolbar, lists, undo and nothing lost, ${width}px`, async ({ page, errors }) => {
   await page.setViewportSize({ width, height: 860 });
+  await page.addInitScript(() => localStorage.setItem("havruta.notes.mode", "raw")); // the Markdown box; the page itself is in notebook.spec.ts
   await enterDemo(page);
   await go(page, `#/course/${await courseOf(page, "notes")}?tab=notes`);
   const box = page.getByRole("textbox", { name: "תוכן הפתק" });
   if (width < 1024) { // one pane: the list, the note, and back
     await expect(box).toBeHidden();
-    await page.getByRole("complementary", { name: "הפתקים בקורס" }).locator("li button").first().click();
+    await page.getByRole("complementary", { name: "הפתקים בקורס" }).locator("[data-note]").first().click();
     await expect(box).toBeVisible(); await expect(page.getByPlaceholder("חיפוש בפתקים")).toBeHidden();
     await page.goBack(); await expect(box).toBeHidden();
-    await page.getByRole("complementary", { name: "הפתקים בקורס" }).locator("li button").first().click();
+    await page.getByRole("complementary", { name: "הפתקים בקורס" }).locator("[data-note]").first().click();
     await page.getByRole("button", { name: "כל הפתקים" }).click(); await expect(box).toBeHidden();
-    await page.getByRole("complementary", { name: "הפתקים בקורס" }).locator("li button").first().click();
+    await page.getByRole("complementary", { name: "הפתקים בקורס" }).locator("[data-note]").first().click();
     // After a refresh, one "back" is enough; deleting the open note returns to the list.
     await page.reload(); await settle(page, 400);
     const list = page.getByRole("complementary", { name: "הפתקים בקורס" });
-    if (await box.isHidden()) await list.locator("li button").first().click();
+    if (await box.isHidden()) await list.locator("[data-note]").first().click();
     await page.goBack(); await expect(box).toBeHidden(); await expect(list).toBeVisible();
-    await list.locator("li button").first().click(); await expect(box).toBeVisible();
+    await list.locator("[data-note]").first().click(); await expect(box).toBeVisible();
     page.once("dialog", (d) => void d.accept());
     await page.getByRole("button", { name: "מחיקה", exact: true }).last().click();
     await expect(box).toBeHidden(); await expect(list).toBeVisible();
     await page.getByRole("button", { name: "ביטול", exact: true }).click(); // the toast's undo brings it back
-    await list.locator("li button").first().click();
+    await list.locator("[data-note]").first().click();
   }
   await box.fill("ראו [[");
   await expect(page.getByRole("option").first()).toHaveAttribute("aria-selected", "true");

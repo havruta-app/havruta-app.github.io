@@ -6,14 +6,12 @@ import { askAi } from "../chat/open";
 import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
-import { db } from "../db/db";
 import { appendToNote, quoteBlock } from "../notes/append";
-import { hasCloze, newCard, toCards } from "../study/srs";
 import { MAX_FILE_BYTES } from "../study/extract";
 import { PdfPane } from "./PdfPane";
-import { Modal } from "./Modal";
+import { MakeCard } from "./cards/MakeCard";
 import { toast } from "./fx";
-import { Alert, Button, Textarea } from "./ui";
+import { Alert } from "./ui";
 import { AppIcon } from "./ui/AppIcons";
 
 const NotesTab = lazy(() => import("../pages/NotesTab").then((m) => ({ default: m.NotesTab })));
@@ -92,7 +90,7 @@ export default function StudyStudio({ courseId, courseName, source, onClose }: {
           </Suspense>
         </div>
       </div>
-      {card && <CardModal courseId={courseId} {...card} onClose={() => setCard(null)} />}
+      {card && <MakeCard courseId={courseId} {...card} onClose={() => setCard(null)} />}
     </div>, document.body);
 }
 
@@ -100,37 +98,4 @@ function useWide() {
   const [wide, setWide] = useState(() => matchMedia("(min-width: 768px)").matches);
   useEffect(() => { const m = matchMedia("(min-width: 768px)"), h = () => setWide(m.matches); m.addEventListener("change", h); return () => m.removeEventListener("change", h); }, []);
   return wide;
-}
-
-/** New flashcard from selected text: as the question, as the answer, or as a sentence with a hidden part. */
-function CardModal({ courseId, text, source, onClose }: { courseId: string; text: string; source: string; onClose: () => void }) {
-  const { t } = useTranslation();
-  const [as, setAs] = useState<"back" | "front" | "cloze">("back");
-  const [front, setFront] = useState("");
-  const [back, setBack] = useState(text.slice(0, 4000));
-  const ta = useRef<HTMLTextAreaElement>(null);
-  const turn = (v: typeof as) => { setAs(v); setFront(v === "back" ? "" : text.slice(0, 2000)); setBack(v === "back" ? text.slice(0, 4000) : ""); };
-  const hide = () => {
-    const el = ta.current; if (!el || el.selectionStart === el.selectionEnd) { toast(t("studio.pickWord")); return; }
-    const n = [...front.matchAll(/\{\{c(\d+)::/g)].reduce((m, x) => Math.max(m, Number(x[1])), 0) + 1;
-    setFront(`${front.slice(0, el.selectionStart)}{{c${n}::${front.slice(el.selectionStart, el.selectionEnd)}}}${front.slice(el.selectionEnd)}`);
-  };
-  const ok = as === "cloze" ? hasCloze(front) : !!front.trim() && !!back.trim();
-  async function save() {
-    const cards = toCards([{ front: front.trim(), back: back.trim(), source: source.slice(0, 120) }]);
-    await db.flashcards.bulkPut(cards.map((c) => newCard({ courseId, front: c.front, back: c.back, source: c.source })));
-    toast(t("studio.cardSaved", { count: cards.length })); onClose();
-  }
-  return (
-    <Modal title={<><AppIcon n="layers" /> {t("studio.toCard")}</>} onClose={onClose}>
-      <div role="radiogroup" aria-label={t("studio.useAs")} className="flex flex-wrap gap-1 text-xs">
-        {(["back", "front", "cloze"] as const).map((v) => <button key={v} type="button" role="radio" aria-checked={as === v} onClick={() => turn(v)} className={`min-h-9 rounded-lg px-3 font-medium ${as === v ? "bg-brand-700 text-white" : "bg-slate-100 text-slate-700"}`}>{t(`studio.as.${v}`)}</button>)}
-      </div>
-      <label className="block text-xs font-medium text-slate-600">{t(as === "cloze" ? "studio.sentence" : "studio.front")}<Textarea ref={ta} rows={as === "front" || as === "cloze" ? 4 : 2} dir="auto" value={front} onChange={(e) => setFront(e.target.value)} /></label>
-      {as === "cloze" && <Button variant="subtle" onClick={hide}><AppIcon n="eyeOff" /> {t("studio.hide")}</Button>}
-      <label className="block text-xs font-medium text-slate-600">{t(as === "cloze" ? "studio.extra" : "studio.back")}<Textarea rows={as === "back" ? 4 : 2} dir="auto" value={back} onChange={(e) => setBack(e.target.value)} /></label>
-      <p className="break-words text-xs text-slate-500"><AppIcon n="tag" /> <bdi>{source}</bdi></p>
-      <Button onClick={() => void save()} disabled={!ok}>{t("studio.saveCard")}</Button>
-    </Modal>
-  );
 }

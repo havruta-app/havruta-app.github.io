@@ -6,6 +6,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
+import { noteHref } from "../../notes/tree";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "../../db/db";
 import { courseName } from "../../courses/prefs";
@@ -131,7 +132,7 @@ export function StudyStage({ mode: startMode, queue: start, onDone }: { mode: "s
               <span className="flex min-w-0 flex-1 items-center gap-2">
                 <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: "var(--course-accent)" }} />
                 <span className="min-w-0 truncate"><bdi>{courseName(course)}</bdi>{topic && <> <span aria-hidden>›</span> <bdi>{topic}</bdi></>}</span>
-                {note && <a data-source-note href={`#/course/${encodeURIComponent(note.courseId)}?tab=notes&note=${encodeURIComponent(note.id)}`} onClick={onDone} title={t("deck.openNote", { title: note.title })} className="act min-w-0 shrink-0"><AppIcon n="notebook" /> <bdi className="note-name truncate">{note.title || t("tools.untitled")}</bdi></a>}
+                {note && <a data-source-note href={noteHref(note)} onClick={onDone} title={t("deck.openNote", { title: note.title })} className="act min-w-0 shrink-0"><AppIcon n="notebook" /> <bdi className="note-name truncate">{note.title || t("tools.untitled")}</bdi></a>}
               </span>
               {past.length > 0 && tool("undo", t("study.cards.undoGrade"), () => void back())}
               {tool("pencil", t("study.cards.edit"), () => setEdit(true))}

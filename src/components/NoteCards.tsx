@@ -11,7 +11,8 @@ import { Alert, Button } from "./ui";
 import { toast } from "./fx";
 import { AppIcon } from "./ui/AppIcons";
 
-export function NoteCards({ courseId, notes, onAdded, onClose }: { courseId: string; notes: { title: string; body: string }[]; onAdded?: (ids: string[]) => void; onClose: () => void }) {
+export interface NoteText { /** Cards made from it keep a link back. */ id?: string; title: string; body: string }
+export function NoteCards({ courseId, notes, onAdded, onClose }: { courseId: string; notes: NoteText[]; onAdded?: (ids: string[]) => void; onClose: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   useFocusTrap(box, true, onClose);
   // Offered only to someone who has an AI key; the cards in the note itself need none.
@@ -22,9 +23,9 @@ export function NoteCards({ courseId, notes, onAdded, onClose }: { courseId: str
   })().catch(() => {}); }, []);
   const title = notes.map((n) => n.title).join(", ").slice(0, 200), body = notes.length === 1 ? notes[0].body : notes.map((n) => `## ${n.title}\n${n.body}`).join("\n\n");
   const { t, i18n } = useTranslation();
-  const local = useMemo(() => notes.flatMap((n) => localCards(n.body, n.title)), [notes]);
+  const local = useMemo(() => notes.flatMap((n) => localCards(n.body, n.title).map((c) => ({ ...c, noteId: n.id }))), [notes]);
   const [shown, setShown] = useState(40);
-  const [ai, setAi] = useState<ImportedCard[]>([]);
+  const [ai, setAi] = useState<(ImportedCard & { noteId?: string })[]>([]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [skip, setSkip] = useState<Set<number>>(new Set());
@@ -40,7 +41,7 @@ export function NoteCards({ courseId, notes, onAdded, onClose }: { courseId: str
         const system = studyPrompts.cards(i18n.language, 10).replace(/ Take sourceRef[^.]*\./, "");
         await streamChat({ system, context: `# ${title}\n\n${body.slice(0, 40000)}`, turns: [{ role: "user", text: "Go." }], onText: (d) => { out += d; } });
       }
-      const v = validCards(parseJsonArray(out)).map((c) => ({ front: c.front, back: c.back, source: title }));
+      const v = validCards(parseJsonArray(out)).map((c) => ({ front: c.front, back: c.back, source: title, noteId: notes.length === 1 ? notes[0].id : undefined }));
       if (!v.length) setErr(t("study.badJson")); else { setAi(v); setShown((x) => Math.max(x, local.length + v.length)); }
     } catch (e) {
       setErr((e as { code?: string }).code === "NO_KEY" ? t("noteCards.noKey") : t("noteCards.aiFail"));
@@ -49,7 +50,7 @@ export function NoteCards({ courseId, notes, onAdded, onClose }: { courseId: str
 
   async function add() {
     const pick = all.filter((_, i) => !skip.has(i));
-    const made = pick.map((c) => newCard({ courseId, front: c.front, back: c.back, source: c.source }));
+    const made = pick.map((c) => newCard({ courseId, front: c.front, back: c.back, source: c.source, sourceNoteId: c.noteId }));
     await db.flashcards.bulkPut(made);
     onAdded?.(made.map((c) => c.id));
     toast(t("noteCards.added", { count: pick.length }));

@@ -146,8 +146,11 @@ export const KB: KbArticle[] = [
     ["Course feed", "In a course: Community → Feed | Questions, summaries and discussions with classmates | It's public to anyone who knows the course: no personal details", "feed questions discussion post community"]),
   // ---- study tools ----
   A("notes", "notebook", "study", "#/notes", "tools",
-    ["סיכומים במחברת", "מחברת ← בוחרים קורס | כותבים ב-Markdown עם נוסחאות וקוד | קישורי [[ויקי]] בין סיכומים", "סיכום מחברת הערות לכתוב נוסחאות"],
-    ["Notes in the notebook", "Notebook → pick a course | Write in Markdown with maths and code | [[Wiki]] links between notes", "notes notebook summary write formulas"]),
+    ["סיכומים במחברת", "מחברת ← בוחרים קורס | כותבים ומעצבים מהסרגל, או מקלידים / כדי להוסיף כותרת, טבלה, נוסחה או קוד | [[ מקשר לפתק אחר | סימון טקסט ← \"הפוך לכרטיסייה\"", "סיכום מחברת הערות לכתוב נוסחאות עיצוב מודגש טבלה קישור בין פתקים"],
+    ["Notes in the notebook", "Notebook → pick a course | Write and format from the bar, or type / to add a heading, table, formula or code | [[ links to another note | Select text → \"Create flashcard\"", "notes notebook summary write formulas format bold table link"]),
+  A("note-files", "folder", "study", "#/notes", "tools",
+    ["קבצים ותיקיות במחברת", "ליד כל פתק \"⋯\": שינוי שם, שכפול, העברה ומחיקה | \"פתיחת קובץ\" פותח ‎.md ו-‎.txt מהמכשיר | במחשב, ב-Chrome או ב-Edge: \"חבר תיקייה במחשב\" שומר כל פתק כקובץ ‎.md, למשל ל-Obsidian | בטלפון: \"שמירה או שיתוף כקובץ\"", "קובץ md markdown obsidian אובסידיאן תיקייה חדשה להעביר לשכפל פתק לשמור במחשב"],
+    ["Files and folders in the notebook", "\"⋯\" beside a note: rename, duplicate, move, delete | \"Open file\" opens .md and .txt from the device | On a computer, in Chrome or Edge, \"Connect local folder\" keeps every note as an .md file, for Obsidian too | On a phone: \"Save or share as a file\"", "file md markdown obsidian new folder move duplicate note save on disk"]),
   A("cheat", "file", "study", "#/notes", "tools",
     ["דף נוסחאות", "במחברת בחרו \"דף נוסחאות\" | בוחרים סיכומים, מספר עמודות וגודל גופן | מדפיסים או שומרים כ-PDF", "דף נוסחאות שליף דף עזר הדפסה pdf"],
     ["Cheat sheet", "In the notebook choose \"Cheat sheet\" | Pick notes, columns and font size | Print or save as PDF", "cheat sheet formula sheet print pdf"]),

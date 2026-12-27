@@ -12,6 +12,8 @@ export interface Note {
   /** Section (study unit) of the course this note belongs to, free text. */
   unit?: string;
   pinToCheatSheet?: boolean;
+  /** Folder inside its course, "Lectures/Week 1"; none = at the top. */
+  folder?: string;
   versions: NoteVersion[];
   createdAt: number;
   updatedAt: number;

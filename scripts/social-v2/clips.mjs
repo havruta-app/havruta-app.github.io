@@ -57,8 +57,8 @@ export const families = {
 await p.setViewportSize({ width: 940, height: 640 }); await sleep(900); await at(p, p.locator("#cheat-sheet"), 14);
     await record(p, "notion-sheet", async () => { await sleep(3200); });
     await p.setViewportSize({ width: 390, height: 470 }); await sleep(700);
-    await btn(p, "חזרה לפתקים").click().catch(() => {}); await sleep(600); await p.getByRole("complementary").getByRole("button", { name: /עצי חיפוש/ }).last().click(); await sleep(500); await at(p, btn(p, /^תצוגה מקדימה$/), 120); await park(p);
-    await record(p, "notion-note", async () => { await sleep(300); await tap(p, btn(p, /^תצוגה מקדימה$/), { pause: 700 }); await scrollTo(p, p.locator("details.md-toggle summary").first(), 260, 800); await tap(p, p.locator("details.md-toggle summary"), { pause: 1100, scroll: false }); });
+    await btn(p, "חזרה לפתקים").click().catch(() => {}); await sleep(600); await p.getByRole("complementary").locator("[data-note]", { hasText: "עצי חיפוש" }).last().click(); await sleep(500); await at(p, btn(p, /^קריאה$/), 120); await park(p);
+    await record(p, "notion-note", async () => { await sleep(300); await tap(p, btn(p, /^קריאה$/), { pause: 700 }); await scrollTo(p, p.locator("details.md-toggle summary").first(), 260, 800); await tap(p, p.locator("details.md-toggle summary"), { pause: 1100, scroll: false }); });
   },
   async chat(b) {
     const p = await page(b); await go(p, course(1, "?tab=ai"), 2200); const c = p.locator("[data-chat]").last(), a = p.locator("[data-answer]").first(); await at(p, c.locator("textarea"), 330); await park(p);
