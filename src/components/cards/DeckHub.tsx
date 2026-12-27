@@ -13,6 +13,7 @@ import { Modal } from "../Modal";
 import { MoreMenu } from "../MoreMenu";
 import { ShowMore, usePaged } from "../ShowMore";
 import { Button, Card } from "../ui";
+import { CardImg } from "./CardImg";
 import { AppIcon } from "../ui/AppIcons";
 import { CardEditor } from "./CardEditor";
 import { exportAnki, useAnkiImport } from "./anki";
@@ -122,7 +123,7 @@ export function FoundCards({ cards, nameOf }: { cards: FlashCard[]; nameOf: (cou
       <ul data-found-cards className="divide-y divide-slate-100">
         {page.shown.map((c) => (
           <li key={c.id} className="flex items-start gap-2 py-2 text-sm">
-            <div className="min-w-0 flex-1"><Markdown text={c.front} /><Markdown text={c.back} className="text-xs text-slate-500" /><p className="mt-1 text-xs text-slate-500">{[nameOf(c.courseId), c.tags?.[0]].filter(Boolean).join(" › ")}</p></div>
+            <div className="min-w-0 flex-1"><CardImg c={c} on="front" small /><Markdown text={c.front} /><CardImg c={c} on="back" small /><Markdown text={c.back} className="text-xs text-slate-500" /><p className="mt-1 text-xs text-slate-500">{[nameOf(c.courseId), c.tags?.[0]].filter(Boolean).join(" › ")}</p></div>
             <button type="button" onClick={() => setEdit(c)} aria-label={t("study.cards.edit")} title={t("study.cards.edit")} className="grid h-11 w-11 place-items-center rounded-xl text-slate-500 hover:bg-slate-100 md:h-10 md:w-10"><AppIcon n="pencil" /></button>
           </li>
         ))}

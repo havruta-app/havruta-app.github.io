@@ -43,6 +43,7 @@ import { CourseGroups } from "../components/CourseGroups";
 import { isLocalCourse } from "../courses/local";
 import { go, useSticky, usePageTitle } from "../components/hooks";
 import { AppIcon, IconBadge } from "../components/ui/AppIcons";
+const CoursePdfs = lazy(() => import("../components/CoursePdfs").then((m) => ({ default: m.CoursePdfs })));
 const NotesTab = lazy(() => import("./NotesTab").then((m) => ({ default: m.NotesTab })));
 const StaffTools = lazy(() => import("../components/StaffTools").then((m) => ({ default: m.StaffTools })));
 const Announcements = lazy(() => import("../components/Announcements"));
@@ -255,13 +256,14 @@ export function CoursePage({ courseId }: { courseId: string }) {
       {tab === "staff" && staffTools && account?.authMode && <Alert tone="info"><AppIcon n="puzzle" /> {t("session.staff")}</Alert>}
       {tab === "staff" && staffTools && <Suspense fallback={null}><StaffTools course={course} account={account} /></Suspense>}
       {tab === "materials" && (
-        !sections?.length ? (busy ? <MaterialsSkeleton /> : <EmptyState icon="folderOpen" text={t("course.noMaterials")} />) : (
+        !sections?.length ? (isLocalCourse(course) ? <Suspense fallback={<MaterialsSkeleton />}><CoursePdfs courseId={courseId} /></Suspense> : busy ? <MaterialsSkeleton /> : <EmptyState icon="folderOpen" text={t("course.noMaterials")} />) : (
           <div className="space-y-3">
             {!recCount && <Recordings courseId={courseId} moodleId={course.moodleId} sections={sections} account={account} />}
             <div className="flex flex-wrap items-center justify-between gap-2">
               {hasFiles(sections) ? <button type="button" onClick={() => setBulk("")} aria-label={t("bulk.course")} title={t("bulk.course")} className="min-h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50"><AppIcon n="download" /><span className="ms-1.5 max-sm:hidden">{t("bulk.course")}</span></button> : <span />}
               <ViewToggle view={matView} onChange={setMatView} /></div>
             {bulk !== null && <Suspense fallback={null}><BulkDownloadModal course={course} sections={asStudent ? forStudents(sections) : sections} only={bulk || undefined} onClose={() => setBulk(null)} /></Suspense>}
+            <Suspense fallback={<div className="h-10" />}><CoursePdfs courseId={courseId} /></Suspense>
             <Materials courseId={courseId} view={matView} onBulk={setBulk} doneCmids={doneCmids}
               sections={asStudent ? forStudents(sections) : sections} eyes={isStaff && account ? eyes : undefined} />
           </div>

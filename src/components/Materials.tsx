@@ -12,6 +12,8 @@ import type { CourseSection } from "../db/db";
 import { visibilityOf, type Visibility } from "../moodle/visibility";
 import { db } from "../db/db";
 import { clientFor, proxyUrl } from "../moodle/sync";
+import { moodleHref, openStudio } from "../pdf-studio/open";
+import { fromUrl } from "./hooks";
 import { safeHref } from "../lib/safe";
 import { courseName } from "../courses/prefs";
 import { isDemo } from "../demo/mode";
@@ -62,6 +64,10 @@ async function accountOf(courseId: string) {
 async function addressOf(courseId: string, fileurl: string) {
   const acc = await accountOf(courseId);
   return acc && !isDemo() ? (await clientFor(acc)).fileUrl(fileurl) : null;
+}
+/** A PDF opens in the studio, where it can be read and written on; any other file in a tab of its own. */
+export function openHere(courseId: string, f: Pick<File, "fileurl"> & { filename?: string }, inFolder = false) {
+  if (isPdf(f)) openStudio(moodleHref(courseId, f.fileurl, f.filename ?? fromUrl(f.fileurl.split("?")[0].split("/").pop() ?? "PDF"))); else void openFile(courseId, f, inFolder);
 }
 /** Saves one file. Every ending is seen: the file, a message, or a button that opens Moodle's own download. */
 async function downloadFile(courseId: string, f: File, t: (k: string) => string) {
@@ -185,7 +191,7 @@ function ModuleRow({ m, courseId, compact, done, eyes, vis, onStudio }: { onStud
   const [open, setOpen] = useState(false);
   const name = <bdi className={`font-medium text-slate-800 ${compact ? "block truncate" : "break-words"}`}>{m.name}</bdi>;
   const title = single ? (
-    <button type="button" onClick={() => void openFile(courseId, single)} className={`min-w-0 text-start hover:text-brand-700 hover:underline ${compact ? "flex-1" : ""}`}>{name}</button>
+    <button type="button" onClick={() => openHere(courseId, single)} className={`min-w-0 text-start hover:text-brand-700 hover:underline ${compact ? "flex-1" : ""}`}>{name}</button>
   ) : isFolder ? (
     <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className={`min-w-0 text-start hover:text-brand-700 ${compact ? "flex-1" : ""}`}>{name}</button>
   ) : href ? <a href={href} target="_blank" rel="noopener noreferrer" className={`min-w-0 hover:text-brand-700 hover:underline ${compact ? "flex-1" : ""}`}>{name}</a> : <span className={`min-w-0 ${compact ? "flex-1" : ""}`}>{name}</span>;
@@ -228,7 +234,7 @@ function ModuleRow({ m, courseId, compact, done, eyes, vis, onStudio }: { onStud
         <ul className={`mb-1 space-y-0.5 border-s-2 border-slate-100 ${compact ? "ms-5 ps-2" : "ms-6 ps-3"}`}>
           {files.map((f) => (
             <li key={f.fileurl} className="flex items-start">
-              <button type="button" onClick={() => void openFile(courseId, f, m.modname === "folder")} className="flex flex-1 min-w-0 items-start gap-2 rounded-lg px-2 py-1 text-start text-xs text-slate-700 hover:bg-slate-100 hover:text-brand-700">
+              <button type="button" onClick={() => openHere(courseId, f, m.modname === "folder")} className="flex flex-1 min-w-0 items-start gap-2 rounded-lg px-2 py-1 text-start text-xs text-slate-700 hover:bg-slate-100 hover:text-brand-700">
                 <span aria-hidden className="shrink-0"><AppIcon n={fileIcon(f.filename)} /></span>
                 <bdi className={`min-w-0 ${compact ? "truncate" : "break-all"}`}>{f.filename}</bdi>
               </button>

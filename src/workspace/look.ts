@@ -6,6 +6,8 @@ import type { IconName } from "../components/ui/AppIcons";
 import { colorKey, toneOf, type Tone } from "../components/ui/palette";
 import { courseName, useCoursePrefs } from "../courses/prefs";
 import { db } from "../db/db";
+import { whereOf } from "../pdf-studio/open";
+import { getState } from "./workspaceStore";
 
 export interface RouteLook { title: string; icon: IconName | (string & {}); tone?: Tone }
 export const PLACES: Record<string, { icon: string; label: string; tone: Tone }> = {
@@ -23,6 +25,7 @@ export const PLACES: Record<string, { icon: string; label: string; tone: Tone }>
   focus: { icon: "timer", label: "nav.focus", tone: "slate" },
   news: { icon: "megaphone", label: "nav.news", tone: "rose" },
   guides: { icon: "ruler", label: "nav.guides", tone: "sky" },
+  pdf: { icon: "file", label: "pdfst.place", tone: "sky" },
   settings: { icon: "gear", label: "nav.settings", tone: "slate" },
   hours: { icon: "heart", label: "nav.hours", tone: "rose" },
   admin: { icon: "shield", label: "nav.admin", tone: "slate" },
@@ -36,12 +39,15 @@ export const PLACES: Record<string, { icon: string; label: string; tone: Tone }>
 export function useLooks(): (route: string) => RouteLook {
   const { t } = useTranslation(), prefs = useCoursePrefs();
   const names = useLiveQuery(async () => ({ courses: new Map((await db.courses.toArray()).map((c) => [c.id, c])), groups: new Map((await db.groups.toArray()).map((g) => [g.id, g.name])) }), []);
+  const pdfs = getState().tabs.flatMap((x) => { const w = whereOf(x.route); return w?.kind === "file" ? [w.id] : []; });
+  const files = useLiveQuery(async () => new Map((await db.myFiles.bulkGet(pdfs)).flatMap((f) => (f ? [[f.id, f.name] as const] : []))), [pdfs.join()]);
   return (route) => {
     const [page = "", id] = segments(route), what = PLACES[page] ?? PLACES[""];
     if (page === "course" && id) {
       const c = names?.courses.get(fromUrl(id));
       return { icon: "book", title: c ? courseName(c, prefs) : t("nav.courses"), tone: c && toneOf(colorKey(c)) };
     }
+    if (page === "pdf") { const w = whereOf(route), name = w?.kind === "moodle" ? w.name : w && files?.get(w.id); if (name) return { icon: what.icon, title: name.replace(/\.pdf$/i, "") }; }
     return { icon: what.icon, title: (page === "groups" && id && names?.groups.get(id)) || t(what.label) };
   };
 }

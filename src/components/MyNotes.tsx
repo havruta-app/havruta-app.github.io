@@ -3,11 +3,13 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { useTranslation } from "react-i18next";
 import { db } from "../db/db";
 import { ACCEPT, KIND_ICON, matches, supported, titleFromName, type MyFile } from "../notes/myFiles";
+import { fileHref, openStudio } from "../pdf-studio/open";
 import { go } from "./hooks";
 import { Button, Input } from "./ui";
 import { toast } from "./fx";
 import { Markdown } from "./Markdown";
 import { SafeHtml } from "./SafeHtml";
+import { CoursePdfs } from "./CoursePdfs";
 import { NotesGuides } from "./NotesGuides";
 import { AppIcon, IconBadge } from "./ui/AppIcons";
 
@@ -75,6 +77,7 @@ export function MyNotes({ courseId, onToNote }: { courseId: string; onToNote: (t
         <button type="button" onClick={() => { sessionStorage.setItem("havruta.scrollTo", "set-notesapps"); go("settings"); }} className="act"><AppIcon n="folder" /> {t("myNotes.linkFolder")}</button>
         {!!files.length && <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("myNotes.search")} aria-label={t("myNotes.search")} className="!w-auto min-w-0 flex-1 sm:max-w-xs" />}
       </div>
+      <CoursePdfs courseId={courseId} list={false} />
       {guides && <NotesGuides />}
 
       {!files.length ? (
@@ -157,6 +160,7 @@ function Viewer({ f, onDelete, onToNote }: { f: MyFile; onDelete: () => void; on
     <section className="min-w-0 space-y-2" aria-label={f.name}>
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="min-w-0 flex-1 truncate text-lg font-bold" dir="auto">{titleFromName(f.name)}</h3>
+        {f.kind === "pdf" && <Button onClick={() => openStudio(fileHref(f.id))} data-testid="open-pdf-studio"><AppIcon n="pencil" /> {t("pdfst.openHere")}</Button>}
         {url && <a href={url} download={f.name} className="act"><AppIcon n="download" /> {t("myNotes.download")}</a>}
         {url && (f.kind === "pdf" || f.kind === "image") && <a href={url} target="_blank" rel="noopener" className="act"><AppIcon n="external" /> {t("myNotes.openTab")}</a>}
         {textual && <button type="button" onClick={() => onToNote(titleFromName(f.name), noteBody)} className="act"><AppIcon n="notebook" /> {t("myNotes.toNote")}</button>}

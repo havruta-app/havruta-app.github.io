@@ -29,6 +29,7 @@ import { CardEditor } from "./cards/CardEditor";
 import { exportAnki, useAnkiImport } from "./cards/anki";
 import CardMemory from "./CardMemory";
 import { CardAdd } from "./CardAdd";
+import { CardImg } from "./cards/CardImg";
 import { AppIcon } from "./ui/AppIcons";
 
 type Sub = "ask" | "cards" | "quiz";
@@ -341,7 +342,7 @@ function CardRow({ c }: { c: FlashCard }) {
   const btn = "min-h-9 min-w-9 rounded-lg text-sm hover:bg-slate-100";
   return (
     <li className="flex items-start gap-1 py-2 text-sm">
-      <div className="min-w-0 flex-1"><Markdown text={c.front} /><div className="text-slate-500"><Markdown text={c.back} className="text-xs" /></div></div>
+      <div className="min-w-0 flex-1"><CardImg c={c} on="front" small /><Markdown text={c.front} /><div className="text-slate-500"><CardImg c={c} on="back" small /><Markdown text={c.back} className="text-xs" /></div></div>
       <button type="button" className={`${btn} ${c.marked ? "text-amber-700" : "text-slate-400"}`} onClick={() => void db.flashcards.update(c.id, { marked: !c.marked, updatedAt: Date.now() })} aria-pressed={!!c.marked} aria-label={t("study.cards.mark")} title={t("study.cards.mark")}><AppIcon n="star" /></button>
       <button type="button" className={`${btn} text-slate-500`} onClick={() => setEdit(true)} aria-label={t("study.cards.edit")} title={t("study.cards.edit")}><AppIcon n="pencil" /></button>
       <button type="button" className={`${btn} text-slate-500 hover:text-red-700`} onClick={() => void deleteCard(c.id).then(() => toast(t("study.cards.deleted"), 6000, { label: t("dnd.undo"), run: () => void db.flashcards.put({ ...c, updatedAt: Date.now() + 1 }) }))} aria-label={t("common.delete")} title={t("common.delete")}><AppIcon n="trash" /></button>

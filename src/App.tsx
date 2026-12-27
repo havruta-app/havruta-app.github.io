@@ -39,6 +39,7 @@ const CampusPage = lazy(() => import("./pages/CampusPage"));
 const MiluimPage = lazy(() => import("./pages/MiluimPage"));
 const DegreePage = lazy(() => import("./pages/DegreePage"));
 const HoursPage = lazy(() => import("./pages/HoursPage"));
+const PdfPage = lazy(() => import("./pages/PdfPage"));
 const FocusPage = lazy(() => import("./pages/FocusPage").then((m) => ({ default: m.FocusPage })));
 const SettingsPage = lazy(() => import("./pages/SettingsPage").then((m) => ({ default: m.SettingsPage })));
 const JoinGroup = lazy(() => import("./pages/JoinGroup").then((m) => ({ default: m.JoinGroup })));
@@ -296,6 +297,7 @@ export default function App() {
     else if (route[0] === "calendar") page = <CalendarPage />;
     else if (route[0] === "focus") page = <FocusPage />;
     else if (route[0] === "mail") page = <MailPage />;
+    else if (route[0] === "pdf") page = <PdfPage />;
     else if (route[0] === "degree" || (route[0] === "schedule" && /[?&]tree=1/.test(hashOf(id)))) page = <DegreePage />; // the tree used to be part of the timetable
     else if (route[0] === "schedule") page = <SchedulePage />;
     else if (route[0] === "guides") page = <ToolsPage id={route[1]} />;

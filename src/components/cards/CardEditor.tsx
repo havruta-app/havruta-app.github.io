@@ -7,6 +7,7 @@ import { newCard, toCards, type Card } from "../../study/srs";
 import { Markdown } from "../Markdown";
 import { Modal } from "../Modal";
 import { Button, Field, Input, Textarea } from "../ui";
+import { CardImg } from "./CardImg";
 import { AppIcon } from "../ui/AppIcons";
 import { toast } from "../fx";
 
@@ -46,7 +47,7 @@ export function CardEditor({ card, onClose, onSaved }: { card: Card; onClose: ()
           <Input value={tags} onChange={(e) => setTags(e.target.value)} dir="auto" aria-label={t("deck.topic")} placeholder={t("deck.topicPh")} className="min-w-40 flex-1" />
         </div>
         {made[0] && <div aria-label={t("notes.mode.preview")} role="group" className="grid grid-cols-1 gap-3 rounded-xl bg-slate-50 p-3 text-sm ring-1 ring-slate-200 sm:grid-cols-2">
-          <Markdown text={made[0].front} /><Markdown text={made[0].back} className="text-slate-600" />
+          <div><CardImg c={card} on="front" /><Markdown text={made[0].front} /></div><div><CardImg c={card} on="back" /><Markdown text={made[0].back} className="text-slate-600" /></div>
         </div>}
         {made.length > 1 && <p className="text-xs text-slate-500">{t("deck.splits", { count: made.length - 1 })}</p>}
         <div className="flex gap-2"><Button type="submit" disabled={!made.length}><AppIcon n="check" /> {t("common.save")}</Button><Button type="button" variant="subtle" onClick={onClose}>{t("common.cancel")}</Button></div>

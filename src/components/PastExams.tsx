@@ -5,7 +5,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { db, getKV, setKV } from "../db/db";
 import { findPastExams, pairExams, type FoundExam } from "../moodle/pastExams";
 import { syncCourseContents } from "../moodle/sync";
-import { openFile } from "./Materials";
+import { openHere } from "./Materials";
 import { searchTexts } from "../search/fuzzy";
 import { toast } from "./fx";
 import { Input } from "./ui";
@@ -64,7 +64,7 @@ export default function PastExams({ courseId }: { courseId: string }) {
 
   const FileBtn = ({ f, icon, label, tone }: { f: FoundExam; icon: IconName; label: string; tone: string }) => (
     <span className="inline-flex min-w-0 max-w-full items-center gap-0.5">
-      <button type="button" onClick={() => void openFile(courseId, { fileurl: f.fileUrl })} title={f.fileName}
+      <button type="button" onClick={() => openHere(courseId, { fileurl: f.fileUrl, filename: f.fileName })} title={f.fileName}
         className={`min-h-9 min-w-0 truncate rounded-lg px-2.5 text-sm font-medium ${tone}`}><AppIcon n={icon} /> {label}</button>
       <button type="button" onClick={() => toggle("pin", f.id)} aria-pressed={marks.pin.includes(f.id)} title={t("pexams.pin")} aria-label={`${t("pexams.pin")}: ${f.fileName}`}
         className={`h-8 w-7 shrink-0 rounded-md text-xs ${marks.pin.includes(f.id) ? "" : "opacity-40 hover:opacity-100"}`}><AppIcon n="pin" /></button>

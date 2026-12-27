@@ -1,0 +1,5 @@
+.ps-papers { display: grid; gap: .6rem; grid-template-columns: repeat(auto-fit, minmax(5.2rem, 1fr)); }
+.ps-papers button { display: grid; gap: .35rem; justify-items: center; font-size: .8rem; }
+.ps-papers canvas { width: 100%; max-width: 6.5rem; border-radius: .4rem; box-shadow: 0 0 0 1px var(--color-slate-300); }
+.ps-papers [aria-checked="true"] canvas { box-shadow: 0 0 0 3px var(--color-brand-600); }
+.ps-papers [aria-checked="true"] span { font-weight: 700; color: var(--color-brand-700); }

@@ -18,6 +18,7 @@ import { courseLook } from "../look";
 import { Markdown } from "../Markdown";
 import { useFocusTrap } from "../useFocusTrap";
 import { Button } from "../ui";
+import { CardImg } from "./CardImg";
 import { AppIcon, type IconName } from "../ui/AppIcons";
 import { Duo } from "../ui/Duo";
 import { CardEditor } from "./CardEditor";
@@ -142,8 +143,8 @@ export function StudyStage({ mode: startMode, queue: start, onDone }: { mode: "s
               <div key={`${c.id}-${turn}`} className={`flip ${flipped ? "on" : ""}`}>
                 <div ref={card} role="button" tabIndex={0} aria-label={t("study.cards.flip")} aria-pressed={flipped} onClick={(e) => { if (!(e.target as HTMLElement).closest("a,button") && !getSelection()?.toString()) setFlipped(!flipped); }}
                   onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); if (!e.repeat) setFlipped(!flipped); } }} className="flip-in">
-                  <div className="face" aria-hidden={flipped} inert={flipped}><Markdown text={c.front} className="face-text" /></div>
-                  <div className="face" aria-hidden={!flipped} inert={!flipped}><p className="face-label">{t("deck.answer")}</p><Markdown text={c.back} className="face-text" />{c.source && <div className="text-xs text-slate-500"><SourceRef text={c.source} onOpen={cite.openRef} /></div>}</div>
+                  <div className="face" aria-hidden={flipped} inert={flipped}><CardImg c={c} on="front" /><Markdown text={c.front} className="face-text" /></div>
+                  <div className="face" aria-hidden={!flipped} inert={!flipped}><p className="face-label">{t("deck.answer")}</p><CardImg c={c} on="back" /><Markdown text={c.back} className="face-text" />{c.source && <div className="text-xs text-slate-500"><SourceRef text={c.source} onOpen={cite.openRef} /></div>}</div>
                 </div>
               </div>
             </div>

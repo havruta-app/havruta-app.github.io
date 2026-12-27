@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactElement } from "react";
 import { AppIcon } from "./ui/AppIcons";
 
-export interface MenuItem { icon: string; label: string; run: () => void; danger?: boolean; checked?: boolean }
+export interface MenuItem<I = string> { icon: I; label: string; run: () => void; danger?: boolean; checked?: boolean }
 
 /** The "⋯" button: everything that is needed now and then, out of the way until asked for. */
-export function OverflowMenu({ label, items, up = false, className = "" }: { label: string; items: MenuItem[]; up?: boolean; className?: string }) {
+export function OverflowMenu({ label, items, up = false, className = "" }: { label: string; items: MenuItem<string | ReactElement>[]; up?: boolean; className?: string }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -32,7 +32,7 @@ export function OverflowMenu({ label, items, up = false, className = "" }: { lab
           {items.map((x) => (
             <button key={x.label} type="button" role={x.checked === undefined ? "menuitem" : "menuitemcheckbox"} aria-checked={x.checked} onClick={() => { setOpen(false); x.run(); }}
               className={`flex min-h-10 w-full items-center gap-2.5 rounded-lg px-2.5 text-start text-sm hover:bg-slate-50 ${x.danger ? "text-red-700 hover:bg-red-50" : "text-slate-700"}`}>
-              <AppIcon n={x.icon} /> <span className="flex-1">{x.label}</span>{x.checked && <AppIcon n="check" />}
+              {typeof x.icon === "string" ? <AppIcon n={x.icon} /> : x.icon} <span className="flex-1">{x.label}</span>{x.checked && <AppIcon n="check" />}
             </button>
           ))}
         </div>

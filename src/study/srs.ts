@@ -10,10 +10,12 @@ export interface Card {
   marked?: boolean;
   /** The note it was made from (db.notes), for the link back from the card and the list under the note. */
   sourceNoteId?: string;
+  /** A small picture (JPEG data address) cut from a PDF, and the side it is on. */
+  img?: string; imgOn?: "front" | "back";
 }
 export type Grade = "again" | "hard" | "good" | "easy";
 
-export function newCard(p: Pick<Card, "courseId" | "front" | "back" | "source" | "difficulty" | "tags" | "sourceNoteId">, now = Date.now()): Card {
+export function newCard(p: Pick<Card, "courseId" | "front" | "back" | "source" | "difficulty" | "tags" | "sourceNoteId" | "img" | "imgOn">, now = Date.now()): Card {
   return { ...p, id: crypto.randomUUID(), ease: 2.5, interval: 0, reps: 0, due: now, createdAt: now, updatedAt: now };
 }
 
