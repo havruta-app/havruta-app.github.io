@@ -48,8 +48,8 @@ const SUBJECTS = `חדוא|חשבון דיפרנציאלי ואינטגרלי|ח
 מדח|משוואות דיפרנציאליות חלקיות|משוואות דיפרנציאליות|partial differential equations|pde
 מבנת|מבני נתונים|מבנה נתונים|data structures
 אלגו|אלגוריתמים|algorithms
-מעה|מערכות הפעלה|operating systems
-לינארית|אלגברה לינארית|אלגברה ליניארית|ליניארית|linear algebra
+מעה|מערכות הפעלה|operating systems|os
+לינארית|אלגברה לינארית|אלגברה ליניארית|ליניארית|אלגברה|linear algebra|algebra
 הסתברות|probability
 סטט|סטטיסטיקה|statistics
 אוטומטים|אוטומטים ושפות פורמליות|automata

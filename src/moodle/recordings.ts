@@ -59,8 +59,10 @@ const externalOf = (m: ModuleLike) => m.files?.map((f) => f.fileurl).find((u) =>
 export const linkOf = (m: ModuleLike): string | undefined => (LINK_MODS.has(m.modname) && m.modname !== "resource" ? [externalOf(m), m.url].find(isHttp) : undefined);
 
 /* What a link without a known video address most likely is: words for and against, in its name, its address and its section's name. */
-const VIDEO_WORD = /הקלט|מוקלט|מצולמ|מצולם|וידאו|סרט(?:ון|וני|ונים|ים)|צפי(?:יה|ה|ית)|צילומי|\bvod\b|\bvideos?\b|\brecord(?:ed|ings?)\b|\bwatch\b|\bscreencasts?\b|\bwebcasts?\b|lecture capture|\.mp4\b/i;
+const VIDEO_WORD = /הוקלט|(?<![א-ת])צפו(?![א-ת])|צילום ה(?=הרצא|שיעור|תרגול)|\bclips?\b|\bplayback\b|הקלט|מוקלט|מצולמ|מצולם|וידאו|סרט(?:ון|וני|ונים|ים)|צפי(?:יה|ה|ית)|צילומי|\bvod\b|\bvideos?\b|\brecord(?:ed|ings?)\b|\bwatch\b|\bscreencasts?\b|\bwebcasts?\b|lecture capture|\.mp4\b/i;
 const DOC_WORD = /מצגת|מצגות|שקפ|שקופי|(?<![א-ת])דפ?ף?(?:י)? |סילבוס|פתרו[נן]|נוסח|סיכו[מם]|קריא|מאמר|הוראות|הנחיות|הגש|שאלו[נן]|טופס|אתר|פורום|קבוצת|מטלה|להורד|הורדה|\bslides?\b|\bnotes?\b|\bsheets?\b|syllabus|solutions?|\breading\b|\barticle\b|instructions?|assignment|\bforum\b|\bform\b|\bquiz\b|website|\bdownloads?\b|\bcode\b|(?<![א-ת])קוד(?![א-ת])/i;
+/** About videos, not a video: how to watch, what to hand in, forms, tools. */
+const ABOUT_VIDEO = /הוראות|הנחיות|נהלי|מדיניות|(?<![א-ת])(?:איך|כיצד)(?![א-ת])|תוכנ[הת]|דרישות|הגש[הת]|הכנת|בקש[הת]|אישור|טופס|תדמית|תמלול|עזרה|(?<![א-ת])(?:כלי|מערכת)(?![א-ת])|^\s*(?:מצגת|סיכום|שקפי|שקופיות|דף)(?![א-ת])|\b(?:how to|instructions?|software|template|rubric|policy|transcript|request|report|form|player|editing|slides|help|your|assignment|project)\b/i;
 const LESSON = /הרצא[הו]|תרגול|שיעור|מפגש|(?<![א-ת])חלק |שבוע|\blectures?\b|\blec\b|\btutorials?\b|\blessons?\b|\brecitations?\b|\bweek\b|\bclass\b|\bpart\b/i;
 const SOON = /יעלו|יעלה|יועל|יפורסמ|בהמשך|בקרוב|עדכו[נן]|לגבי|מדיניות|נהלי|נוהל|will be|coming soon|policy|about the/i;
 /** An address that is surely a document or a live meeting, and one that smells of video. */
@@ -71,7 +73,7 @@ function likely(m: ModuleLike, section: string, at: string, siblings: boolean): 
   if (NOT_VIDEO_AT.test(at)) return -9;
   const name = `${m.name} `;
   if (m.modname === "page" && SOON.test(name)) return -9;
-  return (VIDEO_WORD.test(name) ? 4 : 0) - (DOC_WORD.test(name) ? (VIDEO_WORD.test(name) ? 1 : 3) : 0) + (m.modname !== "page" ? (VIDEO_WORD.test(section) ? 3 : 0) + (VIDEO_AT.test(at) ? 2 : 0) + (LESSON.test(name) ? 1 : 0) + (siblings ? 2 : 0) : 0);
+  return (VIDEO_WORD.test(name) ? 4 : 0) - (VIDEO_WORD.test(name) && ABOUT_VIDEO.test(name) ? 6 : DOC_WORD.test(name) ? (VIDEO_WORD.test(name) ? 1 : 3) : 0) + (m.modname !== "page" ? (VIDEO_WORD.test(section) ? 3 : 0) + (VIDEO_AT.test(at) ? 2 : 0) + (LESSON.test(name) ? 1 : 0) + (siblings ? 2 : 0) : 0);
 }
 /** "הרצאה 4 חלק ב" and "הרצאה 4 חלק ג" have the same shape. */
 const shape = (n: string) => n.replace(/\d+|(?<![א-ת])[א-י]['׳]?(?![א-ת])/g, "#").trim().toLowerCase();

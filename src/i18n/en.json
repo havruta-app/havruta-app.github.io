@@ -6543,5 +6543,14 @@
     "turnOn": "Fit it to me again",
     "on": "Personal fitting is on",
     "private": "Worked out on your device, from your own answers only."
+  },
+  "learned": {
+    "title": "What Havruta learned from your corrections",
+    "hint": "When you correct the course of an email, a calendar suggestion or a recording, the next guess is better. It is kept only on your device and in your encrypted backup. Resetting does not change what you already chose.",
+    "count_one": "{{count}} correction",
+    "count_other": "{{count}} corrections",
+    "none": "No corrections yet",
+    "reset": "Reset what was learned",
+    "done": "Reset done"
   }
 }

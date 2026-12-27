@@ -1,5 +1,6 @@
 import { usePane } from "../workspace/pane";
 import { MODULES, setModule, useModulesOff } from "../modules";
+import { toast } from "../components/fx";
 import { useLiveQuery } from "dexie-react-hooks";
 import { CoursePrefsCard } from "../components/CourseNameEdit";
 import { HiddenCourses, RemovedCourses } from "../components/HiddenCourses";
@@ -172,7 +173,7 @@ export function SettingsPage() {
         </div>
       </SettingsGroup>
       <SettingsGroup id="data" open={isOpen("data")} onToggle={() => toggle("data")}>
-        <div id="set-data" className="scroll-mt-28"><DataSettings /></div>
+        <div id="set-data" className="scroll-mt-28 space-y-4"><div data-learned-card><LearnedCard /></div><DataSettings /></div>
       </SettingsGroup>
       </div>
       <Card className="text-center">
@@ -324,6 +325,21 @@ function AiSettings() {
       </Field>
       <p className="text-xs text-slate-500">{priced ? t("settings.spent", { amount: spent.toFixed(2) }) : t("settings.noPrice")}</p>
       {msg && <Alert tone="success">{msg}</Alert>}
+    </Card>
+  );
+}
+
+/** What the student's own corrections taught, and one button to forget it. */
+function LearnedCard() {
+  const { t } = useTranslation(), n = useLiveQuery(() => db.algoFeedback.count(), []) ?? 0;
+  return (
+    <Card className="space-y-3">
+      <h2 className="font-semibold"><AppIcon n="bulb" /> {t("learned.title")}</h2>
+      <p className="text-xs text-slate-500">{t("learned.hint")}</p>
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="text-sm">{n ? t("learned.count", { count: n }) : t("learned.none")}</span>
+        <Button variant="subtle" disabled={!n} onClick={async () => { await (await import("../algorithms/feedback")).forget(); toast(t("learned.done")); }}>{t("learned.reset")}</Button>
+      </div>
     </Card>
   );
 }

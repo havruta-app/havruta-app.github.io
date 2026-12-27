@@ -2,7 +2,7 @@
  * What the student accepted, corrected or dismissed, so the next guess is better. It stays on this device and inside
  * the sealed part of the student's own backup; nobody else ever sees it. Capped, and can be cleared in the settings.
  */
-import { db } from "../db/db";
+import { db, setKV } from "../db/db";
 
 export type FeedbackTask = "date" | "mail" | "recording";
 export interface Feedback {
@@ -21,6 +21,9 @@ export async function learn(f: Omit<Feedback, "id" | "at">) {
   const extra = (await db.algoFeedback.count()) - FEEDBACK_MAX;
   if (extra > 0) await db.algoFeedback.bulkDelete(await db.algoFeedback.orderBy("at").limit(extra).primaryKeys());
 }
+/** When it was last cleared: older corrections in a backup or on another device stay gone (db/snapshot). */
+export const CLEARED = "algo.cleared";
+export async function forget(now = Date.now()) { await setKV(CLEARED, now); await db.algoFeedback.where("at").belowOrEqual(now).delete(); }
 /** Course chosen by hand for each sender, the latest choice. A sender put in two courses says nothing. */
 export async function sendersOf(): Promise<Map<string, string>> {
   const out = new Map<string, string>(), mixed = new Set<string>();

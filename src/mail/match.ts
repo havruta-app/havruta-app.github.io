@@ -45,17 +45,19 @@ function named(p: Prepared, text: string[], subjects: Map<number, number>): numb
   for (const [i, f] of subjects) if (p.subjects.has(i)) s = Math.max(s, 2.6 * f);
   if (s && p.level) {
     const at = text.findIndex((_, i) => [...p.names].some((n) => phraseIn(n, text.slice(i, i + n.length)))), end = at < 0 ? -1 : at + (p.names.find((n) => phraseIn(n, text.slice(at, at + n.length)))?.length ?? 1);
-    const after = at >= 0 ? text[end] : text.find((w, i) => i > 0 && i < 4 && /^\d$/.test(w));
+    const after = at >= 0 ? text[end] : text.find((w, i) => i > 0 && i < 4 && /^\d$/.test(w) && telling(text[i - 1]));
     if (after && /^\d$/.test(after) && after !== p.level) s *= 0.4;
   }
   return s;
 }
 
+/** Selling, hiring and inviting: a course's name in it does not make it the course's mail. */
+const AD = /מבצע(?![א-ת])|(?<![א-ת])הנחה (?:ל|של|על|ב)|(?:שיעור|מורה|מתרגל)\S* פרטי|דרוש(?:ים|ה)?(?![א-ת])|במחיר|למכירה|קורס מקוון|פסיכומטרי|\bsale\b|% off|\bdiscount\b|\bhiring\b|\bcolloquium\b|\btutor\b/i;
 interface Read { subject: string[]; preview: string[]; inSubject: Map<number, number>; inPreview: Map<number, number>; digits: string; from: string; who: string; bulk: boolean }
 const readMail = (m: MailLike): Read => ({
   subject: words(m.subject), preview: words(m.preview.slice(0, 1500)), inSubject: subjectsIn(m.subject), inPreview: subjectsIn(m.preview.slice(0, 1500)),
   digits: ` ${`${m.subject} ${m.preview}`.replace(/(\d)[\s-](?=\d)/g, "$1")} `, from: m.from.address.toLowerCase(), who: words(m.from.name ?? "").join(" "),
-  bulk: /^(?:no-?reply|news|info|sales?|shop|marketing|promo|service)@/i.test(m.from.address) && !/\.(?:ac\.[a-z]{2}|edu)$/i.test(m.from.address),
+  bulk: AD.test(m.subject) || /^(?:no-?reply|news|info|sales?|shop|marketing|promo|service)@/i.test(m.from.address) && !/\.(?:ac\.[a-z]{2}|edu)$/i.test(m.from.address),
 });
 
 function score(m: Read, p: Prepared): number {

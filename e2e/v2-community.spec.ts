@@ -69,9 +69,9 @@ test("hours: progress, log, undo, focus session and CSV", async ({ page, errors 
   await page.getByRole("button", { name: "שמירה" }).click();
   await expect(box).toContainText("77 / 120");
   await page.getByText("הוספה מטיימר הפוקוס").click();
-  const n = await page.getByRole("button", { name: /^\s*רישום$/ }).count();
+  const rows = page.getByRole("listitem").filter({ has: page.getByRole("button", { name: /^\s*רישום$/ }) }), first = await rows.first().innerText();
   await page.getByRole("button", { name: /^\s*רישום$/ }).first().click();
-  await expect(page.getByRole("button", { name: /^\s*רישום$/ })).toHaveCount(n - 1);
+  await expect(rows.filter({ hasText: first.split("\n")[0] })).toHaveCount(0); // the list shows 8, so the next one may take its place
   const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: /קובץ לאקסל/ }).click()]);
   const csv = await (await import("fs/promises")).readFile(await file.path(), "utf8");
   expect(csv.charCodeAt(0)).toBe(0xfeff); expect(csv).toContain("'=1+1");

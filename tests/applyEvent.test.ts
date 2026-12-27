@@ -2,7 +2,9 @@ import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it } from "vitest";
 import { applyEvent, assignmentFor, withTargets } from "../src/calendar/applyEvent";
 import { extractCandidates, type Candidate } from "../src/calendar/extract";
-import { FEEDBACK_MAX, learn, sendersOf } from "../src/algorithms/feedback";
+import { vault } from "../src/crypto/vault";
+import { exportSnapshot, importSnapshot } from "../src/db/snapshot";
+import { CLEARED, FEEDBACK_MAX, forget, learn, sendersOf } from "../src/algorithms/feedback";
 import { classInWeek, db } from "../src/db/db";
 import { getOverrides } from "../src/reminders";
 
@@ -62,5 +64,16 @@ describe("what the student corrected", () => {
     expect([...(await sendersOf())]).toEqual([["a@x", "c1"]]);
     await db.algoFeedback.bulkPut(Array.from({ length: FEEDBACK_MAX }, (_, i) => ({ id: `f${i}`, task: "date" as const, at: i, text: "", said: "", want: "" }))); await m("z@x", "c1");
     expect(await db.algoFeedback.count()).toBe(FEEDBACK_MAX);
+  });
+  it("cleared once, stays cleared: older corrections from a backup do not come back, newer ones do", async () => {
+    await vault.create("a long enough passphrase");
+    await learn({ task: "mail", text: "old", said: "", want: "c1", from: "a@x" });
+    const before = await exportSnapshot(); await new Promise((r) => setTimeout(r, 3));
+    await forget(); expect(await db.algoFeedback.count()).toBe(0);
+    await importSnapshot(before); expect(await db.algoFeedback.count()).toBe(0);
+    const cleared = await exportSnapshot(); await new Promise((r) => setTimeout(r, 3));
+    for (const t of db.tables) if (t.name !== "kv") await t.clear();
+    await db.kv.where("key").equals(CLEARED).delete(); await db.algoFeedback.put({ id: "o", task: "mail", at: 5, text: "", said: "", want: "c1" }); await learn({ task: "mail", text: "new", said: "", want: "c2" });
+    await importSnapshot(cleared); expect((await db.algoFeedback.toArray()).map((f) => f.text)).toEqual(["new"]); // the other device
   });
 });

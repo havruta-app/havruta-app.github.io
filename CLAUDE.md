@@ -67,6 +67,11 @@ npm run check:bundle  # initial JS ≤ 480,000 B raw / 155,000 B gzip; CSS ≤ 1
 - `src/pages/AdminPage.tsx` owner panel (`#/admin`, needs the admin key).
 - `docs/` architecture, security model, launch checklist, social content.
 
+## Algorithms (no AI, on the device)
+- `src/algorithms/`: Hebrew text and search (`hebrewText`), what a message asks (`messageIntent`), the student's corrections (`feedback`). Also `src/mail/match.ts`, `src/moodle/recordings.ts`, `src/flashcards/fsrs.ts` (FSRS-5, checked against the published package), `src/planner/learn.ts` and `plan.ts`.
+- `npm run test:algo` prints the scores; `npm test` fails below the floors. Read `src/algorithms/__benchmarks__/README.md` first: when changing a rule, write new examples before looking at what fails, and report the first score.
+- `tinyNet.ts` is trained by `scripts/tiny-clf/train.mjs` and is not used by the app: `gate.test.ts` found it does not beat the rules. Do not wire it in unless the gate passes.
+
 ## Telling people what changed ("What's new")
 - `src/version/`: after an update to a new release, a window opens once per device on the home screen: one improvement per screen with a real picture, and the small ones together at the end. Settings opens it again. It follows `version` in `package.json`, not the build, so ordinary deploys show nothing. Never in the demo or to a new person.
 - When a publish brings something students will notice: raise `version` (also in `package-lock.json`), add an entry on top of `releases.ts` (3 to 7 items, plain words, `pic: true` for those worth a picture, only what is really in that version) and its texts under `whatsNew` in both languages. Pictures: add the item to `scripts/whats-new/capture.mjs` and run it (demo data, he/en, light/dark, into `public/whats-new/`). `tests/whatsNew.test.ts` checks that texts and pictures are there.

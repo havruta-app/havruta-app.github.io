@@ -22,14 +22,14 @@ test("a link marked as a recording appears in the recordings", async ({ page, er
     const q = indexedDB.open("HavrutaDemoDB"); await new Promise((r) => (q.onsuccess = r));
     const tx = q.result.transaction("sections", "readwrite"); tx.objectStore("sections").put(row);
     await new Promise((r) => (tx.oncomplete = r)); q.result.close();
-  }, { ...sec, modules: [...sec.modules, { id: 777, name: "שבוע ראשון", modname: "url", url: "https://moodle.example/mod/url/view.php?id=777", files: [{ filename: "l", fileurl: "https://video.example/w1" }] }] });
+  }, { ...sec, modules: [...sec.modules, { id: 777, name: "שבוע ראשון", modname: "url", url: "https://moodle.example/mod/url/view.php?id=777", files: [{ filename: "l", fileurl: "https://site.example/w1" }] }] });
   await page.reload(); await page.waitForSelector("main"); // Dexie does not see a row written around it
   await go(page, `#/course/${encodeURIComponent(sec.courseId)}?tab=recordings`);
   await page.locator("[data-mark-recording] button").first().click();
   const row = page.locator("[data-mark-recording] li", { hasText: "שבוע ראשון" });
   await row.getByRole("button").click();
   await expect(row.getByRole("button")).toHaveText(/ביטול/);
-  await expect(page.locator('main a[href="https://video.example/w1"]')).toHaveCount(1);
+  await expect(page.locator('main a[href="https://site.example/w1"]')).toHaveCount(1);
   await expectNoOverflow(page, "mark a recording");
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/mark.png` });
   void errors;

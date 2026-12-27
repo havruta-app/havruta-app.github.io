@@ -251,12 +251,14 @@ export async function importSnapshot(raw: Snapshot) {
       } else if (!cur || cur.updatedAt < row.updatedAt) await db.kv.put(row);
     }
   });
+  const cleared = await getKV<number>("algo.cleared", 0); // algorithms/feedback.ts; the newer of the two devices, joined above
+  if (cleared) await db.algoFeedback.where("at").belowOrEqual(cleared).delete();
   if (s.sealedGrades) {
     const { vault } = await import("../crypto/vault");
     const g = await vault.openJSON<{ grades: Grade[]; kv: KV[]; copies?: SiteCopy[]; feedback?: Feedback[] }>(s.sealedGrades);
     if (!g) return; // made with another vault; this device keeps its own and re-reads Moodle
     await takeCopies(g.copies ?? []);
-    await db.algoFeedback.bulkPut((g.feedback ?? []).filter((f) => f?.id && f.task)); // only ever added
+    await db.algoFeedback.bulkPut((g.feedback ?? []).filter((f) => f?.id && f.task && f.at > cleared));
     await db.transaction("rw", [db.grades, db.kv], async () => {
       const have = await db.grades.bulkGet(g.grades.map((r) => r.id));
       await db.grades.bulkPut(g.grades.filter((_, i) => !have[i]).map((r) => ({ ...r, isNew: false })));

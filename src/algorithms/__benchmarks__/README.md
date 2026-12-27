@@ -19,5 +19,32 @@ comparing versions and for catching regressions, and too kind as a promise about
 | Recordings, built on (31) | 36.4% | 100% | 100% |
 | Recordings, held out (21) | 30.8% | 100% | 100% |
 | Recordings, written after the scorer (32) | 25.0% | 88.9% | 96.0% |
+| Messages, blind (36) | | 55.3% | 98.1% |
+| Messages, sealed (24) | 47.4%* | 63.2% | 97.3% |
+| Course of an email, blind (20) | | 76.2% | 94.7% |
+| Course of an email, sealed (10) | | 80.0% | 100% |
+| Recordings, blind (19) | | 80.0% | 100% |
+| Recordings, sealed (8) | 80.0%* | 100% | 100% |
+
+\* with the rules of 2.1.3. On wordings nobody prepared for, expect something like the first scores, not the last column.
 
 "Before" is scored kindly: 2.0.0 only knew new events, so for a moved exam its new date alone counted as right.
+
+## The tiny net, and why the app does not use it
+
+`npm run train:tiny` trains a small neural net (3,072 hashed inputs, 12 hidden, whole numbers of one byte; 49 KB, 36 KB gzip)
+on about 7,500 made-up sentences. Judged on wordings it had not seen it is right about 67% of the time for messages, 65% for
+"is this about a course" and 68% for recording titles.
+
+`gate.test.ts` compares the rules alone with the rules and the net together, on the held out, blind and sealed sets as one:
+
+| Task | Rules | Rules and net | Used |
+|---|---|---|---|
+| What a message asks | 97.7% | 97.7% | no |
+| Course of an email | 98.4% | 96.7% | no |
+| Recordings | 98.6% | 97.2%, one more false find | no |
+
+Before the rules learned from the blind set the answer was the same for messages (78.8% both) and mail (88.5% to 88.1%); recordings
+gained one item of 80 (90.7% to 92.1%), which the better rules now find by themselves. What did help was the training text: running the
+rules over it showed which wordings they missed. Real gains would need real examples, which nobody collects here.
+The net is not imported by the app, so it adds nothing to the download. To try again, add wordings to `data.mjs`, train, and run the gate.
