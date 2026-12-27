@@ -2230,7 +2230,8 @@
     "badKey": "The file couldn’t be decrypted.",
     "viewPdf": "View PDF",
     "save": "Save to device",
-    "noPreview": "No preview for this type. Save it to open."
+    "noPreview": "No preview for this type. Save it to open.",
+    "newer": "With version 0.10.0 or later of the browser extension, the file opens here in one click."
   },
   "board": {
     "title": "Shared whiteboard",
@@ -3182,7 +3183,8 @@
     "right": "right",
     "wrong": "wrong",
     "errGone": "This item is no longer on the servers, or they can’t be reached right now. Ask the sender to share it again, or to send the file.",
-    "inApp": "Opened inside an app? To print or save, open it in your browser: in the menu (⋮ or …) choose \"Open in browser\" or \"Open in Safari/Chrome\"."
+    "inApp": "Opened inside an app? To print or save, open it in your browser: in the menu (⋮ or …) choose \"Open in browser\" or \"Open in Safari/Chrome\".",
+    "cantKeep": "This browser does not allow saving here. Open the link in Safari or Chrome and save it there."
   },
   "shareItem": {
     "button": "Share",

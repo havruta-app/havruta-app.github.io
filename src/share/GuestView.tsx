@@ -34,9 +34,10 @@ function ItemView({ route }: { route: string[] }) {
   const [item, setItem] = useState<SharedItem | null>(null);
   const [payload, setPayload] = useState("");
   const [err, setErr] = useState("");
+  const [cantKeep, setCantKeep] = useState(false);
   useEffect(() => {
     let live = true;
-    setItem(null); setErr(""); setPayload("");
+    setItem(null); setCantKeep(false); setErr(""); setPayload("");
     if (!ref || (kind !== "u" && kind !== "n")) { setErr("BAD_FORMAT"); return; }
     // A large item is fetched from the relays first (and decrypted with the key in the link).
     const raw = kind === "u" ? Promise.resolve(ref) : import("./relay").then((m) => m.fetchShare(ref));
@@ -78,7 +79,8 @@ function ItemView({ route }: { route: string[] }) {
       <div className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur-sm" style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}>
         <div className="mx-auto flex max-w-3xl flex-wrap items-center gap-2">
           <p className="min-w-0 flex-1 text-sm text-slate-700">{t("shared.cta")}</p>
-          <Button onClick={() => { keepPending(payload); go(""); }}><AppIcon n="save" /> {t("shared.save")}</Button>
+          {cantKeep && <p role="alert" className="w-full text-sm text-amber-800">{t("shared.cantKeep")}</p>}
+          <Button onClick={() => { if (keepPending(payload)) go(""); else setCantKeep(true); }}><AppIcon n="save" /> {t("shared.save")}</Button>
         </div>
       </div>,
         document.body,

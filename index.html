@@ -24,6 +24,14 @@
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:image" content="https://havruta-app.github.io/og-image.jpg" />
     <script>
+      /* Some in-app browsers block site data and throw on every read: keep things in memory, so a shared link still opens. */
+      ["localStorage", "sessionStorage"].forEach(function (k) {
+        try { window[k].getItem("x"); } catch (e) {
+          var m = {}, s = { getItem: function (n) { return n in m ? m[n] : null; }, setItem: function (n, v) { m[n] = String(v); }, removeItem: function (n) { delete m[n]; }, clear: function () { m = {}; }, key: function (i) { return Object.keys(m)[i] || null; } };
+          Object.defineProperty(s, "length", { get: function () { return Object.keys(m).length; } });
+          try { Object.defineProperty(window, k, { value: s, configurable: true }); window.havrutaNoStore = true; } catch (e2) {}
+        }
+      });
       /* Apply the saved theme before the first paint (see src/theme.ts). */
       try {
         var t = localStorage.getItem("havruta.theme");
