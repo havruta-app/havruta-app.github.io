@@ -17,6 +17,7 @@ When the owner hands over a spec to run autonomously, don't stop for small quest
 - Cloud backup is the user's choice: Google Drive, Dropbox, OneDrive, local folder (`src/cloud/`). Grades are sealed in backups.
 - Works without Moodle too (personal courses, demo mode).
 - Social: course feed and open groups on Nostr (public), study groups end-to-end encrypted, rooms over WebRTC with Nostr signalling.
+- Course feed posts are sealed with a key from the institution and the course code (`src/social/courseSeal.ts`); never describe it as secret. Older posts are plain and must stay readable.
 - Who is in a room (`src/social/presence.ts`): one entry per device, a person with a phone and a computer counts once; only a "hello" brings someone back after a goodbye.
 - Staff data that should survive moving between tools lives in `useRam` (`src/staff/ram.ts`): memory only, gone on refresh and on lock. Live queue and pulse sessions run outside their screen (`src/staff/liveSessions.ts`).
 - Linked summaries folders (`src/notes/folderLink.ts`, kv `cloud.notesfolder.links`): several, each for one course or for all. Handles never leave the computer; a folder marked "also on the phone" sends its files one way through the student's own cloud (`src/cloud/files.ts`).

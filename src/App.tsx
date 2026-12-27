@@ -15,8 +15,7 @@ import { WorkspaceViewport } from "./workspace/WorkspaceViewport";
 import { closeSplit, getState, hashOf, isSplit, setEnabled, subscribe } from "./workspace/workspaceStore";
 import { parseInvite } from "./social/invite";
 import type { Group } from "./db/db";
-import { LockScreen } from "./pages/LockScreen";
-import { Landing } from "./pages/LockScreen";
+import { Landing, LockScreen } from "./pages/LockScreen";
 
 // Pages load on demand, so the first screen downloads less.
 const DemoOpening = lazy(() => import("./demo/DemoOpening"));
