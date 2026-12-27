@@ -14,10 +14,10 @@ import { CF_URL, loadReviews, mentions, rating, type CfReview } from "./cfReview
 import { loadHistograms } from "./data";
 import { isCampus } from "./registry";
 import { lecturerStats, loadStaff, type LecturerStats } from "./staff";
+import { HAS_STATS } from "./official";
 import type { CampusId } from "./types";
 
 const OwnReviews = lazy(() => import("../components/Reviews"));
-const HAS_STATS: CampusId[] = ["technion", "tau"];
 /** As many equal columns as fit where this is shown. */
 const columns = (rem: number) => ({ gridTemplateColumns: `repeat(auto-fit, minmax(min(100%, ${rem}rem), 1fr))` });
 const box = "rounded-2xl border border-slate-200 p-4";
@@ -47,7 +47,7 @@ function Own({ institutionId, code }: { institutionId: string; code: string }) {
     if (live) { setAlt(mine?.altKey); setKey(k); }
   })(); return () => { live = false; }; }, [institutionId, code]);
   if (!key) return null;
-  return <Suspense fallback={null}><OwnReviews key={key} embedded course={{ courseKey: key, altKey: alt, courseHash: key } as Course} /></Suspense>;
+  return <Suspense fallback={null}><OwnReviews key={key} embedded course={{ courseKey: key, altKey: alt, courseHash: key, courseCode: code } as Course} institutionId={institutionId} /></Suspense>;
 }
 
 function Lecturers({ campus, code, names }: { campus: CampusId; code: string; names: string[] }) {

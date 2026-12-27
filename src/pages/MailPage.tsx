@@ -1,4 +1,5 @@
 /** Outlook mail inside Havruta: folders, list, reading, compose, reply, forward, flag, archive and delete. */
+import { cloudErrorKind } from "../cloud/errors";
 import { usePane } from "../workspace/pane";
 import { useFocusTrap } from "../components/useFocusTrap";
 import type { MailAcc } from "../mail/outlook";
@@ -69,7 +70,10 @@ export function MailPage() {
   const fail = useCallback((e: unknown) => {
     if (e instanceof MailNotConfigured) { setState("off"); return; }
     const m = (e as Error).message ?? "";
-    if (/AADSTS(65001|90094|90095|500011)|admin|consent|approval/i.test(m)) { setOrgBlocked(true); setErr(t("mail.orgBlocked")); return; }
+    const kind = cloudErrorKind(e);
+    if (kind === "orgBlocked" || /consent|approval/i.test(m)) { setOrgBlocked(true); setErr(t("mail.orgBlocked")); return; }
+    // Microsoft's "Need admin approval" page has no way back but closing the window, so show the other way here too.
+    if (kind === "cancelled") { setOrgBlocked(true); setErr(t("mail.closed")); return; }
     const code = m.match(/Graph (-?\d+)/)?.[1];
     setErr(m.startsWith("BAD_ADDRESS:") ? t("mail.badAddress", { a: m.slice(12) }) : m.includes("401") || m.includes("403") ? t("mail.denied") : code === "429" ? t("mail.busy") : t("mail.failed") + (code && code !== "-1" ? ` (${code})` : ""));
   }, [t]);

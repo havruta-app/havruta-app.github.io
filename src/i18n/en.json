@@ -239,7 +239,9 @@
     },
     "changeUrl": "Change address",
     "solo": "Work without Moodle",
-    "demo": "The demo doesn't connect to a real Moodle. Leave the demo at the top, then go on from here."
+    "demo": "The demo doesn't connect to a real Moodle. Leave the demo at the top, then go on from here.",
+    "noAnswer": "This address did not answer. It may have changed, or the site does not answer checks. Open your Moodle in the browser, copy its address and paste it here.",
+    "noAnswerTell": "Is our address wrong? Tell us on GitHub"
   },
   "course": {
     "materials": "Materials",
@@ -565,7 +567,8 @@
       "unknown": "Sync failed. Try again, and if it keeps happening send us feedback.",
       "autoFailed": "The last automatic sync failed:",
       "unsupported": "This option isn't available in this browser or isn't set up on this site yet.",
-      "newer": "The backup in the cloud was made by a newer version of Havruta. Refresh the site and sync again."
+      "newer": "The backup in the cloud was made by a newer version of Havruta. Refresh the site and sync again.",
+      "orgBlocked": "Your institution blocks this connection: its administrator has to approve it. You can back up to a personal Google Drive or Dropbox, or choose \"Folder on this computer\" inside your OneDrive."
     },
     "files": {
       "on": "Also copy the files I imported (\"My notes\")",
@@ -586,7 +589,8 @@
       "pendingTitle": "Your courses are still on their way",
       "pendingBody": "Your keys are here already. One click brings your courses, groups and grades from {{name}}.",
       "pendingGo": "Bring my courses"
-    }
+    },
+    "onedriveClosed": "If Microsoft asked for an administrator's approval, your institution blocks it. Use a personal Microsoft account, Google Drive, Dropbox or \"Folder on this computer\" instead."
   },
   "room": {
     "title": "Live study room",
@@ -4385,7 +4389,8 @@
     "belongs": "Which course this email belongs to",
     "belongsPick": "Belongs to course…",
     "belongsSaved": "Put in {{name}}. Emails from this sender will be recognised better.",
-    "belongsNone": "This email is not in a course"
+    "belongsNone": "This email is not in a course",
+    "closed": "Sign-in was not completed. If Microsoft said an administrator has to approve it, your institution blocks it, and you can forward the mail to a personal account: see below."
   },
   "schedule": {
     "title": "Timetable",
@@ -5373,7 +5378,14 @@
     "rate": "Several reviews in a row. Try again in a minute, or tomorrow if you sent many today.",
     "failed": "Couldn't save. Try again.",
     "note": "Reviews come from students of every semester of the course. Nobody checks that the writer really took it.",
-    "allTips": "All tips ({{n}})"
+    "allTips": "All tips ({{n}})",
+    "gradeQ": "The range of my final grade (optional)",
+    "gradeNo": "Don't include it",
+    "gradeHint": "No grades are published for this course. If you pick a range, it becomes public with your review, without your name. The chart appears after at least 5 students.",
+    "grades": "Grades, by students",
+    "gradesFrom_one": "From one student who chose to share. Not official and not checked.",
+    "gradesFrom_two": "From two students who chose to share. Not official and not checked.",
+    "gradesFrom_other": "From {{count}} students who chose to share. Not official and not checked, and people with high grades share more."
   },
   "hours": {
     "title": "Scholarship and volunteering hours",

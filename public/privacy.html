@@ -31,7 +31,7 @@
   <li>פוסטים בקבוצות לימוד מוצפנים במפתח של הקבוצה, שנמצא רק בקישור ההזמנה.</li>
   <li>השם שבחרתם להציג מופיע ליד הפוסטים שלכם. אפשר להשתמש בכינוי.</li>
   </ul></li>
-<li><b>דירוג קורסים:</b> חוות דעת שכתבתם היא ציבורית ובלי שם. היא חתומה במפתח נפרד לכל קורס, שלא מקושר לפוסטים שלכם, והשרתים שמעבירים אותה רואים את כתובת ה-IP שלכם. אפשר למחוק אותה, אבל שרתים עשויים לשמור עותק.
+<li><b>דירוג קורסים:</b> חוות דעת שכתבתם היא ציבורית ובלי שם. היא חתומה במפתח נפרד לכל קורס, שלא מקושר לפוסטים שלכם, והשרתים שמעבירים אותה רואים את כתובת ה-IP שלכם. אפשר למחוק אותה, אבל שרתים עשויים לשמור עותק. בקורס שאין לו ציונים שפורסמו אפשר להוסיף לה טווח של הציון הסופי (כבוי כברירת מחדל). מי שבוחר בכך מפרסם גם אותו.
 <li><b>הפרופיל:</b> התמונה, הכינוי והסטטוס נשמרים במכשיר, ומוצפנים בגיבוי לענן. התמונה מוקטנת במכשיר, ופרטי המיקום שלה נמחקים. רק אם הדלקתם "להציג בחדרי לימוד", התמונה והסטטוס נשלחים ישירות למי שנמצא איתכם בחדר.</li>
 <li><b>חדרי לימוד חיים:</b> הקול, הצ'אט והסיכום עוברים ישירות בין המכשירים, מוצפנים. קול ווידאו לא נשמרים. הסיכום והצ'אט נשמרים לחברי הקבוצה במכשירים שלהם, ומוצפנים במפתח הקבוצה גם בשרתי ההודעות (העותקים מסומנים למחיקה אחרי 90 יום). הודעות החיבור עוברות דרך שרתי Nostr מוצפנות במפתח הקבוצה. כשהרשת חוסמת חיבור ישיר, גם הצ'אט, הסיכום, הטיימר והלוח (לא קול ולא וידאו) עוברים שם, מוצפנים באותו מפתח. כדי למצוא נתיב חיבור, הדפדפן פונה לשרתי STUN של Google ו-Cloudflare, שרואים את כתובת ה-IP שלכם. אם הגדרתם שרת TURN, התעבורה המוצפנת עשויה לעבור דרכו.</li>
 <li><b>קבצים מצורפים לפוסטים:</b> הקובץ נשמר בענן שלכם, והפוסט מכיל קישור צפייה. כל מי שיש לו את הקישור יכול לפתוח את הקובץ, גם בקבוצה מוצפנת. אפשר למחוק את הקובץ מהענן בכל עת.</li>
@@ -45,7 +45,7 @@
 </ul>
 
 <h2>ציונים</h2>
-<p>חברותא קוראת מ-Moodle את דוח הציונים שלכם, ושומרת אותו רק במכשיר, יחד עם נקודות הזכות והציונים שהזנתם בעצמכם. בגיבוי לענן הציונים מוצפנים בקוד שלכם, ואי אפשר לקרוא אותם בלעדיו. ציונים לא מופיעים בפיד, בקבוצות או בדוחות הבדיקה. ההתראה על ציון חדש אומרת רק שהתפרסם ציון ובאיזה קורס, בלי הציון עצמו.</p>
+<p>חברותא קוראת מ-Moodle את דוח הציונים שלכם, ושומרת אותו רק במכשיר, יחד עם נקודות הזכות והציונים שהזנתם בעצמכם. בגיבוי לענן הציונים מוצפנים בקוד שלכם, ואי אפשר לקרוא אותם בלעדיו. חברותא לא שמה ציונים בפיד, בקבוצות או בדוחות הבדיקה. רק אתם יכולים לבחור טווח של ציון ולצרף אותו לחוות דעת על קורס. ההתראה על ציון חדש אומרת רק שהתפרסם ציון ובאיזה קורס, בלי הציון עצמו.</p>
 
 <h2>תזכורות ובדיקות</h2>
 <p>אפשר לבקש תזכורות גם כשחברותא סגורה, דרך תוסף הדפדפן (כבוי כברירת מחדל). התוסף מקבל את שם המטלה, הקורס והמועד, שומר אותם רק בדפדפן הזה, ומוחק כל תזכורת אחרי שהגיע זמנה.</p>
@@ -93,7 +93,7 @@
   <li>Each member's device says once, encrypted, that it is in the group, with the display name used there. Members' devices keep the encrypted messages and send them to the relays again if they were lost. The whiteboard is left on the relays encrypted, without pictures.</li>
   <li>The display name you chose appears next to your posts. A nickname is fine.</li>
   </ul></li>
-<li><b>Course reviews:</b> a review you write is public and has no name on it. It is signed with a separate key for each course, not linked to your posts, and the relays that carry it see your IP address. You can delete it, but relays may keep a copy.
+<li><b>Course reviews:</b> a review you write is public and has no name on it. It is signed with a separate key for each course, not linked to your posts, and the relays that carry it see your IP address. You can delete it, but relays may keep a copy. For a course with no published grades you can add a range of your final grade (off by default). If you do, it is public too.
 <li><b>Your profile:</b> your photo, nickname and status stay on the device and are encrypted in cloud backups. The photo is shrunk on the device and its location details are removed. Only if you turn on "Show in study rooms" are the photo and status sent, directly, to people in the room with you.</li>
 <li><b>Live study rooms:</b> voice, chat and notes go directly between devices, encrypted. Voice and video are not stored. The notes and chat are kept for the group's members on their devices and, encrypted with the group key, on the relays (the relays are asked to delete the copies after 90 days). Connection messages pass through Nostr relays encrypted with the group key. When the network blocks a direct connection, the chat, notes, timer and board (not voice or video) pass there too, encrypted with the same key. To find a connection path, the browser contacts Google and Cloudflare STUN servers, which see your IP address. If you set a TURN server, encrypted traffic may pass through it.</li>
 <li><b>Post attachments:</b> the file is stored in your cloud and the post carries a view link. Anyone with the link can open the file, even in an encrypted group. You can delete the file from your cloud at any time.</li>
@@ -107,7 +107,7 @@
 </ul>
 
 <h2>Grades</h2>
-<p>Havruta reads your grade report from Moodle and keeps it only on your device, together with the credits and grades you type in. In cloud backups, grades are encrypted with your code and cannot be read without it. Grades never appear in feeds, groups or check reports. A new-grade notification only says a grade was published and in which course, never the grade.</p>
+<p>Havruta reads your grade report from Moodle and keeps it only on your device, together with the credits and grades you type in. In cloud backups, grades are encrypted with your code and cannot be read without it. Havruta never puts grades in feeds, groups or check reports. Only you can choose a grade range and add it to a course review. A new-grade notification only says a grade was published and in which course, never the grade.</p>
 
 <h2>Reminders and checks</h2>
 <p>You can ask for reminders while Havruta is closed, through the browser extension (off by default). The extension gets the task name, course and date, keeps them only in this browser, and erases each reminder once its time has come.</p>
