@@ -7,7 +7,6 @@ import { boardKey } from "../social/boardKey";
 import { CHANGES_KEY, type Change } from "../moodle/diffEngine";
 import { db, setKV, type Assignment, type Course, type Grade, type Post } from "../db/db";
 import { vault } from "../crypto/vault";
-import { newCard } from "../study/srs";
 import { OVERRIDES_KEY } from "../reminders";
 import { demoDocs } from "./chat";
 import { DEMO_BASKET } from "./catalog";
@@ -316,11 +315,7 @@ async function seed(lang: "he" | "en") {
     ] });
   }
 
-  await db.flashcards.bulkPut([
-    newCard({ courseId: cid(1), front: he ? "מה הגובה המקסימלי של עץ AVL עם n צמתים?" : "Max height of an AVL tree with n nodes?", back: "$\\approx 1.44\\log_2 n$", difficulty: "medium" }),
-    newCard({ courseId: cid(1), front: he ? "סיבוכיות בניית ערמה מ-n איברים" : "Building a heap from n items", back: "$O(n)$", difficulty: "easy" }),
-    newCard({ courseId: cid(2), front: he ? "מהי התמרת פורייה של $\\delta(t)$?" : "Fourier transform of $\\delta(t)$?", back: "$1$", difficulty: "easy" }),
-  ]);
+  { const { demoCards } = await import("./cards"); await demoCards(he, cid); }
 
   await db.plannerItems.put({ id: "demo-ext-1", title: he ? "פרויקט במערכות – הגשה ב-Git" : "Systems project – hand in on Git", courseId: cid(2), url: "https://git.demo.invalid/project",
     due: t + 5 * DAY, hours: 6, checklist: [{ id: "s1", text: he ? "לקרוא את ההנחיות" : "Read the brief", done: true }, { id: "s2", text: he ? "לכתוב קוד" : "Write the code", done: false }], status: "doing", updatedAt: Date.now() });

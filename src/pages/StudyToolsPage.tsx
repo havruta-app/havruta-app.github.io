@@ -1,12 +1,12 @@
 /**
  * Flashcards and notebooks across all courses, arranged by semester, institution or degree: what is due today and where
- * each course's material lives. The work itself happens inside the course (its Study and Notes tabs); this page is the way in.
+ * each course's material lives. Cards are practised right here (components/cards/); notes open in the course's Notes tab.
  */
 import { isDue } from "../study/srs";
 import { useSticky } from "../components/hooks";
 import { useTranslation } from "react-i18next";
 import { useLiveQuery } from "dexie-react-hooks";
-import { db, getKV, setKV } from "../db/db";
+import { db, getKV, setKV, type Flashcard } from "../db/db";
 import { courseName, isHidden, useCoursePrefs } from "../courses/prefs";
 import { isLocalCourse } from "../courses/local";
 import { accountLabel } from "../moodle/institutions";
@@ -21,6 +21,10 @@ import { Suspense, lazy, useState } from "react";
 import { AppIcon, IconBadge } from "../components/ui/AppIcons";
 // The notes-folder status (and the folder code) loads only on the notebooks page.
 const CourseNotesStatus = lazy(() => import("../components/NotesFolderStatus").then((m) => ({ default: m.CourseNotesStatus })));
+const deckHub = () => import("../components/cards/DeckHub");
+const DeckTile = lazy(() => deckHub().then((m) => ({ default: m.DeckTile })));
+const DeckSummary = lazy(() => deckHub().then((m) => ({ default: m.DeckSummary })));
+const FoundCards = lazy(() => deckHub().then((m) => ({ default: m.FoundCards })));
 const FolderSummary = lazy(() => import("../components/NotesFolderStatus").then((m) => ({ default: m.FolderSummary })));
 
 const GROUPS: ToolsGroup[] = ["semester", "institution", "degree", "none"];
@@ -36,7 +40,7 @@ export function StudyToolsPage({ kind }: { kind: "cards" | "notes" }) {
   const saved = useLiveQuery(() => getKV<ToolsGroup>("tools.group", "semester"), []) ?? "semester";
   const data = useLiveQuery(async () => {
     const [courses, cards, notes, accounts] = await Promise.all([db.courses.toArray(), db.flashcards.toArray(), db.notes.toArray(), db.accounts.toArray()]);
-    return { courses, cards, notes: notes.filter((n) => !n.deleted), accounts };
+    return { courses, cards: cards as Flashcard[], notes: notes.filter((n) => !n.deleted), accounts };
   }, []);
   if (!data || !lens.ready) return null;
   const now = Date.now();
@@ -52,6 +56,10 @@ export function StudyToolsPage({ kind }: { kind: "cards" | "notes" }) {
   const href = (id: string, tab: string, extra = "") => `#/course/${encodeURIComponent(id)}?tab=${tab}${extra}`;
   const count = new Map<string, { total: number; due: number }>();
   for (const x of kind === "cards" ? data.cards : data.notes) { const r = count.get(x.courseId) ?? { total: 0, due: 0 }; r.total++; if ("due" in x && isDue(x, now)) r.due++; count.set(x.courseId, r); }
+  // A search on the cards page also looks inside the cards: a deck with a match stays, and the cards are listed.
+  const inCards = kind === "cards" && q.trim() ? data.cards.filter((x) => scope.some((c) => c.id === x.courseId) && matchesCourse(q, x.front, x.back, x.tags?.join(" "))) : [];
+  const decks = new Map<string, typeof data.cards>();
+  if (kind === "cards") for (const x of data.cards) { const l = decks.get(x.courseId); if (l) l.push(x); else decks.set(x.courseId, [x]); }
   const rows = named.map((c) => ({ c, ...(count.get(c.id) ?? { total: 0, due: 0 }) })).sort((a, b) => (b.due - a.due) || (b.total - a.total) || courseName(a.c, prefs).localeCompare(courseName(b.c, prefs), lang));
   const dueAll = rows.reduce((n, r) => n + r.due, 0);
   const inScope = new Map(scope.map((c) => [c.id, c]));
@@ -60,32 +68,33 @@ export function StudyToolsPage({ kind }: { kind: "cards" | "notes" }) {
   const fmt = new Intl.DateTimeFormat(lang === "he" ? "he-IL" : "en-GB", { day: "numeric", month: "short" });
   const sections = arrange(rows, group, (r) => ({ semester: r.c.semester ?? "", institution: isLocalCourse(r.c) ? "" : r.c.accountId, degree: lens.homes.get(r.c.id) ?? "" }), lens.tracks.map((d) => d.id));
   const title = (key: string) => (group === "semester" ? semName(key) : group === "institution" ? placeName(key) : lens.tracks.find((d) => d.id === key)?.name ?? "");
-  const tile = ({ c, total, due }: (typeof rows)[number]) => (
+  const where = (c: (typeof mine)[number]) => [group !== "semester" && c.semester && semName(c.semester), group !== "institution" && places.length > 1 && placeName(c.accountId)].filter(Boolean).join(" · ");
+  const tile = ({ c, total }: (typeof rows)[number]) => kind === "cards" ? <DeckTile key={c.id} course={c} name={courseName(c, prefs)} cards={decks.get(c.id) ?? []} where={where(c)} /> : (
     <div key={c.id} data-tool-course className="relative" style={courseLook(c).vars}>
-    <a href={href(c.id, kind === "cards" ? "study" : "notes", kind === "cards" ? "&view=cards" : "")} className="card lift flex h-full items-center gap-3 rounded-2xl bg-white p-4 pe-14 shadow-sm" style={{ background: "radial-gradient(90% 180% at var(--at) 0, var(--course-bg), transparent), var(--card)", borderColor: "var(--course-border)" }}>
+    <a href={href(c.id, "notes")} className="card lift flex h-full items-center gap-3 rounded-2xl bg-white p-4 pe-14 shadow-sm" style={{ background: "radial-gradient(90% 180% at var(--at) 0, var(--course-bg), transparent), var(--card)", borderColor: "var(--course-border)" }}>
       <CourseAvatar course={c} size={40} />
       <span className="min-w-0 flex-1">
         <span className="block break-words font-semibold text-slate-800">{courseName(c, prefs)}</span>
-        {kind === "cards" ? <span className="block text-xs text-slate-500">{t("tools.cardCount", { count: total })}</span> : <Suspense fallback={<span className="block text-xs text-slate-500">{t("tools.noteCount", { count: total })}</span>}><CourseNotesStatus courseId={c.id} /></Suspense>}
-        <span className="block truncate text-xs text-slate-500">{[group !== "semester" && c.semester && semName(c.semester), group !== "institution" && places.length > 1 && placeName(c.accountId)].filter(Boolean).join(" · ")}</span>
+        <Suspense fallback={<span className="block text-xs text-slate-500">{t("tools.noteCount", { count: total })}</span>}><CourseNotesStatus courseId={c.id} /></Suspense>
+        <span className="block truncate text-xs text-slate-500">{where(c)}</span>
       </span>
-      {kind === "cards" && due > 0 && <span className="shrink-0 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 ring-1 ring-amber-200">{t("tools.due", { count: due })}</span>}
     </a>
     <ColorButton target={colorTarget(c)} className="absolute end-2.5 top-1/2 -translate-y-1/2" />
     </div>
   );
-  const grid = (list: typeof rows) => <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">{list.map(tile)}</div>;
+  const grid = (list: typeof rows) => <div className="grid grid-cols-1 gap-3 sm:grid-cols-2"><Suspense fallback={<div style={{ minHeight: "10rem" }} />}>{list.map(tile)}</Suspense></div>;
 
   return (
     <div data-tour="tools" className="mx-auto max-w-4xl space-y-5">
       <header>
         <PageTitle n={kind === "cards" ? "layers" : "notebook"} tone={kind === "cards" ? "violet" : "mint"}>{t(kind === "cards" ? "tools.cardsTitle" : "tools.notesTitle")}</PageTitle>
-        <p className="mt-1 text-sm text-slate-600">{kind === "cards" ? (dueAll ? t("tools.dueToday", { count: dueAll }) : t("tools.cardsSub")) : t("tools.notesSub")}</p>
+        <p className="mt-1 text-sm text-slate-600">{t(kind === "cards" ? "tools.cardsSub" : "tools.notesSub")}</p>
       </header>
+      {kind === "cards" && dueAll + scope.reduce((n, c) => n + (decks.get(c.id)?.length ?? 0), 0) > 0 && <Suspense fallback={<div style={{ minHeight: "7rem" }} />}><DeckSummary cards={scope.flatMap((c) => decks.get(c.id) ?? [])} /></Suspense>}
       {data.courses.length > 0 && <div data-tools-bar className="space-y-2">
         <DegreeSwitch tracks={lens.tracks} view={lens.view} onView={(v) => void lens.setView(v)} />
         <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-          <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t(kind === "cards" ? "tools.search" : "tools.searchNotes")} aria-label={t(kind === "cards" ? "tools.search" : "tools.searchNotes")} className="col-span-2 sm:!w-auto sm:min-w-52 sm:flex-1" />
+          <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t(kind === "cards" ? "deck.search" : "tools.searchNotes")} aria-label={t(kind === "cards" ? "deck.search" : "tools.searchNotes")} className="col-span-2 sm:!w-auto sm:min-w-52 sm:flex-1" />
           {sems.length > 1 && <Select value={inSem} onChange={(e) => setSem(e.target.value)} aria-label={t("tools.semester")} className="min-w-0 sm:!w-auto"><option value="">{t("tools.allSemesters")}</option>{sems.filter(Boolean).map((s) => <option key={s} value={s}>{semName(s)}</option>)}</Select>}
           {places.length > 1 && <Select value={inPlace} onChange={(e) => setPlace(e.target.value)} aria-label={t("tools.institution")} className="min-w-0 sm:!w-auto sm:max-w-56"><option value="">{t("remind.allInstitutions")}</option>{places.map((p) => <option key={p} value={p}>{placeName(p)}</option>)}</Select>}
           <Select value={group} onChange={(e) => void setKV("tools.group", e.target.value)} aria-label={t("tools.groupBy")} className="min-w-0 sm:!w-auto">{GROUPS.filter((g) => g !== "degree" || lens.multi).map((g) => <option key={g} value={g}>{t(`tools.by.${g}`)}</option>)}</Select>
@@ -107,8 +116,9 @@ export function StudyToolsPage({ kind }: { kind: "cards" | "notes" }) {
           </ul>
         </Card>
       )}
+      {inCards.length > 0 && <Suspense fallback={null}><FoundCards cards={inCards} nameOf={(id) => courseName(inScope.get(id), prefs)} /></Suspense>}
       {rows.length === 0 ? (
-        (!q.trim() || kind === "cards" || !recent.length) && <Card className="py-10 text-center"><IconBadge n={kind === "cards" ? "layers" : "notebook"} tone={kind === "cards" ? "violet" : "mint"} size={56} /><p className="mt-2 text-sm text-slate-600">{t(data.courses.length ? "tools.nothing" : "tools.noCourses")}</p></Card>
+        (!q.trim() || !(kind === "cards" ? inCards : recent).length) && <Card className="py-10 text-center"><IconBadge n={kind === "cards" ? "layers" : "notebook"} tone={kind === "cards" ? "violet" : "mint"} size={56} /><p className="mt-2 text-sm text-slate-600">{t(data.courses.length ? "tools.nothing" : "tools.noCourses")}</p></Card>
       ) : sections.length === 1 && group === "none" ? grid(rows) : (
         <div className="space-y-4">
           {sections.map((s, i) => {

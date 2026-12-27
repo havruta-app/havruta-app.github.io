@@ -8,10 +8,12 @@ export interface Card {
   fsrs?: import("../flashcards/fsrs").Memory;
   /** Picked for the "exam tomorrow" cram session. */
   marked?: boolean;
+  /** The note it was made from (db.notes), for the link back from the card and the list under the note. */
+  sourceNoteId?: string;
 }
 export type Grade = "again" | "hard" | "good" | "easy";
 
-export function newCard(p: Pick<Card, "courseId" | "front" | "back" | "source" | "difficulty">, now = Date.now()): Card {
+export function newCard(p: Pick<Card, "courseId" | "front" | "back" | "source" | "difficulty" | "tags" | "sourceNoteId">, now = Date.now()): Card {
   return { ...p, id: crypto.randomUUID(), ease: 2.5, interval: 0, reps: 0, due: now, createdAt: now, updatedAt: now };
 }
 

@@ -4,9 +4,9 @@ import { useTranslation } from "react-i18next";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "../db/db";
 import { localCards } from "../notes/concepts";
-import { applyEdit, wrapEdit } from "../notes/edit";
 import { parseBatch, unread } from "../study/batch";
 import { hasCloze, newCard, toCards } from "../study/srs";
+import { hideWords } from "../study/hideWords";
 import { Button, Card, Textarea } from "./ui";
 import { AppIcon } from "./ui/AppIcons";
 import { Markdown } from "./Markdown";
@@ -21,7 +21,8 @@ const RAW = { interpolation: { escapeValue: false } };
 const drafts = new Map<string, { front: string; back: string; paste: string }>();
 const draft = (id: string) => drafts.get(id) ?? drafts.set(id, { front: "", back: "", paste: "" }).get(id)!;
 
-export function CardAdd({ courseId }: { courseId: string }) {
+/** plain: inside a dialog, with no card of its own around it. */
+export function CardAdd({ courseId, plain }: { courseId: string; plain?: boolean }) {
   const { t, i18n } = useTranslation();
   const [front, setFront] = useState(draft(courseId).front), [back, setBack] = useState(draft(courseId).back);
   Object.assign(draft(courseId), { front, back });
@@ -38,15 +39,10 @@ export function CardAdd({ courseId }: { courseId: string }) {
     catch { setFront((x) => x || front); setBack((x) => x || back); toast(t("cardAdd.failed"), 6000); return; }
     toast(t("study.cards.added", { count: made.length }));
   }
-  /** Hides the selected words: {{c1::…}}, then c2, c3… */
-  function hide() {
-    const el = box.current; if (!el) return;
-    const n = Math.max(0, ...[...el.value.matchAll(/\{\{c(\d+)::/g)].map((m) => Number(m[1]))) + 1;
-    applyEdit(el, wrapEdit(el.value, el.selectionStart, el.selectionEnd, `{{c${n}::`, "}}"));
-  }
 
+  const Box = plain ? "div" : Card;
   return (
-    <Card className="space-y-2">
+    <Box className="space-y-2">
       <form data-testid="quick-add" onSubmit={(e) => void add(e)} onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.requestSubmit(); } }} className="space-y-2">
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <Textarea ref={box} value={front} onChange={(e) => setFront(e.target.value)} rows={2} dir="auto" aria-label={t("study.cards.front")} placeholder={t("study.cards.frontPh", { ex: i18n.language === "he" ? "{{c1::תשובה}}" : "{{c1::answer}}", ...RAW })} />
@@ -54,14 +50,14 @@ export function CardAdd({ courseId }: { courseId: string }) {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button type="submit" disabled={!ready}><AppIcon n="plus" /> {t("study.cards.add")} <kbd className="hidden text-[11px] opacity-70 lg:inline">Ctrl+Enter</kbd></Button>
-          <Button type="button" variant="subtle" onMouseDown={(e: React.MouseEvent) => e.preventDefault()} onClick={hide} title={t("cardAdd.clozeHint")}><AppIcon n="eyeOff" /> {t("cardAdd.cloze")}</Button>
+          <Button type="button" variant="subtle" onMouseDown={(e: React.MouseEvent) => e.preventDefault()} onClick={() => box.current && hideWords(box.current)} title={t("cardAdd.clozeHint")}><AppIcon n="eyeOff" /> {t("cardAdd.cloze")}</Button>
           <Button type="button" variant="ghost" onClick={() => setOpen("paste")}><AppIcon n="clipboard" /> {t("cardAdd.paste")}</Button>
           <Button type="button" variant="ghost" onClick={() => setOpen("note")}><AppIcon n="notebook" /> {t("cardAdd.fromNote")}</Button>
         </div>
       </form>
       {open === "paste" && <PasteCards courseId={courseId} onClose={() => setOpen(null)} />}
       {open === "note" && <FromNote courseId={courseId} onClose={() => setOpen(null)} />}
-    </Card>
+    </Box>
   );
 }
 

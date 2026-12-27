@@ -12,9 +12,10 @@ for (const [w, h, lang, dark] of [[360, 740, "he", false], [1440, 900, "en", tru
     const mem = page.locator("[data-card-memory]"); await expect(mem).toBeVisible(); await mem.locator("summary").click(); await expect(mem.locator("select")).toHaveValue("0.9");
     await expectNoOverflow(page, "memory"); if (SHOTS) await page.screenshot({ path: `${SHOTS}/cards-${w}.png` });
     await page.getByRole("button", { name: he ? /^חזרה על/ : /^review|^study/i }).first().click();
+    const logs = (await demoTable(page, "reviewLogs")).length; // the demo has answers from earlier days
     await page.keyboard.press("Space"); await expect(page.locator("[data-when]")).toHaveCount(4); await expectNoOverflow(page, "answers"); if (SHOTS) await page.screenshot({ path: `${SHOTS}/review-${w}.png` });
-    await page.keyboard.press("3"); await expect.poll(async () => (await demoTable(page, "reviewLogs")).length).toBe(1); await expect(page.getByRole("button", { name: he ? "חזרה לקודמת" : /previous|last/i })).toBeVisible();
-    await page.keyboard.press("z"); await expect.poll(async () => (await demoTable(page, "reviewLogs")).length).toBe(0);
+    await page.keyboard.press("3"); await expect.poll(async () => (await demoTable(page, "reviewLogs")).length).toBe(logs + 1); await expect(page.getByRole("button", { name: he ? "חזרה לקודמת" : /previous|last/i })).toBeVisible();
+    await page.keyboard.press("z"); await expect.poll(async () => (await demoTable(page, "reviewLogs")).length).toBe(logs);
     expect(errors).toEqual([]);
   });
 }

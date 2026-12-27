@@ -14,43 +14,28 @@ import { llmErrorText } from "../llm/errorText";
 import { estimateChatCost, streamChat } from "../llm/client";
 import { addDocument, findInCourse, materialFor, removeDocument, sourcesBlock, studyPrompts, toggleHebrewFix, type Hit } from "../study";
 import { kindOf, MAX_FILE_BYTES } from "../study/extract";
-import { ankiTsv, cramQueue, isDue, newCard, parseAnki, parseJsonArray, toCards, validCards, validQuiz, type Card as FlashCard, type CramFilter, type ImportedCard, type QuizQ } from "../study/srs";
+import { cramQueue, isDue, newCard, parseJsonArray, validCards, validQuiz, type Card as FlashCard, type CramFilter, type QuizQ } from "../study/srs";
 import { CiteContext, Markdown } from "./Markdown";
-import { CitationPanel, type CiteTarget } from "./CitationPanel";
-import { parseSourceRef } from "../study/cite";
-import { Alert, Button, Card, Input, Select, Textarea, errMsg } from "./ui";
+import { SourceRef, useCite } from "./cards/cite";
+import { Alert, Button, Card, Input, Select, errMsg } from "./ui";
 import { Tabs } from "./Tabs";
 import { toast } from "./fx";
 import type { FileSource } from "./AiChat";
 import { ShareButton } from "../share/ShareButton";
 import { QuizEditor } from "./QuizEditor";
 import { deleteQuiz, listQuizzes, saveQuiz, type SavedQuiz } from "../study/quizzes";
-import { CardReview } from "./CardReview";
+import { StudyStage } from "./cards/StudyStage";
+import { CardEditor } from "./cards/CardEditor";
+import { exportAnki, useAnkiImport } from "./cards/anki";
 import CardMemory from "./CardMemory";
 import { CardAdd } from "./CardAdd";
 import { AppIcon } from "./ui/AppIcons";
-import "./flip.css";
 
 type Sub = "ask" | "cards" | "quiz";
 
 function useLlmError() {
   const { t } = useTranslation();
   return (e: unknown) => llmErrorText(e, t);
-}
-
-/** One citation panel per view; `openRef` opens it from a "file, p. N" reference. */
-function useCite(courseId: string) {
-  const [target, setTarget] = useState<CiteTarget | null>(null);
-  const openRef = (ref?: string) => { const p = parseSourceRef(ref); if (p) setTarget({ courseId, ...p }); };
-  const panel = target ? <CitationPanel target={target} onClose={() => setTarget(null)} /> : null;
-  return { panel, open: setTarget, openRef };
-}
-
-/** A source reference that opens the citation panel when it can be found, plain text otherwise. */
-function SourceRef({ text, onOpen }: { text: string; onOpen: (ref: string) => void }) {
-  const { t } = useTranslation();
-  if (!parseSourceRef(text)) return <bdi>{text}</bdi>;
-  return <button type="button" onClick={(e) => { e.stopPropagation(); onOpen(text); }} className="act hover:text-slate-900" title={t("cite.source")}><AppIcon n="file" /> <bdi>{text}</bdi></button>;
 }
 
 const money = (usd: number) => (usd < 0.01 ? "<$0.01" : `~$${usd.toFixed(2)}`);
@@ -293,49 +278,16 @@ function Cards({ courseId, docs, courseName }: { courseId: string; docs: StudyDo
     await db.flashcards.bulkPut(valid.map((c) => newCard({ courseId, ...c })));
   }
 
-  function exportAnki() {
-    const url = URL.createObjectURL(new Blob([ankiTsv(cards)], { type: "text/tab-separated-values;charset=utf-8" }));
-    const a = Object.assign(document.createElement("a"), { href: url, download: "havruta-flashcards.txt" });
-    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
-
   const [cram, setCram] = useState<FlashCard[] | null>(null);
   const [cramFilter, setCramFilter] = useState<CramFilter>("all");
-  const [preview, setPreview] = useState<ImportedCard[] | null>(null);
   const [smart, setSmart] = useState(true);
-  const fileRef = useRef<HTMLInputElement>(null);
-
-  async function readImport(f: File | undefined) {
-    if (!f) return;
-    if (f.size > 5_000_000) { g.setErr(t("study.cards.importTooBig")); return; }
-    const parsed = toCards(parseAnki(await f.text()));
-    if (!parsed.length) { g.setErr(t("study.cards.importNone")); return; }
-    g.setErr(""); setPreview(parsed);
-  }
-  async function confirmImport() {
-    if (!preview) return;
-    await db.flashcards.bulkPut(preview.map((c) => ({ ...newCard({ courseId, front: c.front, back: c.back, source: c.source }), tags: c.tags })));
-    toast(t("study.cards.imported", { count: preview.length }));
-    setPreview(null);
-  }
+  const anki = useAnkiImport();
   const cramPool = cramQueue(cards, cramFilter);
-  const cite = useCite(courseId);
-  if (cram) return <CardReview mode="cram" queue={cram} onDone={() => setCram(null)} />;
-  if (session?.length) return <><CardReview mode="srs" queue={session} onDone={() => setSession(null)} source={(x) => <SourceRef text={x} onOpen={cite.openRef} />} />{cite.panel}</>;
-  if (preview) return (
-    <Card className="space-y-3">
-      <h3 className="font-semibold"><AppIcon n="download" /> {t("study.cards.previewTitle", { count: preview.length })}</h3>
-      <ul className="max-h-80 divide-y divide-slate-100 overflow-y-auto rounded-xl ring-1 ring-slate-200">
-        {preview.slice(0, 30).map((c, i) => (
-          <li key={i} className="grid grid-cols-1 gap-2 p-2 text-sm sm:grid-cols-2"><Markdown text={c.front} /><div className="text-slate-600"><Markdown text={c.back} className="text-xs" />{c.tags?.length ? <div className="mt-1 text-[11px] text-slate-400"><AppIcon n="tag" /> {c.tags.join(", ")}</div> : null}</div></li>
-        ))}
-      </ul>
-      {preview.length > 30 && <p className="text-xs text-slate-500">{t("study.cards.andMore", { count: preview.length - 30 })}</p>}
-      <div className="flex gap-2"><Button onClick={() => void confirmImport()}><AppIcon n="check" /> {t("study.cards.importConfirm", { count: preview.length })}</Button><Button variant="subtle" onClick={() => setPreview(null)}>{t("common.cancel")}</Button></div>
-    </Card>
-  );
   return (
     <div className="space-y-3">
+      {cram && <StudyStage mode="cram" queue={cram} onDone={() => setCram(null)} />}
+      {session && <StudyStage mode="srs" queue={session} onDone={() => setSession(null)} />}
+      {anki.ui}
       {cards.length > 0 && <Card className="space-y-2">
         <div className="flex flex-wrap items-center gap-2">
           <div role="group" aria-label={t("cardAdd.way")} className="inline-flex rounded-xl bg-slate-100 p-1 text-sm">
@@ -365,9 +317,8 @@ function Cards({ courseId, docs, courseName }: { courseId: string; docs: StudyDo
       {docs.length > 0 && est?.truncated && <p className="text-xs text-amber-700">{t("study.truncated")}</p>}
       {g.err && <Alert tone="error">{g.err}</Alert>}
       <div className="flex flex-wrap items-center gap-2">
-        <input ref={fileRef} type="file" accept=".txt,.tsv,.csv,text/plain,text/csv,text/tab-separated-values" className="hidden" onChange={(e) => { void readImport(e.target.files?.[0]); e.target.value = ""; }} />
-        <Button variant="ghost" onClick={() => fileRef.current?.click()} title={t("study.cards.importHint")}><AppIcon n="download" /> {t("study.cards.import")}</Button>
-        {cards.length > 0 && <><Button variant="ghost" onClick={exportAnki}><AppIcon n="upload" /> {t("study.cards.anki")}</Button>
+        <Button variant="ghost" onClick={() => anki.open(courseId)} title={t("study.cards.importHint")}><AppIcon n="download" /> {t("study.cards.import")}</Button>
+        {cards.length > 0 && <><Button variant="ghost" onClick={() => exportAnki(cards)}><AppIcon n="upload" /> {t("study.cards.anki")}</Button>
         {/* Only the card text travels: no review history, ease or due dates. */}
         <ShareButton variant="ghost" build={() => ({ v: 1, t: "deck", title: t("shareItem.deckTitle", { course: courseName }), course: courseName || undefined, cards: cards.slice(0, 500).map((c) => ({ f: c.front, b: c.back, src: c.source })) })} /></>}
       </div>
@@ -383,27 +334,18 @@ function Cards({ courseId, docs, courseName }: { courseId: string; docs: StudyDo
   );
 }
 
-/** One saved card: read it, mark it, change it in place, or delete it (with undo). */
+/** One saved card: read it, mark it, change it, or delete it (with undo). */
 function CardRow({ c }: { c: FlashCard }) {
   const { t } = useTranslation();
-  const [edit, setEdit] = useState<{ front: string; back: string } | null>(null);
+  const [edit, setEdit] = useState(false);
   const btn = "min-h-9 min-w-9 rounded-lg text-sm hover:bg-slate-100";
-  if (edit) return (
-    <li className="py-2">
-      <form className="space-y-2" onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); setEdit(null); } if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); e.currentTarget.requestSubmit(); } }}
-        onSubmit={(e) => { e.preventDefault(); const front = edit.front.trim(), back = edit.back.trim(); if (!front || !back) return; void db.flashcards.update(c.id, { front, back, updatedAt: Date.now() }).then(() => { setEdit(null); toast(t("common.saved")); }); }}>
-        <Textarea autoFocus rows={2} dir="auto" value={edit.front} aria-label={t("study.cards.front")} onChange={(e) => setEdit({ ...edit, front: e.target.value })} />
-        <Textarea rows={2} dir="auto" value={edit.back} aria-label={t("study.cards.back")} onChange={(e) => setEdit({ ...edit, back: e.target.value })} />
-        <div className="flex gap-2"><Button type="submit" disabled={!edit.front.trim() || !edit.back.trim()}>{t("common.save")}</Button><Button type="button" variant="subtle" onClick={() => setEdit(null)}>{t("common.cancel")}</Button></div>
-      </form>
-    </li>
-  );
   return (
     <li className="flex items-start gap-1 py-2 text-sm">
       <div className="min-w-0 flex-1"><Markdown text={c.front} /><div className="text-slate-500"><Markdown text={c.back} className="text-xs" /></div></div>
       <button type="button" className={`${btn} ${c.marked ? "text-amber-700" : "text-slate-400"}`} onClick={() => void db.flashcards.update(c.id, { marked: !c.marked, updatedAt: Date.now() })} aria-pressed={!!c.marked} aria-label={t("study.cards.mark")} title={t("study.cards.mark")}><AppIcon n="star" /></button>
-      <button type="button" className={`${btn} text-slate-500`} onClick={() => setEdit({ front: c.front, back: c.back })} aria-label={t("study.cards.edit")} title={t("study.cards.edit")}><AppIcon n="pencil" /></button>
+      <button type="button" className={`${btn} text-slate-500`} onClick={() => setEdit(true)} aria-label={t("study.cards.edit")} title={t("study.cards.edit")}><AppIcon n="pencil" /></button>
       <button type="button" className={`${btn} text-slate-500 hover:text-red-700`} onClick={() => void deleteCard(c.id).then(() => toast(t("study.cards.deleted"), 6000, { label: t("dnd.undo"), run: () => void db.flashcards.put({ ...c, updatedAt: Date.now() + 1 }) }))} aria-label={t("common.delete")} title={t("common.delete")}><AppIcon n="trash" /></button>
+      {edit && <CardEditor card={c} onClose={() => setEdit(false)} />}
     </li>
   );
 }

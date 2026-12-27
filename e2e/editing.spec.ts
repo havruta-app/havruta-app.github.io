@@ -79,7 +79,7 @@ test("flashcards: add several, edit, review by keyboard, again comes back, undo"
   await expect.poll(async () => (await rows(page, "flashcards")).length).toBe(before + 2);
   await expect(page.getByRole("textbox", { name: "הדבקה מהירה" })).toHaveValue("שורה בלי תשובה");
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: /לחזרה|חזרה על/ }).first().click();
+  await page.getByRole("button", { name: /התחלת תרגול|חזרה על/ }).first().click();
   const bar = page.getByRole("progressbar").first();
   await expect(bar).toBeVisible();
   const label = () => bar.getAttribute("aria-label");
