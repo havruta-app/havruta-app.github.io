@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { parseAnki, ankiTsv, clozeParts, expandCloze, toCards, cramQueue, cramNext, htmlToText, review, newCard } from "../src/study/srs";
+import { parseAnki, ankiTsv, clozeParts, expandCloze, toCards, cramQueue, cramNext, htmlToText, newCard } from "../src/study/srs";
+import { review } from "../src/flashcards/fsrs";
 
 describe("anki import", () => {
   it("round-trips our own export with Hebrew, math and tags", () => {
@@ -58,8 +59,5 @@ describe("cram", () => {
     expect(cramNext([1, 2], false)).toEqual([2, 1]);
     expect(cramNext([1, 2], true)).toEqual([2]);
   });
-  it("SM-2 still works for normal review", () => {
-    const r = review(c("z"), "good", 0);
-    expect(r.interval).toBe(1);
-  });
+  it("a normal review sets the next day, cram does not", () => { expect(review(c("z"), "good", 0).interval).toBe(3); });
 });

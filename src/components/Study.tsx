@@ -26,6 +26,7 @@ import { ShareButton } from "../share/ShareButton";
 import { QuizEditor } from "./QuizEditor";
 import { deleteQuiz, listQuizzes, saveQuiz, type SavedQuiz } from "../study/quizzes";
 import { CardReview } from "./CardReview";
+import CardMemory from "./CardMemory";
 import { CardAdd } from "./CardAdd";
 import { AppIcon } from "./ui/AppIcons";
 import "./flip.css";
@@ -348,6 +349,7 @@ function Cards({ courseId, docs, courseName }: { courseId: string; docs: StudyDo
           <span className="ms-auto text-xs text-slate-500">{t("study.cards.total", { count: cards.length })}</span>
         </div>
         <p className="text-xs text-slate-500">{t(smart ? "cardAdd.smartHint" : "study.cards.cramHint")}</p>
+        {smart && cards.length > 0 && <CardMemory cards={cards} />}
       </Card>}
       <CardAdd courseId={courseId} />
       <Card className="space-y-3">

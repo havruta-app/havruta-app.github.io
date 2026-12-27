@@ -2122,7 +2122,9 @@
       "addMany_one": "Add 1 card",
       "addMany_other": "Add {{count}} cards",
       "linesLeft_one": "1 line could not be read and stayed in the box.",
-      "linesLeft_other": "{{count}} lines could not be read and stayed in the box."
+      "linesLeft_other": "{{count}} lines could not be read and stayed in the box.",
+      "soon": "soon",
+      "tomorrow": "tomorrow"
     },
     "quiz": {
       "tab": "Practice quiz",
@@ -6366,6 +6368,10 @@
       "recordings": {
         "title": "More recordings are found by themselves",
         "body": "Also when the link goes to Drive or an unknown site. Something got in by mistake? Press \"Not a recording\"."
+      },
+      "cards": {
+        "title": "Flashcards that come back at the right time",
+        "body": "A new review engine: fewer needless repeats, and each button says when the card returns. After 100 answers the schedule fits itself to you."
       }
     }
   },
@@ -6512,5 +6518,24 @@
     "wont": "{{name}} {{v}} won't count",
     "setFirst": "Set how the grade is made in the Grades tab, and we'll work out what you need on the exam.",
     "matrixOne": "The final grade for each exam grade."
+  },
+  "cardMemory": {
+    "now": "You remember about {{p}} of this today",
+    "new": "You have not reviewed these cards yet",
+    "default": "Standard schedule",
+    "mine": "Schedule fitted to you",
+    "mineHow_one": "Worked out from {{count}} answer of yours, and updated as you review.",
+    "mineHow_other": "Worked out from {{count}} answers of yours, and updated as you review.",
+    "wait_one": "After {{count}} more answer, Havruta will try to fit the schedule to your memory.",
+    "wait_other": "After {{count}} more answers, Havruta will try to fit the schedule to your memory.",
+    "keep": "The standard schedule predicts your answers well, so we kept it. We will check again later.",
+    "goal": "How much you want to remember",
+    "usual": "usual",
+    "goalHow": "A higher number means more frequent reviews.",
+    "doReset": "Back to the standard schedule",
+    "reset": "Back on the standard schedule",
+    "turnOn": "Fit it to me again",
+    "on": "Personal fitting is on",
+    "private": "Worked out on your device, from your own answers only."
   }
 }

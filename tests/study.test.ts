@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { chunkPages, fixVisualHebrew, looksVisualHebrew, search, terms, tokenize } from "../src/study/search";
-import { ankiTsv, newCard, studyDay, parseJsonArray, review, validCards, validQuiz } from "../src/study/srs";
+import { ankiTsv, parseJsonArray, validCards, validQuiz } from "../src/study/srs";
 import { kindOf, officeXmlText, textPages } from "../src/study/extract";
 
 const meta = { docId: "d1", courseId: "c1", docTitle: "lec1.pdf" };
@@ -43,21 +43,7 @@ describe("search", () => {
   });
 });
 
-describe("flashcards (SM-2) and Anki", () => {
-  it("grows intervals on success and resets on a lapse", () => {
-    const now = 0, DAY = 86_400_000;
-    let c = newCard({ courseId: "c1", front: "f", back: "b" }, now);
-    c = review(c, "good", now); expect(c.interval).toBe(1);
-    c = review(c, "good", now); expect(c.interval).toBe(6);
-    c = review(c, "good", now); expect(c.interval).toBe(15);
-    expect(c.due).toBe(studyDay(now, 15)); expect(Math.abs(c.due - 15 * DAY)).toBeLessThan(DAY + 5 * 3_600_000);
-    const easy = review(c, "easy", now);
-    expect(easy.interval).toBeGreaterThan(review(c, "good", now).interval);
-    const lapse = review(c, "again", now);
-    expect([lapse.reps, lapse.interval]).toEqual([0, 1]);
-    expect(lapse.ease).toBeGreaterThanOrEqual(1.3);
-  });
-
+describe("flashcards and Anki", () => {
   it("exports tab-separated text with safe fields", () => {
     const tsv = ankiTsv([{ front: "a\tb", back: "line1\nline2", source: "lec1.pdf, p. 2" }]);
     expect(tsv.split("\n")[4]).toBe("a b\tline1<br>line2\tlec1.pdf, p. 2\t");

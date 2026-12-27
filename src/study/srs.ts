@@ -1,14 +1,15 @@
-/** Flashcards with spaced repetition (SM-2), and export to Anki. */
+/** Flashcards: the card itself, what is due, Anki files and cloze. When a card comes back is decided in flashcards/fsrs.ts. */
 
 export interface Card {
   id: string; courseId: string; front: string; back: string; source?: string; difficulty?: "easy" | "medium" | "hard";
   ease: number; interval: number; reps: number; due: number; createdAt: number; updatedAt: number;
   tags?: string[];
+  /** Stability and difficulty (flashcards/fsrs.ts). Missing on cards last answered in an older version. */
+  fsrs?: import("../flashcards/fsrs").Memory;
   /** Picked for the "exam tomorrow" cram session. */
   marked?: boolean;
 }
 export type Grade = "again" | "hard" | "good" | "easy";
-const Q: Record<Grade, number> = { again: 1, hard: 3, good: 4, easy: 5 };
 
 export function newCard(p: Pick<Card, "courseId" | "front" | "back" | "source" | "difficulty">, now = Date.now()): Card {
   return { ...p, id: crypto.randomUUID(), ease: 2.5, interval: 0, reps: 0, due: now, createdAt: now, updatedAt: now };
@@ -18,21 +19,6 @@ export function newCard(p: Pick<Card, "courseId" | "front" | "back" | "source" |
 export function studyDay(now: number, n = 0): number { const d = new Date(now); d.setHours(d.getHours() - 4); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n, 4).getTime(); }
 /** Waiting today: everything that comes due before the study day ends, not only what is due by this hour. */
 export const isDue = (c: Pick<Card, "due">, now = Date.now()) => c.due < studyDay(now, 1);
-
-/** SM-2: a lapse ("again") resets the card to tomorrow; otherwise the interval grows by the ease factor. */
-export function review(c: Card, g: Grade, now = Date.now()): Card {
-  const q = Q[g];
-  const ease = Math.max(1.3, c.ease + (0.1 - (5 - q) * (0.08 + (5 - q) * 0.02)));
-  let reps = c.reps, interval: number;
-  if (q < 3) { reps = 0; interval = 1; }
-  else {
-    reps += 1;
-    interval = reps === 1 ? 1 : reps === 2 ? 6 : Math.round(c.interval * ease);
-    if (g === "hard") interval = Math.max(1, Math.round(interval * 0.8));
-    if (g === "easy") interval = Math.round(interval * 1.3);
-  }
-  return { ...c, ease, reps, interval, due: studyDay(now, interval), updatedAt: now };
-}
 
 /** Tab-separated, one card per line, for Anki's "Import File". Tabs and newlines inside a field become spaces / <br>. */
 export function ankiTsv(cards: Pick<Card, "front" | "back" | "source" | "tags">[]): string {
@@ -170,10 +156,10 @@ export function toCards(rowsIn: ImportedCard[]): ImportedCard[] {
 /* ---------- Cram: "exam tomorrow" ---------- */
 
 export type CramFilter = "all" | "marked" | "hard";
-export const isHard = (c: Pick<Card, "ease" | "difficulty">) => c.ease < 2.3 || c.difficulty === "hard";
+export const isHard = (c: Pick<Card, "ease" | "difficulty" | "fsrs">) => (c.fsrs?.d ?? 0) > 7.5 || c.ease < 2.3 || c.difficulty === "hard";
 
-/** Cards for a cram run, shuffled. Cram never touches the SM-2 schedule. */
-export function cramQueue<T extends Pick<Card, "id" | "ease" | "difficulty" | "marked">>(cards: T[], filter: CramFilter, rnd = Math.random): T[] {
+/** Cards for a cram run, shuffled. Cram never touches the long-term schedule. */
+export function cramQueue<T extends Pick<Card, "id" | "ease" | "difficulty" | "marked" | "fsrs">>(cards: T[], filter: CramFilter, rnd = Math.random): T[] {
   const pick = cards.filter((c) => filter === "all" || (filter === "marked" ? c.marked : isHard(c)));
   for (let i = pick.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [pick[i], pick[j]] = [pick[j], pick[i]]; }
   return pick;

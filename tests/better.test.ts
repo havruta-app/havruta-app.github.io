@@ -5,7 +5,8 @@ import { db, setKV } from "../src/db/db";
 import { vault } from "../src/crypto/vault";
 import { BACKUP, syncNow, VAULT } from "../src/cloud";
 import type { CloudProvider } from "../src/cloud/types";
-import { isDue, newCard, review } from "../src/study/srs";
+import { isDue, newCard } from "../src/study/srs";
+import { review } from "../src/flashcards/fsrs";
 import { MODELS, getLlmSettings, monthSpend, priceOf, streamChat } from "../src/llm/client";
 import { fetchJson, OURS } from "../src/schedule/source";
 import { detectRoles } from "../src/moodle/sync";
@@ -38,11 +39,11 @@ describe("cards wait by day", () => {
   const at = (d: number, h: number, m = 0) => new Date(2027, 4, d, h, m).getTime();
   const card = newCard({ courseId: "c", front: "a", back: "b" }, at(1, 9));
   it("one learned in the evening is ready the next morning, and not the same night", () => {
-    const next = review(card, "good", at(3, 22));
+    const next = review(card, "hard", at(3, 22));
     expect(isDue(next, at(3, 23, 59))).toBe(false); expect(isDue(next, at(4, 1))).toBe(false);
     expect(isDue(next, at(4, 7))).toBe(true);
   });
-  it("after midnight still counts as the evening before", () => { expect(isDue(review(card, "good", at(4, 1)), at(4, 8))).toBe(true); });
+  it("after midnight still counts as the evening before", () => { expect(isDue(review(card, "hard", at(4, 1)), at(4, 8))).toBe(true); });
   it("a card from before, due at some hour today, is ready in the morning", () => { expect(isDue({ due: at(4, 21) }, at(4, 8))).toBe(true); expect(isDue({ due: at(5, 21) }, at(4, 8))).toBe(false); });
 });
 

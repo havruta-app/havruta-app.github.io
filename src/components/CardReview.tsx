@@ -6,17 +6,21 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { db } from "../db/db";
-import { cramNext, cramQueue, review, type Card as FlashCard, type Grade } from "../study/srs";
+import { cramNext, cramQueue, type Card as FlashCard, type Grade } from "../study/srs";
+import { intervals, review } from "../flashcards/fsrs";
+import { getPrefs, logAnswer, personalize, settingsOf } from "../flashcards/store";
 import { Markdown } from "./Markdown";
 import { Button, Card } from "./ui";
 import { AppIcon } from "./ui/AppIcons";
 import { Duo } from "./ui/Duo";
 
 const GRADES: Grade[] = ["again", "hard", "good", "easy"];
-interface Step { queue: FlashCard[]; done: number; before: FlashCard }
+interface Step { queue: FlashCard[]; done: number; before: FlashCard; log?: string }
 
 export function CardReview({ mode: startMode, queue: start, onDone, source }: { mode: "srs" | "cram"; queue: FlashCard[]; onDone: () => void; source?: (text: string) => React.ReactNode }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const plan = useRef(settingsOf({})), shown = useRef(Date.now()), answered = useRef(0);
+  useEffect(() => { void getPrefs().then((p) => { plan.current = settingsOf(p); }); return () => { if (answered.current) void personalize(); }; }, []);
   const [mode, setMode] = useState(startMode);
   const [total, setTotal] = useState(start.length);
   const [queue, setQueue] = useState(start);
@@ -27,6 +31,7 @@ export function CardReview({ mode: startMode, queue: start, onDone, source }: { 
   const [flipped, setFlipped] = useState(false);
   const busy = useRef(false);
   const c = queue[0], finished = !c;
+  useEffect(() => { shown.current = Date.now(); }, [turn]);
   useEffect(() => { if (finished) void import("./fx").then((m) => m.confetti({ count: 70 })); }, [finished]);
 
   async function answer(g: Grade) {
@@ -34,9 +39,9 @@ export function CardReview({ mode: startMode, queue: start, onDone, source }: { 
     busy.current = true;
     try {
       const again = g === "again";
-      let next = c;
-      if (mode === "srs") { next = review(c, g); await db.flashcards.put(next); }
-      setPast((p) => [...p.slice(-19), { queue, done, before: c }]);
+      let next = c, log: string | undefined;
+      if (mode === "srs") { log = (await logAnswer(c, g, Date.now() - shown.current)).id; answered.current++; next = review(c, g, Date.now(), plan.current); await db.flashcards.put(next); }
+      setPast((p) => [...p.slice(-19), { queue, done, before: c, log }]);
       setTries((n) => n + 1); setTurn((n) => n + 1); setFlipped(false);
       setQueue(mode === "cram" ? cramNext(queue, !again) : again ? [...queue.slice(1), next] : queue.slice(1));
       if (!again) setDone((n) => n + 1);
@@ -45,6 +50,7 @@ export function CardReview({ mode: startMode, queue: start, onDone, source }: { 
   async function back() {
     const p = past[past.length - 1];
     if (!p || busy.current) return;
+    if (p.log) await db.reviewLogs.delete(p.log);
     if (mode === "srs") await db.flashcards.put({ ...p.before, updatedAt: Date.now() }); // the earlier schedule, as the newest edit so a sync keeps it
     setPast(past.slice(0, -1)); setTries((n) => n - 1); setTurn((n) => n + 1); setQueue(p.queue); setDone(p.done); setFlipped(true);
   }
@@ -83,6 +89,9 @@ export function CardReview({ mode: startMode, queue: start, onDone, source }: { 
   );
   const cram = mode === "cram", face = `flex min-h-48 flex-col items-center justify-center rounded-2xl border bg-white p-5 text-center shadow-sm ${cram ? "border-amber-200" : "border-slate-200"}`;
   const edge = { borderTop: "4px solid var(--course-accent, var(--color-slate-200))" };
+  const days = cram ? null : intervals(c, Date.now(), plan.current);
+  const unit = (n: number, u: "day" | "month") => new Intl.NumberFormat(i18n.language === "he" ? "he-IL" : "en", { style: "unit", unit: u, unitDisplay: "short", maximumFractionDigits: n < 10 ? 1 : 0 }).format(n);
+  const when = (g: Grade) => (g === "again" ? t("study.cards.soon") : days![g] === 1 ? t("study.cards.tomorrow") : days![g] < 31 ? unit(days![g], "day") : unit(days![g] / 30.4, "month"));
   const key = (n: number) => <kbd className="hidden text-[11px] opacity-60 lg:inline">{n}</kbd>;
   return (
     <Card className="space-y-3">
@@ -107,7 +116,7 @@ export function CardReview({ mode: startMode, queue: start, onDone, source }: { 
         {cram ? <>
           <Button variant="subtle" className="min-h-11" onClick={() => void answer("again")}><AppIcon n="refresh" /> {t("study.cards.cramAgain")} {key(1)}</Button>
           <Button className="min-h-11" onClick={() => void answer("good")}><AppIcon n="check" /> {t("study.cards.cramKnew")} {key(2)}</Button>
-        </> : GRADES.map((g, i) => <Button key={g} className="min-h-11 !px-1" variant={g === "good" ? "primary" : "subtle"} onClick={() => void answer(g)}>{t(`study.cards.grade.${g}`)} {key(i + 1)}</Button>)}
+        </> : GRADES.map((g, i) => <Button key={g} className="min-h-11 !px-1" style={{ flexDirection: "column", gap: 0 }} variant={g === "good" ? "primary" : "subtle"} onClick={() => void answer(g)}><span>{t(`study.cards.grade.${g}`)} {key(i + 1)}</span><span data-when className="text-[11px] opacity-60">{when(g)}</span></Button>)}
       </div>
       <p className="hidden text-center text-[11px] text-slate-500 lg:block">{t("study.cards.keys")}</p>
       <p className={`text-center text-[11px] text-slate-500 lg:hidden ${flipped ? "" : "invisible"}`}>{t("study.cards.swipe")}</p>
