@@ -1,21 +1,21 @@
 {
- "updated": "2026-12-21",
+ "updated": "2026-12-27",
  "source": "https://studapps.haifa.ac.il/catalog/",
  "semesters": [
   {
    "id": "2026.1",
    "label": "סמסטר א׳ תשפ\"ז",
-   "count": 2397
+   "count": 2398
   },
   {
    "id": "2026.2",
    "label": "סמסטר ב׳ תשפ\"ז",
-   "count": 2188
+   "count": 2190
   },
   {
    "id": "2026.3",
    "label": "סמסטר קיץ תשפ\"ז",
-   "count": 209
+   "count": 210
   }
  ]
 }
