@@ -1,16 +1,16 @@
 {
- "updated": "2026-12-21",
+ "updated": "2026-12-27",
  "source": "https://yedion.yvc.ac.il",
  "semesters": [
   {
    "id": "2027.1",
    "label": "סמסטר א׳ תשפ\"ז",
-   "count": 535
+   "count": 534
   },
   {
    "id": "2027.2",
    "label": "סמסטר ב׳ תשפ\"ז",
-   "count": 450
+   "count": 476
   },
   {
    "id": "2027.3",
