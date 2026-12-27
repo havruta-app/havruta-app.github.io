@@ -60,12 +60,13 @@ test("Ben-Gurion: chosen already, the extension first, no password; the other ad
   expect(await page.evaluate(() => document.body.dataset.opened)).toMatch(/^https:\/\/moodle\.bgu\.ac\.il\/moodle\/auth\/saml2\/login\.php\?passive=off&wants=https%3A%2F%2Fmoodle\.bgu\.ac\.il%2Fmoodle%2Fadmin%2Ftool%2Fmobile%2Flaunch\.php/);
   // The Open University gives apps no key: through the browser's own login, from the first moment.
   await pick.selectOption("il-openu"); await expect(page.locator("[data-session-connect]")).toBeVisible(); await expect(page.locator("#ext-install")).toHaveCount(0); await expect(secret).toHaveCount(0);
-  await pick.selectOption("il-ariel"); await expect(url).toHaveValue("https://moodlearn.ariel.ac.il"); await expect(secret).toHaveCount(0);
-  await pick.selectOption("il-runi"); await expect(url).toHaveValue(/^https:\/\/moodle\.runi\.ac\.il\/20\d\d$/);
-  // Ono has no confirmed address: nothing to press until one is entered, and any page of the Moodle will do.
-  await pick.selectOption("il-ono"); await expect(url).toHaveValue("https://");
-  if (!(await page.locator("#link-login").isVisible())) await page.locator("[data-connect-other]").click();
-  await expect(page.getByRole("button", { name: /פתיחת Moodle להתחברות|פתיחה מחדש/ })).toBeDisabled();
+  await pick.selectOption("il-runi"); await expect(page.locator("form bdi", { hasText: /^moodle\.runi\.ac\.il/ })).toBeVisible(); await expect(url).toHaveCount(0);
+  // Ariel and Ono have no address that opens: nothing to press until one is entered, and any page of the Moodle will do.
+  for (const id of ["il-ariel", "il-ono"]) {
+    await pick.selectOption(id); await expect(url).toHaveValue("https://"); await expect(secret).toHaveCount(0);
+    if (!(await page.locator("#link-login").isVisible())) await page.locator("[data-connect-other]").click();
+    await expect(page.getByRole("button", { name: /פתיחת Moodle להתחברות|פתיחה מחדש/ })).toBeDisabled();
+  }
   await url.fill("https://lms.example.ac.il/moodle/course/view.php?id=5"); await url.blur(); await expect(url).toHaveValue("https://lms.example.ac.il/moodle"); await expect(page.getByRole("button", { name: /פתיחת Moodle להתחברות|פתיחה מחדש/ })).toBeEnabled();
   await pick.selectOption("custom"); await expect(secret).toHaveCount(0);
 });
