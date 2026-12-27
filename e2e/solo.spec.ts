@@ -87,6 +87,10 @@ for (const [name, size, dark, lang] of [["phone", { width: 375, height: 812 }, f
       await expect(page.locator("[data-chat] textarea")).toHaveCount(0);
       await expect(page.locator("[data-ai-setup] ul")).toBeHidden();
       await expectNoOverflow(page, "search without a key"); await shot(page, `search-${name}`);
+      // The other way without a key. This course has nothing to read yet, and it says so.
+      const hand = page.locator("[data-hand-off]");
+      await hand.getByRole("button", { name: /סכם לי|Summarise/ }).click();
+      await expect(hand).toContainText(/אין כאן עדיין חומר|nothing to read here yet/);
       await find.locator('input[type="search"]').fill("תרגיל 3"); await page.keyboard.press("Enter");
       await expect(page.locator("[data-answer]")).toContainText("תרגיל 3", { timeout: 15_000 });
       await expect(page.locator("[data-chat] textarea")).toBeVisible();

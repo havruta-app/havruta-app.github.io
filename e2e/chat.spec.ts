@@ -1,4 +1,4 @@
-import { enterDemo, expect, go, settle, test, type Lang } from "./fixtures";
+import { demoTable, enterDemo, expect, go, settle, test, type Lang } from "./fixtures";
 import type { Page } from "@playwright/test";
 
 const SHOTS = process.env.CHAT_SHOTS;
@@ -135,3 +135,27 @@ test("dialogs over the panel close one at a time, and a deleted chat stays delet
   await expect(panel.locator("[data-answer]")).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+for (const [name, width, blocked] of [["phone", 375, false], ["phone, copying blocked", 375, true], ["desktop", 1440, false]] as const) {
+  test(`the material with a ready question, for another chat: ${name}`, async ({ page, context, errors }) => {
+    if (blocked) await page.addInitScript(() => Object.defineProperty(navigator, "clipboard", { value: undefined }));
+    else await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.setViewportSize({ width, height: 850 });
+    await enterDemo(page);
+    const id = (await demoTable<{ id: string; moodleId: number }>(page, "courses")).sort((a, b) => a.moodleId - b.moodleId)[0].id;
+    await go(page, `#/course/${encodeURIComponent(id)}?tab=ai`);
+    await page.getByText("להעתיק לצ'אט אחר").click();
+    const hand = page.locator("[data-hand-off]");
+    await hand.getByRole("button", { name: /הסבר מושג/ }).click();
+    await expect(hand).toContainText("כתבו קודם את המושג");
+    await page.locator("[data-chat] textarea[enterkeyhint]").fill("עץ AVL");
+    await hand.getByRole("button", { name: /הסבר מושג/ }).click();
+    await expect(hand.getByRole("link", { name: /ChatGPT/ })).toHaveAttribute("href", "https://chatgpt.com/");
+    const text = hand.locator("textarea");
+    await expect(text).toHaveValue(/^הסבר לי את המושג "עץ AVL"[\s\S]+AVL/);
+    if (blocked) await expect(text).toBeVisible();
+    else expect((await page.evaluate(() => navigator.clipboard.readText())).replace(/\r/g, "")).toBe(await text.inputValue());
+    expect(await wide(page)).toBeLessThanOrEqual(0);
+    expect(errors).toEqual([]);
+  });
+}

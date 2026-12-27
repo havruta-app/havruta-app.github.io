@@ -176,7 +176,10 @@ export class StudyRoom {
   }
 
   subscribe(fn: () => void) { this.listeners.add(fn); return () => { this.listeners.delete(fn); }; }
-  emit() { for (const fn of this.listeners) fn(); }
+  emit() {
+    if (this.videoKind === "camera" && this.crowded) { this.stopVideo(); return; } // it tells everyone itself
+    for (const fn of this.listeners) fn();
+  }
 
   view(): PeerView[] {
     return [...this.peers.values()].map((p) => ({
@@ -506,8 +509,16 @@ export class StudyRoom {
     this.emit();
   }
 
+  /** Every device sends to every other one, so above this many a camera costs too much: sound, one shared screen and the rest go on. */
+  get crowded() { return [...this.peers.values()].filter((p) => !p.relay).length + 1 > MESH_LIMIT; }
+  /** Whose voice is heard right now. Read from the connections themselves: no sound is analysed or kept. */
+  speaking(): string[] {
+    return [...this.peers.values()].filter((p) => p.pc.getReceivers?.().some((r) => r.track?.kind === "audio" && (r.getSynchronizationSources?.()[0]?.audioLevel ?? 0) > 0.02)).map((p) => p.id);
+  }
+
   /** Turn on the camera, or switch from screen sharing to it. */
   async startCamera() {
+    if (this.crowded) throw new Error("CROWDED");
     const s = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 360 }, frameRate: { ideal: 15, max: 24 }, facingMode: "user" } });
     this.setVideo(s.getVideoTracks()[0], "camera");
   }

@@ -105,7 +105,7 @@ export function LockScreen() {
       <button type="button" onClick={() => { setBridge(false); setStarted(false); }} className="mb-2 min-h-11 text-sm text-slate-600 hover:underline">{t("lock.backToAbout")}</button>
       <div className="card animate-fade-up rounded-2xl bg-white p-5 shadow-sm">
         <Suspense fallback={<div className="h-96 animate-pulse rounded-2xl bg-slate-100" />}>
-          <Bridge onHere={() => { stayOnPhone(); setBridge(false); scrollTo(0, 0); }} onDemo={enterDemo} onRestore={google && (() => restore(google))} />
+          <Bridge onHere={() => { stayOnPhone(); setBridge(false); scrollTo(0, 0); }} onDemo={enterDemo} onRestore={google && (() => restore(google))} onOtherCloud={restorable.some((p) => p !== google) ? () => { setBridge(false); setShowRestore(true); scrollTo(0, 0); } : undefined} />
         </Suspense>
         {err && <div className="mt-3"><Alert tone="error">{err}</Alert></div>}
       </div>

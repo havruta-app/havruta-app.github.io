@@ -307,7 +307,7 @@
     "empty": "No posts yet. Be the first to share!",
     "all": "All",
     "anonymous": "Student",
-    "publicNote": "Posts are public to anyone who knows this course's room id. Don't share personal details or graded answers.",
+    "publicNote": "Posts are public to anyone who knows the institution and the course number. Don't share personal details or graded answers.",
     "sort": {
       "new": "New",
       "top": "Top"
@@ -334,7 +334,7 @@
     "fileNote": "The file is saved in your cloud. Anyone with the link can view it.",
     "groupFileNote": "Note: the group post is encrypted, but the file itself is open to anyone with the link.",
     "publicWarnTitle": "Your first post in a public feed",
-    "publicWarn": "Posts in a course's general feed are visible to anyone who knows the course room id, not only enrolled students, and may be kept after you hide them. Don't post personal details or solutions to graded work. For a private conversation, start an encrypted study group.",
+    "publicWarn": "Posts in a course's general feed are visible to anyone who knows the institution and the course number, not only enrolled students, and may be kept after you hide them. Don't post personal details or solutions to graded work. For a private conversation, start an encrypted study group.",
     "publicWarnOk": "Got it, post",
     "linkWarn": "The file is uploaded to your cloud and the post carries a view link. Anyone with the link can open the file, outside the course too, even from an encrypted group. You can delete the file from your cloud at any time.",
     "linkWarnOk": "Got it, upload",
@@ -603,7 +603,7 @@
     "mute": "Mute",
     "unmute": "Unmute",
     "micDenied": "No microphone access. Allow the microphone in your browser settings (the lock icon next to the address) and try again.",
-    "crowded": "More than {{max}} people are in the room. Everyone connects to everyone, so voice may get heavy. Consider splitting into two rooms.",
+    "crowded": "There are more than {{max}} devices in the room, so cameras are off to keep the sound clear. Voice, screen sharing, the board and chat work as usual. Above about 12, consider splitting into two rooms.",
     "participants": "Participants",
     "you": "you",
     "waiting": "Waiting for other group members to join…",
@@ -613,7 +613,7 @@
       "failed": "Connection failed",
       "relay": "Connected, no voice or video"
     },
-    "failedHint": "The direct connection was blocked, probably by the network (common on university networks). Try another network or a phone hotspot, or set a TURN server under Settings → Network.",
+    "failedHint": "The direct connection was blocked, probably by the network (common on university networks). The quickest fix is a phone hotspot. You can also set a TURN server under Settings → Network. The board, notes and chat go on, encrypted, through the public relays.",
     "timer": "Pomodoro timer",
     "focus": "Focus · {{min}} minutes",
     "break": "Break · {{min}} min",
@@ -1491,7 +1491,34 @@
     "readAll_one": "Add 1 file to the search",
     "readAll_other": "Add {{count}} files to the search",
     "readingAll": "Reading file {{n}} of {{of}}…",
-    "keyPill": "Want AI answers too? Connect your own key"
+    "keyPill": "Want AI answers too? Connect your own key",
+    "hand": {
+      "title": "Copy to a free chat",
+      "body": "Pick what you need, and the material is copied with a ready question. Paste it into ChatGPT, Gemini or Claude.",
+      "summary": "Summarise",
+      "explain": "Explain a term",
+      "exam": "Exam questions",
+      "cards": "Make flashcards",
+      "from": "From: {{list}}",
+      "needTopic": "Type the term in the box first, then press again.",
+      "empty": "There is nothing to read here yet. Add a file or a note to the course, or switch sources on.",
+      "failed": "Could not prepare the text. Try again.",
+      "copied": "Copied. Open a chat and paste:",
+      "byHand": "The browser blocked copying. Select the text below, copy it, and open a chat:",
+      "part": "The material is long, so {{n}} of {{of}} passages went in, from all parts of it. For one topic, type it in the box.",
+      "partTopic": "The {{n}} passages that fit the topic best went in, of {{of}}.",
+      "cardsBack": "You can paste the answer into the course's flashcards, where you add many at once.",
+      "see": "The copied text",
+      "privacy": "The text reaches the chat only when you paste it there, and then its terms apply. Grades and deadlines are not included.",
+      "other": "Copy to another chat"
+    },
+    "gemini": {
+      "title": "The easiest start: Gemini, on its free tier",
+      "s1": "Open Google AI Studio with a personal Google account.",
+      "s2": "Press Create API key and copy the key.",
+      "s3": "Here, in Settings → AI, choose Google Gemini and paste it.",
+      "note": "The free tier has limits, and its terms change. Google may use text sent on it to improve its products. If you are asked for a credit card and don't want to pay, you can stop there."
+    }
   },
   "chatPresets": {
     "course": {
@@ -6403,7 +6430,10 @@
     "whyLink": "Connecting Moodle is easiest on a computer. Then everything moves to your phone.",
     "titleLink": "It's easiest to start on your computer",
     "hereNote": "At Ben-Gurion University a username and password are enough.",
-    "stopCamera": "Close the camera"
+    "stopCamera": "Close the camera",
+    "otherCloud": "My backup is in Dropbox or OneDrive",
+    "anyCloud": "Bring my backup from the cloud",
+    "restoreNote": "No need for the computer nearby: if you turned on cloud backup there, everything arrives here with the same code, even weeks later."
   },
   "gsync": {
     "title": "Connect Google for Sync & Calendar",
