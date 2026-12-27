@@ -36,19 +36,19 @@ export async function validateSnapshot(s: unknown): Promise<Snapshot> {
 export const isGradeKey = (k: string) => k.startsWith("grades.") || k.startsWith("private.");
 
 export async function exportSnapshot() {
-  const [accounts, courses, sections, assignments, posts, groups, allKv, grades, classes, flashcards, plannerItems, studyBlocks, studySessions, notes, degrees] = await Promise.all([
+  const [accounts, courses, sections, assignments, posts, groups, allKv, grades, classes, flashcards, plannerItems, studyBlocks, studySessions, notes, degrees, feedback, reviewLogs] = await Promise.all([
     db.accounts.toArray(), db.courses.toArray(), db.sections.toArray(), db.assignments.toArray(),
     db.posts.toArray(), db.groups.toArray(), db.kv.toArray(), db.grades.toArray(), db.classes.toArray(), db.flashcards.toArray(),
     // Catch-up tasks carry the dates of missed classes, which show when someone was in reserve duty: device only, like the dossier.
-    db.plannerItems.filter((p) => !p.id.startsWith("catchup:")).toArray(), db.studyBlocks.toArray(), db.studySessions.toArray(), db.notes.toArray(), db.degrees.toArray(),
+    db.plannerItems.filter((p) => !p.id.startsWith("catchup:")).toArray(), db.studyBlocks.toArray(), db.studySessions.toArray(), db.notes.toArray(), db.degrees.toArray(), db.algoFeedback.toArray(), db.reviewLogs.toArray(),
   ]);
   const kv = allKv.filter((r) => !isDeviceLocalKey(r.key) && !isGradeKey(r.key));
   const gradeKv = allKv.filter((r) => isGradeKey(r.key));
   const { vault } = await import("../crypto/vault");
   // Encrypted with the vault key; left out entirely when the vault is locked.
   const copies = await siteCopies(accounts);
-  const sealedGrades = vault.isUnlocked() && (grades.length || gradeKv.length || copies.length) ? await vault.sealJSON({ grades, kv: gradeKv, copies }) : undefined;
-  const snap = { v: 1, schema: DB_VERSION, exportedAt: Date.now(), accounts, courses, sections, assignments, posts, groups, kv, classes, flashcards, plannerItems, studyBlocks, studySessions, notes, degrees, sealedGrades, sha256: "" as string | undefined };
+  const sealedGrades = vault.isUnlocked() && (grades.length || gradeKv.length || copies.length || feedback.length) ? await vault.sealJSON({ grades, kv: gradeKv, copies, feedback }) : undefined;
+  const snap = { v: 1, schema: DB_VERSION, exportedAt: Date.now(), accounts, courses, sections, assignments, posts, groups, kv, classes, flashcards, plannerItems, studyBlocks, studySessions, notes, degrees, reviewLogs, sealedGrades, sha256: "" as string | undefined };
   snap.sha256 = await snapshotHash(snap);
   return snap;
 }
@@ -65,6 +65,7 @@ export async function contentMark(s: Awaited<ReturnType<typeof exportSnapshot>>)
  * Moodle sites that only the extension on the computer can read: their deadlines, grades and announcements travel in the sealed
  * part of the backup, so a phone shows them too. `at` is when the computer last read the site; the newest copy wins.
  */
+type Feedback = import("../algorithms/feedback").Feedback;
 interface SiteCopy { account: string; at: number; deadlines: Deadline[]; discussions: Discussion[]; /** Not in copies made before 0.12. */ grades?: Grade[] }
 const copyKey = (account: string) => `cloud.copyAt.${account}`;
 /** With the extension this device reads the site itself, and never takes a copy over it. */
@@ -144,7 +145,7 @@ export async function importSnapshot(raw: Snapshot) {
   // Clock-skew guard: a row stamped more than a day ahead would win every merge forever.
   const future = Date.now() + 24 * 3600_000;
   const sane = <T extends { updatedAt: number }>(r: T) => r.updatedAt <= future;
-  await db.transaction("rw", [db.accounts, db.courses, db.sections, db.assignments, db.posts, db.groups, db.kv, db.classes, db.flashcards, db.plannerItems, db.studyBlocks, db.studySessions, db.notes, db.degrees], async () => {
+  await db.transaction("rw", [db.accounts, db.courses, db.sections, db.assignments, db.posts, db.groups, db.kv, db.classes, db.flashcards, db.plannerItems, db.studyBlocks, db.studySessions, db.notes, db.degrees, db.reviewLogs], async () => {
     // Tombstones first (union of both sides), so deleted rows are skipped below.
     const deleted: Record<string, Record<string, number>> = {};
     for (const table of ["accounts", "groups", "courses", "flashcards"] as const) {
@@ -192,6 +193,7 @@ export async function importSnapshot(raw: Snapshot) {
     // Sessions are only ever added: union by id.
     const sessions = (s.studySessions ?? []).filter(sane), mine = await db.studySessions.bulkGet(sessions.map((x) => x.id));
     await db.studySessions.bulkPut(sessions.filter((_, i) => !mine[i]));
+    await db.reviewLogs.bulkPut((s.reviewLogs ?? []).filter((x) => x?.id && x.cardId)); // answers too
     // A deletion wins over rows created before it; connecting again (newer createdAt) wins over the deletion.
     const accounts = s.accounts.filter((a) => !(deleted.accounts[a.id] >= a.createdAt)), known = await db.accounts.bulkGet(accounts.map((a) => a.id));
     await db.accounts.bulkPut(accounts.map((a, i) => mergeAccount(known[i], a)));
@@ -251,9 +253,10 @@ export async function importSnapshot(raw: Snapshot) {
   });
   if (s.sealedGrades) {
     const { vault } = await import("../crypto/vault");
-    const g = await vault.openJSON<{ grades: Grade[]; kv: KV[]; copies?: SiteCopy[] }>(s.sealedGrades);
+    const g = await vault.openJSON<{ grades: Grade[]; kv: KV[]; copies?: SiteCopy[]; feedback?: Feedback[] }>(s.sealedGrades);
     if (!g) return; // made with another vault; this device keeps its own and re-reads Moodle
     await takeCopies(g.copies ?? []);
+    await db.algoFeedback.bulkPut((g.feedback ?? []).filter((f) => f?.id && f.task)); // only ever added
     await db.transaction("rw", [db.grades, db.kv], async () => {
       const have = await db.grades.bulkGet(g.grades.map((r) => r.id));
       await db.grades.bulkPut(g.grades.filter((_, i) => !have[i]).map((r) => ({ ...r, isNew: false })));

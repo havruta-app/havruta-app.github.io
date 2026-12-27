@@ -9,7 +9,9 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { db, getKV, setKV } from "../db/db";
 import { courseName, isHidden, useCoursePrefs } from "../courses/prefs";
 import { extractCandidates, knownKey, type Candidate, type SourceMsg } from "../calendar/extract";
-import { PERSONAL_KINDS, saveDraft, type PersonalKind } from "../planner/personal";
+import { applyEvent, withTargets } from "../calendar/applyEvent";
+import { learn } from "../algorithms/feedback";
+import { PERSONAL_KINDS, type PersonalKind } from "../planner/personal";
 import { isDemo } from "../demo/mode";
 import { htmlText } from "./SafeHtml";
 import { MAIL_CACHE } from "../mail/courseMail";
@@ -30,16 +32,20 @@ export function useSourceMessages(days = 45): SourceMsg[] {
   }, [prefs, days]) ?? [];
 }
 
+const restore = async (key: string) => setKV(DISMISSED, (await getKV<string[]>(DISMISSED, [])).filter((k) => k !== key));
+
 export function useSuggestions(): { list: Candidate[]; dismiss: (keys: string[]) => Promise<void> } {
   const msgs = useSourceMessages();
   const dismissed = useLiveQuery(() => getKV<string[]>(DISMISSED, []), []) ?? [];
   const known = useLiveQuery(async () => new Set((await db.plannerItems.toArray()).filter((p) => !p.deleted).map((p) => knownKey(p.courseId, p.due, p.allDay, p.kind))), []) ?? new Set<string>();
-  const list = useMemo(() => extractCandidates(msgs, { known, dismissed: new Set(dismissed) }), [msgs, known, dismissed]);
+  const found = useMemo(() => extractCandidates(msgs, { known, dismissed: new Set(dismissed) }), [msgs, known, dismissed]);
+  const list = useLiveQuery(() => withTargets(found), [found]) ?? [];
   return { list, dismiss: async (keys) => setKV(DISMISSED, [...new Set([...dismissed, ...keys])].slice(-500)) };
 }
 
 export default function MessageSuggestions({ onClose }: { onClose: () => void }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const day = (d: string) => (d ? new Intl.DateTimeFormat(i18n.language === "he" ? "he-IL" : "en-GB", { weekday: "short", day: "numeric", month: "numeric" }).format(new Date(`${d}T12:00:00`)) : "");
   const prefs = useCoursePrefs();
   const { list, dismiss } = useSuggestions();
   const msgs = useSourceMessages();
@@ -52,9 +58,12 @@ export default function MessageSuggestions({ onClose }: { onClose: () => void })
   const edit = (key: string, p: Partial<Candidate>) => setEdits((e) => ({ ...e, [key]: { ...e[key], ...p } }));
 
   async function approve(c: Candidate) {
-    await saveDraft({ title: c.title.trim() || c.source.subject, kind: c.kind, date: c.date, allDay: c.allDay, start: c.start, end: c.end, courseId: c.courseId, notes: `${t("suggest.from")}: ${c.source.subject}\n${c.source.snippet}`, remindMin: 0 });
+    const done = await applyEvent(c, `${t("suggest.from")}: ${c.source.subject}\n${c.source.snippet}`), first = list.find((x) => x.key === c.key);
     setAiItems((x) => x.filter((y) => y.key !== c.key));
-    toast(t("suggest.added"));
+    const say = (x: Candidate) => `${x.intent ?? "new"} ${x.kind} ${x.date} ${x.allDay ? "" : x.start}`.trim();
+    if (first) { void learn({ task: "date", text: c.source.snippet, said: say(first), want: say(c) }); if (c.intent !== "new") await dismiss([c.key]); }
+    const what = c.intent === "cancel" ? (done.missing ? "cancelNone" : "cancelled") : c.intent === "move" ? (done.missing ? "added" : "moved") : c.intent === "extend" && !done.missing ? "extended" : "added";
+    toast(t(`suggest.${what}`), 6000, { label: t("dnd.undo"), run: () => { void done.undo(); if (c.intent !== "new") void restore(c.key); } });
   }
 
   async function scanAi() {
@@ -100,7 +109,12 @@ export default function MessageSuggestions({ onClose }: { onClose: () => void })
       {!rows.length ? <p className="py-6 text-center text-sm text-slate-500"><AppIcon n="leaf" /> {t("suggest.none")}</p> : (
         <ul className="space-y-2">
           {rows.map((c) => (
-            <li key={c.key} className="space-y-2 rounded-xl bg-slate-50 p-3 ring-1 ring-slate-200">
+            <li key={c.key} data-intent={c.intent ?? "new"} className="space-y-2 rounded-xl bg-slate-50 p-3 ring-1 ring-slate-200">
+              {c.intent && c.intent !== "new" && <p className="flex flex-wrap items-center gap-2 text-sm font-medium text-slate-900">
+                <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${c.intent === "cancel" ? "pill-urgent" : c.intent === "move" ? "pill-warn" : "pill-ok"}`}>{t(`suggest.is.${c.intent}`)}</span>
+                {c.oldDate && <span className="text-slate-500 line-through">{day(c.oldDate)}</span>}
+                <span>{day(c.date)}</span>
+              </p>}
               <div className="flex flex-wrap items-center gap-2">
                 <Select value={c.kind} aria-label={t("pitem.kind")} onChange={(e) => edit(c.key, { kind: e.target.value as PersonalKind })} className="!w-auto !py-1 text-sm">
                   {PERSONAL_KINDS.map((k) => <option key={k} value={k}>{t(`pitem.k.${k}`)}</option>)}
@@ -122,8 +136,8 @@ export default function MessageSuggestions({ onClose }: { onClose: () => void })
                 {c.source.snippet && <>: “{c.source.snippet}”</>}
               </blockquote>
               <div className="flex flex-wrap gap-2">
-                <Button className="!py-1" onClick={() => void approve(c)}><AppIcon n="check" /> {t("suggest.approve")}</Button>
-                <Button variant="ghost" className="!py-1" onClick={() => { void dismiss([c.key]); setAiItems((x) => x.filter((y) => y.key !== c.key)); }}>{t("suggest.dismiss")}</Button>
+                <Button className="!py-1" onClick={() => void approve(c)}><AppIcon n="check" /> {t(`suggest.do.${c.intent ?? "new"}`, { date: day(c.date) })}</Button>
+                <Button variant="ghost" className="!py-1" onClick={() => { if (c.intent) void learn({ task: "date", text: c.source.snippet, said: `${c.intent} ${c.kind} ${c.date}`, want: "" }); void dismiss([c.key]); setAiItems((x) => x.filter((y) => y.key !== c.key)); }}>{t("suggest.dismiss")}</Button>
               </div>
             </li>
           ))}

@@ -6,7 +6,7 @@ import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "re
 import { useTranslation } from "react-i18next";
 import { courseKey } from "../crypto/hash";
 import { db, type Course } from "../db/db";
-import { codeForms, courseCodeOf } from "../mail/match";
+import { codeForms, courseCodeOf } from "../mail/codes";
 import { semLabel } from "../util/semester";
 import { AppIcon } from "../components/ui/AppIcons";
 import CourseHistogramCard from "./CourseHistogramCard";

@@ -14,7 +14,7 @@ import { degreeOf } from "../grades/degrees";
 import { useDegrees } from "../grades/degreeStore";
 import { courseName, useCoursePrefs } from "../courses/prefs";
 import { currentCourses, semKey } from "../courses/arrange";
-import { codeForms, courseCodeOf } from "../mail/match";
+import { codeForms, courseCodeOf } from "../mail/codes";
 import type { PlanCourse } from "../schedule/model";
 import DegreeTree from "../schedule/DegreeTree";
 import { accountLabel } from "../moodle/institutions";

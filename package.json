@@ -1,7 +1,7 @@
 {
   "name": "havruta",
   "private": true,
-  "version": "2.0.0",
+  "version": "2.1.0",
   "license": "AGPL-3.0-only",
   "type": "module",
   "scripts": {
@@ -9,6 +9,7 @@
     "build": "npm run ext:zip && tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
+    "test:algo": "vitest run src/algorithms --silent=false --disable-console-intercept",
     "typecheck": "tsc --noEmit",
     "ext:zip": "node tools/pack-extension.mjs",
     "validate:ads": "node tools/validate-ads.mjs",

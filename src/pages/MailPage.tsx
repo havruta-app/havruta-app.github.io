@@ -4,14 +4,16 @@ import { useFocusTrap } from "../components/useFocusTrap";
 import type { MailAcc } from "../mail/outlook";
 import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, Button, Input, Textarea, PageTitle } from "../components/ui";
+import { Select, Alert, Button, Input, Textarea, PageTitle } from "../components/ui";
 import { toast } from "../components/fx";
 import {
   folders as loadFolders, forward, mailAccount, mailAccounts, mailAvailable, mailSignIn, mailSignOut, mailUse, message, messages, move, parseRecipients, reply, send, setFlag, setRead,
   MailNotConfigured, type Folder, type Msg, type MsgHead,
 } from "../mail/outlook";
 import { courseOf } from "../mail/match";
-import { rememberCourseMail, useCourseSigs } from "../mail/courseMail";
+import { MAIL_COURSE, rememberCourseMail, setMailCourse, useCourseSigs } from "../mail/courseMail";
+import { useLiveQuery } from "dexie-react-hooks";
+import { getKV } from "../db/db";
 import { AppIcon } from "../components/ui/AppIcons";
 
 type Compose = { mode: "new" | "reply" | "replyAll" | "forward"; to: string; cc: string; subject: string; body: string; ref?: Msg };
@@ -51,7 +53,9 @@ export function MailPage() {
   const params = new URLSearchParams(pane.hash().split("?")[1] ?? "");
   const [course, setCourse] = useState(params.get("course") ?? "");
   const sigs = useCourseSigs();
-  const tagOf = useMemo(() => new Map(list.map((m) => [m.id, courseOf(m, sigs)])), [list, sigs]);
+  const byHand = useLiveQuery(() => getKV<Record<string, string>>(MAIL_COURSE, {}), []);
+  const ofMail = useCallback((m: MsgHead) => (byHand && m.id in byHand ? byHand[m.id] || null : courseOf(m, sigs)), [byHand, sigs]);
+  const tagOf = useMemo(() => new Map(list.map((m) => [m.id, ofMail(m)])), [list, ofMail]);
   const nameOf = (id: string) => { const c = sigs.find((x) => x.id === id); return c ? c.alias || c.name : ""; };
   const shown = course === "" ? list : list.filter((m) => (course === "*" ? !!tagOf.get(m.id) : tagOf.get(m.id) === course));
   const courseMailCount = list.filter((m) => tagOf.get(m.id)).length;
@@ -99,7 +103,7 @@ export function MailPage() {
     try {
       const full = await message(h.id);
       setOpen(full);
-      const c = courseOf(full, sigs);
+      const c = ofMail(full);
       if (c) void rememberCourseMail([{ id: `mail:${full.id}`, courseId: c, subject: full.subject, text: full.body.slice(0, 4000), created: Math.floor(full.date / 1000) }]); setList((l) => l.map((x) => (x.id === h.id ? { ...x, read: true } : x))); void refreshFolders(); } catch (e) { fail(e); }
   }
   async function act(fn: () => Promise<unknown>, done: string, close = false) {
@@ -220,7 +224,13 @@ export function MailPage() {
             <div className="space-y-3">
               <button className="act lg:hidden" onClick={() => setOpen(null)}>← {t("mail.back")}</button>
               <h2 className="text-lg font-semibold" dir="auto">{open.subject || t("mail.noSubject")}</h2>
-              {courseOf(open, sigs) && <a href={`#/course/${encodeURIComponent(courseOf(open, sigs)!)}`} className="inline-block rounded-full bg-brand-50 px-2 py-0.5 text-xs font-medium text-brand-700 hover:underline"><AppIcon n="cap" /> {nameOf(courseOf(open, sigs)!)}</a>}
+              <div className="flex flex-wrap items-center gap-2" data-mail-course>
+                {ofMail(open) && <a href={`#/course/${encodeURIComponent(ofMail(open)!)}`} className="inline-block max-w-full truncate rounded-full bg-brand-50 px-2.5 py-1 text-xs font-medium text-brand-700 hover:underline"><AppIcon n="cap" /> {nameOf(ofMail(open)!)}</a>}
+                {sigs.length > 0 && <Select aria-label={t("mail.belongs")} value={ofMail(open) ?? ""} className="!w-auto !max-w-[14rem] !py-1 text-xs" onChange={(e) => { const want = e.target.value; void setMailCourse(open, ofMail(open) ?? "", want).then(() => toast(want ? t("mail.belongsSaved", { name: nameOf(want) }) : t("mail.belongsNone"))); }}>
+                  <option value="">{t("mail.belongsPick")}</option>
+                  {sigs.map((c) => <option key={c.id} value={c.id}>{c.alias || c.name}</option>)}
+                </Select>}
+              </div>
               <div className="text-sm text-slate-600">
                 <div><b>{open.from.name}</b> &lt;{open.from.address}&gt;{open.orig?.from && open.orig.from.address !== open.from.address && <> <AppIcon n="forward" /> {t("mail.originally")} <b>{open.orig.from.name || open.orig.from.address}</b></>} · {new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short" }).format(open.date)}</div>
                 <div className="text-xs">{t("mail.to")}: {open.to.map((a) => a.name || a.address).join(", ")}{open.cc.length ? ` · ${t("mail.cc")}: ${open.cc.map((a) => a.name || a.address).join(", ")}` : ""}</div>

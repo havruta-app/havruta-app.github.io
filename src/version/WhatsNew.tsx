@@ -29,7 +29,7 @@ function Picture({ id, icon }: { id: string; icon: IconName }) {
 
 export function WhatsNewDialog({ since, onClose }: { since?: string; onClose: () => void }) {
   const { t, i18n } = useTranslation();
-  const releases = since ? releasesSince(since) : RELEASES.slice(0, 1);
+  const releases = since ? releasesSince(since) : RELEASES.slice(0, 2);
   const all = releases.flatMap((r) => r.items.map((x) => ({ ...x, key: `whatsNew.${r.id}.${x.id}` })));
   const pics = all.filter((x) => x.pic), rest = all.filter((x) => !x.pic);
   const total = pics.length + (rest.length ? 1 : 0), [at, setAt] = useState(0), last = at === total - 1, x = pics[at];

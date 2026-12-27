@@ -3,7 +3,7 @@
  * Loads catalogs one after another, on demand; each is cached like in the timetable.
  */
 import type { PlanCourse } from "./model";
-import { codeForms } from "../mail/match";
+import { codeForms } from "../mail/codes";
 import { bguIndex, bguSemesters } from "./bgu";
 import { coursesOf, semesterKey, semesters } from "./technion";
 import { tauCourses, tauSemesters } from "./tau";

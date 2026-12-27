@@ -1,5 +1,5 @@
 /** What past semesters say about a lecturer in one course: from the grade statistics and the names of who taught when. */
-import { codeForms } from "../mail/match";
+import { codeForms } from "../mail/codes";
 import { once, rowsFor, swr } from "./data";
 import type { PlanCourse } from "../schedule/model";
 import type { CampusId, HistogramRow, Histograms } from "./types";

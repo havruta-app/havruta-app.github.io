@@ -356,6 +356,8 @@ async function seed(lang: "he" | "en") {
     disc(2, 502, "announcement", he ? "פורסמו פתרונות לגיליון 2" : "Sheet 2 solutions are up", he ? "<p>הפתרונות זמינים בתיקיית החומרים. שאלות בפורום, בבקשה.</p>" : "<p>Solutions are in the materials folder. Questions in the forum, please.</p>", he ? "פרופ׳ אורי לוי" : "Prof. Uri Levi", 20),
     disc(1, 503, "forum", he ? "שאלה על סיבוב כפול ב-AVL" : "Question about double rotation in AVL", he ? "<p>בתרגיל 2 סעיף ג׳, האם צריך לבצע סיבוב LR גם כשהגורם הוא 0?</p>" : "<p>In homework 2 part c, do we need an LR rotation when the balance factor is 0?</p>", he ? "סטודנט/ית" : "A student", 30, true),
     disc(3, 504, "announcement", he ? "מועד הבוחן נקבע" : "The quiz date is set", he ? "<p>הבוחן יתקיים בעוד שבועיים. החומר: פרקים 1–4.</p>" : "<p>The quiz is in two weeks. Material: chapters 1–4.</p>", he ? "ד״ר רונית שגיא" : "Dr. Ronit Sagi", 52, true),
+    disc(1, 505, "announcement", he ? "הארכה לתרגיל בית 2" : "More time for homework 2", he ? "<p>לבקשת הסטודנטים, ניתנה הארכה של 48 שעות להגשת תרגיל בית 2.</p>" : "<p>As you asked, we are giving a 48 hour extension on Homework 2.</p>", he ? "ד״ר מאיה כהן" : "Dr. Maya Cohen", 26, true),
+    disc(3, 506, "announcement", he ? "ההרצאה מחר" : "Tomorrow's lecture", he ? "<p>ההרצאה מחר מבוטלת. נשלים אותה בהמשך הסמסטר.</p>" : "<p>Tomorrow's lecture is cancelled. We will make it up later in the semester.</p>", he ? "ד״ר רונית שגיא" : "Dr. Ronit Sagi", 2, true),
   ]);
   // Recording chapters, an exam that already took place, and one assignment done in a pair.
   await setKV(`rec.s.${cid(1)}|m199`, { s: "mid", at: 24 * 60 + 15, marks: [

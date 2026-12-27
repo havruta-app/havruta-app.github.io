@@ -54,7 +54,7 @@ function sync<T extends { id: string; source?: string; deleted?: boolean; update
 /** Rows to write so the calendar matches `next` (new, changed, and last import's rows retired). */
 export function planSync(existing: { classes: ClassSlot[]; exams: PlannerItem[] }, next: ImportSet, now = Date.now()): ImportSet {
   return {
-    classes: sync(existing.classes, next.classes, now),
+    classes: sync(existing.classes, next.classes, now, (p, n) => (p.off ? { ...n, off: p.off } : n)), // days it was cancelled stay
     // An exam already marked done stays done.
     exams: sync(existing.exams, next.exams, now, (p, n) => (p.status === "done" ? { ...n, status: "done" } : n)),
   };

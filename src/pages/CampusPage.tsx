@@ -10,7 +10,7 @@ import { useCampuses } from "../campus/useCampuses";
 import CourseInsights from "../campus/CourseInsights";
 import { campusCatalog, hasCatalog } from "../campus/catalog";
 import { lecturersOf } from "../campus/staff";
-import { codeForms } from "../mail/match";
+import { codeForms } from "../mail/codes";
 import type { PlanCourse } from "../schedule/model";
 import { disconnectPortal, fetchPortal, portalAddress, PortalFail, portalsReady, portalStates, removePortalItems, savePortal, applyRefresh, savePortalItems, type PortalError, type PortalItem, type PortalState } from "../campus/portals";
 import { detectExtension } from "../moodle/extension";

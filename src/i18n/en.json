@@ -4057,9 +4057,8 @@
   "suggest": {
     "button": "Suggestions from messages",
     "title": "Calendar suggestions from course messages",
-    "hint": "Dates found in announcements and forums from the last 45 days. Edit, add to your calendar or dismiss. Nothing is added without your approval.",
+    "hint": "We read the last 45 days of messages: what is new, moved, cancelled or got more time. Edit, approve or dismiss. Nothing in your calendar changes without your approval.",
     "none": "No new suggestions right now.",
-    "approve": "Add to calendar",
     "dismiss": "Not relevant",
     "dismissAll": "Dismiss all",
     "added": "Added to calendar",
@@ -4070,7 +4069,22 @@
     "aiNone": "AI found no more dates",
     "aiFail": "The AI scan failed. Try again.",
     "noKey": "To scan with AI, add a key in Settings.",
-    "privacy": "The regular scan runs on your device. Scanning with AI sends recent messages to your AI provider with your own key."
+    "privacy": "The regular scan runs on your device. Scanning with AI sends recent messages to your AI provider with your own key.",
+    "moved": "The date in your calendar was updated",
+    "cancelled": "Marked as cancelled, for this date only",
+    "cancelNone": "It was not in your calendar, so there is nothing to take off",
+    "extended": "Your personal deadline for the assignment was updated",
+    "is": {
+      "move": "Moved",
+      "cancel": "Cancelled",
+      "extend": "More time"
+    },
+    "do": {
+      "new": "Add to calendar",
+      "move": "Move to {{date}}",
+      "cancel": "Mark as cancelled",
+      "extend": "Move the deadline to {{date}}"
+    }
   },
   "digest": {
     "title": "What's important in messages",
@@ -4221,7 +4235,11 @@
     },
     "busy": "Outlook asked us to slow down for a moment (too many requests at once). Wait a few seconds and try again.",
     "retry": "Try again",
-    "originally": "originally from"
+    "originally": "originally from",
+    "belongs": "Which course this email belongs to",
+    "belongsPick": "Belongs to course…",
+    "belongsSaved": "Put in {{name}}. Emails from this sender will be recognised better.",
+    "belongsNone": "This email is not in a course"
   },
   "schedule": {
     "title": "Timetable",
@@ -6321,6 +6339,20 @@
       "devices": {
         "title": "Easier moves between devices",
         "body": "Colors, course names and files you added now travel with your cloud backup."
+      }
+    },
+    "v21": {
+      "messages": {
+        "title": "Messages are understood, not just scanned",
+        "body": "Havruta tells a new exam from a moved one, a cancelled class or more time, and suggests the right step for your calendar."
+      },
+      "cancelled": {
+        "title": "A cancelled class comes off that day only",
+        "body": "Approve it with one click and the other weeks stay. You can undo it."
+      },
+      "mail": {
+        "title": "Emails reach the right course",
+        "body": "Even when the subject uses a short name for it. Wrong one? Pick the course, and next time will be better."
       }
     }
   },

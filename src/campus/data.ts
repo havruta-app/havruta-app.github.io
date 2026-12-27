@@ -2,7 +2,7 @@
  * The published campus files: shown from the last copy on this device at once, and refreshed behind it, so they work offline.
  * Only files of this site are read. Nothing about the student or the course is sent: the whole file comes, and the search is here.
  */
-import { codeForms } from "../mail/match";
+import { codeForms } from "../mail/codes";
 import type { CampusId, CampusManifest, HistogramRow, Histograms } from "./types";
 
 const CACHE = "havruta-campus";

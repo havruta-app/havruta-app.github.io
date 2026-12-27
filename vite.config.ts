@@ -170,7 +170,7 @@ export default defineConfig(({ command }) => ({
         // React, Dexie and i18next change rarely: in a file of their own, an update of the app does not download them again.
         codeSplitting: { includeDependenciesRecursively: false, groups: [{ name: "vendor", test: /node_modules[\\/](react|react-dom|scheduler|dexie|dexie-react-hooks|i18next|react-i18next)[\\/]/ },
           // Small pieces both the first screen and the pages use: one file instead of ten requests.
-          { name: "base", test: /vite[\\/]preload-helper|src[\\/](i18n[\\/]index|demo[\\/]mode|db[\\/]db|grades[\\/]mergeDegree|crypto[\\/]vault|lib[\\/]safe|components[\\/]ui[\\/](palette|AppIcons)|components[\\/]fx|mail[\\/]match|usageLazy|planner[\\/]focusRun)\.tsx?$/ },
+          { name: "base", test: /vite[\\/]preload-helper|src[\\/](i18n[\\/]index|demo[\\/]mode|db[\\/]db|grades[\\/]mergeDegree|crypto[\\/]vault|lib[\\/]safe|components[\\/]ui[\\/](palette|AppIcons)|components[\\/]fx|mail[\\/]codes|usageLazy|planner[\\/]focusRun)\.tsx?$/ },
           // The home screen and what every open session starts right after it: one file instead of about 60 small ones that wait for each other.
           { name: "home", test: new RegExp(`src[\\\\/](${HOME})\\.(tsx?|css)$`) },
         ] },

@@ -5,7 +5,7 @@
  */
 import { db, getKV, setKV, type Course } from "../db/db";
 import { canonicalCode } from "../crypto/hash";
-import { codeForms } from "../mail/match";
+import { codeForms } from "../mail/codes";
 
 export interface CatalogEntry { code: string; name: string }
 const digits = (s: string) => s.replace(/\D/g, "");

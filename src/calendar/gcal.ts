@@ -45,7 +45,7 @@ export function buildEvents(classes: ClassSlot[], due: DueItem[], o: { tz: strin
     // First meeting: the class day on or after its first teaching day (or this week).
     const from = c.from ? new Date(`${c.from}T00:00:00`) : new Date(o.now.getFullYear(), o.now.getMonth(), o.now.getDate() - o.now.getDay());
     const first = new Date(from); first.setDate(first.getDate() + ((c.day - first.getDay() + 7) % 7));
-    if (!classInWeek(c, first)) continue;
+    if (!classInWeek({ ...c, off: undefined }, first)) continue;
     const [sh, sm] = c.start.split(":").map(Number), [eh, em] = c.end.split(":").map(Number);
     const s = new Date(first); s.setHours(sh, sm, 0, 0);
     const e = new Date(first); e.setHours(eh, em, 0, 0);
@@ -54,7 +54,7 @@ export function buildEvents(classes: ClassSlot[], due: DueItem[], o: { tz: strin
     out.push({ key: `class:${c.id}`, body: {
       summary: c.title, location: c.location || undefined, description: c.who || undefined,
       start: { dateTime: localIso(s), timeZone: o.tz }, end: { dateTime: localIso(e), timeZone: o.tz },
-      recurrence: [`RRULE:FREQ=WEEKLY;UNTIL=${until.replace(/-/g, "")}T235959Z`], colorId: c.kind === "tutorial" ? "2" : c.kind === "lab" ? "6" : "9",
+      recurrence: [`RRULE:FREQ=WEEKLY;UNTIL=${until.replace(/-/g, "")}T235959Z`, ...(c.off ?? []).map((d) => `EXDATE;TZID=${o.tz}:${d.replace(/-/g, "")}T${String(sh).padStart(2, "0")}${String(sm).padStart(2, "0")}00`)], colorId: c.kind === "tutorial" ? "2" : c.kind === "lab" ? "6" : "9",
       reminders: rings(o.classMin ? [o.classMin] : []),
     } });
   }

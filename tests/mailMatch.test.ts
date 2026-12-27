@@ -17,7 +17,7 @@ describe("course of an email", () => {
     expect(courseOf(m("הערות על תרגיל", "Yoav.Levi@demo.ac.il"), courses)).toBe("ds");
     expect(courseOf(m("234218 - שאלה על תרגיל 3"), courses)).toBe("ds");
     expect(courseOf(m("Re: 0234-0218 hw"), courses)).toBe("ds");
-    expect(courseOf(m("שינוי בבוחן באותות"), courses)).toBe(null);
+    expect(courseOf(m("שינוי בבוחן באותות"), courses)).toBe("sig");
     expect(courseOf(m("שינוי בבוחן - אותות ומערכות"), courses)).toBe("sig");
   });
   it("does not guess", () => {

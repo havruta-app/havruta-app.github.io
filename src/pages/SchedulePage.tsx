@@ -8,7 +8,7 @@ import { Alert, Button, Card, Input, Select, PageTitle } from "../components/ui"
 import { toast } from "../components/fx";
 import { db, getKV, setKV } from "../db/db";
 import { isDemo } from "../demo/mode";
-import { codeForms, courseCodeOf } from "../mail/match";
+import { codeForms, courseCodeOf } from "../mail/codes";
 import { DEFAULT_PREFS, buildCourse, decodePlan, encodePlan, examTable, hhmm, lessonsOf, noCreditPairs, prereqCheck, timetableIcs, type Option, type PlanCourse, type Prefs } from "../schedule/model";
 import { coursesOf, semesterKey, semesters, SOURCE_URL, type Semester } from "../schedule/technion";
 import { isStaticSem, isStaticSource, parseShareSem, shareSem, STATIC_SOURCES, staticCourses, staticSemesters, staticSourceOfSite, type StaticSemester, type StaticSource } from "../schedule/static";

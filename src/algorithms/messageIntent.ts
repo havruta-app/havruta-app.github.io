@@ -1,0 +1,226 @@
+/**
+ * What a course message asks a student to do, in Hebrew and English, without AI: an event is new, moved (from one date
+ * to another), cancelled, has more time, or grades are out. Each sentence is read for its meaning first and only then
+ * for its dates, so "is cancelled" never becomes a new event and "exercise 4.2" never becomes February. Pure.
+ */
+import type { PersonalKind } from "../planner/personal";
+
+export type Intent = "new" | "move" | "cancel" | "extend" | "grades";
+export interface MsgEvent {
+  intent: Intent; kind: PersonalKind;
+  date?: Date; oldDate?: Date;
+  /** More time given as an amount, without a date: counted from the deadline there was. */
+  addHours?: number;
+  time: { start: string; end: string } | null;
+  confidence: number; quote: string;
+  /** Put off without saying until when; a new date later in the same message completes it. */
+  putOff?: boolean;
+}
+
+const HE_DAYS = ["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"], EN_DAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+const HE_MONTHS = ["ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני", "יולי", "אוגוסט", "ספטמבר", "אוקטובר", "נובמבר", "דצמבר"], EN_MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+const HD = HE_DAYS.join("|"), ED = EN_DAYS.join("|"), HM = HE_MONTHS.join("|"), EM = "jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?";
+const NUMS: Record<string, number> = { "שלושה": 3, "שלוש": 3, "ארבעה": 4, "ארבע": 4, "חמישה": 5, "חמש": 5, "שישה": 6, "עשרה": 10, a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5 };
+const num = (s: string) => NUMS[s.toLowerCase()] ?? +s;
+const N = `\\d{1,3}|${Object.keys(NUMS).join("|")}`;
+
+const pad = (n: number) => String(n).padStart(2, "0");
+const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
+
+/** A year for a date written without one: "5/1" in a December message is next January. */
+function withYear(day: number, month: number, year: number | undefined, ref: Date): Date | null {
+  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+  let y = year ?? ref.getFullYear(); if (y < 100) y += 2000;
+  let d = new Date(y, month - 1, day);
+  if (d.getMonth() !== month - 1) return null;
+  if (year === undefined && d.getTime() < ref.getTime() - 60 * 86400e3) d = new Date(y + 1, month - 1, day);
+  return d;
+}
+
+/** Words that come before a number which is not a date: "סעיף 3.4", "room 5.1", "v3.1". */
+const NUMBERING = /(?:תרגול(?:ים)?|תרגיל(?:ים)?|שיעור(?:ים)?|הרצא(?:ה|ות)|סעי(?:ף|פים)|פרק(?:ים)?|שאל(?:ה|ות)|גרס(?:ה|ת)|חדר|כיתה|בניין|אולם|עמוד(?:ים)?|חלק|מצגת|טבלה|איור|משפט|הגדרה|נוסחה|יחידה|נושא|מטלה|גיליון|שלב|דוגמה|ציון|ממוצע|משקל|python|java|matlab|version|ver|v|ex(?:ercise)?|hw|homework|lec(?:ture)?|tutorial|sec(?:tion)?|ch(?:apter)?|part|lab|quiz|fig(?:ure)?|eq(?:uation)?|table|question|room|building|page|unit|problem|theorem|slides?)s?\.?\s*(?:מס(?:פר|')?|no\.?|#)?\s*$/i;
+const MEASURE = /^\s*(?:%|אחוז|נקודות|נק'|נק״|נ"ז|נ״ז|שעות|points?|pts|percent|hours|credits|ומעלה)/i;
+const GRADEISH = /(?:ציון|ממוצע|משקל|average|grade|weight|score)(?:\s+\S+){0,3}\s*$/i;
+/** What makes a plain "12.1" a date. */
+const DATEISH = /(?:^|[\s(,:–—-])(?:(?:ו|ש|כש)?(?:ב|ל|מ|מה|ה|עד|עד ל|בתאריך|לתאריך|תאריך|מתאריך|מועד [אבגד]['׳]?|יום \S{1,6}|on|by|due|from|to|until|before|is|date|הוא|היא|חדש|במקום|ולא|instead of)[\s:-]*-?\s*|[(,:]\s*)$/i;
+
+interface Found { date: Date; at: number; end: number; weekday?: boolean; soft?: boolean }
+/** Every date in a sentence, where it stands, in reading order. "יום חמישי 31.12" is one. */
+export function datesIn(s: string, ref: Date): Found[] {
+  const out: Found[] = [];
+  const add = (date: Date | null, m: RegExpMatchArray, more: Partial<Found> = {}) => { if (date) out.push({ date, at: m.index!, end: m.index! + m[0].length, ...more }); };
+  const rel = (n: number) => { const d = new Date(ref); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + n); return d; };
+  let bad = -1; // where a number that is no date ended: "פרקים 1.1 עד 2.3" rules out both
+  for (const m of s.matchAll(/(?<![\d:.])(\d{1,2})([./])(\d{1,2})(?:[./](\d{4}|\d{2}))?(?![\d:]|\.\d)/g)) {
+    const before = s.slice(0, m.index), after = s.slice(m.index + m[0].length);
+    const chained = bad >= 0 && /^\s*(?:עד|ו-?|,|-|–|to|and|or|או)\s*$/i.test(s.slice(bad, m.index));
+    if (NUMBERING.test(before) || MEASURE.test(after) || GRADEISH.test(before) || chained || (!m[4] && m[2] === "." && +m[1] <= 12 && !DATEISH.test(before) && !/^\s*(?:ב?שעה|at\s|ב-?\d{1,2}:|\d{1,2}:\d)/i.test(after))) { bad = m.index + m[0].length; continue; }
+    add(withYear(+m[1], +m[3], m[4] ? +m[4] : undefined, ref), m);
+  }
+  for (const m of s.matchAll(new RegExp(`(\\d{1,2})\\s*(?:ב|ל)?(${HM})(?:\\s+(20\\d\\d))?`, "g"))) add(withYear(+m[1], HE_MONTHS.indexOf(m[2]) + 1, m[3] ? +m[3] : undefined, ref), m);
+  for (const m of s.matchAll(new RegExp(`\\b(${EM})\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?\\b(?:,?\\s+(20\\d\\d))?|\\b(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?(${EM})\\b(?:,?\\s+(20\\d\\d))?`, "gi"))) {
+    const y = m[3] ?? m[6]; add(withYear(+(m[2] ?? m[4]), EN_MONTHS.indexOf((m[1] ?? m[5]).toLowerCase().slice(0, 3)) + 1, y ? +y : undefined, ref), m);
+  }
+  for (const m of s.matchAll(/ב-?\s?(\d{1,2})\s+לחודש/g)) { let d = new Date(ref.getFullYear(), ref.getMonth(), +m[1]); if (d < rel(0)) d = new Date(ref.getFullYear(), ref.getMonth() + 1, +m[1]); if (d.getDate() === +m[1]) add(d, m); }
+  const word = (re: string, n: number) => { for (const m of s.matchAll(new RegExp(re, "gi"))) add(rel(n), m, { soft: true }); };
+  word("(?<![א-ת])(?:[בלהמש]|של )?מחרתיים(?![א-ת])|\\bday after tomorrow\\b", 2);
+  word("(?<![א-ת])[לשמ]?מחר(?![א-ת])|(?<!after )\\btomorrow\\b", 1);
+  word("(?<![א-ת])(?:היום|הערב|הלילה)(?![א-ת])|\\btoday\\b|\\btonight\\b", 0);
+  word("בעוד שבוע(?![א-ת])|\\bin a week\\b", 7); word("בעוד שבועיים|\\bin two weeks\\b", 14); word("בעוד יומיים", 2);
+  for (const m of s.matchAll(new RegExp(`(?:בעוד|in)\\s+(${N})\\s+(ימים|יום|שבועות|days?|weeks?)`, "gi"))) add(rel(num(m[1]) * (/שבוע|week/i.test(m[2]) ? 7 : 1)), m, { soft: true });
+  word("סוף השבוע|\\b(?:end of the week|the weekend)\\b", (6 - ref.getDay() + 7) % 7);
+  // Weekdays. A week starts on Sunday in Hebrew and on Monday in English; "הבא" / "next" is a day of the week after this one.
+  const nextWeek = /בשבוע הבא|\bnext week\b/i.test(s);
+  const day = (i: number, next: boolean, en: boolean) => {
+    let n = (i - ref.getDay() + 7) % 7 || 7;
+    const left = en ? (7 - ref.getDay()) % 7 : 6 - ref.getDay(); // days left in this week
+    if ((next || nextWeek) && n <= left) n += 7;
+    return rel(n);
+  };
+  const idx = (x: string) => (x.length === 1 ? "אבגדהוש".indexOf(x) : HE_DAYS.indexOf(x));
+  for (const m of s.matchAll(new RegExp(`(?<![א-ת])(?:[בלמוה]|של |ול|וב|מה|שב)?(?:יום|ימי)\\s+(${HD}|[א-וש](?=['׳]|[\\s,.:;-]|$))['׳]?((?:\\s*(?:,|ו|או)\\s*-?ב?(?:${HD})(?![א-ת]))*)(\\s+הבא)?`, "g"))) {
+    add(day(idx(m[1]), !!m[3], false), m, { weekday: true, soft: true });
+    for (const x of m[2].matchAll(new RegExp(HD, "g"))) out.push({ date: day(HE_DAYS.indexOf(x[0]), !!m[3], false), at: m.index + 1, end: m.index + m[0].length, weekday: true, soft: true });
+  }
+  for (const m of s.matchAll(new RegExp(`\\b(next\\s+|this\\s+|last\\s+)?(${ED})\\b`, "gi"))) if (!/last/i.test(m[1] ?? "")) add(day(EN_DAYS.indexOf(m[2].toLowerCase()), /next/i.test(m[1] ?? ""), true), m, { weekday: true, soft: true });
+  out.sort((a, b) => a.at - b.at || a.end - b.end);
+  // A weekday right beside a written date only repeats it.
+  const near = (a: Found, b: Found) => /^[\s,(ה'׳-]{0,4}(?:הקרוב|הבא|the)?[\s,(ב-]{0,4}$/.test(s.slice(Math.min(a.end, b.end), Math.max(a.at, b.at)));
+  return out.filter((f) => !(f.weekday && out.some((g) => !g.weekday && g !== f && near(f, g)))).filter((f, i, list) => list.findIndex((g) => sameDay(g.date, f.date)) === i);
+}
+
+/** A time or a range: "14:30", "בשעה 9", "8 בבוקר", "10:00-12:00", "בין 16 ל-18", "6pm-8pm", "בחצות" (the end of that day). */
+export function timeIn(s: string): { start: string; end: string } | null {
+  const hm = (h: number, m = 0) => (h === 24 ? "23:59" : h >= 0 && h < 24 && m >= 0 && m < 60 ? `${pad(h)}:${pad(m)}` : null);
+  const later = (t: string) => { const [h, m] = t.split(":").map(Number); return `${pad(Math.min(23, h + 1))}:${pad(h + 1 > 23 ? 59 : m)}`; };
+  const one = (a: string | null, b?: string | null) => (a ? { start: a, end: b ?? later(a) } : null);
+  let m = /(\d{1,2}):(\d{2})\s*(?:[-–—]|עד|to|until)\s*(\d{1,2}):(\d{2})/i.exec(s);
+  if (m) { const a = hm(+m[1], +m[2]), b = hm(+m[3], +m[4]); if (a && b) return { start: a, end: b }; }
+  m = /בין\s+(?:השעות\s+)?(\d{1,2})(?::(\d{2}))?\s*(?:ל-?|עד\s+|-)\s*(\d{1,2})(?::(\d{2}))?/.exec(s);
+  if (m) { const a = hm(+m[1], +(m[2] ?? 0)), b = hm(+m[3], +(m[4] ?? 0)); if (a && b) return { start: a, end: b }; }
+  const pm = (h: string, min: string | undefined, half: string) => hm((+h % 12) + (/p/i.test(half) ? 12 : 0), +(min ?? 0));
+  m = /\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\s*[-–—]\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i.exec(s);
+  if (m) { const r = one(pm(m[1], m[2], m[3] ?? m[6]), pm(m[4], m[5], m[6])); if (r) return r; }
+  m = /\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i.exec(s);
+  if (m) { const r = one(pm(m[1], m[2], m[3])); if (r) return r; }
+  m = /(?:בשעה\s+|ב-?\s?)(\d{1,2})(?::(\d{2}))?\s+(בבוקר|לפנות בוקר|בצהריים|אחר הצהריים|אחה"צ|אחה״צ|בערב|בלילה)/.exec(s);
+  if (m) { const h = +m[1], r = one(hm(h < 12 && (/ערב|אח|לילה/.test(m[3]) || (/בצהריים/.test(m[3]) && h < 6)) ? h + 12 : h, +(m[2] ?? 0))); if (r) return r; }
+  m = /(?<![\d./])(\d{1,2}):(\d{2})(?!\d|[./]\d)/.exec(s);
+  if (m) { const r = one(hm(+m[1], +m[2])); if (r) return r; }
+  m = /ב?שעה\s+(\d{1,2})(?![\d./:])/.exec(s);
+  if (m) { const r = one(hm(+m[1])); if (r) return r; }
+  if (/חצות(?! היום)|\bmidnight\b/i.test(s)) return { start: "23:59", end: "23:59" };
+  return null;
+}
+
+const EXAM = /מבחן|בחינ|בוחן|מועד [אבג](?=['׳\s,.:]|$)|\bquiz|\bexam|\bmidterm|\bfinal\b/i;
+const HAND = /הגש(?:ה|ת)|להגיש|תגיש|יוגש|תוגש|מוגש|תאריך אחרון|דדליין|\bdue\b|\bdeadline\b|\bsubmit|\bsubmission\b|\bhand in\b/i;
+const TASK = /תרגיל|גיליון|מטלה|עבודה|פרויקט|תרגילי|\bhomework\b|\bhw\s?\d*\b|\bassignment\b|\bproject\b|\bproblem set\b|\blab report\b|שיעורי בית/i;
+const MEET = /שעות (?:ה)?קבלה|שעת (?:ה)?קבלה|תרגול|הרצא[הת]|הרצאות|מפגש|פגישה|ניפגש|סדנ[הת]|שיעור(?!י)|מעבדה|וובינר|\boffice hours?\b|\blecture|\btutorial|\brecitation|\bmeeting|\bsession|\bclass\b|\blab\b(?! report)/i;
+const MEET_FIRST = /(?:סדנ[הת]|מפגש|שיעור|תרגול|מרתון)\s+(?:ה)?חזרה|\breview (?:session|class)\b/i;
+export function kindIn(s: string): PersonalKind {
+  if (MEET_FIRST.test(s)) return "meeting";
+  if (/(?:להירשם|הרשמה|ערעור|לערער|register|registration|appeal)/i.test(s)) return "task";
+  return EXAM.test(s) ? "exam" : HAND.test(s) ? "homework" : MEET.test(s) ? "meeting" : TASK.test(s) ? "homework" : "task";
+}
+
+const EVENTISH = "הרצא[הת]|הרצאות|תרגול(?:ים)?|שיעור(?:ים)?|מעבד[הת]|שעות קבלה|שעת קבלה|מפגש|פגישה|סדנה|בוחן|מבחן|בחינה|לימודים";
+// A meaning said and denied ("לא נדחה", "אין שינוי", "not cancelled") is taken out before looking for meanings.
+const DENIED = new RegExp(`(?:לא|אינ[הו]|איננ[הו]|אין|בלי|ללא)\\s+(?:(?:תהיה|יהיה|יהיו|תינתן|תינתנה|ניתן|ניתנת|יינתנו|אוכל לתת|נוכל לתת|ניתנות|תהיינה|צפוי\\S*)\\s+)?(?:נדח\\S*|יידח\\S*|תידח\\S*|דחיי?\\S*|בוטל\\S*|מבוטל\\S*|יבוטל\\S*|תבוטל\\S*|ביטול\\S*|שינוי\\S*|הארכ\\S*|הוארכ\\S*|הוארך|הוזז\\S*|זז\\S*)|\\b(?:not|never|won't|isn't|no)\\s+(?:be\\s+|been\\s+|further\\s+|going to\\s+)?(?:cancel\\w*|postpon\\w*|mov(?:e|ed|ing)|extend\\w*|extensions?|reschedul\\w*|chang\\w*)`, "gi");
+const CANCEL = new RegExp(`בוטל|מבוטל|יבוטל|תבוטל|לא\\s+(?:תתקיים|יתקיים|יתקיימו|תתקיימנה|מתקיימ\\S*|מתקיים|נקיים|נפגש|ניפגש|ייער\\S*|תיערך|יהיו?\\s+(?:${EVENTISH})|תהיה\\s+(?:${EVENTISH}))|(?<![א-ת])אין\\s+(?:מחר\\s+|היום\\s+|השבוע\\s+)?(?:${EVENTISH})(?![א-ת])|\\bcancel+ed\\b|\\bcalled off\\b|\\bwill not (?:take place|be held|meet)\\b|\\bwon't (?:take place|be held|meet)\\b|\\bno (?:lecture|class|classes|tutorial|recitation|lab|office hours|session)\\b`, "i");
+const MOVE = /לדחות|דוחים|דחינו|דחיתי|להזיז|נדח(?:ה|ית|תה|ו)(?![א-ת])|[ית]ידח(?:ה|ו)|יידח|נדחים|הוזז|מוזז|[ית]וזז|(?<![א-ת])ש?עבר(?:ה|ו)?(?![א-ת])|(?<![א-ת])עובר(?:ת|ים|ות)?(?![א-ת])|[יתמ]ועבר|הועבר|הוקדמ|הוקדם|יוקדם|תוקדם|שונה ל|תאריך חדש|מועד חדש|במקום(?= *(?:ב|ל|יום)?-?\s?(?:\d|יום))|ולא ב-?(?:\d|יום)|\brescheduled\b|\bmoved\b|\bpostponed\b|\bpushed\b|\bshifted\b|\binstead of\b/i;
+const MORE = /הוארכ|הוארך|[יתמ]וארך|תוארכ|הארכ(?:ה|ת|תי|נו)|מאריכ|(?:מועד|תאריך) (?:ה)?הגשה (?:ה)?חדש|\bextended\b|\bextension\b|\bextra (?:time|days?|hours?)\b/i;
+const GRADES = /(?<![א-ת])ה?ציונ|(?<![א-ת])ה?ציון(?![א-ת])|\bgrades?\b|\bscores?\b/i, OUT = /פורסמ|פורסם|התפרסמ|(?<![א-ת])על(?:ה|ו|תה)(?![א-ת])|הועלו|זמינ|\bposted\b|\bavailable\b|\bpublished\b|\breleased\b|\buploaded\b|\bare (?:out|up)\b/i;
+const ASKS = /\?|^(?:האם|מתי|מישהו|מישהי|איפה|למה)(?![א-ת])|^(?:when|does|do|is|are|can|could|has anyone|anyone)\b/i;
+const SHARED = /עלה לאתר|עלתה לאתר|הועל(?:ה|ו|תה)|העליתי|זמינ(?:ה|ים|ות)?|תוקנ|מצורפ|\buploaded\b|\bupdated\b|\bonline\b|\bavailable\b|\battached\b/i;
+const DUTY = /יש ל|נא ל|חובה|תזכורת|לא לשכוח|חשוב|להירשם|הרשמה|ערעור|לערער|please|reminder|don'?t forget|important|must|register|appeal/i;
+
+/** Days or hours of extra time: "48 שעות", "יומיים", "בשבוע", "24 hour". */
+function amount(s: string): number | undefined {
+  const m = new RegExp(`(?<![\\d./:])(${N})[\\s-]+(שעות|שעה|ימים|ימי|יום|שבועות|hours?|days?|weeks?)`, "i").exec(s);
+  if (m) { const n = num(m[1]); return n * (/שע|hour/i.test(m[2]) ? 1 : /שבוע|week/i.test(m[2]) ? 168 : 24); }
+  if (/יומיים/.test(s)) return 48;
+  if (/שבועיים/.test(s)) return 336;
+  if (/(?<![א-ת])(?:ב|של |עוד |ל)?שבוע(?![א-ת])(?! ה)|\ba week\b/i.test(s)) return 168;
+  return /(?<![א-ת])(?:ב|של |עוד )יום(?! \S+['׳]?)(?![א-ת])|\ba day\b/i.test(s) ? 24 : undefined;
+}
+
+const sentences = (text: string) => text.split(/\n+|(?<=[!?])\s+|(?<=[^\d\s]{2}|\d{2}:\d{2}|\d[./]\d{1,2})\.\s+/).map((x) => x.replace(/\s+/g, " ").trim()).filter((x) => x.length > 3);
+const OLD_BEFORE = /(?:(?<![א-ת])(?:מ|מה)-?\s?|(?<![א-ת])מתאריך\s|ש?(?:נקבע|תוכנ)\S*\s+(?:ל|ב)-?|(?:ה)?מתוכנ\S*\s+(?:ל|ב)-?|במקום\s+(?:ב|ל)?-?|ולא\s+(?:ב|ל)?-?|(?<!extended |later )\bfrom\s+|\binstead of\s+(?:on\s+)?|\bnot\s+(?:on\s+)?)$/i;
+
+/** One sentence. `subject` helps to know what it is about when the sentence itself does not say. */
+function read(full: string, subject: string, ref: Date): MsgEvent[] {
+  if (ASKS.test(full)) return [];
+  const s = full.replace(DENIED, (x) => " ".repeat(x.length)).replace(/(?:שבוע|שנה|חודש|סמסטר|יום|שיעור|פעם)\s+ש?עבר(?:ה)?(?![א-ת])/g, (x) => " ".repeat(x.length)), denied = s !== full;
+  const all = datesIn(s, ref), time = timeIn(s);
+  const own = kindIn(s), named = own !== "task" || TASK.test(s), kind = own !== "task" || /ערעור|לערער|הירשם|הרשמה|register|appeal/i.test(s) ? own : kindIn(subject);
+  const quote = full.length > 220 ? `${full.slice(0, 217)}…` : full;
+  const ev = (intent: Intent, x: Partial<MsgEvent> = {}, sure = 0.92): MsgEvent => ({ intent, kind, time, quote, confidence: Math.max(0.3, sure - (named ? 0 : 0.15) - (denied ? 0.1 : 0)), ...x });
+  const soft = (f?: Found) => (f?.soft ? 0.06 : 0);
+  const isOld = (f: Found) => OLD_BEFORE.test(s.slice(0, f.at)) || /^(?:מ|מה)יום/.test(s.slice(f.at)) && !/יאוחר\s*$/.test(s.slice(0, f.at));
+  const out: MsgEvent[] = [];
+
+  if (GRADES.test(s) && OUT.test(s) && !/ייפורסמ|יפורסמ|יעלו|will be/i.test(s)) {
+    out.push(ev("grades", { time: null }));
+    const appeal = /ערעור|לערער|appeal|regrade/i.exec(s), f = appeal && all.find((x) => x.at > appeal.index && !isOld(x));
+    if (f) out.push(ev("new", { kind: "task", date: f.date }));
+    return out;
+  }
+  const deadline = HAND.test(s) || (TASK.test(s) && !EXAM.test(s) && !MEET.test(s)), more = MORE.test(s) || (/עוד\s/.test(s) && /להגש|להגיש/.test(s) && !all.length && amount(s)), move = MOVE.exec(s);
+  if (more || (move && deadline)) {
+    const fresh = all.filter((f) => !isOld(f)), f = fresh.at(-1), first = move && fresh.length > 1 && /נדח|moved|pushed|הוזז/i.test(move[0]) ? fresh[0] : all.find(isOld);
+    if (f) return [ev("extend", { kind: "homework", date: f.date, oldDate: first && first !== f ? first.date : undefined }, 0.92 - soft(f))];
+    const h = amount(s);
+    return h ? [ev("extend", { kind: "homework", addHours: h, time: null }, 0.85)] : [];
+  }
+  const cancel = CANCEL.exec(s);
+  const again = cancel && all.length > 1 && /(?:ו|ש)?[תי](?:תקיי(?:ם|מו)|יער\S*|ועבר\S*)|במקום זאת|\binstead\b/i.exec(s.slice(cancel.index + cancel[0].length));
+  if (move || (again && !new RegExp(`[,;]\\s*(?:${EVENTISH})`).test(s))) {
+    const at = move?.index ?? cancel!.index, olds = all.filter(isOld);
+    const fresh = all.filter((f) => !olds.includes(f)), before = !olds.length && fresh.length > 1 ? fresh.find((f) => f.at < at) : undefined;
+    const to = fresh.filter((f) => f !== before).at(-1), from = olds[0] ?? before;
+    if (to && !(from == null && to.at < at && /^(?:נדח|הוזז|postponed)/i.test(move?.[0] ?? "")) && (named || kind !== "task")) return [ev("move", { date: to.date, oldDate: from?.date }, 0.94 - (from ? 0 : 0.08) - soft(to))];
+    if (move && /נדח|דח|postponed/i.test(move[0]) && all.length === 1 && named) return [ev("cancel", { date: all[0].date, putOff: true }, 0.75)]; // put off, no new date yet
+    if (!cancel) return [];
+  }
+  // One thing per clause from here on; a clause with no date of its own lends its time to the others.
+  const parts: string[] = [];
+  for (const c of s.split(/(?<=[,;])\s+(?!\d)|\s+(?=אבל|אך|but )/i)) {
+    if (parts.length && !(datesIn(parts.at(-1)!, ref).length && datesIn(c, ref).length && (kindIn(c) !== "task" || TASK.test(c)))) parts[parts.length - 1] += ` ${c}`; else parts.push(c);
+  }
+  for (const c of parts) {
+    const dates = parts.length > 1 ? datesIn(c, ref) : all, t = timeIn(c) ?? (parts.length > 1 ? null : time);
+    const k0 = kindIn(c), k = k0 !== "task" ? k0 : kind;
+    if (CANCEL.test(c)) {
+      if (k === "task") continue;
+      if (dates.length) for (const f of dates.slice(0, 4)) out.push(ev("cancel", { kind: k, date: f.date, time: null }, 0.92 - soft(f)));
+      else out.push(ev("cancel", { kind: k, time: null }, 0.6));
+      continue;
+    }
+    if (/לא\s+(?:יכלול|תכלול|כולל|יכסה)|(?:won't|not) (?:cover|include)/i.test(c)) continue;
+    for (const f of dates.slice(0, 4)) {
+      const lead = c.slice(0, f.at);
+      const old = OLD_BEFORE.test(lead) || (/^מ(?:ה)?יום/.test(c.slice(f.at)) && !/יאוחר\s*$/.test(lead));
+      if (old || /(?:של|מה?הרצאה של|מה?תרגול של)\s*$/.test(lead) || (/התקיימ|שהתקיים|שהוגש|הוגשה|נבדק|took place|was held/i.test(c))) continue;
+      const until = /(?:עד|לא יאוחר|\bby|\bbefore|\bdue|\buntil)[^,;]{0,14}$/i.test(lead);
+      if (SHARED.test(c) && !until) continue;
+      if (k === "task" && !(DUTY.test(c) || (TASK.test(c) && until))) continue;
+      if (!named && k0 === "task" && !until && !DUTY.test(c) && !time) continue; // the subject alone is not enough
+      out.push(ev("new", { kind: k, date: f.date, time: t }, 0.92 - soft(f)));
+    }
+  }
+  return out;
+}
+
+/** What a whole message says, the clearest reading of each date once. */
+export function understand(text: string, subject: string, ref: Date): MsgEvent[] {
+  const out: MsgEvent[] = [];
+  for (const s of sentences(`${text}\n${subject}`)) for (const e of read(s, subject, ref)) {
+    const twin = out.find((x) => (e.date && x.date ? sameDay(e.date, x.date) || (x.oldDate && sameDay(x.oldDate, e.date)) : x.intent === e.intent && (e.intent === "grades" || (!e.date && !x.date))));
+    const put = e.intent === "new" ? out.find((x) => x.putOff && x.kind === e.kind) : undefined;
+    if (put && !twin) { Object.assign(put, { ...e, intent: "move", oldDate: put.date, putOff: undefined }); continue; }
+    if (!twin) out.push(e); else if (!twin.time && e.time) twin.time = e.time;
+  }
+  return out;
+}
+export { sentences };

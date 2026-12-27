@@ -1,0 +1,11 @@
+/** npm run test:algo prints the scores; every run fails when one falls below its floor. How the sets were made: README.md here. */
+import { describe, expect, it } from "vitest";
+import * as MAIL from "./mail";
+import { DEV, HELD, LETTERS } from "./messages";
+import { f1, line, mail, messages, type Score } from "./run";
+
+const show = (name: string, s: Score, floor: number) => { console.log(line(name, s) + (s.misses.length ? `\n   ${s.misses.join("\n   ")}` : "")); expect(f1(s), name).toBeGreaterThanOrEqual(floor); };
+describe("algorithms", () => {
+  it("messages", () => { show("messages, built on", messages(DEV), 0.97); show("messages, held out", messages(HELD), 0.95); show("messages, whole letters", messages(LETTERS), 0.9); });
+  it("course of an email", () => { show("mail, built on", mail(MAIL.DEV), 0.95); show("mail, held out", mail(MAIL.HELD), 0.92); });
+});

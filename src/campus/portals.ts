@@ -1,7 +1,7 @@
 /** Deadlines from university systems outside Moodle, read by the browser extension and kept as ordinary planner items. */
 import { db, getKV, setKV, type Course, type PlannerItem, type PortalSource } from "../db/db";
 import { isDemo } from "../demo/mode";
-import { codeForms, courseCodeOf } from "../mail/match";
+import { codeForms, courseCodeOf } from "../mail/codes";
 import { extensionOutdated, extensionVersion, requestFileAccess } from "../moodle/extension";
 import type { ExternalPortal } from "./types";
 

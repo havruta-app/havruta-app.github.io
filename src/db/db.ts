@@ -226,14 +226,17 @@ export interface ClassSlot {
   /** Where a timetable class's dates came from (schedule/semesterDates.ts). */
   bound?: "user" | "catalog" | "exams" | "default";
   who?: string;
+  /** Days it was cancelled, yyyy-mm-dd: not shown on them. */
+  off?: string[];
   updatedAt: number;
   deleted?: boolean; // kept as a marker so a cloud backup does not bring it back
 }
 
 /** Whether a weekly class takes place on `day` (always, unless it has teaching dates). A timetable class with no last day never runs past 16 weeks. */
-export function classInWeek(c: Pick<ClassSlot, "from" | "until"> & { source?: string; updatedAt?: number }, day: Date): boolean {
+export function classInWeek(c: Pick<ClassSlot, "from" | "until" | "off"> & { source?: string; updatedAt?: number }, day: Date): boolean {
   const iso = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
   if (c.source === "timetable" && !c.until && +day - (c.from ? +new Date(c.from) : c.updatedAt ?? 0) > 112 * 864e5) return false;
+  if (c.off?.includes(iso)) return false;
   return (!c.from || iso >= c.from) && (!c.until || iso <= c.until);
 }
 
@@ -328,6 +331,8 @@ export class HavrutaDB extends Dexie {
   discussions!: Table<Discussion, string>;
   events!: Table<GroupEvent, string>;
   myFiles!: Table<import("../notes/myFiles").MyFile, string>;
+  algoFeedback!: Table<import("../algorithms/feedback").Feedback, string>;
+  reviewLogs!: Table<import("../flashcards/fsrs").ReviewLog, string>;
   degrees!: Table<import("../grades/degrees").DegreeTrack, string>;
 
   constructor(name = "havruta") {
@@ -361,6 +366,8 @@ export class HavrutaDB extends Dexie {
     this.version(11).stores({ degrees: "id, sortOrder" });
     // v12: signed group messages (social/groupSync.ts). New table only, and not part of a backup.
     this.version(12).stores({ events: "id, groupId" });
+    // v13: what the student corrected (algorithms/feedback.ts) and every flashcard answer. New tables only.
+    this.version(13).stores({ algoFeedback: "id, task, at", reviewLogs: "id, cardId, at" });
   }
 }
 
@@ -380,7 +387,7 @@ export async function setKV(key: string, value: unknown) {
  * Keys that belong to this device only and never go into a backup:
  * the vault (travels separately, and only if the user allows it), cloud handles/tokens, usage counters.
  */
-export const isDeviceLocalKey = (k: string) => /^(vault\.|cloud\.|onedrive\.|votes\.parked\.|vote\.|remind\.sent\.|backup\.|pair\.|gsync\.|remind\.(ext|watch|phone)$|push\.|report\.|moderation\.(event|showHidden)|admin\.|staff\.contacts\.|staff\.ws\.|miluim\.|moodle\.changes$|moodle\.seen\.|reviews\.|gboard\.|gtalk\.|campus\.)/.test(k);
+export const isDeviceLocalKey = (k: string) => /^(vault\.|cloud\.|onedrive\.|votes\.parked\.|vote\.|remind\.sent\.|backup\.|pair\.|gsync\.|remind\.(ext|watch|phone)$|push\.|report\.|moderation\.(event|showHidden)|admin\.|staff\.contacts\.|staff\.ws\.|miluim\.|moodle\.changes$|moodle\.seen\.|reviews\.|mail\.|gboard\.|gtalk\.|campus\.)/.test(k);
 
 /** Version of the backup format; a backup from a newer app is refused instead of half-applied. */
 export const DB_VERSION = 11;

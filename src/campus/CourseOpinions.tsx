@@ -2,7 +2,7 @@
 import { useTranslation } from "react-i18next";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, type Course } from "../db/db";
-import { courseCodeOf } from "../mail/match";
+import { courseCodeOf } from "../mail/codes";
 import { useNarrow } from "../workspace/pane";
 import CourseInsights from "./CourseInsights";
 import { campusOf } from "./registry";

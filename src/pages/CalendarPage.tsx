@@ -138,7 +138,8 @@ export function CalendarPage() {
     const slots = parseIcs(await f.text(), courses);
     if (!slots.length) { toast(t("cal.importNone")); return; }
     const at = Date.now();
-    await db.classes.bulkPut(slots.map((s) => ({ ...s, id: slotId(s), source: "ics" as const, updatedAt: at })));
+    const had = await db.classes.bulkGet(slots.map(slotId));
+    await db.classes.bulkPut(slots.map((s, i) => ({ ...s, id: slotId(s), source: "ics" as const, off: had[i]?.off, updatedAt: at })));
     toast(t("cal.imported", { count: slots.length }));
   }
 

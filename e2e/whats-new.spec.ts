@@ -31,7 +31,7 @@ for (const [w, h, lang, dark] of [[360, 740, "he", false], [1280, 800, "en", tru
       await expectNoOverflow(page, `what's new ${i}`); if (process.env.SHOTS) await page.waitForTimeout(500); await shot(String(i));
       await next.click();
     }
-    await step(6); await expect(box.locator("h4")).toHaveCount(2); await shot("6");
+    await step(6); await expect(box.locator("h4")).toHaveCount(5); await shot("6");
     await page.keyboard.press(he ? "ArrowRight" : "ArrowLeft"); await step(5);
     await page.keyboard.press(he ? "ArrowLeft" : "ArrowRight"); await step(6);
     await box.getByRole("button", { name: he ? "הבנתי" : "Got it" }).click();

@@ -5,7 +5,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { Button } from "../components/ui";
 import { toast } from "../components/fx";
 import { db } from "../db/db";
-import { codeForms, courseCodeOf } from "../mail/match";
+import { codeForms, courseCodeOf } from "../mail/codes";
 import { track } from "../usageLazy";
 import type { PlanCourse } from "./model";
 import { planRemove, planSync, summarize, timetableItems } from "./toCalendar";

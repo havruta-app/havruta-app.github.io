@@ -3,7 +3,7 @@
  * They reach the page as CSS variables: --course-bg, --course-border, --course-accent, --course-text.
  */
 import type { CSSProperties } from "react";
-import { codeForms, courseCodeOf } from "../../mail/match";
+import { codeForms, courseCodeOf } from "../../mail/codes";
 
 export const TONES = ["sky", "violet", "mint", "amber", "rose", "teal"] as const;
 /** More to choose from; a course gets one of these only when the student picks it. */

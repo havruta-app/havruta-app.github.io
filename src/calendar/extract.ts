@@ -1,89 +1,40 @@
 /**
- * Finds calendar candidates in course messages (Hebrew and English): a date (12/3, 12.3.26, "יום רביעי",
- * "מחר", "March 12", "12 במרץ"), an optional time or range, and what it is (exam, submission, meeting such as
- * office hours or a room change, or a task). Runs on the device; nothing is sent anywhere. Every candidate keeps
- * the sentence it came from, so the user sees why it was suggested and approves it before it reaches the calendar.
+ * Suggestions for the calendar from course messages, in Hebrew and English. What a message means is read by
+ * algorithms/messageIntent.ts; here the messages of all courses become one list: newest first, each event once, and an
+ * event a later message moved or cancelled is not offered with its old date. Runs on the device. Every suggestion keeps
+ * the sentence it came from, and nothing reaches the calendar without an approval.
  */
 import type { PersonalKind } from "../planner/personal";
+import { cosine, vectors } from "../algorithms/hebrewText";
+import { datesIn, kindIn, sentences, timeIn, understand, type Intent } from "../algorithms/messageIntent";
 
+export type CardIntent = Exclude<Intent, "grades">;
 export interface Candidate {
   key: string;
   title: string;
   kind: PersonalKind;
-  date: string; // yyyy-mm-dd
+  /** yyyy-mm-dd; "" when an amount of time was given and the deadline is not known yet. */
+  date: string;
   allDay: boolean;
   start: string; // HH:MM
   end: string;
   courseId: string;
+  /** What to do with it: add (as before), move, cancel, or more time. */
+  intent?: CardIntent;
+  oldDate?: string; addHours?: number;
+  /** The assignment that got more time (calendar/applyEvent.ts). */
+  target?: string;
+  confidence?: number;
   source: { id: string; subject: string; snippet: string };
 }
 export interface SourceMsg { id: string; courseId: string; subject: string; text: string; created: number }
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const ymd = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-
-const HE_DAYS = ["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"];
-const EN_DAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
-const HE_MONTHS = ["ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני", "יולי", "אוגוסט", "ספטמבר", "אוקטובר", "נובמבר", "דצמבר"];
-const EN_MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
-
-const KINDS: [PersonalKind, RegExp][] = [
-  ["exam", /מבחן|בחינה|בוחן|מועד [אבג]|\bquiz\b|\bexam\b|\bmidterm\b|\bfinal\b/i],
-  ["homework", /הגשה|להגיש|יוגש|תאריך אחרון|דדליין|תרגיל בית|\bdue\b|\bdeadline\b|\bsubmit|\bsubmission\b/i],
-  ["meeting", /שעות קבלה|שעת קבלה|תרגול|הרצאה|מפגש|סדנה|חזרה|שיעור|\boffice hours?\b|\blecture\b|\btutorial\b|\brecitation\b|\bmeeting\b|\bsession\b|\breview\b/i],
-];
-
-/** Picks a year so the date is not far in the past relative to the message (Dec message, "5/1" = next January). */
-function withYear(day: number, month: number, year: number | undefined, ref: Date): Date | null {
-  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
-  let y = year ?? ref.getFullYear();
-  if (y < 100) y += 2000;
-  let d = new Date(y, month - 1, day);
-  if (d.getMonth() !== month - 1) return null;
-  if (year === undefined && d.getTime() < ref.getTime() - 60 * 86400e3) d = new Date(y + 1, month - 1, day);
-  return d;
-}
-
 /** All dates mentioned in a sentence, relative to when the message was written. */
-export function findDates(s: string, ref: Date): Date[] {
-  const out: Date[] = [];
-  const add = (d: Date | null) => { if (d && !out.some((x) => ymd(x) === ymd(d))) out.push(d); };
-  for (const m of s.matchAll(/(?<![\d:])(\d{1,2})[./](\d{1,2})(?:[./](\d{2,4}))?(?![\d:])/g)) add(withYear(+m[1], +m[2], m[3] ? +m[3] : undefined, ref));
-  for (const m of s.matchAll(new RegExp(`(\\d{1,2})\\s*(?:ב|ל)?(${HE_MONTHS.join("|")})`, "g"))) add(withYear(+m[1], HE_MONTHS.indexOf(m[2]) + 1, undefined, ref));
-  for (const m of s.matchAll(new RegExp(`\\b(${EN_MONTHS.join("|")})[a-z]*\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?\\b|\\b(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?(${EN_MONTHS.join("|")})[a-z]*\\b`, "gi"))) {
-    const mon = (m[1] ?? m[4]).toLowerCase().slice(0, 3), day = +(m[2] ?? m[3]);
-    add(withYear(day, EN_MONTHS.indexOf(mon) + 1, undefined, ref));
-  }
-  const rel = (n: number) => { const d = new Date(ref); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + n); return d; };
-  if (/\bמחר\b|(^|\s)מחר(?=[\s,.]|$)|\btomorrow\b/i.test(s)) add(rel(1));
-  if (/(^|\s)(היום|הערב)(?=[\s,.]|$)|\btoday\b|\btonight\b/i.test(s)) add(rel(0));
-  const weekday = (i: number, next: boolean) => { let n = (i - ref.getDay() + 7) % 7; if (n === 0 || next) n += n === 0 ? 7 : 0; return rel(n); };
-  for (const m of s.matchAll(new RegExp(`(?:ב?יום\\s+)(${HE_DAYS.join("|")})(\\s+הבא)?`, "g"))) add(weekday(HE_DAYS.indexOf(m[1]), !!m[2]));
-  for (const m of s.matchAll(new RegExp(`\\b(next\\s+)?(${EN_DAYS.join("|")})\\b`, "gi"))) add(weekday(EN_DAYS.indexOf(m[2].toLowerCase()), !!m[1]));
-  return out;
-}
-
-/** A time or time range in a sentence: "14:30", "בשעה 14", "10:00-12:00", "בין 16 ל-18", "2pm". */
-export function findTime(s: string): { start: string; end: string } | null {
-  const hm = (h: number, m = 0) => (h >= 0 && h < 24 && m >= 0 && m < 60 ? `${pad(h)}:${pad(m)}` : null);
-  let m = /(\d{1,2}):(\d{2})\s*[-–—]\s*(\d{1,2}):(\d{2})/.exec(s);
-  if (m) { const a = hm(+m[1], +m[2]), b = hm(+m[3], +m[4]); if (a && b) return { start: a, end: b }; }
-  m = /בין\s+(?:השעות\s+)?(\d{1,2})(?::(\d{2}))?\s+(?:ל-?|עד\s+)(\d{1,2})(?::(\d{2}))?/.exec(s);
-  if (m) { const a = hm(+m[1], +(m[2] ?? 0)), b = hm(+m[3], +(m[4] ?? 0)); if (a && b) return { start: a, end: b }; }
-  m = /(?<![\d./])(\d{1,2}):(\d{2})(?!\d|[./]\d)/.exec(s);
-  if (m) { const a = hm(+m[1], +m[2]); if (a) return { start: a, end: plusHour(a) }; }
-  m = /בשעה\s+(\d{1,2})(?![\d./:])/.exec(s);
-  if (m) { const a = hm(+m[1]); if (a) return { start: a, end: plusHour(a) }; }
-  m = /\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i.exec(s);
-  if (m) { let h = +m[1] % 12; if (m[3].toLowerCase() === "pm") h += 12; const a = hm(h, +(m[2] ?? 0)); if (a) return { start: a, end: plusHour(a) }; }
-  return null;
-}
-const plusHour = (t: string) => { const [h, m] = t.split(":").map(Number); return `${pad(Math.min(23, h + 1))}:${pad(h + 1 > 23 ? 59 : m)}`; };
-
-export const kindOf = (s: string): PersonalKind => KINDS.find(([, re]) => re.test(s))?.[0] ?? "task";
-
-/** Sentences, splitting on line breaks and sentence ends but not inside dates like 12.3.26. */
-const sentences = (text: string) => text.split(/\n+|(?<=[!?])\s+|(?<=[^\d])\.\s+/).map((x) => x.replace(/\s+/g, " ").trim()).filter((x) => x.length > 3);
+export const findDates = (s: string, ref: Date): Date[] => datesIn(s, ref).map((f) => f.date);
+export const findTime = timeIn;
+export const kindOf = kindIn;
 
 function titleFor(sentence: string, subject: string, kind: PersonalKind): string {
   const clean = sentence.replace(/https?:\/\/\S+/g, "").replace(/\s+/g, " ").trim();
@@ -91,31 +42,45 @@ function titleFor(sentence: string, subject: string, kind: PersonalKind): string
   return base.length > 90 ? `${base.slice(0, 87)}…` : base;
 }
 
-/** Candidates from messages, newest first, skipping past dates and ones the user already has or dismissed. */
+/** Two messages of one course within a day that say the same (an announcement and its email). */
+function repeats(msgs: SourceMsg[]): Set<string> {
+  const out = new Set<string>(), v = vectors(msgs.map((m) => `${m.subject} ${m.text.slice(0, 1500)}`));
+  for (let i = 0; i < msgs.length; i++) for (let j = 0; j < i; j++) if (!out.has(msgs[j].id) && msgs[i].courseId === msgs[j].courseId && Math.abs(msgs[i].created - msgs[j].created) < 86400 && cosine(v[i], v[j]) > 0.8) { out.add(msgs[i].id); break; }
+  return out;
+}
+/** "תרגיל 3" in a sentence or a subject: which numbered piece of work it is about. */
+const numbered = (s: string) => /(?:תרגיל(?: בית)?|גיליון|מטלה|homework|hw|assignment|exercise|sheet)\s*(?:מס(?:פר|')?\s*)?(\d{1,2})(?![./\d])/i.exec(s)?.[1];
+
+/** Candidates from messages, skipping past dates and ones the user already has or dismissed. */
 export function extractCandidates(msgs: SourceMsg[], opts: { now?: Date; known?: Set<string>; dismissed?: Set<string> } = {}): Candidate[] {
-  const now = opts.now ?? new Date();
-  const today = ymd(now);
+  const now = opts.now ?? new Date(), today = ymd(now);
+  const sorted = [...msgs].sort((a, b) => b.created - a.created), again = repeats(sorted);
   const out = new Map<string, Candidate>();
-  for (const msg of [...msgs].sort((a, b) => b.created - a.created)) {
-    const ref = new Date(msg.created * 1000);
-    for (const s of sentences(`${msg.text}\n${msg.subject}`)) {
-      const dates = findDates(s, ref);
-      if (!dates.length) continue;
-      const kind = kindOf(s) !== "task" ? kindOf(s) : kindOf(msg.subject);
-      if (kind === "task" && !/תזכורת|לא לשכוח|reminder|don'?t forget|חשוב|important|שינוי|change|מבוטל|בוטל|cancel/i.test(`${s} ${msg.subject}`)) continue;
-      const time = findTime(s);
-      for (const d of dates.slice(0, 3)) {
-        const date = ymd(d);
-        if (date < today) continue;
-        const title = titleFor(s, msg.subject, kind);
-        const key = `${msg.courseId}|${date}|${time?.start ?? ""}|${kind}`;
-        if (out.has(key) || opts.known?.has(key) || opts.dismissed?.has(key)) continue;
-        out.set(key, {
-          key, title, kind, date, allDay: !time, start: time?.start ?? "09:00", end: time?.end ?? "10:00", courseId: msg.courseId,
-          source: { id: msg.id, subject: msg.subject, snippet: s.length > 220 ? `${s.slice(0, 217)}…` : s },
-        });
-      }
+  /** What newer messages already settled: an old date of a kind, or a numbered assignment. */
+  const settled = new Set<string>(), seen = new Set<string>();
+  for (const msg of sorted) {
+    if (again.has(msg.id)) continue;
+    const events = understand(msg.text, msg.subject, new Date(msg.created * 1000)), after: string[] = [];
+    for (const e of events) {
+      if (e.intent === "grades" || (e.intent === "cancel" && !e.date)) continue;
+      const date = e.date ? ymd(e.date) : "", oldDate = e.oldDate && ymd(e.oldDate), c = msg.courseId, no = e.kind === "homework" ? numbered(`${e.quote} ${msg.subject}`) : undefined;
+      if (oldDate) after.push(`${c}|${oldDate}|${e.kind}`);
+      if (e.intent !== "new" && no) after.push(`${c}|#${no}`);
+      if (e.intent !== "new") after.push(`${c}|${date}|${e.kind}`);
+      if (date && date < today) continue;
+      if (settled.has(`${c}|${date}|${e.kind}`) || (no && settled.has(`${c}|#${no}`) && e.kind === "homework")) continue;
+      const same = `${c}|${date}|${e.kind}|${e.addHours ?? ""}`; // the time may be missing in one of two messages
+      const twin = seen.has(same) && [...out.values()].find((x) => x.courseId === c && x.date === date && x.kind === e.kind);
+      if (seen.has(same) && !(twin && !twin.allDay && e.time && twin.start !== e.time.start)) continue;
+      const base = `${c}|${date}|${e.time?.start ?? ""}|${e.kind}`, key = e.intent === "new" ? base : `${e.intent}:${base}${e.addHours ? `|+${e.addHours}|${msg.id}` : ""}`;
+      if (out.has(key) || opts.dismissed?.has(key) || (e.intent !== "cancel" && opts.known?.has(base))) continue;
+      seen.add(same);
+      out.set(key, {
+        key, title: titleFor(e.quote, msg.subject, e.kind), kind: e.kind, date, allDay: !e.time, start: e.time?.start ?? "09:00", end: e.time?.end ?? "10:00", courseId: c,
+        intent: e.intent, oldDate, addHours: e.addHours, confidence: e.confidence, source: { id: msg.id, subject: msg.subject, snippet: e.quote },
+      });
     }
+    for (const x of after) settled.add(x);
   }
   return [...out.values()].sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start));
 }
