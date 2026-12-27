@@ -38,7 +38,7 @@ const VIDEO_HOSTS: [RegExp, string][] = [
   [/vidgrid/i, "Vidgrid"],
 ];
 /** Sites and links the student marked as recordings (see recordingHosts.ts, which keeps this up to date). */
-export interface Learned { hosts: string[]; links: string[] }
+export interface Learned { hosts: string[]; links: string[]; /** Links the student said are not recordings. */ not?: string[] }
 let learned: Learned = { hosts: [], links: [] };
 export const setLearned = (l: Learned) => { learned = l; };
 const learnedHost = (url?: string): string | undefined => {
@@ -49,7 +49,7 @@ export function videoHost(url?: string): string | undefined {
   if (!url) return undefined;
   return VIDEO_HOSTS.find(([re]) => re.test(url))?.[1];
 }
-const isVideoFile = (m: ModuleLike) => m.modname === "resource" && !!m.files?.some((f) => /^video\//i.test(f.mimetype ?? "") || /\.(mp4|m4v|webm|mov|mkv)$/i.test(f.filename ?? ""));
+const isVideoFile = (m: ModuleLike) => (m.modname === "resource" || m.modname === "folder") && !!m.files?.some((f) => /^video\//i.test(f.mimetype ?? "") || /\.(mp4|m4v|webm|mov|mkv)$/i.test(f.filename ?? ""));
 
 const isHttp = (u?: string) => !!u && /^https?:\/\//i.test(u);
 /** The external address of a URL resource; Moodle adds its token to file links, never to these. */
@@ -58,9 +58,30 @@ const externalOf = (m: ModuleLike) => m.files?.map((f) => f.fileurl).find((u) =>
 /** Where a link goes, for marking it as a recording; undefined for files and activities that are not links. */
 export const linkOf = (m: ModuleLike): string | undefined => (LINK_MODS.has(m.modname) && m.modname !== "resource" ? [externalOf(m), m.url].find(isHttp) : undefined);
 
+/* What a link without a known video address most likely is: words for and against, in its name, its address and its section's name. */
+const VIDEO_WORD = /הקלט|מוקלט|מצולמ|מצולם|וידאו|סרט(?:ון|וני|ונים|ים)|צפי(?:יה|ה|ית)|צילומי|\bvod\b|\bvideos?\b|\brecord(?:ed|ings?)\b|\bwatch\b|\bscreencasts?\b|\bwebcasts?\b|lecture capture|\.mp4\b/i;
+const DOC_WORD = /מצגת|מצגות|שקפ|שקופי|(?<![א-ת])דפ?ף?(?:י)? |סילבוס|פתרו[נן]|נוסח|סיכו[מם]|קריא|מאמר|הוראות|הנחיות|הגש|שאלו[נן]|טופס|אתר|פורום|קבוצת|מטלה|להורד|הורדה|\bslides?\b|\bnotes?\b|\bsheets?\b|syllabus|solutions?|\breading\b|\barticle\b|instructions?|assignment|\bforum\b|\bform\b|\bquiz\b|website|\bdownloads?\b|\bcode\b|(?<![א-ת])קוד(?![א-ת])/i;
+const LESSON = /הרצא[הו]|תרגול|שיעור|מפגש|(?<![א-ת])חלק |שבוע|\blectures?\b|\blec\b|\btutorials?\b|\blessons?\b|\brecitations?\b|\bweek\b|\bclass\b|\bpart\b/i;
+const SOON = /יעלו|יעלה|יועל|יפורסמ|בהמשך|בקרוב|עדכו[נן]|לגבי|מדיניות|נהלי|נוהל|will be|coming soon|policy|about the/i;
+/** An address that is surely a document or a live meeting, and one that smells of video. */
+const NOT_VIDEO_AT = /docs\.google\.com\/(?:document|presentation|spreadsheets|forms)|forms\.(?:gle|office)|:[pwxbon]:\/|1drv\.ms\/[pwxbo]\/|\.(?:pdf|docx?|pptx?|xlsx?|zip|ipynb)(?:$|\?)|zoom\.us\/(?:j|my|w|s)\/|meet\.google|teams\.(?:microsoft|live)\.com\/(?:l\/meetup|meet)/i;
+const VIDEO_AT = /\/\/(?:player|video|videos|media|vod|stream|streaming)\.|:v:\/|1drv\.ms\/v\/|\/(?:vod|videos?|watch|recordings?)\//i;
+/** Three or more: a recording. */
+function likely(m: ModuleLike, section: string, at: string, siblings: boolean): number {
+  if (NOT_VIDEO_AT.test(at)) return -9;
+  const name = `${m.name} `;
+  if (m.modname === "page" && SOON.test(name)) return -9;
+  return (VIDEO_WORD.test(name) ? 4 : 0) - (DOC_WORD.test(name) ? (VIDEO_WORD.test(name) ? 1 : 3) : 0) + (m.modname !== "page" ? (VIDEO_WORD.test(section) ? 3 : 0) + (VIDEO_AT.test(at) ? 2 : 0) + (LESSON.test(name) ? 1 : 0) + (siblings ? 2 : 0) : 0);
+}
+/** "הרצאה 4 חלק ב" and "הרצאה 4 חלק ג" have the same shape. */
+const shape = (n: string) => n.replace(/\d+|(?<![א-ת])[א-י]['׳]?(?![א-ת])/g, "#").trim().toLowerCase();
+
 export function findRecordings(sections: SectionLike[]): Recording[] {
   const out: Recording[] = [];
-  for (const s of sections) for (const m of s.modules) {
+  for (const s of sections) {
+    const sure = new Map<string, number>(); // names of links here that are recordings by their address
+    for (const m of s.modules) if (videoHost(externalOf(m)) && !NOT_VIDEO_AT.test(externalOf(m)!)) sure.set(shape(m.name), (sure.get(shape(m.name)) ?? 0) + 1);
+    for (const m of s.modules) {
     const ext = externalOf(m);
     const text = `${m.name} ${m.url ?? ""} ${ext ?? ""} ${m.modname}`;
     const panopto = PANOPTO.test(text) || m.modname.startsWith("panopto");
@@ -68,14 +89,15 @@ export function findRecordings(sections: SectionLike[]): Recording[] {
     const file = isVideoFile(m);
     const mark = learnedHost(linkOf(m));
     const host = panopto ? "Panopto" : extHost ?? videoHost(m.url) ?? (m.modname.startsWith("kal") ? "Kaltura" : m.modname === "zoom" ? "Zoom" : file ? "video" : mark);
-    const named = RECORDING.test(m.name) && LINK_MODS.has(m.modname) && m.modname !== "resource";
+    const named = !panopto && !host && LINK_MODS.has(m.modname) && m.modname !== "resource" && likely(m, s.name, ext ?? "", (sure.get(shape(m.name)) ?? 0) > 1) >= 3;
     if (!panopto && !host && !named) continue;
     if (m.modname === "zoom" && !RECORDING.test(m.name) && !mark) continue; // a Zoom meeting activity, not a recording
     // A URL resource pointing at a video host opens it directly; LTI, plugins and files go through Moodle.
     const direct = !!ext && (!panopto || PANOPTO.test(ext)) && !file;
     const href = direct ? ext! : m.url;
-    if (!isHttp(href)) continue;
+    if (!isHttp(href) || (learned.not?.length && [ext, m.url].some((u) => !!u && learned.not!.includes(u)))) continue;
     out.push({ id: `m${m.id}`, name: m.name, href: href!, section: s.name, direct, panopto, host });
+    }
   }
   return out;
 }

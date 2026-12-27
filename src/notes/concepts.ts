@@ -5,6 +5,7 @@
  *  - conceptGraph + layout: a map of notes, study units and tags with the links between them.
  */
 import { expandCloze, hasCloze, type ImportedCard } from "../study/srs";
+import { cosine, vectors } from "../algorithms/hebrewText";
 import { wikiLinks } from "./notes";
 
 const clean = (s: string) => s.replace(/^\s*(?:[-*+•]|\d+[.)])\s+/, "").replace(/^\[[ xX]\]\s+/, "").trim();
@@ -121,6 +122,18 @@ export function conceptGraph(notesIn: NoteLike[], unitOrder: string[] = []): { n
   for (let i = 1; i < ordered.length; i++) live.push({ a: ordered[i - 1], b: ordered[i], kind: "next" });
   for (const e of live) { nodes.get(e.a)!.weight++; nodes.get(e.b)!.weight++; }
   return { nodes: [...nodes.values()], edges: live };
+}
+
+/** Notes that talk about the same things and are not linked yet: at most two for each note, the most alike first. */
+export function alike(notesIn: NoteLike[], edges: { a: string; b: string }[], least = 0.22): { a: string; b: string; score: number }[] {
+  const notes = notesIn.filter((n) => !n.deleted && n.body.trim().length > 40).slice(0, 300), v = vectors(notes.map((n) => `${n.title} ${n.title} ${n.body.slice(0, 6000)}`));
+  const linked = new Set(edges.flatMap((e) => [`${e.a}|${e.b}`, `${e.b}|${e.a}`])), all: { a: string; b: string; score: number }[] = [];
+  for (let i = 0; i < notes.length; i++) for (let j = i + 1; j < notes.length; j++) {
+    const a = `n:${notes[i].id}`, b = `n:${notes[j].id}`, score = cosine(v[i], v[j]);
+    if (score >= least && !linked.has(`${a}|${b}`)) all.push({ a, b, score });
+  }
+  const n = new Map<string, number>();
+  return all.sort((x, y) => y.score - x.score).filter((e) => { const [x, y] = [n.get(e.a) ?? 0, n.get(e.b) ?? 0]; if (x > 1 || y > 1) return false; n.set(e.a, x + 1); n.set(e.b, y + 1); return true; });
 }
 
 /** Deterministic force layout in a w×h box. */

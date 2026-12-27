@@ -13,7 +13,7 @@ import { NEW_TAB, openTab, swapPanes, toggleSplitView } from "../workspace/actio
 import { isEnabled, isSplit } from "../workspace/workspaceStore";
 import { isDemo } from "../demo/mode";
 import { askAi } from "../chat/open";
-import { normalize, rank, type Searchable } from "../search/fuzzy";
+import { normalize, smartRank, type Searchable } from "../search/fuzzy";
 import { findRecordings } from "../moodle/recordings";
 import { toSetting } from "./toSetting";
 import { AppIcon, IconBadge } from "./ui/AppIcons";
@@ -99,6 +99,7 @@ export default function CommandPalette({ onClose }: { onClose: () => void }) {
         ...tasks.map((p) => ({ id: `t:${p.id}`, icon: p.kind === "exam" ? "pencil" : "checkCircle", kind: t(p.kind === "exam" ? "palette.kind.exam" : "palette.kind.task"), group: "work" as const, title: p.title, extra: `${p.courseId ? cname.get(p.courseId) ?? "" : ""} ${(p.tags ?? []).join(" ")}`.trim(), run: () => openHash(`#/calendar?item=${encodeURIComponent(p.id)}`) })),
         ...discussions.map((d) => ({ id: `m:${d.id}`, icon: "megaphone", kind: t("palette.kind.message"), group: "messages" as const, title: d.subject, extra: cname.get(d.courseId) ?? "", run: () => openHash(`#/course/${encodeURIComponent(d.courseId)}?tab=forums&d=${encodeURIComponent(d.id)}`) })),
         ...courses.flatMap((c) => findRecordings(bySection.get(c.id) ?? []).map((r) => ({ id: `r:${c.id}:${r.id}`, icon: "video", kind: t("palette.kind.recording"), group: "study" as const, title: r.name, extra: `${courseName(c)} ${r.section}`, run: () => openHash(`#/course/${encodeURIComponent(c.id)}?tab=recordings`) }))),
+        ...courses.flatMap((c) => (bySection.get(c.id) ?? []).flatMap((s) => { const recs = new Set(findRecordings([s]).map((r) => r.id)); return s.modules.filter((m) => /^(resource|folder|page|url|book)$/.test(m.modname) && !recs.has(`m${m.id}`)).map((m) => ({ id: `u:${c.id}:${m.id}`, icon: "file", kind: t("palette.kind.file"), group: "study" as const, title: m.name, extra: `${courseName(c)} ${s.name}`, run: course(c.id, "materials") })); })),
         ...courses.filter((c) => !c.id.startsWith("local:")).map((c) => ({ id: `e:${c.id}`, icon: "layers", kind: t("palette.kind.exams"), group: "study" as const, title: `${t("course.exams")} · ${courseName(c)}`, extra: `past exams מבחני עבר שחזורים ${c.shortname}`, run: course(c.id, "exams") })),
         ...courses.map((c) => ({ id: `h:${c.id}`, icon: "printer", kind: t("palette.kind.sheet"), group: "study" as const, title: `${t("palette.act.sheet")} · ${courseName(c)}`, extra: `cheat sheet formula דף נוסחאות ${c.shortname}`, run: () => openHash(`#/course/${encodeURIComponent(c.id)}?tab=notes&sheet=1`) })),
         { id: "x:newtask", icon: "plus", kind: t("palette.kind.action"), group: "actions", title: t("palette.act.newTask"), extra: "new task add event משימה חדשה הוספה אירוע", run: () => openHash("#/calendar?quickAdd=1") },
@@ -160,11 +161,12 @@ export default function CommandPalette({ onClose }: { onClose: () => void }) {
     return () => { live = false; };
   }, [t, i18n.language]);
 
+  const found = useMemo(() => (q.trim() ? smartRank(q, data, 120, recent()) : null), [q, data]);
   const shown = useMemo(() => {
-    if (q.trim()) {
+    if (found) {
       // Best matches first within each group; groups in a fixed order, each capped so one kind can't flood the list.
       // Groups appear in the order of their best match, so Enter always runs the best result overall.
-      const ranked = rank(q, data, 120);
+      const ranked = found.list;
       const order = [...new Set(ranked.map((it) => it.group))];
       return order.flatMap((g) => ranked.filter((it) => it.group === g).slice(0, g === "actions" ? 4 : 8));
     }
@@ -172,7 +174,7 @@ export default function CommandPalette({ onClose }: { onClose: () => void }) {
     const byId = new Map(data.map((d) => [d.id, d]));
     const rec = r.map((id) => byId.get(id)).filter(Boolean) as Item[];
     return [...rec, ...data.filter((d) => d.id.startsWith("p:") || d.id.startsWith("c:")).filter((d) => !r.includes(d.id))].slice(0, 20);
-  }, [q, data]);
+  }, [found, data]);
   const recentCount = q.trim() ? 0 : recent().filter((id) => data.some((d) => d.id === id)).length;
 
   useEffect(() => setSel(0), [q]);
@@ -201,6 +203,7 @@ export default function CommandPalette({ onClose }: { onClose: () => void }) {
           <kbd className="hidden rounded border border-slate-200 px-1.5 text-[11px] text-slate-500 sm:inline">Esc</kbd>
         </div>
         <ul id="palette-list" ref={list} role="listbox" className="max-h-[60dvh] overflow-y-auto p-2">
+          {found?.asked && <li role="presentation" data-asked className="px-3 py-1.5 text-xs text-slate-500">{t("palette.asked")} <button type="button" className="font-semibold text-brand-700 hover:underline" onClick={() => setQ(found.asked!)}><bdi>{found.asked}</bdi></button></li>}
           {shown.length === 0 && <li className="p-6 text-center text-sm text-slate-500">{data.length ? t("palette.none") : t("palette.loading")}</li>}
           {shown.map((it, i) => (
             <li key={it.id}>
@@ -211,7 +214,7 @@ export default function CommandPalette({ onClose }: { onClose: () => void }) {
                 className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-xl px-3 py-2 ${i === sel ? "nav-on" : "text-slate-700"}`}>
                 <IconBadge n={it.icon} tone={it.tone ?? TONE[it.group]} size={30} />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium"><Highlight text={it.title} q={q} /></span>
+                  <span className="block truncate text-sm font-medium"><Highlight text={it.title} q={found?.asked ?? q} /></span>
                   {sub(it) && <span className="block truncate text-xs text-slate-500"><bdi>{sub(it)}</bdi></span>}
                 </span>
                 <span className="shrink-0 text-xs text-slate-500">{it.kind}</span>

@@ -4,6 +4,8 @@
  * prefix (ה, ב, ל, כ, ו, מ, ש: "בגרף" = "in the graph"), so each Hebrew token also counts without it.
  */
 
+import { otherKeyboard, otherNames } from "../algorithms/hebrewText";
+
 export interface Page { n: number; text: string }
 export interface Chunk { id: string; docId: string; courseId: string; docTitle: string; page: number; index: number; text: string }
 export interface Hit { chunk: Chunk; score: number }
@@ -68,15 +70,24 @@ export function chunkPages(pages: Page[], meta: { docId: string; courseId: strin
   return out;
 }
 
+/** A heading says more about its passage than a word inside it, so it is counted once more. */
+const weighed = (text: string) => { const h = text.match(/^#{1,6} .+$/gm); return h ? `${text}\n${h.join("\n")}` : text; };
 /** Split texts are kept for this visit, so the next question on the same material is quick. */
 const cache = new Map<string, string[]>();
 
 /** BM25 over the given chunks. An exact phrase match adds a bonus. */
-export function search(chunks: Chunk[], query: string, k = 6, k1 = 1.4, b = 0.75): Hit[] {
+export function search(chunks: Chunk[], query: string, k = 6): Hit[] {
+  // Other names of the subject ("חדוא", "calculus") count a little less than what was written; a wrong keyboard is tried only when nothing is found.
+  const best = new Map<Chunk, number>(), run = (q: string, w: number) => { for (const h of bm25(chunks, q)) best.set(h.chunk, Math.max(best.get(h.chunk) ?? 0, h.score * w)); };
+  run(query, 1); for (const o of otherNames(query).slice(0, 4)) run(o, 0.7);
+  if (!best.size) { const o = otherKeyboard(query); if (o) run(o, 1); }
+  return [...best].map(([chunk, score]) => ({ chunk, score })).sort((a, c) => c.score - a.score).slice(0, k);
+}
+function bm25(chunks: Chunk[], query: string, k1 = 1.4, b = 0.75): Hit[] {
   const all = words(query), told = all.filter((w) => !STOP.has(w));
   const q = [...new Set(indexed((told.length ? told : all).join(" ")))];
   if (!q.length || !chunks.length) return [];
-  const docs = chunks.map((c) => { let d = cache.get(c.text); if (!d) { if (cache.size > 8000) cache.clear(); cache.set(c.text, (d = indexed(c.text))); } return d; });
+  const docs = chunks.map((c) => { let d = cache.get(c.text); if (!d) { if (cache.size > 8000) cache.clear(); cache.set(c.text, (d = indexed(weighed(c.text)))); } return d; });
   const avg = docs.reduce((n, d) => n + d.length, 0) / docs.length || 1;
   const df = new Map<string, number>();
   for (const d of docs) for (const t of new Set(d)) df.set(t, (df.get(t) ?? 0) + 1);
@@ -96,7 +107,7 @@ export function search(chunks: Chunk[], query: string, k = 6, k1 = 1.4, b = 0.75
     if (score > 0 && phrase.includes(" ") && words(chunks[i].text).join(" ").includes(phrase)) score *= 1.5;
     if (score > 0) hits.push({ chunk: chunks[i], score });
   });
-  return hits.sort((a, b2) => b2.score - a.score).slice(0, k);
+  return hits;
 }
 
 /**

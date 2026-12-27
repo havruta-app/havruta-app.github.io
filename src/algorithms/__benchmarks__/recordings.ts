@@ -23,3 +23,13 @@ export const HELD: RecCase[] = [
   ["מעבדה", [["וידאו הדרכה למעבדה", "url", "https://lab.ac.il/m1", 1], ["הוראות בטיחות", "file", "safety.pdf", 0], ["הגשת סרטון הפרויקט", "assign", "", 0]]],
   ["הודעות", [["עדכון לגבי ההקלטות", "page", "", 0], ["לוח זמנים", "file", "schedule.xlsx", 0], ["צילומי הרצאות תשפ״ו", "url", "https://nas.ac.il/share", 1], ["lecture_08.webm", "file", "lecture_08.webm", 1]]],
 ];
+/** Written after the scorer was finished; the first score is the honest one. */
+export const FRESH: RecCase[] = [
+  ["יחידה 1: מבוא", [["הרצאה 1 (הקלטה מ-2024)", "url", "https://campus.ac.il/r/11", 1], ["הרצאה 1 - שקופיות", "file", "u1.pptx", 0], ["תרגיל 1", "assign", "", 0], ["סרטון קצר: מהי נגזרת", "url", "https://drive.google.com/file/d/77", 1], ["דף תרגול 1", "url", "https://drive.google.com/file/d/78", 0], ["לינק לדרייב של הקורס", "url", "https://drive.google.com/drive/folders/9", 0]]],
+  ["הרצאות", [["הרצאה 1", "url", "https://vod.college.ac.il/a", 1], ["הרצאה 2", "url", "https://vod.college.ac.il/b", 1], ["הרצאה 1 - סיכום", "file", "s1.pdf", 0], ["הרצאה 3", "file", "lecture3.pdf", 0]]],
+  ["וידאו והקלטות", [["קורס 2023", "folder", "", 1], ["כיצד לצפות מהבית", "page", "", 0], ["תרגול 4", "url", "https://haifa-my.sharepoint.com/:v:/g/x", 1], ["כתובת להורדת התוכנה", "url", "https://www.mathworks.com/downloads", 0]]],
+  ["Week 6 - Trees", [["Lecture 6 (recorded)", "url", "https://uni.cloud/x/6", 1], ["Recorded solutions to HW5", "url", "https://uni.cloud/x/5s", 1], ["Watch: rotations explained", "url", "https://example.edu/rot", 1], ["Class notes", "url", "https://uni.cloud/x/6n", 0], ["Record your attendance", "url", "https://forms.gle/abc", 0], ["Visualising AVL trees", "url", "https://visualgo.net/en/bst", 0]]],
+  ["מידע כללי", [["נהלי הקלטה בקורס", "page", "", 0], ["קישור קבוע לזום", "url", "https://technion.zoom.us/my/prof", 0], ["הקלטות ההרצאות והתרגולים", "url", "https://panoptotech.cloud.panopto.eu/x", 1], ["אתר הספר", "url", "https://book.com", 0], ["וואטסאפ של הקורס", "url", "https://chat.whatsapp.com/1", 0]]],
+  ["הכנה למבחן", [["פתרון מצולם של מועד א 2023", "url", "https://drive.google.com/file/d/5", 1], ["מועד א 2023", "url", "https://drive.google.com/file/d/6", 0], ["שיעור חזרה - צפייה ישירה", "url", "https://live.ac.il/1", 1], ["נוסחאון", "url", "https://drive.google.com/file/d/8", 0]]],
+  ["Lab", [["Safety video (mandatory)", "url", "https://lab.edu/safety", 1], ["Lab 2 manual", "url", "https://lab.edu/2", 0], ["Video lab report template", "url", "https://docs.google.com/document/d/1", 0]]],
+];

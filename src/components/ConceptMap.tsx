@@ -6,7 +6,7 @@ import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, getKV, setKV } from "../db/db";
-import { conceptGraph, emptyExtra, layout, mapPrompt, parseAiMap, withExtra, type MapExtra } from "../notes/concepts";
+import { alike, conceptGraph, emptyExtra, layout, mapPrompt, parseAiMap, withExtra, type MapExtra } from "../notes/concepts";
 import type { Note } from "../notes/notes";
 import { isDemo } from "../demo/mode";
 import { Alert, Button, Input } from "./ui";
@@ -31,6 +31,8 @@ export function ConceptMap({ courseId, notes, onOpen }: { courseId: string; note
   const g = useMemo(() => withExtra(conceptGraph(notes, order), extra), [notes, order, extra]);
   const H = g.nodes.length < 12 ? 380 : 560;
   const pos = useMemo(() => layout(g, W, H), [g, H]);
+  const [soft, setSoft] = useState(() => localStorage.getItem("havruta.map.soft") !== "0");
+  const similar = useMemo(() => alike(notes, g.edges), [notes, g]);
   const [focus, setFocus] = useState<string | null>(null);
   const [connect, setConnect] = useState(false);
   const [from, setFrom] = useState<string | null>(null);
@@ -40,9 +42,9 @@ export function ConceptMap({ courseId, notes, onOpen }: { courseId: string; note
   const near = useMemo(() => {
     if (!focus) return null;
     const s = new Set([focus]);
-    for (const e of g.edges) { if (e.a === focus) s.add(e.b); if (e.b === focus) s.add(e.a); }
+    for (const e of soft ? [...g.edges, ...similar] : g.edges) { if (e.a === focus) s.add(e.b); if (e.b === focus) s.add(e.a); }
     return s;
-  }, [focus, g]);
+  }, [focus, g, soft, similar]);
   const label = (id: string) => g.nodes.find((n) => n.id === id)?.label ?? "";
   // A link is stored by the concept's own id, or by the graph id for notes, units and tags.
   const refOf = (id: string) => (id.startsWith("c:") ? id.slice(2) : id);
@@ -119,6 +121,7 @@ export function ConceptMap({ courseId, notes, onOpen }: { courseId: string; note
         <div className="flex flex-wrap gap-3 text-xs text-slate-600">
           {(["note", "unit", "tag", "concept"] as const).map((k) => <span key={k} className="inline-flex items-center gap-1"><svg width="12" height="12" aria-hidden><circle cx="6" cy="6" r="5" fill={FILL[k]} stroke={STROKE[k]} /></svg>{t(`conceptMap.kind.${k}`)}</span>)}
           <span>→ {t("conceptMap.next")}</span>
+          {similar.length > 0 && <label className="ms-auto inline-flex min-h-8 cursor-pointer items-center gap-1.5"><input type="checkbox" checked={soft} onChange={(e) => { setSoft(e.target.checked); localStorage.setItem("havruta.map.soft", e.target.checked ? "1" : "0"); }} /><svg width="18" height="6" aria-hidden><line x1="0" y1="3" x2="18" y2="3" stroke="#94a3b8" strokeWidth="1.5" strokeDasharray="4 3" /></svg>{t("conceptMap.alike")}</label>}
         </div>
         <div className="overflow-auto rounded-2xl bg-white ring-1 ring-slate-200">
           <svg viewBox={`0 0 ${W} ${H}`} className="block w-full min-w-[640px]" style={{ height: "auto" }} role="img" aria-label={t("conceptMap.title")} onClick={() => setFocus(null)}>
@@ -126,6 +129,7 @@ export function ConceptMap({ courseId, notes, onOpen }: { courseId: string; note
               <marker id="cm-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#d97706" /></marker>
               <marker id="cm-arrow2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#db2777" /></marker>
             </defs>
+            {soft && similar.map((e) => <line key={`${e.a}${e.b}`} data-alike x1={pos[e.a].x} y1={pos[e.a].y} x2={pos[e.b].x} y2={pos[e.b].y} stroke="#94a3b8" strokeWidth={1.5} strokeDasharray="6 5" opacity={near && !(near.has(e.a) && near.has(e.b)) ? 0.15 : 0.8} />)}
             {g.edges.map((e, i) => {
               const a = pos[e.a], b = pos[e.b];
               const dim = near && !(near.has(e.a) && near.has(e.b));

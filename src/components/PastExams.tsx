@@ -6,6 +6,7 @@ import { db, getKV, setKV } from "../db/db";
 import { findPastExams, pairExams, type FoundExam } from "../moodle/pastExams";
 import { syncCourseContents } from "../moodle/sync";
 import { openFile } from "./Materials";
+import { searchTexts } from "../search/fuzzy";
 import { toast } from "./fx";
 import { Input } from "./ui";
 import { errMsg } from "./ui";
@@ -37,7 +38,7 @@ export default function PastExams({ courseId }: { courseId: string }) {
   const toggle = (list: "hide" | "pin", id: string) => save({ ...marks, [list]: marks[list].includes(id) ? marks[list].filter((x) => x !== id) : [...marks[list], id] });
 
   const ql = q.trim().toLowerCase();
-  const groups = pairExams(visible.filter((f) => !ql || `${f.fileName} ${f.moduleName} ${f.sourceSection}`.toLowerCase().includes(ql)))
+  const groups = pairExams(searchTexts(ql, visible, (f) => [[`${f.fileName.replace(/[._-]+/g, " ")} ${f.moduleName}`, 3], [f.sourceSection ?? "", 1]]).list)
     .filter((g) => (year === null || g.year === year) && (
       filter === "all" ? true
         : filter === "todo" ? !done.includes(g.key)

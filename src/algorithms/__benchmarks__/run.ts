@@ -37,3 +37,16 @@ export function mail(cases: MailCase[], of: typeof courseOf = courseOf): Score {
   }
   return s;
 }
+
+import { findRecordings, type ModuleLike } from "../../moodle/recordings";
+import type { RecCase } from "./recordings";
+/** Each section on its own, as the app reads it. */
+export function recordings(cases: RecCase[], find: typeof findRecordings = findRecordings): Score {
+  const s = blank(); let id = 0;
+  for (const [section, items] of cases) {
+    const modules = items.map(([name, type, where]): ModuleLike => { id++; return { id, name, modname: type === "file" ? "resource" : type, url: `https://moodle.uni.ac.il/mod/${type}/view.php?id=${id}`, files: where ? [type === "file" ? { fileurl: `https://moodle.uni.ac.il/pluginfile.php/${id}/${where}`, filename: where } : { fileurl: where }] : undefined }; });
+    const got = new Set(find([{ name: section, modules }]).map((r) => r.id));
+    items.forEach(([name, , , rec], i) => tally(s, `${section} / ${name}`, got.has(`m${modules[i].id}`) ? ["rec"] : [], rec ? ["rec"] : []));
+  }
+  return s;
+}

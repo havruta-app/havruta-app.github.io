@@ -5,6 +5,7 @@
 import { liveQuery } from "dexie";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, getKV, setKV } from "../db/db";
+import { learn } from "../algorithms/feedback";
 import { linkOf, setLearned, type Learned, type ModuleLike } from "./recordings";
 
 const KEY = "recordings.learned";
@@ -26,10 +27,19 @@ export async function markRecording(m: ModuleLike, on = true): Promise<{ host?: 
   const l = lessonOf(m, await moodleHosts());
   if (!l) return null;
   await db.transaction("rw", db.kv, async () => {
-    const cur = await get(), next = { hosts: cur.hosts.filter((h) => h !== l.host), links: cur.links.filter((x) => x !== l.link) };
+    const cur = await get(), next = { hosts: cur.hosts.filter((h) => h !== l.host), links: cur.links.filter((x) => x !== l.link), not: (cur.not ?? []).filter((x) => !on || (x !== m.url && x !== l.link)) };
     if (on) { if (l.host) next.hosts.push(l.host); else next.links.push(l.link); }
-    await setKV(KEY, { hosts: next.hosts.slice(-100), links: next.links.slice(-500) });
+    await setKV(KEY, { hosts: next.hosts.slice(-100), links: next.links.slice(-500), not: next.not });
   });
+  void learn({ task: "recording", text: m.name, said: on ? "no" : "yes", want: on ? "yes" : "no" });
   setLearned(await get());
   return { host: l.host };
+}
+
+/** "This is not a recording", and back. */
+export async function markNotRecording(r: { name: string; href: string }, on = true) {
+  const cur = await get(), not = (cur.not ?? []).filter((x) => x !== r.href);
+  await setKV(KEY, { ...cur, not: (on ? [...not, r.href] : not).slice(-500) });
+  setLearned(await get());
+  if (on) void learn({ task: "recording", text: r.name, said: "yes", want: "no" });
 }

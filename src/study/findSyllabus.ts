@@ -17,7 +17,7 @@ export const SURE = 60;
 const norm = (s: string) => s.normalize("NFC").replace(/[\u0591-\u05C7\u200e\u200f]/g, "").replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_\-–—־+.]+/g, " ").replace(/\s+/g, " ").trim().toLowerCase();
 const SYLLABUS = /סי?לא?בוס|syll?ab(?:us|i)/;
 const ABOUT = new RegExp([
-  "מידע כללי", "מידע (?:על|לגבי|אודות) הקורס", "מידע לסטודנט", "דף ה?מידע", "דף ה?קורס", "פרטי ה?קורס", "(?:נהלי|נוהלי|נהלים|דרישות|חובות|מבנה|תיאור|תאור) ה?קורס", "תו?כנית ה?(?:קורס|לימודים)", "(?:הרכב|מרכיבי|חישוב|קביעת) ה?ציון", "(?:על|אודות) הקורס", "מנהלות", "מנהלה", "אדמיניסטרציה",
+  "מידע כללי", "חוברת ה?קורס", "חוברת מידע", "מידע (?:על|לגבי|אודות) הקורס", "מידע לסטודנט", "דף ה?מידע", "דף ה?קורס", "פרטי ה?קורס", "(?:נהלי|נוהלי|נהלים|דרישות|חובות|מבנה|תיאור|תאור) ה?קורס", "תו?כנית ה?(?:קורס|לימודים)", "(?:הרכב|מרכיבי|חישוב|קביעת) ה?ציון", "(?:על|אודות) הקורס", "מנהלות", "מנהלה", "אדמיניסטרציה",
   "general info", "(?:course|class|module) (?:info|outline|description|overview|polic|details|plan|guide|handbook|logistics|requirements|structure)", "info(?:rmation)? sheet", "about (?:the|this) (?:course|class)", "administrivia", "logistics", "grading (?:policy|scheme)",
 ].join("|"));
 const MAYBE = /^(?:כללי|מידע|הסברים|פתיחה|general|info|information|introduction|welcome|ברוכים הבאים)$/;

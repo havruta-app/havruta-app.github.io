@@ -2443,7 +2443,8 @@
       "messages": "Messages and groups",
       "pages": "Screens and settings"
     },
-    "short": "Search…"
+    "short": "Search…",
+    "asked": "Did you mean:"
   },
   "demo": {
     "try": "Try the demo in one click",
@@ -3049,7 +3050,10 @@
       "learnedSite_one": "Recording added. New links to {{host}} will join the list too",
       "learnedSite_other": "{{count}} recordings from {{host}} added. New links there will join the list too",
       "more_one": "(and one more from this site)",
-      "more_other": "(and {{count}} more from this site)"
+      "more_other": "(and {{count}} more from this site)",
+      "wrong": "Something here is not a recording?",
+      "not": "Not a recording",
+      "removed": "Removed from the recordings"
     },
     "none": "No recordings found",
     "inMoodle": "The recordings are on the course page in Moodle"
@@ -4148,7 +4152,8 @@
     "links_one": "1 added link",
     "links_other": "{{count}} added links",
     "mine": "mine",
-    "removeLink": "Remove link"
+    "removeLink": "Remove link",
+    "alike": "Suggested links, by content"
   },
   "mail": {
     "title": "Mail",
@@ -6353,6 +6358,14 @@
       "mail": {
         "title": "Emails reach the right course",
         "body": "Even when the subject uses a short name for it. Wrong one? Pick the course, and next time will be better."
+      },
+      "search": {
+        "title": "Search that gets what you meant",
+        "body": "Finds a course by its short name, other forms of a word, and even text typed with the wrong keyboard. It looks in course materials too."
+      },
+      "recordings": {
+        "title": "More recordings are found by themselves",
+        "body": "Also when the link goes to Drive or an unknown site. Something got in by mistake? Press \"Not a recording\"."
       }
     }
   },

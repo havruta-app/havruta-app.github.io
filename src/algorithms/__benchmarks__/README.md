@@ -16,5 +16,8 @@ comparing versions and for catching regressions, and too kind as a promise about
 | Messages, whole letters (16) | 57.1% | 79.1% | 95.0% |
 | Course of an email, built on (34) | 33.3% | 98.0% | 100% |
 | Course of an email, held out (20) | 33.3% | 100% | 100% |
+| Recordings, built on (31) | 36.4% | 100% | 100% |
+| Recordings, held out (21) | 30.8% | 100% | 100% |
+| Recordings, written after the scorer (32) | 25.0% | 88.9% | 96.0% |
 
 "Before" is scored kindly: 2.0.0 only knew new events, so for a moved exam its new date alone counted as right.

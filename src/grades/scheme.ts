@@ -158,6 +158,7 @@ const letter = (s: string): Sitting | null => {
 /** What a Moodle item is, from its name (Hebrew or English), then from the kind of activity. Null: can't tell. */
 export function classifyItem(name: string, module?: string): ComponentKind | Sitting | null {
   const s = name.replace(/[\u0591-\u05C7\u200e\u200f]/g, "").replace(/[״“”]/g, '"').replace(/[׳’`]/g, "'");
+  if (/השתתפות|נוכחות|\bparticipation\b|\battendance\b/i.test(s)) return null; // not homework: the student chooses what it counts as
   if (/לדוגמ|ניסיון|ניסוי כלים|\bmock\b|\bpractice\b|\bsample\b/i.test(s)) return null;
   if (/אמצע|ביניים|(?:מבחן|בוחן|בחינת|מועד)\s+מגן|\bmid[- ]?term|\bmid[- ]?exam/i.test(s)) return "midterm";
   if (/מועד\s*מיוחד|special (?:term|sitting)/i.test(s)) return "special";

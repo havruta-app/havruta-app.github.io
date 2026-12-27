@@ -8,7 +8,7 @@ import { Markdown, WikiContext } from "../components/Markdown";
 import { Button, Input } from "../components/ui";
 import { backlinks, cheatSheet, findByTitle, lineDiff, wikiQuery, type Note } from "../notes/notes";
 import { joinBlocks, registerEditor } from "../notes/append";
-import { normalize } from "../search/fuzzy";
+import { normalize, searchTexts } from "../search/fuzzy";
 import { toast } from "../components/fx";
 import { go } from "../components/hooks";
 import { Syllabus } from "../components/Syllabus";
@@ -98,8 +98,8 @@ export function NotesTab({ courseId, courseName, open: openId, compact }: { cour
   }
 
   const shown = useMemo(() => {
-    const nq = normalize(q);
-    return [...notes].filter((n) => (!pinned || n.pinToCheatSheet) && (!nq || normalize(`${n.title} ${n.tags.join(" ")} ${n.unit ?? ""} ${n.body}`).includes(nq))).sort((a, b) => b.updatedAt - a.updatedAt);
+    const own = notes.filter((n) => !pinned || n.pinToCheatSheet).sort((a, b) => b.updatedAt - a.updatedAt);
+    return searchTexts(q, own, (n) => [[n.title, 5], [(n.body.match(/^#{1,6} .+$/gm) ?? []).join(" "), 2], [`${n.tags.join(" ")} ${n.unit ?? ""}`, 2], [n.body, 1]], (n) => n.updatedAt).list;
   }, [notes, q, pinned]);
 
   const [view, setView] = useState<"notes" | "mine" | "syllabus" | "map">(() => { const v = new URLSearchParams(pane.hash().split("?")[1]).get("view"); return v === "syllabus" || v === "mine" || v === "map" ? v : "notes"; });

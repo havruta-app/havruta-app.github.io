@@ -4,18 +4,8 @@
  * final letters (ך ם ן ף ץ) match their regular forms, so "חדוא" finds 'חדו"א' and "מבחן" finds "מִבְחָן".
  * Latin: case-insensitive, accents dropped.
  */
-const FINALS: Record<string, string> = { "ך": "כ", "ם": "מ", "ן": "נ", "ף": "פ", "ץ": "צ" };
-
-export function normalize(s: string): string {
-  return s
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f\u0591-\u05C7]/g, "")
-    .toLowerCase()
-    .replace(/[ךםןףץ]/g, (c) => FINALS[c])
-    .replace(/['"`׳״’‘“”]/g, "")
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
-    .trim();
-}
+import { forms, normalize, otherKeyboard, otherNames, TextIndex, words } from "../algorithms/hebrewText";
+export { normalize };
 
 /** Score one query token against normalized text: higher is better, 0 is no match. */
 function tokenScore(tok: string, text: string): number {
@@ -34,6 +24,8 @@ function tokenScore(tok: string, text: string): number {
     }
     if (i === tok.length) return Math.max(5, 30 - gaps * 4);
   }
+  // "מטלות" finds "מטלה", "הסתברותית" finds "בהסתברות".
+  if (tok.length > 3) { const f = forms(tok).slice(1); if (f.length && text.split(" ").some((w) => forms(w).some((x) => f.includes(x)))) return 25; }
   return 0;
 }
 
@@ -61,4 +53,32 @@ export function rank<T extends Searchable>(query: string, items: T[], limit = 30
     .sort((a, b) => b.s - a.s)
     .slice(0, limit)
     .map((r) => r.it);
+}
+
+/** What was typed, its other names ("חדוא" = "חשבון דיפרנציאלי"), and, when it finds nothing, what the same keys mean in the other language. */
+function tries<R>(query: string, run: (q: string) => R[]): { list: R[]; asked?: string } {
+  const all = (q: string) => { const seen = new Set<R>(run(q)); if (normalize(q).length > 2) for (const o of otherNames(q)) for (const x of run(o)) seen.add(x); return [...seen]; };
+  const list = all(query);
+  if (list.length || normalize(query).length < 2) return { list };
+  const other = otherKeyboard(query.trim());
+  const found = other ? all(other) : [];
+  return found.length ? { list: found, asked: other! } : { list };
+}
+
+/** Quick search over titles. `recent` ids come first among equals. */
+export function smartRank<T extends Searchable>(query: string, items: T[], limit = 30, recent: string[] = []): { list: T[]; asked?: string } {
+  const r = tries(query, (q) => items.map((it) => ({ it, s: score(q, it.title, it.extra) + (recent.includes(it.id) ? 6 : 0) })).filter((x) => x.s > 6 || (x.s > 0 && !recent.includes(x.it.id))).sort((a, b) => b.s - a.s).map((x) => x.it));
+  return { list: r.list.slice(0, limit), asked: r.asked };
+}
+
+/** Search inside longer texts (notes, chats, exams): every word has to be there in some form, the best and newest first. A word still being typed counts too. */
+export function searchTexts<T>(query: string, items: T[], fields: (x: T) => [text: string, weight: number][], at: (x: T) => number = () => 0): { list: T[]; asked?: string } {
+  if (!normalize(query)) return { list: items };
+  const docs = items.map(fields), index = new TextIndex(docs), now = Date.now(), plain = docs.map((d) => normalize(d.map((f) => f[0]).join(" ")));
+  return tries(query, (q) => {
+    const need = new Set(words(q)).size, nq = normalize(q), scores = new Map(index.search(q, items.length).filter((h) => h.hits >= need).map((h) => [h.doc, h.score]));
+    plain.forEach((p, i) => { if (p.includes(nq)) scores.set(i, (scores.get(i) ?? 0) + 0.5); });
+    // Up to a fifth more for something touched today, half of that after a month.
+    return [...scores].map(([i, s]) => ({ x: items[i], s: s * (1 + 0.2 / (1 + Math.max(0, now - at(items[i])) / 2.6e9)) })).sort((a, b) => b.s - a.s).map((x) => x.x);
+  });
 }
