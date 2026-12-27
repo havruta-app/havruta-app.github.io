@@ -7,41 +7,24 @@
    "semesters": [
     {
      "id": "2026_200",
-     "courseCount": 1279
+     "courseCount": 1279,
+     "semesterStartDate": "2026-10-28",
+     "semesterEndDate": "2027-03-23"
     },
     {
      "id": "2025_202",
-     "courseCount": 184
+     "courseCount": 184,
+     "semesterStartDate": "2026-08-30",
+     "semesterEndDate": "2026-10-27"
     },
     {
      "id": "2025_201",
-     "courseCount": 1355
+     "courseCount": 1355,
+     "semesterStartDate": "2026-03-25",
+     "semesterEndDate": "2026-08-29"
     }
    ],
    "lastUpdated": "2026-12-20"
-  },
-  {
-   "id": "tau",
-   "status": "community",
-   "semesters": [
-    {
-     "id": "2026a",
-     "courseCount": 3533
-    },
-    {
-     "id": "2026b",
-     "courseCount": 3510
-    },
-    {
-     "id": "2027a",
-     "courseCount": 3316
-    },
-    {
-     "id": "2027b",
-     "courseCount": 3355
-    }
-   ],
-   "lastUpdated": "2026-12-21"
   },
   {
    "id": "bgu",
@@ -49,38 +32,38 @@
    "semesters": [
     {
      "id": "2027-2",
-     "courseCount": 2103
+     "courseCount": 2246
     },
     {
      "id": "2027-1",
-     "courseCount": 2515
+     "courseCount": 2516
     }
    ],
-   "lastUpdated": "2026-12-21"
+   "lastUpdated": "2026-12-27"
   },
   {
    "id": "haifa",
    "status": "live",
-   "lastUpdated": "2026-12-21",
+   "lastUpdated": "2026-12-27",
    "semesters": [
     {
      "id": "2026.1",
-     "courseCount": 2397
+     "courseCount": 2398
     },
     {
      "id": "2026.2",
-     "courseCount": 2188
+     "courseCount": 2190
     },
     {
      "id": "2026.3",
-     "courseCount": 209
+     "courseCount": 210
     }
    ]
   },
   {
    "id": "huji",
    "status": "live",
-   "lastUpdated": "2026-12-21",
+   "lastUpdated": "2026-12-27",
    "semesters": [
     {
      "id": "2027.1",
@@ -88,33 +71,33 @@
     },
     {
      "id": "2027.2",
-     "courseCount": 3861
+     "courseCount": 3863
     },
     {
      "id": "2027.3",
-     "courseCount": 134
+     "courseCount": 133
     }
    ]
   },
   {
    "id": "mta",
    "status": "live",
-   "lastUpdated": "2026-12-21",
+   "lastUpdated": "2026-12-27",
    "semesters": [
     {
      "id": "2027.1",
-     "courseCount": 683
+     "courseCount": 684
     },
     {
      "id": "2027.2",
-     "courseCount": 624
+     "courseCount": 626
     }
    ]
   },
   {
    "id": "braude",
    "status": "live",
-   "lastUpdated": "2026-12-21",
+   "lastUpdated": "2026-12-27",
    "semesters": [
     {
      "id": "2027.1",
@@ -125,15 +108,15 @@
   {
    "id": "yvc",
    "status": "live",
-   "lastUpdated": "2026-12-21",
+   "lastUpdated": "2026-12-27",
    "semesters": [
     {
      "id": "2027.1",
-     "courseCount": 535
+     "courseCount": 534
     },
     {
      "id": "2027.2",
-     "courseCount": 450
+     "courseCount": 476
     },
     {
      "id": "2027.3",
@@ -144,11 +127,11 @@
   {
    "id": "openu",
    "status": "live",
-   "lastUpdated": "2026-12-22",
+   "lastUpdated": "2026-12-27",
    "semesters": [
     {
      "id": "2027.2",
-     "courseCount": 612
+     "courseCount": 614
     },
     {
      "id": "2027.3",
@@ -159,7 +142,7 @@
   {
    "id": "afeka",
    "status": "live",
-   "lastUpdated": "2026-12-22",
+   "lastUpdated": "2026-12-27",
    "semesters": [
     {
      "id": "2027.1",
@@ -167,7 +150,7 @@
     },
     {
      "id": "2027.2",
-     "courseCount": 310
+     "courseCount": 312
     },
     {
      "id": "2027.3",
@@ -178,7 +161,7 @@
   {
    "id": "colman",
    "status": "live",
-   "lastUpdated": "2026-12-22",
+   "lastUpdated": "2026-12-27",
    "semesters": [
     {
      "id": "2027.1",
@@ -197,7 +180,7 @@
   {
    "id": "runi",
    "status": "live",
-   "lastUpdated": "2026-12-22",
+   "lastUpdated": "2026-12-27",
    "semesters": [
     {
      "id": "2027.1",
@@ -205,7 +188,7 @@
     },
     {
      "id": "2027.2",
-     "courseCount": 859
+     "courseCount": 858
     },
     {
      "id": "2027.3",
@@ -216,11 +199,11 @@
   {
    "id": "ono",
    "status": "live",
-   "lastUpdated": "2026-12-22",
+   "lastUpdated": "2026-12-27",
    "semesters": [
     {
      "id": "2027.1",
-     "courseCount": 1168
+     "courseCount": 1169
     },
     {
      "id": "2027.2",
