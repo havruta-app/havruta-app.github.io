@@ -10,7 +10,7 @@ for (const [w, h, lang, dark] of [[375, 812, "he", false], [1440, 900, "en", tru
     await expect(page.locator("[data-learned]").first()).toContainText(he ? "לפי ההיסטוריה" : "from your history");
     await expectNoOverflow(page, "estimates"); if (SHOTS) await page.screenshot({ path: `${SHOTS}/plan-a-${w}.png` });
     const before = (await demoTable(page, "studyBlocks")).length;
-    await page.getByRole("button", { name: he ? /הצעת תכנית/ : /suggest/i }).click();
+    await page.getByRole("button", { name: he ? /הצעת תכנית/ : "Suggest a two-week plan" }).click();
     const save = page.getByRole("button", { name: he ? "שמירה ביומן" : /save to calendar|save/i }).last(); await expect(save).toBeVisible();
     expect((await demoTable(page, "studyBlocks")).length).toBe(before);
     await expectNoOverflow(page, "plan"); await save.scrollIntoViewIfNeeded(); if (SHOTS) await page.screenshot({ path: `${SHOTS}/plan-b-${w}.png` });

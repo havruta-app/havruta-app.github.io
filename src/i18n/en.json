@@ -4156,7 +4156,10 @@
       "tutorial": "Alternative tutorial",
       "lab": "Alternative lab",
       "other": "Alternative class"
-    }
+    },
+    "short": "Suggestions",
+    "waiting_one": "Suggestions from messages: 1 waiting",
+    "waiting_other": "Suggestions from messages: {{count}} waiting"
   },
   "digest": {
     "title": "What's important in messages",

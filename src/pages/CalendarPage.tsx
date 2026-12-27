@@ -38,6 +38,7 @@ const HOUR_PX = 52;
 const MonthView = lazy(() => import("./PlannerViews").then((m) => ({ default: m.MonthView })));
 const AgendaView = lazy(() => import("./PlannerViews").then((m) => ({ default: m.AgendaView })));
 const PlannerPanel = lazy(() => import("./PlannerViews").then((m) => ({ default: m.PlannerPanel })));
+const SuggestionCount = lazy(() => import("../components/MessageSuggestions").then((m) => ({ default: m.SuggestionCount })));
 const BoardView = lazy(() => import("./BoardView"));
 type View = "week" | "month" | "agenda" | "planner" | "board";
 const VIEWS: View[] = ["week", "month", "agenda", "board", "planner"];
@@ -52,6 +53,7 @@ export function CalendarPage() {
   const [day, setDay] = useState(() => new Date().getDay());
   const [draft, setDraft] = useState<Draft | null>(null);
   const pane = usePane();
+  const [waiting, setWaiting] = useState(0);
   const [suggest, setSuggest] = useState(() => pane.hash().includes("suggest=1"));
   const [view, setViewState] = useState<View>(() => {
     const v = new URLSearchParams(pane.hash().split("?")[1]).get("view") as View;
@@ -239,7 +241,6 @@ export function CalendarPage() {
 
   const tools: (MenuItem & { expanded?: boolean })[] = [
     { icon: "timer", label: t("focus.title"), href: "#/focus" },
-    { icon: "bulb", label: t("suggest.button"), onClick: () => setSuggest((v) => !v), expanded: suggest },
     { icon: "medal", label: t("miluim.short"), href: "#/miluim" },
     { icon: "phone", label: t("phonecal.button"), onClick: () => setPhone(true) },
     { icon: "download", label: t("cal.import"), onClick: () => fileRef.current?.click() },
@@ -251,9 +252,15 @@ export function CalendarPage() {
 
   return (
     <div className="space-y-4 pb-4">
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
         <PageTitle n="calendar" tone="violet" className="me-auto">{t("cal.title")}</PageTitle>
         {/* One button and a menu, so the calendar itself is the first thing on the screen. */}
+        <Suspense fallback={null}><SuggestionCount onCount={setWaiting} /></Suspense>
+        <button type="button" data-suggest aria-expanded={suggest} title={t("suggest.button")} aria-label={waiting ? t("suggest.waiting", { count: waiting }) : t("suggest.button")} onClick={() => setSuggest((v) => !v)}
+          className={`relative inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-xl px-2 sm:px-3 text-sm font-semibold ring-1 transition active:scale-[0.98] md:min-h-10 ${suggest ? "bg-brand-100 text-brand-800 ring-brand-600" : "bg-brand-50 text-brand-700 ring-brand-200 hover:bg-brand-100"}`}>
+          <AppIcon n="bulb" /> <span className="max-sm:hidden">{t("suggest.short")}</span>
+          {waiting > 0 && <span aria-hidden data-waiting className="absolute -end-1 -top-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[11px] font-bold leading-none text-white">{waiting > 9 ? "9+" : waiting}</span>}
+        </button>
         <Button variant="ghost" className="max-sm:!hidden" onClick={() => setColoring(true)}><AppIcon n="palette" /> {t("color.button")}</Button>
         <MoreMenu items={tools} />
         <Button onClick={() => setPdraft(newPersonal(isThisWeek ? now : addDays(anchor, day)))}><AppIcon n="plus" /> <span className="max-sm:sr-only">{t("pitem.add")}</span></Button>

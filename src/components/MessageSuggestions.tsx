@@ -3,7 +3,7 @@
  * sentence they came from. The user edits, approves or dismisses each one; nothing reaches the calendar without
  * an approval. The scan runs on the device; "Scan with AI" sends the recent messages to the user's own AI key.
  */
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, getKV, setKV } from "../db/db";
@@ -46,6 +46,15 @@ export function useSuggestions(): { list: Candidate[]; have: Have[]; noClasses: 
   return { list: sorted?.active ?? [], have: sorted?.have ?? [], noClasses: !!sorted?.noClasses, dismiss: async (keys) => setKV(DISMISSED, [...new Set([...await getKV<string[]>(DISMISSED, []), ...keys])].slice(-500)) };
 }
 
+/** The steps of one message are one card. */
+const cardOf = (c: Candidate) => `${c.courseId} ${c.source.id}`;
+/** Tells the calendar's toolbar how many cards wait for an answer. */
+export function SuggestionCount({ onCount }: { onCount: (n: number) => void }) {
+  const n = new Set(useSuggestions().list.map(cardOf)).size;
+  useEffect(() => onCount(n), [n, onCount]);
+  return null;
+}
+
 export default function MessageSuggestions({ onClose }: { onClose: () => void }) {
   const { t, i18n } = useTranslation();
   const day = (d: string) => (d ? new Intl.DateTimeFormat(i18n.language === "he" ? "he-IL" : "en-GB", { weekday: "short", day: "numeric", month: "numeric" }).format(new Date(`${d}T12:00:00`)) : "");
@@ -62,7 +71,7 @@ export default function MessageSuggestions({ onClose }: { onClose: () => void })
   const rows = [...list, ...aiItems.filter((a) => !list.some((x) => x.key === a.key))].map((c) => ({ ...c, ...(c.optional ? { title: t(`suggest.altTitle.${other(c)}`) } : {}), ...edits[c.key] }));
   /** What is ticked in a card with several steps: everything, except what one may do instead. */
   const [picks, setPicks] = useState<Record<string, boolean>>({}), [open, setOpen] = useState("");
-  const cards = [...rows.reduce((m, c) => { const k = `${c.courseId} ${c.source.id}`; return m.set(k, [...(m.get(k) ?? []), c]); }, new Map<string, Candidate[]>()).values()]
+  const cards = [...rows.reduce((m, c) => { const k = cardOf(c); return m.set(k, [...(m.get(k) ?? []), c]); }, new Map<string, Candidate[]>()).values()]
     .map((g) => [...g].sort((a, b) => +!!a.optional - +!!b.optional || +(b.intent === "cancel") - +(a.intent === "cancel")));
   const picked = (c: Candidate) => !!c.date && (picks[c.key] ?? !c.optional);
   const edit = (key: string, p: Partial<Candidate>) => setEdits((e) => ({ ...e, [key]: { ...e[key], ...p } }));

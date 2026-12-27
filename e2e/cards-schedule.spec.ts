@@ -5,7 +5,8 @@ for (const [w, h, lang, dark] of [[360, 740, "he", false], [1440, 900, "en", tru
   const he = lang === "he";
   test(`flashcard review (${w}, ${lang})`, async ({ page, errors }) => {
     await page.setViewportSize({ width: w, height: h }); await enterDemo(page, { lang, dark });
-    const id = (await demoTable<{ courseId: string }>(page, "flashcards"))[0].courseId;
+    // The course with the most cards: after a course's only card the review is over, and there is nothing to go back from.
+    const all = (await demoTable<{ courseId: string }>(page, "flashcards")).map((c) => c.courseId), id = [...all].sort((a, b) => all.filter((x) => x === b).length - all.filter((x) => x === a).length)[0];
     await go(page, `#/course/${encodeURIComponent(id)}?tab=study`);
     await page.getByRole("tab", { name: he ? /כרטיסיות/ : /flashcards/i }).or(page.getByRole("button", { name: he ? /^כרטיסיות/ : /^flashcards/i })).first().click();
     const mem = page.locator("[data-card-memory]"); await expect(mem).toBeVisible(); await mem.locator("summary").click(); await expect(mem.locator("select")).toHaveValue("0.9");
