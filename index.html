@@ -24,6 +24,14 @@
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:image" content="https://havruta-app.github.io/og-image.jpg" />
     <script>
+      /* Some in-app browsers block site data and throw on every read: keep things in memory, so a shared link still opens. */
+      ["localStorage", "sessionStorage"].forEach(function (k) {
+        try { window[k].getItem("x"); } catch (e) {
+          var m = {}, s = { getItem: function (n) { return n in m ? m[n] : null; }, setItem: function (n, v) { m[n] = String(v); }, removeItem: function (n) { delete m[n]; }, clear: function () { m = {}; }, key: function (i) { return Object.keys(m)[i] || null; } };
+          Object.defineProperty(s, "length", { get: function () { return Object.keys(m).length; } });
+          try { Object.defineProperty(window, k, { value: s, configurable: true }); window.havrutaNoStore = true; } catch (e2) {}
+        }
+      });
       /* Apply the saved theme before the first paint (see src/theme.ts). */
       try {
         var t = localStorage.getItem("havruta.theme");
@@ -31,7 +39,7 @@
         if (d) document.documentElement.classList.add("dark");
         if (localStorage.getItem("havruta.density") === "compact") document.documentElement.classList.add("compact");
         /* Start downloading what the first screen needs now, in the right language (see i18nSplit in vite.config.ts). */
-        var l = localStorage.getItem("havruta.lang"), core = "%I18N_CORE%", rest = "%I18N_REST%", landing = "%LANDING%", app = "%APP%";
+        var l = localStorage.getItem("havruta.lang"), core = "%I18N_CORE%", rest = "%I18N_REST%", landing = "%LANDING%", app = "%APP%", lock = "%LOCK%";
         l = l === "he" || l === "en" ? l : navigator.language.indexOf("he") === 0 ? "he" : "en";
         if (l === "en") { document.documentElement.lang = "en"; document.documentElement.dir = "ltr"; }
         var get = function (f) { var k = document.createElement("link"), css = /css$/.test(f); k.rel = css ? "preload" : "modulepreload"; if (css) k.as = "style"; k.href = f; document.head.appendChild(k); };
@@ -41,7 +49,7 @@
         if (core[l]) { get(core[l]); if (demo) app.concat(rest[l]).forEach(get); else if (first) {
           landing.forEach(get);
           var pic = document.createElement("link"); pic.rel = "preload"; pic.as = "image"; pic.fetchPriority = "high"; pic.imageSizes = "(max-width: 639px) 160px, 560px"; pic.imageSrcset = "./assets/havruta-mascot-3d-480.webp 480w, ./assets/havruta-mascot-3d.webp 800w"; pic.href = "./assets/havruta-mascot-3d.webp"; document.head.appendChild(pic);
-        } }
+        } else lock.forEach(get); }
       } catch (e) {}
       setTimeout(function () { var p = document.getElementById("boot-slow"); if (p) p.hidden = false; }, 12000);
     </script>

@@ -77,7 +77,7 @@ function i18nSplit(): Plugin {
       const files = (c?: C) => (c ? [c.fileName, ...c.imports.filter((f) => !inPage.has(f)), ...(c.viteMetadata?.importedCss ?? [])].map((f) => `./${f}`) : []);
       const byFile = (re: RegExp) => files(chunks.find((c) => re.test(c.facadeModuleId ?? "") || c.moduleIds.some((id) => re.test(id))) as unknown as C);
       const app = [...new Set([...byFile(/\/pages\/Dashboard\.tsx$/), ...byFile(/\/demo\/seed\.ts$/)])];
-      return html.replace('"%I18N_CORE%"', JSON.stringify(core)).replace('"%I18N_REST%"', JSON.stringify(rest)).replace('"%LANDING%"', JSON.stringify(byFile(/\/landing\/Landing\.tsx$/))).replace('"%APP%"', JSON.stringify(app));
+      return html.replace('"%I18N_CORE%"', JSON.stringify(core)).replace('"%I18N_REST%"', JSON.stringify(rest)).replace('"%LANDING%"', JSON.stringify(byFile(/\/landing\/Landing\.tsx$/))).replace('"%APP%"', JSON.stringify(app)).replace('"%LOCK%"', JSON.stringify(byFile(/\/pages\/LockForm\.tsx$/)));
     },
   };
 }

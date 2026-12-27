@@ -20,6 +20,7 @@ import { toast } from "./fx";
 import DuoMoodAvatar from "./ui/DuoMoodAvatar";
 import { AppIcon, IconBadge } from "./ui/AppIcons";
 
+const HandOff = lazy(() => import("../chat/HandOff"));
 const CitationPanel = lazy(() => import("./CitationPanel").then((m) => ({ default: m.CitationPanel })));
 const PersonalItemDialog = lazy(() => import("./PersonalItemDialog"));
 
@@ -101,6 +102,7 @@ export function AiChat({ scope, about, who = "student", courseId, everything, co
   const [hasKey, setHasKey] = useState(true);
   const [online, setOnline] = useState(() => navigator.onLine);
   const [showFiles, setShowFiles] = useState(false);
+  const [hand, setHand] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const [page, setPage] = useState<Extract<Jump, { to: "page" }> | null>(null);
   const [making, setMaking] = useState<{ kind: Make; text: string; title: string } | null>(null);
@@ -322,7 +324,7 @@ export function AiChat({ scope, about, who = "student", courseId, everything, co
             onDelete={(c) => { const cur = c.id === chatId; if (cur) { gone.current.add(c.id); openChat(null); setShowHistory(true); } void deleteChat(scope, c.id).then(() => listChats(scope)).then((l) => { setChats(l); toast(t("chat.deleted"), 6000, { label: t("dnd.undo"), run: () => { gone.current.delete(c.id); void saveChat(scope, c).then(() => listChats(scope)).then(setChats); } }); }); }}
             onClear={() => { gone.current.add(chatId); openChat(null); void clearChats(scope).then(() => setChats([])); }} />
         ) : <>
-          {front && <LocalSearch value={draft} onChange={setDraft} onSearch={() => void send(draft)} many={!courseId} unread={unread} onRead={courseId ? read : undefined} onLeave={onJump} />}
+          {front && <LocalSearch value={draft} onChange={setDraft} onSearch={() => void send(draft)} many={!courseId} sources={sources} unread={unread} onRead={courseId ? read : undefined} onLeave={onJump} />}
           {showPresets && canAsk && (
             <div className="space-y-2">
               <div className="flex items-center gap-3 py-1"><DuoMoodAvatar size={64} /><p className="min-w-0 flex-1 text-sm text-slate-700">{t("chat.start")}</p></div>
@@ -335,6 +337,10 @@ export function AiChat({ scope, about, who = "student", courseId, everything, co
                   </button>
                 ))}
               </div>
+              <details className="text-sm" onToggle={(e) => { if (e.currentTarget.open) setHand(true); }}>
+                <summary className="inline-flex min-h-9 cursor-pointer items-center gap-1 text-xs font-medium text-slate-600 hover:text-slate-900"><AppIcon n="copy" /> {t("chat.hand.other")}</summary>
+                {hand && <Suspense fallback={null}><HandOff sources={sources} topic={draft} /></Suspense>}
+              </details>
             </div>
           )}
           {turns.map((m, i) => (

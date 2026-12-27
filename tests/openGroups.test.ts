@@ -1,3 +1,4 @@
+import "fake-indexeddb/auto";
 import { describe, expect, it } from "vitest";
 import { generateSecretKey, getPublicKey } from "nostr-tools";
 import { announcementEvent, mergeOpen, openRoom, readAnnouncement, type OpenGroup } from "../src/social/openGroups";

@@ -13,6 +13,7 @@
     "train:tiny": "node --disable-warning=ExperimentalWarning scripts/tiny-clf/train.mjs",
     "typecheck": "tsc --noEmit",
     "ext:zip": "node tools/pack-extension.mjs",
+    "check:institutions": "node tools/verify-institutions.mjs",
     "validate:ads": "node tools/validate-ads.mjs",
     "check:i18n": "node tools/check-i18n.mjs",
     "check:bundle": "node tools/check-bundle.mjs",

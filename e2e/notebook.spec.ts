@@ -128,7 +128,8 @@ test("a folder on the computer: files come in, changes go out, and a clash waits
   await box.click(); await page.keyboard.press("ControlOrMeta+End"); await page.keyboard.type(" ועוד"); await expect.poll(() => file("מהמחשב.md")).toBe("שורה מהקובץ ועוד");
   await expect(page.getByRole("status").filter({ hasText: "ובתיקייה Havruta-Notes" })).toBeVisible();
   // a new note becomes a file
-  await page.getByRole("complementary", { name: "הפתקים בקורס" }).getByRole("button", { name: "פתק", exact: true }).click(); await page.getByRole("textbox", { name: "כותרת הפתק" }).fill("חדש"); await page.keyboard.press("Enter"); await page.keyboard.type("תוכן");
+  await page.getByRole("complementary", { name: "הפתקים בקורס" }).getByRole("button", { name: "פתק", exact: true }).click(); await expect(page.getByRole("textbox", { name: "כותרת הפתק" })).toHaveValue("פתק חדש"); // the new note, not the one before it
+  await page.getByRole("textbox", { name: "כותרת הפתק" }).fill("חדש"); await page.keyboard.press("Enter"); await page.keyboard.type("תוכן");
   await expect.poll(() => file("חדש.md").catch(() => ""), { timeout: 8000 }).toBe("תוכן");
   // changed outside while the page is open, and here as well
   await file("חדש.md", "מבחוץ"); await page.keyboard.type(" שלי"); await expect(page.getByText("הקובץ השתנה גם מחוץ לחברותא")).toBeVisible({ timeout: 8000 }); expect(await file("חדש.md")).toBe("מבחוץ");

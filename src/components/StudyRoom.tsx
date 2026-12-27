@@ -104,7 +104,7 @@ export function RoomView({ room, groupName, onBoard }: { room: StudyRoom; groupN
   useRoom(room);
   const peers = room.view();
   const { mic, err, setErr } = useVoice(room);
-  const crowded = peers.length + 1 > MESH_LIMIT;
+  const crowded = room.crowded;
   const canShare = typeof navigator.mediaDevices?.getDisplayMedia === "function";
   async function video(kind: "camera" | "screen") {
     setErr("");
@@ -113,7 +113,7 @@ export function RoomView({ room, groupName, onBoard }: { room: StudyRoom; groupN
     catch (e) {
       const m = errMsg(e);
       if (kind === "screen" && /NotAllowed|Permission/.test(m)) return; // closed the picker
-      setErr(/NotAllowed|Permission/.test(m) ? t("room.camDenied") : /NotFound|DevicesNotFound/.test(m) ? t("room.noCam") : m);
+      setErr(m === "CROWDED" ? t("room.crowded", { max: MESH_LIMIT }) : /NotAllowed|Permission/.test(m) ? t("room.camDenied") : /NotFound|DevicesNotFound/.test(m) ? t("room.noCam") : m);
     }
   }
   const cam = room.videoKind === "camera", screen = room.videoKind === "screen";
@@ -131,7 +131,7 @@ export function RoomView({ room, groupName, onBoard }: { room: StudyRoom; groupN
         <div className="ms-auto flex w-full items-center justify-center gap-0.5 card rounded-2xl bg-white p-1 shadow-sm sm:w-auto" role="toolbar" aria-label={t("room.controls")}>
           <MicButton room={room} onClick={() => void mic()} wide />
           <ListenButton room={room} wide />
-          <button type="button" onClick={() => void video("camera")} aria-pressed={cam} aria-label={camLabel} title={camLabel} className={`${ctl} ${cam ? ctlOn : ctlOff}`}><AppIcon n="camera" /></button>
+          <button type="button" onClick={() => void video("camera")} disabled={crowded && !cam} aria-pressed={cam} aria-label={camLabel} title={camLabel} className={`${ctl} ${cam ? ctlOn : ctlOff}`}><AppIcon n="camera" /></button>
           {canShare && <button type="button" onClick={() => void video("screen")} aria-pressed={screen} aria-label={shareLabel} title={shareLabel} className={`${ctl} ${screen ? ctlOn : ctlOff}`}><AppIcon n="monitor" /></button>}
           <button type="button" onClick={onBoard} aria-label={t("group.tab.board")} title={t("group.tab.board")} className={`${ctl} ${ctlOff}`}><AppIcon n="shapes" /></button>
           <OverflowMenu label={t("common.more")} items={more} />
@@ -165,11 +165,23 @@ function MutedByNotice({ room }: { room: StudyRoom }) {
   return null;
 }
 
+/** Who is talking, looked at a few times a second while anyone has a microphone on. */
+function useSpeaking(room: StudyRoom, on: boolean) {
+  const [now, setNow] = useState("");
+  useEffect(() => {
+    if (!on) { setNow(""); return; }
+    const id = setInterval(() => setNow(room.speaking().join()), 400);
+    return () => clearInterval(id);
+  }, [room, on]);
+  return now.split(",");
+}
+
 const rank = (s: PeerView["status"]) => ["failed", "connecting", "relay", "connected"].indexOf(s);
 function Participants({ room, peers }: { room: StudyRoom; peers: PeerView[] }) {
   const { t } = useTranslation();
   const { mine, others } = byPerson(peers, room.authorKey || undefined);
   const devices = (n: number) => n > 1 && <span className="rounded bg-white/70 px-1 text-[11px]">{t("room.devices", { count: n })}</span>;
+  const speaking = useSpeaking(room, others.some((o) => o.sessions.some((s) => s.stream?.getAudioTracks().length)));
   const me = room.me.name, muted = room.muted, voice = !!room.localStream;
   const dot = (s: PeerView["status"]) => (s === "connected" || s === "relay" ? "bg-emerald-500" : s === "failed" ? "bg-red-500" : "bg-amber-400");
   return (
@@ -185,7 +197,7 @@ function Participants({ room, peers }: { room: StudyRoom; peers: PeerView[] }) {
           const toggle = () => { for (const x of heard) if (room.mutedPeers.has(x.id) === off) room.togglePeerMute(x.id); };
           const label = off ? t("room.unmutePeer", { name: p.name }) : t("room.mutePeer", { name: p.name });
           return (
-            <li key={p.who ?? p.id} className={`flex items-center gap-1 rounded-full py-1 ps-3 pe-1 ${off ? "bg-slate-200 text-slate-500" : "bg-slate-100"}`} title={t(`room.status.${p.status}`)}>
+            <li key={p.who ?? p.id} data-speaking={sessions.some((x) => speaking.includes(x.id)) || undefined} className={`flex items-center gap-1 rounded-full py-1 ps-3 pe-1 ${sessions.some((x) => speaking.includes(x.id)) ? "ring-2 ring-brand-600" : ""} ${off ? "bg-slate-200 text-slate-500" : "bg-slate-100"}`} title={t(`room.status.${p.status}`)}>
               <span className={`h-2 w-2 rounded-full ${dot(p.status)}`} /> {p.card && <ProfileAvatar card={p.card} name={p.name} size={24} />}{p.name}{devices(sessions.length)}{heard.length ? <span role="img" aria-label={t("room.micOn")}><AppIcon n="volume" /></span> : ""}
               {p.status === "connected" && p.path && <span className="rounded bg-white px-1 text-[11px] text-slate-500" title={t(`room.path.${p.path}Hint`)}>{t(`room.path.${p.path}`)}</span>}
               {heard.length ? <button className="ms-1 rounded-full px-1.5 py-0.5 text-xs hover:bg-white" onClick={toggle} aria-pressed={off} aria-label={label} title={label}><AppIcon n={off ? "volumeOff" : "volume"} /></button> : null}

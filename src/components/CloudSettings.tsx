@@ -63,7 +63,7 @@ export function CloudSettings() {
     try { await fn(); } catch (e) {
       const kind = cloudErrorKind(e);
       if (kind === "unknown") console.warn("cloud error", errMsg(e)); // details for debugging only, never shown raw
-      setMsg({ tone: kind === "cancelled" ? "info" : "error", text: t(`cloud.err.${kind}`) });
+      setMsg({ tone: kind === "cancelled" ? "info" : "error", text: kind === "cancelled" && p?.id === "onedrive" ? `${t("cloud.err.cancelled")} ${t("cloud.onedriveClosed")}` : t(`cloud.err.${kind}`) });
     } finally { setBusy(false); void refresh(); }
   };
 

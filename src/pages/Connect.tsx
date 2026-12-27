@@ -1,3 +1,4 @@
+import { addressIssueUrl } from "../moodle/address";
 import { createPortal } from "react-dom";
 import { vault } from "../crypto/vault";
 import { useFocusTrap } from "../components/useFocusTrap";
@@ -94,6 +95,8 @@ export function Connect() {
     return () => { live = false; clearTimeout(id); };
   }, [site, inst]);
   const noKey = (!!inst?.sessionOnly && site === resolveBaseUrl(inst)) || (caps?.site === site && caps.c.recommendedMode === "extension_session"), blocked = refused === site, tried = !noKey && !blocked && failed === site;
+  const [typing, setTyping] = useState(false); // no verdict on half an address
+  const silent = !typing && caps?.site === site && !caps.c.known;
   // Reconnecting an account whose token expired: same institution and address, nothing to choose.
   useEffect(() => {
     const r = takeReconnect();
@@ -366,11 +369,17 @@ export function Connect() {
           </div>
         ) : <>
           <Field label={t("connect.siteUrl")} hint={inst && !inst.verified && inst.baseUrl ? <><AppIcon n="alert" /> {t("common.unverified")}</> : inst?.notes ? t(`inst.${inst.notes}`, { defaultValue: inst.notes }) : undefined}>
-            <Input dir="ltr" type="url" required value={siteUrl} onChange={(e) => setSiteUrl(e.target.value)} onBlur={() => setSiteUrl(moodleRoot(siteUrl))} />
+            <Input dir="ltr" type="url" required value={siteUrl} onChange={(e) => setSiteUrl(e.target.value)} onFocus={() => setTyping(true)} onBlur={() => { setTyping(false); setSiteUrl(moodleRoot(siteUrl)); }} />
           </Field>
           <AddressCheck siteUrl={siteUrl} onCanonical={setSiteUrl} />
         </>}
-        {inst && !inst.verified && (
+        {silent && (
+          <div data-no-answer role="status"><Alert tone="warn">
+            <p>{t("connect.noAnswer")}</p>
+            <a className="act mt-1" href={addressIssueUrl(inst?.id ?? "custom", site)} target="_blank" rel="noopener noreferrer"><AppIcon n="external" /> {t("connect.noAnswerTell")}</a>
+          </Alert></div>
+        )}
+        {inst && !inst.verified && !silent && (
           <Alert tone="info"><AppIcon n="flask" /> {t(inst.baseUrl ? "connect.unverifiedNote" : "connect.noAddressNote")}{" "}
             {vault.isUnlocked() && <button type="button" className="act" onClick={() => dispatchEvent(new Event("havruta:feedback-open"))}>{t("connect.unverifiedReport")}</button>}
           </Alert>

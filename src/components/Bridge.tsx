@@ -32,6 +32,8 @@ export interface BridgeProps {
   onHere?: () => void;
   onDemo?: () => void;
   /** Bring the backup from Google Drive. Left out where Google is not set up, and in the demo. */
+  /** The backup is in another cloud (Dropbox, OneDrive): the list of them all. */
+  onOtherCloud?: () => void;
   onRestore?: () => Promise<void> | void;
   /** Inside a dialog that already shows the headline, and in the demo: no scanning, which would touch the real vault. */
   inDialog?: boolean;
@@ -39,7 +41,7 @@ export interface BridgeProps {
   institution?: string;
 }
 
-export default function Bridge({ onHere, onDemo, onRestore, inDialog, institution }: BridgeProps) {
+export default function Bridge({ onHere, onDemo, onRestore, onOtherCloud, inDialog, institution }: BridgeProps) {
   const { t } = useTranslation();
   const [scan, setScan] = useState(false), [busy, setBusy] = useState(false);
   const ready = useAllTexts(), copyOnly = linkOnly(institution), link = computerLink();
@@ -80,6 +82,8 @@ export default function Bridge({ onHere, onDemo, onRestore, inDialog, institutio
           {scan && <Suspense fallback={<div className="h-32 animate-pulse rounded-xl bg-slate-100" />}><ScanQr /></Suspense>}
           {onRestore && <button type="button" disabled={busy} onClick={async () => { count("google-restore"); setBusy(true); try { await onRestore(); } finally { setBusy(false); } }}
             className="flex min-h-12 w-full items-center gap-3 rounded-xl border border-slate-200 px-3.5 text-start text-sm font-semibold text-slate-800 transition hover:bg-slate-50 disabled:opacity-60"><AppIcon n="cloud" className="text-xl text-brand-700" /><span className="min-w-0 flex-1">{t(busy ? "common.loading" : "bridge.restore")}</span></button>}
+          {onOtherCloud && <button type="button" className={quiet} onClick={() => { count("other-cloud"); onOtherCloud(); }}>{t(onRestore ? "bridge.otherCloud" : "bridge.anyCloud")}</button>}
+          {(onRestore || onOtherCloud) && <p className="text-xs text-slate-500">{t("bridge.restoreNote")}</p>}
         </div>
       )}
       <div className="flex flex-col items-center border-t border-slate-100 pt-2 text-center">
