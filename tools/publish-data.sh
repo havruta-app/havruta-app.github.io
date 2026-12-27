@@ -18,7 +18,7 @@ for attempt in 1 2 3 4 5 6; do
   git -C "$W" config user.email "havruta-data@users.noreply.github.com"
   git -C "$W" add -A
   if git -C "$W" diff --cached --quiet; then echo "$name: no changes"; exit 0; fi
-  git -C "$W" commit -q -m "Timetable data: $name $(date -u +%F)"
+  git -C "$W" commit -q -m "[skip ci] Timetable data: $name $(date -u +%F)" # first in the line: Cloudflare Pages then does not try to build a site from data files
   if git -C "$W" push -q origin HEAD:data; then echo "$name: published"; exit 0; fi
   echo "$name: push lost a race, retrying ($attempt)"; sleep $((attempt * 7))
 done

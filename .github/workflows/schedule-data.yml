@@ -88,7 +88,7 @@ jobs:
   tau:
     if: ${{ !inputs.only || contains(format(',{0},', inputs.only), ',tau,') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 300
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -99,15 +99,18 @@ jobs:
       - name: Our run
         id: own
         continue-on-error: true
-        timeout-minutes: 270
+        timeout-minutes: 130
         run: |
+          # No answer at all: found out in a minute. Stuck later: 12 minutes without a new page and the open project's copy is used.
+          ok=; for i in 1 2 3; do curl -s -o /dev/null -m 20 https://www.ims.tau.ac.il/Tal/KR/Search_P.aspx && { ok=1; break; }; sleep 5; done
+          [ -n "$ok" ] || { echo "::warning::www.ims.tau.ac.il does not answer; using the open project's copy"; exit 1; }
           W="$RUNNER_TEMP/tau"; P="$RUNNER_TEMP/tau-prev"; mkdir -p "$W" "$P"
           R=https://raw.githubusercontent.com/${{ github.repository }}/data/tau
           curl -sf "$R/info.json" -o "$P/info.json" || true
           # earlier semesters stay from last week's copy
           [ -s "$P/info.json" ] && for id in $(node -p 'Object.keys(require(process.argv[1]).semesters??{}).join(" ")' "$P/info.json"); do curl -sf "$R/courses-$id.json" -o "$P/courses-$id.json" || true; done
           Y=$(date -u +%Y); M=$(date -u +%-m); [ "$M" -ge 8 ] && Y=$((Y+1))
-          (cd "$W" && PYTHONPATH="$GITHUB_WORKSPACE/tools/tau" python -m tau_tools.courses $Y)
+          (cd "$W" && TAU_PREVIOUS="$P" PYTHONPATH="$GITHUB_WORKSPACE/tools/tau" "$GITHUB_WORKSPACE/tools/while-moving.sh" "$W" 12 python -m tau_tools.courses $Y)
           node tools/tau/finish.mjs "$W" "$P" "$RUNNER_TEMP/out"
       - name: Fallback (copy from the open project)
         if: steps.own.outcome != 'success'

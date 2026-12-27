@@ -6,7 +6,9 @@ when accessing https://www.ims.tau.ac.il/Tal/KR/Search_P.aspx.
 """
 
 import json
+import os
 import sys
+import zlib
 import urllib.parse
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -363,6 +365,20 @@ def catalog(groups, semester, previous=None):
     return courses if previous is not None else {course_id: courses[course_id] for course_id in dict.fromkeys(g.id for g in relevant)}
 
 
+def known_prerequisites(year: int, semester: str) -> dict:
+    """
+    Havruta: prerequisites already read in an earlier run (TAU_PREVIOUS is its folder), so that a weekly
+    run reads only new courses and a 13th of the others, a different part every week: all within a quarter.
+    """
+    file = os.path.join(os.environ.get("TAU_PREVIOUS", ""), f"courses-{year}{semester}.json")
+    if not os.environ.get("TAU_PREVIOUS") or not os.path.exists(file):
+        return {}
+    week = datetime.now().toordinal() // 7
+    with open(file) as f:
+        return {course_id: course["prerequisites"] for course_id, course in json.load(f).items()
+                if "prerequisites" in course and (zlib.crc32(course_id.encode()) + week) % 13}
+
+
 def main(
     output_file_template="courses-{year}{semester}.json",
     year=2024,
@@ -387,12 +403,18 @@ def main(
         )
 
         courses = catalog(groups, semester)
+        known = known_prerequisites(int(year) + 1, semester)
+        print(f"{year} {semester}: {len(courses)} courses, prerequisites of {len(courses.keys() & known.keys())} known", flush=True)
 
         with progress:
             prerequisites_task_id = progress.add_task(
                 "[purple]Fetching prerequisites...", total=len(courses)
             )
             for course_id in courses:
+                if course_id in known:
+                    courses[course_id]["prerequisites"] = known[course_id]
+                    progress.update(prerequisites_task_id, advance=1)
+                    continue
                 try:
                     prerequisites = get_prerequisites(
                         course_id,

@@ -13,3 +13,7 @@ cd "$(mktemp -d)" && PYTHONPATH=/path/to/tools/tau python -m tau_tools.courses 2
 
 writes `courses-2027a.json` and `courses-2027b.json` (academic year 2026/27).
 `finish.mjs` (ours) checks the files and writes `info.json`.
+
+Our change to the copy: with `TAU_PREVIOUS=<folder of the last files>`, prerequisites that were already read are
+kept, and only new courses and a 13th of the others (a different part every week) are read again.
+`tools/while-moving.sh` stops a run that got no new page for 12 minutes; the open project's copy is used then.
