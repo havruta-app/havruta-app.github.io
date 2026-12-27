@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-22",
+ "updated": "2026-12-27",
  "source": "https://yedion.runi.ac.il",
  "semesters": [
   {
@@ -10,7 +10,7 @@
   {
    "id": "2027.2",
    "label": "סמסטר ב׳ תשפ\"ז",
-   "count": 859
+   "count": 858
   },
   {
    "id": "2027.3",
