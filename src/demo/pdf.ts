@@ -16,3 +16,6 @@ export function demoPdf(): Blob {
   out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${at.map((p) => `${String(p).padStart(10, "0")} 00000 n \n`).join("")}trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
   return new Blob([out], { type: "application/pdf" });
 }
+
+/** A sample file of the right kind by its name: a PDF, or a line of text. */
+export const demoFile = async (name: string, note: string): Promise<Uint8Array> => (/\.pdf$/i.test(name) ? new Uint8Array(await demoPdf().arrayBuffer()) : new TextEncoder().encode(`${note}\n${name}\n`));

@@ -5,8 +5,9 @@ import { db, type Course, type CourseSection } from "../db/db";
 import { clientFor, proxyUrl } from "../moodle/sync";
 import { isDemo } from "../demo/mode";
 import { courseName } from "../courses/prefs";
-import { bulkZip, collectFiles, KINDS, moodleLoader, safePart, type BulkFile, type BulkKind, type BulkProgress, type BulkResult } from "../moodle/bulkDownload";
-import { browserDownload, withDownload } from "../moodle/fileLinks";
+import { bulkZip, collectFiles, KINDS, safePart, type BulkFile, type BulkKind, type BulkProgress, type BulkResult } from "../moodle/bulkDownload";
+import { browserDownload } from "../moodle/fileLinks";
+import { downloadAddress, loaderFor } from "../moodle/fileDownload";
 import { extensionSupportsFiles, extensionVersion } from "../moodle/extension";
 import { Modal } from "./Modal";
 import { Alert, Button } from "./ui";
@@ -51,11 +52,11 @@ export default function BulkDownloadModal({ course, sections, only, onClose }: {
     try {
       let load: (f: BulkFile, s: AbortSignal, onBytes: (got: number) => void) => Promise<Uint8Array>;
       if (isDemo()) {
-        const { demoPdf } = await import("../demo/pdf");
-        load = async (f) => { await wait(120); return f.kind === "pdf" ? new Uint8Array(await demoPdf().arrayBuffer()) : new TextEncoder().encode(`${t("bulk.demoFile")}\n${f.name}\n`); };
+        const { demoFile } = await import("../demo/pdf");
+        load = async (f) => { await wait(120); return demoFile(f.name, t("bulk.demoFile")); };
       } else {
         const { acc, c: cl } = await client();
-        load = acc.authMode ? (await import("../moodle/sessionAdapter")).sessionLoader(cl) : moodleLoader(cl, { siteUrl: acc.siteUrl, proxyUrl: await proxyUrl() });
+        load = await loaderFor(acc, cl, await proxyUrl());
       }
       const r = await bulkZip(list, courseName(course), { load, signal: c.signal, onProgress: (p) => { if (!c.signal.aborted) setProg(p); } });
       if (r.zip) save(r.zip, `${safePart(courseName(course), 80)}.zip`);
@@ -69,8 +70,8 @@ export default function BulkDownloadModal({ course, sections, only, onClose }: {
     const c = new AbortController();
     ctl.current = c;
     try {
-      const { c: cl } = await client();
-      for (let i = 0; i < list.length && !c.signal.aborted; i++) { setSingle(i + 1); browserDownload(withDownload(cl.fileUrl(list[i].url), true)); await wait(1200); }
+      const { acc, c: cl } = await client();
+      for (let i = 0; i < list.length && !c.signal.aborted; i++) { setSingle(i + 1); browserDownload(downloadAddress(acc, cl, list[i].url)); await wait(1200); }
     } catch { setErr(t("bulk.failed")); }
     setSingle(0);
   }

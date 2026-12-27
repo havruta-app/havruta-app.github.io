@@ -11,16 +11,15 @@ import { useTranslation } from "react-i18next";
 import type { CourseSection } from "../db/db";
 import { visibilityOf, type Visibility } from "../moodle/visibility";
 import { db } from "../db/db";
-import { clientFor } from "../moodle/sync";
+import { clientFor, proxyUrl } from "../moodle/sync";
 import { safeHref } from "../lib/safe";
 import { courseName } from "../courses/prefs";
 import { isDemo } from "../demo/mode";
 import { MODULE_ICON, fileIcon } from "./look";
 import { AppIcon } from "./ui/AppIcons";
 import { toast } from "./fx";
-import { errMsg } from "./ui";
 import { Pill } from "./Tabs";
-import { browserDownload, withDownload } from "../moodle/fileLinks";
+import { withDownload } from "../moodle/fileLinks";
 
 const StudyStudio = lazy(() => import("./StudyStudio"));
 
@@ -60,20 +59,27 @@ async function accountOf(courseId: string) {
   const course = await db.courses.get(courseId);
   return course && db.accounts.get(course.accountId);
 }
-function saveBlob(b: Blob, name: string) {
-  const url = URL.createObjectURL(b), a = document.createElement("a");
-  a.href = url; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 60_000);
-}
 async function addressOf(courseId: string, fileurl: string) {
   const acc = await accountOf(courseId);
   return acc && !isDemo() ? (await clientFor(acc)).fileUrl(fileurl) : null;
 }
-async function downloadFile(courseId: string, f: File) {
-  if (isDemo()) return saveBlob(await loadFile(courseId, f), f.filename);
-  const acc = await accountOf(courseId);
-  if (acc?.authMode) return void saveBlob(await loadFile(courseId, f), f.filename); // the page's address opens the file, only its bytes can be saved
-  const url = await addressOf(courseId, f.fileurl);
-  if (url) browserDownload(withDownload(url, true));
+/** Saves one file. Every ending is seen: the file, a message, or a button that opens Moodle's own download. */
+async function downloadFile(courseId: string, f: File, t: (k: string) => string) {
+  try {
+    const m = await import("../moodle/fileDownload");
+    if (isDemo()) return m.saveBytes(await (await import("../demo/pdf")).demoFile(f.filename, t("bulk.demoFile")), f.filename);
+    const acc = await accountOf(courseId);
+    if (!acc) throw new Error("NO_ACCOUNT");
+    const client = await clientFor(acc);
+    const r = await m.downloadOne(f, { load: await m.loaderFor(acc, client, await proxyUrl()), address: () => m.downloadAddress(acc, client, f.fileurl) });
+    if (r === "saved") return;
+    // A new tab is only allowed right after a click. When fetching took longer, the button is that click.
+    if (navigator.userActivation?.isActive) m.openTab(r.address);
+    else toast(t("materials.tapToDownload"), 15000, { label: t("materials.download"), run: () => m.openTab(r.address) });
+  } catch (e) {
+    const code = (e as Error).name === "AuthExpiredError" ? "expired" : (e as { code?: string }).code;
+    toast(t(["expired", "missing", "moodle"].includes(code ?? "") ? `bulk.why.${code}` : "materials.downloadFailed"), 6000);
+  }
 }
 
 export function ViewToggle({ view, onChange }: { view: MaterialsView; onChange: (v: MaterialsView) => void }) {
@@ -159,8 +165,9 @@ export async function loadFile(courseId: string, f: Pick<File, "fileurl">): Prom
 }
 function DownloadButton({ courseId, file }: { courseId: string; file: File }) {
   const { t } = useTranslation();
-  const label = `${t("materials.download")}: ${file.filename}`;
-  return <button type="button" onClick={() => void downloadFile(courseId, file).catch((e) => toast(errMsg(e), 5000))} title={t("materials.download")} aria-label={label} className="min-h-8 shrink-0 rounded-lg px-1.5 text-sm text-slate-600 hover:bg-slate-100"><AppIcon n="download" /></button>;
+  const [busy, setBusy] = useState(false);
+  const label = `${t(busy ? "materials.downloading" : "materials.download")}: ${file.filename}`;
+  return <button type="button" disabled={busy} aria-busy={busy} onClick={async () => { setBusy(true); await downloadFile(courseId, file, t); setBusy(false); }} title={t("materials.download")} aria-label={label} className="min-h-8 shrink-0 rounded-lg px-1.5 text-sm text-slate-600 hover:bg-slate-100"><AppIcon n={busy ? "refresh" : "download"} className={busy ? "animate-spin" : undefined} /></button>;
 }
 function StudioButton({ file, onOpen }: { file: File; onOpen: (f: File) => void }) {
   const { t } = useTranslation();

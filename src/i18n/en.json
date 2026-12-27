@@ -3245,7 +3245,10 @@
       "section": "Hidden in Moodle, with its whole section",
       "link": "Not on the course page, opens only from a link"
     },
-    "download": "Download file"
+    "download": "Download file",
+    "downloading": "Downloading the file",
+    "downloadFailed": "The download failed. Check your connection and try again.",
+    "tapToDownload": "This Moodle does not allow downloads from inside Havruta. Get it from Moodle directly:"
   },
   "cprefs": {
     "title": "My name for this course",
