@@ -236,6 +236,7 @@ async function seed(lang: "he" | "en") {
   });
   await setKV("grades.degreeTarget", 155);
   await setKV(`syllabus.${cid(1)}`, { items: { "m:101": { status: "mastered", exam: true }, "m:151": { status: "reviewed", exam: true }, "m:102": { status: "started", exam: true, minutes: 90 }, "m:103": { exam: true, minutes: 120 } }, custom: [{ id: "r24", title: he ? "שחזור 2024 מועד א׳" : "2024 exam reconstruction" }], examDate: (t + 12 * DAY) * 1000 });
+  { const { demoPdfSummary } = await import("./pdfMarks"); await demoPdfSummary(cid(1), he, (t - DAY) * 1000); }
   { const { demoNotes } = await import("./notes"); await db.notes.bulkPut(demoNotes(he, cid, t * 1000)); }
   { 
     for (const d of demoDocs(he)) {

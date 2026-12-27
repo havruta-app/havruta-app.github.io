@@ -40,9 +40,11 @@ export async function waiting(id: string): Promise<Waiting | null> {
   if (d.done || !doc || (!base && doc.pages.some((p) => p.src !== null))) { await dropDraft(id); return null; }
   return { doc, base, assets, stamp: d.stamp };
 }
-/** Files deleted meanwhile leave nothing behind. */
-export async function tidy() {
+/** The clean pages are still there (another window may have cleared them). */
+export const hasBase = async (id: string) => (await db.pdfParts.where(":id").equals(partId(id, BASE)).count()) > 0;
+/** Files deleted meanwhile leave nothing behind, and neither do clean pages nobody needed for a day. */
+export async function tidy(now = Date.now()) {
   const ids = new Set((await db.myFiles.toCollection().primaryKeys()) as string[]);
-  for (const d of await db.pdfDrafts.toCollection().primaryKeys()) if (!ids.has(d)) await dropDraft(d);
+  for (const d of await db.pdfDrafts.toArray()) if (!ids.has(d.id) || (d.done && now - d.at > 86_400_000)) await dropDraft(d.id);
 }
 export { pdfBlob };

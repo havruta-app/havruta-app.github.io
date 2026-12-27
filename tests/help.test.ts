@@ -63,10 +63,10 @@ describe("real questions find their answer", () => {
     ["להוציא מישהו מהקבוצה", "group-manage"], ["איך יוצאים מקבוצה", "group-manage"], ["לערער על ציון", "appeal"], ["ייבוא מנושן", "notion"], ["לסנכרן ליומן גוגל", "gcal"], ["למחוק את כל הנתונים", "wipe"],
     ["איך מצרפים קובץ מסומן למשוב", "staff-attach"], ["תור לשעות קבלה", "staff-queue"], ["פקטור", "staff-factor"], ["להסתיר פתרון מסטודנטים", "staff-hide"], ["התראות כשהאפליקציה סגורה", "reminders"],
     ["איך מחליפים שפה", "theme"], ["התנתקתי מהמודל", "expired"], ["איך מגישים מטלה", "submit"], ["כמה אני צריך לקבל במבחן", "need-on-exam"], ["איך בונים מערכת שעות", "timetable"],
-    ["חסרה לי הקלטה", "recordings"], ["מה חדש", "about-us"], ["תרגיל שלא נספר בממוצע", "quota"], ["איך מתקינים את התוסף", "extension"], ["תואר שני", "degrees"],
+    ["איך כותבים על pdf עם עט", "pdf-studio"], ["לסמן במרקר על מצגת", "pdf-studio"], ["טיפקס", "pdf-studio"], ["לשמור את ה-pdf ישר לתיקייה במחשב", "pdf-folder"], ["חסרה לי הקלטה", "recordings"], ["מה חדש", "about-us"], ["תרגיל שלא נספר בממוצע", "quota"], ["איך מתקינים את התוסף", "extension"], ["תואר שני", "degrees"],
   ];
   it.each(ASK)("%s", (q, id) => { expect(he.search(q).hits.slice(0, 2).map((h) => h.a.id)).toContain(id); });
   it("most of them are the first answer", () => { const miss = ASK.filter(([q, id]) => top(he, q) !== id).map(([q]) => q); expect(miss.length, miss.join(" | ")).toBeLessThanOrEqual(4); });
-  const EN: [string, string][] = [["how do I add reserve duty", "miluim"], ["degree tree", "degree-tree"], ["link several folders", "note-folders"], ["split screen", "split"], ["attach marked file to feedback", "staff-attach"], ["campus map", "campus"], ["delete everything", "wipe"]];
+  const EN: [string, string][] = [["write on a pdf with a pen", "pdf-studio"], ["how do I add reserve duty", "miluim"], ["degree tree", "degree-tree"], ["link several folders", "note-folders"], ["split screen", "split"], ["attach marked file to feedback", "staff-attach"], ["campus map", "campus"], ["delete everything", "wipe"]];
   it.each(EN)("%s", (q, id) => expect(top(en, q)).toBe(id));
 });

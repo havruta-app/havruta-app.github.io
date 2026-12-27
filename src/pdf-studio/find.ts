@@ -15,11 +15,18 @@ export function folded(s: string): { text: string; at: number[] } {
 }
 interface Piece { str: string; x: number; y: number; w: number; h: number; rtl: boolean }
 export interface PageText { text: string; pieces: { from: number; to: number; p: Piece }[] }
+let ruler: CanvasRenderingContext2D | null | undefined;
+/** How much of a piece's width its first `n` letters take: letters are not equally wide. */
+function share(s: string, n: number): number {
+  if (n <= 0 || n >= s.length) return n <= 0 ? 0 : 1;
+  if (ruler === undefined) { ruler = typeof document === "undefined" ? null : document.createElement("canvas").getContext?.("2d") ?? null; if (ruler) ruler.font = "20px Arial, sans-serif"; }
+  const all = ruler?.measureText(s).width; return all ? ruler!.measureText(s.slice(0, n)).width / all : n / s.length;
+}
 /** Where a stretch of the page's text lies, as boxes. */
 export function boxesOf(t: PageText, a: number, b: number): Rect[] {
   return t.pieces.flatMap(({ from, to, p }) => {
     const s = Math.max(a, from), e = Math.min(b, to); if (e <= s) return [];
-    const u = (s - from) / (to - from), v = (e - from) / (to - from), x0 = p.rtl ? p.x + p.w * (1 - v) : p.x + p.w * u;
+    const u = share(p.str, s - from), v = share(p.str, e - from), x0 = p.rtl ? p.x + p.w * (1 - v) : p.x + p.w * u;
     return [[x0, p.y, x0 + p.w * (v - u), p.y + p.h] as Rect];
   });
 }

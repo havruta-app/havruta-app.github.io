@@ -63,7 +63,7 @@ export default function Studio({ s, courseId, inUse, onBack, onOpen, menu = [] }
   const onEdited = (e: Edit) => (o: TextBox | Sticky | null) => {
     setEdit((q) => (q === e || q?.o.id === e.o.id ? null : q));
     if (e.fresh) { if (o) { change(e.page, (l) => [...l, clean(o)]); if (o.k === "text") { setSel({ page: e.page, ids: [o.id] }); setToolNow((x) => (x === "text" ? "hand" : x)); } } }
-    else change(e.page, (l) => (o ? l.map((x) => (x.id === o.id ? clean(o) : x)) : l.filter((x) => x.id !== e.o.id)));
+    else if (!o || JSON.stringify(clean(o)) !== JSON.stringify(clean(e.o))) change(e.page, (l) => (o ? l.map((x) => (x.id === o.id ? clean(o) : x)) : l.filter((x) => x.id !== e.o.id)));
   };
   /** A text setting was changed: the open or chosen text box takes it. */
   const onStyle = () => {
@@ -180,8 +180,8 @@ export default function Studio({ s, courseId, inUse, onBack, onOpen, menu = [] }
       {over.get(id)?.flatMap((f) => f.rects.map((r, i) => <i key={`${finds.list.indexOf(f)}-${i}`} className="ps-find" data-on={finds.list[finds.at] === f || undefined} style={{ left: r[0] * px, top: r[1] * px, width: (r[2] - r[0]) * px, height: (r[3] - r[1]) * px }} />))}
       {g.mark && <span className="ps-ribbon" aria-hidden><Ic n="bookmark" className="ps-filled" /></span>}
       {sel?.page === id && !edit && <SelectionBox page={g} ids={sel.ids} px={px} stage={() => stage.current} onChange={(next) => { const m = new Map(next.map((o) => [o.id, o])); change(id, (l) => l.map((o) => m.get(o.id) ?? o)); }} onDuplicate={duplicate} onCopy={copy} onDelete={erase} onOrder={order} onEdit={(o) => editObj(id, o)} onCrop={(o) => setCrop({ page: id, o: o as Pic })} />}
-      {edit?.page === id && <TextEditor key={edit.o.id} o={edit.o} px={px} fresh={edit.fresh} onDone={onEdited(edit)} />}
-      {note?.k === "note" && <div data-ui className="ps-edit ps-edit-note ps-peek" dir="auto" style={{ left: note.x * px, top: note.y * px, background: note.c }}><p>{note.text}</p><button type="button" className="ps-mini" aria-label={t("common.close")} onClick={() => setPeek(null)}><Ic n="x" /></button></div>}
+      {edit?.page === id && <TextEditor key={edit.o.id} o={edit.o} px={px} pw={g.w * px} fresh={edit.fresh} onDone={onEdited(edit)} />}
+      {note?.k === "note" && <div data-ui className="ps-edit ps-edit-note ps-peek" dir="auto" style={{ left: Math.max(0, Math.min(note.x * px, g.w * px - 224)), top: note.y * px, background: note.c }}><p>{note.text}</p><button type="button" className="ps-mini" aria-label={t("common.close")} onClick={() => setPeek(null)}><Ic n="x" /></button></div>}
     </>;
   };
 
@@ -208,8 +208,8 @@ export default function Studio({ s, courseId, inUse, onBack, onOpen, menu = [] }
           ...menu, { icon: "sliders", label: t("pdfst.settings"), run: () => setSettings(true) }]} />
       </Head>
       {search && <SearchBar s={s} finds={finds} onFinds={(list, at) => setFinds({ list, at })} onGo={(f) => stage.current?.go(f.i, f.rects[0][1])} onClose={() => { setSearch(false); setFinds({ list: [], at: 0 }); }} />}
-      <div className="ps-main" data-dock={reading ? undefined : phone ? "phone" : p.dock}>
-        {!reading && <Toolbar tool={tool} onTool={setTool} canUndo={view.history.undo.length > 0} canRedo={view.history.redo.length > 0} onUndo={() => s.undo()} onRedo={() => s.redo()} phone={phone} dock={p.dock} canPaste={clipOn} onPaste={() => void paste()} onStyle={onStyle} />}
+      <div className="ps-main" data-dock={reading ? undefined : phone ? "phone" : p.dock} data-panel={panel || undefined}>
+        {!reading && <Toolbar tool={tool} onTool={setTool} canUndo={view.history.undo.length > 0} canRedo={view.history.redo.length > 0} onUndo={() => s.undo()} onRedo={() => s.redo()} phone={phone} dock={p.dock} quiet={search || panel} canPaste={clipOn} onPaste={() => void paste()} onStyle={onStyle} />}
         <div className="ps-body">
           {panel && <SidePanel s={s} view={view} cur={cur} onGo={(i) => { go(i); if (phone) setPanel(false); }} ops={ops} onClose={() => setPanel(false)} reading={reading} night={p.night} />}
           <Stage s={s} view={view} tool={reading ? "hand" : tool} sel={sel} setSel={setSel} hide={edit?.fresh ? undefined : edit?.o.id} reading={reading} night={p.night} api={stage} onPage={onPage} onZoom={onZoom} onTap={onTap} onSnip={(g, r) => void onSnip(g, r)} onEdit={editObj}
@@ -236,7 +236,7 @@ const clean = <T extends Obj>(o: T): T => Object.fromEntries(Object.entries(o).f
 
 function Head({ name, onBack, pill, children }: { name: string; onBack: () => void; pill?: ReactNode; children?: ReactNode }) {
   const { t } = useTranslation();
-  return <header className="ps-head"><button type="button" className="ps-h" onClick={onBack} aria-label={t("pdfst.close")} title={t("pdfst.close")}><Ic n="next" /></button>
+  return <header className="ps-head"><button type="button" className="ps-h" onClick={onBack} aria-label={t("pdfst.close")} title={t("pdfst.close")}><Ic n="prev" /></button>
     <div className="ps-title"><h1 dir="auto" title={name}>{name.replace(/\.pdf$/i, "")}</h1>{pill}</div><div className="ps-acts">{children}</div></header>;
 }
 

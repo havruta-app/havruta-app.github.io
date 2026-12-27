@@ -22,6 +22,8 @@ async function build(tex: string, c: string): Promise<MathPic | null> {
   host.dir = "ltr"; host.setAttribute("aria-hidden", "true");
   host.style.cssText = `position:fixed;top:0;left:0;visibility:hidden;pointer-events:none;white-space:nowrap;line-height:1.2;font-size:${SIZE}px;color:${c}`;
   try { katex.render(tex, host, { displayMode: false, throwOnError: true, output: "html", trust: false, maxExpand: 300, maxSize: 20 }); } catch { return null; }
+  // The app gives formulas its own colour in the dark; on the page they keep theirs.
+  for (const e of host.querySelectorAll<HTMLElement>(".katex")) e.style.setProperty("color", c, "important");
   document.body.append(host);
   try {
     // The style sheet of a first formula, and the letters of this one.
@@ -76,6 +78,17 @@ function paint(host: HTMLElement, c: string): MathPic | null {
     cx.restore();
   }
   return { canvas: cv, w: (x1 - x0) / SIZE, h: (y1 - y0) / SIZE };
+}
+/** The formula for a place `w` pixels wide. Halved step by step: in one big step thin lines, like the one of a plus, get lost. */
+const halves = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>();
+export function mathFor(m: MathPic, w: number): HTMLCanvasElement {
+  let c = m.canvas;
+  while (c.width > w * 2 && c.width > 8 && c.height > 3) {
+    let n = halves.get(c);
+    if (!n) { n = document.createElement("canvas"); n.width = Math.ceil(c.width / 2); n.height = Math.ceil(c.height / 2); const cx = n.getContext("2d")!; cx.imageSmoothingQuality = "high"; cx.drawImage(c, 0, 0, n.width, n.height); halves.set(c, n); }
+    c = n;
+  }
+  return c;
 }
 /** Every formula of these marks, ready to be drawn. */
 export const readyMath = (list: { tex: string; c: string }[]) => Promise.all(list.map((m) => makeMath(m.tex, m.c).catch(() => null)));

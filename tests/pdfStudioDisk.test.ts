@@ -112,6 +112,18 @@ describe("a course file from Moodle", () => {
   });
 });
 
+describe("what is left behind", () => {
+  it("marks of a deleted file and clean pages nobody needs are cleared, waiting marks never", async () => {
+    root = null as never; const { keepBase, keepDraft, draftDone, tidy, waiting } = await import("../src/pdf-studio/store"), b = await pdf(), doc: Doc = { v: 1, pages: [{ id: "p", src: 0, w: 400, h: 500, rot: 0, objs: [line()] }] };
+    for (const id of ["gone0000", "done0000", "wait0000"]) { await keepBase(id, b, {}); await keepDraft(id, doc, "s"); } await db.myFiles.bulkPut([file("done0000", b), file("wait0000", b)]); await draftDone("done0000", "s");
+    await tidy(); expect((await db.pdfDrafts.toCollection().primaryKeys()).sort()).toEqual(["done0000", "wait0000"]); await tidy(Date.now() + 2 * 86_400_000);
+    expect(await db.pdfDrafts.toCollection().primaryKeys()).toEqual(["wait0000"]); expect(await db.pdfParts.count()).toBe(1); expect(marks((await waiting("wait0000"))!.doc)).toBe(1);
+  });
+  it("marks survive when another window cleared the clean pages", async () => {
+    root = null as never; const s = await ready("moodle-x3", async () => blob(await pdf())); draw(s); await s.flush(); await db.pdfParts.clear(); draw(s); await s.keep(); s.close(); const again = await ready("moodle-x3"); expect(marks(again.doc)).toBe(2); again.close();
+  });
+});
+
 /** A cloud that keeps real files, and the small lists. */
 function cloud() {
   const files = new Map<string, { b: Blob; rev: number }>(), json = new Map<string, unknown>(), blobs = new Map<string, Blob>(); let n = 0;

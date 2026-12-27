@@ -25,7 +25,7 @@ export function SidePanel({ s, view, cur, onGo, ops, onClose, reading, night }: 
       {tab === "outline" ? (
         <ul className="ps-outline">{outline.map((e, k) => { const i = pages.findIndex((p) => p.src === e.page); return <li key={k}><button type="button" disabled={i < 0} style={{ paddingInlineStart: 12 + e.depth * 14 }} onClick={() => onGo(i)}><span dir="auto">{e.title}</span><small>{i >= 0 ? i + 1 : ""}</small></button></li>; })}</ul>
       ) : (
-        <ol ref={list} className="ps-thumbs">
+        <ol ref={list} className="ps-thumbs" onClickCapture={() => setTimeout(() => list.current?.querySelector("[role=menu]")?.scrollIntoView({ block: "nearest" }), 220)}>
           {shown.map(({ p, i }) => (
             <li key={p.id} data-i={i} data-over={over === i || undefined} draggable={!reading && tab === "pages"} onDragStart={(e) => { setDrag(p.id); e.dataTransfer.effectAllowed = "move"; }} onDragEnd={() => { setDrag(null); setOver(-1); }} onDragOver={(e) => { if (drag) { e.preventDefault(); setOver(i); } }} onDrop={(e) => { e.preventDefault(); if (drag) ops.move(drag, i); setDrag(null); setOver(-1); }}>
               <button type="button" className="ps-thumb" aria-current={i === cur ? "page" : undefined} aria-label={t("pdfst.goPage", { n: i + 1 })} onClick={() => onGo(i)}><Thumb s={s} p={p} tick={view.tick} night={night} /></button>
@@ -33,7 +33,7 @@ export function SidePanel({ s, view, cur, onGo, ops, onClose, reading, night }: 
                 <span className="tabular-nums">{i + 1}</span>
                 {p.objs.length > 0 && <span className="ps-has" title={t("pdfst.hasMarks")}><Ic n="pencil" /><span className="sr-only">{t("pdfst.hasMarks")}</span></span>}
                 <button type="button" className="ps-mini ms-auto" aria-pressed={!!p.mark} aria-label={t("pdfst.bookmark")} title={t("pdfst.bookmark")} onClick={() => ops.mark(p.id)}><Ic n="bookmark" className={p.mark ? "ps-filled" : ""} /></button>
-                {!reading && <OverflowMenu label={t("pdfst.pageMenu", { n: i + 1 })} items={[
+                {!reading && <OverflowMenu up={i > 0 && i === pages.length - 1} label={t("pdfst.pageMenu", { n: i + 1 })} items={[
                   { icon: "plus", label: t("pdfst.insertBefore"), run: () => ops.insert(i) }, { icon: "plus", label: t("pdfst.insertAfter"), run: () => ops.insert(i + 1) },
                   ...(i ? [{ icon: "front", label: t("pdfst.moveUp"), run: () => ops.move(p.id, i - 1) }] : []), ...(i < pages.length - 1 ? [{ icon: "back", label: t("pdfst.moveDown"), run: () => ops.move(p.id, i + 1) }] : []),
                   { icon: "refresh", label: t("pdfst.rotate"), run: () => ops.rotate(p.id) }, { icon: "copy", label: t("pdfst.duplicatePage"), run: () => ops.copy(p.id) },

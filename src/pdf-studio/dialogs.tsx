@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Modal } from "../components/Modal";
 import { Button, Textarea } from "../components/ui";
-import { makeMath } from "./engine/mathCanvas";
+import { makeMath, mathFor } from "./engine/mathCanvas";
 import type { Pic, Template } from "./engine/model";
 import { Ic } from "./icons";
 import { PaperPick } from "./PaperPick";
@@ -14,7 +14,7 @@ import { KEYS } from "./Toolbar";
 const SNIPPETS: [string, string][] = [["\\frac{a}{b}", "\\frac{▮}{}"], ["\\sum", "\\sum_{i=1}^{n} ▮"], ["\\int", "\\int_{a}^{b} ▮ \\, dx"], ["x^2", "^{▮}"], ["x_i", "_{▮}"], ["\\sqrt{x}", "\\sqrt{▮}"], ["\\lim", "\\lim_{x \\to \\infty} ▮"], ["E[X]", "E[X]▮"], ["\\mathbb{P}", "\\mathbb{P}(▮)"], ["\\mathbb{R}", "\\mathbb{R}▮"], ["\\vec{v}", "\\vec{▮}"], ["\\partial", "\\frac{\\partial ▮}{\\partial x}"], ["\\leq", "\\leq ▮"], ["\\neq", "\\neq ▮"], ["\\in", "\\in ▮"], ["\\to", "\\to ▮"], ["\\Rightarrow", "\\Rightarrow ▮"], ["\\alpha", "\\alpha ▮"], ["\\lambda", "\\lambda ▮"], ["\\sigma", "\\sigma ▮"], ["\\binom{n}{k}", "\\binom{n}{k}▮"], ["\\begin{pmatrix}a&b\\\\c&d\\end{pmatrix}", "\\begin{pmatrix} ▮ & b \\\\ c & d \\end{pmatrix}"]];
 function Shown({ tex, c, big, onSize }: { tex: string; c: string; big?: boolean; onSize?: (s: { w: number; h: number } | null) => void }) {
   const box = useRef<HTMLSpanElement>(null), [bad, setBad] = useState(false), tell = useRef(onSize); tell.current = onSize;
-  useEffect(() => { let on = true; const id = setTimeout(() => void makeMath(tex, c).catch(() => null).then((m) => { if (!on) return; setBad(!m && !!tex.trim()); tell.current?.(m && { w: m.w, h: m.h }); const el = box.current; if (!el) return; if (!m) { if (!tex.trim()) el.replaceChildren(); return; } const cv = document.createElement("canvas"); cv.width = m.canvas.width; cv.height = m.canvas.height; cv.getContext("2d")!.drawImage(m.canvas, 0, 0); const h = m.h * (big ? 26 : 15); cv.style.height = `${h}px`; cv.style.width = `${(h * m.w) / m.h}px`; cv.style.maxWidth = "100%"; cv.style.objectFit = "contain"; el.replaceChildren(cv); }), big ? 120 : 0); return () => { on = false; clearTimeout(id); }; }, [tex, c, big]);
+  useEffect(() => { let on = true; const id = setTimeout(() => void makeMath(tex, c).catch(() => null).then((m) => { if (!on) return; setBad(!m && !!tex.trim()); tell.current?.(m && { w: m.w, h: m.h }); const el = box.current; if (!el) return; if (!m) { if (!tex.trim()) el.replaceChildren(); return; } const cv = document.createElement("canvas"); const h = m.h * (big ? 26 : 15), dpr = Math.min(3, window.devicePixelRatio || 1), pic = mathFor(m, ((h * m.w) / m.h) * dpr); cv.width = Math.ceil(((h * m.w) / m.h) * dpr); cv.height = Math.ceil(h * dpr); const cx = cv.getContext("2d")!; cx.imageSmoothingQuality = "high"; cx.drawImage(pic, 0, 0, cv.width, cv.height); cv.style.height = `${h}px`; cv.style.width = `${(h * m.w) / m.h}px`; cv.style.maxWidth = "100%"; cv.style.objectFit = "contain"; el.replaceChildren(cv); }), big ? 120 : 0); return () => { on = false; clearTimeout(id); }; }, [tex, c, big]);
   return <span ref={box} className="ps-math" data-bad={bad || undefined} aria-hidden />;
 }
 export function MathDialog({ tex: init, c: color, onDone, onClose }: { tex: string; c: string; onDone: (tex: string, c: string, size: { w: number; h: number }) => void; onClose: () => void }) {

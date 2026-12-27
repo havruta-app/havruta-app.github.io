@@ -3,7 +3,7 @@
  * On a phone they are at the bottom, with the less common ones behind one button. What a tool can be set to opens next
  * to it, and closes with another tap on the tool.
  */
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { ShapeKind } from "./engine/model";
 import { Ic } from "./icons";
@@ -18,14 +18,15 @@ const SHAPES: [ShapeKind, string][] = [["line", "line"], ["arrow", "arrow"], ["d
 /** Pressing a button must not take the keyboard away from a text box that is open. */
 const still = (e: React.PointerEvent | React.MouseEvent) => { if (!(e.target as Element).closest("input,select")) e.preventDefault(); };
 
-export function Toolbar({ tool, onTool, canUndo, canRedo, onUndo, onRedo, phone, dock, canPaste, onPaste, onStyle }: {
-  tool: Tool; onTool: (t: Tool) => void; canUndo: boolean; canRedo: boolean; onUndo: () => void; onRedo: () => void; phone: boolean; dock: Dock; canPaste: boolean; onPaste: () => void;
+export function Toolbar({ tool, onTool, canUndo, canRedo, onUndo, onRedo, phone, dock, quiet, canPaste, onPaste, onStyle }: {
+  tool: Tool; onTool: (t: Tool) => void; canUndo: boolean; canRedo: boolean; onUndo: () => void; onRedo: () => void; phone: boolean; dock: Dock; /** On a phone something else took the screen. */ quiet: boolean; canPaste: boolean; onPaste: () => void;
   /** A setting that also belongs to the text box in use. */ onStyle: () => void;
 }) {
   const { t } = useTranslation(), p = usePrefs(), [opts, setOpts] = useState(false), [more, setMore] = useState(false), [slot, setSlot] = useState(false), bar = useRef<HTMLDivElement>(null);
   const side = !phone && dock !== "top", set: typeof setPrefs = (x) => { setPrefs(x); onStyle(); };
+  useEffect(() => { if (phone && quiet) { setOpts(false); setMore(false); } }, [phone, quiet]);
   const has = !["math", "img"].includes(tool) && (tool !== "hand");
-  const pick = (x: Tool) => { if (x === tool) setOpts(!opts); else { onTool(x); setMore(false); } };
+  const pick = (x: Tool) => { if (x === tool) { setOpts(!opts); setMore(false); } else { onTool(x); setMore(false); if (phone && REST.includes(x)) setOpts(true); } };
   const Btn = (x: Tool) => <button key={x} type="button" className="ps-tool" aria-pressed={tool === x} data-tool-id={x} title={`${t(`pdfst.tool.${x}`)}${KEYS[x] && !phone ? ` (${KEYS[x]})` : ""}`} aria-label={t(`pdfst.tool.${x}`)} onClick={() => pick(x)}>
     <Ic n={x === "pen" ? { ball: "ball", fountain: "fountain", pencil: "pencilTip" }[p.pen] : ICON[x]} />{(x === "pen" || x === "hl") && <i className="ps-ink" style={{ background: x === "pen" ? p.c : p.hlC }} />}</button>;
   const fits = (f: Fav) => (f.pen === "hl" ? tool === "hl" && p.hlC === f.c && p.hlW === f.w : tool === "pen" && p.pen === f.pen && p.c === f.c && p.w === f.w);
@@ -43,16 +44,15 @@ export function Toolbar({ tool, onTool, canUndo, canRedo, onUndo, onRedo, phone,
   return (
     <div ref={bar} className="ps-bar" data-dock={phone ? "phone" : dock} onMouseDown={still} data-testid="ps-toolbar">
       {opts && has && <div className="ps-opts" role="group" aria-label={t("pdfst.options", { tool: t(`pdfst.tool.${tool}`) })}><Options tool={tool} set={set} slot={slot} onSlot={() => setSlot(!slot)} canPaste={canPaste} onPaste={onPaste} /></div>}
-      {phone && more && <div className="ps-opts ps-more" role="group" aria-label={t("pdfst.more")}>{REST.map(Btn)}</div>}
+      {phone && more && <div className="ps-opts ps-more" role="group" aria-label={t("pdfst.more")}>{REST.map(Btn)}<span className="ps-sep" />{p.favs.map(fav)}</div>}
       <div role="toolbar" aria-label={t("pdfst.tools")} aria-orientation={side ? "vertical" : "horizontal"} className="ps-tools">
         {!phone && <button type="button" className="ps-tool ps-grip" aria-label={t("pdfst.dock")} title={t("pdfst.dock")} onPointerDown={grip} onClick={(e) => { if (!e.detail) setPrefs({ dock: dock === "top" ? "start" : dock === "start" ? "end" : "top" }); }}><Ic n="grip" /></button>}
         <button type="button" className="ps-tool" disabled={!canUndo} onClick={onUndo} aria-label={t("pdfst.undo")} title={t("pdfst.undo")}><Ic n="undo" /></button>
         <button type="button" className="ps-tool" disabled={!canRedo} onClick={onRedo} aria-label={t("pdfst.redo")} title={t("pdfst.redo")}><Ic n="redo" /></button>
-        <span className="ps-sep" />
+        {!phone && <span className="ps-sep" />}
         {(phone ? MAIN : ORDER).map(Btn)}
         {phone && <button type="button" className="ps-tool" aria-expanded={more} aria-pressed={REST.includes(tool)} aria-label={t("pdfst.more")} onClick={() => { setMore(!more); setOpts(false); }}><Ic n={REST.includes(tool) ? ICON[tool] : "plus"} /></button>}
-        <span className="ps-sep" />
-        {p.favs.map(fav)}
+        {!phone && <><span className="ps-sep" />{p.favs.map(fav)}</>}
       </div>
     </div>
   );

@@ -14,7 +14,7 @@ import { asPictures, bake, rasters, read } from "./bake";
 import { readyMath } from "./engine/mathCanvas";
 import { commit, newId, redo, round, undo, type Assets, type Doc, type History, type Obj, type Page } from "./engine/model";
 import { changedOutside, putBeside, putOnDisk, takeDisk, type Put } from "./disk";
-import { bytesOf, draftDone, dropDraft, keepAsset, keepBase, keepDraft, pdfBlob, stampOf, waiting } from "./store";
+import { bytesOf, draftDone, dropDraft, keepAsset, keepBase, hasBase, keepDraft, pdfBlob, stampOf, tidy, waiting } from "./store";
 
 export type Save = "idle" | "draft" | "kept" | "saving" | "saved" | "error" | "clash" | "ask";
 export interface Source {
@@ -130,6 +130,7 @@ export class Session {
     if (!this.dirty || doc === this.inDraft) return;
     try {
       if (!(await db.myFiles.get(this.id))) await this.adopt();
+      if (this.based && this.base && !(await hasBase(this.id))) this.based = false;
       if (!this.based) { await keepBase(this.id, this.base, this.assets); this.based = true; }
       await keepDraft(this.id, doc, this.stamp); this.inDraft = doc;
       if (this.view.save === "draft" && this.doc === doc) this.set({ save: "kept" });
@@ -229,7 +230,7 @@ export class Session {
   }
   /** Leaving: everything into the file, now. */
   async flush() { await this.keep(); await this.save(); }
-  close() { this.live = false; clearTimeout(this.t1); clearTimeout(this.t2); void this.task?.destroy(); this.watch.unsubscribe(); this.subs.clear(); }
+  close() { this.live = false; if (this.based && !this.dirty) void dropDraft(this.id); clearTimeout(this.t1); clearTimeout(this.t2); void this.task?.destroy(); this.watch.unsubscribe(); this.subs.clear(); }
 }
 
 const where = (r?: MyFile | null) => (r?.source === "folder" ? r.path : r?.disk && (r.disk.path ?? r.name)) ?? "";
@@ -252,6 +253,7 @@ export function use(src: Source): { s: Session; leave: () => void } {
   } };
 }
 if (typeof document !== "undefined") {
+  setTimeout(() => void tidy().catch(() => {}), 8000);
   // Going to another program and back: what is waiting is written, and a file that was changed there is read again.
   document.addEventListener("visibilitychange", () => { for (const s of open.values()) void (document.visibilityState === "hidden" ? s.flush() : s.refresh(true)); });
   addEventListener("focus", () => { for (const s of open.values()) void s.refresh(true); });

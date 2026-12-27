@@ -1,7 +1,7 @@
 /** Marks on a canvas: the screen, the small page pictures and what goes into the PDF as a picture. */
 import { isRtl } from "../../staff/annotate";
 import { inkPaint, type Paint, type Seg } from "./ink";
-import { getMath } from "./mathCanvas";
+import { getMath, mathFor } from "./mathCanvas";
 import type { BoxObj, Obj, Pic, Sticky, TextBox } from "./model";
 import { shapePaint } from "./shapes";
 
@@ -86,7 +86,7 @@ export function drawBox(cx: CanvasRenderingContext2D, o: BoxObj, pics: Pics) {
   if (o.k === "text") drawText(cx, o);
   else if (o.k === "note") drawNote(cx, o);
   else if (o.k === "img") drawPic(cx, o, pics);
-  else if (o.k === "math") { const m = getMath(o.tex, o.c); if (m) cx.drawImage(m.canvas, 0, 0, o.w, o.h); }
+  else if (o.k === "math") { const m = getMath(o.tex, o.c); if (m) { const t = cx.getTransform(); cx.imageSmoothingQuality = "high"; cx.drawImage(mathFor(m, o.w * Math.hypot(t.a, t.b)), 0, 0, o.w, o.h); } }
 }
 /** One mark. The canvas is already scaled, so one unit is one point. */
 export function drawObj(cx: CanvasRenderingContext2D, o: Obj, pics: Pics) {

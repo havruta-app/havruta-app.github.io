@@ -156,3 +156,13 @@ test("a PDF in the connected folder is saved into the same file, and a change fr
   await page.getByRole("dialog").getByRole("button", { name: "דרוס עם הגרסה שלי" }).click();
   await expect(page.getByTestId("ps-save")).toContainText("נשמר בקובץ במחשב", { timeout: 15_000 }); expect(await file("size")).not.toBe(outside);
 });
+
+test("the demo summary opens with its marks, a formula and a squared page", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await enterDemo(page);
+  const [course] = await demoTable<{ id: string }>(page, "courses");
+  await go(page, `#/course/${encodeURIComponent(course.id)}?tab=materials`);
+  await page.locator("[data-course-pdfs]").getByRole("button", { name: /סיכום הרצאה 2/ }).click();
+  await expect(studio(page).getByText("1 מתוך 4")).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByTestId("ps-save")).toContainText("נשמר", { timeout: 20_000 });
+});

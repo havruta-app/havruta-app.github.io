@@ -6,7 +6,7 @@ import { FONT, heightOf, LINE, noteHeight, PAD, widthOf } from "./engine/draw";
 import { round, type Sticky, type TextBox } from "./engine/model";
 import { Ic } from "./icons";
 
-export function TextEditor({ o, px, fresh, onDone }: { o: TextBox | Sticky; px: number; fresh: boolean; onDone: (o: TextBox | Sticky | null) => void }) {
+export function TextEditor({ o, px, pw, fresh, onDone }: { o: TextBox | Sticky; px: number; /** The page's width on the screen: a note opens inside it. */ pw: number; fresh: boolean; onDone: (o: TextBox | Sticky | null) => void }) {
   const { t } = useTranslation(), [text, setText] = useState(o.text), ta = useRef<HTMLTextAreaElement>(null), last = useRef({ o, text }), over = useRef(false), [open, setOpen] = useState(o.k === "note" ? !!o.open : false);
   last.current = { o, text };
   const note = o.k === "note", fs = note ? 11 : o.fs, h = note ? Math.max(70, noteHeight({ ...o, text })) : heightOf({ ...o, text });
@@ -14,6 +14,7 @@ export function TextEditor({ o, px, fresh, onDone }: { o: TextBox | Sticky; px: 
     if (over.current) return; over.current = true;
     const { o: q, text: s } = last.current;
     if (!s.trim()) return onDone(null);
+    if (q.k === "note" && s === q.text && open === !!q.open) return onDone(q);
     if (q.k === "note") return onDone({ ...q, text: s, open, h: round(noteHeight({ ...q, text: s })) });
     const next: TextBox = { ...q, text: s };
     // A new box closes around its words, from the side they start on.
@@ -24,7 +25,7 @@ export function TextEditor({ o, px, fresh, onDone }: { o: TextBox | Sticky; px: 
   useLayoutEffect(() => { const el = ta.current!; el.focus({ preventScroll: true }); el.setSelectionRange(el.value.length, el.value.length); }, []);
   const up = useRef(false); useEffect(() => { up.current = true; return () => { up.current = false; setTimeout(() => { if (!up.current) ref.current(); }); }; }, []); // the tool was changed: what was typed stays
   return (
-    <div data-ui className={`ps-edit ${note ? "ps-edit-note" : ""}`} style={{ left: o.x * px, top: o.y * px, width: o.w * px, transform: !note && o.rot ? `rotate(${o.rot}deg)` : undefined, background: note ? o.c : o.bg }}
+    <div data-ui className={`ps-edit ${note ? "ps-edit-note" : ""}`} style={{ left: note ? Math.max(0, Math.min(o.x * px, pw - Math.max(o.w * px, 176))) : o.x * px, top: o.y * px, width: o.w * px, transform: !note && o.rot ? `rotate(${o.rot}deg)` : undefined, background: note ? o.c : o.bg }}
       onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) ref.current(); }}>
       <textarea ref={ta} value={text} dir="auto" aria-label={t(note ? "pdfst.noteText" : "pdfst.textText")} placeholder={t("pdfst.typeHere")} onChange={(e) => setText(e.target.value)} spellCheck={false}
         onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Escape" || (e.key === "Enter" && (e.ctrlKey || e.metaKey))) { e.preventDefault(); ref.current(); } }}
