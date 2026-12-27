@@ -105,6 +105,20 @@ describe("dropbox provider", () => {
     expect(String(tokenCall.init.body)).not.toContain("secret");
     expect(calls.filter((c) => c.url.endsWith("/oauth2/token")).length).toBe(1); // access token cached
   });
+  it("lists, sends and brings PDFs as real files, page after page", async () => {
+    const f = (n: string) => ({ ".tag": "file", path_display: `/summaries/חדו״א/${n}`, path_lower: `/summaries/חדו״א/${n.toLowerCase()}`, rev: `r-${n}`, size: 7, server_modified: "2026-12-20T10:00:00Z" }), args: unknown[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit) => {
+      const head = (init.headers as Record<string, string>)["Dropbox-API-Arg"]; if (head) args.push(JSON.parse(head));
+      if (url.endsWith("/oauth2/token")) return new Response(JSON.stringify({ access_token: "acc", expires_in: 14400 }));
+      if (url.endsWith("/list_folder")) return new Response(JSON.stringify({ entries: [{ ".tag": "folder", path_lower: "/summaries/חדו״א", path_display: "/summaries/חדו״א" }, f("A.pdf"), f("x.md")], cursor: "c", has_more: true }));
+      if (url.endsWith("/list_folder/continue")) return new Response(JSON.stringify({ entries: [f("b.PDF")], cursor: "c", has_more: false }));
+      if (url.endsWith("/files/upload")) return new Response(JSON.stringify(f("A.pdf")));
+      return new Response("%PDF", { status: 200 });
+    }));
+    const list = await dropbox.listPdfs!(); expect(list.map((x) => [x.path, x.rev])).toEqual([["חדו״א/A.pdf", "r-A.pdf"], ["חדו״א/b.PDF", "r-b.PDF"]]);
+    expect(await dropbox.putPdf!("חדו״א/A.pdf", new Blob(["%PDF"]), list[0].ref)).toMatchObject({ path: "חדו״א/A.pdf", ref: "/summaries/חדו״א/a.pdf" }); expect(args[0]).toMatchObject({ path: "/summaries/חדו״א/a.pdf", mode: "overwrite" });
+    expect(await (await dropbox.getPdf!(list[0].ref))!.text()).toBe("%PDF");
+  });
 });
 
 import { isMsalReturn } from "../src/cloud/msalReturn";

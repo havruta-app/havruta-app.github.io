@@ -586,6 +586,18 @@
       "pendingTitle": "Your courses are still on their way",
       "pendingBody": "Your keys are here already. One click brings your courses, groups and grades from {{name}}.",
       "pendingGo": "Bring my courses"
+    },
+    "pdfs": {
+      "on": "Keep the PDFs I write on in {{name}}, as ordinary files",
+      "hint": "A file that changed in the cloud comes back here, and if both sides changed both versions are kept. A folder for each course, inside",
+      "state_one": "One file, {{size}} MB",
+      "state_other": "{{count}} files, {{size}} MB",
+      "copies_one": "One file changed on both sides, so a copy was kept",
+      "copies_other": "{{count}} files changed on both sides, so copies were kept",
+      "skipped_one": "One file is too big",
+      "skipped_other": "{{count}} files are too big",
+      "wait": "The files go up at the next sync.",
+      "failed": "The sync did not work. We will try again at the next one."
     }
   },
   "room": {
@@ -6966,7 +6978,10 @@
       "savedAt": "Saved at {{time}}",
       "error": "Not saved. Try again",
       "clash": "There are two versions",
-      "ask": "Kept here. Allow the folder"
+      "ask": "Kept here. Write to the file too?",
+      "askHelp": "Your marks are kept in Havruta. Press to write them to the file on your computer too.",
+      "disk": "Saved to the file on your computer",
+      "where": "The file on your computer: {{path}}"
     },
     "clash": {
       "title": "The file was changed somewhere else",
@@ -7011,6 +7026,20 @@
     "createBook": "Create the notebook",
     "fromDevice": "Open a PDF from this device",
     "showAll_one": "Show the file",
-    "showAll_other": "Show all {{count}} files"
+    "showAll_other": "Show all {{count}} files",
+    "askDisk": "Your marks are kept here. To write them to the file on your computer too, the browser needs your permission.",
+    "allow": "Allow",
+    "connect": "Connect a folder on this computer",
+    "connectHelp": "PDFs you write on are saved in this folder too, with a subfolder for each course. It is the same folder the notebook uses.",
+    "openFolder": "Open the folder {{name}}",
+    "folderFailed": "We could not open the folder or the file.",
+    "connected": "The folder is connected. Files you write on will be saved in it too.",
+    "written_one": "One file was written to the folder.",
+    "written_other": "{{count}} files were written to the folder.",
+    "inFolder_one": "One PDF in the folder {{name}}",
+    "inFolder_other": "{{count}} PDFs in the folder {{name}}",
+    "phoneHint": "This browser can't write straight to a file on the device. “Save / share” sends the updated file anywhere, and cloud backup (in Settings) brings it to your computer too.",
+    "phoneCloud": "Files you write on are kept here and also reach your cloud, as ordinary PDF files.",
+    "cloudAt": "Updated in the cloud: {{date}}"
   }
 }

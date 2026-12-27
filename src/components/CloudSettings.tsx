@@ -4,6 +4,7 @@ import { cloudErrorKind } from "../cloud/errors";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { getKV, setKV } from "../db/db";
+import { PDFS_ON, type PdfsState } from "../cloud/pdfs";
 import { FILES_ON, type FilesResult } from "../cloud/files";
 import { PROVIDERS, activeProvider, FOREIGN, VAULT, setActiveProvider, syncNow, type CloudProvider, type ProviderId } from "../cloud";
 import { resetOneDrive } from "../cloud/onedrive";
@@ -139,10 +140,22 @@ export function CloudSettings() {
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={syncVault} onChange={async (e) => { setSyncVault(e.target.checked); await setKV("settings.syncVault", e.target.checked); }} />{t("settings.syncVault")}</label>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={files} onChange={async (e) => { setFiles(e.target.checked); await setKV(FILES_ON, e.target.checked); }} />{t("cloud.files.on")}</label>
         <p className="ps-6 text-xs text-slate-500">{t("cloud.files.hint")}</p>
+        {st?.account && p?.id !== "folder" && <PdfsRow name={p!.name} />}
       </div>
       {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
     </Card>
   );
+}
+
+/** The PDFs that were written on, as real files in the cloud: on or off, how many, how big and when. */
+function PdfsRow({ name }: { name: string }) {
+  const { t, i18n } = useTranslation(), on = useLiveQuery(() => getKV<boolean>(PDFS_ON, false), [], false), s = useLiveQuery(() => getKV<PdfsState | null>("cloud.pdfs.state", null), [], null), [bad, setBad] = useState(false);
+  const turn = async (v: boolean) => { await setKV(PDFS_ON, v); setBad(false); if (v) try { const p = await activeProvider(); if (p) await syncNow(p); } catch { setBad(true); } };
+  return <>
+    <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={on} onChange={(e) => void turn(e.target.checked)} />{t("cloud.pdfs.on", { name })}</label>
+    <p className="ps-6 text-xs text-slate-500">{t("cloud.pdfs.hint")} <span dir="ltr">Havruta/summaries</span></p>
+    {on && <p role="status" data-pdfs-state className="ps-6 text-xs text-slate-600">{bad ? t("cloud.pdfs.failed") : s ? `${t("cloud.pdfs.state", { count: s.count, size: (s.bytes / 1048576).toFixed(1) })} · ${t("settings.lastSync", { date: formatDate(s.at, i18n.language) })}${s.copies ? ` · ${t("cloud.pdfs.copies", { count: s.copies })}` : ""}${s.skipped ? ` · ${t("cloud.pdfs.skipped", { count: s.skipped })}` : ""}` : t("cloud.pdfs.wait")}</p>}
+  </>;
 }
 
 /** For the site owner / self-hosters: override the app ID baked in at build time. */

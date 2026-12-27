@@ -30,6 +30,8 @@ export interface MyFile {
   addedAt: number;
   /** When it was last changed in the PDF studio on this device. */
   edited?: number;
+  /** The real file on this computer it is saved to (pdf-studio/disk.ts), and the version of it this copy was made from. Stays on the device. */
+  disk?: { path?: string; own?: true; size: number; mod: number; wait?: true };
 }
 
 export const MAX_MY_FILE = 40 * 1024 * 1024;

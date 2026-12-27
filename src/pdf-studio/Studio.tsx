@@ -166,6 +166,8 @@ export default function Studio({ s, courseId, inUse, onBack, onOpen, menu = [] }
   const toggleFull = () => { const on = !full; setFull(on); if (on) void document.documentElement.requestFullscreen?.().catch(() => { /* an iPhone: the app's own bars go, the browser's stay */ }); else if (document.fullscreenElement) void document.exitFullscreen().catch(() => {}); };
   useEffect(() => { document.documentElement.toggleAttribute("data-ps-full", full); return () => document.documentElement.removeAttribute("data-ps-full"); }, [full]);
   useEffect(() => { if (view.save === "clash") setClash(true); }, [view.save]);
+  const asked = useRef(false);
+  useEffect(() => { if (view.save === "ask" && !asked.current) { asked.current = true; toast(t("pdfst.askDisk"), 12_000, { label: t("pdfst.allow"), run: () => void s.allow() }); } }, [view.save, s, t]);
   useEffect(() => { if (reading) { setToolNow("hand"); setSel(null); } }, [reading]);
   useEffect(() => { if (view.pictures) toast(t("pdfst.asPictures"), 8000); }, [view.pictures, t]);
   useEffect(() => { if (sel && !pageOf(sel.page)?.objs.some((o) => sel.ids.includes(o.id))) setSel(null); }, [doc]); // eslint-disable-line react-hooks/exhaustive-deps

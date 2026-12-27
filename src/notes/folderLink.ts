@@ -194,6 +194,7 @@ async function scanOne(l: FolderLink, courses: CourseLike[], manual: Record<stri
     const { courseId, base, dir } = place;
     seen.add(f.path);
     const old = byPath.get(f.path);
+    if (old?.disk?.wait) continue; // written on here and not in the file yet: the studio settles it
     if (old && old.courseId === courseId && old.size === f.file.size && old.lastModified === f.file.lastModified && old.dir === dir && old.base === base) continue;
     try {
       const rec: MyFile = await toMyFile(f.file, courseId, { id: old?.id, source: "folder", link, path: f.path, base, dir, addedAt: old?.addedAt ?? Date.now() });

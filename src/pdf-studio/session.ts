@@ -5,6 +5,7 @@
  * Saving has two steps. Within a second of a change the marks are kept on the device. When the hand rests for a few
  * seconds (or at once with Ctrl+S, on closing and when the app goes to the background) they are written into the file.
  */
+import { liveQuery } from "dexie";
 import type { PDFDocumentLoadingTask, PDFDocumentProxy } from "pdfjs-dist";
 import { db } from "../db/db";
 import type { MyFile } from "../notes/myFiles";
@@ -12,6 +13,7 @@ import { openPdf } from "../study/pdfjs";
 import { asPictures, bake, rasters, read } from "./bake";
 import { readyMath } from "./engine/mathCanvas";
 import { commit, newId, redo, round, undo, type Assets, type Doc, type History, type Obj, type Page } from "./engine/model";
+import { changedOutside, putBeside, putOnDisk, takeDisk, type Put } from "./disk";
 import { bytesOf, draftDone, dropDraft, keepAsset, keepBase, keepDraft, pdfBlob, stampOf, waiting } from "./store";
 
 export type Save = "idle" | "draft" | "kept" | "saving" | "saved" | "error" | "clash" | "ask";
@@ -21,18 +23,20 @@ export interface Source {
   /** The bytes of a file that has no record yet. */
   load?: () => Promise<Blob>;
 }
-export interface View { ready: boolean; error: null | "open" | "password" | "gone"; history: History; save: Save; savedAt: number; name: string; /** Your copy of a course file. */ rec: boolean; tick: number; pictures: boolean }
+export interface View { ready: boolean; error: null | "open" | "password" | "gone"; history: History; save: Save; savedAt: number; name: string; /** Your copy of a course file. */ rec: boolean; tick: number; pictures: boolean; /** Its path in the folder on this computer, or its name when it was chosen by itself. */ disk: string }
 
+let cloud = 0;
 const DRAFT_MS = 800, BAKE_MS = 4000, BAKE_MAX = 30_000;
 const EMPTY: Doc = { v: 1, pages: [] };
 
 export class Session {
-  view: View = { ready: false, error: null, history: { doc: EMPTY, undo: [], redo: [] }, save: "idle", savedAt: 0, name: "", rec: false, tick: 0, pictures: false };
+  view: View = { ready: false, error: null, history: { doc: EMPTY, undo: [], redo: [] }, save: "idle", savedAt: 0, name: "", rec: false, tick: 0, pictures: false, disk: "" };
   pdf: PDFDocumentProxy | null = null;
   pics = new Map<string, HTMLCanvasElement>();
   assets: Assets = {};
   /** Set when the file changed outside while there are marks that are not in it: the screen asks what to do. */
   clash: MyFile | null = null;
+  /** The other version is the file on the computer. */ onDisk = false;
   private base: Uint8Array | null = null;
   private task: PDFDocumentLoadingTask | null = null;
   private subs = new Set<() => void>();
@@ -40,7 +44,11 @@ export class Session {
   /** The marks as they are in the file. */ private inFile: Doc | null = null; private inDraft: Doc | null = null;
   private t1 = 0; private t2 = 0; private first = 0; private job: Promise<void> | null = null;
   users = 0; private live = true;
-  constructor(readonly src: Source) { this.view.name = src.name; void this.open(); }
+  private watch: { unsubscribe(): void };
+  constructor(readonly src: Source) {
+    this.view.name = src.name; void this.open();
+    this.watch = liveQuery(() => db.myFiles.get(src.id)).subscribe({ next: () => void this.refresh(), error: () => {} }); // a sync or a folder that was read again
+  }
 
   subscribe = (f: () => void) => { this.subs.add(f); return () => { this.subs.delete(f); }; };
   get = () => this.view;
@@ -50,7 +58,9 @@ export class Session {
 
   private async open() {
     try {
-      const rec = await db.myFiles.get(this.id);
+      let rec = await db.myFiles.get(this.id);
+      const out = rec && (await changedOutside(rec).catch(() => null)), held = rec && (rec.disk?.wait || !!(await waiting(this.id)));
+      if (rec && out && !held) rec = await takeDisk(rec, out); // only the file changed: it is simply newer
       const blob = rec?.blob ?? (await this.src.load?.());
       if (!blob) return this.set({ error: "gone" });
       const draft = rec ? await waiting(this.id) : null;
@@ -58,9 +68,9 @@ export class Session {
       if (draft) {
         await this.show(draft.base, draft.doc, draft.assets, true);
         // The file was replaced from outside while marks were waiting: neither is thrown away.
-        if (rec && draft.stamp && draft.stamp !== this.stamp) { this.clash = rec; this.set({ save: "clash" }); } else this.later();
-      } else { const o = await read(await bytesOf(blob)); await this.show(o.base, o.doc, o.assets, false); }
-      this.set({ rec: !!rec, name: rec?.name ?? this.src.name, savedAt: rec?.edited ?? 0 });
+        if (rec && out) this.other(rec, out); else if (rec && draft.stamp && draft.stamp !== this.stamp) { this.clash = rec; this.onDisk = false; this.set({ save: "clash" }); } else this.later();
+      } else { const o = await read(await bytesOf(blob)); await this.show(o.base, o.doc, o.assets, false); if (rec && out && held) this.other(rec, out); else if (rec?.disk?.wait) void this.allow(false); }
+      this.set({ rec: !!rec, name: rec?.name ?? this.src.name, savedAt: rec?.edited ?? 0, disk: where(rec) });
     } catch (e) {
       if (!this.live) return;
       const name = (e as Error).name; console.warn("pdf studio", name);
@@ -112,8 +122,6 @@ export class Session {
     this.first ||= Date.now(); clearTimeout(this.t2);
     this.t2 = window.setTimeout(() => void this.save(), Math.max(0, Math.min(BAKE_MS, this.first + BAKE_MAX - Date.now())));
   }
-  /** Saved straight into a real file on the computer. */
-  get onDisk() { return false; }
   get dirty() { return this.view.ready && this.doc !== this.inFile; }
 
   /** Step one: the marks on this device. */
@@ -161,35 +169,70 @@ export class Session {
       const bytes = await this.bytes(), rec = await db.myFiles.get(this.id);
       if (!rec) throw new Error("GONE");
       if (stampOf(rec) !== this.stamp) { this.clash = rec; this.set({ save: "clash" }); return; }
-      await this.store(rec, bytes, doc);
+      const r = await putOnDisk(rec, pdfBlob(bytes));
+      if (r.k === "clash") { this.other(rec, r.file); return; }
+      await this.store(rec, bytes, doc, r);
     } catch (e) { console.warn("pdf save", (e as Error).message); this.set({ save: "error" }); }
   }
-  private async store(rec: MyFile, bytes: Uint8Array, doc: Doc) {
-    const now = Date.now(), blob = pdfBlob(bytes), next: MyFile = { ...rec, blob, size: blob.size, lastModified: now, edited: now };
+  /** The file on the computer is not the one these marks were made on. */
+  private other(rec: MyFile, file: File) { this.clash = { ...rec, blob: file, size: file.size, lastModified: file.lastModified }; this.onDisk = true; this.set({ save: "clash" }); }
+  private async store(rec: MyFile, bytes: Uint8Array, doc: Doc, r: Put) {
+    const now = Date.now(), blob = pdfBlob(bytes), known = rec.disk ?? (rec.source === "folder" ? { size: rec.size, mod: rec.lastModified ?? 0 } : undefined), late = r.k === "ask" || r.k === "away";
+    const next: MyFile = { ...rec, blob, size: r.k === "ok" ? r.size : blob.size, lastModified: r.k === "ok" ? r.mod : now, edited: now, ...(r.k === "ok" ? { disk: r.disk } : late && known ? { disk: { ...known, wait: true as const } } : {}) };
     await db.myFiles.put(next); this.stamp = stampOf(next); this.inFile = doc;
     if (this.doc === doc) { await draftDone(this.id, this.stamp); this.inDraft = doc; } else await keepDraft(this.id, this.doc, this.stamp);
-    this.set({ save: this.doc === doc ? "saved" : "draft", savedAt: now });
+    this.set({ save: this.doc !== doc ? "draft" : late ? "ask" : "saved", savedAt: now, disk: where(next) });
+    clearTimeout(cloud); cloud = window.setTimeout(() => void import("../cloud").then((m) => m.pdfsSoon()).catch((e) => console.warn("pdf cloud", (e as Error).message)), 15_000);
+  }
+  /** What is kept here goes into the file on the computer. From a click, the browser may ask for permission. */
+  async allow(ask = true) {
+    if (this.dirty) await this.save();
+    const rec = await db.myFiles.get(this.id); if (!rec || this.view.save === "clash") return;
+    const r = await putOnDisk(rec, rec.blob, { ask });
+    if (r.k === "clash") return this.other(rec, r.file);
+    if (r.k !== "ok") { if (!this.dirty) this.set({ save: "ask" }); return; }
+    const next = { ...rec, disk: r.disk, size: r.size, lastModified: r.mod }; await db.myFiles.put(next);
+    if (this.stamp === stampOf(rec)) this.stamp = stampOf(next);
+    if (!this.dirty) { await draftDone(this.id, this.stamp); this.set({ save: "saved", disk: where(next) }); }
   }
 
   /** Two versions: keep mine in a file of its own, write mine over the other, or take the other one. */
   async settle(how: "copy" | "mine" | "theirs"): Promise<string> {
-    const theirs = this.clash ?? (await db.myFiles.get(this.id)); this.clash = null;
-    if (how === "mine") { if (theirs) this.stamp = stampOf(theirs); this.set({ save: "draft" }); await this.save(); return this.id; }
-    let id = this.id;
-    if (how === "copy" && theirs) {
-      const { freeTitle } = await import("../notes/tree"), bytes = await this.bytes(), blob = pdfBlob(bytes), now = Date.now(), bare = theirs.name.replace(/\.pdf$/i, "");
-      const names = (await db.myFiles.where("courseId").equals(theirs.courseId).toArray()).map((f) => f.name.replace(/\.pdf$/i, ""));
-      id = crypto.randomUUID(); await db.myFiles.put({ id, courseId: theirs.courseId, name: `${freeTitle(bare, names)}.pdf`, mime: "application/pdf", kind: "pdf", size: blob.size, blob, text: theirs.text, source: "import", addedAt: now, lastModified: now, edited: now });
+    const other = this.clash ?? (await db.myFiles.get(this.id)), disk = this.onDisk; let id = this.id;
+    if (how === "mine") {
+      if (!other) return id;
+      if (disk) {
+        const rec = (await db.myFiles.get(id))!, bytes = await this.bytes(), doc = this.doc, r = await putOnDisk(rec, pdfBlob(bytes), { ask: true, force: true });
+        this.clash = null; this.onDisk = false; await this.store(rec, bytes, doc, r); return id;
+      }
+      this.clash = null; this.stamp = stampOf(other); this.set({ save: "draft" });
+      if (this.dirty) await this.save(); else this.set({ save: "saved" }); return id;
     }
-    await dropDraft(this.id); this.set({ ready: false, save: "idle" }); await this.open();
+    if (how === "copy" && other) {
+      const { freeTitle } = await import("../notes/tree"), bytes = await this.bytes(), blob = pdfBlob(bytes), now = Date.now(), bare = other.name.replace(/\.pdf$/i, "");
+      const names = (await db.myFiles.where("courseId").equals(other.courseId).toArray()).map((f) => f.name.replace(/\.pdf$/i, ""));
+      const beside = disk ? await putBeside(other, blob).catch(() => ({})) : {};
+      id = crypto.randomUUID(); await db.myFiles.put({ id, courseId: other.courseId, name: `${freeTitle(bare, names)}.pdf`, mime: "application/pdf", kind: "pdf", size: blob.size, blob, text: other.text, source: "import", addedAt: now, lastModified: now, edited: now, ...beside });
+    }
+    this.clash = null; this.onDisk = false; await dropDraft(this.id);
+    if (disk && other) { const rec = await db.myFiles.get(this.id); if (rec) await takeDisk(rec, other.blob as File); }
+    this.set({ ready: false, save: "idle" }); await this.open();
     return id;
   }
   /** The file may have been replaced while nobody was looking (a folder read again, a sync). */
-  async refresh() { if (!this.view.ready || this.dirty || this.job) return; const r = await db.myFiles.get(this.id); if (r && this.stamp && stampOf(r) !== this.stamp && !this.dirty) { await dropDraft(this.id); this.stamp = ""; await this.open(); } }
+  refresh(disk = false): Promise<void> { return (this.looking = this.looking.then(() => this.look(disk)).catch(() => {})); }
+  private looking: Promise<void> = Promise.resolve();
+  private async look(disk: boolean) {
+    if (!this.live || !this.view.ready || this.dirty || this.job || this.view.save === "clash") return; let r = await db.myFiles.get(this.id);
+    if (r && disk) { const out = await changedOutside(r).catch(() => null); if (this.dirty || this.job) return; if (out) { if (r.disk?.wait) return this.other(r, out); r = await takeDisk(r, out); } }
+    if (r && this.stamp && stampOf(r) !== this.stamp && !this.dirty) { await dropDraft(this.id); this.stamp = ""; await this.open(); }
+  }
   /** Leaving: everything into the file, now. */
   async flush() { await this.keep(); await this.save(); }
-  close() { this.live = false; clearTimeout(this.t1); clearTimeout(this.t2); void this.task?.destroy(); this.subs.clear(); }
+  close() { this.live = false; clearTimeout(this.t1); clearTimeout(this.t2); void this.task?.destroy(); this.watch.unsubscribe(); this.subs.clear(); }
 }
+
+const where = (r?: MyFile | null) => (r?.source === "folder" ? r.path : r?.disk && (r.disk.path ?? r.name)) ?? "";
 
 /* ---------- the open files ---------- */
 const open = new Map<string, Session>();
@@ -198,7 +241,7 @@ const KEEP = 3;
 export function use(src: Source): { s: Session; leave: () => void } {
   let s = open.get(src.id);
   if (s?.view.error) { s.close(); open.delete(src.id); s = undefined; }
-  if (!s) open.set(src.id, (s = new Session(src))); else { open.delete(src.id); open.set(src.id, s); void s.refresh(); } // newest last
+  if (!s) open.set(src.id, (s = new Session(src))); else { open.delete(src.id); open.set(src.id, s); void s.refresh(true); } // newest last
   s.users++; const mine = s; let left = false;
   return { s, leave: () => {
     if (left) return; left = true; mine.users--;
@@ -209,9 +252,9 @@ export function use(src: Source): { s: Session; leave: () => void } {
   } };
 }
 if (typeof document !== "undefined") {
-  const all = () => { for (const s of open.values()) void s.flush(); };
-  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") all(); });
+  // Going to another program and back: what is waiting is written, and a file that was changed there is read again.
+  document.addEventListener("visibilitychange", () => { for (const s of open.values()) void (document.visibilityState === "hidden" ? s.flush() : s.refresh(true)); });
+  addEventListener("focus", () => { for (const s of open.values()) void s.refresh(true); });
   addEventListener("pagehide", () => { for (const s of open.values()) void s.keep(); });
 }
-/** The file changed from outside (a folder was read again, a sync): an open one with nothing waiting shows the new version. */
 export const openSession = (id: string) => open.get(id);

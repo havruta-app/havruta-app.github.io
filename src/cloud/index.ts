@@ -13,6 +13,7 @@ import { folder } from "./folder";
 import { keepCopy } from "../backup/copies";
 import { captureLook, applySyncedLook } from "./look";
 import { syncFiles, type FilesResult } from "./files";
+import type { PdfsState } from "./pdfs";
 import { CloudConflict, MAX_SHARE_BYTES, type CloudFile, type CloudProvider, type ProviderId } from "./types";
 
 export const PROVIDERS: CloudProvider[] = [gdrive, onedrive, dropbox, folder];
@@ -23,7 +24,7 @@ export const providerById = (id: ProviderId | null | undefined) => PROVIDERS.fin
 export async function activeProvider(): Promise<CloudProvider | null> { return providerById(await getKV<ProviderId | null>("cloud.active", null)); }
 export async function setActiveProvider(id: ProviderId | null) { await setKV("cloud.active", id); }
 
-export interface SyncResult { pulled: boolean; files?: FilesResult; /** The backup went through, the files did not. */ filesError?: unknown; /** Keys and grades there belong to another code, and were left alone. */ foreign?: boolean }
+export interface SyncResult { pulled: boolean; files?: FilesResult; /** The backup went through, the files did not. */ filesError?: unknown; pdfs?: PdfsState | null; pdfsError?: unknown; /** Keys and grades there belong to another code, and were left alone. */ foreign?: boolean }
 
 export interface SyncOptions {
   /** The student chose to give up the other device's keys and put this device's in their place. */
@@ -98,6 +99,7 @@ async function syncLocked(p: CloudProvider, o: SyncOptions = {}, attempt = 0): P
   if (remote) await applySyncedLook().catch((e) => console.warn("look", e));
   const out: SyncResult = { pulled: !!remote, foreign };
   try { out.files = await syncFiles(p); } catch (e) { out.filesError = e; console.warn("files sync failed", e); }
+  if (await getKV<boolean>("settings.syncPdfs", false)) try { out.pdfs = await (await import("./pdfs")).syncPdfs(p); } catch (e) { out.pdfsError = e; console.warn("pdf sync failed", e); }
   return out;
 }
 
@@ -148,6 +150,13 @@ export async function saveToCloud(fileName: string, text: string): Promise<strin
   if (!p || !(await p.connected())) throw new Error("NO_CLOUD");
   await p.saveText(fileName, text);
   return p.name;
+}
+
+/** Right after a PDF was written on: only the PDFs, when it needs no window. */
+export async function pdfsSoon(): Promise<void> {
+  if (isDemo() || !navigator.onLine || !(await getKV<boolean>("settings.syncPdfs", false))) return;
+  const p = await activeProvider(); if (!p || !(await p.connected()) || !(await p.silentReady())) return;
+  await withTabLock("havruta-cloud-sync", async () => (await import("./pdfs")).syncPdfs(p), { wait: true });
 }
 
 let timer: ReturnType<typeof setInterval> | undefined;

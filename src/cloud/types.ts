@@ -13,6 +13,9 @@ export class CloudNotConfigured extends Error {
   constructor(public provider: ProviderId) { super("NOT_CONFIGURED"); }
 }
 
+/** One PDF in the cloud. `rev` changes with its content. */
+export interface CloudPdf { path: string; ref: string; rev: string; size: number; mod: number }
+
 /**
  * A place the user chooses for backups and saved summaries.
  * Every provider works from the browser alone: OAuth with PKCE or the
@@ -40,6 +43,10 @@ export interface CloudProvider {
   putFile?(name: string, data: Blob): Promise<void>;
   getFile?(name: string): Promise<Blob | null>;
   removeFile?(name: string): Promise<void>;
+  /** The student's PDFs as real files (cloud/pdfs.ts), in summaries/<course>/. `path` is "<course>/<name>.pdf"; `ref` is a file that is there already. */
+  listPdfs?(): Promise<CloudPdf[]>;
+  putPdf?(path: string, data: Blob, ref?: string): Promise<CloudPdf>;
+  getPdf?(ref: string): Promise<Blob | null>;
   /** Upload a file under shared/ and return a view link anyone with the link can open. Absent when the provider cannot make links. */
   shareFile?(file: File): Promise<Attachment>;
 }

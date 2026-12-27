@@ -133,3 +133,26 @@ test.describe("fingers", () => {
     await expect.poll(top).toBeGreaterThan(was + 60); expect(await marks(page)).toEqual(["ball", "ball"]);
   });
 });
+
+test("a PDF in the connected folder is saved into the same file, and a change from outside is asked about", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 850 });
+  await enterDemo(page);
+  const [course] = await demoTable<{ id: string; fullname: string }>(page, "courses");
+  // The browser's private folder stands in for one on the disk: the same handles and the same way of writing.
+  const file = (what: "size" | "write", b?: number[]) => page.evaluate(async ([name, what, b]) => {
+    const d = await (await (await navigator.storage.getDirectory()).getDirectoryHandle("Uni", { create: true })).getDirectoryHandle(name as string, { create: true }), f = await d.getFileHandle("סיכום.pdf", { create: true });
+    if (what === "write") { const w = await f.createWritable(); await w.write(new Uint8Array(b as number[])); await w.close(); } return (await f.getFile()).size;
+  }, [course.fullname.replace(/[\\/:*?"<>|]/g, "_"), what, b] as const);
+  const was = await file("write", [...pdf(2)]);
+  await page.evaluate(async () => { const handle = await (await navigator.storage.getDirectory()).getDirectoryHandle("Uni"), db: IDBDatabase = await new Promise((ok) => { const q = indexedDB.open("HavrutaDemoDB"); q.onsuccess = () => ok(q.result); }); await new Promise((ok) => { const tx = db.transaction("kv", "readwrite"); tx.objectStore("kv").put({ key: "cloud.notesdisk", value: { name: "Uni", handle, since: Date.now() } }); tx.oncomplete = ok; }); db.close(); });
+  await page.reload(); await settle(page); await go(page, `#/course/${encodeURIComponent(course.id)}?tab=materials`);
+  await page.locator("[data-course-pdfs] details").getByRole("button", { name: "סיכום" }).click();
+  await expect(studio(page).locator("[data-page]").first()).toBeVisible({ timeout: 20_000 }); await settle(page);
+  const b = await pageBox(page), stroke = async (y: number) => { await page.keyboard.press("p"); await drag(page, [[b.x + 100, b.y + y], [b.x + 260, b.y + y + 40]]); };
+  await stroke(200); await page.keyboard.press("Control+s"); await expect(page.getByTestId("ps-save")).toContainText("נשמר בקובץ במחשב", { timeout: 15_000 });
+  const now = await file("size"); expect(now).toBeGreaterThan(was);
+  await stroke(300); const outside = await file("write", [...pdf(3)]); await page.keyboard.press("Control+s");
+  await expect(page.getByRole("dialog")).toContainText("שמור כעותק חדש"); expect(await file("size")).toBe(outside);
+  await page.getByRole("dialog").getByRole("button", { name: "דרוס עם הגרסה שלי" }).click();
+  await expect(page.getByTestId("ps-save")).toContainText("נשמר בקובץ במחשב", { timeout: 15_000 }); expect(await file("size")).not.toBe(outside);
+});

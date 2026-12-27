@@ -5,7 +5,7 @@
 import { stopOr } from "../util/timeout";
 import { db, getKV, setKV } from "../db/db";
 import { errorTag } from "./errors";
-import { CloudConflict, CloudNotConfigured, safeFileName, type CloudFile, type CloudProvider } from "./types";
+import { CloudConflict, CloudNotConfigured, safeFileName, type CloudFile, type CloudPdf, type CloudProvider } from "./types";
 
 export const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
 const API = "https://www.googleapis.com/drive/v3";
@@ -158,6 +158,20 @@ async function uploadBinary(file: File, folder: string): Promise<string> {
   return (await res.json()).id as string;
 }
 
+interface DriveFile { id: string; name: string; parents?: string[]; md5Checksum?: string; size?: string; modifiedTime?: string }
+const PDF_FIELDS = "id,name,parents,md5Checksum,size,modifiedTime";
+const asPdf = (f: DriveFile, dir: string): CloudPdf => ({ path: `${dir}/${f.name}`, ref: f.id, rev: f.md5Checksum ?? f.modifiedTime ?? "", size: Number(f.size ?? 0), mod: Date.parse(f.modifiedTime ?? "") || 0 });
+async function every(query: string, fields: string): Promise<DriveFile[]> {
+  const out: DriveFile[] = []; let page = "";
+  do {
+    const res = await api(`${API}/files?q=${encodeURIComponent(query)}&fields=nextPageToken,files(${fields})&pageSize=1000&spaces=drive${page && `&pageToken=${encodeURIComponent(page)}`}`);
+    if (!res.ok) throw new Error(`Google Drive ${res.status} ${await errorTag(res)}`);
+    const j = await res.json(); out.push(...(j.files ?? [])); page = j.nextPageToken ?? "";
+  } while (page);
+  return out;
+}
+const summaries = async () => findOrCreateFolder("summaries", await findOrCreateFolder("Havruta"));
+
 export const gdrive: CloudProvider = {
   id: "gdrive",
   name: "Google Drive",
@@ -204,6 +218,22 @@ export const gdrive: CloudProvider = {
   async removeFile(name) {
     const f = await findFile(name, await findOrCreateFolder("files", await findOrCreateFolder("Havruta")));
     if (f) await api(`${API}/files/${f.id}`, { method: "DELETE" });
+  },
+  async listPdfs() {
+    const top = await summaries(), dirs = new Map((await every(`mimeType='${FOLDER_MIME}' and '${top}' in parents and trashed=false`, "id,name")).map((d) => [d.id, d.name]));
+    return (await every("mimeType='application/pdf' and trashed=false", PDF_FIELDS)).flatMap((f) => { const dir = dirs.get(f.parents?.[0] ?? ""); return dir ? [asPdf(f, dir)] : []; });
+  },
+  async putPdf(path, data, ref) {
+    const [dir, name] = path.split("/"), up = await upload(name, ref ? "" : await findOrCreateFolder(dir, await summaries()), data, "application/pdf", ref);
+    if (!up.ok) throw new Error(`Google Drive ${up.status} ${await errorTag(up)}`);
+    const res = await api(`${API}/files/${(await up.json()).id}?fields=${PDF_FIELDS}`);
+    if (!res.ok) throw new Error(`Google Drive ${res.status} ${await errorTag(res)}`);
+    return asPdf(await res.json(), dir);
+  },
+  async getPdf(ref) {
+    const res = await api(`${API}/files/${ref}?alt=media`); if (res.status === 404) return null;
+    if (!res.ok) throw new Error(`Google Drive ${res.status} ${await errorTag(res)}`);
+    return res.blob();
   },
   async saveText(fileName, text) {
     const folder = await findOrCreateFolder("summaries", await findOrCreateFolder("Havruta"));

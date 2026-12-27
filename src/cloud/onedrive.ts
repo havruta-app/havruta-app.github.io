@@ -3,7 +3,7 @@ import { stopOr, within } from "../util/timeout";
 import type { PublicClientApplication } from "@azure/msal-browser";
 import { errorTag } from "./errors";
 import { getKV } from "../db/db";
-import { CloudConflict, CloudNotConfigured, safeFileName, type CloudFile, type CloudProvider } from "./types";
+import { CloudConflict, CloudNotConfigured, safeFileName, type CloudFile, type CloudPdf, type CloudProvider } from "./types";
 
 const SCOPES = ["Files.ReadWrite.AppFolder", "User.Read"];
 const GRAPH = "https://graph.microsoft.com/v1.0";
@@ -50,6 +50,30 @@ async function graph(path: string, init: RequestInit = {}) {
   return fetch(`${GRAPH}${path}`, { ...init, signal: stopOr(init.signal, init.body instanceof Blob ? 30 * 60_000 : 120_000), headers: { ...(init.headers ?? {}), authorization: `Bearer ${await token(true)}` } });
 }
 
+interface Item { id: string; name: string; size: number; cTag?: string; eTag?: string; lastModifiedDateTime?: string; folder?: object; file?: { hashes?: { quickXorHash?: string } } }
+const asPdf = (f: Item, dir: string): CloudPdf => ({ path: `${dir}/${f.name}`, ref: f.id, rev: f.file?.hashes?.quickXorHash ?? f.cTag ?? f.eTag ?? "", size: f.size, mod: Date.parse(f.lastModifiedDateTime ?? "") || 0 });
+/** Above 4 MB Graph's docs ask for an upload session: one PUT to the address it gives (no token there). */
+async function send(at: string, data: Blob): Promise<Item> {
+  let res: Response;
+  if (data.size <= 4 * 1024 * 1024) res = await graph(`${at}/content`, { method: "PUT", headers: { "content-type": "application/octet-stream" }, body: data });
+  else {
+    const s = await graph(`${at}/createUploadSession`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ item: { "@microsoft.graph.conflictBehavior": "replace" } }) });
+    if (!s.ok) throw new Error(`OneDrive ${s.status} ${await errorTag(s)}`);
+    res = await fetch((await s.json()).uploadUrl, { method: "PUT", headers: { "content-range": `bytes 0-${data.size - 1}/${data.size}` }, body: data });
+  }
+  if (!res.ok) throw new Error(`OneDrive ${res.status} ${await errorTag(res)}`);
+  return res.json();
+}
+async function children(at: string): Promise<Item[]> {
+  const out: Item[] = []; let next = `${at}/children?$top=200`;
+  while (next) {
+    const res = await graph(next); if (res.status === 404) return out;
+    if (!res.ok) throw new Error(`OneDrive ${res.status} ${await errorTag(res)}`);
+    const j = await res.json(); out.push(...(j.value ?? [])); next = String(j["@odata.nextLink"] ?? "").replace(GRAPH, "");
+  }
+  return out;
+}
+
 export const onedrive: CloudProvider = {
   id: "onedrive",
   name: "OneDrive",
@@ -89,16 +113,7 @@ export const onedrive: CloudProvider = {
     if (!res.ok) throw new Error(`OneDrive ${res.status} ${await errorTag(res)}`);
   },
   async putFile(name, data) {
-    // Above 4 MB Graph's docs ask for an upload session: one PUT to the address it gives (no token there).
-    const at = `/me/drive/special/approot:/files/${encodeURIComponent(name)}:`;
-    let res: Response;
-    if (data.size <= 4 * 1024 * 1024) res = await graph(`${at}/content`, { method: "PUT", headers: { "content-type": "application/octet-stream" }, body: data });
-    else {
-      const s = await graph(`${at}/createUploadSession`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ item: { "@microsoft.graph.conflictBehavior": "replace" } }) });
-      if (!s.ok) throw new Error(`OneDrive ${s.status} ${await errorTag(s)}`);
-      res = await fetch((await s.json()).uploadUrl, { method: "PUT", headers: { "content-range": `bytes 0-${data.size - 1}/${data.size}` }, body: data });
-    }
-    if (!res.ok) throw new Error(`OneDrive ${res.status} ${await errorTag(res)}`);
+    await send(`/me/drive/special/approot:/files/${encodeURIComponent(name)}:`, data);
   },
   async getFile(name) {
     const meta = await graph(`/me/drive/special/approot:/files/${encodeURIComponent(name)}`);
@@ -109,6 +124,21 @@ export const onedrive: CloudProvider = {
     return res.blob();
   },
   async removeFile(name) { await graph(`/me/drive/special/approot:/files/${encodeURIComponent(name)}`, { method: "DELETE" }); },
+  async listPdfs() {
+    const out: CloudPdf[] = [];
+    for (const d of await children("/me/drive/special/approot:/summaries:")) if (d.folder) out.push(...(await children(`/me/drive/items/${d.id}`)).filter((f) => f.file && /\.pdf$/i.test(f.name)).map((f) => asPdf(f, d.name)));
+    return out;
+  },
+  async putPdf(path, data, ref) {
+    const [dir, name] = path.split("/");
+    return { ...asPdf(await send(ref ? `/me/drive/items/${ref}` : `/me/drive/special/approot:/summaries/${encodeURIComponent(dir)}/${encodeURIComponent(name)}:`, data), dir), path };
+  },
+  async getPdf(ref) {
+    const meta = await graph(`/me/drive/items/${ref}`); if (meta.status === 404) return null;
+    if (!meta.ok) throw new Error(`OneDrive ${meta.status} ${await errorTag(meta)}`);
+    const res = await fetch((await meta.json())["@microsoft.graph.downloadUrl"], { signal: within(120_000) }); if (!res.ok) throw new Error(`OneDrive ${res.status}`);
+    return res.blob();
+  },
   async saveText(fileName, text) {
     const res = await graph(`/me/drive/special/approot:/summaries/${encodeURIComponent(safeFileName(fileName))}.md:/content`, {
       method: "PUT", headers: { "content-type": "text/markdown" }, body: text,

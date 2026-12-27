@@ -8,7 +8,7 @@ import { errorTag } from "./errors";
 import { parseJson } from "../lib/safe";
 import { authorizeInPopup, pkcePair, redirectUri } from "./pkce";
 import { secrets } from "./secrets";
-import { CloudConflict, CloudNotConfigured, safeFileName, type CloudFile, type CloudProvider } from "./types";
+import { CloudConflict, CloudNotConfigured, safeFileName, type CloudFile, type CloudPdf, type CloudProvider } from "./types";
 
 const REFRESH = "cloud:dropbox:refresh";
 const ACCOUNT = "cloud.dropbox.account";
@@ -47,6 +47,9 @@ async function isConflict(res: Response) {
   const text = await res.clone().text();
   return text.includes("conflict");
 }
+
+interface DropFile { ".tag"?: string; path_display: string; path_lower: string; rev: string; size: number; server_modified: string }
+const asPdf = (f: DropFile): CloudPdf => ({ path: f.path_display.split("/").slice(2).join("/"), ref: f.path_lower, rev: f.rev, size: f.size, mod: Date.parse(f.server_modified) || 0 });
 
 export const dropbox: CloudProvider = {
   id: "dropbox",
@@ -120,6 +123,27 @@ export const dropbox: CloudProvider = {
   },
   async removeFile(name) {
     await api("https://api.dropboxapi.com/2/files/delete_v2", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ path: `/files/${name}` }) });
+  },
+  async listPdfs() {
+    const out: CloudPdf[] = [], ask = (where: string, body: object) => api(`https://api.dropboxapi.com/2/files/${where}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    let res = await ask("list_folder", { path: "/summaries", recursive: true, limit: 2000 }); if (res.status === 409) return []; // no such folder yet
+    for (;;) {
+      if (!res.ok) throw new Error(`Dropbox ${res.status} ${await errorTag(res)}`);
+      const j = await res.json() as { entries: DropFile[]; cursor: string; has_more: boolean };
+      out.push(...j.entries.filter((f) => f[".tag"] === "file" && /\.pdf$/i.test(f.path_lower)).map(asPdf));
+      if (!j.has_more) return out; res = await ask("list_folder/continue", { cursor: j.cursor });
+    }
+  },
+  async putPdf(path, data, ref) {
+    const res = await api("https://content.dropboxapi.com/2/files/upload", { method: "POST", headers: { "content-type": "application/octet-stream", "Dropbox-API-Arg": apiArg({ path: ref ?? `/summaries/${path}`, mode: "overwrite", mute: true }) }, body: data });
+    if (!res.ok) throw new Error(`Dropbox ${res.status} ${await errorTag(res)}`);
+    return { ...asPdf(await res.json()), path };
+  },
+  async getPdf(ref) {
+    const res = await api("https://content.dropboxapi.com/2/files/download", { method: "POST", headers: { "Dropbox-API-Arg": apiArg({ path: ref }) } });
+    if (res.status === 409) return null;
+    if (!res.ok) throw new Error(`Dropbox ${res.status} ${await errorTag(res)}`);
+    return res.blob();
   },
   async saveText(fileName, text) {
     const res = await api("https://content.dropboxapi.com/2/files/upload", {

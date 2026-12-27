@@ -14,7 +14,7 @@ import { cleanFolder, createNote, fileNameOf, GENERAL, isNoteFile, MAX_NOTE_FILE
 
 export const DISK_KEY = "cloud.notesdisk", MAP = "cloud.notesdisk.map", STATE = "cloud.notesdisk.state";
 type Perm = "granted" | "denied" | "prompt";
-interface Writable { write(s: string): Promise<void>; close(): Promise<void>; abort?(): Promise<void> }
+interface Writable { write(s: string | Blob): Promise<void>; close(): Promise<void>; abort?(): Promise<void> }
 export interface DiskFile { kind: "file"; name: string; getFile(): Promise<File>; createWritable(): Promise<Writable> }
 export interface DiskDir {
   kind: "directory"; name: string; values(): AsyncIterable<DiskDir | DiskFile>;
