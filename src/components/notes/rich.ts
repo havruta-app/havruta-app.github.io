@@ -207,9 +207,13 @@ export const toMd = (root: Element) => blocksMd([...root.children]);
 
 /* ---------- what is pasted from other places ---------- */
 
+/** Without onclick="…" and the like. Nothing of it would run anyway (the page's policy refuses it), but each one is an error in the console. */
+export const noHandlers = (html: string) => html.replace(/(<[a-z][^\s/>"']*)((?:[\s/]+(?:[^\s"'>/=]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+))?)?)*)/gi, (_, tag: string, attrs: string) =>
+  tag + attrs.replace(/[\s/]+([^\s"'>/=]+)(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+))?/g, (a, name: string) => (/^on/i.test(name) ? "" : a)));
+
 /** HTML from a browser, Word, Docs or Notion as Markdown. Parsed in a document that runs nothing; only known shapes come through. */
 export function htmlToMd(html: string): string {
-  const doc = new DOMParser().parseFromString(html, "text/html"), SKIP = /^(SCRIPT|STYLE|TEMPLATE|HEAD|META|LINK|NOSCRIPT|SVG|IFRAME|OBJECT|BUTTON|INPUT|TITLE)$/i;
+  const doc = new DOMParser().parseFromString(noHandlers(html), "text/html"), SKIP = /^(SCRIPT|STYLE|TEMPLATE|HEAD|META|LINK|NOSCRIPT|SVG|IFRAME|OBJECT|BUTTON|INPUT|TITLE)$/i;
   const inl = (n: Node): string => {
     if (n.nodeType === 3) return clean((n as Text).data).replace(/\s+/g, " ");
     if (n.nodeType !== 1) return "";

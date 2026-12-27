@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from "vitest";
-import { blockMd, htmlToMd, toDom, toMd } from "../src/components/notes/rich";
+import { blockMd, htmlToMd, noHandlers, toDom, toMd } from "../src/components/notes/rich";
 
 const page = (md: string) => { const r = document.createElement("div"); r.append(...toDom(md)); return r; };
 /** Written from the page alone, as if every block had been touched. */
@@ -90,5 +90,17 @@ describe("the demo's notes", () => {
       for (const n of all) { expect(toMd(page(n.body))).toBe(n.body); const same = (x: string) => x.replace(/\$\$\n?/g, "$$").replace(/\n\s*\n/g, "\n").replace(/\n\$/g, "$"); expect(same(anew(n.body))).toBe(same(n.body)); if (!he) expect(n.title + n.body).not.toMatch(/[\u0590-\u05ff]/); }
       expect(linksTo(all, all[0]).map((x) => x.id)).toEqual(["demo-note-2", "demo-note-lec5", "demo-note-general"]);
     }
+  });
+});
+
+describe("handlers in a pasted page", () => {
+  it("are taken out, and nothing that only looks like one", () => {
+    expect(noHandlers('<p onclick="x()">א</p><img src=x onerror=alert(1) alt="a > b"/><a href="/x" ONMOUSEOVER=\'y\'>on = 1</a>')).toBe('<p>א</p><img src=x alt="a > b"/><a href="/x">on = 1</a>');
+    const same = '<p title=" onclick=1 " data-on="2">if a < b onclick</p><pre>&lt;p onclick="x"&gt;</pre>';
+    expect(noHandlers(same)).toBe(same);
+  });
+  it("a very long page, also a broken one, takes no time", () => {
+    const t = performance.now(); noHandlers('<a b="'.repeat(40_000)); noHandlers("<p ".repeat(80_000)); noHandlers(`<p ${"on ".repeat(80_000)}`);
+    expect(performance.now() - t).toBeLessThan(2000);
   });
 });
