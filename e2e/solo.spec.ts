@@ -16,7 +16,6 @@ async function moodle() {
     const u = new URL(req.url!, m.url);
     const json = (o: unknown) => { res.writeHead(200, { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*" }); res.end(JSON.stringify(o)); };
     if (u.pathname === "/lib/ajax/service-nologin.php") return json([{ error: false, data: { wwwroot: m.url, enablewebservices: 1, enablemobilewebservice: 1, typeoflogin: 1, identityproviders: [] } }]);
-    if (u.pathname === "/login/token.php") return json({ token: "0123456789abcdef0123456789abcdef" });
     if (u.pathname === "/webservice/rest/server.php") {
       let body = ""; for await (const c of req) body += c;
       const fn = new URLSearchParams(body).get("wsfunction");
@@ -41,10 +40,9 @@ async function connect(page: Page, url: string) {
   await page.locator("select").filter({ has: page.locator("option[value=custom]") }).selectOption("custom");
   await page.locator('input[type="url"]').fill(url);
   await page.getByRole("button", { name: /חיבור בלי תוסף|without the extension|without extension/i }).click();
-  await page.getByRole("tab", { name: /שם משתמש וסיסמה|Username & password/ }).click();
-  const user = page.locator('input[autocomplete="username"]');
-  await expect(user).toBeVisible({ timeout: 15_000 });
-  await user.fill("noa"); await page.locator('input[autocomplete="current-password"]').fill("pw"); await page.locator('input[autocomplete="current-password"]').press("Enter");
+  const token = page.getByLabel(/^(טוקן שירותי רשת|Moodle web-service token)/);
+  await expect(token).toBeVisible({ timeout: 15_000 });
+  await token.fill("0123456789abcdef0123456789abcdef"); await token.press("Enter");
 }
 
 for (const [name, size, dark, lang] of [["phone", { width: 375, height: 812 }, false, "he"], ["desktop", { width: 1440, height: 900 }, true, "en"]] as const) {

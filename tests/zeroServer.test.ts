@@ -110,7 +110,7 @@ describe("Moodle address check", () => {
     const { INSTITUTIONS } = await import("../src/moodle/institutions");
     const r = await checkInstitutions({ fetch: answer("no", 403) });
     expect(r.problems).toEqual([]);
-    expect(r.unclear).toHaveLength(INSTITUTIONS.length);
+    expect(r.unclear).toHaveLength(INSTITUTIONS.filter((i) => i.baseUrl).length);
     expect(r.table).not.toContain("{yy");
     // Everything gone at once means the checking server has no network, not that the universities vanished.
     const gone = async () => { throw Object.assign(new Error("x"), { cause: { code: "ENOTFOUND" } }); };

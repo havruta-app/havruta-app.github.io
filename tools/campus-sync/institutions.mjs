@@ -32,7 +32,7 @@ export async function checkMoodle(base, fetchImpl = fetch) {
 const SAY = { app: "works with an app key", browser: "Moodle answers, no app key", broken: "BROKEN", unclear: "unclear" };
 export async function checkInstitutions({ fetch: f, list, limit = 4 } = {}) {
   const { INSTITUTIONS, resolveBaseUrl } = await import("../../src/moodle/institutions.ts");
-  const todo = (list ?? INSTITUTIONS).map((i) => ({ id: i.id, verified: i.verified, url: resolveBaseUrl(i) })), rows = [];
+  const todo = (list ?? INSTITUTIONS).filter((i) => i.baseUrl).map((i) => ({ id: i.id, verified: i.verified, url: resolveBaseUrl(i) })), rows = [];
   const next = todo.entries();
   await Promise.all(Array.from({ length: limit }, async () => { for (const [n, x] of next) rows[n] = { ...x, ...(await checkMoodle(x.url, f)) }; }));
   // Most of them gone in one day is this server's own network, not the universities.

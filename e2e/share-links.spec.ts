@@ -19,14 +19,13 @@ test.describe("on a phone", () => {
     await box.getByRole("button", { name: /המשיכו מהטלפון בלי מחשב/ }).click();
     await expect(page.getByRole("button", { name: /חברו את ה-Moodle/ }).first()).toBeVisible({ timeout: 20_000 });
   });
-  test("Ben-Gurion students can connect right on the phone", async ({ page, errors }) => {
+  test("Ben-Gurion on a phone: from the computer first, and never a password field for the university", async ({ page, errors }) => {
     void errors;
     await page.goto("./bgu.html");
     await page.getByRole("dialog", { name: "ברוכים הבאים לחברותא" }).getByRole("button", { name: "דלג" }).click({ timeout: 25_000 });
     await page.getByRole("button", { name: "חיבור ה-Moodle שלי" }).click();
-    await page.getByRole("button", { name: "להתחבר עכשיו מהטלפון" }).click();
-    await expect(page.getByRole("button", { name: /חברו את ה-Moodle/ }).first()).toBeVisible({ timeout: 20_000 });
-    expect(await page.evaluate(() => sessionStorage.getItem("havruta.from"))).toBe("bgu");
+    await expect(page.locator("[data-bridge]")).toBeVisible(); await expect(page.locator("[data-bridge]").getByRole("link", { name: /וואטסאפ/ })).toHaveAttribute("href", /havruta-app\.github\.io%2Fbgu$/);
+    await expect(page.locator('input[type="password"]')).toHaveCount(0);
   });
   test("the tour ends with the same offer", async ({ page, errors }) => {
     void errors;
@@ -39,8 +38,10 @@ test.describe("on a phone", () => {
   });
 });
 
-test("Ben-Gurion: chosen already, password first, no extension offered", async ({ page, errors }) => {
+test("Ben-Gurion: chosen already, the extension first, no password; the other addresses that were fixed", async ({ page, errors }) => {
   void errors;
+  // The institutions' own sites are not asked from a test.
+  await page.route(/^https:\/\/[^/]*\.ac\.il\//, (r) => r.abort());
   await page.addInitScript(() => sessionStorage.setItem("havruta.tour.seen", "1"));
   await page.goto("./bgu.html");
   await page.getByRole("link", { name: "מתחילים בחינם" }).first().click();
@@ -50,16 +51,23 @@ test("Ben-Gurion: chosen already, password first, no extension offered", async (
   await expect(page.locator("form input[autocomplete='new-password']")).toHaveCount(0, { timeout: 20_000 });
   await page.evaluate(() => { location.hash = "#/connect"; });
   await expect(page.locator("form bdi", { hasText: "moodle.bgu.ac.il" })).toBeVisible({ timeout: 15_000 });
-  await page.getByRole("button", { name: "שינוי הכתובת" }).click();
-  await expect(page.locator('input[type="url"]')).toHaveValue("https://moodle.bgu.ac.il/moodle");
-  await expect(page.locator("#ext-install")).toHaveCount(0);
-  const user = page.locator('input[autocomplete="username"]'), link = page.locator("#link-login");
-  expect((await user.boundingBox())!.y).toBeLessThan((await link.boundingBox())!.y);
-  if (process.env.BGU_SHOT) await page.screenshot({ path: process.env.BGU_SHOT, fullPage: true });
-  // The university sign-in starts at the login that returns to Moodle's app page.
+  await expect(page.locator("#ext-install")).toBeVisible();
+  const secret = page.locator('form input[type="password"], form input[autocomplete="username"]'), url = page.locator('form input[type="url"]'), pick = page.locator("form select").first();
+  await page.locator("[data-connect-other]").click(); await expect(page.locator("#link-login")).toBeVisible(); await expect(secret).toHaveCount(0);
+  // Without the extension, the university sign-in starts at the login that returns to Moodle's app page.
   await page.evaluate(() => { window.open = (u) => { document.body.dataset.opened = String(u); return null; }; });
   await page.getByRole("button", { name: "פתיחת Moodle להתחברות" }).click();
   expect(await page.evaluate(() => document.body.dataset.opened)).toMatch(/^https:\/\/moodle\.bgu\.ac\.il\/moodle\/auth\/saml2\/login\.php\?passive=off&wants=https%3A%2F%2Fmoodle\.bgu\.ac\.il%2Fmoodle%2Fadmin%2Ftool%2Fmobile%2Flaunch\.php/);
+  // The Open University gives apps no key: through the browser's own login, from the first moment.
+  await pick.selectOption("il-openu"); await expect(page.locator("[data-session-connect]")).toBeVisible(); await expect(page.locator("#ext-install")).toHaveCount(0); await expect(secret).toHaveCount(0);
+  await pick.selectOption("il-ariel"); await expect(url).toHaveValue("https://moodlearn.ariel.ac.il"); await expect(secret).toHaveCount(0);
+  await pick.selectOption("il-runi"); await expect(url).toHaveValue(/^https:\/\/moodle\.runi\.ac\.il\/20\d\d$/);
+  // Ono has no confirmed address: nothing to press until one is entered, and any page of the Moodle will do.
+  await pick.selectOption("il-ono"); await expect(url).toHaveValue("https://");
+  if (!(await page.locator("#link-login").isVisible())) await page.locator("[data-connect-other]").click();
+  await expect(page.getByRole("button", { name: /פתיחת Moodle להתחברות|פתיחה מחדש/ })).toBeDisabled();
+  await url.fill("https://lms.example.ac.il/moodle/course/view.php?id=5"); await url.blur(); await expect(url).toHaveValue("https://lms.example.ac.il/moodle"); await expect(page.getByRole("button", { name: /פתיחת Moodle להתחברות|פתיחה מחדש/ })).toBeEnabled();
+  await pick.selectOption("custom"); await expect(secret).toHaveCount(0);
 });
 
 test("Haifa: chosen already, the extension first now that the stores have the one that works there, and the link without it", async ({ page, errors }) => {

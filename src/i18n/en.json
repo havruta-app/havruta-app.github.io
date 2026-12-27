@@ -134,7 +134,6 @@
     "institution": "Institution",
     "custom": "Other Moodle site…",
     "siteUrl": "Moodle site address",
-    "method": "Sign-in method",
     "password": "Username & password",
     "token": "Paste a token",
     "username": "Username",
@@ -148,7 +147,6 @@
     "success": "Connected as {{name}}",
     "autoHint": "Uses the Havruta browser extension: you log in to Moodle in a new tab (SSO works) and the token comes back here.",
     "autoWaiting": "Waiting for you to approve and log in to Moodle in the new tab…",
-    "installExt": "Optional: the Havruta browser extension skips copying the link and connects in one click.",
     "extCancelled": "Cancelled.",
     "signFirst": {
       "title": "Log in to Moodle first",
@@ -205,10 +203,8 @@
         "phoneNote": "On an iPhone it is called \"Copy\" or \"Copy Link\". If the Moodle app opened, go back to the browser: the line is still on the page.",
         "computerNote": "Click exactly on the words of the link. If the menu only has \"Copy link to highlight\", that is not the right link: try again on the words themselves, or install the extension (above).",
         "computerNoteOnly": "Click exactly on the words of the link. If the menu only has \"Copy link to highlight\", that is not the right link: try again on the words themselves."
-      },
-      "titleSso": "Only sign in through Microsoft 365?"
+      }
     },
-    "passwordSite": "At this institution you sign in with your Moodle username and password, the same details as in the Moodle app. Works on phones too, no extension.",
     "extOutdated": "A newer version of the extension is available.",
     "progress": {
       "title": "Connecting to Moodle…",
@@ -223,7 +219,6 @@
     "experimental": "experimental",
     "unverifiedNote": "We haven't tested this institution with a real account yet. It will most likely work, and if anything behaves oddly we'd love to hear.",
     "unverifiedReport": "Tell us what happened",
-    "passwordFirst": "At this institution you connect right here with your Moodle username and password, on a phone or a computer, with no extension. Only sign in to Moodle through Microsoft 365? There's a way for that at the bottom of the page.",
     "ext": {
       "title": "Connect in one click",
       "body": "Add the Havruta extension and sign in with your usual university account.",
@@ -231,7 +226,7 @@
       "sync": "Automatic sync",
       "safe": "Your password stays with the university",
       "ready": "Extension active · one-click sign-in",
-      "other": "Connect without the extension: copy a link, password or token",
+      "other": "Connect without the extension: copy a link or a token",
       "later": "Coming soon: connect in one click",
       "elsewhere": "One click in Chrome or Edge",
       "elsewhereBody": "There, an extension connects your Moodle for you. You can also go on here by copying a link.",
@@ -239,7 +234,8 @@
     },
     "changeUrl": "Change address",
     "solo": "Work without Moodle",
-    "demo": "The demo doesn't connect to a real Moodle. Leave the demo at the top, then go on from here."
+    "demo": "The demo doesn't connect to a real Moodle. Leave the demo at the top, then go on from here.",
+    "noAddressNote": "We found no confirmed Moodle address for this institution. Open one of your course sites, for example from the student portal, and paste its address here. Havruta finds the Moodle from it."
   },
   "course": {
     "materials": "Materials",
@@ -1073,10 +1069,13 @@
   },
   "inst": {
     "yearly": "Each academic year has a new site (moodle25, moodle26…). Havruta picks the current year for you.",
-    "hujiYearly": "The address moves to the current year after Rosh HaShana.",
+    "hujiYearly": "Each academic year has its own address (/2025-26, /2026-27…). Havruta picks the current year; you can change it to an earlier one.",
     "demo": "Public demo site that resets hourly. Try student / sandbox.",
     "yearlyPassword": "Each academic year has a new site (mw25, mw26…). Havruta picks the current year for you.",
-    "tauYearly": "Each academic year has its own address (/2025, /2026…). Havruta picks the current year; you can change it to an earlier one."
+    "tauYearly": "Each academic year has its own address (/2025, /2026…). Havruta picks the current year; you can change it to an earlier one.",
+    "runiYearly": "Each academic year has its own address, named by the year it ends in (/2027 is 2026-27). You can change it to an earlier one.",
+    "session": "This Moodle gives apps no key, so you connect on a computer with the extension, through the institution's usual sign-in page.",
+    "noAddress": "Paste the address of any page in your Moodle."
   },
   "grades": {
     "title": "My grades",
@@ -6345,8 +6344,6 @@
   "bridge": {
     "title": "Fastest setup starts on your computer (30 sec)",
     "why": "On a computer, a one-click extension connects your Moodle. Then everything moves to your phone.",
-    "whyEither": "At your institution you can also connect right from the phone, with your Moodle username and password.",
-    "hereNow": "Connect now from this phone",
     "steps": {
       "install": {
         "title": "Open on the computer and add the extension",
