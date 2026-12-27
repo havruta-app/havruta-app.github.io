@@ -5,6 +5,10 @@ A study app for university students on Moodle: courses, materials, assignments, 
 The owner writes in Hebrew, sometimes English. Answer in Hebrew unless they write in English. Keep updates short.
 When the owner hands over a spec to run autonomously, don't stop for small questions: decide sensibly, commit per milestone after all 5 checks pass, and report what wasn't tested for real.
 
+## How to work (every session)
+- **Work quietly**: no notes between steps and no account of what you are doing. Print only a short summary in Hebrew of the result, at the end.
+- **Screenshots and visual checks**: only when a design change really has to be seen, and always inside a separate sub-agent (Agent tool) that returns only a short text report. Never open pictures in the main conversation. This is the owner's standing request to use a sub-agent for it.
+
 ## Architecture (do not break)
 - 100% in the browser. No server, no database of ours, no secrets in the bundle. Anything "server-side" is either the user's own cloud, a public Nostr relay, or a static file on the `data` branch.
 - Local-first: Dexie / IndexedDB (`src/db/db.ts`, versioned schema; add a new `version(n)`, never edit an old one). Moodle tokens, AI keys and the admin key live in the encrypted vault (`src/crypto/`, PBKDF2 → AES-GCM-256, PIN never stored).
