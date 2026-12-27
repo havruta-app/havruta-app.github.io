@@ -1,3 +1,4 @@
+import { addressIssueUrl } from "../moodle/address";
 import { createPortal } from "react-dom";
 import { vault } from "../crypto/vault";
 import { useFocusTrap } from "../components/useFocusTrap";
@@ -9,7 +10,7 @@ import { AddressCheck } from "../components/AddressCheck";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { StuckHelp } from "../components/StuckHelp";
-import { INSTITUTIONS, pickedOnMap, resolveBaseUrl, accountLabel } from "../moodle/institutions";
+import { INSTITUTIONS, moodleRoot, pickedOnMap, resolveBaseUrl, accountLabel } from "../moodle/institutions";
 import { connectAccount, connectSession, syncAccount } from "../moodle/sync";
 import { probe, type Capabilities } from "../moodle/capabilities";
 import { MoodleError } from "../moodle/client";
@@ -49,13 +50,13 @@ export function Connect() {
   const [instId, setInstId] = useState(byAddress ? "custom" : FIRST.id);
   const inst = INSTITUTIONS.find((i) => i.id === instId);
   // On a phone the easier way comes first, once: from a computer, or a code or backup from it. Connecting here stays one tap away.
-  const [bridge, setBridge] = useState(() => onPhone() && !staysOnPhone() && !hasReconnect() && (byAddress || !FIRST.passwordFirst));
+  const [bridge, setBridge] = useState(() => onPhone() && !staysOnPhone() && !hasReconnect());
   const [join, setJoin] = useState(false); // a backup was found: its code is asked for here
   const google = useLiveQuery(() => gdrive.available(), [], false);
   const [editUrl, setEditUrl] = useState(false);
   const [done, setDone] = useState<number | null>(null); // connected: how many courses, shown with "bring it to the phone"
-  const [siteUrl, setSiteUrl] = useState(byAddress ? "https://" : resolveBaseUrl(FIRST));
-  const [method, setMethod] = useState<"password" | "token">(FIRST.auth.includes("password") ? "password" : "token");
+  const [siteUrl, setSiteUrl] = useState(byAddress ? "https://" : resolveBaseUrl(FIRST) || "https://");
+  const [method, setMethod] = useState<"password" | "token">("token");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [token, setToken] = useState("");
@@ -66,14 +67,13 @@ export function Connect() {
   const [hasExt, setHasExt] = useState(false);
   const family = browserFamily(), store = storeFor(family);
   const onExtFound = useCallback(() => setHasExt(true), []);
-  // Sites whose Moodle app logs in with username + password block the browser path (launch.php):
-  // there neither the extension nor the copied link can work, so don't offer them.
-  const browserLogin = !inst || inst.auth.includes("sso");
-  const passwordFirst = !!inst?.passwordFirst;
+  // Never a university password in Havruta: people sign in on the institution's own page. The one exception is a Moodle
+  // that is not on the list, on a phone, where there is no extension.
+  const canPassword = !inst && onPhone(), usePassword = canPassword && method === "password";
   const relogin = !!inst?.launchNeedsRelogin;
   // There an older extension ends on Moodle's error page. Until the student (or the store) has one that renews the
   // login by itself, the copied link comes first and the extension is not offered.
-  const linkFirst = relogin && !passwordFirst && !(hasExt ? !extensionOutdated(extensionVersion(), RELOGIN_VERSION) : storeHas(RELOGIN_VERSION));
+  const linkFirst = relogin && !(hasExt ? !extensionOutdated(extensionVersion(), RELOGIN_VERSION) : storeHas(RELOGIN_VERSION));
   // Copy-the-link login: started here, finished when the student pastes Moodle's app link.
   const [linkStarted, setLinkStarted] = useState(() => !!pendingLinkLogin());
   // What went wrong with the pasted link, shown right under the paste field (never silently ignored).
@@ -86,7 +86,7 @@ export function Connect() {
   const [failed, setFailed] = useState(""); // the site where the extension just stopped for any other reason: the tab was closed, no answer…
   // Extension 0.12.0 gives up where Moodle shows its error to someone who is not logged in (Haifa): log in there first, then it goes on by itself.
   const [signIn, setSignIn] = useState<"" | "ask" | "opened" | "done">("");
-  const site = siteUrl.trim().replace(/\/+$/, "");
+  const site = siteUrl.trim().replace(/\/+$/, ""), noAddress = !/^https?:\/\/[^/]+/.test(site);
   useEffect(() => {
     let live = true;
     if (!/^(https:\/\/[^/.]+\.[^/]+|http:\/\/localhost\b)/.test(site) || isDemo()) return;
@@ -94,7 +94,9 @@ export function Connect() {
     const id = setTimeout(() => void probe(site).then((c) => { if (live) setCaps({ site, c }); }), 500);
     return () => { live = false; clearTimeout(id); };
   }, [site, inst]);
-  const noKey = caps?.site === site && caps.c.recommendedMode === "extension_session", blocked = refused === site, tried = !noKey && !blocked && failed === site;
+  const noKey = (!!inst?.sessionOnly && site === resolveBaseUrl(inst)) || (caps?.site === site && caps.c.recommendedMode === "extension_session"), blocked = refused === site, tried = !noKey && !blocked && failed === site;
+  const [typing, setTyping] = useState(false); // no verdict on half an address
+  const silent = !typing && caps?.site === site && !caps.c.known;
   // Reconnecting an account whose token expired: same institution and address, nothing to choose.
   useEffect(() => {
     const r = takeReconnect();
@@ -129,8 +131,8 @@ export function Connect() {
   function choose(id: string) {
     setInstId(id); setSignIn("");
     const i = INSTITUTIONS.find((x) => x.id === id);
-    setSiteUrl(i ? resolveBaseUrl(i) : "https://");
-    setMethod(i?.auth.includes("password") ? "password" : "token");
+    setSiteUrl((i && resolveBaseUrl(i)) || "https://");
+    setMethod("token");
   }
 
   /** The backup from the computer. This device already has a code of its own, so the two are joined, never swapped. */
@@ -149,8 +151,8 @@ export function Connect() {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (method === "token" && looksLikeAppLink(token)) return finishLink(token);
-    await connect(method === "token" ? { token } : { username, password });
+    if (!usePassword && looksLikeAppLink(token)) return finishLink(token);
+    await connect(usePassword ? { username, password } : { token });
   }
 
   function openMoodleForLink(direct = false) {
@@ -273,9 +275,9 @@ export function Connect() {
     }
   }
 
-  const linkLogin = !noKey && browserLogin && <section aria-labelledby="link-login" className="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4">
+  const linkLogin = !noKey && <section aria-labelledby="link-login" className="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4">
           <div>
-            <h2 id="link-login" className="font-semibold"><AppIcon n="phone" /> {t(passwordFirst ? "connect.link.titleSso" : "connect.link.title")}</h2>
+            <h2 id="link-login" className="font-semibold"><AppIcon n="phone" /> {t("connect.link.title")}</h2>
             <p className="text-xs text-slate-600">{t("connect.link.sub")}</p>
           </div>
           <ol className="space-y-3 text-sm">
@@ -283,15 +285,15 @@ export function Connect() {
               <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-emerald-600 text-xs font-bold text-white">1</span>
               <div className="min-w-0 flex-1 space-y-1">
                 <p>{inst?.ssoWantsUrl ? t("connect.link.step1sso") : relogin ? t("connect.link.step1relogin") : t("connect.link.step1")}</p>
-                <Button type="button" variant={linkStarted ? "subtle" : "primary"} onClick={() => openMoodleForLink()} disabled={busy}><AppIcon n="lock" /> {linkStarted ? t("connect.link.openAgain") : t("connect.link.open")}</Button>
-                {inst?.ssoWantsUrl && !passwordFirst && <button type="button" onClick={() => openMoodleForLink(true)} className="ms-3 text-xs text-slate-500 underline">{t("connect.link.openDirect")}</button>}
+                <Button type="button" variant={linkStarted ? "subtle" : "primary"} onClick={() => openMoodleForLink()} disabled={busy || noAddress}><AppIcon n="lock" /> {linkStarted ? t("connect.link.openAgain") : t("connect.link.open")}</Button>
+                {inst?.ssoWantsUrl && <button type="button" onClick={() => openMoodleForLink(true)} className="ms-3 text-xs text-slate-500 underline">{t("connect.link.openDirect")}</button>}
               </div>
             </li>
             <li className="flex gap-3">
               <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-emerald-600 text-xs font-bold text-white">2</span>
               <div className="min-w-0 flex-1 space-y-1">
                 <p>{t("connect.link.step2")}</p>
-                <LinkGuide ext={!passwordFirst && !linkFirst} />
+                <LinkGuide ext={!linkFirst} />
               </div>
             </li>
             <li className="flex gap-3">
@@ -312,7 +314,7 @@ export function Connect() {
         </section>;
 
   // One click with the extension is the way on a computer. Everything else waits, folded, below it.
-  const extFirst = !noKey && !blocked && browserLogin && !passwordFirst && !linkFirst && family !== "other";
+  const extFirst = !noKey && !blocked && !linkFirst && family !== "other";
   const [other, setOther] = useState(() => linkStarted || (!store && !hasExtension()));
   // Firefox has no store page yet: a promise of one click with no button under it helps nobody, so the link comes first there.
   const later = extFirst && !hasExt && family === "firefox" && !store;
@@ -366,18 +368,22 @@ export function Connect() {
             {inst.notes && <p>{t(`inst.${inst.notes}`, { defaultValue: inst.notes })}</p>}
           </div>
         ) : <>
-          <Field label={t("connect.siteUrl")} hint={inst && !inst.verified ? <><AppIcon n="alert" /> {t("common.unverified")}</> : inst?.notes ? t(`inst.${inst.notes}`, { defaultValue: inst.notes }) : undefined}>
-            <Input dir="ltr" type="url" required value={siteUrl} onChange={(e) => setSiteUrl(e.target.value)} />
+          <Field label={t("connect.siteUrl")} hint={inst && !inst.verified && inst.baseUrl ? <><AppIcon n="alert" /> {t("common.unverified")}</> : inst?.notes ? t(`inst.${inst.notes}`, { defaultValue: inst.notes }) : undefined}>
+            <Input dir="ltr" type="url" required value={siteUrl} onChange={(e) => setSiteUrl(e.target.value)} onFocus={() => setTyping(true)} onBlur={() => { setTyping(false); setSiteUrl(moodleRoot(siteUrl)); }} />
           </Field>
           <AddressCheck siteUrl={siteUrl} onCanonical={setSiteUrl} />
         </>}
-        {inst && !inst.verified && (
-          <Alert tone="info"><AppIcon n="flask" /> {t("connect.unverifiedNote")}{" "}
+        {silent && (
+          <div data-no-answer role="status"><Alert tone="warn">
+            <p>{t("connect.noAnswer")}</p>
+            <a className="act mt-1" href={addressIssueUrl(inst?.id ?? "custom", site)} target="_blank" rel="noopener noreferrer"><AppIcon n="external" /> {t("connect.noAnswerTell")}</a>
+          </Alert></div>
+        )}
+        {inst && !inst.verified && !silent && (
+          <Alert tone="info"><AppIcon n="flask" /> {t(inst.baseUrl ? "connect.unverifiedNote" : "connect.noAddressNote")}{" "}
             {vault.isUnlocked() && <button type="button" className="act" onClick={() => dispatchEvent(new Event("havruta:feedback-open"))}>{t("connect.unverifiedReport")}</button>}
           </Alert>
         )}
-        {passwordFirst && <Alert tone="info"><AppIcon n="key" /> {t("connect.passwordFirst")}</Alert>}
-        {!browserLogin && <Alert tone="info"><AppIcon n="key" /> {t("connect.passwordSite")}</Alert>}
         {relogin && !inst?.ssoWantsUrl && <Alert tone="info"><AppIcon n="refresh" /> {t("connect.link.reloginSite")}</Alert>}
         {(noKey || blocked || tried) && <Suspense fallback={null}><SessionConnect siteUrl={site} show={blocked || tried} tried={tried} busy={busy} onLogin={() => void viaSession()} onStandalone={() => go("courses")} onExtension={onExtFound} /></Suspense>}
         {(blocked || tried) && !noKey && <p className="text-xs text-slate-600">{t("session.orToken")}</p>}
@@ -390,46 +396,40 @@ export function Connect() {
         {extFirst && !later && signIn !== "ask" && signIn !== "opened" && (hasExt ? (
           <section data-ext-ready className="space-y-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-5">
             <p role="status" className="font-semibold text-emerald-800"><AppIcon n="checkCircle" /> {t("connect.ext.ready")}</p>
-            <Button type="button" className="min-h-12 w-full text-base md:min-h-12" onClick={viaExtension} disabled={busy}><AppIcon n="cap" /> {t("connect.viaUniversity")}</Button>
+            <Button type="button" className="min-h-12 w-full text-base md:min-h-12" onClick={viaExtension} disabled={busy || noAddress}><AppIcon n="cap" /> {t("connect.viaUniversity")}</Button>
             <p className="text-xs text-slate-600">{t("connect.autoHint")}</p>
             {store && extensionOutdated(extensionVersion(), storeVersion(family)) && <p className="text-xs text-amber-800"><AppIcon n="upload" /> {t("connect.extOutdated")} <a className="underline" href={store.url} target="_blank" rel="noopener noreferrer" onClick={onInstall}>{t(`extGuide.install.${store.id}`)}</a></p>}
           </section>
         ) : extPanel)}
-        {onPhone() && !passwordFirst && <button type="button" onClick={() => setSend(true)} className="min-h-11 w-full rounded-lg border border-slate-200 px-3 text-start text-sm font-medium text-brand-700 hover:bg-slate-50"><AppIcon n="send" /> {t("bridge.connectHint")}</button>}
+        {onPhone() && <button type="button" onClick={() => setSend(true)} className="min-h-11 w-full rounded-lg border border-slate-200 px-3 text-start text-sm font-medium text-brand-700 hover:bg-slate-50"><AppIcon n="send" /> {t("bridge.connectHint")}</button>}
         {extFirst && !later && <button type="button" data-connect-other aria-expanded={open} onClick={() => setOther(!other)}
           className="flex min-h-11 w-full items-center gap-2 border-t border-slate-100 pt-2 text-start text-sm font-medium text-slate-600 hover:text-slate-900">
           <span className="min-w-0 flex-1">{t("connect.ext.other")}</span><AppIcon n="chevron" className={`transition ${open ? "rotate-180" : ""}`} /></button>}
         {open && <>
-          {family === "other" && !onPhone() && browserLogin && !passwordFirst && !linkFirst && !noKey && !blocked && (
+          {family === "other" && !onPhone() && !linkFirst && !noKey && !blocked && (
             <div data-ext-elsewhere className="flex flex-wrap items-center gap-3 rounded-2xl border border-brand-100 bg-brand-50 p-4">
               <AppIcon n="puzzle" className="text-xl text-brand-700" />
               <p className="min-w-0 flex-1 basis-56 text-sm text-slate-600"><b className="block font-semibold text-slate-900">{t("connect.ext.elsewhere")}</b>{t("connect.ext.elsewhereBody")}</p>
               <Button type="button" variant="subtle" onClick={() => void navigator.clipboard.writeText(`${location.origin}${location.pathname}`).then(() => toast(t("bridge.copied")), () => {})}><AppIcon n="copy" /> {t("connect.ext.copyAddress")}</Button>
             </div>
           )}
-          {!passwordFirst && !linkFirst && linkLogin}
+          {!linkFirst && linkLogin}
           {later && extPanel}
           {!noKey && <div>
-            <span className="text-sm font-medium text-slate-700">{browserLogin && !passwordFirst ? t("connect.otherMethods") : t("connect.method")}</span>
-            <Tabs value={method} onChange={setMethod} items={[{ id: "password", label: t("connect.password") }, { id: "token", label: t("connect.token") }]} />
+            <span className="text-sm font-medium text-slate-700">{t("connect.otherMethods")}</span>
+            {canPassword && <Tabs value={method} onChange={setMethod} items={[{ id: "password", label: t("connect.password") }, { id: "token", label: t("connect.token") }]} />}
           </div>}
-          {noKey ? null : method === "password" ? (
+          {noKey ? null : usePassword ? (
             <>
               <Field label={t("connect.username")}><Input dir="ltr" autoComplete="username" required value={username} onChange={(e) => setUsername(e.target.value)} /></Field>
               <Field label={t("connect.passwordField")} hint={t("connect.passwordNote")}><Input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
             </>
           ) : (
             <>
-              {hasExt || browserLogin ? null : (
-                <div className="space-y-2 text-sm">
-                  <p>{t("connect.installExt")}</p>
-                  <ExtensionGuide onDetected={onExtFound} onInstall={onInstall} />
-                </div>
-              )}
               <Field label={t("connect.tokenField")}><Input dir="ltr" required value={token} onChange={(e) => setToken(e.target.value)} /></Field>
             </>
           )}
-          {!noKey && !passwordFirst && method === "token" && <Alert tone="info"><b>{t("connect.ssoTitle")}</b> {t("connect.ssoBody")}</Alert>}
+          {!noKey && !usePassword && <Alert tone="info"><b>{t("connect.ssoTitle")}</b> {t("connect.ssoBody")}</Alert>}
         </>}
         {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
         <div className="flex gap-2">
@@ -437,7 +437,6 @@ export function Connect() {
           <Button type="button" variant="ghost" onClick={() => go("")}>{t("common.cancel")}</Button>
           <Button type="button" variant="ghost" onClick={() => go("courses")}>{t("connect.solo")}</Button>
         </div>
-        {passwordFirst && linkLogin}
         {!isDemo() && <div className="border-t border-slate-100 pt-3 text-sm">
           <p className="text-slate-600">{t("pair.connectHint")} {onPhone()
             ? <button type="button" onClick={() => { setBridge(true); scrollTo(0, 0); }} className="act"><AppIcon n="qr" /> {t("bridge.scanLink")}</button>
@@ -448,7 +447,7 @@ export function Connect() {
               onChange={(e) => { const v = e.target.value; if (v.length > 30) { if (storePairLink(v)) location.reload(); else setMsg({ tone: "error", text: t("pair.pasteBad") }); } }} />
           </details>
         </div>}
-        <div className="border-t border-slate-100 pt-3 text-center"><StuckHelp institution={instId} method={hasExt ? "extension" : linkStarted ? "copy-link" : browserLogin ? "browser" : "password"} /></div>
+        <div className="border-t border-slate-100 pt-3 text-center"><StuckHelp institution={instId} method={hasExt ? "extension" : linkStarted ? "copy-link" : usePassword ? "password" : "browser"} /></div>
       </form>
     </Card>
     </>

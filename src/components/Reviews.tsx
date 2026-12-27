@@ -2,13 +2,18 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLiveQuery } from "dexie-react-hooks";
-import type { Course } from "../db/db";
+import { db, type Course } from "../db/db";
 import { listReviews, myReviewKey, sendReview, subscribeReviews, summary, type Review } from "../social/reviews";
+import { gradeCounts } from "../social/reviewBody";
+import { hasOfficialGrades } from "../campus/official";
+import { BUCKETS } from "../campus/types";
+import { Bars } from "../campus/Bars";
+import { courseCodeOf } from "../mail/codes";
 import { filterModerated } from "../social/moderationStore";
 import { privacyLint } from "../social/moderation";
 import { ReportButton, useModeration } from "./ModerationUI";
 import { toast } from "./fx";
-import { Alert, Button, Card, Textarea } from "./ui";
+import { Alert, Button, Card, Select, Textarea } from "./ui";
 import { AppIcon } from "./ui/AppIcons";
 
 function Scale({ label, value, onChange, ends }: { label: string; value: number; onChange: (n: number) => void; ends: [string, string] }) {
@@ -25,18 +30,19 @@ function Scale({ label, value, onChange, ends }: { label: string; value: number;
 
 const Plain = ({ children, className }: { children: React.ReactNode; className?: string }) => <div className={className}>{children}</div>;
 
-function Form({ course, mine, old, onDone }: { course: Course; mine?: Review; old?: boolean; onDone: () => void }) {
+function Form({ course, mine, old, grades, onDone }: { course: Course; grades: boolean; mine?: Review; old?: boolean; onDone: () => void }) {
   const { t } = useTranslation();
   const [hours, setHours] = useState(mine?.hours ?? 6);
   const [fair, setFair] = useState(mine?.fair ?? 0), [material, setMaterial] = useState(mine?.material ?? 0);
   const [rec, setRec] = useState<boolean | null>(mine?.rec ?? null);
   const [tip, setTip] = useState(mine?.tip ?? "");
+  const [grade, setGrade] = useState(mine?.grade);
   const [err, setErr] = useState(""), [busy, setBusy] = useState(false);
   const lint = privacyLint(tip);
   const send = async (gone = false) => {
     setBusy(true); setErr("");
     try {
-      await sendReview(course.courseKey!, gone ? null : { hours, fair, material, rec: rec!, tip, sem: mine?.sem ?? course.semester });
+      await sendReview(course.courseKey!, gone ? null : { hours, fair, material, rec: rec!, tip, grade, sem: mine?.sem ?? course.semester });
       if (old) await sendReview(course.altKey!, null); // it was under the course's older id
       toast(t(gone ? "reviews.withdrawn" : "reviews.sent")); onDone();
     } catch (e) { setErr(t((e as Error).message === "RATE" ? "reviews.rate" : "reviews.failed")); } finally { setBusy(false); }
@@ -51,6 +57,12 @@ function Form({ course, mine, old, onDone }: { course: Course; mine?: Review; ol
         <div className="flex gap-2">{([true, false] as const).map((v) => <button key={String(v)} type="button" aria-pressed={rec === v} onClick={() => setRec(v)} className={`min-h-11 flex-1 rounded-lg font-medium ${rec === v ? "bg-brand-700 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"}`}><AppIcon n="thumb" className={v ? "" : "rotate-180"} /> {t(v ? "reviews.yes" : "reviews.no")}</button>)}</div></fieldset>
       <label className="block text-sm"><span className="font-medium">{t("reviews.tipQ")}</span>
         <Textarea rows={3} maxLength={280} dir="auto" value={tip} onChange={(e) => setTip(e.target.value)} placeholder={t("reviews.tipPh")} className="mt-1" /></label>
+      {(grades || grade !== undefined) && <label className="block text-sm"><span className="font-medium">{t("reviews.gradeQ")}</span>
+        <Select value={grade ?? ""} onChange={(e) => setGrade(e.target.value === "" ? undefined : Number(e.target.value))} className="mt-1" data-testid="review-grade">
+          <option value="">{t("reviews.gradeNo")}</option>
+          {BUCKETS.map((b, i) => <option key={b} value={i}>{b}</option>)}
+        </Select>
+        <span className="mt-1 block text-xs text-slate-500">{t("reviews.gradeHint")}</span></label>}
       <p className="text-xs text-slate-500">{t("reviews.rules")}</p>
       {lint.length > 0 && <Alert tone="warn">{t("reviews.lint")}</Alert>}
       {err && <Alert tone="error">{err}</Alert>}
@@ -65,7 +77,7 @@ function Form({ course, mine, old, onDone }: { course: Course; mine?: Review; ol
 }
 
 /** `embedded`: inside another card, in a narrow column (timetable, campus screen). */
-export default function Reviews({ course, embedded }: { course: Course; embedded?: boolean }) {
+export default function Reviews({ course, embedded, institutionId }: { course: Course; embedded?: boolean; institutionId?: string }) {
   const Box = embedded ? Plain : Card;
   const { t } = useTranslation();
   const key = course.courseKey!, alt = course.altKey;
@@ -78,9 +90,17 @@ export default function Reviews({ course, embedded }: { course: Course; embedded
     for (const k of alt ? [key, alt] : [key]) void subscribeReviews(k).then((c) => { if (dead) c(); else close.push(c); }).catch(() => {});
     return () => { dead = true; close.forEach((c) => c()); };
   }, [key, alt]);
+  // Grades from students only where nothing official is published.
+  const [grades, setGrades] = useState(false), code = courseCodeOf(course);
+  useEffect(() => { let live = true; void (async () => {
+    const inst = institutionId ?? (course.accountId ? (await db.accounts.get(course.accountId))?.institutionId : undefined);
+    const no = !!inst && !(await hasOfficialGrades(inst, code));
+    if (live) setGrades(no);
+  })().catch(() => {}); return () => { live = false; }; }, [institutionId, course.accountId, code]);
   const list = useMemo(() => filterModerated(all ?? [], enf), [all, enf]);
   if (!all) return null;
   const s = summary(list), now = all.find((r) => r.author === me), before = meAlt ? all.find((r) => r.author === meAlt) : undefined, mine = now ?? before, tips = list.filter((r) => r.tip);
+  const counts = grades ? gradeCounts(list) : null;
   const one = (n: number) => n.toFixed(1).replace(/\.0$/, "");
   const stat = (icon: string, label: string, value: string, sub: string, frac: number) => (
     <div className="rounded-2xl bg-slate-50 p-3 text-center"><div className="text-xs text-slate-600"><AppIcon n={icon} /> {label}</div>
@@ -104,7 +124,10 @@ export default function Reviews({ course, embedded }: { course: Course; embedded
         {myLock || enf.hiddenAuthors.has(me) ? <><Alert tone="error"><AppIcon n="ban" /> {t("mod.composerLocked")}</Alert>{mine && <Button variant="ghost" onClick={() => { if (confirm(t("reviews.withdrawQ"))) void sendReview(now ? key : alt ?? key, null).then(() => toast(t("reviews.withdrawn")), () => toast(t("reviews.failed"))); }}><AppIcon n="trash" /> {t("reviews.withdraw")}</Button>}</> : course.role === "staff" ? <p className="text-xs text-slate-500">{t("reviews.staff")}</p>
           : !open && me && <Button variant={s.n ? "subtle" : "primary"} onClick={() => setOpen(true)}><AppIcon n="write" /> {t(mine ? "reviews.edit" : "reviews.write")}</Button>}
       </Box>
-      {open && me && <Form course={course} mine={mine} old={!!before} onDone={() => setOpen(false)} />}
+      {open && me && <Form course={course} mine={mine} old={!!before} grades={grades} onDone={() => setOpen(false)} />}
+      {counts && <Box className="space-y-2"><div data-testid="community-grades"><h2 className={`font-semibold ${embedded ? "text-sm" : ""}`}><AppIcon n="chart" /> {t("reviews.grades")}</h2>
+        <div dir="ltr" className="mx-auto w-full max-w-md"><Bars buckets={counts} label={`${t("reviews.grades")}. ${counts.map((n, i) => `${BUCKETS[i]}: ${n}`).join(", ")}`} /></div>
+        <p className="text-xs text-slate-500">{t("reviews.gradesFrom", { count: counts.reduce((a, b) => a + b, 0) })}</p></div></Box>}
       {tips.length > 0 && <Box><h2 className={`mb-2 font-semibold ${embedded ? "text-sm" : ""}`}><AppIcon n="bulb" /> {t("reviews.tips")}</h2>
         <ul className={embedded ? "grid gap-x-6" : "divide-y divide-slate-100"} style={embedded ? { gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 20rem), 1fr))" } : undefined}>{tips.slice(0, embedded && !allTips ? 4 : undefined).map((r) => (
           <li key={r.author} className="flex items-start gap-2 py-3 text-sm"><div className="min-w-0 flex-1"><p className="break-words" dir="auto">{r.tip}</p>

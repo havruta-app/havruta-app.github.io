@@ -1,10 +1,14 @@
-export type AuthMethod = "password" | "sso" | "manual-token";
+/** Never the university password: a sign-in happens on the institution's own page only. */
+export type AuthMethod = "sso" | "session" | "manual-token";
 
 export interface Institution {
   id: string;
   name: { he: string; en: string };
   country: string; // ISO-3166 alpha-2
-  /** Base URL of the Moodle site. `{yy}` / `{yyyy}` are replaced by the academic year (the year it starts in) when the site rotates yearly. */
+  /**
+   * Base URL of the Moodle site. `{yy}` / `{yyyy}` are replaced by the academic year (the year it starts in) when the site
+   * rotates yearly, `{yy+1}` / `{yyyy+1}` by the year it ends in. Empty: no confirmed address, the student enters it.
+   */
   baseUrl: string;
   rotatesYearly?: boolean;
   /** Login methods we expect to work. SSO sites need the manual-token or extension bridge. */
@@ -24,11 +28,8 @@ export interface Institution {
    * only way older Moodle (4.3 and below, no launch cookie) hands over the link at such sites.
    */
   ssoWantsUrl?: string;
-  /**
-   * The site lets apps in with username and password (typeoflogin 1) and its launch.php refuses everyone else, so the
-   * extension's sign-in fails there. The password form comes first, and the copied link stays for university sign-in.
-   */
-  passwordFirst?: boolean;
+  /** The site gives apps no key at all (its mobile service is off): it is read through the browser's own login, with the extension. */
+  sessionOnly?: boolean;
   /** The institution's own video portal (usually Panopto), opened with the browser's university sign-in. Only addresses we know; otherwise it is found from course links. */
   videoPortal?: string;
   /** i18n key under "inst." for a short note shown under the Moodle address */
@@ -61,20 +62,23 @@ export const INSTITUTIONS: Institution[] = [
   { id: "il-technion", name: { he: "הטכניון", en: "Technion" }, country: "IL", baseUrl: "https://moodle{yy}.technion.ac.il", rotatesYearly: true, auth: ["sso", "manual-token"], verified: true, notes: "yearly",
     // Short names look like "00440268.200": the 8-digit course number, then a term code.
     canonicalCodeRules: [/\.\d{3}$/] },
-  { id: "il-huji", name: { he: "האוניברסיטה העברית", en: "Hebrew University" }, country: "IL", baseUrl: "https://moodle.huji.ac.il", auth: ["sso", "manual-token"], verified: true, notes: "hujiYearly" },
-  { id: "il-bgu", name: { he: "אוניברסיטת בן-גוריון", en: "Ben-Gurion University" }, country: "IL", baseUrl: "https://moodle.bgu.ac.il/moodle", auth: ["password", "sso", "manual-token"], passwordFirst: true, launchNeedsRelogin: true, ssoWantsUrl: "/auth/saml2/login.php?passive=off&wants=", verified: true, lastVerifiedAt: "2026-12-23" },
+  { id: "il-huji", name: { he: "האוניברסיטה העברית", en: "Hebrew University" }, country: "IL", baseUrl: "https://moodle.huji.ac.il/{yyyy}-{yy+1}", rotatesYearly: true, auth: ["sso", "manual-token"], verified: true, notes: "hujiYearly", lastVerifiedAt: "2026-12-27" },
+  // Set up exactly like Haifa: a key only right after a university login, which the extension makes by itself.
+  { id: "il-bgu", name: { he: "אוניברסיטת בן-גוריון", en: "Ben-Gurion University" }, country: "IL", baseUrl: "https://moodle.bgu.ac.il/moodle", auth: ["sso", "manual-token"], launchNeedsRelogin: true, ssoWantsUrl: "/auth/saml2/login.php?passive=off&wants=", verified: true, lastVerifiedAt: "2026-12-27" },
   { id: "il-haifa", name: { he: "אוניברסיטת חיפה", en: "University of Haifa" }, country: "IL", baseUrl: "https://mw{yy}.haifa.ac.il", rotatesYearly: true, auth: ["sso", "manual-token"], launchNeedsRelogin: true, ssoWantsUrl: "/auth/saml2/login.php?passive=off&wants=", verified: true, notes: "yearlyPassword" },
   { id: "il-biu", name: { he: "אוניברסיטת בר-אילן", en: "Bar-Ilan University" }, country: "IL", baseUrl: "https://lemida.biu.ac.il", auth: ["sso", "manual-token"], verified: false },
-  { id: "il-openu", name: { he: "האוניברסיטה הפתוחה", en: "Open University of Israel" }, country: "IL", baseUrl: "https://opal.openu.ac.il", auth: ["sso", "manual-token"], verified: false },
-  { id: "il-ariel", name: { he: "אוניברסיטת אריאל", en: "Ariel University" }, country: "IL", baseUrl: "https://moodle.ariel.ac.il", auth: ["sso", "manual-token"], verified: false },
-  { id: "il-runi", name: { he: "אוניברסיטת רייכמן", en: "Reichman University" }, country: "IL", baseUrl: "https://moodle.runi.ac.il", auth: ["sso", "manual-token"], verified: false },
+  { id: "il-openu", name: { he: "האוניברסיטה הפתוחה", en: "Open University of Israel" }, country: "IL", baseUrl: "https://opal.openu.ac.il", auth: ["session"], sessionOnly: true, verified: true, notes: "session", lastVerifiedAt: "2026-12-27" },
+  // Its address (moodlearn.ariel.ac.il) is refused by the university's firewall, also from homes in Israel.
+  { id: "il-ariel", name: { he: "אוניברסיטת אריאל", en: "Ariel University" }, country: "IL", baseUrl: "", auth: ["sso", "manual-token"], verified: false, notes: "noAddress" },
+  // A site for each year, named by the year it ends in (/2027 is 2026-27). It answers only inside Israel, where it was checked.
+  { id: "il-runi", name: { he: "אוניברסיטת רייכמן", en: "Reichman University" }, country: "IL", baseUrl: "https://moodle.runi.ac.il/{yyyy+1}", rotatesYearly: true, auth: ["sso", "manual-token"], verified: true, notes: "runiYearly", lastVerifiedAt: "2026-12-28" },
   { id: "il-afeka", name: { he: "אפקה, המכללה להנדסה", en: "Afeka College of Engineering" }, country: "IL", baseUrl: "https://moodle.afeka.ac.il", auth: ["sso", "manual-token"], verified: false },
   { id: "il-colman", name: { he: "המכללה למינהל", en: "College of Management" }, country: "IL", baseUrl: "https://moodle.colman.ac.il", auth: ["sso", "manual-token"], verified: false },
-  { id: "il-ono", name: { he: "הקריה האקדמית אונו", en: "Ono Academic College" }, country: "IL", baseUrl: "https://moodle.ono.ac.il", auth: ["sso", "manual-token"], verified: false },
+  { id: "il-ono", name: { he: "הקריה האקדמית אונו", en: "Ono Academic College" }, country: "IL", baseUrl: "", auth: ["sso", "manual-token"], verified: false, notes: "noAddress" },
   { id: "uk-ou", name: { he: "The Open University (UK)", en: "The Open University (UK)" }, country: "GB", baseUrl: "https://learn2.open.ac.uk", auth: ["sso", "manual-token"], verified: false },
   { id: "es-ub", name: { he: "Universitat de Barcelona", en: "Universitat de Barcelona" }, country: "ES", baseUrl: "https://campusvirtual.ub.edu", auth: ["sso", "manual-token"], verified: false },
   { id: "de-tud", name: { he: "TU Darmstadt", en: "TU Darmstadt" }, country: "DE", baseUrl: "https://moodle.tu-darmstadt.de", auth: ["sso", "manual-token"], verified: false },
-  { id: "demo", name: { he: "אתר הדגמה של Moodle", en: "Moodle demo sandbox" }, country: "XX", baseUrl: "https://sandbox.moodledemo.net", auth: ["password", "manual-token"], verified: true, notes: "demo" },
+  { id: "demo", name: { he: "אתר הדגמה של Moodle", en: "Moodle demo sandbox" }, country: "XX", baseUrl: "https://sandbox.moodledemo.net", auth: ["sso", "manual-token"], launchNeedsRelogin: true, verified: true, notes: "demo" },
 ];
 
 /** Academic year that starts in the autumn of the current calendar year (Sept switch). */
@@ -84,7 +88,17 @@ export function academicYY(now = new Date()): string {
 }
 
 export function resolveBaseUrl(inst: Pick<Institution, "baseUrl">, yy = academicYY()): string {
-  return inst.baseUrl.replace("{yyyy}", `20${yy}`).replace("{yy}", yy).replace(/\/+$/, "");
+  const next = String((Number(yy) + 1) % 100).padStart(2, "0");
+  return inst.baseUrl.replace("{yyyy}", `20${yy}`).replace("{yy}", yy).replace("{yyyy+1}", `20${next}`).replace("{yy+1}", next).replace(/\/+$/, "");
+}
+
+/** The Moodle itself, from the address of any page in it: …/moodle/course/view.php?id=5 → …/moodle. */
+export function moodleRoot(url: string): string {
+  try {
+    const u = new URL(url.trim());
+    if (!u.hostname.includes(".")) return url;
+    return u.origin + u.pathname.replace(/\/(?:my|login|course|mod|user|grade|calendar|message|admin|auth|pluginfile\.php|index\.php)(?:\/.*)?$/, "").replace(/\/+$/, "");
+  } catch { return url; }
 }
 
 /** A site address without protocol, "www." or trailing slash, lowercased: equal for the same Moodle site. */
@@ -102,8 +116,8 @@ export function siteKey(siteUrl: string): string {
 export function siteYear(institutionId: string, siteUrl: string): string | null {
   const inst = INSTITUTIONS.find((i) => i.id === institutionId);
   if (!inst?.rotatesYearly) return null;
-  const pattern = siteKey(inst.baseUrl.replace("{yyyy}", "qq4qq").replace("{yy}", "qq2qq"))
-    .replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace("qq4qq", "(\\d{4})").replace("qq2qq", "(\\d{2})");
+  const pattern = siteKey(inst.baseUrl.replace(/\{yyyy(\+1)?\}/, "qq4qq").replace("{yy+1}", "qqnqq").replace("{yy}", "qq2qq"))
+    .replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace("qq4qq", "(\\d{4})").replace("qqnqq", "\\d{2}").replace("qq2qq", "(\\d{2})");
   const m = new RegExp(`^${pattern}$`).exec(siteKey(siteUrl));
   if (!m) return null;
   return m[1].length === 4 ? m[1] : `20${m[1]}`;

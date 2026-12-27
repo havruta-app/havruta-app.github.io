@@ -29,6 +29,16 @@ const type = async (title: string, body: string) => db.notes.update((await one(t
 beforeEach(async () => { await db.notes.clear(); await db.kv.clear(); typing.clear(); root = new D("Notes"); c = { root: root as never, since: 0, courses: [{ id: "ds", fullname: "מבני נתונים", name: "מבני נתונים" }] }; });
 
 describe("the notebook in a folder on the computer", () => {
+  it("text written here while the file is being read is never replaced: both stay, and the student chooses", async () => {
+    const f = root.put("א.md", "מקור"); await syncDisk(c); f.edit("מהקובץ");
+    const plain = f.getFile.bind(f); let once = true;
+    f.getFile = async () => { const x = await plain(), text = x.text.bind(x); x.text = async () => { if (once) { once = false; await type("א", "מהמחברת"); } return text(); }; return x; };
+    await syncDisk(c); expect([(await one("א")).body, f.text]).toEqual(["מהמחברת", "מהקובץ"]);
+    expect((await syncDisk(c)).clashes).toBe(1); expect([(await one("א")).body, f.text]).toEqual(["מהמחברת", "מהקובץ"]);
+    // The same moment while choosing: the newest text is the one kept among the versions.
+    once = true; const was = type; f.getFile = async () => { const x = await plain(), text = x.text.bind(x); x.text = async () => { if (once) { once = false; await was("א", "מהמחברת ועוד"); } return text(); }; return x; };
+    await settle(c, (await one("א")).id, "disk"); const n = await one("א"); expect([n.body, n.versions.at(-1)!.body]).toEqual(["מהקובץ", "מהמחברת ועוד"]);
+  });
   it("files become notes in their course and folder, and keep what other apps wrote on top", async () => {
     root.put("מבני נתונים/הרצאות/ערימות.md", "---\ntags: [a]\n---\n\n# ערימה\r\nטקסט"); root.put("אישי/קניות.txt", "חלב"); root.put(".obsidian/x.md", "no"); root.put("pic.png", "x");
     expect(await syncDisk(c)).toMatchObject({ added: 2, written: 0 });

@@ -114,12 +114,9 @@ test.describe("a computer", () => {
     await setClient(page);
     await page.locator("select").filter({ has: page.locator("option[value=custom]") }).selectOption("custom");
     await page.locator('input[type="url"]').fill("https://moodle.example.edu");
-    if (!(await page.locator('input[autocomplete="username"]').isVisible())) {
-      if (await page.locator("[data-connect-other][aria-expanded=false]").count()) await page.locator("[data-connect-other]").click();
-      await page.getByRole("tab", { name: "שם משתמש וסיסמה" }).or(page.getByRole("button", { name: "שם משתמש וסיסמה" })).first().click();
-    }
-    await page.locator('input[autocomplete="username"]').fill("noa"); await page.locator('input[autocomplete="current-password"]').fill("x");
-    await page.locator('input[autocomplete="current-password"]').press("Enter");
+    if (await page.locator("[data-connect-other][aria-expanded=false]").count()) await page.locator("[data-connect-other]").click();
+    await expect(page.locator('input[autocomplete="username"]')).toHaveCount(0); // no Moodle password on a computer
+    await page.getByLabel(/^טוקן שירותי רשת/).fill("0123456789abcdef0123456789abcdef"); await page.getByRole("button", { name: "התחברות", exact: true }).click();
     const next = page.locator("[data-after-connect]");
     await expect(next).toBeVisible({ timeout: 20_000 });
     if (process.env.SHOTS) { await page.waitForTimeout(600); await page.screenshot({ path: `${process.env.SHOTS}/after.png` }); }
@@ -127,7 +124,7 @@ test.describe("a computer", () => {
     await expect(next.getByText(/^מסונכרן/)).toBeVisible({ timeout: 15_000 });
     expect(await page.evaluate(() => (window as unknown as { __asked: string }).__asked)).toBe(`${DRIVE} ${CAL}`); // never a mail permission
     expect([...g.files.keys()]).toEqual(expect.arrayContaining(["havruta-backup.json", "havruta-vault.json"]));
-    expect([...g.files.values()].map((f) => f.body).join()).not.toContain('"abc"'); // the Moodle key is only there encrypted
+    expect([...g.files.values()].map((f) => f.body).join()).not.toContain("0123456789abcdef0123456789abcdef"); // the Moodle key is only there encrypted
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/after-done.png` });
     await next.getByRole("button", { name: "לקורסים שלי" }).click();
     await expect(page.getByText("Algebra").first()).toBeVisible();

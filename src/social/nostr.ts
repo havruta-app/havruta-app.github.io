@@ -6,12 +6,14 @@ import { isSealedRef } from "./sealedFile";
  * Rooms are addressed by the deterministic course hash, so only students who can
  * compute it (same institution + course code + semester) find each other.
  * Group posts are AES-GCM encrypted with the group key before they leave the device.
+ * Course posts are sealed too, with a key anyone with the course can make (courseSeal.ts); older ones are plain and still read.
  */
 import { SimplePool, finalizeEvent, generateSecretKey, getPublicKey, verifyEvent, type Event } from "nostr-tools";
 import { db, getKV, setKV, type Attachment, type Group, type Post, type PostKind } from "../db/db";
 import { b64, vault } from "../crypto/vault";
 import { enqueue, registerOutboxHandler } from "../sync/outbox";
 import { partnerKey } from "./partner";
+import { openForCourse, sealForCourse } from "./courseSeal";
 import { cleanCard, mergeBoard, type KBoard, type KCard } from "./kanban";
 import { applyVote, cleanChoices, cleanPoll, type PollMeta, type PollVote } from "./polls";
 import { track } from "../usageLazy";
@@ -99,7 +101,7 @@ export async function createPost(d: Draft): Promise<Post> {
   // A file key only ever travels inside an encrypted group post.
   if (!d.groupId && d.attachments) d = { ...d, attachments: d.attachments.map(({ sealed: _s, ...a }) => a) };
   let content = JSON.stringify({ title: d.title, body: d.body, kind: d.kind, name: d.authorName, staff: d.staffName, files: d.attachments?.length ? d.attachments : undefined, exam: d.exam, q: d.questionNo, poll: d.poll });
-  const tags: string[][] = [["t", APP_TAG], ["r", d.courseHash], ...d.tags.map((t) => ["unit", t])];
+  let tags: string[][] = [["t", APP_TAG], ["r", d.courseHash], ...d.tags.map((t) => ["unit", t])];
   if (d.parentId) tags.push(["e", d.parentId, "", "reply"]); // NIP-10 reply marker
   // Public posts also carry the course's cross-semester id, so next year's students find them.
   if (!d.groupId && d.courseKey) tags.push(["r", d.courseKey], ["ck", d.courseKey]);
@@ -109,6 +111,10 @@ export async function createPost(d: Draft): Promise<Post> {
     if (!g) throw new Error("NO_GROUP");
     content = await encryptForGroup(g.key, content);
     tags.push(["g", d.groupId]);
+  } else {
+    // The topics go inside as well. Without a course to take the key from, the post goes out as it always did.
+    const sealed = await sealForCourse(d, JSON.stringify({ ...JSON.parse(content), units: d.tags.length ? d.tags : undefined }));
+    if (sealed) { content = sealed; tags = tags.filter((t) => t[0] !== "unit"); }
   }
   const ev = finalizeEvent({ kind: KIND, created_at: Math.floor(Date.now() / 1000), tags, content }, sk);
   const post: Post = { id: ev.id, courseHash: d.courseHash, kind: d.kind, author: pk, authorName: d.authorName, title: d.title, body: d.body, tags: d.tags, createdAt: ev.created_at, upvotes: 0, voters: [], pending: true, groupId: d.groupId, staffClaim: d.staffName, parentId: d.parentId, attachments: d.attachments, exam: d.exam, questionNo: d.questionNo, courseKey: d.groupId ? undefined : d.courseKey, poll: d.poll };
@@ -289,13 +295,18 @@ export async function ingest(ev: Event, myPk: string) {
   }
   if (await db.posts.get(ev.id)) return;
   const parentId = ev.tags.find((t) => t[0] === "e" && t[3] === "reply")?.[1];
-  let parsed: { title?: string; body?: string; kind?: PostKind; name?: string; staff?: string; files?: unknown; exam?: unknown; q?: unknown; poll?: unknown };
+  let parsed: { title?: string; body?: string; kind?: PostKind; name?: string; staff?: string; files?: unknown; exam?: unknown; q?: unknown; poll?: unknown; units?: unknown };
+  if (!groupId) {
+    const open = await openForCourse({ courseHash, courseKey }, raw);
+    if (open === null) return; // sealed for a course that isn't here
+    raw = open;
+  }
   try { parsed = JSON.parse(raw); } catch { return; }
   if (!parsed.body) return;
   const blocked = await getKV<string[]>("moderation.blockedAuthors", []);
   await db.posts.put({
     id: ev.id, courseHash, courseKey: groupId ? undefined : courseKey, kind: parsed.kind ?? "discussion", author: ev.pubkey, authorName: parsed.name?.slice(0, 60),
-    title: parsed.title?.slice(0, 200), body: parsed.body.slice(0, 20_000), tags: ev.tags.filter((t) => t[0] === "unit").map((t) => t[1]),
+    title: parsed.title?.slice(0, 200), body: parsed.body.slice(0, 20_000), tags: (Array.isArray(parsed.units) ? parsed.units.filter((u): u is string => typeof u === "string").slice(0, 10).map((u) => u.slice(0, 120)) : ev.tags.filter((t) => t[0] === "unit").map((t) => t[1])),
     createdAt: ev.created_at, upvotes: 0, voters: [], groupId, hidden: blocked.includes(ev.pubkey), staffClaim: parsed.staff?.slice(0, 80),
     parentId, attachments: cleanAttachments(parsed.files),
     // A "past exam" without valid details is shown as a discussion.

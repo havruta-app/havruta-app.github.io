@@ -97,9 +97,10 @@ export function NotesTab({ courseId, courseName, open: openId, compact }: { cour
 
   const [fresh, setFresh] = useState("");
   async function create(title = t("notes.untitled"), body = "", folder?: string) {
-    const n = await createNote({ courseId, title, body, folder });
-    setPinned(false); setQ(""); setFresh(n.id); show(n.id);
-    return n;
+    // Leave the note that is open before anything is written: what is typed right after the click belongs to the new one.
+    const id = crypto.randomUUID(), before = sel;
+    setPinned(false); setQ(""); setFresh(id); show(id);
+    try { return await createNote({ id, courseId, title, body, folder }); } catch (e) { setSel(before); throw e; }
   }
   const openNote = (n: { id: string; courseId: string }) => { if (n.courseId === courseId) show(n.id); else go(noteHref(n).slice(2)); };
   async function openTitle(title: string) {

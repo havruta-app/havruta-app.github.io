@@ -10,7 +10,6 @@ import { SITE_URL, whatsappUrl } from "../social/share";
 import { INSTITUTIONS, pickedOnMap } from "../moodle/institutions";
 import { isTestSite, RELOGIN_VERSION, storeHas } from "../moodle/extensionLinks";
 import { track } from "../usageLazy";
-import { Button } from "./ui";
 import { toast } from "./fx";
 import { AppIcon, type IconName } from "./ui/AppIcons";
 
@@ -21,9 +20,7 @@ function cameFrom() { try { return sessionStorage.getItem("havruta.from") ?? "";
 export function computerLink(from = cameFrom()): string {
   return (isTestSite() ? `${location.origin}/` : SITE_URL) + (/^[a-z]{2,20}$/.test(from) ? from : "");
 }
-/** There a username and password are enough, so nothing has to wait for a computer. */
 const from = (id?: string) => INSTITUTIONS.find((i) => i.id === (id ?? pickedOnMap() ?? `il-${cameFrom()}`));
-export const phoneIsFine = (id?: string) => !!from(id)?.passwordFirst;
 /** Its Moodle needs a newer extension than the store has: on the computer too it is a copied link for now, so no "one click" is promised. */
 export const linkOnly = (id?: string) => !!from(id)?.launchNeedsRelogin && !storeHas(RELOGIN_VERSION);
 
@@ -35,6 +32,8 @@ export interface BridgeProps {
   onHere?: () => void;
   onDemo?: () => void;
   /** Bring the backup from Google Drive. Left out where Google is not set up, and in the demo. */
+  /** The backup is in another cloud (Dropbox, OneDrive): the list of them all. */
+  onOtherCloud?: () => void;
   onRestore?: () => Promise<void> | void;
   /** Inside a dialog that already shows the headline, and in the demo: no scanning, which would touch the real vault. */
   inDialog?: boolean;
@@ -42,10 +41,10 @@ export interface BridgeProps {
   institution?: string;
 }
 
-export default function Bridge({ onHere, onDemo, onRestore, inDialog, institution }: BridgeProps) {
+export default function Bridge({ onHere, onDemo, onRestore, onOtherCloud, inDialog, institution }: BridgeProps) {
   const { t } = useTranslation();
   const [scan, setScan] = useState(false), [busy, setBusy] = useState(false);
-  const ready = useAllTexts(), fine = phoneIsFine(institution), copyOnly = !fine && linkOnly(institution), link = computerLink();
+  const ready = useAllTexts(), copyOnly = linkOnly(institution), link = computerLink();
   if (!ready) return <div className="h-96 animate-pulse rounded-2xl bg-slate-100" />;
   const count = (d: string) => track("onboarding", `mobile-bridge-${d}`);
   const canShare = typeof navigator.share === "function";
@@ -60,8 +59,7 @@ export default function Bridge({ onHere, onDemo, onRestore, inDialog, institutio
   return (
     <div data-bridge className="space-y-5">
       {!inDialog && <h1 className="text-balance text-2xl font-extrabold leading-tight text-slate-900">{t(copyOnly ? "bridge.titleLink" : "bridge.title")}</h1>}
-      <p className="text-sm leading-relaxed text-slate-600">{t(fine ? "bridge.whyEither" : copyOnly ? "bridge.whyLink" : "bridge.why")}</p>
-      {fine && onHere && <Button className="min-h-12 w-full text-base" onClick={onHere}><AppIcon n="key" /> {t("bridge.hereNow")}</Button>}
+      <p className="text-sm leading-relaxed text-slate-600">{t(copyOnly ? "bridge.whyLink" : "bridge.why")}</p>
       <ol className="relative space-y-4">
         {steps(copyOnly).map(([icon, k], i) => (
           <li key={k} className="relative flex gap-3">
@@ -73,7 +71,7 @@ export default function Bridge({ onHere, onDemo, onRestore, inDialog, institutio
       </ol>
       <div className="flex gap-2">
         <a href={whatsappUrl(`${t("bridge.message")}\n${link}`)} target="_blank" rel="noopener noreferrer" onClick={() => count("whatsapp")}
-          className={`flex min-h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-xl px-3 py-2 text-center text-[15px] font-semibold leading-snug transition active:scale-[0.98] ${fine ? "border border-slate-200 text-slate-800" : "bg-brand-700 text-white hover:bg-brand-800"}`}><AppIcon n="chat" /> {t("bridge.whatsapp")}</a>
+          className={`flex min-h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-xl px-3 py-2 text-center text-[15px] font-semibold leading-snug transition active:scale-[0.98] bg-brand-700 text-white hover:bg-brand-800`}><AppIcon n="chat" /> {t("bridge.whatsapp")}</a>
         <button type="button" onClick={() => void pass()} aria-label={t(canShare ? "bridge.share" : "bridge.copy")} title={t(canShare ? "bridge.share" : "bridge.copy")}
           className="grid min-h-12 w-12 shrink-0 place-items-center rounded-xl border border-slate-200 text-lg text-slate-700 transition hover:bg-slate-50 active:scale-[0.98]"><AppIcon n={canShare ? "send" : "copy"} /></button>
       </div>
@@ -84,12 +82,14 @@ export default function Bridge({ onHere, onDemo, onRestore, inDialog, institutio
           {scan && <Suspense fallback={<div className="h-32 animate-pulse rounded-xl bg-slate-100" />}><ScanQr /></Suspense>}
           {onRestore && <button type="button" disabled={busy} onClick={async () => { count("google-restore"); setBusy(true); try { await onRestore(); } finally { setBusy(false); } }}
             className="flex min-h-12 w-full items-center gap-3 rounded-xl border border-slate-200 px-3.5 text-start text-sm font-semibold text-slate-800 transition hover:bg-slate-50 disabled:opacity-60"><AppIcon n="cloud" className="text-xl text-brand-700" /><span className="min-w-0 flex-1">{t(busy ? "common.loading" : "bridge.restore")}</span></button>}
+          {onOtherCloud && <button type="button" className={quiet} onClick={() => { count("other-cloud"); onOtherCloud(); }}>{t(onRestore ? "bridge.otherCloud" : "bridge.anyCloud")}</button>}
+          {(onRestore || onOtherCloud) && <p className="text-xs text-slate-500">{t("bridge.restoreNote")}</p>}
         </div>
       )}
       <div className="flex flex-col items-center border-t border-slate-100 pt-2 text-center">
         {onDemo && <button type="button" className={quiet} onClick={onDemo}>{t("bridge.demo")}</button>}
-        {onHere && !fine && <button type="button" className={quiet} onClick={onHere}>{t("bridge.here")}</button>}
-        {onHere && !fine && !from(institution) && <p className="text-xs text-slate-500">{t("bridge.hereNote")}</p>}
+        {onHere && <button type="button" className={quiet} onClick={onHere}>{t("bridge.here")}</button>}
+        {onHere && !from(institution) && <p className="text-xs text-slate-500">{t("bridge.hereNote")}</p>}
       </div>
     </div>
   );

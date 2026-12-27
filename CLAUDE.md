@@ -8,6 +8,16 @@ When the owner hands over a spec to run autonomously, don't stop for small quest
 ## How to work (every session)
 - **Work quietly**: no notes between steps and no account of what you are doing. Print only a short summary in Hebrew of the result, at the end.
 - **Screenshots and visual checks**: only when a design change really has to be seen, and always inside a separate sub-agent (Agent tool) that returns only a short text report. Never open pictures in the main conversation. This is the owner's standing request to use a sub-agent for it.
+- **Inspect first, push back honestly**: read the code that is there before adding, so nothing is built twice or broken. If a request would cause a regression, break older versions or open a security hole, say so instead of coding around it.
+- **Tests**: only the related ones while working. At the end, once: `npm run verify`, and `npm run e2e:full` too when screens or flows changed. Layout is checked in the DOM (`scrollWidth <= innerWidth`), not by eye.
+- **Frozen unless the owner asks**: `extension/` (the stores review exact builds), and `version` with `src/version/` (only when preparing a release).
+
+## Safety rails
+- **Nothing overwritten silently**: before writing to a file in a linked folder, look at it again (`lastModified`); both sides changed means the student chooses, and texts are never mixed. Staff and rules from a syllabus are merged into what is there, not added twice. The calendar changes from a mail or announcement only on the student's click.
+- **Everything from outside is sanitized** (Markdown, KaTeX, pasted pages, Nostr, forum, `#/s/...`), with no errors in the browser console. CSV cells go through `src/lib/csv.ts`, which stops formula injection.
+- **Screens**: no emojis of the operating system, only `<AppIcon />` or inline SVG. `tabular-nums` for grades, dates and timers. Inputs are 16px on phones (`src/index.css` does it for all of them; don't override it), or iOS zooms in. `dir="auto"` and `unicode-bidi: isolate` where Hebrew meets English, code or math. The landing's main visuals are never hidden on phones (`hidden lg:block`).
+- **Repo**: never commit `stats.html`, temporary screenshots or `*-output/` folders. Automatic commits on the `data` branch start with `[skip ci]`.
+- **Search, syllabus reading and calendar matching**: every change comes with regression tests and must not add false positives.
 
 ## Architecture (do not break)
 - 100% in the browser. No server, no database of ours, no secrets in the bundle. Anything "server-side" is either the user's own cloud, a public Nostr relay, or a static file on the `data` branch.
@@ -17,6 +27,7 @@ When the owner hands over a spec to run autonomously, don't stop for small quest
 - Cloud backup is the user's choice: Google Drive, Dropbox, OneDrive, local folder (`src/cloud/`). Grades are sealed in backups.
 - Works without Moodle too (personal courses, demo mode).
 - Social: course feed and open groups on Nostr (public), study groups end-to-end encrypted, rooms over WebRTC with Nostr signalling.
+- Course feed posts are sealed with a key from the institution and the course code (`src/social/courseSeal.ts`); never describe it as secret. Older posts are plain and must stay readable.
 - Who is in a room (`src/social/presence.ts`): one entry per device, a person with a phone and a computer counts once; only a "hello" brings someone back after a goodbye.
 - Staff data that should survive moving between tools lives in `useRam` (`src/staff/ram.ts`): memory only, gone on refresh and on lock. Live queue and pulse sessions run outside their screen (`src/staff/liveSessions.ts`).
 - Linked summaries folders (`src/notes/folderLink.ts`, kv `cloud.notesfolder.links`): several, each for one course or for all. Handles never leave the computer; a folder marked "also on the phone" sends its files one way through the student's own cloud (`src/cloud/files.ts`).
@@ -82,7 +93,7 @@ npm run check:bundle  # initial JS ≤ 480,000 B raw / 155,000 B gzip; CSS ≤ 1
 
 ## Telling people what changed ("What's new")
 - `src/version/`: after an update to a new release, a window opens once per device on the home screen: one improvement per screen with a real picture, and the small ones together at the end. Settings opens it again. It follows `version` in `package.json`, not the build, so ordinary deploys show nothing. Never in the demo or to a new person.
-- When a publish brings something students will notice: raise `version` (also in `package-lock.json`), add an entry on top of `releases.ts` (3 to 7 items, plain words, `pic: true` for those worth a picture, only what is really in that version) and its texts under `whatsNew` in both languages. Pictures: add the item to `scripts/whats-new/capture.mjs` and run it (demo data, he/en, light/dark, into `public/whats-new/`). `tests/whatsNew.test.ts` checks that texts and pictures are there.
+- When the owner asks to prepare a release: raise `version` (also in `package-lock.json`), add an entry on top of `releases.ts` (3 to 7 items, plain words, `pic: true` for those worth a picture, only what is really in that version) and its texts under `whatsNew` in both languages. Pictures: add the item to `scripts/whats-new/capture.mjs` and run it (demo data, he/en, light/dark, into `public/whats-new/`). `tests/whatsNew.test.ts` checks that texts and pictures are there.
 - After publishing, check by hand on a device that already used Havruta: refresh, the window opens once, "הבנתי", refresh again, it stays away.
 - In Hebrew write מודל, with one ו.
 
@@ -106,5 +117,6 @@ The CLI needs a CodeRabbit plan and key, which this project does not have: witho
 - Parallel work: `git worktree add ../havruta-wt -b <branch>`.
 - "About us" screen (`#/news`): posts in `src/news/posts.json`, media in `public/news/`, both written by `node scripts/news/build.mjs` from the carousels and reels (without the Instagram-only parts).
 - Notifications while closed: `src/reminders/` (extension reminders, background check, phone push by code), `extension/{reminders,watch,webpush}.js`, `NotifyCenter.tsx`. A notice never carries a grade; the Moodle key never reaches the extension's disk.
+- Connecting Moodle: never a university password in Havruta. Institutions sign in on their own page, through the extension (`auth`: "sso", or `sessionOnly` for a Moodle that gives apps no key). No address goes into `src/moodle/institutions.ts` unless it was seen working or is named on official pages (`verified: false` then); an empty `baseUrl` asks the student.
 - Social content: `tools/social-studio/` (see its README); reels in `scripts/reels/`; carousels: `node scripts/carousels/render.mjs --all` or `--only=02` (output in `carousels-output/`, not committed); narrated Hebrew reels: `node scripts/reels-factory/render.mjs --all` or `--only=03` (see its README, output in `reels-output/`, not committed).
 - Newer social content: `scripts/social-v2/` (`capture.mjs`, `render-carousels.mjs`, `render-reels.mjs`, `kit.mjs` for the preview hub; output in `social-v2-output/`, not committed). `site.mjs` puts its carousels on top of the "About us" screen. `render-reels.mjs --all --site` and then `site-videos.mjs` do the same for its reels.

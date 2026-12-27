@@ -114,6 +114,16 @@ for (const width of [375, 1440]) test(`files: folder, move, copy, open and save,
   await expectNoOverflow(page, "notebook files"); expect(errors).toEqual([]);
 });
 
+test("what is typed right after \"new note\" goes to the new note, and the open one stays as it was", async ({ page, errors }) => {
+  await page.setViewportSize({ width: 1440, height: 900 }); await enterDemo(page); await openNote(page); const was = (await notes(page)).find((n) => n.id === "demo-note-2")!;
+  // The click and what is on the screen in the same moment, before the database had time to answer.
+  const left = await page.evaluate(async () => { [...document.querySelectorAll("aside button")].find((b) => b.textContent!.trim() === "פתק")!.dispatchEvent(new MouseEvent("click", { bubbles: true })); await Promise.resolve(); return document.querySelector<HTMLInputElement>('section.note input')?.value ?? ""; });
+  expect(left).not.toBe(was.title);
+  await page.getByRole("textbox", { name: "כותרת הפתק" }).fill("מיד"); await page.keyboard.press("Enter"); await page.keyboard.type("שורה");
+  await expect.poll(async () => (await notes(page)).find((n) => n.title === "מיד")?.body).toBe("שורה");
+  expect((await notes(page)).find((n) => n.id === "demo-note-2")).toMatchObject({ title: was.title, body: was.body }); expect(errors).toEqual([]);
+});
+
 test("a folder on the computer: files come in, changes go out, and a clash waits for a choice", async ({ page, errors }) => {
   // A real directory of the browser's own file system stands in for the one a person would pick.
   await page.addInitScript(() => {

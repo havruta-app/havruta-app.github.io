@@ -2,6 +2,13 @@ import { describe, expect, it } from "vitest";
 import { cloudErrorKind } from "../src/cloud/errors";
 
 describe("cloudErrorKind", () => {
+  it("tells an institution's block from a student who changed their mind", () => {
+    const ms = (m: string, errorCode: string) => cloudErrorKind(Object.assign(new Error(m), { errorCode }));
+    for (const n of [65001, 90094, 90095, 500011]) expect(ms(`access_denied: AADSTS${n}: ...`, "access_denied")).toBe("orgBlocked");
+    expect(ms("invalid_grant: needs admin approval", "invalid_grant")).toBe("orgBlocked");
+    expect(ms("access_denied: AADSTS65004: The user declined to consent.", "access_denied")).toBe("cancelled");
+    expect(ms("user_cancelled: User cancelled the flow.", "user_cancelled")).toBe("cancelled");
+  });
   it("maps codes and HTTP statuses to clear kinds", () => {
     const k = (m: string) => cloudErrorKind(new Error(m));
     expect(k("CANCELLED")).toBe("cancelled");

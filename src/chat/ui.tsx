@@ -14,6 +14,7 @@ import { make, saveCards, type Make } from "./actions";
 import type { Conversation } from "./history";
 import type { Source, SourceKind } from "./sources";
 
+const HandOff = lazy(() => import("./HandOff"));
 const QuizGuest = lazy(() => import("../share/GuestView").then((m) => ({ default: m.QuizGuest })));
 const ShareButton = lazy(() => import("../share/ShareButton").then((m) => ({ default: m.ShareButton })));
 
@@ -96,7 +97,7 @@ export function HistoryList({ list, current, onOpen, onRename, onDelete, onClear
 }
 
 /** No AI key: a search of the material on this device, which needs none. The key is one small line below it. */
-export function LocalSearch({ value, onChange, onSearch, many, unread, onRead, onLeave }: { value: string; onChange: (v: string) => void; onSearch: () => void; /** Not one course: all of them. */ many: boolean; unread: FileSource[]; onRead?: (f: FileSource) => Promise<void>; onLeave?: () => void }) {
+export function LocalSearch({ value, onChange, onSearch, many, unread, onRead, onLeave, sources }: { sources: Source[]; value: string; onChange: (v: string) => void; onSearch: () => void; /** Not one course: all of them. */ many: boolean; unread: FileSource[]; onRead?: (f: FileSource) => Promise<void>; onLeave?: () => void }) {
   const { t } = useTranslation();
   const [read, setRead] = useState<{ n: number; of: number } | null>(null);
   const live = useRef(true);
@@ -119,9 +120,18 @@ export function LocalSearch({ value, onChange, onSearch, many, unread, onRead, o
       {onRead && (read || unread.length > 0) && <button type="button" disabled={!!read} onClick={() => void readAll()} data-read-all className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-start text-sm font-medium text-slate-800 hover:border-brand-400 disabled:opacity-70">
         <AppIcon n={read ? "hourglass" : "plus"} /> {read ? t("chat.readingAll", read) : t("chat.readAll", { count: unread.length })}
       </button>}
+      <Suspense fallback={null}><HandOff sources={sources} topic={value} /></Suspense>
       <details className="group text-sm" data-ai-setup>
         <summary className="inline-flex min-h-9 cursor-pointer list-none items-center gap-1.5 rounded-full bg-white px-3 text-xs font-medium text-slate-600 ring-1 ring-slate-200 hover:text-slate-900 [&::-webkit-details-marker]:hidden"><AppIcon n="key" /> {t("chat.keyPill")} <span className="transition group-open:rotate-180"><AppIcon n="chevron" /></span></summary>
         <ul className="mt-2 space-y-1 text-slate-600">{(["setup1", "setup2"] as const).map((k) => <li key={k} className="flex gap-2"><span className="mt-0.5 text-emerald-700"><AppIcon n="check" /></span><span>{t(`chat.${k}`)}</span></li>)}</ul>
+        <div className="mt-3 text-slate-600">
+          <p className="font-semibold text-slate-800">{t("chat.gemini.title")}</p>
+          <ol className="mt-1 list-decimal space-y-1 ps-5">
+            <li>{t("chat.gemini.s1")} <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" className="font-medium text-brand-700 hover:underline"><bdi>aistudio.google.com</bdi> <AppIcon n="external" /></a></li>
+            <li>{t("chat.gemini.s2")}</li><li>{t("chat.gemini.s3")}</li>
+          </ol>
+          <p className="mt-1 text-xs text-slate-500">{t("chat.gemini.note")}</p>
+        </div>
         <a href="#/settings" onClick={() => { onLeave?.(); sessionStorage.setItem("havruta.scrollTo", "set-ai"); setTimeout(() => dispatchEvent(new Event("havruta:settings-jump")), 50); }}
           className="mt-2 inline-flex min-h-10 items-center rounded-xl border border-slate-300 bg-white px-4 font-semibold text-slate-800 hover:bg-slate-50">{t("chat.addKey")}</a>
       </details>

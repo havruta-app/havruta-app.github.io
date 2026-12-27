@@ -134,7 +134,6 @@
     "institution": "Institution",
     "custom": "Other Moodle site…",
     "siteUrl": "Moodle site address",
-    "method": "Sign-in method",
     "password": "Username & password",
     "token": "Paste a token",
     "username": "Username",
@@ -148,7 +147,6 @@
     "success": "Connected as {{name}}",
     "autoHint": "Uses the Havruta browser extension: you log in to Moodle in a new tab (SSO works) and the token comes back here.",
     "autoWaiting": "Waiting for you to approve and log in to Moodle in the new tab…",
-    "installExt": "Optional: the Havruta browser extension skips copying the link and connects in one click.",
     "extCancelled": "Cancelled.",
     "signFirst": {
       "title": "Log in to Moodle first",
@@ -205,10 +203,8 @@
         "phoneNote": "On an iPhone it is called \"Copy\" or \"Copy Link\". If the Moodle app opened, go back to the browser: the line is still on the page.",
         "computerNote": "Click exactly on the words of the link. If the menu only has \"Copy link to highlight\", that is not the right link: try again on the words themselves, or install the extension (above).",
         "computerNoteOnly": "Click exactly on the words of the link. If the menu only has \"Copy link to highlight\", that is not the right link: try again on the words themselves."
-      },
-      "titleSso": "Only sign in through Microsoft 365?"
+      }
     },
-    "passwordSite": "At this institution you sign in with your Moodle username and password, the same details as in the Moodle app. Works on phones too, no extension.",
     "extOutdated": "A newer version of the extension is available.",
     "progress": {
       "title": "Connecting to Moodle…",
@@ -223,7 +219,6 @@
     "experimental": "experimental",
     "unverifiedNote": "We haven't tested this institution with a real account yet. It will most likely work, and if anything behaves oddly we'd love to hear.",
     "unverifiedReport": "Tell us what happened",
-    "passwordFirst": "At this institution you connect right here with your Moodle username and password, on a phone or a computer, with no extension. Only sign in to Moodle through Microsoft 365? There's a way for that at the bottom of the page.",
     "ext": {
       "title": "Connect in one click",
       "body": "Add the Havruta extension and sign in with your usual university account.",
@@ -231,7 +226,7 @@
       "sync": "Automatic sync",
       "safe": "Your password stays with the university",
       "ready": "Extension active · one-click sign-in",
-      "other": "Connect without the extension: copy a link, password or token",
+      "other": "Connect without the extension: copy a link or a token",
       "later": "Coming soon: connect in one click",
       "elsewhere": "One click in Chrome or Edge",
       "elsewhereBody": "There, an extension connects your Moodle for you. You can also go on here by copying a link.",
@@ -239,7 +234,10 @@
     },
     "changeUrl": "Change address",
     "solo": "Work without Moodle",
-    "demo": "The demo doesn't connect to a real Moodle. Leave the demo at the top, then go on from here."
+    "demo": "The demo doesn't connect to a real Moodle. Leave the demo at the top, then go on from here.",
+    "noAddressNote": "We found no confirmed Moodle address for this institution. Open one of your course sites, for example from the student portal, and paste its address here. Havruta finds the Moodle from it.",
+    "noAnswer": "This address did not answer. It may have changed, or the site does not answer checks. Open your Moodle in the browser, copy its address and paste it here.",
+    "noAnswerTell": "Is our address wrong? Tell us on GitHub"
   },
   "course": {
     "materials": "Materials",
@@ -305,7 +303,7 @@
     "empty": "No posts yet. Be the first to share!",
     "all": "All",
     "anonymous": "Student",
-    "publicNote": "Posts are public to anyone who knows this course's room id. Don't share personal details or graded answers.",
+    "publicNote": "Posts are public to anyone who knows the institution and the course number. Don't share personal details or graded answers.",
     "sort": {
       "new": "New",
       "top": "Top"
@@ -332,7 +330,7 @@
     "fileNote": "The file is saved in your cloud. Anyone with the link can view it.",
     "groupFileNote": "Note: the group post is encrypted, but the file itself is open to anyone with the link.",
     "publicWarnTitle": "Your first post in a public feed",
-    "publicWarn": "Posts in a course's general feed are visible to anyone who knows the course room id, not only enrolled students, and may be kept after you hide them. Don't post personal details or solutions to graded work. For a private conversation, start an encrypted study group.",
+    "publicWarn": "Posts in a course's general feed are visible to anyone who knows the institution and the course number, not only enrolled students, and may be kept after you hide them. Don't post personal details or solutions to graded work. For a private conversation, start an encrypted study group.",
     "publicWarnOk": "Got it, post",
     "linkWarn": "The file is uploaded to your cloud and the post carries a view link. Anyone with the link can open the file, outside the course too, even from an encrypted group. You can delete the file from your cloud at any time.",
     "linkWarnOk": "Got it, upload",
@@ -565,7 +563,8 @@
       "unknown": "Sync failed. Try again, and if it keeps happening send us feedback.",
       "autoFailed": "The last automatic sync failed:",
       "unsupported": "This option isn't available in this browser or isn't set up on this site yet.",
-      "newer": "The backup in the cloud was made by a newer version of Havruta. Refresh the site and sync again."
+      "newer": "The backup in the cloud was made by a newer version of Havruta. Refresh the site and sync again.",
+      "orgBlocked": "Your institution blocks this connection: its administrator has to approve it. You can back up to a personal Google Drive or Dropbox, or choose \"Folder on this computer\" inside your OneDrive."
     },
     "files": {
       "on": "Also copy the files I imported (\"My notes\")",
@@ -598,7 +597,8 @@
       "skipped_other": "{{count}} files are too big",
       "wait": "The files go up at the next sync.",
       "failed": "The sync did not work. We will try again at the next one."
-    }
+    },
+    "onedriveClosed": "If Microsoft asked for an administrator's approval, your institution blocks it. Use a personal Microsoft account, Google Drive, Dropbox or \"Folder on this computer\" instead."
   },
   "room": {
     "title": "Live study room",
@@ -611,7 +611,7 @@
     "mute": "Mute",
     "unmute": "Unmute",
     "micDenied": "No microphone access. Allow the microphone in your browser settings (the lock icon next to the address) and try again.",
-    "crowded": "More than {{max}} people are in the room. Everyone connects to everyone, so voice may get heavy. Consider splitting into two rooms.",
+    "crowded": "There are more than {{max}} devices in the room, so cameras are off to keep the sound clear. Voice, screen sharing, the board and chat work as usual. Above about 12, consider splitting into two rooms.",
     "participants": "Participants",
     "you": "you",
     "waiting": "Waiting for other group members to join…",
@@ -621,7 +621,7 @@
       "failed": "Connection failed",
       "relay": "Connected, no voice or video"
     },
-    "failedHint": "The direct connection was blocked, probably by the network (common on university networks). Try another network or a phone hotspot, or set a TURN server under Settings → Network.",
+    "failedHint": "The direct connection was blocked, probably by the network (common on university networks). The quickest fix is a phone hotspot. You can also set a TURN server under Settings → Network. The board, notes and chat go on, encrypted, through the public relays.",
     "timer": "Pomodoro timer",
     "focus": "Focus · {{min}} minutes",
     "break": "Break · {{min}} min",
@@ -1085,10 +1085,13 @@
   },
   "inst": {
     "yearly": "Each academic year has a new site (moodle25, moodle26…). Havruta picks the current year for you.",
-    "hujiYearly": "The address moves to the current year after Rosh HaShana.",
+    "hujiYearly": "Each academic year has its own address (/2025-26, /2026-27…). Havruta picks the current year; you can change it to an earlier one.",
     "demo": "Public demo site that resets hourly. Try student / sandbox.",
     "yearlyPassword": "Each academic year has a new site (mw25, mw26…). Havruta picks the current year for you.",
-    "tauYearly": "Each academic year has its own address (/2025, /2026…). Havruta picks the current year; you can change it to an earlier one."
+    "tauYearly": "Each academic year has its own address (/2025, /2026…). Havruta picks the current year; you can change it to an earlier one.",
+    "runiYearly": "Each academic year has its own address, named by the year it ends in (/2027 is 2026-27). You can change it to an earlier one.",
+    "session": "This Moodle gives apps no key, so you connect on a computer with the extension, through the institution's usual sign-in page.",
+    "noAddress": "Paste the address of any page in your Moodle."
   },
   "grades": {
     "title": "My grades",
@@ -1499,7 +1502,34 @@
     "readAll_one": "Add 1 file to the search",
     "readAll_other": "Add {{count}} files to the search",
     "readingAll": "Reading file {{n}} of {{of}}…",
-    "keyPill": "Want AI answers too? Connect your own key"
+    "keyPill": "Want AI answers too? Connect your own key",
+    "hand": {
+      "title": "Copy to a free chat",
+      "body": "Pick what you need, and the material is copied with a ready question. Paste it into ChatGPT, Gemini or Claude.",
+      "summary": "Summarise",
+      "explain": "Explain a term",
+      "exam": "Exam questions",
+      "cards": "Make flashcards",
+      "from": "From: {{list}}",
+      "needTopic": "Type the term in the box first, then press again.",
+      "empty": "There is nothing to read here yet. Add a file or a note to the course, or switch sources on.",
+      "failed": "Could not prepare the text. Try again.",
+      "copied": "Copied. Open a chat and paste:",
+      "byHand": "The browser blocked copying. Select the text below, copy it, and open a chat:",
+      "part": "The material is long, so {{n}} of {{of}} passages went in, from all parts of it. For one topic, type it in the box.",
+      "partTopic": "The {{n}} passages that fit the topic best went in, of {{of}}.",
+      "cardsBack": "You can paste the answer into the course's flashcards, where you add many at once.",
+      "see": "The copied text",
+      "privacy": "The text reaches the chat only when you paste it there, and then its terms apply. Grades and deadlines are not included.",
+      "other": "Copy to another chat"
+    },
+    "gemini": {
+      "title": "The easiest start: Gemini, on its free tier",
+      "s1": "Open Google AI Studio with a personal Google account.",
+      "s2": "Press Create API key and copy the key.",
+      "s3": "Here, in Settings → AI, choose Google Gemini and paste it.",
+      "note": "The free tier has limits, and its terms change. Google may use text sent on it to improve its products. If you are asked for a credit card and don't want to pay, you can stop there."
+    }
   },
   "chatPresets": {
     "course": {
@@ -2242,7 +2272,8 @@
     "badKey": "The file couldn’t be decrypted.",
     "viewPdf": "View PDF",
     "save": "Save to device",
-    "noPreview": "No preview for this type. Save it to open."
+    "noPreview": "No preview for this type. Save it to open.",
+    "newer": "With version 0.10.0 or later of the browser extension, the file opens here in one click."
   },
   "board": {
     "title": "Shared whiteboard",
@@ -3194,7 +3225,8 @@
     "right": "right",
     "wrong": "wrong",
     "errGone": "This item is no longer on the servers, or they can’t be reached right now. Ask the sender to share it again, or to send the file.",
-    "inApp": "Opened inside an app? To print or save, open it in your browser: in the menu (⋮ or …) choose \"Open in browser\" or \"Open in Safari/Chrome\"."
+    "inApp": "Opened inside an app? To print or save, open it in your browser: in the menu (⋮ or …) choose \"Open in browser\" or \"Open in Safari/Chrome\".",
+    "cantKeep": "This browser does not allow saving here. Open the link in Safari or Chrome and save it there."
   },
   "shareItem": {
     "button": "Share",
@@ -4395,7 +4427,8 @@
     "belongs": "Which course this email belongs to",
     "belongsPick": "Belongs to course…",
     "belongsSaved": "Put in {{name}}. Emails from this sender will be recognised better.",
-    "belongsNone": "This email is not in a course"
+    "belongsNone": "This email is not in a course",
+    "closed": "Sign-in was not completed. If Microsoft said an administrator has to approve it, your institution blocks it, and you can forward the mail to a personal account: see below."
   },
   "schedule": {
     "title": "Timetable",
@@ -5389,7 +5422,14 @@
     "rate": "Several reviews in a row. Try again in a minute, or tomorrow if you sent many today.",
     "failed": "Couldn't save. Try again.",
     "note": "Reviews come from students of every semester of the course. Nobody checks that the writer really took it.",
-    "allTips": "All tips ({{n}})"
+    "allTips": "All tips ({{n}})",
+    "gradeQ": "The range of my final grade (optional)",
+    "gradeNo": "Don't include it",
+    "gradeHint": "No grades are published for this course. If you pick a range, it becomes public with your review, without your name. The chart appears after at least 5 students.",
+    "grades": "Grades, by students",
+    "gradesFrom_one": "From one student who chose to share. Not official and not checked.",
+    "gradesFrom_two": "From two students who chose to share. Not official and not checked.",
+    "gradesFrom_other": "From {{count}} students who chose to share. Not official and not checked, and people with high grades share more."
   },
   "hours": {
     "title": "Scholarship and volunteering hours",
@@ -6363,8 +6403,6 @@
   "bridge": {
     "title": "Fastest setup starts on your computer (30 sec)",
     "why": "On a computer, a one-click extension connects your Moodle. Then everything moves to your phone.",
-    "whyEither": "At your institution you can also connect right from the phone, with your Moodle username and password.",
-    "hereNow": "Connect now from this phone",
     "steps": {
       "install": {
         "title": "Open on the computer and add the extension",
@@ -6407,7 +6445,10 @@
     "whyLink": "Connecting Moodle is easiest on a computer. Then everything moves to your phone.",
     "titleLink": "It's easiest to start on your computer",
     "hereNote": "At Ben-Gurion University a username and password are enough.",
-    "stopCamera": "Close the camera"
+    "stopCamera": "Close the camera",
+    "otherCloud": "My backup is in Dropbox or OneDrive",
+    "anyCloud": "Bring my backup from the cloud",
+    "restoreNote": "No need for the computer nearby: if you turned on cloud backup there, everything arrives here with the same code, even weeks later."
   },
   "gsync": {
     "title": "Connect Google for Sync & Calendar",

@@ -4,8 +4,9 @@
  * A private group is joined only through its invite link. An open group is also announced in the course:
  * a small replaceable Nostr event (kind 30078, one per group and owner) that carries the group's name and key.
  * - The room tag is not the course id itself but SHA-256(course id + "|groups"), and the content is AES-GCM
- *   encrypted with a key derived from the course id. Someone reading the relays sees neither the course nor
- *   the group unless they can compute the course id (institution + course code + semester).
+ *   encrypted with the course's key (courseSeal.ts). Someone reading the relays sees neither the course nor
+ *   the group unless they work that key out from the institution and the course code. Earlier versions used a key made
+ *   from the course id, which public posts carry in the open; those announcements are still read, and new ones don't.
  * - So "open" means open to anyone who has the course in Havruta, not checked against Moodle's enrolment.
  *   Sensitive material belongs in a private group.
  * - Closing republishes the announcement without the key; the group then leaves the list. People who
@@ -16,6 +17,7 @@ import { db, getKV, setKV, type Group } from "../db/db";
 import { b64 } from "../crypto/vault";
 import { enqueue } from "../sync/outbox";
 import { isDemo } from "../demo/mode";
+import { openForCourse, sealForCourse } from "./courseSeal";
 import { decryptForGroup, encryptForGroup, getPool, identity, relays } from "./nostr";
 
 export const OPEN_GROUP_KIND = 30078;
@@ -35,7 +37,7 @@ export async function announceKey(courseHash: string): Promise<string> { return 
 /** The signed announcement (or, with open=false, the closing notice) for a group. */
 export async function announcementEvent(g: Group, open: boolean, sk: Uint8Array, at = Math.floor(Date.now() / 1000)): Promise<Event> {
   const body = open ? { v: 1, i: g.id, n: g.name.slice(0, 80), k: g.key } : { v: 1, i: g.id, closed: true };
-  const content = await encryptForGroup(await announceKey(g.courseHash), JSON.stringify(body));
+  const content = (await sealForCourse(g, JSON.stringify(body))) ?? (await encryptForGroup(await announceKey(g.courseHash), JSON.stringify(body)));
   return finalizeEvent({ kind: OPEN_GROUP_KIND, created_at: at, content,
     tags: [["d", `havruta-group:${g.id}`], ["t", "havruta-v1"], ["r", await openRoom(g.courseHash)], ["k", TAG]] }, sk);
 }
@@ -47,7 +49,8 @@ export async function readAnnouncement(ev: Event, courseHash: string): Promise<(
   if (!ev.tags.some((t) => t[0] === "r" && t[1] === room)) return null;
   const d = ev.tags.find((t) => t[0] === "d")?.[1] ?? "";
   try {
-    const j = JSON.parse(await decryptForGroup(await announceKey(courseHash), ev.content)) as { i?: unknown; n?: unknown; k?: unknown; closed?: unknown };
+    const raw = ev.content.startsWith("{") ? (await openForCourse({ courseHash }, ev.content)) ?? "" : await decryptForGroup(await announceKey(courseHash), ev.content);
+    const j = JSON.parse(raw) as { i?: unknown; n?: unknown; k?: unknown; closed?: unknown };
     if (typeof j.i !== "string" || d !== `havruta-group:${j.i}`) return null;
     if (j.closed === true) return { id: j.i, name: "", key: "", owner: ev.pubkey, at: ev.created_at, closed: true };
     if (typeof j.k !== "string" || b64.decode(j.k).length !== 32) return null;

@@ -12,6 +12,7 @@ export function SealedAttachment({ a }: { a: Attachment & { sealed: NonNullable<
   const [state, setState] = useState<"idle" | "busy" | "manual" | "done" | "error">("idle");
   const [err, setErr] = useState("");
   const [view, setView] = useState<{ url: string; inline: boolean; name: string; type: string } | null>(null);
+  const [oldExt, setOldExt] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
   useEffect(() => () => { if (view) URL.revokeObjectURL(view.url); }, [view]);
 
@@ -38,7 +39,9 @@ export function SealedAttachment({ a }: { a: Attachment & { sealed: NonNullable<
     const drive = viaExtensionUrl(a.url);
     if (drive) try {
       const x = await import("../moodle/extension");
-      if ((await x.detectExtension()) && !x.extensionOutdated(x.extensionVersion(), "0.10.0")) {
+      const has = await x.detectExtension(), old = has && x.extensionOutdated(x.extensionVersion(), "0.10.0");
+      setOldExt(old);
+      if (has && !old) {
         // The first time, the extension's own page asks for this one address.
         await x.requestFileAccess(new URL(drive).origin, 3 * 60_000, "cloud");
         if (await tryOpen(new Uint8Array((await x.fetchFileViaExtension(drive, { maxBytes: SEALED_LIMIT + 4096 })).bytes))) return;
@@ -59,6 +62,7 @@ export function SealedAttachment({ a }: { a: Attachment & { sealed: NonNullable<
       {state === "manual" && (
         <div className="max-w-md rounded-lg border border-slate-200 bg-white p-2 text-xs text-slate-700">
           <p>{t("sealed.manual")}</p>
+          {oldExt && <p className="mt-1 text-slate-500"><AppIcon n="puzzle" /> {t("sealed.newer")}</p>}
           <div className="mt-1 flex flex-wrap gap-2">
             <a href={a.url} target="_blank" rel="noopener noreferrer nofollow" className="act">1. {t("sealed.download")}</a>
             <button type="button" className="act" onClick={() => picker.current?.click()}>2. {t("sealed.pick")}</button>
