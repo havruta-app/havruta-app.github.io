@@ -1,0 +1,224 @@
+/**
+ * What a PDF in the studio is made of: pages, and the marks on each one as editable things (never pixels).
+ * Everything is in PDF points in the page as it is seen (upright, y down). A change makes a new Doc that shares what did
+ * not change, so history is a list of Docs. Pure; tests/pdfStudio.test.ts.
+ */
+export type PenKind = "ball" | "fountain" | "pencil" | "hl" | "white";
+export type ShapeKind = "line" | "arrow" | "double" | "rect" | "ellipse" | "tri" | "axes";
+export type Template = "blank" | "lined" | "grid" | "dots" | "cornell";
+export const TEMPLATES: Template[] = ["blank", "lined", "grid", "dots", "cornell"];
+
+/** `pts` = x, y, pressure (0..1) for every point. */
+export interface Ink { id: string; k: "ink"; pen: PenKind; pts: number[]; c: string; w: number }
+interface Box { id: string; x: number; y: number; w: number; h: number; /** Degrees clockwise around the middle. */ rot: number }
+/** Lines and arrows go from (x, y) to (x + w, y + h). `p`: a triangle's own corners, as shares of its box. */
+export interface Shape extends Box { k: "shape"; s: ShapeKind; c: string; lw: number; dash?: boolean; fill?: string; p?: number[]; /** A cover-up patch. */ white?: boolean }
+export interface TextBox extends Box { k: "text"; text: string; fs: number; c: string; bold?: boolean; italic?: boolean; bg?: string; border?: boolean }
+export interface Formula extends Box { k: "math"; tex: string; c: string }
+/** `a`: the picture's id in the file's assets. `crop`: the part that shows, as shares of the picture. */
+export interface Pic extends Box { k: "img"; a: string; crop?: [number, number, number, number] }
+export interface Sticky extends Box { k: "note"; text: string; c: string; open?: boolean }
+export type Obj = Ink | Shape | TextBox | Formula | Pic | Sticky;
+export type BoxObj = Exclude<Obj, Ink>;
+
+export interface Page {
+  id: string;
+  /** Which page of the clean file is under the marks; null for a page added here. */
+  src: number | null;
+  tpl?: Template;
+  w: number; h: number;
+  /** Turned here, on top of the page's own rotation. */
+  rot: number;
+  mark?: boolean;
+  objs: Obj[];
+}
+export interface Doc { v: 1; pages: Page[] }
+/** Pictures by id: always JPEG bytes. */
+export type Assets = Record<string, Uint8Array>;
+
+export const A4: [number, number] = [595, 842];
+export const newId = () => Math.random().toString(36).slice(2, 10);
+export const round = (n: number) => Math.round(n * 100) / 100;
+export type Line = Shape & { s: "line" | "arrow" | "double" };
+export const isLine = (o: Obj): o is Line => o.k === "shape" && (o.s === "line" || o.s === "arrow" || o.s === "double");
+
+export const blankPage = (w = A4[0], h = A4[1], tpl: Template = "blank"): Page => ({ id: newId(), src: null, tpl, w: round(w), h: round(h), rot: 0, objs: [] });
+
+/* ---------- geometry ---------- */
+export type Rect = [x0: number, y0: number, x1: number, y1: number];
+const rad = (d: number) => (d * Math.PI) / 180;
+export function turn(x: number, y: number, cx: number, cy: number, deg: number): [number, number] {
+  if (!deg) return [x, y];
+  const c = Math.cos(rad(deg)), s = Math.sin(rad(deg)), dx = x - cx, dy = y - cy;
+  return [cx + dx * c - dy * s, cy + dx * s + dy * c];
+}
+/** The corners of a box as it lies on the page. */
+export function cornersOf(o: Pick<Box, "x" | "y" | "w" | "h" | "rot">): [number, number][] {
+  const cx = o.x + o.w / 2, cy = o.y + o.h / 2;
+  return ([[o.x, o.y], [o.x + o.w, o.y], [o.x + o.w, o.y + o.h], [o.x, o.y + o.h]] as const).map(([x, y]) => turn(x, y, cx, cy, o.rot));
+}
+export function boxOf(o: Obj): Rect {
+  const p: [number, number][] = [];
+  let m = 0;
+  if (o.k === "ink") { for (let i = 0; i < o.pts.length; i += 3) p.push([o.pts[i], o.pts[i + 1]]); m = o.w / 2; }
+  else if (isLine(o)) { p.push([o.x, o.y], [o.x + o.w, o.y + o.h]); m = o.lw / 2 + (o.s === "line" ? 0 : o.lw * 2); }
+  else { p.push(...cornersOf(o)); m = o.k === "shape" ? o.lw / 2 : 0; }
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const [x, y] of p) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  return [x0 - m, y0 - m, x1 + m, y1 + m];
+}
+export function unionBox(list: Obj[]): Rect | null {
+  if (!list.length) return null;
+  return list.map(boxOf).reduce((a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])]);
+}
+
+/** Scale by `s` and turn by `deg` around (cx, cy), then move. Keeps every kind of mark editable. */
+export interface Move { s?: number; deg?: number; cx?: number; cy?: number; dx?: number; dy?: number }
+export function transform<T extends Obj>(o: T, m: Move): T {
+  const s = m.s ?? 1, deg = m.deg ?? 0, cx = m.cx ?? 0, cy = m.cy ?? 0, dx = m.dx ?? 0, dy = m.dy ?? 0;
+  const at = (x: number, y: number): [number, number] => { const [a, b] = turn(cx + (x - cx) * s, cy + (y - cy) * s, cx, cy, deg); return [round(a + dx), round(b + dy)]; };
+  const q = o as Obj;
+  if (q.k === "ink") {
+    const pts = q.pts.slice();
+    for (let i = 0; i < pts.length; i += 3) [pts[i], pts[i + 1]] = at(pts[i], pts[i + 1]);
+    return { ...q, pts, w: round(q.w * s) } as Obj as T;
+  }
+  if (isLine(q)) { const [ax, ay] = at(q.x, q.y), [bx, by] = at(q.x + q.w, q.y + q.h); return { ...q, x: ax, y: ay, w: round(bx - ax), h: round(by - ay), lw: round(q.lw * s) } as Obj as T; }
+  const [mx, my] = at(q.x + q.w / 2, q.y + q.h / 2), w = round(q.w * s), h = round(q.h * s);
+  const box = { ...q, x: round(mx - w / 2), y: round(my - h / 2), w, h, rot: q.k === "note" ? 0 : ((q.rot + deg) % 360 + 360) % 360 };
+  if (box.k === "shape") box.lw = round(box.lw * s);
+  if (box.k === "text") box.fs = round(box.fs * s);
+  return box as Obj as T;
+}
+
+/* ---------- finding what is under a point or inside a loop ---------- */
+const segDist = (px: number, py: number, ax: number, ay: number, bx: number, by: number) => {
+  const dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy, k = l ? Math.min(1, Math.max(0, ((px - ax) * dx + (py - ay) * dy) / l)) : 0;
+  return Math.hypot(px - ax - k * dx, py - ay - k * dy);
+};
+/** The outline a shape is drawn along, as points. */
+function outline(o: Shape): [number, number][] {
+  if (isLine(o)) return [[o.x, o.y], [o.x + o.w, o.y + o.h]];
+  const cx = o.x + o.w / 2, cy = o.y + o.h / 2, p: [number, number][] = [];
+  if (o.s === "ellipse") for (let i = 0; i <= 32; i++) p.push([cx + Math.cos((i / 16) * Math.PI) * (o.w / 2), cy + Math.sin((i / 16) * Math.PI) * (o.h / 2)]);
+  else if (o.s === "tri") { const c = o.p ?? [0.5, 0, 1, 1, 0, 1]; for (let i = 0; i <= 6; i += 2) p.push([o.x + c[i % 6] * o.w, o.y + c[(i + 1) % 6] * o.h]); }
+  else if (o.s === "axes") p.push([o.x, o.y], [o.x, o.y + o.h], [o.x + o.w, o.y + o.h]);
+  else p.push([o.x, o.y], [o.x + o.w, o.y], [o.x + o.w, o.y + o.h], [o.x, o.y + o.h], [o.x, o.y]);
+  return p.map(([x, y]) => turn(x, y, cx, cy, o.rot));
+}
+/** Does a circle of radius `r` around the point touch this mark? */
+export function hits(o: Obj, x: number, y: number, r: number): boolean {
+  const b = boxOf(o);
+  if (x < b[0] - r || x > b[2] + r || y < b[1] - r || y > b[3] + r) return false;
+  if (o.k === "ink") {
+    const m = r + o.w / 2;
+    for (let i = 0; i < o.pts.length; i += 3) { const j = Math.max(0, i - 3); if (segDist(x, y, o.pts[j], o.pts[j + 1], o.pts[i], o.pts[i + 1]) <= m) return true; }
+    return false;
+  }
+  if (o.k === "shape" && !o.fill && !o.white) {
+    const p = outline(o), m = r + o.lw / 2;
+    return p.some(([ax, ay], i) => i > 0 && segDist(x, y, p[i - 1][0], p[i - 1][1], ax, ay) <= m);
+  }
+  const [px, py] = turn(x, y, o.x + o.w / 2, o.y + o.h / 2, -o.rot);
+  return px >= o.x - r && px <= o.x + o.w + r && py >= o.y - r && py <= o.y + o.h + r;
+}
+export const topAt = (list: Obj[], x: number, y: number, r: number) => { for (let i = list.length - 1; i >= 0; i--) if (hits(list[i], x, y, r)) return list[i]; return undefined; };
+
+export function inside(loop: number[], x: number, y: number): boolean {
+  let on = false;
+  for (let i = 0, j = loop.length - 2; i < loop.length; j = i, i += 2) {
+    const [xi, yi, xj, yj] = [loop[i], loop[i + 1], loop[j], loop[j + 1]];
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) on = !on;
+  }
+  return on;
+}
+/** What a hand-drawn loop catches: strokes with at least 60% of their points inside, and boxes whose middle is inside. */
+export function lassoed(list: Obj[], loop: number[]): Obj[] {
+  if (loop.length < 6) return [];
+  return list.filter((o) => {
+    if (o.k !== "ink" && !isLine(o)) return inside(loop, o.x + o.w / 2, o.y + o.h / 2);
+    const p = o.k === "ink" ? o.pts.filter((_, i) => i % 3 < 2) : [o.x, o.y, o.x + o.w / 2, o.y + o.h / 2, o.x + o.w, o.y + o.h];
+    let n = 0; for (let i = 0; i < p.length; i += 2) if (inside(loop, p[i], p[i + 1])) n++;
+    return n / (p.length / 2) >= 0.6;
+  });
+}
+
+/** Rubs out along a circle: what is left of the stroke, as separate strokes. The same array when nothing was touched. */
+export function rubInk(o: Ink, x: number, y: number, r: number): Ink[] {
+  if (!hits(o, x, y, r)) return [o];
+  // Long steps get points in between, so a straight line can be cut in its middle.
+  const step = Math.max(0.8, r / 3), p: number[] = o.pts.slice(0, 3);
+  for (let i = 3; i < o.pts.length; i += 3) {
+    const [ax, ay, ap] = o.pts.slice(i - 3, i), [bx, by, bp] = o.pts.slice(i, i + 3), n = Math.ceil(Math.hypot(bx - ax, by - ay) / step);
+    for (let k = 1; k <= Math.max(1, n); k++) { const f = k / Math.max(1, n); p.push(round(ax + (bx - ax) * f), round(ay + (by - ay) * f), round(ap + (bp - ap) * f)); }
+  }
+  const parts: number[][] = [[]], m = r + o.w / 2;
+  for (let i = 0; i < p.length; i += 3) if (Math.hypot(p[i] - x, p[i + 1] - y) <= m) { if (parts[parts.length - 1].length) parts.push([]); } else parts[parts.length - 1].push(p[i], p[i + 1], p[i + 2]);
+  return parts.filter((q) => q.length >= 6).map((pts) => ({ ...o, id: newId(), pts }));
+}
+
+/* ---------- pages ---------- */
+const at = (d: Doc, id: string) => d.pages.findIndex((p) => p.id === id);
+export const setObjs = (d: Doc, pageId: string, fn: (list: Obj[]) => Obj[]): Doc => {
+  let changed = false;
+  const pages = d.pages.map((p) => { if (p.id !== pageId) return p; const objs = fn(p.objs); if (objs === p.objs) return p; changed = true; return { ...p, objs }; });
+  return changed ? { ...d, pages } : d;
+};
+/** `i`: where the new page will stand. */
+export const insertPage = (d: Doc, i: number, p: Page): Doc => ({ ...d, pages: [...d.pages.slice(0, i), p, ...d.pages.slice(i)] });
+export const removePage = (d: Doc, id: string): Doc => (d.pages.length < 2 ? d : { ...d, pages: d.pages.filter((p) => p.id !== id) });
+export function movePage(d: Doc, id: string, to: number): Doc {
+  const i = at(d, id); to = Math.max(0, Math.min(d.pages.length - 1, to));
+  if (i < 0 || i === to) return d;
+  const pages = [...d.pages]; pages.splice(to, 0, ...pages.splice(i, 1));
+  return { ...d, pages };
+}
+export function copyPage(d: Doc, id: string): Doc {
+  const i = at(d, id); if (i < 0) return d;
+  const p = d.pages[i];
+  return insertPage(d, i + 1, { ...p, id: newId(), mark: undefined, objs: p.objs.map((o) => ({ ...o, id: newId() })) });
+}
+/** A quarter turn clockwise. The marks turn with the page, so each stays on its spot. */
+export const rotatePage = (d: Doc, id: string): Doc => ({ ...d, pages: d.pages.map((p) => {
+  if (p.id !== id) return p;
+  // Around the origin a point (x, y) goes to (-y, x); moving by the height brings it back onto the page.
+  return { ...p, w: p.h, h: p.w, rot: (p.rot + 90) % 360, objs: p.objs.map((o) => {
+    if (o.k !== "note") return transform(o, { deg: 90, dx: p.h });
+    const cx = p.h - (o.y + o.h / 2), cy = o.x + o.w / 2; // a sticky note stays upright
+    return { ...o, x: round(cx - o.w / 2), y: round(cy - o.h / 2) };
+  }) };
+}) });
+export const toggleMark = (d: Doc, id: string): Doc => ({ ...d, pages: d.pages.map((p) => (p.id === id ? { ...p, mark: !p.mark || undefined } : p)) });
+export const edited = (d: Doc) => d.pages.some((p) => p.objs.length || p.src === null || p.rot || p.mark);
+/** Copies with ids of their own, moved a little so they don't hide what they came from. */
+export const cloneObjs = (list: Obj[], by = 12): Obj[] => list.map((o) => ({ ...transform(o, { dx: by, dy: by }), id: newId() }));
+
+/* ---------- history ---------- */
+export const HISTORY = 200;
+export interface History { doc: Doc; undo: Doc[]; redo: Doc[] }
+export const commit = (h: History, doc: Doc): History => (doc === h.doc ? h : { doc, undo: [...h.undo.slice(1 - HISTORY), h.doc], redo: [] });
+export const undo = (h: History): History => (h.undo.length ? { doc: h.undo[h.undo.length - 1], undo: h.undo.slice(0, -1), redo: [...h.redo, h.doc] } : h);
+export const redo = (h: History): History => (h.redo.length ? { doc: h.redo[h.redo.length - 1], undo: [...h.undo, h.doc], redo: h.redo.slice(0, -1) } : h);
+
+/** Marks read from a file: anything that is not of the right shape is left out, so a strange file can't break the screen. */
+export function cleanDoc(raw: unknown): Doc | null {
+  const d = raw as Doc | null, num = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n) && Math.abs(n) < 1e6, str = (s: unknown): s is string => typeof s === "string";
+  const color = (s: unknown) => str(s) && /^#[0-9a-f]{6}$/i.test(s);
+  if (d?.v !== 1 || !Array.isArray(d.pages) || !d.pages.length) return null;
+  const obj = (o: Obj): boolean => {
+    if (!o || !str(o.id)) return false;
+    if (o.k === "ink") return ["ball", "fountain", "pencil", "hl", "white"].includes(o.pen) && Array.isArray(o.pts) && o.pts.length >= 3 && o.pts.length % 3 === 0 && o.pts.every(num) && color(o.c) && num(o.w);
+    if (![o.x, o.y, o.w, o.h, o.rot].every(num)) return false;
+    if (o.k === "shape") return ["line", "arrow", "double", "rect", "ellipse", "tri", "axes"].includes(o.s) && color(o.c) && num(o.lw) && (o.fill === undefined || color(o.fill)) && (o.p === undefined || (Array.isArray(o.p) && o.p.length === 6 && o.p.every(num)));
+    if (o.k === "text") return str(o.text) && num(o.fs) && o.fs > 0 && color(o.c) && (o.bg === undefined || color(o.bg));
+    if (o.k === "math") return str(o.tex) && color(o.c);
+    if (o.k === "img") return str(o.a) && (o.crop === undefined || (Array.isArray(o.crop) && o.crop.length === 4 && o.crop.every(num)));
+    return o.k === "note" && str(o.text) && color(o.c);
+  };
+  const pages: Page[] = [];
+  for (const p of d.pages) {
+    if (!p || !num(p.w) || !num(p.h) || p.w <= 0 || p.h <= 0 || !(p.src === null || (Number.isInteger(p.src) && p.src >= 0)) || !Array.isArray(p.objs)) return null;
+    pages.push({ id: str(p.id) ? p.id : newId(), src: p.src, ...(p.src === null ? { tpl: TEMPLATES.includes(p.tpl!) ? p.tpl : "blank" } : {}), w: p.w, h: p.h, rot: [0, 90, 180, 270].includes(p.rot) ? p.rot : 0, ...(p.mark ? { mark: true } : {}), objs: p.objs.filter(obj) });
+  }
+  return { v: 1, pages };
+}

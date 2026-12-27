@@ -1,0 +1,59 @@
+/** The studio's own choices on this device: pens, colours, where the tools stand, what the pen's button does. No file content. */
+import { useSyncExternalStore } from "react";
+import type { PenKind, ShapeKind } from "./engine/model";
+
+export type Tool = "hand" | "pen" | "hl" | "eraser" | "white" | "shape" | "lasso" | "text" | "math" | "note" | "img" | "snip";
+export type Dock = "top" | "start" | "end";
+export const DOCKS: Dock[] = ["top", "start", "end"];
+export type Pen = Extract<PenKind, "ball" | "fountain" | "pencil">;
+export interface Fav { pen: Pen | "hl"; c: string; w: number }
+export interface Prefs {
+  pen: Pen; c: string; w: number;
+  hlC: string; hlW: number; /** The marker always draws a straight line. */ hlLine: boolean;
+  eraser: "stroke" | "part"; eraserW: number;
+  white: "brush" | "rect"; whiteW: number; /** Take the page's own colour instead of white. */ whitePick: boolean;
+  shape: ShapeKind; lw: number; dash: boolean; fill: boolean; snap: boolean;
+  fs: number; textC: string; bold: boolean; italic: boolean; bg: boolean; border: boolean; noteC: string;
+  favs: Fav[];
+  penOnly: boolean; /** Fingers were already switched off once by a first touch of a pen. */ penAsked: boolean;
+  barrel: "eraser" | "lasso"; dock: Dock; night: boolean;
+}
+export const INK = ["#0f172a", "#2563eb", "#dc2626", "#16a34a", "#7c3aed", "#ea580c", "#0891b2", "#db2777"];
+export const MARKER = ["#fde047", "#86efac", "#7dd3fc", "#f9a8d4", "#fdba74", "#c4b5fd"];
+export const PAPER = ["#fef08a", "#bbf7d0", "#bae6fd", "#fbcfe8"];
+export const PEN_SIZES = [0.8, 1.2, 1.8, 2.8, 4.5], HL_SIZES = [8, 12, 18, 26], RUB_SIZES = [6, 12, 22, 40];
+export const DEFAULTS: Prefs = {
+  pen: "ball", c: INK[0], w: 1.2, hlC: MARKER[0], hlW: 12, hlLine: false, eraser: "stroke", eraserW: 12, white: "brush", whiteW: 14, whitePick: false,
+  shape: "rect", lw: 1.6, dash: false, fill: false, snap: true, fs: 14, textC: INK[0], bold: false, italic: false, bg: false, border: false, noteC: PAPER[0],
+  favs: [{ pen: "ball", c: INK[0], w: 0.8 }, { pen: "ball", c: INK[1], w: 1.8 }, { pen: "ball", c: INK[2], w: 0.8 }, { pen: "fountain", c: INK[0], w: 1.8 }, { pen: "hl", c: MARKER[0], w: 12 }],
+  penOnly: false, penAsked: false, barrel: "eraser", dock: "top", night: false,
+};
+export const KEY = "havruta.pdfstudio";
+const choice = <T extends string>(list: readonly T[], v: unknown, d: T): T => (list.includes(v as T) ? (v as T) : d);
+export function load(): Prefs {
+  let raw: Partial<Prefs> = {};
+  try { raw = JSON.parse(localStorage.getItem(KEY) ?? "{}") ?? {}; } catch { /* storage blocked or damaged: the defaults */ }
+  const p = { ...DEFAULTS };
+  for (const k of Object.keys(DEFAULTS) as (keyof Prefs)[]) if (typeof raw[k] === typeof DEFAULTS[k]) (p as Record<string, unknown>)[k] = raw[k];
+  p.dock = choice(DOCKS, p.dock, "top"); p.barrel = choice(["eraser", "lasso"] as const, p.barrel, "eraser");
+  p.favs = Array.isArray(raw.favs) && raw.favs.length === DEFAULTS.favs.length && raw.favs.every((f) => f && typeof f.c === "string" && typeof f.w === "number") ? raw.favs : DEFAULTS.favs;
+  return p;
+}
+let now: Prefs | null = null;
+const subs = new Set<() => void>();
+export const prefs = () => (now ??= load());
+export function setPrefs(patch: Partial<Prefs>) {
+  now = { ...prefs(), ...patch };
+  try { localStorage.setItem(KEY, JSON.stringify(now)); } catch { /* for this visit only */ }
+  subs.forEach((f) => f());
+}
+/** Reads the saved choices again (tests). */
+export const reload = () => { now = null; };
+export const usePrefs = () => useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, prefs);
+
+/** Where the palette was let go: the nearest edge of the three it can stand on. */
+export function dockAt(x: number, y: number, r: { left: number; top: number; width: number; height: number }, rtl: boolean): Dock {
+  const l = (x - r.left) / r.width, t = (y - r.top) / r.height, side = Math.min(l, 1 - l);
+  if (t < 0.18 && t < side) return "top";
+  return (l < 0.5) !== rtl ? "start" : "end";
+}

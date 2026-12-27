@@ -28,6 +28,8 @@ export interface MyFile {
   dir?: string;
   lastModified?: number;
   addedAt: number;
+  /** When it was last changed in the PDF studio on this device. */
+  edited?: number;
 }
 
 export const MAX_MY_FILE = 40 * 1024 * 1024;

@@ -343,6 +343,8 @@ export class HavrutaDB extends Dexie {
   discussions!: Table<Discussion, string>;
   events!: Table<GroupEvent, string>;
   myFiles!: Table<import("../notes/myFiles").MyFile, string>;
+  pdfDrafts!: Table<import("../pdf-studio/store").Draft, string>;
+  pdfParts!: Table<import("../pdf-studio/store").Part, string>;
   algoFeedback!: Table<import("../algorithms/feedback").Feedback, string>;
   reviewLogs!: Table<import("../flashcards/fsrs").ReviewLog, string>;
   degrees!: Table<import("../grades/degrees").DegreeTrack, string>;
@@ -380,6 +382,8 @@ export class HavrutaDB extends Dexie {
     this.version(12).stores({ events: "id, groupId" });
     // v13: what the student corrected (algorithms/feedback.ts) and every flashcard answer. New tables only.
     this.version(13).stores({ algoFeedback: "id, task, at", reviewLogs: "id, cardId, at" });
+    // v14: PDFs being written on (pdf-studio/store.ts): marks not yet in the file, and the clean pages under them. New tables only.
+    this.version(14).stores({ pdfDrafts: "id", pdfParts: "id, file" });
   }
 }
 

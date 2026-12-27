@@ -1,0 +1,144 @@
+/**
+ * A pen's line: raw points in, smooth strokes out. The same outline is drawn on the screen and written into the PDF.
+ * Uniform pens are a curve with a width. Pens whose width changes are a filled shape around that curve.
+ */
+import type { Ink, PenKind } from "./model";
+import { round } from "./model";
+
+export type Seg = ["M" | "L", number, number] | ["C", number, number, number, number, number, number] | ["Z"];
+
+export interface Sample { x: number; y: number; /** ms */ t: number; /** A pen's real pressure; a finger or a mouse has none. */ p?: number; tiltX?: number; tiltY?: number }
+
+/** How wide a flat nib writes in this direction: across the way it leans it is full, along it thin. */
+export function nib(dx: number, dy: number, tiltX = 0, tiltY = 0): number {
+  const lean = Math.min(1, Math.hypot(tiltX, tiltY) / 50);
+  if (lean < 0.15 || (!dx && !dy)) return 1;
+  return 1 - lean * 0.55 * Math.abs(Math.cos(Math.atan2(dy, dx) - Math.atan2(tiltY, tiltX)));
+}
+
+/** Collects one stroke. Shaky input is calmed as it comes; without a real pressure, speed stands in for it. */
+export class Stroke {
+  pts: number[] = [];
+  private last: Sample | null = null;
+  private p = 0.5;
+  constructor(private kind: PenKind, /** Smallest step worth keeping. */ private min = 0.6) {}
+  add(s: Sample) {
+    const l = this.last;
+    if (!l) { this.p = s.p ?? 0.5; this.last = s; this.pts.push(round(s.x), round(s.y), round(this.p)); return; }
+    const x = l.x + (s.x - l.x) * 0.7, y = l.y + (s.y - l.y) * 0.7, d = Math.hypot(x - l.x, y - l.y);
+    if (d < this.min) return;
+    const want = s.p ?? 1 - 0.65 * Math.min(1, d / Math.max(1, s.t - l.t) / 1.6);
+    this.p += (want - this.p) * 0.35;
+    const k = this.kind === "fountain" ? nib(x - l.x, y - l.y, s.tiltX, s.tiltY) : 1;
+    this.last = { ...s, x, y };
+    this.pts.push(round(x), round(y), round(Math.max(0.05, Math.min(1, this.p * k))));
+  }
+  /** The last raw point, so the line ends where the pen left the page. */
+  end(x: number, y: number) { const n = this.pts.length; if (n >= 6 && Math.hypot(x - this.pts[n - 3], y - this.pts[n - 2]) > 0.2) this.pts.push(round(x), round(y), this.pts[n - 1]); return thinned(this.pts); }
+}
+
+/** Drops points that lie on the line between their neighbours. */
+export function thinned(pts: number[], tol = 0.12): number[] {
+  if (pts.length <= 9) return pts;
+  const keep = new Uint8Array(pts.length / 3); keep[0] = keep[keep.length - 1] = 1;
+  const stack: [number, number][] = [[0, keep.length - 1]];
+  while (stack.length) {
+    const [a, b] = stack.pop()!; if (b - a < 2) continue;
+    const ax = pts[a * 3], ay = pts[a * 3 + 1], ap = pts[a * 3 + 2], dx = pts[b * 3] - ax, dy = pts[b * 3 + 1] - ay, dp = pts[b * 3 + 2] - ap, l = Math.hypot(dx, dy) || 1e-6;
+    let far = 0, at = -1;
+    for (let i = a + 1; i < b; i++) {
+      const x = pts[i * 3] - ax, y = pts[i * 3 + 1] - ay, k = Math.max(0, Math.min(1, (x * dx + y * dy) / (l * l)));
+      const d = Math.hypot(x - k * dx, y - k * dy) + Math.abs(pts[i * 3 + 2] - ap - k * dp) * 1.2;
+      if (d > far) { far = d; at = i; }
+    }
+    if (far > tol) { keep[at] = 1; stack.push([a, at], [at, b]); }
+  }
+  return pts.filter((_, i) => keep[Math.floor(i / 3)]);
+}
+
+/** Catmull-Rom through the points, as curves. */
+export function curve(pts: number[]): Seg[] {
+  const n = pts.length / 3, x = (i: number) => pts[Math.max(0, Math.min(n - 1, i)) * 3], y = (i: number) => pts[Math.max(0, Math.min(n - 1, i)) * 3 + 1];
+  const out: Seg[] = [["M", x(0), y(0)]];
+  if (n === 1) out.push(["L", x(0) + 0.01, y(0)]);
+  else if (n === 2) out.push(["L", x(1), y(1)]);
+  else for (let i = 0; i < n - 1; i++) {
+    // Handles never longer than a third of the step: close points beside far ones don't make loops.
+    const l = Math.hypot(x(i + 1) - x(i), y(i + 1) - y(i)) / 3;
+    const h = (ax: number, ay: number): [number, number] => { const d = Math.hypot(ax, ay) || 1, k = Math.min(1 / 6, l / d); return [ax * k, ay * k]; };
+    const [ax, ay] = h(x(i + 1) - x(i - 1), y(i + 1) - y(i - 1)), [bx, by] = h(x(i + 2) - x(i), y(i + 2) - y(i));
+    out.push(["C", x(i) + ax, y(i) + ay, x(i + 1) - bx, y(i + 1) - by, x(i + 1), y(i + 1)]);
+  }
+  return out;
+}
+
+const RANGE: Record<PenKind, [number, number]> = { ball: [1, 1], hl: [1, 1], white: [1, 1], pencil: [0.7, 1.2], fountain: [0.3, 1.45] };
+/** Half the width at a point: by pressure, and narrowing to a tip at both ends of a fountain pen's line. */
+export function radius(kind: PenKind, w: number, p: number, fromStart = Infinity, toEnd = Infinity): number {
+  const [lo, hi] = RANGE[kind], tip = kind === "fountain" ? Math.max(0.12, Math.min(1, fromStart / (w * 2.2), toEnd / (w * 3.2)) ** 0.6) : 1;
+  return (w / 2) * (lo + (hi - lo) * p) * tip;
+}
+
+const K = 0.5523;
+const circle = (x: number, y: number, r: number): Seg[] => [["M", x + r, y], ["C", x + r, y + r * K, x + r * K, y + r, x, y + r], ["C", x - r * K, y + r, x - r, y + r * K, x - r, y], ["C", x - r, y - r * K, x - r * K, y - r, x, y - r], ["C", x + r * K, y - r, x + r, y - r * K, x + r, y], ["Z"]];
+
+/** The filled shape of a line whose width changes. */
+export function outlineOf(o: Pick<Ink, "pen" | "pts" | "w">): Seg[] {
+  const { pts, w, pen } = o, n = pts.length / 3;
+  if (n < 2) return circle(pts[0], pts[1], radius(pen, w, pts[2]));
+  // Walk along the curve in short even steps.
+  const s: { x: number; y: number; p: number; d: number }[] = [{ x: pts[0], y: pts[1], p: pts[2], d: 0 }], segs = curve(pts);
+  let d = 0;
+  for (let i = 1; i < segs.length; i++) {
+    const a = segs[i], x0 = pts[(i - 1) * 3], y0 = pts[(i - 1) * 3 + 1], p0 = pts[(i - 1) * 3 + 2], p1 = pts[i * 3 + 2], x3 = pts[i * 3], y3 = pts[i * 3 + 1];
+    const steps = Math.max(1, Math.min(24, Math.ceil(Math.hypot(x3 - x0, y3 - y0) / Math.max(1.2, w * 0.45))));
+    for (let k = 1; k <= steps; k++) {
+      const t = k / steps, u = 1 - t;
+      const [x, y] = a[0] === "C" ? [u ** 3 * x0 + 3 * u * u * t * a[1] + 3 * u * t * t * a[3] + t ** 3 * x3, u ** 3 * y0 + 3 * u * u * t * a[2] + 3 * u * t * t * a[4] + t ** 3 * y3] : [x0 + (x3 - x0) * t, y0 + (y3 - y0) * t];
+      const l = s[s.length - 1], step = Math.hypot(x - l.x, y - l.y);
+      if (step < 0.05) continue;
+      d += step; s.push({ x, y, p: p0 + (p1 - p0) * t, d });
+    }
+  }
+  if (s.length < 2) return circle(pts[0], pts[1], radius(pen, w, pts[2]));
+  const r = s.map((q) => radius(pen, w, q.p, q.d, d - q.d)), out: Seg[] = [];
+  const dir = (i: number) => { const a = s[Math.max(0, i - 1)], b = s[Math.min(s.length - 1, i + 1)], l = Math.hypot(b.x - a.x, b.y - a.y) || 1; return [(b.x - a.x) / l, (b.y - a.y) / l]; };
+  const piece = (a: number, b: number) => {
+    const left: number[] = [], right: number[] = [];
+    for (let i = a; i <= b; i++) {
+      // At a cut the direction is this piece's own, not an average with the next one.
+      const p = s[i === a ? a : i - 1], q = s[i === b ? b : i + 1], l = Math.hypot(q.x - p.x, q.y - p.y) || 1, [ux, uy] = i === a || i === b ? [(q.x - p.x) / l, (q.y - p.y) / l] : dir(i);
+      left.push(s[i].x - uy * r[i], s[i].y + ux * r[i]); right.push(s[i].x + uy * r[i], s[i].y - ux * r[i]);
+    }
+    const poly = [...left]; for (let i = right.length - 2; i >= 0; i -= 2) poly.push(right[i], right[i + 1]);
+    let area = 0; for (let i = 0, j = poly.length - 2; i < poly.length; j = i, i += 2) area += poly[j] * poly[i + 1] - poly[i] * poly[j + 1];
+    // Every piece turns the same way round, so where they overlap the shape stays full.
+    if (area < 0) for (let i = 0, j = poly.length - 2; i < j; i += 2, j -= 2) { [poly[i], poly[j]] = [poly[j], poly[i]]; [poly[i + 1], poly[j + 1]] = [poly[j + 1], poly[i + 1]]; }
+    for (let i = 0; i < poly.length; i += 2) out.push([i ? "L" : "M", poly[i], poly[i + 1]]);
+    out.push(["Z"]);
+  };
+  let from = 0;
+  out.push(...circle(s[0].x, s[0].y, r[0]));
+  for (let i = 1; i < s.length - 1; i++) {
+    const ax = s[i].x - s[i - 1].x, ay = s[i].y - s[i - 1].y, bx = s[i + 1].x - s[i].x, by = s[i + 1].y - s[i].y;
+    if ((ax * bx + ay * by) / (Math.hypot(ax, ay) * Math.hypot(bx, by) || 1) < 0.75) { piece(from, i); out.push(...circle(s[i].x, s[i].y, r[i])); from = i; } // a sharp corner is a round join
+  }
+  piece(from, s.length - 1);
+  const e = s.length - 1; out.push(...circle(s[e].x, s[e].y, r[e]));
+  return out;
+}
+
+/** One way to paint: a filled shape or a drawn line. */
+export interface Paint { d: Seg[]; fill?: string; stroke?: string; lw?: number; dash?: number[]; butt?: boolean; alpha?: number; /** Darkens what is under it, like a real marker: the text stays black. */ multiply?: boolean }
+export function inkPaint(o: Ink): Paint[] {
+  if (o.pen === "fountain") return [{ d: outlineOf(o), fill: o.c }];
+  // Graphite: a soft body with grains over it.
+  if (o.pen === "pencil") return [{ d: outlineOf(o), fill: o.c, alpha: 0.55 }, { d: curve(o.pts), stroke: o.c, lw: o.w * 0.5, dash: [0.7, 0.9, 1.6, 0.6, 0.4, 1.1], butt: true, alpha: 0.4 }];
+  return [{ d: curve(o.pts), stroke: o.c, lw: o.w, ...(o.pen === "hl" ? { multiply: true, alpha: 0.85 } : {}) }];
+}
+/** A marker line held to a ruler: exactly level or upright when it nearly is. */
+export function straight(x0: number, y0: number, x1: number, y1: number): number[] {
+  const dx = Math.abs(x1 - x0), dy = Math.abs(y1 - y0);
+  if (dy < dx * 0.12) y1 = y0; else if (dx < dy * 0.12) x1 = x0;
+  return [round(x0), round(y0), 0.5, round(x1), round(y1), 0.5];
+}

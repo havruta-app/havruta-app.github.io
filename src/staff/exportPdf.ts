@@ -4,7 +4,10 @@
  * A file that can't be edited (locked against changes, damaged) is drawn page by page into a new PDF instead.
  */
 import { PDFDocument, degrees, type PDFPage } from "pdf-lib";
+import { placeOn } from "../study/pdfPlace";
 import { drawMarks, type Mark, type Pages } from "./annotate";
+
+export { placeOn };
 
 export type Overlay = (list: Mark[], w: number, h: number) => Promise<Uint8Array>;
 /** Draws the file's own page n (1-based) as a JPEG: used when the file can't be edited. */
@@ -24,15 +27,6 @@ export const overlayPng: Overlay = async (list, w, h) => {
   drawMarks(cv.getContext("2d")!, list, cv.width, cv.height);
   return blobBytes(cv, "image/png");
 };
-
-/** Where an upright picture goes on a page that carries its own rotation. */
-export function placeOn(box: { x: number; y: number; width: number; height: number }, rotation: number): { x: number; y: number; width: number; height: number; angle: number } {
-  const { x, y, width: w, height: h } = box, r = ((rotation % 360) + 360) % 360;
-  if (r === 90) return { x: x + w, y, width: h, height: w, angle: 90 };
-  if (r === 180) return { x: x + w, y: y + h, width: w, height: h, angle: 180 };
-  if (r === 270) return { x, y: y + h, width: h, height: w, angle: 270 };
-  return { x, y, width: w, height: h, angle: 0 };
-}
 
 async function onOriginal(bytes: Uint8Array, pages: Pages, overlay: Overlay): Promise<Uint8Array> {
   const pdf = await PDFDocument.load(bytes); // throws for an encrypted file
