@@ -20,8 +20,8 @@ beforeEach(async () => { for (const t of db.tables) await t.clear(); await db.cl
 
 describe("1. a message about a class that is in the timetable", () => {
   it("cancels that very lecture, that day only, and takes it back", async () => {
-    const [c, ...rest] = await cards("ביטול הרצאה של ד״ר כהן מחר. ניתן להגיע להרצאה של פרופ׳ לוי שתתקיים ב-2:30 עד 4:30");
-    expect(rest).toEqual([]);
+    const [c, ...rest] = (await cards("ביטול הרצאה של ד״ר כהן מחר. ניתן להגיע להרצאה של פרופ׳ לוי שתתקיים ב-2:30 עד 4:30")).sort((a, b) => +!!a.optional - +!!b.optional);
+    expect(rest.map((x) => [x.optional, x.date, x.start, x.end])).toEqual([[true, "2026-12-28", "14:30", "16:30"]]);
     expect([c.intent, c.date, c.slots, c.alt?.time]).toEqual(["cancel", "2026-12-28", [{ id: "lec", kind: "lecture", start: "10:30", end: "12:30" }], { start: "14:30", end: "16:30" }]);
     const done = await applyEvent(c, ""); const k = (await db.classes.get("lec"))!;
     expect([classOn(k, mon)?.cancelled, classOn(k, week)?.cancelled, classOn((await db.classes.get("tut"))!, mon)?.cancelled]).toEqual([true, undefined, undefined]);

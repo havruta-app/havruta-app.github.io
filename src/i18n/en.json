@@ -4108,7 +4108,10 @@
       "cancelClass": "Cancel {{kind}} ({{when}})",
       "cancelNote": "Mark as cancelled ({{date}})",
       "updateClass": "Update {{kind}} ({{when}}): {{what}}",
-      "deadline": "Update deadline: {{name}}, {{from}} to {{to}}"
+      "deadline": "Update deadline: {{name}}, {{from}} to {{to}}",
+      "alt": "Add {{kind}} instead ({{when}})",
+      "makeup": "Add make-up class ({{when}})",
+      "named": "Add to calendar: {{title}} ({{when}})"
     },
     "updated": "The class was updated, for this date only",
     "alt": "Alternative in the message:",
@@ -4127,6 +4130,32 @@
       "tutorial": "existing tutorial",
       "lab": "existing lab",
       "other": "existing class"
+    },
+    "run_one": "Do it",
+    "run_other": "Do {{count}} actions",
+    "ran_one": "Done",
+    "ran_other": "{{count}} actions done",
+    "source": "From the message",
+    "openMessage": "Open the message",
+    "have": "Already in calendar ({{n}})",
+    "matches": "Matches {{name}}",
+    "was": {
+      "cancelled": "{{name}}: already marked as cancelled",
+      "updated": "{{name}}: the change is already in the calendar"
+    },
+    "noClasses": "Import your timetable to the calendar, and classes can be cancelled and updated in place instead of adding new events.",
+    "toTimetable": "Import the timetable",
+    "altKind": {
+      "lecture": "alternative lecture",
+      "tutorial": "alternative tutorial",
+      "lab": "alternative lab",
+      "other": "alternative class"
+    },
+    "altTitle": {
+      "lecture": "Alternative lecture",
+      "tutorial": "Alternative tutorial",
+      "lab": "Alternative lab",
+      "other": "Alternative class"
     }
   },
   "digest": {
@@ -6388,7 +6417,7 @@
     "v21": {
       "messages": {
         "title": "Messages are understood, not just scanned",
-        "body": "Havruta tells a new exam from a moved one, a cancelled class, a substitute or more time, and updates what is already in your calendar instead of adding it twice."
+        "body": "Havruta tells a new exam from a moved one, a cancelled class or more time, knows that HW4 and Homework 4 are the same, and updates what is already in your calendar instead of adding it twice."
       },
       "cancelled": {
         "title": "A cancelled class is crossed out on that day only",

@@ -17,7 +17,7 @@ export interface MsgEvent {
   cutoff?: boolean;
   change?: Change;
   /** Something one may attend instead ("ניתן להגיע ל…"). Only a remark: it never sets the date of what the message is about. */
-  alt?: { time: MsgEvent["time"]; quote: string };
+  alt?: { time: MsgEvent["time"]; quote: string; /** Only when the offer names a day of its own. */ date?: Date };
   /** Put off by this many days without a date ("נדחה לשבוע הבא"): counted from what is in the calendar. */
   shift?: number;
   /** More time given as an amount, without a date: counted from the deadline there was. */
@@ -329,14 +329,18 @@ export function understand(text: string, subject: string, ref: Date): MsgEvent[]
   const news = offers.length ? gather(main, subject, ref) : [], first = news.find((e) => e.intent === "cancel" || e.intent === "move" || e.intent === "update");
   // Next to a cancellation an offer is a remark on it. Without one ("אפשר להגיע לשעות הקבלה ב-4.1") it is what the message is about.
   if (!first) return gather(all, subject, ref);
-  const o = offers.find((x) => timeIn(x)) ?? offers[0]; first.alt = { time: timeIn(o), quote: o.length > 160 ? `${o.slice(0, 157)}…` : o };
+  const o = offers.find((x) => timeIn(x)) ?? offers[0]; const own = datesIn(o, ref)[0]?.date; first.alt = { time: timeIn(o), ...(own ? { date: own } : {}), quote: o.length > 160 ? `${o.slice(0, 157)}…` : o };
   return news;
 }
+/** A class given instead of one that did not take place. */
+export const MAKEUP = /השלמה|\bmake-?\s?up\b/i;
 function gather(list: string[], subject: string, ref: Date): MsgEvent[] {
   const out: MsgEvent[] = [];
   for (const s of list) for (const e of read(s, subject, ref)) {
     // The same cancellation said twice, once without its date.
     if (e.intent === "cancel" && !e.date && out.some((x) => x.intent === "cancel" && x.date)) continue;
+    // A make-up class on the very day of the cancelled one is a second thing, not more about the first.
+    if (e.intent === "new" && MAKEUP.test(e.quote) && out.some((x) => x.intent === "cancel" && x.date && e.date && sameDay(x.date, e.date)) && e.time) { out.push(e); continue; }
     const twin = out.find((x) => (e.date && x.date ? sameDay(e.date, x.date) || (x.oldDate && sameDay(x.oldDate, e.date)) : x.intent === e.intent && (e.intent === "grades" || (!e.date && !x.date))));
     const put = e.intent === "new" ? out.find((x) => (x.putOff || x.shift) && x.kind === e.kind) : undefined;
     if (put && !twin) { Object.assign(put, { ...e, intent: "move", oldDate: put.date, putOff: undefined, shift: undefined }); continue; }
