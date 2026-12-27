@@ -46,15 +46,15 @@ function StudyBars() {
   return (
     <a href="#/focus" className="flex min-w-0 flex-col" aria-label={`${t("brief.studyHours")}: ${t("brief.hoursTotal", { n: n1(total) })}`}>
       <span className="mb-1 flex flex-wrap items-baseline justify-between gap-x-2 text-xs"><span className="font-medium text-slate-700">{t("brief.studyHours")}</span><span className="tabular-nums text-slate-500">{t("brief.hoursTotal", { n: n1(total) })}</span></span>
-      <span aria-hidden className="flex h-24 flex-1 items-stretch justify-between gap-1.5 border-b border-slate-200 pt-1">
+      <span aria-hidden className="grid h-24 flex-1 grid-cols-7 items-stretch gap-1 border-b border-slate-200 pt-1">
         {hours.map((h, n) => (
-          <span key={n} className="flex min-w-0 flex-1 flex-col items-center justify-end gap-1 text-[11px] tabular-nums text-slate-500">
+          <span key={n} className="flex min-w-0 flex-col items-center justify-end gap-1 text-[11px] tabular-nums text-slate-500">
             <span className={n === 6 ? "font-semibold text-slate-900" : ""}>{n1(h)}</span>
             <span className="w-full max-w-6 rounded-t-md bg-slate-200" style={{ background: h ? (n === 6 ? "linear-gradient(#fbbf24, #38bdf8)" : ld("#c9d8f3", "#2b4270")) : undefined, height: `max(3px, calc((100% - 1.4rem) * ${(h / max).toFixed(3)}))` }} />
           </span>
         ))}
       </span>
-      <span aria-hidden className="mt-1 flex justify-between gap-1.5 text-[11px] text-slate-500">{days.map((d, n) => <span key={n} className={`flex-1 text-center ${n === 6 ? "font-bold text-slate-900" : ""}`}>{day(d)}</span>)}</span>
+      <span aria-hidden data-study-days className="mt-1 grid grid-cols-7 gap-1 text-[11px] leading-4 text-slate-500">{days.map((d, n) => <span key={n} className={`min-w-0 text-center ${n === 6 ? "font-bold text-slate-900" : ""}`}>{day(d)}</span>)}</span>
     </a>
   );
 }
@@ -100,7 +100,7 @@ export function GradesWidget({ lens }: { lens: Lens }) {
       {!v || (!v.latest.length && v.avg.average == null) ? <Empty icon="trend" text={t("brief.noGrades")} /> : (
         <>
           <div className="gpa-row">
-            <div className="flex flex-col justify-center gap-1.5 text-center">
+            <div className="flex min-w-0 flex-col justify-center gap-1.5 text-center">
               <div><Ring value={v.avg.average} blur={blur} /><div className="mt-1 text-xs text-slate-500">{t("grades.weightedAvg")}</div>
                 {track && next && <button type="button" data-dash-degree onClick={() => { if (lens.all) setPeek(next.id); else void lens.setView(next.id); }} title={t("degrees.next", { name: next.name })} aria-label={`${track.name}. ${t("degrees.next", { name: next.name })}`} className="mx-auto mt-1 inline-flex min-h-8 max-w-full items-center gap-1 rounded-full bg-violet-50 px-2.5 text-xs font-medium text-violet-800"><AppIcon n="cap" /> <span className="truncate">{track.name}</span> <AppIcon n="next" /></button>}{changePill("mx-auto w-fit sm:hidden xl:block")}</div>
               <div className="flex">

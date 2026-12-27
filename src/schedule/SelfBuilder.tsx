@@ -45,11 +45,11 @@ export function SelfBuilder({ built, tones, prefs, onPick, onClear, actions }: {
         ))}
       </div>
       <div className="overflow-x-auto">
-        <div className="grid" style={{ minWidth: days.length * 72 + 36, gridTemplateColumns: `2.25rem repeat(${days.length}, minmax(0, 1fr))` }}>
+        <div className="grid" style={{ minWidth: days.length * 72 + 46, gridTemplateColumns: `minmax(2.875rem, max-content) repeat(${days.length}, minmax(0, 1fr))` }}>
           <div />
           {days.map((d) => <div key={d} className="pb-1 text-center text-xs font-semibold text-slate-600"><DayHead d={d} /></div>)}
           <div className="relative" style={{ height: hours.length * 48 }}>
-            {hours.map((h, i) => <div key={h} className="absolute text-[11px] text-slate-500" style={{ top: i * 48 - 6, insetInlineEnd: 6 }}>{hhmm(h * 60)}</div>)}
+            {hours.map((h, i) => <div key={h} data-hour className="absolute inset-x-0 whitespace-nowrap pe-1.5 text-end text-[11px] tabular-nums leading-none text-slate-500" style={{ top: i ? i * 48 - 5 : 0 }}><bdi dir="ltr">{hhmm(h * 60)}</bdi></div>)}
           </div>
           {days.map((d) => (
             <div key={d} className="relative border-s border-slate-100" style={{ height: hours.length * 48, backgroundImage: "repeating-linear-gradient(to bottom, transparent 0 47px, var(--color-slate-100) 47px 48px)" }}>

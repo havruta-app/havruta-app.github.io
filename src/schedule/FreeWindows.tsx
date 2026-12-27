@@ -105,7 +105,7 @@ export default function FreeWindows({ initial = [], mine = [], guest = false }: 
           </div>
           {editing && <p className="mb-2 text-xs text-slate-500">{t("free.editHint")}</p>}
           <div className="overflow-x-auto">
-            <div className="grid select-none" style={{ gridTemplateColumns: `2.5rem repeat(${DAYS}, minmax(2.75rem, 1fr))` }} role="grid" aria-label={t("free.grid")}
+            <div className="grid select-none" style={{ gridTemplateColumns: `3rem repeat(${DAYS}, minmax(2.75rem, 1fr))` }} role="grid" aria-label={t("free.grid")}
               onPointerMove={(e) => {
                 // A finger keeps its first cell captured, so find the cell under it.
                 if (painting.current === null) return;
