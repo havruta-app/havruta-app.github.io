@@ -2778,7 +2778,9 @@
     "hide": "Hide",
     "unhide": "Show",
     "addPlaceholder": "A topic not in Moodle, e.g. \"2024 exam reconstruction\"",
-    "add": "Add topic"
+    "add": "Add topic",
+    "books": "Books and readings",
+    "removeBook": "Remove the book {{title}}"
   },
   "cite": {
     "open": "Open source {{n}}",
@@ -3370,7 +3372,10 @@
     "title": "Course staff",
     "count_one": "Course staff (1)",
     "count_other": "Course staff ({{count}})",
-    "noEmail": "Your university doesn't show this email to students"
+    "noEmail": "Your university doesn't show this email to students",
+    "hours": "Office hours",
+    "room": "Room",
+    "zoom": "Open Zoom"
   },
   "pitem": {
     "add": "Add task / event",
@@ -4847,7 +4852,7 @@
     "open": "Scan syllabus",
     "create": "Create from a syllabus PDF",
     "title": "Set up the course from its syllabus",
-    "intro": "We look for the syllabus in the course materials, and you can also choose a file. We find the grade breakdown, hand-in rules, exam dates, topics and staff emails, and you approve before anything is saved.",
+    "intro": "We look for the syllabus in the course materials, and you can also choose a file. We find the grade breakdown, hand-in rules, exam dates, topics, staff, books and links, and you approve before anything is saved.",
     "drop": "Drop a file here, or choose one",
     "reading": "Reading the file…",
     "paste": "Or paste the syllabus text",
@@ -4857,7 +4862,7 @@
     "tooBig": "The file is too big.",
     "fail": "Couldn't read the file.",
     "nothing": "We didn't recognise any details in this syllabus. Try another file or paste the text.",
-    "review": "This is what we found. Fix what you need and untick anything that is wrong.",
+    "review": "This is what will change in the course. Fix what you need and untick anything that is wrong.",
     "weights": "Grade breakdown",
     "sum": "{{sum}}% in total",
     "name": "Part name",
@@ -4879,7 +4884,7 @@
     "topics_one": "One topic",
     "topics_other": "{{count}} topics",
     "topic": "Topic",
-    "staff": "Staff emails",
+    "staff": "Course staff",
     "kinds": {
       "exam": "Exam",
       "homework": "Homework",
@@ -4893,7 +4898,8 @@
     "moed": {
       "a": "Moed A",
       "b": "Moed B",
-      "c": "Moed C"
+      "c": "Moed C",
+      "mid": "Midterm"
     },
     "refine": "Refine with AI",
     "cost": "Sends the syllabus text to the AI provider you set up. Estimated cost: up to about ${{usd}}.",
@@ -4909,7 +4915,29 @@
     "foundIn": "Found in the course:",
     "notFound": "No syllabus or course information page in the course materials. Choose a file or paste the text.",
     "foundFail": "We found a matching file but couldn't download or read it. Sync again, or download it from Moodle and choose it here.",
-    "openIt": "Open"
+    "openIt": "Open",
+    "isNew": "New",
+    "isUpdate": "Update existing",
+    "was": "Was: {{was}}",
+    "allSame": "Everything is up to date: all that this syllabus says is already in the course.",
+    "hidden_one": "One detail that is already up to date isn't shown",
+    "hidden_other": "{{count}} details that are already up to date aren't shown",
+    "gone": "Not in the syllabus, so it leaves the grade breakdown: {{list}}",
+    "minHw": "Minimum homework grade",
+    "minHwNote": "Shown in the course. The calculator doesn't use it.",
+    "minHwShort": "Homework minimum: {{min}}",
+    "books": "Books and readings",
+    "links": "Links",
+    "unsure": "Several staff members have a similar name, so this isn't ticked",
+    "keepDate": "Your calendar has another date. Tick only if the syllabus is newer",
+    "past": "This date has passed",
+    "adds": {
+      "email": "email",
+      "hours": "office hours",
+      "room": "room",
+      "zoom": "Zoom",
+      "role": "role"
+    }
   },
   "partner": {
     "open": "Partner mode",

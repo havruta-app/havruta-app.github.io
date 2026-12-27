@@ -41,7 +41,7 @@ export async function buildStarter(course: Course, inst?: string, now = Date.now
   const own = syl?.custom.map((c) => c.title) ?? [], units = sections.filter((s) => s.modules.length).map((s) => s.name);
   const topics = own.length >= 5 ? own : [...new Set([...units, ...own])];
   const d = cleanDraft({ ...(model ? partsOf(model) : { weights: scheme?.weights ?? [], magen: scheme?.magen, minExam: scheme?.minExam }), quotas, exams: dates, topics });
-  const { emails: _none, ...rest } = d;
+  const { staff: _s, books: _b, ...rest } = d;
   return { v: 1, t: "starter", title: course.fullname.slice(0, 120), course: course.fullname.slice(0, 120), code: course.courseCode?.slice(0, 40), inst: inst?.slice(0, 80), credits: meta[id]?.credits, ...(model?.finalExam.sittingPolicy === "best" ? { policy: "best" as const } : {}), ...rest, links: cleanLinks(links) };
 }
 
@@ -54,7 +54,7 @@ const partsOf = (m: CourseGradeScheme) => ({
 /** Add a pack to a course. What the student already set (weights, rules, dates, credits) wins; grades are never touched. */
 export async function importStarter(p: SharedStarter, courseId: string, examTitle: (term: string) => string, now = Date.now()) {
   const had = cleanScheme(await getKV<unknown>(modelKey(courseId), null));
-  const skipped = await applySyllabus(courseId, { weights: p.weights, magen: p.magen, minExam: p.minExam, quotas: p.quotas, exams: p.exams, topics: p.topics, emails: [] }, examTitle, now, { keep: true });
+  const skipped = await applySyllabus(courseId, { weights: p.weights, magen: p.magen, minExam: p.minExam, quotas: p.quotas, exams: p.exams, topics: p.topics, staff: [], books: [], links: [] }, examTitle, now, { keep: true });
   const model = had ? null : cleanScheme(await getKV<unknown>(modelKey(courseId), null));
   if (model && p.policy) await setKV(modelKey(courseId), { ...model, finalExam: { ...model.finalExam, sittingPolicy: p.policy } });
   if (p.credits) {

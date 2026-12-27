@@ -7,6 +7,7 @@ import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { useLiveQuery } from "dexie-react-hooks";
 import { staffOf } from "../courses/staff";
+import { safeHref } from "../lib/safe";
 import { toast } from "./fx";
 import { AppIcon } from "./ui/AppIcons";
 
@@ -78,6 +79,9 @@ export function StaffContacts({ courseId }: { courseId: string }) {
                     <button type="button" onClick={() => void copy(s.email!)} className="rounded-md px-1.5 py-0.5 text-[11px] text-slate-500 hover:bg-slate-100"><AppIcon n="copy" /> {t("common.copy")}</button>
                   </div>
                 ) : <div className="mt-0.5 text-[11px] text-slate-400">{t("staffc.noEmail")}</div>}
+                {s.hours && <div className="mt-1 break-words text-xs text-slate-600"><AppIcon n="clock" /> {t("staffc.hours")}: <bdi>{s.hours}</bdi></div>}
+                {s.room && <div className="break-words text-xs text-slate-600"><AppIcon n="place" /> {t("staffc.room")}: <bdi>{s.room}</bdi></div>}
+                {safeHref(s.zoom) && <a href={safeHref(s.zoom)} target="_blank" rel="noopener noreferrer" className="mt-0.5 inline-block text-xs text-brand-700 hover:underline"><AppIcon n="video" /> {t("staffc.zoom")}</a>}
               </li>
             ))}
           </ul>

@@ -62,7 +62,7 @@ Cormen, Introduction to Algorithms`, now);
     expect(he.quotas).toEqual([{ kind: "homework", required: 9, total: 11 }]);
     expect(he.exams).toEqual([{ term: "a", date: "2027-02-12", time: "09:00" }, { term: "b", date: "2027-03-10" }]);
     expect(he.topics).toEqual(["עצי AVL", "טבלאות ערבול"]);
-    expect(he.emails).toEqual([{ email: "dana@cs.example.ac.il", name: "פרופ׳ דנה כהן" }]);
+    expect(he.staff).toEqual([{ email: "dana@cs.example.ac.il", name: "פרופ׳ דנה כהן", role: "מרצה" }]);
   });
   it("reads an English one, with the number first", () => {
     const d = parseSyllabus("Grading: 60% final exam, 25% homework assignments, 15% midterm\nThe best 8 homework grades count.\nWeek 1: Limits and continuity\nWeek 2 - Derivatives\nMoed A 3.2", now);
@@ -95,7 +95,7 @@ Cormen, Introduction to Algorithms`, now);
   });
   it("bounds whatever an AI answers", () => {
     const d = parseAiDraft('Sure! {"weights":[{"name":"Exam","kind":"exam","pct":70},{"name":"x","pct":900}],"magen":"yes","minExam":null,"exams":[{"term":"a","date":"2027-02-30"}],"topics":["<img src=x onerror=1>",5],"emails":[{"email":"javascript:1"}]}')!;
-    expect(d.weights).toHaveLength(1); expect(d.magen).toBe(false); expect(d.minExam).toBeUndefined(); expect(d.exams).toEqual([]); expect(d.emails).toEqual([]);
+    expect(d.weights).toHaveLength(1); expect(d.magen).toBe(false); expect(d.minExam).toBeUndefined(); expect(d.exams).toEqual([]); expect(d.staff).toEqual([]);
     expect(parseAiDraft("no json")).toBeNull(); expect(cleanDraft(null).weights).toEqual([]);
   });
   it("stays fast on hostile text", () => {

@@ -87,13 +87,17 @@ test("syllabus scan: review, then the course is set up", async ({ page, errors }
   await page.getByRole("button", { name: "סריקת הטקסט" }).click();
   await expect(page.getByText("סה״כ 100%")).toBeVisible();
   await page.getByRole("checkbox", { name: "עצי קטעים" }).uncheck();
+  // The calendar already has a first sitting on another day: offered as an update, and only if the student ticks it.
+  const sitting = page.getByRole("checkbox", { name: "מועד א׳" });
+  await expect(sitting).not.toBeChecked(); await sitting.check();
+  await expect(page.getByText("עדכון לקיים").first()).toBeVisible();
   await expectNoOverflow(page, "scan review");
   await page.getByRole("button", { name: "שמירה בקורס" }).click();
   await expect(page.getByTestId("scheme")).toContainText("70%");
   await expect(page.locator("span", { hasText: "ערימות בינומיות" })).toBeVisible();
   await expect(page.getByText("עצי קטעים")).toHaveCount(0);
-  const planner = await demoTable<{ id: string; kind: string }>(page, "plannerItems");
-  expect(planner.some((p) => p.id === `syl:${id}:a` && p.kind === "exam")).toBe(true);
+  const planner = (await demoTable<{ id: string; kind: string; courseId?: string; title: string; due: number }>(page, "plannerItems")).filter((p) => p.kind === "exam" && p.courseId === id && /מועד א/.test(p.title));
+  expect(planner.map((p) => new Date(p.due * 1000).getFullYear())).toEqual([2099]); // moved, no second one
 });
 
 test("syllabus scan finds the course information by itself", async ({ page, errors }) => {
@@ -104,13 +108,22 @@ test("syllabus scan finds the course information by itself", async ({ page, erro
   await page.getByRole("button", { name: "סרוק סילבוס" }).click();
   await expect(page.getByTestId("scan-from")).toContainText("מידע כללי על הקורס");
   await expect(page.getByText("סה״כ 100%")).toBeVisible();
-  await expect(page.getByRole("checkbox", { name: "lecturer@example.org" })).toBeChecked();
+  // The lecturer is already in the course from Moodle, without an address: an update, not a second person.
+  const staff = page.getByTestId("scan-staff");
+  await expect(staff.getByRole("checkbox")).toHaveCount(1); await expect(staff.getByRole("checkbox")).toBeChecked();
+  await expect(staff).toContainText("עדכון לקיים"); await expect(staff).toContainText("+ מייל (lecturer@example.org)");
   await expectNoOverflow(page, "scan found");
   await page.getByRole("button", { name: "קובץ אחר" }).click();
   await expect(page.getByText("נמצא בחומרי הקורס")).toBeVisible();
   await page.getByRole("button", { name: /מידע כללי על הקורס/ }).click();
   await page.getByRole("button", { name: "שמירה בקורס" }).click();
   await expect(page.getByTestId("scheme")).toContainText("75%");
+  // Scanned again: nothing left to change, and one lecturer in the header.
+  await page.getByRole("button", { name: "סרוק סילבוס" }).click();
+  await expect(page.getByText("הכול כבר מעודכן", { exact: false })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.locator("header, main").getByRole("button", { name: /אורי דוגמה/ }).first().click();
+  await expect(page.getByRole("dialog", { name: "סגל הקורס" }).getByText("lecturer@example.org")).toHaveCount(1);
 });
 
 test("partner mode: room, task, link and hand-in", async ({ page, errors }) => {

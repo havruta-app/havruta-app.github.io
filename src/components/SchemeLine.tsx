@@ -17,6 +17,7 @@ export function SchemeLine({ courseId }: { courseId: string }) {
     <p className="flex flex-wrap items-center gap-1.5 text-xs text-slate-700" data-testid="scheme"><span className="font-semibold"><AppIcon n="scale" /> {t("scan.weights")}:</span>
       {parts.map((w, i) => <span key={i} className={`rounded-full px-2 py-0.5 ${w.magen ? "bg-emerald-50 text-emerald-800" : "bg-slate-100"}`}><bdi>{w.name}</bdi> {w.pct}%{w.magen && ` ${t("scan.magenShort")}`}</span>)}
       {!m && s?.magen && <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-emerald-800">{t("scan.magenShort")}</span>}
-      {min !== undefined && <span className="rounded-full bg-amber-50 px-2 py-0.5 text-amber-800">{t("scan.minShort", { min })}</span>}</p>
+      {min !== undefined && <span className="rounded-full bg-amber-50 px-2 py-0.5 text-amber-800">{t("scan.minShort", { min })}</span>}
+      {s?.minHomework !== undefined && <span className="rounded-full bg-amber-50 px-2 py-0.5 text-amber-800">{t("scan.minHwShort", { min: s.minHomework })}</span>}</p>
   );
 }

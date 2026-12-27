@@ -106,8 +106,8 @@ async function seed(lang: "he" | "en") {
   }))));
   // Course information written in Moodle, for the syllabus scan to find.
   await db.sections.put({ id: `${cid(2)}:0`, courseId: cid(2), name: he ? "כללי" : "General", summary: "", modules: [{ id: 290, name: he ? "מידע כללי על הקורס" : "Course information", modname: "page", description: (he
-    ? ["מרצה: ד״ר דוגמה, lecturer@example.org", "הרכב הציון", "מבחן סופי 75%", "גיליונות בית 25% (מגן)", "יש להגיש 8 מתוך 10 גיליונות", "נושאי הקורס", "שבוע 1: אותות בזמן רציף", "שבוע 2: מערכות לינאריות וקונבולוציה", "שבוע 3: התמרת פורייה"]
-    : ["Lecturer: Dr. Example, lecturer@example.org", "Grading", "Final exam 75%", "Homework 25% (magen)", "Best 8 of 10 homework sheets count", "Topics", "Week 1: Continuous-time signals", "Week 2: Linear systems and convolution", "Week 3: The Fourier transform"]).map((x) => `<p>${x}</p>`).join("") }] });
+    ? ["מרצה: ד״ר אורי דוגמה, lecturer@example.org, שעות קבלה: יום ג׳ 14:00-15:00, חדר 512", "הרכב הציון", "מבחן סופי 75%", "גיליונות בית 25% (מגן)", "יש להגיש 8 מתוך 10 גיליונות", "נושאי הקורס", "שבוע 1: אותות בזמן רציף", "שבוע 2: מערכות לינאריות וקונבולוציה", "שבוע 3: התמרת פורייה"]
+    : ["Lecturer: Dr. Alex Example, lecturer@example.org, office hours: Tuesday 14:00-15:00, room 512", "Grading", "Final exam 75%", "Homework 25% (magen)", "Best 8 of 10 homework sheets count", "Topics", "Week 1: Continuous-time signals", "Week 2: Linear systems and convolution", "Week 3: The Fourier transform"]).map((x) => `<p>${x}</p>`).join("") }] });
   // Past exams, as courses often keep them: a folder of exams and solutions with years and exam dates in the names.
   const examFiles = (n: number, names: string[]) => names.map((filename, k) => ({ filename, fileurl: `https://sandbox.moodledemo.net/pluginfile.php/${n}/exams/${k}/${encodeURIComponent(filename)}` }));
   await db.sections.bulkPut([
@@ -371,6 +371,7 @@ async function seed(lang: "he" | "en") {
   await setKV(`rec.s.${cid(1)}|m199`, { s: "mid", at: 24 * 60 + 15, marks: [
     { id: "rm1", t: 24 * 60 + 15, title: he ? "הגדרת עץ AVL" : "What an AVL tree is" }, { id: "rm2", t: 51 * 60, title: he ? "דוגמה לסיבוב כפול" : "Double rotation example", note: he ? "לחזור על זה לפני המבחן" : "Go over this before the exam" }] });
   await db.plannerItems.put({ id: "demo-exam-past", kind: "exam", title: he ? "בוחן אמצע" : "Midterm quiz", courseId: cid(1), due: at(-9, 9), checklist: [], status: "done", updatedAt: Date.now() });
+  await setKV(`staff.contacts.${cid(2)}`, [{ name: he ? "אורי דוגמה" : "Alex Example", role: he ? "מרצה" : "Lecturer" }]); // no address: the syllabus fills it in
   await setKV(`staff.contacts.${cid(1)}`, [
     { name: he ? "ד״ר מאיה כהן" : "Dr. Maya Cohen", role: he ? "מרצה" : "Lecturer", email: "maya.cohen@demo.invalid" },
     { name: he ? "יואב בר" : "Yoav Bar", role: he ? "מתרגל" : "TA", email: "yoav.bar@demo.invalid" },

@@ -25,6 +25,7 @@ export function Syllabus({ courseId }: { courseId: string }) {
   const s = useLiveQuery(() => getKV<SyllabusState>(key, empty), [key]) ?? empty;
   const linksKey = `course.links.${courseId}`;
   const links = useLiveQuery(() => getKV<PackLink[]>(linksKey, []), [linksKey]) ?? [];
+  const booksKey = `course.books.${courseId}`, books = useLiveQuery(() => getKV<string[]>(booksKey, []), [booksKey]) ?? [];
   const [examOnly, setExamOnly] = useState(false);
   const [showHidden, setShowHidden] = useState(false);
   const [title, setTitle] = useState("");
@@ -48,6 +49,8 @@ export function Syllabus({ courseId }: { courseId: string }) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2"><Button variant="subtle" onClick={() => setScan(true)}><AppIcon n="file" /> {t("scan.open")}</Button><SchemeLine courseId={courseId} /></div>
       {links.length > 0 && <div className="card rounded-2xl bg-white p-4"><h3 className="mb-2 text-sm font-semibold"><AppIcon n="link" /> {t("starter.links")}</h3><Suspense fallback={null}><LinkList links={links} onRemove={(u) => void setKV(linksKey, links.filter((l) => l.url !== u))} /></Suspense></div>}
+      {books.length > 0 && <div className="card rounded-2xl bg-white p-4"><h3 className="mb-1 text-sm font-semibold"><AppIcon n="book" /> {t("syllabus.books")}</h3>
+        <ul className="divide-y divide-slate-100 text-sm">{books.map((b) => <li key={b} className="flex items-center gap-2 py-1"><bdi className="min-w-0 flex-1 break-words">{b}</bdi><button type="button" onClick={() => void setKV(booksKey, books.filter((x) => x !== b))} aria-label={t("syllabus.removeBook", { title: b })} className="min-h-8 min-w-8 rounded-lg text-slate-500 hover:bg-slate-100"><AppIcon n="x" /></button></li>)}</ul></div>}
       {scan && <Suspense fallback={null}><SyllabusScan courseId={courseId} onClose={() => setScan(false)} /></Suspense>}
       <div className="card rounded-2xl bg-white p-4">
         <div className="flex flex-wrap items-center gap-4">
