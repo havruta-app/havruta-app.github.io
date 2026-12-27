@@ -68,9 +68,9 @@ export async function moveFolder(courseId: string, from: string, to: string) {
 }
 
 /* ---------- files ---------- */
-export async function createNote(x: { courseId: string; title: string; body?: string; folder?: string; tags?: string[]; unit?: string }): Promise<Note> {
+export async function createNote(x: { id?: string; courseId: string; title: string; body?: string; folder?: string; tags?: string[]; unit?: string }): Promise<Note> {
   const now = Date.now(), folder = cleanFolder(x.folder);
-  const n: Note = { id: crypto.randomUUID(), courseId: x.courseId, title: x.title, body: x.body ?? "", tags: x.tags ?? [], ...(x.unit ? { unit: x.unit } : {}), ...(folder ? { folder } : {}), versions: [], createdAt: now, updatedAt: now };
+  const n: Note = { id: x.id ?? crypto.randomUUID(), courseId: x.courseId, title: x.title, body: x.body ?? "", tags: x.tags ?? [], ...(x.unit ? { unit: x.unit } : {}), ...(folder ? { folder } : {}), versions: [], createdAt: now, updatedAt: now };
   await db.notes.put(n);
   return n;
 }

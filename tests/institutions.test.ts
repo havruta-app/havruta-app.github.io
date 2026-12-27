@@ -1,6 +1,6 @@
 /** The connect list: right address for the year, no password form, and what is not confirmed says so. */
 import { describe, expect, it } from "vitest";
-import { INSTITUTIONS, institutionById, moodleRoot, resolveBaseUrl, siteYear } from "../src/moodle/institutions";
+import { academicYY, INSTITUTIONS, institutionById, moodleRoot, resolveBaseUrl, siteYear } from "../src/moodle/institutions";
 
 const at = (id: string, yy: string) => resolveBaseUrl(institutionById(id)!, yy);
 describe("institution addresses", () => {
@@ -8,6 +8,11 @@ describe("institution addresses", () => {
     expect([at("il-huji", "26"), at("il-huji", "25"), at("il-huji", "99")]).toEqual(["https://moodle.huji.ac.il/2026-27", "https://moodle.huji.ac.il/2025-26", "https://moodle.huji.ac.il/2099-00"]);
     expect([at("il-runi", "26"), at("il-runi", "25")]).toEqual(["https://moodle.runi.ac.il/2027", "https://moodle.runi.ac.il/2026"]);
     expect([at("il-tau", "26"), at("il-technion", "26"), at("il-haifa", "26")]).toEqual(["https://moodle.tau.ac.il/2026", "https://moodle26.technion.ac.il", "https://mw26.haifa.ac.il"]);
+  });
+  it("moves to the next year by itself every September", () => {
+    const on = (id: string, d: Date) => resolveBaseUrl(institutionById(id)!, academicYY(d));
+    expect([new Date(2027, 7, 20), new Date(2027, 9, 20)].map((d) => [on("il-runi", d), on("il-huji", d)])).toEqual([["https://moodle.runi.ac.il/2027", "https://moodle.huji.ac.il/2026-27"], ["https://moodle.runi.ac.il/2028", "https://moodle.huji.ac.il/2027-28"]]);
+    expect([institutionById("il-runi")!.verified, institutionById("il-ariel")!.baseUrl, institutionById("il-ono")!.baseUrl]).toEqual([true, "", ""]);
   });
   it("reads the year back from the address", () => {
     expect([siteYear("il-huji", "https://moodle.huji.ac.il/2025-26/"), siteYear("il-runi", "https://moodle.runi.ac.il/2027"), siteYear("il-huji", "https://moodle.huji.ac.il")]).toEqual(["2025", "2027", null]);

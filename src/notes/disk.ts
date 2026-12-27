@@ -73,7 +73,14 @@ export async function syncDisk(c: Ctx, o: { only?: string; all?: boolean } = {})
     return [fileNameOf(c.courses.find((x) => x.id === n.courseId)?.name ?? n.courseId), ...inner];
   };
   const agree = (id: string, n: Note, f: { path: string; file: File }, h: string) => { map[id] = { path: f.path, mtime: f.file.lastModified, size: f.file.size, hash: h, title: n.title, courseId: n.courseId, folder: cleanFolder(n.folder) }; };
-  const pull = async (n: Note, f: Found, body: string) => { const next = { ...n, body, versions: withVersion(n.versions, n.body, body, now), updatedAt: Date.now() }; await db.notes.put(next); agree(n.id, next, f, hash(body)); r.updated++; };
+  const pull = async (n: Note, f: Found, body: string) => { 
+    // Reading the file took a moment. Written here meanwhile: leave both, and the next reading sees that both changed.
+    const next = await db.transaction("rw", db.notes, async () => {
+      const cur = await db.notes.get(n.id); if (!cur || cur.deleted || cur.body !== n.body || typing.has(n.id)) return null;
+      const x = { ...cur, body, versions: withVersion(cur.versions, cur.body, body, now), updatedAt: Date.now() }; await db.notes.put(x); return x;
+    });
+    if (next) { agree(n.id, next, f, hash(body)); r.updated++; }
+  };
   const create = async (n: Note) => { const dirs = dirsOf(n), dir = await dirAt(c.root, dirs, true), name = await freeName(dir, fileNameOf(n.title)), h = await dir.getFileHandle(name, { create: true }); agree(n.id, n, { path: [...dirs, name].join("/"), file: await write(h, n.body) }, hash(n.body)); r.written++; };
 
   const pair = async (id: string, n: Note, f: Found) => {
@@ -118,7 +125,7 @@ export async function syncDisk(c: Ctx, o: { only?: string; all?: boolean } = {})
       if (i < 0) { map[id] = { ...rec, off: true, clash: undefined }; continue; }
       const [f] = fresh.splice(i, 1), kept = rec.title === n.title && rec.courseId === n.courseId && rec.folder === cleanFolder(n.folder), to = placeIn(f.path), title = titleOfFile(split(f.path).name);
       const next: Note = kept ? { ...n, title: fileNameOf(n.title) === title ? n.title : title, courseId: to.courseId, folder: to.folder || undefined, updatedAt: Date.now() } : n;
-      if (kept) await db.notes.put(next);
+      if (kept) await db.notes.update(id, { title: next.title, courseId: next.courseId, folder: next.folder, updatedAt: next.updatedAt }); // the text stays as it is now
       notes.set(id, next); map[id] = { ...rec, path: f.path, mtime: f.file.lastModified, size: f.file.size, off: undefined, title: next.title, courseId: next.courseId, folder: cleanFolder(next.folder) };
       byPath.set(f.path, f); r.updated++;
     }
@@ -144,8 +151,12 @@ export async function settle(c: Ctx, id: string, keep: "disk" | "mine"): Promise
   const map = { ...(await getKV<DiskMap>(MAP, {})) }, rec = map[id], n = await db.notes.get(id), f = rec && (await find(c.root, rec.path));
   if (!rec || !n) return;
   if (!f) { map[id] = { ...rec, clash: undefined, off: true }; await setKV(MAP, map); return; }
-  const s = splitFile(await f.file.text()), lost = keep === "disk" ? n.body : s.body, body = keep === "disk" ? s.body : n.body;
-  await db.notes.put({ ...n, body, versions: lost.trim() && lost !== body ? [...n.versions, { at: Date.now(), body: lost }].slice(-MAX_VERSIONS) : n.versions, updatedAt: Date.now() });
+  const s = splitFile(await f.file.text());
+  const body = await db.transaction("rw", db.notes, async () => { // the note as it is now, not as it was before the file was read
+    const cur = (await db.notes.get(id)) ?? n, [body, lost] = keep === "disk" ? [s.body, cur.body] : [cur.body, s.body];
+    await db.notes.put({ ...cur, body, versions: lost.trim() && lost !== body ? [...cur.versions, { at: Date.now(), body: lost }].slice(-MAX_VERSIONS) : cur.versions, updatedAt: Date.now() });
+    return body;
+  });
   const out = s.head + body, file = keep === "disk" ? f.file : await write(f.handle, s.crlf ? out.replace(/\n/g, "\r\n") : out);
   map[id] = { ...rec, clash: undefined, off: undefined, mtime: file.lastModified, size: file.size, hash: hash(body) };
   await setKV(MAP, map);

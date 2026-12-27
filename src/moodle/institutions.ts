@@ -68,10 +68,10 @@ export const INSTITUTIONS: Institution[] = [
   { id: "il-haifa", name: { he: "אוניברסיטת חיפה", en: "University of Haifa" }, country: "IL", baseUrl: "https://mw{yy}.haifa.ac.il", rotatesYearly: true, auth: ["sso", "manual-token"], launchNeedsRelogin: true, ssoWantsUrl: "/auth/saml2/login.php?passive=off&wants=", verified: true, notes: "yearlyPassword" },
   { id: "il-biu", name: { he: "אוניברסיטת בר-אילן", en: "Bar-Ilan University" }, country: "IL", baseUrl: "https://lemida.biu.ac.il", auth: ["sso", "manual-token"], verified: false },
   { id: "il-openu", name: { he: "האוניברסיטה הפתוחה", en: "Open University of Israel" }, country: "IL", baseUrl: "https://opal.openu.ac.il", auth: ["session"], sessionOnly: true, verified: true, notes: "session", lastVerifiedAt: "2026-12-27" },
-  // Named on the university's own pages. It answers only inside Israel, so the student's browser does the check.
-  { id: "il-ariel", name: { he: "אוניברסיטת אריאל", en: "Ariel University" }, country: "IL", baseUrl: "https://moodlearn.ariel.ac.il", auth: ["sso", "manual-token"], verified: false },
-  // A site for each year, named by the year it ends in (/2027 is 2026-27). It answers only inside Israel.
-  { id: "il-runi", name: { he: "אוניברסיטת רייכמן", en: "Reichman University" }, country: "IL", baseUrl: "https://moodle.runi.ac.il/{yyyy+1}", rotatesYearly: true, auth: ["sso", "manual-token"], verified: false, notes: "runiYearly" },
+  // Its address (moodlearn.ariel.ac.il) is refused by the university's firewall, also from homes in Israel.
+  { id: "il-ariel", name: { he: "אוניברסיטת אריאל", en: "Ariel University" }, country: "IL", baseUrl: "", auth: ["sso", "manual-token"], verified: false, notes: "noAddress" },
+  // A site for each year, named by the year it ends in (/2027 is 2026-27). It answers only inside Israel, where it was checked.
+  { id: "il-runi", name: { he: "אוניברסיטת רייכמן", en: "Reichman University" }, country: "IL", baseUrl: "https://moodle.runi.ac.il/{yyyy+1}", rotatesYearly: true, auth: ["sso", "manual-token"], verified: true, notes: "runiYearly", lastVerifiedAt: "2026-12-28" },
   { id: "il-afeka", name: { he: "אפקה, המכללה להנדסה", en: "Afeka College of Engineering" }, country: "IL", baseUrl: "https://moodle.afeka.ac.il", auth: ["sso", "manual-token"], verified: false },
   { id: "il-colman", name: { he: "המכללה למינהל", en: "College of Management" }, country: "IL", baseUrl: "https://moodle.colman.ac.il", auth: ["sso", "manual-token"], verified: false },
   { id: "il-ono", name: { he: "הקריה האקדמית אונו", en: "Ono Academic College" }, country: "IL", baseUrl: "", auth: ["sso", "manual-token"], verified: false, notes: "noAddress" },
