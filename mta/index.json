@@ -1,16 +1,16 @@
 {
- "updated": "2026-12-21",
+ "updated": "2026-12-27",
  "source": "https://mtamn.mta.ac.il",
  "semesters": [
   {
    "id": "2027.1",
    "label": "סמסטר א׳ תשפ\"ז",
-   "count": 683
+   "count": 684
   },
   {
    "id": "2027.2",
    "label": "סמסטר ב׳ תשפ\"ז",
-   "count": 624
+   "count": 626
   }
  ]
 }
