@@ -93,7 +93,13 @@
       "3": "Strong code",
       "4": "Very strong code"
     },
-    "forgot": "Forgot your code?"
+    "forgot": "Forgot your code?",
+    "newTitle": "The code was changed",
+    "newBody": "The vault code was changed on another device. Enter the new code.",
+    "newPin": "The new code",
+    "badNew": "That isn't the new code. Try again.",
+    "oldStill": "Opened with the old code. Syncing continues once you enter the new one in Settings.",
+    "forgotNew": "Forgot the code? Open with a recovery key"
   },
   "dash": {
     "noAccounts": "No institution connected yet.",
@@ -3082,7 +3088,9 @@
     "backupFailed": "Backup failed:",
     "copied": "Copied, without names, tokens or grades.",
     "clearConfirm": "Clear the site cache and reload? Courses, grades, notes and the vault stay.",
-    "updating": "Getting the updated version…"
+    "updating": "Getting the updated version…",
+    "awayTitle": "This page isn't on the device yet",
+    "awayBody": "There is no network now. What you saved is on the device, and the page loads by itself when the connection is back."
   },
   "update": {
     "ready": "A new version of Havruta is ready.",
@@ -3825,7 +3833,7 @@
     "skipped_other": "{{n}} files aren't supported and were skipped",
     "tooBig": "{{name}} is too big (40 MB max)",
     "failed": "Couldn't read {{name}}",
-    "confirmDelete": "Remove \"{{name}}\" from Havruta? Your original file is not deleted.",
+    "confirmDelete": "Delete \"{{name}}\" from Havruta? If your files sync, it goes from your other devices too. Your original file isn't deleted.",
     "deleted": "Removed",
     "deletedFolder": "Removed. The next folder scan brings it back unless you delete it there too",
     "fromFolder": "from folder",

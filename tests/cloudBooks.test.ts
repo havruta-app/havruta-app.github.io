@@ -95,5 +95,31 @@ describe("notebooks in the cloud", () => {
     await setKV(BOOKS_ON, false); await setKV(FILES_ON, true); await db.myFiles.put(pdf("aaaaaaaa")); await syncFiles(p); expect(bin.size).toBe(1); await setKV(BOOKS_ON, true); await db.myFiles.put(pdf("bbbbbbbb")); await sync(); await sync();
     expect(bin.size).toBe(1); expect(Object.values(json.get(FILES_INDEX)!.data as object).every((e) => !e.deleted)).toBe(true); await setKV(BOOKS_ON, false); await syncFiles(p); expect(bin.size).toBe(2); expect(await db.myFiles.count()).toBe(2);
   });
+  it("a PDF or a page deleted on one device goes from the other, and does not come back; the file in the cloud stays", async () => {
+    await db.myFiles.bulkPut([pdf("aaaaaaaa"), pdf("bbbbbbbb", { paper: "lines" })]); await both(); expect(await db.myFiles.count()).toBe(2);
+    await on("pc"); const was = (await db.myFiles.get("aaaaaaaa"))!; await db.myFiles.bulkDelete(["aaaaaaaa", "bbbbbbbb"]); expect((await sync()).news).toBe(true); await on("phone"); await sync(); expect(await db.myFiles.count()).toBe(0);
+    await both(); expect(await db.myFiles.count()).toBe(0); await on("tablet"); await sync(); expect(await db.myFiles.count()).toBe(0); expect(cloud.all()).toHaveLength(2); // a new device doesn't bring it either
+    // "Undo" on the device that deleted it, after the others already heard.
+    await on("pc"); await db.myFiles.put(was); await sync(); expect(await db.myFiles.count()).toBe(1); await on("phone"); await sync(); expect((await db.myFiles.toArray()).map((f) => f.id)).toEqual(["aaaaaaaa"]); await both(); expect(await db.myFiles.count()).toBe(1); expect(cloud.all()).toHaveLength(2);
+  });
+  it("deleted on one device and written on in another: what was written stays, on both", async () => {
+    const ink = async (t: string, at: number) => { const f = (await db.myFiles.get("aaaaaaaa"))!, b = new Blob([`%PDF-1.7 ${t}`]); await db.myFiles.put({ ...f, blob: b, size: b.size, lastModified: at, edited: at }); };
+    for (const first of ["pc", "phone"]) { await on("pc"); if (!(await db.myFiles.count())) await db.myFiles.put(pdf("aaaaaaaa")); await both(); await on("phone"); await ink(`later ${first}`, Date.now() + 1000); await on("pc"); await db.myFiles.delete("aaaaaaaa"); await on(first); await sync(); await both(); expect(await (await db.myFiles.get("aaaaaaaa"))!.blob.text()).toBe(`%PDF-1.7 later ${first}`); await on("pc"); expect(await db.myFiles.count()).toBe(1); }
+  });
+  it("only let go of to save room, or marked as deleted by an older version: nobody is told", async () => {
+    await db.myFiles.bulkPut([pdf("aaaaaaaa"), pdf("bbbbbbbb")]); await both(); await on("pc"); await db.syncRows.put({ d: "files", id: "file:aaaaaaaa", hlc: "1", hash: "", dirty: 0, keep: { here: false } } as never); await db.myFiles.bulkDelete(["aaaaaaaa", "bbbbbbbb"]);
+    const k = `cloud.books.gdrive.`, row = (await db.kv.toArray()).find((r) => r.key.startsWith(k) && r.key.endsWith(".map"))!, m = row.value as Record<string, object>; await setKV(row.key, { ...m, bbbbbbbb: { ...m.bbbbbbbb, gone: true } }); await both(); await on("phone"); expect(await db.myFiles.count()).toBe(2);
+  });
+  it("a note from a computer that was closed before it could name its file arrives once, on every device", async () => {
+    let now = Date.now(); vi.spyOn(Date, "now").mockImplementation(() => now); const up = cloud.upload.bind(cloud); cloud.upload = async (...a) => { const n = (await up(...a))!; cloud.nodes.get(n.id)!.mod = now; return { ...n, mod: now }; };
+    for (const w of ["phone", "office", "pc"]) { await on(w); await sync(); }
+    await on("office"); const n = await note(GENERAL, "פתק מהיר", "מהמשרד"), write = p.write; p.write = async (name, ...x) => { if (name === "havruta-books.json") throw new Error("closed"); return write(name, ...x); }; expect((await syncNow(p)).booksError).toBeTruthy(); p.write = write; expect(cloud.all()).toEqual(["פתק מהיר.md"]);
+    for (let i = 0; i < 4; i++) { for (const w of ["pc", "phone"]) { await on(w); await sync(); now += 5000; } now += 130_000; }
+    for (const w of ["pc", "phone"]) { await on(w); expect((await db.notes.toArray()).filter((x) => !x.deleted).map((x) => x.id)).toEqual([n.id]); } expect(cloud.all()).toEqual(["פתק מהיר.md"]);
+  });
+  it("a second copy that such a computer left behind is not a note of its own, until it changes; and a file no device knows is one note on all of them", async () => {
+    await note(GENERAL, "n", "same"); await sync(); const id = cloud.put("n (2).md", "same"); await both(); expect(await db.notes.count()).toBe(1);
+    cloud.nodes.get(id)!.data = new Blob(["changed"]); cloud.nodes.get(id)!.ver = ++clock; cloud.put("x.md", "new"); await on("pc"); await syncBooks(p); await on("phone"); json.delete("havruta-books.json"); await syncBooks(p); const ids = async () => (await db.notes.toArray()).filter((x) => x.body !== "same").map((x) => x.id).sort(), a = await ids(); await on("pc"); expect(a).toHaveLength(2); expect(await ids()).toEqual(a);
+  });
   it("a folder moved onto one that is there joins it, and names that are taken get a number", async () => { cloud.put("A/x/n.md", "1"); cloud.put("B/x/n.md", "2"); const s = cloudStore(cloud); await s.list(); const got = await s.moveDir("A", "B"); expect(got.map(([a, e]) => [a, e.path])).toEqual([["A/x/n.md", "B/x/n (2).md"]]); expect(cloud.all()).toEqual(["B/x/n (2).md", "B/x/n.md"]); });
 });

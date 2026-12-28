@@ -10,7 +10,7 @@ import { db, getKV, setKV } from "../src/db/db";
 import { exportSnapshot } from "../src/db/snapshot";
 import { getMeta } from "../src/sync/device";
 import { MANIFEST } from "../src/sync/engine";
-import { joinVault, replaceCode } from "../src/sync/join";
+import { joinVault, newCodeWaits, openWithNew, replaceCode } from "../src/sync/join";
 import type { Manifest } from "../src/sync/manifest";
 import type { Wire } from "../src/sync/nostrPing";
 import { flush, halt, mark, REMOVED, resetLeaving, start, syncV2, useWire } from "../src/sync/run";
@@ -170,3 +170,25 @@ it("a new code seals everything again with a new key, and the others need it", a
   const snap = await db.kv.bulkGet(["vault.meta", "vault.secrets"]); expect(snap).toHaveLength(2);
   expect(await joinVault(c.p, "777777")).toBe(true); expect((await vault.list()).some((n) => n.startsWith("before:"))).toBe(false); c.store.drain(); await syncV2(c.p); expect(c.store.puts.filter((p) => p !== MANIFEST)).toEqual([]);
 }, 40_000);
+
+it("a device whose code was replaced elsewhere: locked once, opens with the new code even with no network, and keeps what is on it", async () => {
+  await vault.set("ai", "k"); await syncV2(c.p); const was = await db.kv.bulkGet(["vault.meta", "vault.secrets"]), epoch = await db.syncMeta.get("keyEpoch"), before = await vault.createRecoveryKey();
+  const back = async () => { vault.lock(); await db.kv.bulkPut(was as never); if (epoch) await db.syncMeta.put(epoch); else await db.syncMeta.delete("keyEpoch"); }; // this device as it was: the old code
+  await replaceCode("777777"); const key = await vault.createRecoveryKey(); await syncV2(c.p); await db.syncRows.where("d").equals("vault").delete(); await back(); await vault.unlock("123456"); await vault.set("moodle:here", "tok"); c.store.drain();
+  expect((await syncV2(c.p)).foreign).toBe(true); expect(vault.isUnlocked()).toBe(false); expect(await newCodeWaits()).toEqual({ recovery: true }); expect(c.store.puts).toEqual([]);
+  // The old code still opens this device, and it isn't locked again and again.
+  await vault.unlock("123456"); expect((await syncV2(c.p)).foreign).toBe(true); expect(vault.isUnlocked()).toBe(true); const mine = await db.kv.bulkGet(["vault.meta", "vault.secrets"]); vault.lock();
+  c.store.get = async () => { throw new TypeError("Failed to fetch"); };
+  await expect(openWithNew("000000")).rejects.toThrow("BAD_PIN"); await expect(openWithNew("888888", before)).rejects.toThrow("BAD_RECOVERY"); expect(await db.kv.bulkGet(["vault.meta", "vault.secrets"])).toEqual(mine);
+  await openWithNew("777777"); expect(vault.isUnlocked()).toBe(true); expect(await vault.get("moodle:here")).toBe("tok"); expect(await vault.get("ai")).toBe("k"); expect(await newCodeWaits()).toBeNull(); expect(await getKV("cloud.foreign", null)).toBeNull();
+  vault.lock(); await expect(vault.unlock("123456")).rejects.toThrow("BAD_PIN"); await vault.unlock("777777");
+  void key;
+}, 60_000);
+it("the new recovery key opens it too, with a code chosen here", async () => {
+  await vault.set("ai", "k"); await syncV2(c.p); const was = await db.kv.bulkGet(["vault.meta", "vault.secrets"]); await replaceCode("777777"); const key = await vault.createRecoveryKey(); await syncV2(c.p);
+  vault.lock(); await db.kv.bulkPut(was as never); await db.syncMeta.delete("keyEpoch"); await vault.unlock("123456"); await syncV2(c.p); expect(await newCodeWaits()).toEqual({ recovery: true });
+  await openWithNew("888888", key); expect(await vault.get("ai")).toBe("k"); vault.lock(); await vault.unlock("888888"); expect(await vault.get("ai")).toBe("k");
+}, 60_000);
+it("a vault made elsewhere is not \"a replaced code\"", async () => {
+  await syncV2(c.p); await vault.wipe(); await db.syncMeta.clear(); await vault.create("654321"); expect((await syncV2(c.p)).foreign).toBe(true); expect(await newCodeWaits()).toBeNull(); expect(vault.isUnlocked()).toBe(true);
+}, 30_000);

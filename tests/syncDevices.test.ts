@@ -10,11 +10,12 @@ import { CHECK, describe as say, getMeta, setMeta } from "../src/sync/device";
 import { finishCode, leaveDevice, newCode, NotSent, removeDevice, renameDevice, setThisDevice } from "../src/sync/devices";
 import { MANIFEST, pathOf, vaultInCloud } from "../src/sync/engine";
 import { waitingCount } from "../src/sync/local";
+import { saveNote } from "../src/notes/save";
 import { emptyManifest, honest, type Manifest } from "../src/sync/manifest";
 import { stateOf } from "../src/sync/MyDevices";
-import { ping, type Wire } from "../src/sync/nostrPing";
+import { listen, ping, type Wire } from "../src/sync/nostrPing";
 import { startOffice } from "../src/sync/office";
-import { flush, halt, REMOVED, resetLeaving, start, syncV2, thisDevice, useWire } from "../src/sync/run";
+import { booksSoon, flush, halt, REMOVED, resetLeaving, start, syncV2, thisDevice, useWire } from "../src/sync/run";
 import { makeKeys, openShard, sealShard } from "../src/sync/seal";
 import { device, MemStore, type Clock } from "./syncBench";
 
@@ -27,6 +28,8 @@ const list = () => store.json<Manifest>(MANIFEST);
 const removeFrom = (d: Awaited<ReturnType<typeof other>>, id: string) => d.engine.editManifest((m) => ({ ...m, devices: { ...m.devices, [id]: { ...m.devices[id], revokedAt: Date.now(), revokedBy: d.id } } }));
 const gone = async () => !(await indexedDB.databases()).some((d) => d.name === db.name);
 
+const books = vi.hoisted(() => ({ sync: vi.fn(async (): Promise<unknown> => ({})) }));
+vi.mock("../src/notes/cloudBooks", async (real) => ({ ...(await real<object>()), syncBooks: books.sync }));
 vi.mock("../src/components/fx", () => ({ toast: vi.fn() }));
 let old: Map<string, unknown>; // the backup files of older versions
 beforeEach(async () => {
@@ -88,6 +91,15 @@ describe("leaving this computer", () => {
     await db.plannerItems.put(task("a")); await syncV2(p); expect(await db.syncRows.count()).toBeGreaterThan(0); await leaveDevice({ flush: true }); expect(await gone()).toBe(true);
     await db.open(); expect(await Promise.all([db.syncRows, db.syncOutbox, db.plannerItems].map((t) => t.count()))).toEqual([0, 0, 0]);
   }, 20_000);
+  it("the notebooks go once, after a copy already on its way ends; if they can't, nothing is deleted", async () => {
+    const said: string[] = []; let end = () => {}, bad = false;
+    Object.assign(p, { books: () => ({}) }); await setKV("settings.syncBooks", true); await syncV2(p); start();
+    books.sync.mockImplementation(async () => { said.push("start"); if (bad) throw new Error("Dropbox 503"); if (said.length === 1) await new Promise<void>((r) => { end = r; }); said.push("end"); return {}; });
+    booksSoon(); await vi.waitFor(() => expect(said).toEqual(["start"]), 8000);
+    const out = leaveDevice({ flush: true }); await new Promise((r) => setTimeout(r, 100)); expect(said).toEqual(["start"]); end(); await out; expect(said.join()).toMatch(/^(start,end,?)+$/); expect(await gone()).toBe(true);
+    resetLeaving(); reload.mockClear(); await db.open(); await setKV("cloud.active", "dropbox"); await setKV("settings.syncBooks", true); await vault.create("123456"); bad = true;
+    await expect(leaveDevice({ flush: true })).rejects.toBeInstanceOf(NotSent); expect(reload).not.toHaveBeenCalled(); expect(await gone()).toBe(false); books.sync.mockImplementation(async () => ({}));
+  }, 30_000);
   it("no cloud at all: just the wipe", async () => { await db.kv.delete("cloud.active"); await leaveDevice({ flush: true }); expect(await gone()).toBe(true); expect(reload).toHaveBeenCalled(); });
 });
 
@@ -132,6 +144,12 @@ describe("a message that says this device was removed", () => {
     await vault.unlock("123456"); await db.plannerItems.put(task("late")); start(); await flush(); await expect(cloud.saveToCloud("a", "b")).rejects.toThrow(); await forged(me); await new Promise((r) => setTimeout(r, 100)); expect(vault.isUnlocked()).toBe(true); expect(store.puts).toEqual([]); expect(await getMeta(CHECK, 0)).toBeGreaterThan(0);
     p.silentReady = async () => true; store.get = get; await syncV2(p); expect(await getMeta(CHECK, 0)).toBe(0); expect(store.puts).toContain("shards/tasks.enc"); expect(reload).not.toHaveBeenCalled();
   }, 30_000);
+  it("a note written then is kept here and not sent; it goes up once the cloud answers", async () => {
+    const me = await begin(); expect(me).toBeTruthy(); p.silentReady = async () => false; const get = store.get.bind(store); store.get = async () => { throw new TypeError("Failed to fetch"); }; vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    await db.notes.put({ id: "n1", courseId: "general", title: "t", body: "before", tags: [], versions: [], createdAt: 1, updatedAt: 1 } as never); await forged(me); await vi.waitFor(() => expect(vault.isUnlocked()).toBe(false), 8000); await vault.unlock("123456"); start(); store.drain();
+    await saveNote("n1", { title: "t", body: "offline", base: "before", baseTitle: "t" }); await flush(); expect((await db.notes.get("n1"))!.body).toBe("offline"); expect(store.puts).toEqual([]); expect(reload).not.toHaveBeenCalled(); expect(await getMeta(CHECK, 0)).toBeGreaterThan(0);
+    p.silentReady = async () => true; store.get = get; vi.spyOn(navigator, "onLine", "get").mockReturnValue(true); await syncV2(p); expect(store.puts).toContain("shards/notes/n1.enc"); expect((await db.notes.get("n1"))!.body).toBe("offline");
+  }, 30_000);
   it("the answer comes later and says it was removed: wiped then, and nothing went up before", async () => {
     const me = await begin(), d = await other(); await d.sync(); await removeFrom(d, me); p.silentReady = async () => false; await db.plannerItems.put(task("late")); store.drain();
     await forged(me); await vi.waitFor(() => expect(vault.isUnlocked()).toBe(false), 8000); expect(await gone()).toBe(false);
@@ -160,6 +178,10 @@ describe("the backup of older versions, when the code is replaced", () => {
     expect(await finishCode({ dropOld: true })).toBe("deleted"); expect(old.size).toBe(0); expect(await finishCode({ dropOld: true })).toBe("none");
     vault.lock(); await expect(vault.recover(before, "888888")).rejects.toThrow("BAD_RECOVERY"); await vault.recover(key, "888888"); expect(vault.isUnlocked()).toBe(true);
     const { meta } = (await vaultInCloud(store))!; expect(meta.recovery).toBeTruthy(); // a device that joins has it too
+  }, 40_000);
+  it("the others, which still listen with the old key, are told once the cloud is ready", async () => {
+    await seed(); const heard: string[] = [], old1 = await makeKeys(internals.raw()!, 1); listen(wire(), old1, "other1", (m) => { heard.push(`${m.shard} ${list().keyEpoch}`); }); await newCode("777777"); expect(heard).toEqual([]);
+    await finishCode({}, wire()); await vi.waitFor(() => expect(heard).toEqual(["manifest 2"])); await finishCode({}, wire()); expect(heard).toHaveLength(1);
   }, 40_000);
   it("not ticked: it stays", async () => { await seed(); await newCode("777777"); expect(await finishCode()).toBe("kept"); expect(old.size).toBe(2); expect(p.remove).not.toHaveBeenCalled(); }, 30_000);
   it("something couldn't be sealed again: it stays, and trying again finishes", async () => {

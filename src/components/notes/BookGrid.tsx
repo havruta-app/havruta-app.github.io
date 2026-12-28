@@ -65,7 +65,7 @@ function Sheet({ x }: { x: Item }) {
 }
 function Shot({ f, icon }: { f: FileRow; icon: string }) {
   const [src, setSrc] = useState<string | null>(null), [none, setNone] = useState(f.kind !== "pdf" && f.kind !== "image");
-  useEffect(() => { let on = true, made = ""; void thumbOf(f, () => !on).then((b) => { if (!on) return; if (b) setSrc(made = URL.createObjectURL(b)); else setNone(true); }).catch(() => { if (on) setNone(true); }); return () => { on = false; if (made) URL.revokeObjectURL(made); }; }, [f.id, f.at, f.kind]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { let on = true, made = ""; setNone(f.kind !== "pdf" && f.kind !== "image"); void thumbOf(f, () => !on).then((b) => { if (!on) return; if (b) setSrc(made = URL.createObjectURL(b)); else setNone(true); }).catch(() => { if (on) setNone(true); }); return () => { on = false; if (made) URL.revokeObjectURL(made); }; }, [f.id, f.at, f.ver, f.far, f.kind]); // eslint-disable-line react-hooks/exhaustive-deps
   return src ? <img src={src} alt="" draggable={false} data-shot /> : none ? <span className="bg-icon" aria-hidden><AppIcon n={icon} /><b dir="ltr">{f.name.match(/\.(\w{1,5})$/)?.[1].toUpperCase()}</b></span> : <span className="bg-wait" aria-hidden />;
 }
 /** The first lines, cut between paragraphs, so a formula or a code block is not cut in its middle. */

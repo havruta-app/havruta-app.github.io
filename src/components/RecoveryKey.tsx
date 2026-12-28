@@ -56,7 +56,7 @@ export function RecoveryKeyCard() {
 }
 
 /** Lock screen: open the vault with the recovery key and choose a new code. */
-export function RecoverForm({ onDone }: { onDone: () => void }) {
+export function RecoverForm({ onDone, open }: { onDone: () => void; /** Another vault than the one here: the code was replaced on another device. */ open?: (key: string, pin: string) => Promise<void> }) {
   const { t } = useTranslation();
   const [key, setKey] = useState("");
   const [pin, setPin] = useState("");
@@ -69,8 +69,8 @@ export function RecoverForm({ onDone }: { onDone: () => void }) {
       if (pin.length < 6) return setErr(t("lock.tooShort"));
       if (pin !== pin2) return setErr(t("lock.mismatch"));
       setBusy(true);
-      try { await vault.recover(key, pin); onDone(); }
-      catch (er) { setErr((er as Error).message === "BAD_RECOVERY" ? t("recovery.bad") : (er as Error).message); }
+      try { await (open ? open(key, pin) : vault.recover(key, pin)); onDone(); }
+      catch (er) { setErr(/^(BAD_RECOVERY|NEEDS_OLD)$/.test((er as Error).message) ? t("recovery.bad") : (er as Error).message); }
       finally { setBusy(false); }
     }}>
       <p className="text-sm font-semibold"><AppIcon n="key" /> {t("recovery.useTitle")}</p>

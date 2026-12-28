@@ -31,7 +31,7 @@ type Mode = "write" | "raw" | "read";
 const MODE = "havruta.notes.mode";
 
 /** The page to write on. Always drawn with `key={note.id}`: each note has its own editor, which saves to its own row only. */
-const ConflictBar = lazy(() => import("../../sync/ConflictBar"));
+const ConflictBar = lazy(() => import("../../sync/ConflictBar").catch(() => ({ default: () => null }) as never)); /* no network and not here yet: the note itself still opens */;
 export function NoteEditor({ note, all, options, nameOf, onOpen, onNew, compact, fresh, onSheet, onList, onUnfold, courseName, path }: { /** Notebook and folder, above the name. */ path?: ReactNode; note: Note; all: NoteRow[]; options: WikiOption[]; nameOf: (courseId: string) => string; onOpen: (n: { id: string; courseId: string }) => void; onNew: (title: string) => void; compact?: boolean; /** Just made: the name comes first. */ fresh?: boolean; onSheet: () => void; onList: () => void; /** Set when the list is folded away. */ onUnfold?: () => void; courseName: string }) {
   const { t, i18n } = useTranslation();
   const openTitle = useContext(WikiContext);

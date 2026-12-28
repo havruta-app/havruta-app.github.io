@@ -130,6 +130,7 @@ export default defineConfig(({ command }) => ({
         ],
       },
       workbox: {
+        clientsClaim: true, // from the first visit on: a screen that wasn't opened yet also opens with no network
         globPatterns: ["**/*.{js,css,html,svg,json}", "icon-*.png", "apple-touch-icon.png", "**/rubik-{hebrew,latin}-wght-normal-*.woff2", "**/ibm-plex-sans-hebrew-*.woff2"],
         // Never cache Moodle / AI / Graph calls in the SW: they carry tokens.
         // Heavy chunks that only some users need are not part of the first

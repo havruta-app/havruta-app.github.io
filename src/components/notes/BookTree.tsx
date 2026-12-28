@@ -49,8 +49,8 @@ export function useActs({ book, folder, onShow, onFolder, onNote, onMove }: Tree
     return [...(fixed ? [] : [{ icon: "pencil", label: t("notes.rename"), run: () => setNaming(x.id) }, move]), { icon: "trash", label: t("myNotes.delete"), danger: true, run: () => void dropFile(x.file) }];
   };
   const dropFile = async (f: FileRow) => {
-    if (!confirm(t("myNotes.confirmDelete", { name: f.name }))) return; const was = await db.myFiles.get(f.id); await db.myFiles.delete(f.id);
-    toast(t(f.source === "folder" ? "myNotes.deletedFolder" : "myNotes.deleted"), 8000, was && { label: t("dnd.undo"), run: () => void db.myFiles.put(was) });
+    if (!confirm(t("myNotes.confirmDelete", { name: f.name }))) return; const was = await db.myFiles.get(f.id); await db.myFiles.delete(f.id); diskSoon("", 60);
+    toast(t(f.source === "folder" ? "myNotes.deletedFolder" : "myNotes.deleted"), 8000, was && { label: t("dnd.undo"), run: () => void db.myFiles.put(was).then(() => diskSoon("", 60)) });
   };
   const folderMenu = (path: string): MenuItem[] => [
     { icon: "plus", label: t("notes.newHere"), run: () => { hook.reveal?.(path); onNote(path); } }, { icon: "folder", label: t("notes.newFolder"), run: () => void newFolder(book.id, path, t("books.folderName")).then((p) => { hook.reveal?.(path); onFolder(hook.choose ? p : path); setNaming(`/${p}`); }) },

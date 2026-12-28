@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { vault } from "../crypto/vault";
 import { Alert, Button, Field, Input, errMsg } from "../components/ui";
 import type { CloudProvider } from "../cloud";
-import { getKV, setKV } from "../db/db";
+import { db, getKV, setKV } from "../db/db";
 import { AnimatedLogo, codeStrength, confetti, toast } from "../components/fx";
 const RecoverForm = lazy(() => import("../components/RecoveryKey").then((m) => ({ default: m.RecoverForm })));
 import { ensurePersistentStorage } from "../pwa/install";
@@ -36,7 +36,11 @@ export default function LockForm({ had, way, startBridge, onAbout }: { had: bool
   const [name, setName] = useState(""), [joining, setJoining] = useState(false); // a device that just took its vault from the cloud
   const [forgot, setForgot] = useState(false);
   const [hasRecovery, setHasRecovery] = useState(false);
-  useEffect(() => { void vault.hasRecovery().then(setHasRecovery); }, [exists]);
+  const [fresh, setFresh] = useState(false); // the code was replaced on another device
+  useEffect(() => {
+    void vault.hasRecovery().then(setHasRecovery);
+    if (exists) void db.syncMeta.get("newCode").then(async (r) => { const n = r && (await (await import("../sync/join")).newCodeWaits()); if (n) { setFresh(true); setHasRecovery(n.recovery); } }).catch(() => {});
+  }, [exists]);
 
   // The cloud code loads after the first paint; it is ready long before anyone taps "restore".
   const cloud = useRef<typeof import("../cloud") | null>(null);
@@ -58,7 +62,9 @@ export default function LockForm({ had, way, startBridge, onAbout }: { had: bool
     void ensurePersistentStorage(); // during the click, so browsers that need a gesture grant it
     try {
       if (exists) {
-        await vault.unlock(pin);
+        let old = false;
+        if (fresh) await (await import("../sync/join")).openWithNew(pin).catch(async (e) => { if (!/^(BAD_PIN|NEEDS_OLD)$/.test(errMsg(e))) throw e; await vault.unlock(pin); old = true; }); else await vault.unlock(pin);
+        if (old) { toast(t("lock.oldStill"), 9000); return; }
         void cloud.current?.finishRestore(); // a backup just restored: its courses follow
         const who = await getKV<string>("settings.displayName", "");
         toast(who ? t("lock.helloName", { name: who }) : t("lock.hello"));
@@ -72,7 +78,7 @@ export default function LockForm({ had, way, startBridge, onAbout }: { had: bool
         toast(name.trim() ? t("lock.welcomeName", { name: name.trim() }) : t("lock.welcome"), 3200);
       }
     } catch (e) {
-      fail(errMsg(e) === "BAD_PIN" ? t("lock.bad") : errMsg(e));
+      fail(errMsg(e) === "BAD_PIN" ? t(fresh ? "lock.badNew" : "lock.bad") : errMsg(e));
     } finally {
       setBusy(false);
     }
@@ -119,9 +125,10 @@ export default function LockForm({ had, way, startBridge, onAbout }: { had: bool
       </div>
       <div key={shake} className={`rounded-2xl bg-white/95 p-6 shadow-xl ring-1 ring-slate-200 backdrop-blur-sm ${shake ? "animate-shake" : "animate-pop [animation-delay:150ms]"}`}>
         <form onSubmit={submit} className="space-y-4">
-          <h2 className="text-lg font-semibold">{exists ? t("lock.unlockTitle") : t("lock.createTitle")}</h2>
+          <h2 className="text-lg font-semibold">{t(fresh ? "lock.newTitle" : exists ? "lock.unlockTitle" : "lock.createTitle")}</h2>
+          {fresh && <p data-code-changed className="text-sm text-slate-600">{t("lock.newBody")}</p>}
           {!exists && <p className="text-sm text-slate-600">{t("lock.createBody")}</p>}
-          <Field label={t("lock.pin")}>
+          <Field label={t(fresh ? "lock.newPin" : "lock.pin")}>
             <div className="relative">
               <Input type={pinType} autoComplete={exists ? "current-password" : "new-password"} value={pin} onChange={(e) => { setPin(e.target.value); setErr(""); }} autoFocus className="pe-11" />
               <button type="button" onClick={() => setShow(!show)} className="absolute inset-y-0 end-0 flex w-10 items-center justify-center text-slate-400 transition hover:text-brand-700" aria-label={show ? t("lock.hide") : t("lock.show")} aria-pressed={show}>
@@ -160,14 +167,14 @@ export default function LockForm({ had, way, startBridge, onAbout }: { had: bool
             ? <Button type="button" variant="subtle" className="w-full" onClick={() => setShowRestore(true)}><AppIcon n="cloud" /> {t("lock.restore")}</Button>
             : <div className="grid grid-cols-1 animate-fade-up gap-2 sm:grid-cols-2">{restorable.map((p) => <Button key={p.id} type="button" variant="subtle" onClick={() => restore(p)}>{providerLabel(p, t)}</Button>)}</div>)}
           {exists && !forgot && (
-            <button type="button" className="w-full text-center text-xs text-slate-500 hover:underline" onClick={() => setForgot(true)}>{t("lock.forgot")}</button>
+            <button type="button" className="w-full text-center text-xs text-slate-500 hover:underline" onClick={() => setForgot(true)}>{t(fresh ? "lock.forgotNew" : "lock.forgot")}</button>
           )}
           {!exists && <button type="button" onClick={onAbout} className="w-full text-center text-xs text-slate-500 hover:underline">{t("lock.backToAbout")}</button>}
         </form>
         {/* Outside the sign-in form: a form inside a form would submit the outer one. */}
         {exists && forgot && (
             <div className="space-y-2">
-              {hasRecovery && <Suspense fallback={null}><RecoverForm onDone={() => { toast(t("recovery.recovered")); }} /></Suspense>}
+              {hasRecovery && <Suspense fallback={null}><RecoverForm open={fresh ? async (key, pin) => (await import("../sync/join")).openWithNew(pin, key) : undefined} onDone={() => { toast(t("recovery.recovered")); }} /></Suspense>}
               {!hasRecovery && <p className="text-xs text-slate-500">{t("recovery.noneOnLock")}</p>}
               <button type="button" className="w-full text-center text-xs text-red-600 hover:underline"
                 onClick={async () => { if (confirm(t("lock.wipeConfirm"))) { await vault.wipe(); await cloud.current?.forgetRestore(); onAbout(); } }}>

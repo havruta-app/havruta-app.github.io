@@ -10,7 +10,7 @@ import { MANIFEST, Revoked } from "./engine";
 import { waitingCount } from "./local";
 import type { Manifest } from "./manifest";
 import { LIST, ping, relayWire, type Wire } from "./nostrPing";
-import { bare, halt, kit, LOCK, removedHere, setQuiet, thisDevice, type Kit } from "./run";
+import { bare, halt, kit, LOCK, removedHere, setQuiet, settledFiles, thisDevice, type Kit } from "./run";
 import { withTabLock } from "./tabs";
 
 const edit = (change: (m: Manifest) => Manifest) => withTabLock(LOCK, async () => { const k = await kit(); if (!(await k.store.get(MANIFEST))) throw new Error("NOT_YET"); /* never the first to write it: that is a whole sync, which looks for an older backup */ return { k, m: await bare(k).editManifest(change) }; }, { wait: true }).then((x) => x!, async (e) => { if (e instanceof Revoked) await removedHere(e.by); throw e; }); // removed itself: it has no say about the others
@@ -32,15 +32,17 @@ export async function removeDevice(id: string, wire?: Wire): Promise<void> {
   const w = wire ?? (await relayWire().catch(() => null)); if (w) await ping(w, k.keys, { type: "revoke", deviceId: me, targetDeviceId: id, ts: now });
 }
 /** A new code with a new key: what is written from now on can't be read with the old one. Gives the new recovery key, which is shown once; the old one no longer opens anything here. */
-export const newCode = async (pin: string): Promise<string> => (await withTabLock(LOCK, async () => { await replaceCode(pin); return vault.createRecoveryKey(); }, { wait: true }))!;
+let before: Kit | null = null; // the others still listen with the key before this one
+export const newCode = async (pin: string): Promise<string> => (await withTabLock(LOCK, async () => { const k = await kit().catch(() => null); await replaceCode(pin); before ??= k; return vault.createRecoveryKey(); }, { wait: true }))!;
 /**
  * Seals the cloud again with the new key. With `dropOld`, and only once every shard was opened with the new key, the backup of older
  * versions is deleted too, because the old code opens it. Says whether there was one. Can be asked again when it fails.
  */
-export async function finishCode(o: { dropOld?: boolean } = {}): Promise<"deleted" | "none" | "kept"> {
+export async function finishCode(o: { dropOld?: boolean } = {}, wire?: Wire): Promise<"deleted" | "none" | "kept"> {
   const p = await activeProvider(); if (!p?.store) return "kept";
   const r = await syncNow(p); if (r.foreign) throw new Error("CONFLICT");
   await withTabLock(LOCK, async () => bare(await kit(p)).sealAll(), { wait: true });
+  if (before) { void tell({ k: before }, wire).catch(() => { /* they find it at their next look */ }); before = null; }
   if (!o.dropOld || !p.remove) return "kept";
   let any = false; for (const name of [VAULT, BACKUP]) any = (await p.remove(name)) || any;
   return any ? "deleted" : "none";
@@ -56,10 +58,10 @@ export async function leaveDevice(o: { flush: boolean }): Promise<void> {
   const p = await activeProvider(), on = !!p && !!(await p.connected().catch(() => null));
   if (p && !on && o.flush) throw new NotSent(new Error("NOT_SIGNED_IN"));
   if (on && o.flush) {
-    try { const r = await syncNow(p); if (r.foreign) throw new Error("FOREIGN"); if (r.filesError) throw r.filesError; if (p.store && (await waitingCount(db))) await syncNow(p); if (p.store && (await waitingCount(db))) throw new Error("PENDING"); }
+    try { await settledFiles(); let r = await syncNow(p); if (r.foreign) throw new Error("FOREIGN"); if (r.booksError || r.pdfsError) r = await syncNow(p); const bad = r.filesError ?? r.booksError ?? r.pdfsError; if (bad) throw bad; if (p.store && (await waitingCount(db))) await syncNow(p); if (p.store && (await waitingCount(db))) throw new Error("PENDING"); }
     catch (e) { throw new NotSent(e); }
   }
-  setQuiet(); halt();
+  setQuiet(); halt(); if (on) await Promise.race([settledFiles(), new Promise((r) => setTimeout(r, 10_000))]); // half a file there would come back as a second one on the others
   if (on && p.store && (await p.silentReady().catch(() => false))) {
     const me = (await thisDevice()).id, bye = edit((m) => with_(m, me, { leftAt: Date.now() })).then((x) => tell(x)).catch(() => { /* it will just look like a device that isn't used */ });
     await Promise.race([bye, new Promise((r) => setTimeout(r, 8000))]);

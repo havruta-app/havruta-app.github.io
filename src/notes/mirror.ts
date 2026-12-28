@@ -4,8 +4,8 @@
  * both sides last agreed on, on this device.
  *
  * The rules, for every file: only that side changed: it is read. Only this side changed: it is written, after one more look.
- * Both changed: nothing is overwritten and the student chooses. A file is never deleted because a note was, and a note never
- * because a file was. Moved or renamed on one side: the other follows, and the note or the file keeps its identity, so links,
+ * Both changed: nothing is overwritten and the student chooses. A file there is never deleted because a note was, and a note never
+ * because a file was. In the cloud the devices tell each other what was deleted in Havruta (`ids.drop`), and only the file itself stays. Moved or renamed on one side: the other follows, and the note or the file keeps its identity, so links,
  * cards and marks on a PDF stay with it. A folder is taken away only when it is empty.
  */
 import { db, getKV, setKV } from "../db/db";
@@ -29,7 +29,7 @@ export interface Store {
   /** Only when it is empty. */ rmdir(path: string): Promise<boolean>;
 }
 /** What is known about one file. `off`: it is gone from there, and stays only here. `gone`: deleted here, and left alone there. */
-export interface Rec { path: string; mtime: number; size: number; ver?: string; ref?: string; /** A note's text, or which version of a file. */ hash: string; title: string; book: string; folder: string; kind?: "file"; clash?: boolean; off?: boolean; gone?: boolean }
+export interface Rec { path: string; mtime: number; size: number; ver?: string; ref?: string; /** A note's text, or which version of a file. */ hash: string; title: string; book: string; folder: string; kind?: "file"; clash?: boolean; off?: boolean; gone?: boolean; /** The other devices know it was deleted: since when. */ goneAt?: number }
 export type DiskMap = Record<string, Rec>;
 /** Which folder of which notebook a folder there is. `as`: what it was when it got its place; different means it has to move. */
 interface Dir { book: string; folder: string; as: string; title?: string; off?: boolean; drop?: boolean }
@@ -41,7 +41,7 @@ export interface Side {
   /** The folder on this computer: PDFs also remember their own file (`MyFile.disk`), which the PDF studio writes to. */ onDisk?: boolean;
   courses: (CourseLike & { name: string })[]; /** What was made before this is not written unless asked for. */ since: number; /** Folders that were here when it was connected. */ old?: string[]; now?: number;
   /** The cloud: which file and which folder is which, agreed between the devices. What another device made a moment ago may not be on the list yet, and is taken in the next time. */
-  ids?: { get(path: string): { id: string; at: number } | undefined; put(id: string, path: string): void; book(path: string): { id: string; title: string } | undefined; putBook(id: string, path: string, title: string): void };
+  ids?: { get(path: string): { id: string; at: number; dead?: true } | undefined; /** One file, by who it is. `dead`: deleted in Havruta on some device; the file itself stays in the cloud. */ of(id: string): { at: number; dead?: true } | undefined; drop(id: string, path: string): void; put(id: string, path: string): void; book(path: string): { id: string; title: string } | undefined; putBook(id: string, path: string, title: string): void };
   /** Larger files are left out. */ max?: number;
 }
 
@@ -63,6 +63,8 @@ const extOf = (name: string) => name.match(/\.[a-z0-9]{1,8}$/i)?.[0] ?? "";
 const nameFor = (x: Item, old?: string) => (x.note ? `${fileNameOf(x.title)}${(old && extOf(old)) || ".md"}` : `${fileNameOf(x.title.slice(0, x.title.length - extOf(x.title).length))}${extOf(x.title)}`);
 /** How long another device has to tell which note a new file is. */
 const FRESH = 120_000, LATE = 600_000;
+/** In the list: a second copy of a note in the cloud, which nobody claims. */
+const DOUBLE = "double:";
 /** The files that can be brought in by themselves from outside, in one reading. */
 const MAX_IN = 300 * 1024 * 1024;
 
@@ -289,7 +291,21 @@ export async function syncMirror(c: Side, o: { only?: string; all?: boolean } = 
 
   /* Files moved or renamed there. */
   const known = new Set<string>(), read = new Map<Entry, Awaited<ReturnType<typeof text>>>(), textOf = async (e: Entry) => { let s = read.get(e); if (!s) read.set(e, (s = await text(e))); return s; };
-  for (const [id, x] of Object.entries(map)) { if (!items.has(id)) { if (byPath.has(low(x.path))) map[id] = { ...x, gone: true }; else { delete map[id]; continue; } } known.add(low(x.path)); }
+  if (c.ids) for (const [id, x] of Object.entries(map)) {
+    // A file deleted on one device goes from the others too. Written on somewhere since: that one stays, and comes back here.
+    if (x.kind !== "file") continue; const said = c.ids.of(id), e = byPath.get(low(x.path)), item = items.get(id);
+    if (item?.file && x.gone) { delete x.gone; delete x.goneAt; c.ids.put(id, x.path); continue; } // brought back here ("undo")
+    if (item?.file && said?.dead) {
+      if (stamp(item.file) !== x.hash || (item.file.edited ?? 0) > said.at || (await db.pdfDrafts.where("id").equals(id).filter((d) => !d.done).count())) { c.ids.put(id, x.path); continue; }
+      await db.myFiles.delete(id); items.delete(id); map[id] = { ...x, gone: true, goneAt: said.at }; r.updated++; continue;
+    }
+    if (item || (x.gone && !(x.goneAt && said && !said.dead && said.at > x.goneAt))) continue;
+    if (x.gone) { delete map[id]; continue; } // another device brought it back
+    if ((await db.myFiles.get(id)) || (await db.syncRows.get(["files", `file:${id}`]).then((s) => !!s && !s.deletedAt && (s.keep as { here?: boolean } | undefined)?.here === false))) continue; // still here in another way, or only let go of to save room (sync/blobs.ts)
+    if (e && differs(e, x)) { delete map[id]; continue; }
+    c.ids.drop(id, x.path); map[id] = { ...x, gone: true, goneAt: now };
+  }
+  for (const [id, x] of Object.entries(map)) { if (id.startsWith(DOUBLE) && x.gone) { const e = byPath.get(low(x.path)); if (!e || differs(e, x)) { delete map[id]; continue; } } if (!items.has(id)) { if (byPath.has(low(x.path))) map[id] = { ...x, gone: true }; else { delete map[id]; continue; } } known.add(low(x.path)); }
   const fresh = L!.files.filter((e) => !known.has(low(e.path)));
   for (const [id, rec] of Object.entries(map)) {
     const x = items.get(id); if (!x || x.dead || rec.gone || byPath.has(low(rec.path))) continue;
@@ -311,11 +327,15 @@ export async function syncMirror(c: Side, o: { only?: string; all?: boolean } = 
   }
 
   /* New files there. */
-  const loose = [...items.values()].filter((x) => !map[x.id]), done = new Set<Entry>(); let room = MAX_IN; const est = (await navigator.storage?.estimate?.().catch(() => null)) ?? null; if (est?.quota) room = Math.min(room, (est.quota - (est.usage ?? 0)) / 2);
+  const loose = [...items.values()].filter((x) => !map[x.id]), done = new Set<Entry>(), held = new Set<string>(); let room = MAX_IN; const est = (await navigator.storage?.estimate?.().catch(() => null)) ?? null; if (est?.quota) room = Math.min(room, (est.quota - (est.usage ?? 0)) / 2);
   for (const e of fresh) {
     const name = lastOf(e.path), isNote = isNoteFile(name), kind = kindOfFile(name), agreed = c.ids?.get(e.path), id = agreed && /^[\w-]{8,64}$/.test(agreed.id) ? agreed.id : undefined;
+    if (agreed?.dead) continue;
     if (!(isNote ? e.size <= MAX_NOTE_FILE : kind === "pdf" || kind === "image" || id)) continue;
-    if (c.ids && !id && now - e.mod < FRESH) continue;
+    if (c.ids && !id && now - e.mod < FRESH) { // another device may be writing it now: what is here under that name waits too, and doesn't go up beside it as "(2)"
+      const to = dirs.get(low(parentOf(e.path))); for (const x of loose) if ((to ? x.book === to.book && x.folder === to.folder : low(parentOf(e.path)) === low(joinPath(x.book === GENERAL ? "" : fileNameOf(bookName(x.book)), x.folder))) && low(nameFor(x, name)) === low(name)) held.add(x.id);
+      continue;
+    }
     const body = isNote ? (await textOf(e)).body : ""; if (body.includes("\u0000")) continue;
     const me = id && !map[id] ? items.get(id) : undefined;
     if (me?.dead) { await agree(me, e, hash(body)); map[me.id].gone = true; continue; }
@@ -326,10 +346,12 @@ export async function syncMirror(c: Side, o: { only?: string; all?: boolean } = 
     // The same one may have come here already by another way.
     const twin = me?.note && isNote ? me : loose.find((x) => !map[x.id] && !!x.note === isNote && x.book === to.book && safe(x.folder) === safe(to.folder) && low(nameFor(x, name)) === low(name) && (isNote ? !x.dead || (!c.onDisk && x.note!.body === body) : x.file!.size === e.size));
     if (twin) { const eq = !isNote || twin.note!.body === body, past = isNote && twin.note!.versions.some((v) => v.body === body); await agree(twin, e, eq ? (isNote ? hash(body) : stamp(twin.file!)) : past ? hash(body) : ""); if (twin.dead) map[twin.id].gone = true; else if (eq) done.add(e); else if (!past) { map[twin.id].clash = true; done.add(e); } continue; }
-    const p = await placeIn(to.book);
-    if (isNote) { const n = await createNote({ ...p, ...(id && !(await db.notes.get(id)) ? { id } : {}), folder: to.folder, title, body }); await agree(itemOf({ note: n }), e, hash(body)); items.set(n.id, itemOf({ note: n })); r.added++; done.add(e); continue; }
+    // The same note a second time: another device was closed before it could say which one this is. Known, and left alone until it changes.
+    if (c.ids && !id && isNote) { const bare = (x: string) => low(x).replace(/ \(\d+\)$/, ""), one = [...items.values()].find((x) => x.note && !x.dead && x.book === to.book && safe(x.folder) === safe(to.folder) && bare(fileNameOf(x.title)) === bare(title) && x.note.body === body && map[x.id] && low(map[x.id].path) !== low(e.path)); if (one) { map[DOUBLE + hash(low(e.path))] = { path: e.path, mtime: e.mod, size: e.size, ver: e.ver, ref: e.ref, hash: hash(body), title, book: to.book, folder: to.folder, gone: true }; continue; } }
+    const p = await placeIn(to.book), own = !id && c.ids && e.ref ? `cl-${hash(e.ref).replace(".", "-")}` : id; // the same on every device that takes it in now, so it stays one
+    if (isNote) { const n = await createNote({ ...p, ...(own && !(await db.notes.get(own)) ? { id: own } : {}), folder: to.folder, title, body }); await agree(itemOf({ note: n }), e, hash(body)); items.set(n.id, itemOf({ note: n })); r.added++; done.add(e); continue; }
     if (e.size > MAX_MY_FILE || e.size > room) { r.skipped = (r.skipped ?? 0) + 1; continue; }
-    room -= e.size; const f = await toFile(e, name, p.courseId, { id: id && !(await db.myFiles.get(id)) ? id : undefined, notebookId: p.notebookId, dir: to.folder || undefined });
+    room -= e.size; const f = await toFile(e, name, p.courseId, { id: own && !(await db.myFiles.get(own)) ? own : undefined, notebookId: p.notebookId, dir: to.folder || undefined });
     if (kind === "pdf" && !(await f.blob.slice(0, 1024).text()).includes("%PDF")) continue; // only its name says so
     await db.myFiles.put(f); await agree(itemOf({ file: f }), e, stamp(f)); items.set(f.id, (await fresh1(f.id))!); r.added++; done.add(e);
   }
@@ -337,7 +359,7 @@ export async function syncMirror(c: Side, o: { only?: string; all?: boolean } = 
   /* What both sides have, and what is only here. */
   const old = new Set(c.old ?? []);
   for (const [id, rec] of Object.entries(map)) { const e = byPath.get(low(rec.path)); if (!e || done.has(e) || rec.gone || items.get(id)?.dead) continue; const x = await fresh1(id); if (x && !x.dead) await each(() => pair(x, e)); }
-  for (const x of loose) if (!map[x.id] && !x.dead) { if (o.all || x.at >= c.since) await each(async () => create((await fresh1(x.id)) ?? x)); else r.older = (r.older ?? 0) + 1; }
+  for (const x of loose) if (!map[x.id] && !x.dead && !held.has(x.id)) { if (o.all || x.at >= c.since) await each(async () => create((await fresh1(x.id)) ?? x)); else r.older = (r.older ?? 0) + 1; }
 
   /* Folders, also empty ones. */
   await load(); const filled = new Set<string>(), want = new Set<string>();

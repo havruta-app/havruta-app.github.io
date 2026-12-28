@@ -67,3 +67,19 @@ it("with the notebooks as files in the cloud: only what they leave out goes here
   const theirs = { "file:file-other": { hlc: "0000000000001-0000-phone", v: { name: "x", mime: "", size: 1, courseId: "c", addedAt: 1, sha: "a".repeat(64) } } };
   const { out } = await f.merge(theirs, o); expect(Object.keys(out).sort()).toEqual(["file:file-folder", "file:file-other", "file:file-own1"]); expect((await home.db.syncRows.toArray()).map((r) => r.id).sort()).toEqual(["file:file-folder", "file:file-own1"]);
 });
+it("with the notebooks carrying the files: a file this list once carried is still taken off it, on both", async () => {
+  await home.db.myFiles.put(file("file-1", "א", 5)); await settle([home, phone]); await phone.files.open("file-1");
+  const k = await makeKeys(RAW, 1), f = (d: D) => new FilesSync({ db: d.db, store, keys: k, keyOf: () => k.shard, me: d === home ? "home" : "phone", now: d.now, books: true }), o = (id: string) => ({ me: { id, name: id }, now: clock.now, nameOf: () => "", copyTitle: (t: string) => t }) as never;
+  clock.now += DAY; const list = (await f(home).merge(null, o("home"))).out; // nothing deleted: nothing said
+  expect(Object.values(list).some((r) => r.deletedAt)).toBe(false);
+  await home.db.myFiles.delete("file-1"); const { out, push } = await f(home).merge({}, o("home")); expect(push).toBe(true); expect(out["file:file-1"].deletedAt).toBeTruthy();
+  await f(phone).merge(out, o("phone")); expect(await phone.db.myFiles.count()).toBe(0); expect(await farFiles(phone.db)).toEqual([]);
+});
+it("a file taken out of a linked folder, or a copy of it deleted on the phone, goes from the others; a folder that was taken off says nothing", async () => {
+  const k = await makeKeys(RAW, 1), f = (d: D, on: string[] = []) => new FilesSync({ db: d.db, store, keys: k, keyOf: () => k.shard, me: d === home ? "home" : "phone", now: d.now, folders: new Set(on) }), o = (id: string) => ({ me: { id, name: id }, now: clock.now, nameOf: () => "", copyTitle: (t: string) => t }) as never;
+  await home.db.myFiles.bulkPut(["a", "b", "c"].map((x) => from({ source: "folder", path: `${x}.txt` }, file(`file-${x}`, x, 5)))); const go = async (d: D, r: Parameters<FilesSync["merge"]>[0], ...on: string[]) => { const x = f(d, on), { out } = await x.merge(r, o(d === home ? "home" : "phone")); await x.agreed(out); return out; };
+  const out = await go(home, null, "main"); await go(phone, out); expect(await farFiles(phone.db)).toHaveLength(3);
+  clock.now += 1000; await home.db.myFiles.delete("file-a"); const two = await go(home, out, "main"); await go(phone, two); expect((await farFiles(phone.db)).map((x) => x.id)).toEqual(["file-b", "file-c"]);
+  await f(phone).open("file-b"); clock.now += 1000; await phone.db.myFiles.delete("file-b"); const three = await go(phone, two); expect(three["file:file-b"].deletedAt).toBeTruthy(); await go(home, three, "main"); expect(await home.db.myFiles.get("file-b")).toBeTruthy(); // the folder's own file is never touched
+  await home.db.myFiles.clear(); const four = await go(home, three); expect(four["file:file-c"].deletedAt).toBeUndefined();
+});

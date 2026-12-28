@@ -4,11 +4,8 @@ import { useTranslation } from "react-i18next";
 import { cloudErrorKind } from "../cloud/errors";
 import { Alert, Button } from "../components/ui";
 import { AppIcon } from "../components/ui/AppIcons";
-import { filesOf, kit, LOCK } from "./run";
-import { withTabLock } from "./tabs";
+import { bring } from "./bring";
 
-const going = new Map<string, Promise<unknown>>(); // asked for twice at once (split view): brought once
-const bring = (id: string) => { const now = going.get(id) ?? withTabLock(LOCK, async () => (await filesOf(await kit())).open(id), { wait: true }).finally(() => going.delete(id)); going.set(id, now); return now; };
 /** `onSkip`: there is something else to open instead (the course's own file). */
 export default function FarFile({ id, name, onSkip }: { id: string; name?: string; onSkip?: { label: string; run: () => void } }) {
   const { t } = useTranslation(), [err, setErr] = useState("");

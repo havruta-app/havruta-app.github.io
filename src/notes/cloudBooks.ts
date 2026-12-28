@@ -46,7 +46,7 @@ export function cloudStore(p: CloudPlace): Store {
   return store;
 }
 
-interface Index { v: 1; files: Record<string, { path: string; at: number }>; books: Record<string, { path: string; title: string; at: number }> }
+interface Index { v: 1; files: Record<string, { path: string; at: number; /** Deleted in Havruta. The file stays in the cloud. */ dead?: true }>; books: Record<string, { path: string; title: string; at: number }> }
 const okPath = (x: unknown): x is string => typeof x === "string" && x.length < 2000 && !x.split("/").some((y) => !y || y === "." || y === "..");
 const clean = (x: Partial<Index> | undefined): Index => ({ v: 1, files: Object.fromEntries(Object.entries(x?.files ?? {}).filter(([, e]) => okPath(e?.path) && typeof e.at === "number")), books: Object.fromEntries(Object.entries(x?.books ?? {}).filter(([, e]) => okPath(e?.path) && typeof e.title === "string" && typeof e.at === "number")) });
 /** Later entry wins, for each file and each notebook. */
@@ -57,23 +57,25 @@ async function sideOf(p: CloudProvider, ids?: Side["ids"], now?: number): Promis
   await setKV(BOOKS_KEYS, `${who}.map`); return { store: cloudStore(await p.books!()), keys: { map: `${who}.map`, dirs: `${who}.dirs` }, courses: await namedCourses(), since: 0, ids, now, max: MAX };
 }
 
-/** Runs inside the cloud sync, after the backup: a note and its notebook are known by then, and only their files are new. */
-export async function syncBooks(p: CloudProvider, o: { all?: boolean; now?: number } = {}): Promise<DiskState | null> {
-  if (isDemo() || !p.books || !(await getKV<boolean>(BOOKS_ON, false))) return null; await (await import("../sync/device")).mayWrite();
+/** Runs inside the cloud sync, after the backup: a note and its notebook are known by then, and only their files are new. One at a time from the list read to the list written, so what one round put there always has its name before the next one looks. */
+export const syncBooks = async (p: CloudProvider, o: { all?: boolean; now?: number } = {}): Promise<DiskState | null> => (isDemo() || !p.books || !(await getKV<boolean>(BOOKS_ON, false)) ? null : alone(() => round(p, o), LOCK));
+async function round(p: CloudProvider, o: { all?: boolean; now?: number }): Promise<DiskState> {
+  await (await import("../sync/device")).mayWrite();
   const now = o.now ?? Date.now(), file = await p.read<Index>(BOOKS_INDEX), index = clean(file?.data), mine: Index = { v: 1, files: {}, books: {} };
   const byPath = <T extends { path: string; at: number }>(x: Record<string, T>) => { const m = new Map<string, T & { id: string }>(); for (const [id, e] of Object.entries(x)) if (e.at >= (m.get(low(e.path))?.at ?? 0)) m.set(low(e.path), { ...e, id }); return m; }, files = byPath(index.files), books = byPath(index.books);
   const ids: Side["ids"] = {
-    get: (path) => files.get(low(path)), book: (path) => books.get(low(path)),
-    put: (id, path) => { if (index.files[id]?.path !== path) mine.files[id] = { path, at: now }; else delete mine.files[id]; },
+    get: (path) => files.get(low(path)), of: (id) => mine.files[id] ?? index.files[id], book: (path) => books.get(low(path)),
+    put: (id, path) => { const was = index.files[id]; if (was?.path !== path || was.dead) mine.files[id] = { path, at: Math.max(now, (was?.at ?? 0) + 1) }; else delete mine.files[id]; },
+    drop: (id, path) => { if (!index.files[id]?.dead) mine.files[id] = { path, at: Math.max(now, (index.files[id]?.at ?? 0) + 1), dead: true }; },
     putBook: (id, path, title) => { if (index.books[id]?.path !== path || index.books[id].title !== title) mine.books[id] = { path, title, at: now }; },
   };
-  const c = await sideOf(p, ids, now);
+  const c = await sideOf(p, ids, now), said = () => Object.keys(mine.files).length + Object.keys(mine.books).length > 0;
   try {
-    const r = await alone(() => syncMirror(c, { all: o.all }), LOCK); await setKV(BOOKS_STATE, r); if (r.written || Object.keys(mine.files).length || Object.keys(mine.books).length) r.news = true;
+    const r = await syncMirror(c, { all: o.all }); await setKV(BOOKS_STATE, r); if (r.written || said()) r.news = true;
     if (r.added || r.updated) void runDisk().catch(() => {});
     return r;
   } catch (e) { await setKV(BOOKS_STATE, { ...((await getKV<DiskState | null>(BOOKS_STATE, null)) ?? { at: 0, added: 0, updated: 0, written: 0, clashes: 0 }), failed: true }); throw e; }
-  finally { if (Object.keys(mine.files).length || Object.keys(mine.books).length) await writeIndex(p, index, mine, file?.etag); }
+  finally { if (said()) await writeIndex(p, index, mine, file?.etag); }
 }
 async function writeIndex(p: CloudProvider, index: Index, mine: Index, etag?: string) {
   for (let i = 0; ; i++) {

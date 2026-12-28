@@ -58,7 +58,7 @@ export function MyNotes({ courseId, onToNote }: { courseId: string; onToNote: (t
 
   async function remove(f: MyFile) {
     if (!confirm(t("myNotes.confirmDelete", { name: f.name }))) return;
-    await db.myFiles.delete(f.id);
+    await db.myFiles.delete(f.id); void import("../notes/disk").then((m) => m.diskSoon("", 60));
     setSel(null);
     toast(f.source === "folder" ? t("myNotes.deletedFolder") : t("myNotes.deleted"));
   }

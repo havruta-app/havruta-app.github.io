@@ -110,6 +110,28 @@ test("a page made on one device reaches the other by itself, and the list there 
   await add("page-e2e-1", "דף כתיבה.pdf", { source: "import" }); await A.page.evaluate(() => dispatchEvent(new Event("online")));
   await expect.poll(() => b.files.has("/sync/v2/shards/files.enc"), { timeout: 15_000 }).toBe(true); await expect(B.page.locator("#main").getByRole("button", { name: "דף כתיבה", exact: true })).toBeVisible({ timeout: 15_000 }); // nobody pressed anything on B, and it didn't reload
   expect((await all(B.page, "myFiles")).length).toBe(0); await B.page.locator("#main").getByRole("button", { name: "דף כתיבה", exact: true }).click(); await expect.poll(async () => (await all(B.page, "myFiles")).length, { timeout: 15_000 }).toBe(1);
+  // Deleted on one: it leaves the other's list and storage too, and stays away.
+  await expect(A.page.locator("#main").getByRole("button", { name: "דף כתיבה", exact: true })).toBeVisible(); await A.page.locator("#main").getByRole("button", { name: "דף כתיבה", exact: true }).click({ button: "right" }); A.page.once("dialog", (d) => void d.accept()); await A.page.getByRole("menuitem", { name: "מחיקה" }).click();
+  await expect.poll(async () => (await all(B.page, "myFiles")).length, { timeout: 15_000 }).toBe(0); await go(B.page, "#/notebooks/general"); await settle(B.page, 1500); await expect(B.page.locator("#main").getByRole("button", { name: "דף כתיבה", exact: true })).toHaveCount(0); expect((await all(A.page, "myFiles")).length).toBe(0);
+  expect([...A.errors, ...B.errors]).toEqual([]); await A.context.close(); await B.context.close();
+});
+
+// With the app's service worker, and without one: a private window that never stored the note's screen.
+for (const sw of ["allow", "block"] as const) test(`removed while it has no network: opened with the code, a note can be written, or it says calmly why not (service worker: ${sw})`, async ({ browser }) => {
+  test.setTimeout(100_000); const b = new Bench(), A = await b.device(browser, "A"), B = await b.device(browser, "B", { serviceWorkers: sw }); await first(A.page); await another(B.page, "משרד"); await put(B.page, "notes", [note("n1", "עוד כאן")]);
+  if (sw === "allow") await B.page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 60_000 });
+  await toSettings(A.page); await expect(A.page.locator('[data-device="other"]')).toBeVisible({ timeout: 20_000 }); b.noCloud.add("B"); await B.context.setOffline(true);
+  A.page.once("dialog", (d) => void d.accept()); await A.page.locator('[data-device="other"]').getByRole("button", { name: "הסר מרחוק" }).click(); await expect(B.page.locator('input[autocomplete="current-password"]')).toBeVisible({ timeout: 25_000 }); await unlock(B.page); await go(B.page, "#/notebooks/general/n1");
+  if (sw === "allow") { const ed = B.page.locator("[data-editor] [contenteditable=true]").first(); await expect(ed).toBeVisible({ timeout: 15_000 }); const from = b.writes.length; await ed.click(); await B.page.keyboard.type("בלי רשת "); await expect.poll(async () => (await all<N>(B.page, "notes"))[0].body, { timeout: 8000 }).toContain("בלי רשת"); expect(b.writes.slice(from).filter((w) => w.by === "B")).toEqual([]); }
+  else await expect(B.page.locator("[role=status][data-away]")).toBeVisible({ timeout: 15_000 });
+  await expect(B.page.getByText("משהו השתבש")).toHaveCount(0); expect((await all<N>(B.page, "notes")).length).toBe(1); await A.context.close(); await B.context.close();
+});
+
+test("the code was replaced on another device: a short field for the new one, the recovery key behind a link, and it opens", async ({ browser }) => {
+  test.setTimeout(100_000); const b = new Bench(), A = await b.device(browser, "A"), B = await b.device(browser, "B", phone); await first(A.page); await another(B.page, "טאבלט"); await toSettings(A.page);
+  await A.page.getByRole("button", { name: "החלף PIN לכספת" }).click(); const box = A.page.locator("#set-devices"); for (const i of [0, 1]) await box.locator('input[type="password"]').nth(i).fill("newcode7"); await box.getByRole("button", { name: "החלפת הקוד" }).click(); await expect(box.locator("[data-recovery-code]")).toBeVisible({ timeout: 40_000 });
+  /* it hears by itself, soon after */ await expect(B.page.locator("[data-code-changed]")).toHaveText("קוד הכספת הוחלף במכשיר אחר. הזינו את הקוד החדש.", { timeout: 25_000 }); await expect(B.page.locator('form input')).toHaveCount(1); await expect(B.page.getByRole("button", { name: "שכחתם את הקוד? פתיחה עם מפתח שחזור" })).toBeVisible(); await expectNoOverflow(B.page, "the new code at 360");
+  const f = B.page.locator('input[autocomplete="current-password"]'); await f.fill("wrong-one"); await f.press("Enter"); await expect(B.page.getByRole("alert").first()).toContainText("זה לא הקוד החדש"); await unlock(B.page, "newcode7"); await expect(B.page.locator('[data-sync-pill="synced"]:visible').first()).toBeVisible({ timeout: 20_000 });
   expect([...A.errors, ...B.errors]).toEqual([]); await A.context.close(); await B.context.close();
 });
 

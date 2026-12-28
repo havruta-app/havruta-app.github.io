@@ -7,7 +7,7 @@ import { pageLeft } from "../pdf-studio/lastPage";
 
 const STORE = "havruta-thumbs", WIDE = 360;
 export interface Shot { url: string; ratio: number }
-const url = (id: string, at: number, page: number) => `${location.origin}/__thumb/${encodeURIComponent(db.name)}/${encodeURIComponent(id)}?at=${at}&p=${page}`;
+const url = (id: string, at: string, page: number) => `${location.origin}/__thumb/${encodeURIComponent(db.name)}/${encodeURIComponent(id)}?at=${at}&p=${page}`;
 const store = async () => ("caches" in globalThis ? await caches.open(STORE).catch(() => null) : null);
 
 let turn: Promise<unknown> = Promise.resolve();
@@ -15,11 +15,14 @@ let turn: Promise<unknown> = Promise.resolve();
 const queue = <T>(f: () => Promise<T>): Promise<T> => { const n = turn.then(f, f); turn = n.catch(() => 0); return n; };
 
 /** `off`: the card left the screen before its turn came. null: there is nothing to show, and an icon stands there. */
-export async function thumbOf(f: { id: string; kind: string; at: number }, off: () => boolean): Promise<Blob | null> {
+export async function thumbOf(f: { id: string; kind: string; at: number; ver?: string; far?: true; paper?: string }, off: () => boolean): Promise<Blob | null> {
   if (f.kind !== "pdf" && f.kind !== "image") return null;
-  const page = f.kind === "pdf" ? pageLeft(f.id) : 0, key = url(f.id, f.at, page), c = await store(), hit = await c?.match(key).catch(() => undefined); if (hit) return hit.blob();
+  const page = f.kind === "pdf" ? pageLeft(f.id) : 0, key = url(f.id, `${f.at}.${f.ver ?? ""}`, page), c = await store(), hit = await c?.match(key).catch(() => undefined); if (hit) return hit.blob();
   return queue(async () => {
-    if (off()) return null; const rec = await db.myFiles.get(f.id); if (!rec) return null;
+    if (off()) return null; let rec = await db.myFiles.get(f.id);
+    // A page written by hand on another device is small, and its name says little: it comes now, for its picture. A PDF of a course waits until it is opened.
+    if (!rec && f.far && f.paper) rec = await import("../sync/bring").then((m) => m.bringPage(f.id)).catch(() => undefined);
+    if (!rec) return null;
     const made = f.kind === "image" ? await ofImage(rec.blob) : await ofPdf(rec.blob, page); if (!made) return null;
     if (c) { const old = `${key.split("?")[0]}?`; for (const k of await c.keys()) if (k.url.startsWith(old)) await c.delete(k); await c.put(key, new Response(made, { headers: { "content-type": made.type } })).catch(() => { /* no room: made again next time */ }); }
     return made;

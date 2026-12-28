@@ -5,7 +5,7 @@ import { heal, isLoadError } from "../pwa/heal";
 import { AppIcon } from "./ui/AppIcons";
 import { Duo } from "./ui/Duo";
 
-interface State { error: Error | null; note: string; healing: boolean }
+interface State { error: Error | null; note: string; healing: boolean; /** Nothing is broken: this screen wasn't on the device yet, and there is no network to bring it. */ away?: boolean }
 
 /**
  * Catches a crash in one page so the rest of the app stays usable, and offers a way out that never
@@ -14,16 +14,20 @@ interface State { error: Error | null; note: string; healing: boolean }
 export class ErrorBoundary extends Component<{ children: ReactNode; resetKey?: string }, State> {
   state: State = { error: null, note: "", healing: false };
 
-  static getDerivedStateFromError(error: Error): Partial<State> { return { error, healing: isLoadError(error) }; }
+  static getDerivedStateFromError(error: Error): Partial<State> { const load = isLoadError(error), away = load && !navigator.onLine; return { error, healing: load && !away, away }; }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error("page crashed", error, info.componentStack?.slice(0, 500));
     // A page file from before an update is gone: repair and load the new version once instead of showing this screen.
+    if (this.state.away || (isLoadError(error) && !navigator.onLine)) { addEventListener("online", this.back); return; }
     if (isLoadError(error)) void heal().then((ok) => { if (!ok) this.setState({ healing: false }); });
   }
 
+  private back = () => { if (this.state.away) location.reload(); };
+  componentWillUnmount() { removeEventListener("online", this.back); }
+
   componentDidUpdate(prev: { resetKey?: string }) {
-    if (this.state.error && prev.resetKey !== this.props.resetKey) this.setState({ error: null, note: "" });
+    if (this.state.error && prev.resetKey !== this.props.resetKey) { removeEventListener("online", this.back); this.setState({ error: null, note: "", away: false }); }
   }
 
   private t = (k: string, o?: Record<string, unknown>) => i18n.t(`crash.${k}`, o ?? {}) as string;
@@ -58,6 +62,13 @@ export class ErrorBoundary extends Component<{ children: ReactNode; resetKey?: s
   render() {
     if (!this.state.error) return this.props.children;
     if (this.state.healing) return <p role="status" className="p-10 text-center text-sm text-slate-600">{this.t("updating")}</p>;
+    if (this.state.away) return (
+      <div role="status" data-away className="mx-auto max-w-lg space-y-3 p-6 text-center">
+        <h1 className="text-xl font-bold"><AppIcon n="cloud" /> {this.t("awayTitle")}</h1>
+        <p className="text-sm text-slate-600">{this.t("awayBody")}</p>
+        <a href="#/" onClick={() => this.setState({ error: null, note: "", away: false })} className="act block">{this.t("home")}</a>
+      </div>
+    );
     const btn = "min-h-11 rounded-xl px-4 py-2 text-sm font-medium";
     return (
       <div role="alert" className="mx-auto max-w-lg space-y-3 rounded-2xl border border-red-200 bg-white p-6 text-center shadow-sm">

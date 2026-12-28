@@ -16,7 +16,7 @@ import { backoffMs } from "./backoff";
 import { FilesSync } from "./blobs";
 import { CHECK, describe, getMeta, mayWrite, me, setMeta, type Me } from "./device";
 import { MANIFEST, Revoked, Stopped, SyncEngine, vaultInCloud, type Result, type ShardStore } from "./engine";
-import { oldKey } from "./join";
+import { keepNewCode, oldKey } from "./join";
 import { dirtyShards, stampNotes, stampShard } from "./local";
 import { newestFor } from "./manifest";
 import { announce, BOOKS, LIST, listen, ping, relayWire, type Ping, type Wire } from "./nostrPing";
@@ -100,7 +100,7 @@ async function once(p: CloudProvider, o: Opts): Promise<SyncResult> {
       device: () => k.me, wrap: async () => { const m = await db.kv.get("vault.meta"); return m ? { meta: m.value as VaultMeta, at: m.updatedAt } : null; } });
     let r: Result;
     try { r = await engine.sync({ only: o.only, changed: o.changed, tell: o.tell }); }
-    catch (e) { if (e instanceof WrongKey) return await foreign(); throw e; }
+    catch (e) { if (!(e instanceof WrongKey)) throw e; const out = await foreign(); if (await keepNewCode(k.store).catch(() => false) && !leaving && !o.replace) await askNewCode(); return out; }
     await afterwards(r, k, had);
     const out: SyncResult = { pulled: r.pulled.length > 0, foreign: false };
     if (files) { out.files = { up: files.up, down: files.down, gone: files.gone, skipped: files.skipped }; if (files.looked) await setMeta("filesSkipped", files.skipped); }
@@ -145,7 +145,7 @@ async function heavy(p: CloudProvider, out: SyncResult = { pulled: false }) {
   const books = await booksOn(p); if (!books && !(await getKV<boolean>("settings.syncPdfs", false))) return;
   if (await getMeta(CHECK, 0)) return; await setMeta("heavyAt", Date.now()); let news = false;
   if (books) try { out.books = await (await import("../notes/cloudBooks")).syncBooks(p); news = !!out.books?.news; } catch (e) { out.booksError = e; console.warn("books sync failed", e); }
-  else try { out.pdfs = await withTabLock("havruta-pdfs", async () => (await import("../cloud/pdfs")).syncPdfs(p), { wait: true }); news = !!out.pdfs?.up; } catch (e) { out.pdfsError = e; console.warn("pdf sync failed", e); }
+  else try { out.pdfs = await withTabLock("havruta-pdfs", async () => (await import("../cloud/pdfs")).syncPdfs(p), { wait: true }); news = !!out.pdfs?.news; } catch (e) { out.pdfsError = e; console.warn("pdf sync failed", e); }
   if (news) try { const k = await kit(p), w = await line(k.keys, k.me.id); if (w) await ping(w, k.keys, { type: "shard", shard: BOOKS, deviceId: k.me.id, ts: Date.now() }); } catch { /* they find it at their next look */ }
 }
 let heavyJob: Promise<void> | null = null, heavyAgain = false;
@@ -153,6 +153,8 @@ function heavySoon(p: CloudProvider) {
   if (heavyJob) { heavyAgain = true; return; }
   heavyJob = heavy(p).catch((e) => console.warn("notebooks sync", (e as Error).message)).finally(() => { heavyJob = null; if (heavyAgain && on) { heavyAgain = false; heavySoon(p); } });
 }
+/** Nothing on its way beside the sync any more: a file that is in the cloud also has its name on the list. */
+export async function settledFiles(): Promise<void> { while (heavyJob || sending) await Promise.allSettled([heavyJob, sending]); }
 /** After something changed in the notebooks, or a PDF was written on: first the notes, so a file never comes before what it belongs to. */
 export function booksSoon() { if (on) { books = true; go([], 0); } }
 
@@ -164,6 +166,8 @@ export const bare = (k: Kit) => new SyncEngine({ db, store: k.store, keys: k.key
 let leaving = false;
 /** This device is being left on purpose: nothing starts again. */ export const setQuiet = () => { leaving = true; };
 /** For tests, where no reload follows. */ export const resetLeaving = () => { leaving = false; };
+/** The code was replaced on another device: the lock screen asks for the new one, once. The old one still opens this device, and then the sync waits. */
+async function askNewCode() { (await import("./office")).lockAll(); await i18nReady; (await import("../components/fx")).toast(i18n.t("lock.newBody"), 8000); }
 /** Nothing more goes out, and everything of the student's goes from this device. The flag comes first: if the page closes in the middle, the next start (RemovedNotice.tsx) finishes it. */
 export async function removedHere(by = "") {
   engine?.stop(); await setMeta(REMOVED, by || "?"); halt(); if (leaving) return; leaving = true;
