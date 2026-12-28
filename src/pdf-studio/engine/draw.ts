@@ -2,10 +2,17 @@
 import { isRtl } from "../../staff/annotate";
 import { inkPaint, type Paint, type Seg } from "./ink";
 import { getMath, mathFor } from "./mathCanvas";
-import type { BoxObj, Obj, Pic, Sticky, TextBox } from "./model";
+import { lum, type BoxObj, type Obj, type Pic, type Sticky, type TextBox } from "./model";
 import { shapePaint } from "./shapes";
 
 export const pathOf = (d: Seg[]) => d.map((s) => s.join(" ")).join("");
+/** The same mark as it is drawn on dark paper: dark ink turns light, the marker glows instead of darkening. Nothing is changed in the file. */
+export function onDark<T extends Obj>(o: T): T {
+  if (o.k === "img" || o.k === "note" || (o.k === "shape" && o.white) || (o.k === "ink" && o.pen === "white") || (o.k === "text" && o.bg)) return o;
+  let n = shaded.get(o); if (!n) { const c = light(o.c); n = { ...o, c, ...(o.k === "ink" ? { dark: true } : o.k === "shape" && o.fill ? { fill: light(o.fill) } : {}) } as Obj; shaded.set(o, n); } return n as T;
+}
+const shaded = new WeakMap<Obj, Obj>();
+export const light = (c: string) => { const l = lum(c); if (l > 0.5) return c; const k = l < 0.12 ? 0.92 : 0.45; return "#" + [1, 3, 5].map((i) => { const v = parseInt(c.slice(i, i + 2), 16); return Math.round(v + (255 - v) * k).toString(16).padStart(2, "0"); }).join(""); };
 /** Drawn paths are kept with their mark: a page of handwriting is drawn again on every zoom. */
 const ready = new WeakMap<Obj, { p: Path2D; paint: Paint }[]>();
 export const paintOf = (o: Obj): Paint[] => (o.k === "ink" ? inkPaint(o) : o.k === "shape" ? shapePaint(o) : []);

@@ -1,7 +1,8 @@
 /** The marks into the file: what must be drawn is drawn here, and the file is written in a worker. */
-import { drawBox, seen, type Pics } from "./engine/draw";
+import { drawBox, onDark, seen, type Pics } from "./engine/draw";
 import { readyMath } from "./engine/mathCanvas";
 import type { Doc, Obj } from "./engine/model";
+import { nightPage } from "./render";
 import type { BakeIn, Opened, Rasters } from "./engine/pdfFile";
 
 let worker: Worker | null | undefined, n = 0;
@@ -31,7 +32,7 @@ export const read = (bytes: Uint8Array) => run<Opened>({ read: bytes });
 const drawn = new WeakMap<Obj, Uint8Array>();
 /** Text, formulas and notes as pictures, sharp enough for print. The browser puts Hebrew in order, so it is right in every reader. */
 export async function rasters(doc: Doc, pics: Pics): Promise<Rasters> {
-  const out: Rasters = {}, all = doc.pages.flatMap((p) => p.objs).filter((o) => o.k === "text" || o.k === "math" || o.k === "note");
+  const out: Rasters = {}, all = doc.pages.flatMap((p) => (nightPage(p) ? p.objs.map(onDark) : p.objs)).filter((o) => o.k === "text" || o.k === "math" || o.k === "note");
   await document.fonts?.ready;
   await readyMath(all.flatMap((o) => (o.k === "math" ? [o] : [])));
   for (const o of all) {

@@ -3,3 +3,11 @@
 .ps-papers canvas { width: 100%; max-width: 6.5rem; border-radius: .4rem; box-shadow: 0 0 0 1px var(--color-slate-300); }
 .ps-papers [aria-checked="true"] canvas { box-shadow: 0 0 0 3px var(--color-brand-600); }
 .ps-papers [aria-checked="true"] span { font-weight: 700; color: var(--color-brand-700); }
+.ps-paper-more { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem 1rem; min-height: 2.75rem; }
+.ps-tints { display: inline-flex; gap: .55rem; }
+.ps-tints button { width: 2.25rem; height: 2.25rem; border-radius: 99px; box-shadow: 0 0 0 1px var(--color-slate-300); }
+.ps-tints [aria-checked="true"] { box-shadow: 0 0 0 2px var(--surface, #fff), 0 0 0 4px var(--color-brand-600); }
+.ps-close { display: inline-flex; padding: 3px; border-radius: 99px; background: rgb(148 163 184 / .18); }
+.ps-close button { min-height: 2.1rem; padding-inline: .9rem; border-radius: 99px; font-size: .82rem; }
+.ps-close [aria-checked="true"] { background: var(--surface, #fff); font-weight: 600; box-shadow: 0 1px 3px rgb(15 23 42 / .18); }
+html.dark .ps-close [aria-checked="true"] { background: rgb(255 255 255 / .16); }

@@ -4,14 +4,14 @@ import { useTranslation } from "react-i18next";
 import { Modal } from "../components/Modal";
 import { Button, Textarea } from "../components/ui";
 import { makeMath, mathFor } from "./engine/mathCanvas";
-import type { Pic, Template } from "./engine/model";
+import type { Look, Pic } from "./engine/model";
 import { Ic } from "./icons";
 import { PaperPick } from "./PaperPick";
 import { DOCKS, INK, setPrefs, usePrefs } from "./prefs";
 import type { Session } from "./session";
 import { KEYS } from "./Toolbar";
 
-const SNIPPETS: [string, string][] = [["\\frac{a}{b}", "\\frac{▮}{}"], ["\\sum", "\\sum_{i=1}^{n} ▮"], ["\\int", "\\int_{a}^{b} ▮ \\, dx"], ["x^2", "^{▮}"], ["x_i", "_{▮}"], ["\\sqrt{x}", "\\sqrt{▮}"], ["\\lim", "\\lim_{x \\to \\infty} ▮"], ["E[X]", "E[X]▮"], ["\\mathbb{P}", "\\mathbb{P}(▮)"], ["\\mathbb{R}", "\\mathbb{R}▮"], ["\\vec{v}", "\\vec{▮}"], ["\\partial", "\\frac{\\partial ▮}{\\partial x}"], ["\\leq", "\\leq ▮"], ["\\neq", "\\neq ▮"], ["\\in", "\\in ▮"], ["\\to", "\\to ▮"], ["\\Rightarrow", "\\Rightarrow ▮"], ["\\alpha", "\\alpha ▮"], ["\\lambda", "\\lambda ▮"], ["\\sigma", "\\sigma ▮"], ["\\binom{n}{k}", "\\binom{n}{k}▮"], ["\\begin{pmatrix}a&b\\\\c&d\\end{pmatrix}", "\\begin{pmatrix} ▮ & b \\\\ c & d \\end{pmatrix}"]];
+const SNIPPETS: [string, string][] = [["\\frac{a}{b}", "\\frac{▮}{}"], ["\\sum", "\\sum_{i=1}^{n} ▮"], ["\\int", "\\int_{a}^{b} ▮ \\, dx"], ["x^2", "^{▮}"], ["x_i", "_{▮}"], ["\\sqrt{x}", "\\sqrt{▮}"], ["\\lim", "\\lim_{x \\to \\infty} ▮"], ["E[X]", "E[X]▮"], ["\\mathbb{P}", "\\mathbb{P}(▮)"], ["\\mathbb{R}", "\\mathbb{R}▮"], ["\\vec{v}", "\\vec{▮}"], ["\\nabla", "\\nabla ▮"], ["\\dot{x}", "\\dot{▮}"], ["\\hat{x}", "\\hat{▮}"], ["\\mathcal{L}", "\\mathcal{L}\\{▮\\}"], ["e^{j\\omega t}", "e^{j\\omega t}▮"], ["\\angle", "\\angle ▮^{\\circ}"], ["\\Omega", "\\Omega ▮"], ["\\partial", "\\frac{\\partial ▮}{\\partial x}"], ["\\leq", "\\leq ▮"], ["\\neq", "\\neq ▮"], ["\\in", "\\in ▮"], ["\\to", "\\to ▮"], ["\\Rightarrow", "\\Rightarrow ▮"], ["\\alpha", "\\alpha ▮"], ["\\lambda", "\\lambda ▮"], ["\\sigma", "\\sigma ▮"], ["\\binom{n}{k}", "\\binom{n}{k}▮"], ["\\begin{pmatrix}a&b\\\\c&d\\end{pmatrix}", "\\begin{pmatrix} ▮ & b \\\\ c & d \\end{pmatrix}"]];
 function Shown({ tex, c, big, onSize }: { tex: string; c: string; big?: boolean; onSize?: (s: { w: number; h: number } | null) => void }) {
   const box = useRef<HTMLSpanElement>(null), [bad, setBad] = useState(false), tell = useRef(onSize); tell.current = onSize;
   useEffect(() => { let on = true; const id = setTimeout(() => void makeMath(tex, c).catch(() => null).then((m) => { if (!on) return; setBad(!m && !!tex.trim()); tell.current?.(m && { w: m.w, h: m.h }); const el = box.current; if (!el) return; if (!m) { if (!tex.trim()) el.replaceChildren(); return; } const cv = document.createElement("canvas"); const h = m.h * (big ? 26 : 15), dpr = Math.min(3, window.devicePixelRatio || 1), pic = mathFor(m, ((h * m.w) / m.h) * dpr); cv.width = Math.ceil(((h * m.w) / m.h) * dpr); cv.height = Math.ceil(h * dpr); const cx = cv.getContext("2d")!; cx.imageSmoothingQuality = "high"; cx.drawImage(pic, 0, 0, cv.width, cv.height); cv.style.height = `${h}px`; cv.style.width = `${(h * m.w) / m.h}px`; cv.style.maxWidth = "100%"; cv.style.objectFit = "contain"; el.replaceChildren(cv); }), big ? 120 : 0); return () => { on = false; clearTimeout(id); }; }, [tex, c, big]);
@@ -58,13 +58,22 @@ export function CropDialog({ s, o, onDone, onClose }: { s: Session; o: Pic; onDo
   );
 }
 
-export function InsertDialog({ n, like, onDone, onClose }: { /** The new page's number. */ n: number; /** There is a page whose size it can take, and it is not A4. */ like: boolean; onDone: (k: Template, a4: boolean) => void; onClose: () => void }) {
-  const { t } = useTranslation(), [k, setK] = useState<Template>("grid"), [a4, setA4] = useState(false);
+export function InsertDialog({ n, like, init, onDone, onClose }: { /** As the page beside it. */ init: Look; /** The new page's number. */ n: number; /** There is a page whose size it can take, and it is not A4. */ like: boolean; onDone: (k: Look, a4: boolean) => void; onClose: () => void }) {
+  const { t } = useTranslation(), [k, setK] = useState<Look>(init), [a4, setA4] = useState(false);
   return (
     <Modal title={<><Ic n="addPage" /> {t("pdfst.newPage", { n })}</>} onClose={onClose} wide>
       <PaperPick v={k} on={setK} />
       {like && <div role="radiogroup" aria-label={t("pdfst.pageSize")} className="flex flex-wrap gap-4 text-sm">{[false, true].map((v) => <label key={String(v)} className="flex min-h-9 items-center gap-2"><input type="radio" name="ps-size" checked={a4 === v} onChange={() => setA4(v)} /> {t(v ? "pdfst.sizeA4" : "pdfst.sizeSame")}</label>)}</div>}
       <Button onClick={() => onDone(k, a4)}>{t("pdfst.addPage")}</Button>
+    </Modal>
+  );
+}
+/** The paper of pages that are ours: another pattern or colour. What is written stays. */
+export function StyleDialog({ init, many, onDone, onClose }: { init: Look | null; /** There is more than one such page. */ many: boolean; onDone: (l: Look, all: boolean) => void; onClose: () => void }) {
+  const { t } = useTranslation(), [l, setL] = useState<Look>(init ?? { tpl: "blank" }), [all, setAll] = useState(false);
+  return (
+    <Modal title={<><Ic n="sheet" /> {t("pdfst.pageStyle")}</>} onClose={onClose} wide>
+      {init ? <><PaperPick v={l} on={setL} />{many && <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> {t("pdfst.styleAll")}</label>}<Button onClick={() => onDone(l, all)}>{t("pdfst.styleDo")}</Button></> : <p className="text-sm text-slate-600">{t("pdfst.styleNot")}</p>}
     </Modal>
   );
 }
@@ -89,6 +98,7 @@ export function StudioSettings({ phone, onClose }: { phone: boolean; onClose: ()
       <label className={row}><input type="checkbox" checked={p.penOnly} onChange={(e) => setPrefs({ penOnly: e.target.checked, penAsked: true })} /><span className="flex-1">{t("pdfst.penOnly")}<small className="block text-slate-500">{t("pdfst.penOnlyHelp")}</small></span></label>
       <label className={row}><input type="checkbox" checked={p.snap} onChange={(e) => setPrefs({ snap: e.target.checked })} /><span className="flex-1">{t("pdfst.snap")}<small className="block text-slate-500">{t("pdfst.snapHelp")}</small></span></label>
       <label className={row}><span className="flex-1">{t("pdfst.barrel")}<small className="block text-slate-500">{t("pdfst.barrelHelp")}</small></span><select value={p.barrel} onChange={(e) => setPrefs({ barrel: e.target.value as "eraser" })} className="rounded-lg border border-slate-300 bg-white px-2 py-1.5"><option value="eraser">{t("pdfst.tool.eraser")}</option><option value="lasso">{t("pdfst.tool.lasso")}</option></select></label>
+      <label className={row}><input type="checkbox" checked={p.lockX} onChange={(e) => setPrefs({ lockX: e.target.checked })} /><span className="flex-1">{t("pdfst.lockX")}<small className="block text-slate-500">{t("pdfst.lockXHelp")}</small></span></label>
       {!phone && <label className={row}><span className="flex-1">{t("pdfst.dockLabel")}</span><select value={p.dock} onChange={(e) => setPrefs({ dock: e.target.value as "top" })} className="rounded-lg border border-slate-300 bg-white px-2 py-1.5">{DOCKS.map((d) => <option key={d} value={d}>{t(`pdfst.dockAt.${d}`)}</option>)}</select></label>}
       <p className="text-sm text-slate-600"><Ic n="hand" /> {t("pdfst.gestures")}</p>
       {!phone && <details className="text-sm"><summary className="min-h-9 cursor-pointer font-medium">{t("pdfst.keys")}</summary>

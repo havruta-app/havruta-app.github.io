@@ -3,37 +3,44 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { useTranslation } from "react-i18next";
 import { MakeCard } from "../components/cards/MakeCard";
 import { toast } from "../components/fx";
-import { OverflowMenu, type MenuItem } from "../components/OverflowMenu";
+import type { MenuItem } from "../components/OverflowMenu";
 import { Alert } from "../components/ui";
+import { renameFile } from "../notes/books";
 import { fixVisualHebrew, looksVisualHebrew } from "../study/search";
 import { useNarrow } from "../workspace/pane";
-import { ClashDialog, CropDialog, InsertDialog, MathDialog, StudioSettings } from "./dialogs";
-import { heightOf, PIN } from "./engine/draw";
-import { A4, blankPage, cloneObjs, copyPage, insertPage, movePage, newId, removePage, rotatePage, round, setObjs, toggleMark, topAt, transform, unionBox, type Doc, type Formula, type Ink, type Obj, type Page, type Pic, type Sticky, type TextBox } from "./engine/model";
+import { ClashDialog, CropDialog, InsertDialog, MathDialog, StudioSettings, StyleDialog } from "./dialogs";
+import { EasyPad } from "./EasyPad";
+import { heightOf, onDark, PIN } from "./engine/draw";
+import { A4, blankPage, cloneObjs, copyPage, insertPage, movePage, newId, removePage, rotatePage, round, setLook, setObjs, toggleMark, topAt, transform, unionBox, wipe, type Doc, type Formula, type Ink, type Look, type Obj, type Page, type Pic, type Sticky, type TextBox } from "./engine/model";
+import type { Region } from "./engine/ruler";
 import { find, type Found } from "./find";
 import { Ic } from "./icons";
-import { prefs, setPrefs, usePrefs, type Tool } from "./prefs";
-import { jpegOf, pagePicture, toJpeg } from "./render";
+import { FavPens } from "./Pens";
+import { prefs, setPrefs, usePrefs, type Prefs, type Tool } from "./prefs";
+import { jpegOf, nightPage, pagePicture, toJpeg } from "./render";
 import { SelectionBox } from "./SelectionBox";
 import type { Session } from "./session";
-import { giveBack, SavePill } from "./save";
+import { giveBack, printPdf, SavePill } from "./save";
 import { SidePanel } from "./SidePanel";
 import { Stage, type Fit, type Sel, type StageApi } from "./Stage";
 import { TextEditor } from "./TextEditor";
-import { KEYS, Toolbar } from "./Toolbar";
+import { KEYS, Toolbar, type Pop } from "./Toolbar";
+import { ViewMenu } from "./ViewMenu";
 import "./studio.css";
 
 /** Copied marks, for another page or another file. */
 let clip: { objs: Obj[]; from: Session } | null = null;
 const CLIP = "havruta-marks";
 const typing = (e: Event) => !!(e.target as Element | null)?.closest?.("input:not([type=checkbox]):not([type=radio]):not([type=color]),textarea,select,[contenteditable=true]");
+const lookOfPage = (g: Page): Look => ({ tpl: g.tpl ?? "blank", fine: g.fine, tint: g.tint });
 type Edit = { page: string; o: TextBox | Sticky; fresh: boolean };
 
-export default function Studio({ s, courseId, inUse, onBack, onOpen, menu = [] }: { s: Session; courseId: string; /** Keys go to this pane. */ inUse: boolean; onBack: () => void; /** Another file took over (a copy was made). */ onOpen: (id: string) => void; menu?: MenuItem[] }) {
-  const { t } = useTranslation(), view = useSyncExternalStore(s.subscribe, s.get), p = usePrefs(), phone = useNarrow(640), doc = view.history.doc;
+export default function Studio({ s, courseId, inUse, onBack, onOpen, menu = [], chip, onChip, lead }: { s: Session; courseId: string; /** Keys go to this pane. */ inUse: boolean; onBack: () => void; /** Another file took over (a copy was made). */ onOpen: (id: string) => void; menu?: MenuItem[]; /** The folder or the notebook it is in. */ chip?: string; onChip?: () => void; /** A button before the name. */ lead?: ReactNode }) {
+  const { t, i18n } = useTranslation(), view = useSyncExternalStore(s.subscribe, s.get), p = usePrefs(), phone = useNarrow(640), doc = view.history.doc;
   const [tool, setToolNow] = useState<Tool>("hand"), [editing, setEditing] = useState(!phone), [sel, setSel] = useState<Sel | null>(null), [edit, setEdit] = useState<Edit | null>(null);
   const [cur, setCur] = useState(0), [zoom, setZoom] = useState(1), [fit, setFit] = useState<Fit>("width"), [panel, setPanel] = useState(false), [full, setFull] = useState(false), [search, setSearch] = useState(false), [finds, setFinds] = useState<{ list: Found[]; at: number }>({ list: [], at: 0 });
   const [math, setMath] = useState<{ page: string; x: number; y: number; o?: Formula } | null>(null), [crop, setCrop] = useState<{ page: string; o: Pic } | null>(null), [insert, setInsert] = useState<number | null>(null), [settings, setSettings] = useState(false), [clash, setClash] = useState(false), [card, setCard] = useState<{ text: string; img?: string; page: number } | null>(null), [peek, setPeek] = useState<{ page: string; id: string } | null>(null), [pick, setPick] = useState<{ text: string; top: number; left: number } | null>(null);
+  const [pop, setPop] = useState<Pop>(null), [ruler, setRuler] = useState(false), [easy, setEasy] = useState<{ page: string; r: Region } | null>(null), [paperOf, setPaperOf] = useState(false), rtl = i18n.dir() === "rtl", closePop = useCallback(() => setPop(null), []), noRuler = useCallback(() => setRuler(false), []);
   const [clipOn, setClipOn] = useState(!!clip), stage = useRef<StageApi>(null), file = useRef<HTMLInputElement>(null), root = useRef<HTMLDivElement>(null), reading = !editing;
   const now = useRef({ tool, sel, edit, doc, cur }); now.current = { tool, sel, edit, doc, cur };
   const pageOf = (id: string) => s.doc.pages.find((g) => g.id === id);
@@ -98,6 +105,9 @@ export default function Studio({ s, courseId, inUse, onBack, onOpen, menu = [] }
   const duplicate = () => { const q = now.current.sel, l = chosen(); if (q && l.length) put(q.page, cloneObjs(l)); };
   const erase = () => { const q = now.current.sel; if (q) { change(q.page, (l) => l.filter((o) => !q.ids.includes(o.id))); setSel(null); } };
   const order = (front: boolean) => { const q = now.current.sel; if (q) change(q.page, (l) => { const a = l.filter((o) => q.ids.includes(o.id)), b = l.filter((o) => !q.ids.includes(o.id)); return front ? [...b, ...a] : [...a, ...b]; }); };
+  const cut = () => { copy(); erase(); };
+  const wipePage = () => { const g = s.doc.pages[now.current.cur]; if (!g) return; const next = wipe(g.objs, prefs().hlOnly); if (next === g.objs) { toast(t("pdfst.wipeNone")); return; } setSel(null); s.edit(setObjs(s.doc, g.id, () => next)); toast(t("pdfst.wiped"), 7000, { label: t("pdfst.undoIt"), run: () => s.undo() }); };
+  const setText = (x: Partial<Prefs>) => { setPrefs(x); onStyle(); };
   const cite = (i: number) => `[${view.name.replace(/\.pdf$/i, "")} · ${t("pdfst.pageShort", { n: i + 1 })}]`;
   const onSnip = async (page: string, [x, y, w, h]: [number, number, number, number]) => {
     const g = pageOf(page)!, i = s.doc.pages.indexOf(g), k = Math.min(3, 900 / Math.max(w, h)), whole = await pagePicture(s, g, k); if (!whole) return;
@@ -112,6 +122,21 @@ export default function Studio({ s, courseId, inUse, onBack, onOpen, menu = [] }
     remove: (id: string) => { setSel(null); s.edit(removePage(s.doc, id)); toast(t("pdfst.pageDeleted"), 6000, { label: t("pdfst.undoIt"), run: () => s.undo() }); }, mark: (id: string) => s.edit(toggleMark(s.doc, id)),
   };
   const near = insert === null ? undefined : doc.pages[Math.max(0, insert - 1)], a4ish = (g: Page) => Math.abs(g.w - A4[0]) < 6 && Math.abs(g.h - A4[1]) < 6;
+
+  /* ---------- the enlarged writing area ---------- */
+  /** On this page, at the side the writing starts from. */
+  const regionOn = (g: Page, y = 24): Region => { const w = round(g.w / 2.8); return { x: prefs().padRtl ? round(g.w - w - 16) : 16, y: round(Math.min(g.h - 60, Math.max(0, y))), w, h: 50 }; };
+  const toggleEasy = () => { if (easy) return setEasy(null); const m = stage.current!.middle(), g = pageOf(m.page)!; setEasy({ page: g.id, r: regionOn(g, m.y - 60) }); if (!["pen", "hl", "eraser"].includes(tool)) setTool("pen"); };
+  const onRegion = useCallback((r: Region) => setEasy((e) => e && { ...e, r }), []), easyPage = easy && doc.pages.find((g) => g.id === easy.page), easyBase = useCallback(() => (easy ? stage.current?.base(easy.page) ?? null : null), [easy?.page]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { const g = doc.pages[cur]; if (easy && g && (easy.page !== g.id || !easyPage)) setEasy({ page: g.id, r: regionOn(g) }); }, [cur, doc.pages.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (reading) setEasy(null); }, [reading]);
+  // What is being written stays in sight above the strip.
+  useEffect(() => { if (!easy) return; const a = root.current?.querySelector(".ps-region")?.getBoundingClientRect(), b = root.current?.querySelector(".ps-stage")?.getBoundingClientRect(); if (a && b && (a.top < b.top + 4 || a.bottom > b.bottom - 4)) stage.current?.go(doc.pages.findIndex((g) => g.id === easy.page), easy.r.y); }, [easy?.r.y, easy?.page, !!easy]); // eslint-disable-line react-hooks/exhaustive-deps
+  const drag = useRef<{ x: number; y: number; r: Region; k: number } | null>(null);
+  const region = (g: Page, px: number) => <div data-ui className="ps-region" data-testid="ps-region" style={{ left: easy!.r.x * px, top: easy!.r.y * px, width: easy!.r.w * px, height: easy!.r.h * px }}
+    onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); e.currentTarget.setPointerCapture(e.pointerId); drag.current = { x: e.clientX, y: e.clientY, r: easy!.r, k: px }; }}
+    onPointerMove={(e) => { const q = drag.current; if (q) onRegion({ ...q.r, x: round(Math.min(g.w - q.r.w, Math.max(0, q.r.x + (e.clientX - q.x) / q.k))), y: round(Math.min(g.h - q.r.h, Math.max(0, q.r.y + (e.clientY - q.y) / q.k))) }); }}
+    onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }}><i /></div>;
 
   /* ---------- selected text of the file ---------- */
   useEffect(() => {
@@ -142,14 +167,15 @@ export default function Studio({ s, courseId, inUse, onBack, onOpen, menu = [] }
     if (mod && k === "s") return run(() => void s.flush());
     if (mod && k === "f" && !e.shiftKey) return run(() => setSearch(true));
     if (typing(e)) return;
-    if (e.key === "Escape") { if (sel || peek) run(() => { setSel(null); setPeek(null); }); else if (search) run(() => setSearch(false)); else if (full) run(() => setFull(false)); return; }
+    if (e.key === "Escape") { if (pop) run(closePop); else if (sel || peek) run(() => { setSel(null); setPeek(null); }); else if (search) run(() => setSearch(false)); else if (full) run(() => setFull(false)); return; }
     if (mod && (k === "z" || k === "y") && !reading) return run(() => (k === "y" || e.shiftKey ? s.redo() : s.undo()));
     if (mod && (k === "=" || k === "+")) return run(() => stage.current?.zoom(zoom * 1.2)); if (mod && k === "-") return run(() => stage.current?.zoom(zoom / 1.2)); if (mod && k === "0") return run(() => stage.current?.fit("width"));
     if (mod && k === "d" && sel) return run(duplicate);
     if (mod || e.altKey || reading) return;
     if (sel && (e.key === "Delete" || e.key === "Backspace")) return run(erase);
     if (sel && e.key.startsWith("Arrow")) return run(() => { const d = e.shiftKey ? 10 : 1, dx = e.key === "ArrowLeft" ? -d : e.key === "ArrowRight" ? d : 0, dy = e.key === "ArrowUp" ? -d : e.key === "ArrowDown" ? d : 0; change(sel.page, (l) => l.map((o) => (sel.ids.includes(o.id) ? transform(o, { dx, dy }) : o))); });
-    const hit = Object.entries(KEYS).find(([, v]) => v!.toLowerCase() === k); if (hit && !e.shiftKey && !e.repeat) run(() => setTool(hit[0] as Tool));
+    if (k === "r" && !e.shiftKey && !e.repeat) return run(() => setRuler(!ruler));
+    const hit = Object.entries(KEYS).find(([, v]) => v!.toLowerCase() === k); if (hit && !e.shiftKey && !e.repeat) run(() => { setPop(null); setTool(hit[0] as Tool); });
   };
   const clipboard = useRef<(e: ClipboardEvent) => void>(() => {});
   clipboard.current = (e) => {
@@ -168,7 +194,7 @@ export default function Studio({ s, courseId, inUse, onBack, onOpen, menu = [] }
   useEffect(() => { if (view.save === "clash") setClash(true); }, [view.save]);
   const asked = useRef(false);
   useEffect(() => { if (view.save === "ask" && !asked.current) { asked.current = true; toast(t("pdfst.askDisk"), 12_000, { label: t("pdfst.allow"), run: () => void s.allow() }); } }, [view.save, s, t]);
-  useEffect(() => { if (reading) { setToolNow("hand"); setSel(null); } }, [reading]);
+  useEffect(() => { if (reading) { setToolNow("hand"); setSel(null); setPop(null); } }, [reading]);
   useEffect(() => { if (view.pictures) toast(t("pdfst.asPictures"), 8000); }, [view.pictures, t]);
   useEffect(() => { if (sel && !pageOf(sel.page)?.objs.some((o) => sel.ids.includes(o.id))) setSel(null); }, [doc]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -179,8 +205,9 @@ export default function Studio({ s, courseId, inUse, onBack, onOpen, menu = [] }
     return <>
       {over.get(id)?.flatMap((f) => f.rects.map((r, i) => <i key={`${finds.list.indexOf(f)}-${i}`} className="ps-find" data-on={finds.list[finds.at] === f || undefined} style={{ left: r[0] * px, top: r[1] * px, width: (r[2] - r[0]) * px, height: (r[3] - r[1]) * px }} />))}
       {g.mark && <span className="ps-ribbon" aria-hidden><Ic n="bookmark" className="ps-filled" /></span>}
-      {sel?.page === id && !edit && <SelectionBox page={g} ids={sel.ids} px={px} stage={() => stage.current} onChange={(next) => { const m = new Map(next.map((o) => [o.id, o])); change(id, (l) => l.map((o) => m.get(o.id) ?? o)); }} onDuplicate={duplicate} onCopy={copy} onDelete={erase} onOrder={order} onEdit={(o) => editObj(id, o)} onCrop={(o) => setCrop({ page: id, o: o as Pic })} />}
-      {edit?.page === id && <TextEditor key={edit.o.id} o={edit.o} px={px} pw={g.w * px} fresh={edit.fresh} onDone={onEdited(edit)} />}
+      {sel?.page === id && !edit && <SelectionBox page={g} ids={sel.ids} px={px} stage={() => stage.current} onChange={(next) => { const m = new Map(next.map((o) => [o.id, o])); change(id, (l) => l.map((o) => m.get(o.id) ?? o)); }} onDuplicate={duplicate} onCopy={copy} onDelete={erase} onOrder={order} onEdit={(o) => editObj(id, o)} onCrop={(o) => setCrop({ page: id, o: o as Pic })} onCut={cut} onCard={(b) => void onSnip(id, b)} />}
+      {edit?.page === id && <TextEditor key={edit.o.id} o={edit.o} px={px} pw={g.w * px} fresh={edit.fresh} set={setText} dark={edit.o.k === "text" && nightPage(g) ? onDark(edit.o).c : undefined} onDone={onEdited(edit)} />}
+      {easy?.page === id && region(g, px)}
       {note?.k === "note" && <div data-ui className="ps-edit ps-edit-note ps-peek" dir="auto" style={{ left: Math.max(0, Math.min(note.x * px, g.w * px - 224)), top: note.y * px, background: note.c }}><p>{note.text}</p><button type="button" className="ps-mini" aria-label={t("common.close")} onClick={() => setPeek(null)}><Ic n="x" /></button></div>}
     </>;
   };
@@ -189,33 +216,38 @@ export default function Studio({ s, courseId, inUse, onBack, onOpen, menu = [] }
     <div className="ps" ref={root} data-testid="pdf-studio"><Head name={view.name} onBack={onBack} />
       {view.error ? <div className="mx-auto w-full max-w-lg p-4"><Alert tone="error">{t(`pdfst.err.${view.error}`)}</Alert>{menu.map((m) => <button key={m.label} type="button" className="act mt-3" onClick={m.run}><Ic n={m.icon} /> {m.label}</button>)}</div> : <div className="ps-wait" aria-busy="true"><span className="sr-only">{t("pdfst.opening")}</span></div>}</div>);
 
-  const pct = Math.round(zoom * 100), H = "ps-h";
+  const pct = Math.round(zoom * 100), here = doc.pages[cur], ours = here?.src === null;
+  const rename = view.rec ? (x: string) => void renameFile({ id: s.id, name: view.name }, x) : undefined;
   return (
-    <div className="ps" ref={root} data-full={full || undefined} data-phone={phone || undefined} data-testid="pdf-studio">
-      <Head name={view.name} onBack={onBack} pill={<SavePill s={s} view={view} onClash={() => setClash(true)} />}>
-        {!phone && <button type="button" className={H} aria-pressed={panel} onClick={() => setPanel(!panel)} aria-label={t("pdfst.panel")} title={t("pdfst.panel")}><Ic n="panel" /></button>}
-        <button type="button" className={H} aria-pressed={search} onClick={() => setSearch(!search)} aria-label={t("pdfst.search")} title={t("pdfst.search")}><Ic n="search" /></button>
-        <button type="button" className={H} aria-pressed={p.night} onClick={() => setPrefs({ night: !p.night })} aria-label={t("pdfst.night")} title={t("pdfst.night")}><Ic n={p.night ? "sun" : "moon"} /></button>
-        {!phone && <span className="ps-zoom"><button type="button" className={H} onClick={() => stage.current?.zoom(zoom / 1.2)} aria-label={t("pdfst.zoomOut")}><Ic n="minus" /></button><button type="button" className="ps-pct" onClick={() => stage.current?.zoom(1)} title={t("pdfst.realSize")}>{pct}%</button><button type="button" className={H} onClick={() => stage.current?.zoom(zoom * 1.2)} aria-label={t("pdfst.zoomIn")}><Ic n="plus" /></button>
-          <button type="button" className={H} aria-pressed={fit === "width"} onClick={() => stage.current?.fit("width")} aria-label={t("pdfst.fitWidth")} title={t("pdfst.fitWidth")}><Ic n="fitWidth" /></button><button type="button" className={H} aria-pressed={fit === "page"} onClick={() => stage.current?.fit("page")} aria-label={t("pdfst.fitPage")} title={t("pdfst.fitPage")}><Ic n="fit" /></button></span>}
-        <button type="button" className={H} aria-pressed={full} onClick={toggleFull} aria-label={t("pdfst.full")} title={t("pdfst.full")}><Ic n={full ? "shrink" : "expand"} /></button>
-        <OverflowMenu label={t("pdfst.menu")} items={[
-          { icon: "send", label: t("pdfst.share"), run: () => void giveBack(s, t) },
-          ...(phone ? [{ icon: "panel", label: t("pdfst.panel"), run: () => setPanel(!panel) }, { icon: "fitWidth", label: t("pdfst.fitWidth"), run: () => stage.current?.fit("width") }, { icon: "fit", label: t("pdfst.fitPage"), run: () => stage.current?.fit("page") }] : []),
-          { icon: "bookmark", label: t("pdfst.bookmark"), checked: !!doc.pages[cur]?.mark, run: () => doc.pages[cur] && ops.mark(doc.pages[cur].id) },
-          ...(editing ? [{ icon: <Ic n="addPage" />, label: t("pdfst.addAfter"), run: () => setInsert(cur + 1) }, { icon: "hand", label: t("pdfst.penOnly"), checked: p.penOnly, run: () => setPrefs({ penOnly: !p.penOnly, penAsked: true }) }] : []),
-          { icon: "book", label: t(editing ? "pdfst.read" : "pdfst.editMode"), run: () => setEditing(!editing) },
-          ...menu, { icon: "sliders", label: t("pdfst.settings"), run: () => setSettings(true) }]} />
+    <div className="ps" ref={root} data-full={full || undefined} data-phone={phone || undefined} data-reading={reading || undefined} data-testid="pdf-studio">
+      <Head name={view.name} onBack={onBack} onName={rename} chip={phone ? undefined : chip} onChip={onChip} lead={lead} pill={<SavePill s={s} view={view} onClash={() => setClash(true)} />}>
+        {(!phone || editing) && <button type="button" className="ps-h" aria-pressed={reading} onClick={() => setEditing(reading)} aria-label={t("pdfst.read")} title={t("pdfst.read")}><Ic n="read" /></button>}
+        <button type="button" className="ps-h" aria-pressed={panel} onClick={() => setPanel(!panel)} aria-label={t("pdfst.panel")} title={t("pdfst.panel")}><Ic n="grid" /></button>
+        <button type="button" className="ps-h" aria-pressed={search} onClick={() => setSearch(!search)} aria-label={t("pdfst.search")} title={t("pdfst.search")}><Ic n="search" /></button>
+        <ViewMenu phone={phone} tiles={[
+          { ic: "send", label: t("pdfst.shareShort"), run: () => void giveBack(s, t) }, { ic: "printer", label: t("pdfst.print"), run: () => void printPdf(s, t) },
+          { icon: p.night ? "sun" : "moon", label: t("pdfst.night"), on: p.night, run: () => setPrefs({ night: !p.night }) }, { icon: full ? "shrink" : "expand", label: t("pdfst.full"), on: full, run: toggleFull }]} rows={[
+          { ic: "fitWidth", label: t("pdfst.fitWidth"), on: fit === "width", run: () => stage.current?.fit("width") }, { ic: "fit", label: t("pdfst.fitPage"), on: fit === "page", run: () => stage.current?.fit("page") },
+          { ic: "bookmark", label: t("pdfst.bookmark"), on: !!here?.mark, run: () => here && ops.mark(here.id) },
+          ...(editing ? [{ ic: "sheet", label: t("pdfst.pageStyle"), run: () => setPaperOf(true) }, { ic: "addPage", label: t("pdfst.addAfter"), run: () => setInsert(cur + 1) }, { ic: "ball", label: t("pdfst.penOnly"), on: p.penOnly, run: () => setPrefs({ penOnly: !p.penOnly, penAsked: true }) }] : []),
+          ...menu, { ic: "sliders", label: t("pdfst.settings"), run: () => setSettings(true) }]} />
       </Head>
       {search && <SearchBar s={s} finds={finds} onFinds={(list, at) => setFinds({ list, at })} onGo={(f) => stage.current?.go(f.i, f.rects[0][1])} onClose={() => { setSearch(false); setFinds({ list: [], at: 0 }); }} />}
       <div className="ps-main" data-dock={reading ? undefined : phone ? "phone" : p.dock} data-panel={panel || undefined}>
-        {!reading && <Toolbar tool={tool} onTool={setTool} canUndo={view.history.undo.length > 0} canRedo={view.history.redo.length > 0} onUndo={() => s.undo()} onRedo={() => s.redo()} phone={phone} dock={p.dock} quiet={search || panel} canPaste={clipOn} onPaste={() => void paste()} onStyle={onStyle} />}
+        {!reading && <Toolbar tool={tool} onTool={setTool} pop={pop} setPop={setPop} canUndo={view.history.undo.length > 0} canRedo={view.history.redo.length > 0} onUndo={() => s.undo()} onRedo={() => s.redo()} phone={phone} dock={p.dock} canPaste={clipOn} onPaste={() => void paste()} onStyle={onStyle} onWipe={wipePage} ruler={ruler} onRuler={() => setRuler(!ruler)} easy={!!easy} onEasy={toggleEasy} />}
         <div className="ps-body">
           {panel && <SidePanel s={s} view={view} cur={cur} onGo={(i) => { go(i); if (phone) setPanel(false); }} ops={ops} onClose={() => setPanel(false)} reading={reading} night={p.night} />}
-          <Stage s={s} view={view} tool={reading ? "hand" : tool} sel={sel} setSel={setSel} hide={edit?.fresh ? undefined : edit?.o.id} reading={reading} night={p.night} api={stage} onPage={onPage} onZoom={onZoom} onTap={onTap} onSnip={(g, r) => void onSnip(g, r)} onEdit={editObj}
-            over={<span className="ps-count" aria-live="polite">{t("pdfst.pageOf", { n: cur + 1, of: doc.pages.length })}</span>}>{layer}</Stage>
+          <Stage s={s} view={view} tool={reading ? "hand" : tool} sel={sel} setSel={setSel} hide={edit?.fresh ? undefined : edit?.o.id} reading={reading} night={p.night} flow={phone && p.flow === "2" ? "v" : p.flow} rtl={rtl} ruler={ruler} onRuler={noRuler} onTouch={closePop} api={stage} onPage={onPage} onZoom={onZoom} onTap={onTap} onSnip={(g, r) => void onSnip(g, r)} onEdit={editObj}
+            over={<>
+              {!phone && !reading && <FavPens tool={tool} onTool={setTool} />}
+              <div className="ps-corner">
+                {p.lock && !reading && <button type="button" className="ps-locked" data-testid="ps-locked" onClick={() => setPrefs({ lock: false })} aria-label={t("pdfst.unlock")} title={t("pdfst.unlock")}><Ic n="lock" /></button>}
+                <div className="ps-view"><span className="ps-count" aria-live="polite">{t("pdfst.pageOf", { n: cur + 1, of: doc.pages.length })}</span>
+                  {!phone && <><button type="button" disabled={p.lock} onClick={() => stage.current?.zoom(zoom / 1.2)} aria-label={t("pdfst.zoomOut")}><Ic n="minus" /></button><button type="button" className="ps-pct" disabled={p.lock} onClick={() => stage.current?.zoom(1)} title={t("pdfst.realSize")} dir="ltr">{pct}%</button><button type="button" disabled={p.lock} onClick={() => stage.current?.zoom(zoom * 1.2)} aria-label={t("pdfst.zoomIn")}><Ic n="plus" /></button></>}</div>
+              </div></>}>{layer}</Stage>
           {reading && <button type="button" className="ps-fab" onClick={() => { setEditing(true); setToolNow("pen"); }}><Ic n="pencil" /> {t("pdfst.editMode")}</button>}
         </div>
+        {easy && easyPage && <EasyPad s={s} page={easyPage} tool={tool} region={easy.r} onRegion={onRegion} base={easyBase} onClose={() => setEasy(null)} tick={view.tick} />}
       </div>
       {pick && <div role="toolbar" aria-label={t("pdfst.selection")} className="ps-pick" style={{ top: pick.top, left: pick.left }} onPointerDown={(e) => e.preventDefault()}>
         {!reading && <button type="button" onClick={markText}><Ic n="mark" /> {t("pdfst.highlight")}</button>}
@@ -224,7 +256,8 @@ export default function Studio({ s, courseId, inUse, onBack, onOpen, menu = [] }
       <input ref={file} type="file" accept="image/*" hidden data-testid="ps-image" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void addImage(f); }} />
       {math && <MathDialog tex={math.o?.tex ?? ""} c={math.o?.c ?? prefs().textC} onDone={addMath} onClose={() => setMath(null)} />}
       {crop && <CropDialog s={s} o={crop.o} onClose={() => setCrop(null)} onDone={(o) => { const q = crop; setCrop(null); change(q.page, (l) => l.map((x) => (x.id === o.id ? clean({ ...o, x: round(o.x), y: round(o.y), w: round(o.w), h: round(o.h) }) : x))); }} />}
-      {insert !== null && near && <InsertDialog n={insert + 1} like={!a4ish(near)} onClose={() => setInsert(null)} onDone={(k, a4) => { const [w, h] = a4 ? A4 : [near.w, near.h]; s.edit(insertPage(s.doc, insert, blankPage(w, h, k))); setInsert(null); const at = insert; requestAnimationFrame(() => go(at)); }} />}
+      {insert !== null && near && <InsertDialog init={near.src === null ? lookOfPage(near) : { tpl: "lined" }} n={insert + 1} like={!a4ish(near)} onClose={() => setInsert(null)} onDone={(k, a4) => { const [w, h] = a4 ? A4 : [near.w, near.h]; s.edit(insertPage(s.doc, insert, blankPage(w, h, k.tpl, k))); setInsert(null); const at = insert; requestAnimationFrame(() => go(at)); }} />}
+      {paperOf && here && <StyleDialog init={ours ? lookOfPage(here) : null} many={doc.pages.filter((g) => g.src === null).length > 1} onClose={() => setPaperOf(false)} onDone={(l, all) => { setPaperOf(false); s.edit(setLook(s.doc, all ? s.doc.pages.map((g) => g.id) : [here.id], l)); }} />}
       {settings && <StudioSettings phone={phone} onClose={() => setSettings(false)} />}
       {clash && view.save === "clash" && <ClashDialog name={view.name} disk={s.onDisk} onClose={() => setClash(false)} onPick={(k) => { setClash(false); setSel(null); void s.settle(k).then((id) => { if (k === "copy") { toast(t("pdfst.clash.copied"), 6000); onOpen(id); } }).catch(() => toast(t("pdfst.saveFailed"), 6000)); }} />}
       {card && <MakeCard courseId={courseId} text={card.text} img={card.img} source={cite(card.page)} onClose={() => { setCard(null); if (tool === "snip") setToolNow("hand"); }} />}
@@ -234,10 +267,13 @@ export default function Studio({ s, courseId, inUse, onBack, onOpen, menu = [] }
 /** Settings that are off are left out, so they are not written in the file. */
 const clean = <T extends Obj>(o: T): T => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T;
 
-function Head({ name, onBack, pill, children }: { name: string; onBack: () => void; pill?: ReactNode; children?: ReactNode }) {
-  const { t } = useTranslation();
-  return <header className="ps-head"><button type="button" className="ps-h" onClick={onBack} aria-label={t("pdfst.close")} title={t("pdfst.close")}><Ic n="prev" /></button>
-    <div className="ps-title"><h1 dir="auto" title={name}>{name.replace(/\.pdf$/i, "")}</h1>{pill}</div><div className="ps-acts">{children}</div></header>;
+function Head({ name, onBack, onName, chip, onChip, lead, pill, children }: { name: string; onBack: () => void; /** The name can be changed where it stands. */ onName?: (x: string) => void; chip?: string; onChip?: () => void; lead?: ReactNode; pill?: ReactNode; children?: ReactNode }) {
+  const { t } = useTranslation(), bare = name.replace(/\.pdf$/i, ""), [v, setV] = useState<string | null>(null), over = useRef(false);
+  const end = (keep: boolean) => { if (over.current) return; over.current = true; const x = v?.trim(); setV(null); if (keep && x && x !== bare) onName!(x); };
+  return <header className="ps-head"><button type="button" className="ps-h" onClick={onBack} aria-label={t("pdfst.close")} title={t("pdfst.close")}><Ic n="prev" /></button>{lead}
+    <div className="ps-title">{v !== null ? <input autoFocus className="ps-name" dir="auto" value={v} maxLength={120} aria-label={t("pdfst.rename")} onFocus={(e) => e.target.select()} onChange={(e) => setV(e.target.value)} onBlur={() => end(true)} onKeyDown={(e) => { if (e.nativeEvent.isComposing) return; if (e.key === "Enter") { e.preventDefault(); end(true); } if (e.key === "Escape") { e.stopPropagation(); end(false); } }} />
+      : <h1 dir="auto" title={name}>{onName ? <button type="button" title={t("pdfst.rename")} onClick={() => { over.current = false; setV(bare); }}><bdi>{bare}</bdi></button> : bare}</h1>}
+      {chip && (onChip ? <button type="button" className="ps-where" onClick={onChip}><Ic n="folder" /> <bdi>{chip}</bdi></button> : <span className="ps-where"><Ic n="folder" /> <bdi>{chip}</bdi></span>)}{pill}</div><div className="ps-acts">{children}</div></header>;
 }
 
 function SearchBar({ s, finds, onFinds, onGo, onClose }: { s: Session; finds: { list: Found[]; at: number }; onFinds: (l: Found[], at: number) => void; onGo: (f: Found) => void; onClose: () => void }) {

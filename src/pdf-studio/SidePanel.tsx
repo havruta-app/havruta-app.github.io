@@ -5,6 +5,7 @@ import { OverflowMenu } from "../components/OverflowMenu";
 import type { Page } from "./engine/model";
 import { Ic } from "./icons";
 import { pagePicture } from "./render";
+import { setPrefs, usePrefs } from "./prefs";
 import type { Session, View } from "./session";
 
 export interface PageOps { insert: (at: number) => void; move: (id: string, to: number) => void; rotate: (id: string) => void; copy: (id: string) => void; remove: (id: string) => void; mark: (id: string) => void }
@@ -12,15 +13,16 @@ interface Entry { title: string; page: number; depth: number }
 const W = 132;
 
 export function SidePanel({ s, view, cur, onGo, ops, onClose, reading, night }: { s: Session; view: View; cur: number; onGo: (i: number) => void; ops: PageOps; onClose: () => void; reading: boolean; night: boolean }) {
-  const { t } = useTranslation(), pages = view.history.doc.pages, [tab, setTab] = useState<"pages" | "marked" | "outline">("pages"), [outline, setOutline] = useState<Entry[]>([]), list = useRef<HTMLOListElement>(null), [drag, setDrag] = useState<string | null>(null), [over, setOver] = useState(-1);
+  const { t } = useTranslation(), { sorter } = usePrefs(), pages = view.history.doc.pages, [tab, setTab] = useState<"pages" | "marked" | "outline">("pages"), [outline, setOutline] = useState<Entry[]>([]), list = useRef<HTMLOListElement>(null), [drag, setDrag] = useState<string | null>(null), [over, setOver] = useState(-1);
   useEffect(() => { let on = true; setOutline([]); void contents(s).then((o) => { if (on) setOutline(o); }).catch(() => {}); return () => { on = false; }; }, [s, s.pdf]);
   useEffect(() => { list.current?.querySelector(`[data-i="${cur}"]`)?.scrollIntoView({ block: "nearest" }); }, [cur, tab]);
   const shown = pages.map((p, i) => ({ p, i })).filter(({ p }) => tab !== "marked" || p.mark || p.objs.length > 0);
   return (
-    <aside className="ps-side-panel" aria-label={t("pdfst.panel")} data-testid="ps-panel">
+    <aside className="ps-side-panel" data-grid={sorter || undefined} aria-label={t("pdfst.panel")} data-testid="ps-panel">
       <div className="ps-tabs" role="tablist">
         {(["pages", "marked", ...(outline.length ? ["outline" as const] : [])] as const).map((k) => <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{t(`pdfst.tab.${k}`)}</button>)}
-        <button type="button" className="ps-mini ms-auto" onClick={onClose} aria-label={t("common.close")}><Ic n="x" /></button>
+        <button type="button" className="ps-mini ms-auto ps-grow" aria-pressed={sorter} onClick={() => setPrefs({ sorter: !sorter })} aria-label={t(sorter ? "pdfst.sorterSmall" : "pdfst.sorter")} title={t(sorter ? "pdfst.sorterSmall" : "pdfst.sorter")}><Ic n={sorter ? "shrink" : "grid"} /></button>
+        <button type="button" className="ps-mini" onClick={onClose} aria-label={t("common.close")}><Ic n="x" /></button>
       </div>
       {tab === "outline" ? (
         <ul className="ps-outline">{outline.map((e, k) => { const i = pages.findIndex((p) => p.src === e.page); return <li key={k}><button type="button" disabled={i < 0} style={{ paddingInlineStart: 12 + e.depth * 14 }} onClick={() => onGo(i)}><span dir="auto">{e.title}</span><small>{i >= 0 ? i + 1 : ""}</small></button></li>; })}</ul>
@@ -28,7 +30,7 @@ export function SidePanel({ s, view, cur, onGo, ops, onClose, reading, night }: 
         <ol ref={list} className="ps-thumbs" onClickCapture={() => setTimeout(() => list.current?.querySelector("[role=menu]")?.scrollIntoView({ block: "nearest" }), 220)}>
           {shown.map(({ p, i }) => (
             <li key={p.id} data-i={i} data-over={over === i || undefined} draggable={!reading && tab === "pages"} onDragStart={(e) => { setDrag(p.id); e.dataTransfer.effectAllowed = "move"; }} onDragEnd={() => { setDrag(null); setOver(-1); }} onDragOver={(e) => { if (drag) { e.preventDefault(); setOver(i); } }} onDrop={(e) => { e.preventDefault(); if (drag) ops.move(drag, i); setDrag(null); setOver(-1); }}>
-              <button type="button" className="ps-thumb" aria-current={i === cur ? "page" : undefined} aria-label={t("pdfst.goPage", { n: i + 1 })} onClick={() => onGo(i)}><Thumb s={s} p={p} tick={view.tick} night={night} /></button>
+              <button type="button" className="ps-thumb" aria-current={i === cur ? "page" : undefined} aria-label={t("pdfst.goPage", { n: i + 1 })} onClick={() => onGo(i)}><Thumb s={s} p={p} tick={view.tick} night={night} big={sorter} /></button>
               <div className="ps-thumb-foot">
                 <span className="tabular-nums">{i + 1}</span>
                 {p.objs.length > 0 && <span className="ps-has" title={t("pdfst.hasMarks")}><Ic n="pencil" /><span className="sr-only">{t("pdfst.hasMarks")}</span></span>}
@@ -48,14 +50,14 @@ export function SidePanel({ s, view, cur, onGo, ops, onClose, reading, night }: 
   );
 }
 
-const Thumb = memo(function Thumb({ s, p, tick, night }: { s: Session; p: Page; tick: number; night: boolean }) {
+const Thumb = memo(function Thumb({ s, p, tick, night, big }: { s: Session; p: Page; tick: number; night: boolean; big: boolean }) {
   const box = useRef<HTMLSpanElement>(null), [near, setNear] = useState(false), drawn = useRef(false);
   useEffect(() => { const o = new IntersectionObserver(([e]) => setNear(e.isIntersecting), { rootMargin: "300px" }); o.observe(box.current!); return () => o.disconnect(); }, []);
   useEffect(() => {
     if (!near) return; let on = true;
-    const id = setTimeout(() => void pagePicture(s, p, (W * Math.min(2, devicePixelRatio || 1)) / p.w).then((c) => { if (on && c) { c.className = "ps-canvas"; box.current?.replaceChildren(c); drawn.current = true; } }), drawn.current ? 500 : 30);
+    const id = setTimeout(() => void pagePicture(s, p, ((big ? 200 : W) * Math.min(2, devicePixelRatio || 1)) / p.w).then((c) => { if (on && c) { c.className = "ps-canvas"; box.current?.replaceChildren(c); drawn.current = true; } }), drawn.current ? 500 : 30);
     return () => { on = false; clearTimeout(id); };
-  }, [near, s, p, tick, s.pdf]);
+  }, [near, s, p, tick, s.pdf, big]);
   return <span ref={box} className="ps-thumb-page" data-night={night || undefined} style={{ aspectRatio: `${p.w} / ${p.h}` }} />;
 });
 

@@ -6,7 +6,7 @@ import { db, getKV } from "../db/db";
 import { connectDisk, diskSupported, getDisk, runDisk } from "../notes/disk";
 import type { DiskPdf } from "../pdf-studio/disk";
 import { titleFromName } from "../notes/myFiles";
-import type { Template } from "../pdf-studio/engine/model";
+import type { Look } from "../pdf-studio/engine/model";
 import { PaperPick } from "../pdf-studio/PaperPick";
 import { fileHref, openStudio } from "../pdf-studio/open";
 import { toast } from "./fx";
@@ -62,7 +62,7 @@ export function CoursePdfs({ courseId, list = true }: { courseId: string; /** In
   );
 }
 function NewBook({ courseId, onClose }: { courseId: string; onClose: () => void }) {
-  const { t } = useTranslation(), [title, setTitle] = useState(""), [paper, setPaper] = useState<Template>("lined"), [busy, setBusy] = useState(false);
+  const { t } = useTranslation(), [title, setTitle] = useState(""), [paper, setPaper] = useState<Look>({ tpl: "lined" }), [busy, setBusy] = useState(false);
   return (
     <Modal wide onClose={onClose} title={<><AppIcon n="notebook" /> {t("pdfst.newBook")}</>}>
       <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (busy) return; setBusy(true); void import("../pdf-studio/newBook").then((m) => m.newNotebook(courseId, title || t("pdfst.bookName"), paper)).then((id) => { onClose(); openStudio(fileHref(id)); }).catch(() => { setBusy(false); toast(t("pdfst.saveFailed"), 5000); }); }}>

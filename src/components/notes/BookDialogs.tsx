@@ -7,7 +7,7 @@ import { db, type Course } from "../../db/db";
 import { collectFiles, type BulkFile } from "../../moodle/bulkDownload";
 import { canDrop, COVERS, createBook, linkBook, patchBook, removeBook, type Cover, type Thing } from "../../notes/books";
 import { placeIn } from "../../notes/tree";
-import type { Template } from "../../pdf-studio/engine/model";
+import type { Look } from "../../pdf-studio/engine/model";
 import { PaperPick } from "../../pdf-studio/PaperPick";
 import { ColorSwatches, colorTarget } from "../CourseColor";
 import { toast } from "../fx";
@@ -77,7 +77,7 @@ export function MoveThing({ x, name, books, onClose }: { x: Thing; name: string;
     <Button type="submit" disabled={!ok}><AppIcon n="folderOpen" /> {t("books.move")}</Button></form></Modal>;
 }
 export function NewPage({ book, folder, onMade, onClose }: { book: string; folder: string; onMade: (id: string) => void; onClose: () => void }) {
-  const { t } = useTranslation(), [title, setTitle] = useState(""), [paper, setPaper] = useState<Template>("lined"), [busy, setBusy] = useState(false);
+  const { t } = useTranslation(), [title, setTitle] = useState(""), [paper, setPaper] = useState<Look>({ tpl: "lined" }), [busy, setBusy] = useState(false);
   return <Modal wide title={<><AppIcon n="pencil" /> {t("books.add.canvas")}</>} onClose={onClose}><form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (busy) return; setBusy(true); void import("../../pdf-studio/newBook").then((m) => m.newNotebook(book, title || t("books.pageName"), paper, folder)).then((id) => { onClose(); onMade(id); }).catch(() => { setBusy(false); toast(t("pdfst.saveFailed"), 5000); }); }}>
     <Field label={t("books.pageTitle")}><Input autoFocus dir="auto" value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} placeholder={t("books.pageName")} /></Field><PaperPick v={paper} on={setPaper} /><Button type="submit" disabled={busy}>{t("books.createPage")}</Button></form></Modal>;
 }

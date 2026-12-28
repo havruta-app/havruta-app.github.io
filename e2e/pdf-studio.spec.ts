@@ -110,7 +110,7 @@ test("a new notebook: a shape by holding, eraser, lasso, picture, flashcard, and
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("havruta.pdfstudio")!).penOnly)).toBe(true);
   await line(420, 33); expect(await marks(page)).toEqual(["rect", "hl", "img"]);
   await expect(tool(page, "עט")).toHaveAttribute("aria-pressed", "true"); // the pen is back
-  await tool(page, "גזור לכרטיסייה").click(); await drag(page, [[X, Y], [X + 200, Y + 200]]);
+  await tool(page, "עוד כלים").click(); await studio(page).getByRole("button", { name: "גזור לכרטיסייה" }).click(); await drag(page, [[X, Y], [X + 200, Y + 200]]);
   await page.getByRole("dialog").getByLabel("תשובה", { exact: true }).fill("מלבן"); await page.getByRole("dialog").getByRole("button", { name: "שמירת הכרטיסייה" }).click();
   await expect.poll(async () => (await demoTable<{ img?: string; source?: string }>(page, "flashcards")).filter((c) => c.img).map((c) => c.source)).toEqual(["[אינפי · עמ׳ 1]"]);
 });
@@ -149,12 +149,12 @@ test("a PDF in the connected folder is saved into the same file, and a change fr
   await page.locator("[data-course-pdfs] details").getByRole("button", { name: "סיכום" }).click();
   await expect(studio(page).locator("[data-page]").first()).toBeVisible({ timeout: 20_000 }); await settle(page);
   const b = await pageBox(page), stroke = async (y: number) => { await page.keyboard.press("p"); await drag(page, [[b.x + 100, b.y + y], [b.x + 260, b.y + y + 40]]); };
-  await stroke(200); await page.keyboard.press("Control+s"); await expect(page.getByTestId("ps-save")).toContainText("נשמר בקובץ במחשב", { timeout: 15_000 });
+  await stroke(200); await page.keyboard.press("Control+s"); await expect(page.getByTestId("ps-save")).toContainText("נשמר בתיקייה", { timeout: 15_000 });
   const now = await file("size"); expect(now).toBeGreaterThan(was);
   await stroke(300); const outside = await file("write", [...pdf(3)]); await page.keyboard.press("Control+s");
   await expect(page.getByRole("dialog")).toContainText("שמור כעותק חדש"); expect(await file("size")).toBe(outside);
   await page.getByRole("dialog").getByRole("button", { name: "דרוס עם הגרסה שלי" }).click();
-  await expect(page.getByTestId("ps-save")).toContainText("נשמר בקובץ במחשב", { timeout: 15_000 }); expect(await file("size")).not.toBe(outside);
+  await expect(page.getByTestId("ps-save")).toContainText("נשמר בתיקייה", { timeout: 15_000 }); expect(await file("size")).not.toBe(outside);
 });
 
 test("the demo summary opens with its marks, a formula and a squared page", async ({ page }) => {

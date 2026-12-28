@@ -79,7 +79,7 @@ describe("what is made here is made in the folder on the computer", () => {
   it("a new page of every paper is a real PDF in its folder, and saving goes to the same file", async () => {
     const real = db.kv.get.bind(db.kv); vi.spyOn(db.kv, "get").mockImplementation(((k: string) => (k === DISK_KEY ? Promise.resolve({ key: k, value: { name: "Uni", handle: root, since: 0 } }) : real(k))) as never); expect(await getDisk()).toBeTruthy();
     const b = await createBook({ title: "מחברת" }); await newFolder(b.id, "", "דפים");
-    for (const paper of ["blank", "lined", "grid"] as const) { const id = await newNotebook(b.id, paper, paper, "דפים"), f = root.at(`מחברת/דפים/${paper}.pdf`); expect((await PDFDocument.load(f.bytes)).getPageCount()).toBe(1); expect((await db.myFiles.get(id))!.disk).toMatchObject({ path: `מחברת/דפים/${paper}.pdf`, size: f.bytes.length, mod: f.mtime }); }
+    for (const paper of ["blank", "lined", "grid"] as const) { const id = await newNotebook(b.id, paper, { tpl: paper }, "דפים"), f = root.at(`מחברת/דפים/${paper}.pdf`); expect((await PDFDocument.load(f.bytes)).getPageCount()).toBe(1); expect((await db.myFiles.get(id))!.disk).toMatchObject({ path: `מחברת/דפים/${paper}.pdf`, size: f.bytes.length, mod: f.mtime }); }
     const { putOnDisk } = await import("../src/pdf-studio/disk"), rec = (await db.myFiles.toArray())[0], next = pdf("next"); const r = await putOnDisk(rec, next.blob); expect(r.k).toBe("ok"); expect(root.at(rec.disk!.path!).text).toContain("next"); expect(root.all()).toHaveLength(3);
   });
   it("what is older than the connection waits until it is asked for, folders too", async () => {
