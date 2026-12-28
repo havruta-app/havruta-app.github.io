@@ -1,4 +1,5 @@
 /** Settings: six categories beside one column of rows that open (settings/map.ts says where everything is), and a search over all of it. */
+import { typed } from "../components/secret";
 import { useLiveQuery } from "dexie-react-hooks";
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -173,7 +174,7 @@ export function SettingsPage() {
     <div className="set space-y-4">
       <div ref={top} className="flex scroll-mt-28 flex-wrap items-center gap-3">
         <PageTitle n="gear" tone="slate" className="flex-1">{t("settings.title")}</PageTitle>
-        <Input type="search" data-settings-search value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") setQ(""); if (e.key === "Enter" && hits?.[0]) reach(hits[0]); }} placeholder={t("settings.search")} aria-label={t("settings.search")} className="!w-full sm:!w-64" />
+        <Input type="search" data-settings-search autoComplete="off" value={q} onChange={(e) => { if (typed(e)) setQ(e.target.value); }} onKeyDown={(e) => { if (e.key === "Escape") setQ(""); if (e.key === "Enter" && hits?.[0]) reach(hits[0]); }} placeholder={t("settings.search")} aria-label={t("settings.search")} className="!w-full sm:!w-64" />
       </div>
       <div className="set-grid">
         <nav ref={rail} aria-label={t("settings.title")} className="set-rail">

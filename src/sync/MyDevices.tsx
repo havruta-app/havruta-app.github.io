@@ -1,4 +1,5 @@
 /** Settings, my devices: every device that syncs with this cloud, and what can be done about each. */
+import { SaveAs, typed } from "../components/secret";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -94,7 +95,7 @@ function Preference() {
 }
 function DeviceName({ name, label, onSave }: { name: string; label: string; onSave: (n: string) => void }) {
   const [v, setV] = useState(name);
-  return <Input dir="auto" aria-label={label} maxLength={60} value={v} onChange={(e) => setV(e.target.value)} onBlur={() => { const n = v.trim(); if (!n) setV(name); else if (n !== name) onSave(n); }} style={{ background: "transparent", marginInlineStart: -5 }} className="!border-transparent !px-1 font-medium text-base sm:text-sm" />;
+  return <Input dir="auto" aria-label={label} maxLength={60} autoComplete="off" value={v} onChange={(e) => { if (typed(e)) setV(e.target.value); }} onBlur={() => { const n = v.trim(); if (!n) setV(name); else if (n !== name) onSave(n); }} style={{ background: "transparent", marginInlineStart: -5 }} className="!border-transparent !px-1 font-medium text-base sm:text-sm" />;
 }
 
 /** After a removal: a new code, for a device that was lost. */
@@ -125,6 +126,7 @@ export function NewCode({ dropOld, onDone }: { dropOld: boolean; onDone: () => v
   );
   return (
     <form data-new-code onSubmit={(e) => void save(e)} className="space-y-3 text-sm">
+      <SaveAs />
       <p className="text-xs text-slate-600">{t("devices.code.hint")}</p>
       <Field label={t("devices.code.next")}><Input type="password" autoComplete="new-password" value={a} onChange={(e) => setA(e.target.value)} className="text-base sm:text-sm" /></Field>
       <Field label={t("lock.confirm")}><Input type="password" autoComplete="new-password" value={b} onChange={(e) => setB(e.target.value)} className="text-base sm:text-sm" /></Field>

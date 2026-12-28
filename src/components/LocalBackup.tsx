@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { SaveAs } from "./secret";
 import { downloadJSON, makeBackupFile, restoreBackupFile } from "../backup/localFile";
 import { useLiveQuery } from "dexie-react-hooks";
 import { bringBack, copyDays } from "../backup/copies";
@@ -54,6 +55,7 @@ export function LocalBackupCard() {
         <p className="text-sm text-slate-600">{t("localBackup.sub")}</p>
       </div>
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <SaveAs name="Havruta backup" />
         <Field label={t("localBackup.password")}><Input type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} /></Field>
         <Field label={t("localBackup.password2")}><Input type="password" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} /></Field>
       </div>

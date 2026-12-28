@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ModerationStatus } from "../components/ModerationUI";
 import { Button, Card, Field, Input, Textarea } from "../components/ui";
+import { SecretInput } from "../components/secret";
 import { AppIcon } from "../components/ui/AppIcons";
 import { vault } from "../crypto/vault";
 import { getKV, setKV } from "../db/db";
@@ -67,7 +68,7 @@ function TurnInput() {
       }}>
         <Input dir="ltr" placeholder="turns:turn.example.com:443" value={v.urls} onChange={(e) => { setV({ ...v, urls: e.target.value }); setSaved(false); }} aria-label="TURN URL" />
         <Input dir="ltr" placeholder={t("room.turnUser")} value={v.username} onChange={(e) => { setV({ ...v, username: e.target.value }); setSaved(false); }} />
-        <Input dir="ltr" type="password" placeholder={t("room.turnPass")} value={v.credential} onChange={(e) => { setV({ ...v, credential: e.target.value }); setSaved(false); }} />
+        <SecretInput dir="ltr" placeholder={t("room.turnPass")} value={v.credential} onChange={(e) => { setV({ ...v, credential: e.target.value }); setSaved(false); }} />
         <div className="flex flex-wrap items-center gap-2 sm:col-span-3">
           <Button type="submit" variant="subtle">{saved ? t("common.saved") : t("cloud.save")}</Button>
           <Button type="button" variant="ghost" disabled={!v.urls || testing} onClick={async () => {

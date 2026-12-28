@@ -43,3 +43,15 @@ test("with a cloud: its state in one row, the rest behind one line, and one plac
   await p.locator("[data-cat=data]").click(); for (const name of ["החלף PIN לכספת", "נתק ומחק הכול מהמחשב הזה"]) await expect(p.getByRole("button", { name })).toHaveCount(1); await expect(p.getByRole("button", { name: "מחיקת כל הנתונים המקומיים" })).toHaveCount(0); await expectNoOverflow(p, "data at 360"); await shot(p, "on-360-data");
   expect(A.errors).toEqual([]); await A.context.close();
 });
+
+test("a browser that fills a saved name by itself doesn't start a search, and the AI key isn't a sign-in", async ({ page, errors }) => {
+  await enterDemo(page); await go(page, "#/settings"); const q = page.locator("[data-settings-search]");
+  const fillsItself = () => q.evaluate((e: HTMLInputElement) => { e.blur(); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(e, "מחשב משרד"); e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true })); });
+  for (let i = 0; i < 2; i++) {
+    await page.locator("[data-cat=tools]").click(); await fillsItself();
+    await expect(q).toHaveValue(""); await expect(page.locator("[data-settings-hits]")).toHaveCount(0); await expect(page.locator("[data-settings-cat=tools]")).toBeVisible();
+  }
+  await toFold(page, "ai"); await expect(page.locator("#set-ai-body [data-secret]")).toBeVisible(); await expect(page.locator("#set-ai-body [data-secret]")).toHaveCSS("-webkit-text-security", "disc");
+  await expect(page.locator("#set-ai-body input[type=password]")).toHaveCount(0);
+  await q.fill("מצב לילה"); await expect(page.locator("[data-settings-hits]")).toBeVisible(); expect(errors).toEqual([]);
+});

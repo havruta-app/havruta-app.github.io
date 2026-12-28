@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, Button, Card, Field, Input, Select } from "../components/ui";
+import { SecretInput } from "../components/secret";
 import { AppIcon } from "../components/ui/AppIcons";
 import { vault } from "../crypto/vault";
 import { setKV } from "../db/db";
@@ -54,7 +55,7 @@ export function AiSettings() {
       </div>
       <Field label={t("settings.apiKey")} hint={t("settings.keyHint")}>
         <div className="flex gap-2">
-          <Input dir="ltr" type="password" autoComplete="off" placeholder={hasKey ? "••••••••" : ""} value={key} onChange={(e) => setKey(e.target.value)} />
+          <SecretInput dir="ltr" placeholder={hasKey ? "••••••••" : ""} value={key} onChange={(e) => setKey(e.target.value)} />
           <Button onClick={async () => { if (!key.trim()) return; await vault.set(keyName(s.provider), key.trim()); setKey(""); setHasKey(true); setMsg(t("settings.keySaved")); }}>{t("common.save")}</Button>
           {hasKey && <Button variant="ghost" onClick={async () => { await vault.remove(keyName(s.provider)); setHasKey(false); }}>{t("common.delete")}</Button>}
         </div>
