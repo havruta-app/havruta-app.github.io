@@ -9,7 +9,7 @@ import { fileNameOf, GENERAL, giveFile, mdFile, openFiles, splitFile, typing } f
 let clock = 1000;
 class F { kind = "file" as const; mtime = ++clock; constructor(public name: string, public text = "") {}
   async getFile() { return new File([this.text], this.name, { lastModified: this.mtime }); }
-  async createWritable() { let next = ""; return { write: async (s: string) => { next += s; }, close: async () => { this.text = next; this.mtime = ++clock; } }; }
+  async createWritable() { let next = ""; return { write: async (s: string | Blob) => { next += typeof s === "string" ? s : await s.text(); }, close: async () => { this.text = next; this.mtime = ++clock; } }; }
   edit(text: string) { this.text = text; this.mtime = ++clock; } }
 class D { kind = "directory" as const; kids = new Map<string, D | F>(); constructor(public name: string) {}
   async *values() { yield* [...this.kids.values()]; }
@@ -26,7 +26,7 @@ const notes = async () => (await db.notes.toArray()).filter((n) => !n.deleted);
 const one = async (title: string) => (await notes()).find((n) => n.title === title)!;
 const map = () => getKV<DiskMap>("cloud.notesdisk.map", {});
 const type = async (title: string, body: string) => db.notes.update((await one(title)).id, { body, updatedAt: Date.now() });
-beforeEach(async () => { await db.notes.clear(); await db.kv.clear(); typing.clear(); root = new D("Notes"); c = { root: root as never, since: 0, courses: [{ id: "ds", fullname: "מבני נתונים", name: "מבני נתונים" }] }; });
+beforeEach(async () => { await db.notes.clear(); await db.kv.clear(); await db.myFiles.clear(); await db.notebooks.clear(); typing.clear(); root = new D("Notes"); c = { root: root as never, since: 0, courses: [{ id: "ds", fullname: "מבני נתונים", name: "מבני נתונים" }] }; });
 
 describe("the notebook in a folder on the computer", () => {
   it("text written here while the file is being read is never replaced: both stay, and the student chooses", async () => {
@@ -41,9 +41,10 @@ describe("the notebook in a folder on the computer", () => {
   });
   it("files become notes in their course and folder, and keep what other apps wrote on top", async () => {
     root.put("מבני נתונים/הרצאות/ערימות.md", "---\ntags: [a]\n---\n\n# ערימה\r\nטקסט"); root.put("אישי/קניות.txt", "חלב"); root.put(".obsidian/x.md", "no"); root.put("pic.png", "x");
-    expect(await syncDisk(c)).toMatchObject({ added: 2, written: 0 });
+    expect(await syncDisk(c)).toMatchObject({ added: 3, written: 0 });
     expect(await one("ערימות")).toMatchObject({ courseId: "ds", folder: "הרצאות", body: "# ערימה\nטקסט" });
-    expect(await one("קניות")).toMatchObject({ courseId: GENERAL, folder: "אישי", body: "חלב" });
+    const [mine] = await db.notebooks.toArray(); expect(mine.title).toBe("אישי"); // a new folder at the top is a new notebook
+    expect(await one("קניות")).toMatchObject({ courseId: GENERAL, notebookId: mine.id, body: "חלב" }); expect((await one("קניות")).folder).toBeUndefined();
     expect(await syncDisk(c)).toMatchObject({ added: 0, updated: 0, written: 0, clashes: 0 });
     await type("ערימות", "# ערימה\nחדש"); await syncDisk(c);
     expect(root.at("מבני נתונים/הרצאות/ערימות.md").text).toBe("---\r\ntags: [a]\r\n---\r\n\r\n# ערימה\r\nחדש");
@@ -51,8 +52,8 @@ describe("the notebook in a folder on the computer", () => {
   it("new notes are written as files, older ones only when asked", async () => {
     c.since = 100; const n = (id: string, title: string, createdAt: number, p = {}) => ({ id, courseId: "ds", title, body: "x", tags: [], versions: [], createdAt, updatedAt: 1, ...p });
     await db.notes.bulkPut([n("a", "ישן", 50), n("b", "מה? א/ב", 200, { folder: "ש1" }), n("c", "ריק", 200, { body: " " }), n("d", "כללי", 200, { courseId: GENERAL })]);
-    await syncDisk(c); expect(root.all()).toEqual(["כללי.md", "מבני נתונים/ש1/מה_ א_ב.md"].sort());
-    await syncDisk(c, { all: true }); expect(root.all()).toContain("מבני נתונים/ישן.md"); expect(root.all()).toHaveLength(3);
+    await syncDisk(c); expect(root.all()).toEqual(["כללי.md", "מבני נתונים/ריק.md", "מבני נתונים/ש1/מה_ א_ב.md"].sort());
+    await syncDisk(c, { all: true }); expect(root.all()).toContain("מבני נתונים/ישן.md"); expect(root.all()).toHaveLength(4);
   });
   it("a change on one side goes to the other, and the old text stays among the versions", async () => {
     const f = root.put("א.md", "one"); await syncDisk(c);

@@ -26,6 +26,8 @@ export interface MyFile {
   /** Folder files: the course's folder inside the linked folder, and the subfolder inside it ("" = top). */
   base?: string;
   dir?: string;
+  /** An extra notebook it is in (notes/books.ts); none = its course's own. */
+  notebookId?: string;
   lastModified?: number;
   addedAt: number;
   /** When it was last changed in the PDF studio on this device. */

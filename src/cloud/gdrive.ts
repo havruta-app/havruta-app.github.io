@@ -88,7 +88,7 @@ async function token(): Promise<string> {
   return requestToken("");
 }
 
-async function api(url: string, init: RequestInit = {}) {
+export async function api(url: string, init: RequestInit = {}) {
   const res = await fetch(url, { ...init, signal: stopOr(init.signal, init.body instanceof Blob ? 30 * 60_000 : 120_000), headers: { ...(init.headers ?? {}), authorization: `Bearer ${await token()}` } });
   if (res.status === 401) { access = null; }
   return res;
@@ -100,7 +100,7 @@ const q = (s: string) => s.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
 const finding = new Map<string, Promise<string>>();
 /** Folders seen in Drive since the page opened. One remembered from before may have been deleted there meanwhile. */
 const seen = new Set<string>();
-function findOrCreateFolder(name: string, parent?: string): Promise<string> {
+export function findOrCreateFolder(name: string, parent?: string): Promise<string> {
   const cacheKey = `cloud.gdrive.folder.${parent ?? "root"}.${name}`;
   const p = finding.get(cacheKey) ?? lookForFolder(cacheKey, name, parent).finally(() => finding.delete(cacheKey));
   finding.set(cacheKey, p);
@@ -135,7 +135,7 @@ async function findFile(name: string, folder: string): Promise<{ id: string; ver
   return (await res.json()).files?.[0] ?? null;
 }
 
-async function upload(name: string, folder: string, body: string | Blob, mime: string, existingId?: string) {
+export async function upload(name: string, folder: string, body: string | Blob, mime: string, existingId?: string) {
   if (existingId) {
     return api(`${UPLOAD}/files/${existingId}?uploadType=media`, { method: "PATCH", headers: { "content-type": mime }, body });
   }
@@ -158,10 +158,10 @@ async function uploadBinary(file: File, folder: string): Promise<string> {
   return (await res.json()).id as string;
 }
 
-interface DriveFile { id: string; name: string; parents?: string[]; md5Checksum?: string; size?: string; modifiedTime?: string }
+export interface DriveFile { id: string; name: string; parents?: string[]; md5Checksum?: string; size?: string; modifiedTime?: string }
 const PDF_FIELDS = "id,name,parents,md5Checksum,size,modifiedTime";
 const asPdf = (f: DriveFile, dir: string): CloudPdf => ({ path: `${dir}/${f.name}`, ref: f.id, rev: f.md5Checksum ?? f.modifiedTime ?? "", size: Number(f.size ?? 0), mod: Date.parse(f.modifiedTime ?? "") || 0 });
-async function every(query: string, fields: string): Promise<DriveFile[]> {
+export async function every(query: string, fields: string): Promise<DriveFile[]> {
   const out: DriveFile[] = []; let page = "";
   do {
     const res = await api(`${API}/files?q=${encodeURIComponent(query)}&fields=nextPageToken,files(${fields})&pageSize=1000&spaces=drive${page && `&pageToken=${encodeURIComponent(page)}`}`);
@@ -235,6 +235,7 @@ export const gdrive: CloudProvider = {
     if (!res.ok) throw new Error(`Google Drive ${res.status} ${await errorTag(res)}`);
     return res.blob();
   },
+  books: async () => (await import("../notes/cloudPlaces")).drivePlace(),
   async saveText(fileName, text) {
     const folder = await findOrCreateFolder("summaries", await findOrCreateFolder("Havruta"));
     const name = `${safeFileName(fileName)}.md`;

@@ -31,5 +31,5 @@ it("folders: clean paths, a tree, moving and removing without losing notes", asy
 it("a copy gets a free name, and a card remembers its note", async () => {
   await db.notes.bulkPut([n("a", "x", "a", "body"), n("b", "x", "a (2)")]); expect(await duplicateNote("a")).toMatchObject({ title: "a (3)", body: "body", courseId: "x" });
   expect(newCard({ courseId: "x", front: "f", back: "b", sourceNoteId: "a" }).sourceNoteId).toBe("a");
-  expect(noteHref({ id: "a", courseId: GENERAL })).toBe("#/notes?note=a"); expect(noteHref({ id: "a", courseId: "m:1" })).toBe("#/course/m%3A1?tab=notes&note=a");
+  expect(noteHref({ id: "a", courseId: GENERAL })).toBe("#/notebooks/general/a"); expect(noteHref({ id: "a", courseId: "m:1" })).toBe("#/notebooks/m%3A1/a");
 });

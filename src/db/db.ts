@@ -343,6 +343,7 @@ export class HavrutaDB extends Dexie {
   discussions!: Table<Discussion, string>;
   events!: Table<GroupEvent, string>;
   myFiles!: Table<import("../notes/myFiles").MyFile, string>;
+  notebooks!: Table<import("../notes/books").Notebook, string>;
   pdfDrafts!: Table<import("../pdf-studio/store").Draft, string>;
   pdfParts!: Table<import("../pdf-studio/store").Part, string>;
   algoFeedback!: Table<import("../algorithms/feedback").Feedback, string>;
@@ -384,6 +385,8 @@ export class HavrutaDB extends Dexie {
     this.version(13).stores({ algoFeedback: "id, task, at", reviewLogs: "id, cardId, at" });
     // v14: PDFs being written on (pdf-studio/store.ts): marks not yet in the file, and the clean pages under them. New tables only.
     this.version(14).stores({ pdfDrafts: "id", pdfParts: "id, file" });
+    // v15: notebooks (notes/books.ts). A new table and an index; no note or file is rewritten: one with no notebook belongs to its course's own.
+    this.version(15).stores({ notebooks: "id, courseId, updatedAt", notes: "id, courseId, updatedAt, notebookId", myFiles: "id, courseId, addedAt, path, notebookId" });
   }
 }
 

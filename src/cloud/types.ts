@@ -13,6 +13,18 @@ export class CloudNotConfigured extends Error {
   constructor(public provider: ProviderId) { super("NOT_CONFIGURED"); }
 }
 
+/** One file or folder under Havruta/Notebooks. `id`: stays when it is moved. `ver`: changes with the content only. */
+export interface PlaceNode { path: string; id: string; dir?: boolean; size: number; mod: number; ver?: string }
+/** The notebooks in the cloud as real folders and files (notes/cloudPlaces.ts). Paths start inside Havruta/Notebooks; "" is that folder. */
+export interface CloudPlace {
+  tree(): Promise<PlaceNode[]>;
+  /** The file as it is now. */ look(n: PlaceNode): Promise<PlaceNode | null>;
+  blob(n: PlaceNode): Promise<Blob>;
+  /** null: another device wrote it a moment ago. */ upload(parent: PlaceNode | null, name: string, data: Blob, old?: PlaceNode): Promise<PlaceNode | null>;
+  folder(parent: PlaceNode | null, name: string): Promise<PlaceNode>;
+  move(n: PlaceNode, parent: PlaceNode | null, name: string): Promise<PlaceNode>;
+  /** Takes an empty folder away. false: there is something in it. */ drop(n: PlaceNode): Promise<boolean>;
+}
 /** One PDF in the cloud. `rev` changes with its content. */
 export interface CloudPdf { path: string; ref: string; rev: string; size: number; mod: number }
 
@@ -47,6 +59,8 @@ export interface CloudProvider {
   listPdfs?(): Promise<CloudPdf[]>;
   putPdf?(path: string, data: Blob, ref?: string): Promise<CloudPdf>;
   getPdf?(ref: string): Promise<Blob | null>;
+  /** The notebooks as real folders and files, both ways (notes/cloudBooks.ts). */
+  books?(): Promise<CloudPlace>;
   /** Upload a file under shared/ and return a view link anyone with the link can open. Absent when the provider cannot make links. */
   shareFile?(file: File): Promise<Attachment>;
 }

@@ -38,7 +38,7 @@ async function accessToken(): Promise<string> {
   return access.token;
 }
 
-async function api(url: string, init: RequestInit) {
+export async function api(url: string, init: RequestInit) {
   return fetch(url, { ...init, signal: stopOr(init.signal, init.body instanceof Blob ? 30 * 60_000 : 120_000), headers: { ...(init.headers ?? {}), authorization: `Bearer ${await accessToken()}` } });
 }
 
@@ -145,6 +145,7 @@ export const dropbox: CloudProvider = {
     if (!res.ok) throw new Error(`Dropbox ${res.status} ${await errorTag(res)}`);
     return res.blob();
   },
+  books: async () => (await import("../notes/cloudPlaces")).dropboxPlace(),
   async saveText(fileName, text) {
     const res = await api("https://content.dropboxapi.com/2/files/upload", {
       method: "POST",
