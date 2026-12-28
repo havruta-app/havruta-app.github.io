@@ -70,6 +70,7 @@ for (const [lang, width] of [["he", 375], ["en", 360]] as const) test.describe(`
 /** Google's sign-in, Drive and Calendar, played by this test. */
 async function fakeGoogle(context: BrowserContext, scopes: string) {
   const files = new Map<string, { id: string; body: string }>(), events: string[] = [], asked: string[] = [];
+  await context.routeWebSocket(/^wss:/, (ws) => ws.onMessage((m) => { const [k, id] = JSON.parse(String(m)) as string[]; if (k === "REQ") ws.send(JSON.stringify(["EOSE", id])); })); // a sync tells the other devices through a relay
   await context.route("https://accounts.google.com/gsi/client", (r) => r.fulfill({ contentType: "text/javascript", body:
     `window.google={accounts:{oauth2:{initTokenClient:(c)=>({requestAccessToken:()=>{window.__asked=c.scope;setTimeout(()=>c.callback({access_token:"t",expires_in:3600,scope:${JSON.stringify(scopes)}}),50)}}),revoke(){}}}}` }));
   await context.route("https://www.googleapis.com/**", async (r) => {
@@ -123,7 +124,7 @@ test.describe("a computer", () => {
     await next.getByRole("button", { name: "התחברות עם Google" }).click();
     await expect(next.getByText(/^מסונכרן/)).toBeVisible({ timeout: 15_000 });
     expect(await page.evaluate(() => (window as unknown as { __asked: string }).__asked)).toBe(`${DRIVE} ${CAL}`); // never a mail permission
-    expect([...g.files.keys()]).toEqual(expect.arrayContaining(["havruta-backup.json", "havruta-vault.json"]));
+    expect([...g.files.keys()]).toEqual(expect.arrayContaining(["manifest.json", "vault.enc", "courses.enc"]));
     expect([...g.files.values()].map((f) => f.body).join()).not.toContain("0123456789abcdef0123456789abcdef"); // the Moodle key is only there encrypted
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/after-done.png` });
     await next.getByRole("button", { name: "לקורסים שלי" }).click();
@@ -142,7 +143,7 @@ test.describe("a computer", () => {
     const card = page.locator("[data-google-sync]");
     await card.getByRole("button", { name: "התחברות עם Google" }).click();
     await expect(card.getByText(/הגיבוי מסונכרן/)).toBeVisible({ timeout: 15_000 });
-    expect(g.files.has("havruta-backup.json")).toBe(true); expect(g.events).toEqual([]);
+    expect(g.files.has("manifest.json") && g.files.has("vault.enc")).toBe(true); expect(g.events).toEqual([]);
     await expect(card.getByText("student@example.com")).toBeVisible();
   });
 

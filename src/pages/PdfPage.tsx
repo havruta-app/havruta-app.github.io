@@ -24,11 +24,12 @@ export default function PdfPage() {
   const far = useLiveQuery(async () => { const r = rec === null ? await db.syncRows.get(["files", `file:${key}`]) : undefined; return !!r && !r.deletedAt && !(r.keep as { here?: boolean } | undefined)?.here; }, [key, rec === null]), [skip, setSkip] = useState("");
   const wait = rec === null && (far === undefined || (far && skip !== key));
   const { takenBy, goThere } = useClaim(`pdf:${key}`), [s, setS] = useState<Session | null>(null), course = rec?.courseId ?? (where?.kind === "moodle" ? where.courseId : "general");
+  // The last of them: a file that was just brought may be known to the list a moment before it is seen here.
   useEffect(() => {
     if (!where || !known || wait || takenBy || (where.kind === "file" && !rec)) return;
     const src: Source = where.kind === "file" ? { id: key, name: rec!.name, courseId: rec!.courseId } : { id: key, name: /\.pdf$/i.test(where.name) ? where.name : `${where.name}.pdf`, courseId: where.courseId, load: async () => { const { pdfBytes } = await import("../pdf-studio/moodle"); return pdfBytes(where.courseId, where.url, where.name); } };
     const u = use(src); setS(u.s); return () => { setS(null); u.leave(); };
-  }, [key, known, !!takenBy, wait]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [key, known, !!takenBy, wait, where?.kind === "file" && !rec]); // eslint-disable-line react-hooks/exhaustive-deps
   const [split, setSplit] = useState(isSplit); useEffect(() => subscribe(() => setSplit(isSplit())), []);
   const mark = useRef<HTMLDivElement>(null), [at, setAt] = useState<{ top: number; left: number; right: number } | null>(null);
   // On a computer the studio stands where the page would: under the bar at the top and beside the menu. A tablet and a phone give it all of the screen.
