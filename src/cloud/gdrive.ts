@@ -130,17 +130,17 @@ async function lookForFolder(cacheKey: string, name: string, parent?: string): P
 
 async function findFile(name: string, folder: string): Promise<{ id: string; version: string } | null> {
   const query = `name='${q(name)}' and '${folder}' in parents and trashed=false`;
-  const res = await api(`${API}/files?q=${encodeURIComponent(query)}&fields=files(id,version)&spaces=drive`);
+  const res = await api(`${API}/files?q=${encodeURIComponent(query)}&fields=files(id,version)&orderBy=createdTime&spaces=drive`);
   if (!res.ok) throw new Error(`Google Drive ${res.status} ${await errorTag(res)}`);
   return (await res.json()).files?.[0] ?? null;
 }
 
-export async function upload(name: string, folder: string, body: string | Blob, mime: string, existingId?: string) {
+export async function upload(name: string, folder: string, body: string | Blob, mime: string, existingId?: string, appProperties?: Record<string, string>) {
   if (existingId) {
     return api(`${UPLOAD}/files/${existingId}?uploadType=media`, { method: "PATCH", headers: { "content-type": mime }, body });
   }
   const boundary = `havruta${crypto.randomUUID()}`;
-  const multipart = new Blob([`--${boundary}\r\ncontent-type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name, parents: [folder] })}\r\n--${boundary}\r\ncontent-type: ${mime}\r\n\r\n`, body, `\r\n--${boundary}--`]);
+  const multipart = new Blob([`--${boundary}\r\ncontent-type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name, parents: [folder], ...(appProperties ? { appProperties } : {}) })}\r\n--${boundary}\r\ncontent-type: ${mime}\r\n\r\n`, body, `\r\n--${boundary}--`]);
   return api(`${UPLOAD}/files?uploadType=multipart`, { method: "POST", headers: { "content-type": `multipart/related; boundary=${boundary}` }, body: multipart });
 }
 

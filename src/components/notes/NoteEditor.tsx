@@ -104,8 +104,8 @@ export function NoteEditor({ note, all, options, nameOf, onOpen, onNew, compact,
   async function remove() {
     if (unsaved.current) await store();
     onList();
-    await patch({ deleted: true });
-    toast(t("notes.deleted"), 8000, { label: t("dnd.undo"), run: () => void db.notes.update(note.id, { deleted: false, updatedAt: Date.now() }) });
+    await patch({ deleted: true }); diskSoon("", 60);
+    toast(t("notes.deleted"), 8000, { label: t("dnd.undo"), run: () => void db.notes.update(note.id, { deleted: false, updatedAt: Date.now() }).then(() => diskSoon("", 60)) });
   }
 
   const save = async () => { const r = await giveFile(titled(title), body); if (r === "saved") toast(t("notes.fileSaved")); };

@@ -3,6 +3,7 @@
  * .md file, a PDF is a PDF and a folder is a folder, so Obsidian or any editor can open the same place. What goes where, and
  * what happens when both sides changed, is in mirror.ts. The handle and the lists stay on this device (kv "cloud.*").
  */
+import { numberedFile } from "../util/numbered";
 import { db, getKV, setKV } from "../db/db";
 import { folderLinkSupported, type CourseLike } from "./folderLink";
 import { folderKey, low, pathThere, settleMirror, syncMirror, writeAgain, type DiskState, type Entry, type Listing, type Side, type Store } from "./mirror";
@@ -75,7 +76,7 @@ export function diskStore(root: DiskDir): Store {
         const src = await dirAt(root, a), dst = await dirAt(root, b, true), kids: (DiskDir | DiskFile)[] = []; for await (const e of src.values()) kids.push(e);
         for (const e of kids) {
           if (e.kind === "directory") { await go(joinPath(a, e.name), joinPath(b, e.name)); continue; }
-          const has = await names(dst), ext = e.name.match(/\.[^.]+$/)?.[0] ?? "", base = e.name.slice(0, e.name.length - ext.length); let n = e.name, i = 2; while (has.has(low(n))) n = `${base} (${i++})${ext}`;
+          const has = await names(dst), n = numberedFile(e.name, (x) => has.has(low(x)));
           try { out.push([joinPath(a, e.name), entry(joinPath(b, n), await moveFile(src, e, dst, n))]); } catch (x) { console.warn("folder move", (x as Error).name); } // open in another program: it stays where it was
         }
         await rmdir(a).catch(() => false);

@@ -4,6 +4,7 @@
  * into the notebook's folder, under its course. Before every writing the file is looked at once more: when it is not the
  * version this copy was made from, nothing is written and the student chooses. Files are never deleted.
  */
+import { numbered } from "../util/numbered";
 import { db, getKV, setKV } from "../db/db";
 import { getDisk, namedCourses, newPath, type DiskDir, type DiskFile } from "../notes/disk";
 import { folderLinks, placeOf } from "../notes/folderLink";
@@ -37,7 +38,7 @@ async function writeTo(h: DiskFile, bytes: Blob): Promise<File> { const w = awai
 /** A name nobody has in that folder; Windows and Mac do not tell "A.pdf" from "a.pdf". */
 async function freeName(dir: DiskDir, bare: string) {
   const has = new Set<string>(); for await (const e of dir.values()) has.add(e.name.normalize("NFC").toLowerCase());
-  let n = `${bare}.pdf`, i = 2; while (has.has(n.toLowerCase())) n = `${bare} (${i++}).pdf`; return n;
+  return numbered(bare, (n) => has.has(n.toLowerCase()), ".pdf");
 }
 const knownOf = (rec: MyFile): { size: number; mod: number } => rec.disk ?? { size: rec.size, mod: rec.lastModified ?? 0 };
 const differs = (f: File, k: { size: number; mod: number }) => f.size !== k.size || f.lastModified !== k.mod;

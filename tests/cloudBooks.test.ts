@@ -26,6 +26,7 @@ class Cloud implements CloudPlace {
   async upload(parent: PlaceNode | null, name: string, data: Blob, old?: PlaceNode) { this.calls.push("up"); if (old && String(this.nodes.get(old.id)?.ver) !== old.ver) return null; const id = old?.id ?? `id${++clock}`; this.nodes.set(id, { id, up: old ? this.nodes.get(old.id)!.up : parent?.id ?? "", name: old ? this.nodes.get(old.id)!.name : name, data, ver: ++clock, mod: 1 }); return this.node(id); }
   async folder(parent: PlaceNode | null, name: string) { const id = `id${++clock}`; this.nodes.set(id, { id, up: parent?.id ?? "", name, ver: 0, mod: 1 }); return this.node(id); }
   async move(n: PlaceNode, parent: PlaceNode | null, name: string) { this.calls.push("move"); Object.assign(this.nodes.get(n.id)!, { up: parent?.id ?? "", name }); return this.node(n.id); }
+  async trash(n: PlaceNode) { this.nodes.delete(n.id); }
   async drop(n: PlaceNode) { if ([...this.nodes.values()].some((x) => x.up === n.id)) return false; this.nodes.delete(n.id); return true; }
   all() { return [...this.nodes.values()].filter((n) => n.data || ![...this.nodes.values()].some((x) => x.up === n.id)).map((n) => this.pathOf(n.id) + (n.data ? "" : "/")).sort(); }
   text(path: string) { return this.nodes.get(this.at(path)!)!.data!.text(); }
@@ -83,9 +84,9 @@ describe("notebooks in the cloud", () => {
   it("a file put there by another app comes in, and one another device is writing now waits for its name", async () => {
     cloud.put("מבני נתונים/מבחוץ.md", "hi"); cloud.nodes.get(cloud.put("מבני נתונים/עכשיו.md", "x"))!.mod = Date.now(); await sync(); expect((await notesIn("ds")).map((n) => n.title)).toEqual(["מבחוץ"]); await syncBooks(p, { now: Date.now() + 300_000 }); expect((await notesIn("ds")).length).toBe(2);
   });
-  it("changed there and here: nothing is overwritten, and what is deleted here stays there", async () => {
+  it("changed there and here: nothing is overwritten, and what is deleted here goes from there", async () => {
     const n = await note("ds", "n", "one"); await sync(); const id = cloud.at("מבני נתונים/n.md")!; cloud.nodes.get(id)!.data = new Blob(["theirs"]); cloud.nodes.get(id)!.ver = ++clock; await db.notes.update(n.id, { body: "mine", updatedAt: Date.now() + 5 }); expect((await sync()).clashes).toBe(1); expect(await cloud.text("מבני נתונים/n.md")).toBe("theirs"); expect((await db.notes.get(n.id))!.body).toBe("mine"); expect((await cloudMap())[n.id].clash).toBe(true);
-    await db.notes.update(n.id, { deleted: true, updatedAt: Date.now() + 9 }); await both(); expect(cloud.all()).toEqual(["מבני נתונים/n.md"]); expect((await notesIn("ds")).filter((x) => !x.deleted)).toEqual([]);
+    await db.notes.update(n.id, { deleted: true, updatedAt: Date.now() + 9 }); await both(); expect(cloud.all()).toEqual(["מבני נתונים/"]); expect((await notesIn("ds")).filter((x) => !x.deleted)).toEqual([]);
   });
   it("a failure in the middle loses nothing and doubles nothing", async () => {
     for (const x of ["a", "b", "c"]) await note("ds", x, x); const real = cloud.upload.bind(cloud); let k = 0; cloud.upload = async (...a) => { if (++k === 2) throw new Error("Google Drive 500"); return real(...a); };
@@ -95,12 +96,12 @@ describe("notebooks in the cloud", () => {
     await setKV(BOOKS_ON, false); await setKV(FILES_ON, true); await db.myFiles.put(pdf("aaaaaaaa")); await syncFiles(p); expect(bin.size).toBe(1); await setKV(BOOKS_ON, true); await db.myFiles.put(pdf("bbbbbbbb")); await sync(); await sync();
     expect(bin.size).toBe(1); expect(Object.values(json.get(FILES_INDEX)!.data as object).every((e) => !e.deleted)).toBe(true); await setKV(BOOKS_ON, false); await syncFiles(p); expect(bin.size).toBe(2); expect(await db.myFiles.count()).toBe(2);
   });
-  it("a PDF or a page deleted on one device goes from the other, and does not come back; the file in the cloud stays", async () => {
+  it("a PDF or a page deleted on one device goes from the other, and from the cloud, and does not come back", async () => {
     await db.myFiles.bulkPut([pdf("aaaaaaaa"), pdf("bbbbbbbb", { paper: "lines" })]); await both(); expect(await db.myFiles.count()).toBe(2);
     await on("pc"); const was = (await db.myFiles.get("aaaaaaaa"))!; await db.myFiles.bulkDelete(["aaaaaaaa", "bbbbbbbb"]); expect((await sync()).news).toBe(true); await on("phone"); await sync(); expect(await db.myFiles.count()).toBe(0);
-    await both(); expect(await db.myFiles.count()).toBe(0); await on("tablet"); await sync(); expect(await db.myFiles.count()).toBe(0); expect(cloud.all()).toHaveLength(2); // a new device doesn't bring it either
+    await both(); expect(await db.myFiles.count()).toBe(0); await on("tablet"); await sync(); expect(await db.myFiles.count()).toBe(0); expect(cloud.all()).toEqual(["מבני נתונים/"]); // a new device doesn't bring it either
     // "Undo" on the device that deleted it, after the others already heard.
-    await on("pc"); await db.myFiles.put(was); await sync(); expect(await db.myFiles.count()).toBe(1); await on("phone"); await sync(); expect((await db.myFiles.toArray()).map((f) => f.id)).toEqual(["aaaaaaaa"]); await both(); expect(await db.myFiles.count()).toBe(1); expect(cloud.all()).toHaveLength(2);
+    await on("pc"); await db.myFiles.put(was); await sync(); expect(await db.myFiles.count()).toBe(1); await on("phone"); await sync(); expect((await db.myFiles.toArray()).map((f) => f.id)).toEqual(["aaaaaaaa"]); await both(); expect(await db.myFiles.count()).toBe(1); expect(cloud.all()).toEqual(["מבני נתונים/aaaaaaaa.pdf"]);
   });
   it("deleted on one device and written on in another: what was written stays, on both", async () => {
     const ink = async (t: string, at: number) => { const f = (await db.myFiles.get("aaaaaaaa"))!, b = new Blob([`%PDF-1.7 ${t}`]); await db.myFiles.put({ ...f, blob: b, size: b.size, lastModified: at, edited: at }); };

@@ -6,6 +6,7 @@
 import { db, getKV, setKV } from "../db/db";
 import type { MyFile } from "./myFiles";
 import { findByTitle, wikiLinks, type Note } from "./notes";
+import { numbered } from "../util/numbered";
 
 /** Notes that belong to no course. */
 export const GENERAL = "general";
@@ -105,7 +106,7 @@ export async function createNote(x: { id?: string; courseId: string; notebookId?
   return n;
 }
 /** A free name next to the others: "Notes", then "Notes (2)". */
-export function freeTitle(title: string, taken: string[]): string { const has = new Set(taken.map(norm)); let t = title, i = 2; while (has.has(norm(t))) t = `${title} (${i++})`; return t; }
+export function freeTitle(title: string, taken: string[]): string { const has = new Set(taken.map(norm)); return numbered(title, (t) => has.has(norm(t))); }
 export async function duplicateNote(id: string): Promise<Note | null> {
   const n = await db.notes.get(id); if (!n) return null;
   const taken = (await notesIn(bookOf(n))).filter((x) => !x.deleted).map((x) => x.title);

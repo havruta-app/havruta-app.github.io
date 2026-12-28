@@ -7,6 +7,7 @@
  */
 import { db } from "../db/db";
 import { diskSoon } from "./disk";
+import { numbered } from "../util/numbered";
 import type { MyFile } from "./myFiles";
 import { addFolder, bookOf, cleanFolder, filesIn, foldersKv, GENERAL, inside, joinPath, lastOf, moveFolder, moveNote, notesIn, parentOf, placeIn } from "./tree";
 
@@ -35,7 +36,7 @@ export async function linkBook(id: string, courseId: string | undefined) {
     await db.myFiles.where("notebookId").equals(id).modify({ courseId: goal ?? GENERAL });
   });
 }
-/** Takes an extra notebook away. `keep`: what is in it goes to a folder of the general notebook. Files in a folder on the computer or in the cloud are not deleted. */
+/** Takes an extra notebook away. `keep`: what is in it goes to a folder of the general notebook. In the cloud its files go to the trash; in a folder on the computer they stay. */
 export async function removeBook(id: string, title: string, keep: boolean) {
   if (keep) { const name = await freeFolder(GENERAL, cleanFolder(title.replace(/\//g, "-")) || "Notebook"); await moveFolder(id, "", name, GENERAL); }
   const now = Date.now();
@@ -55,9 +56,7 @@ export async function folderPaths(book: string): Promise<string[]> {
 }
 /** The path, or the first with a number after it that is not taken: "Week 1 (2)". */
 export async function freeFolder(book: string, path: string): Promise<string> {
-  const has = new Set((await folderPaths(book)).map((p) => p.toLowerCase())); let p = path, i = 2;
-  while (has.has(p.toLowerCase())) p = joinPath(parentOf(path), `${lastOf(path)} (${i++})`);
-  return p;
+  const has = new Set((await folderPaths(book)).map((p) => p.toLowerCase())); return joinPath(parentOf(path), numbered(lastOf(path), (n) => has.has(joinPath(parentOf(path), n).toLowerCase())));
 }
 export type Thing = { kind: "note" | "file"; id: string; book: string; folder: string } | { kind: "folder"; book: string; path: string };
 /** May this be dropped there? Not where it is already, and a folder not into itself or anything under it. */

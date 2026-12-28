@@ -5,6 +5,7 @@
  * One deleted in Havruta goes from the student's other devices too: the list says so (`dead`), and only the file in the cloud stays.
  * A small list next to the files says which file belongs to which record, so all devices speak of the same one.
  */
+import { numbered } from "../util/numbered";
 import { db, getKV, setKV } from "../db/db";
 import { isDemo } from "../demo/mode";
 import type { MyFile } from "../notes/myFiles";
@@ -30,7 +31,7 @@ export async function syncPdfs(p: CloudProvider, now = Date.now()): Promise<Pdfs
   const at = (path: string) => there.get(path.normalize("NFC").toLowerCase());
   const { courseName } = await import("../courses/prefs"), { matchCourse } = await import("../notes/folderLink"), courses = (await db.courses.toArray()).map((c) => ({ ...c, alias: courseName(c) }));
   const folderOf = (courseId: string) => Object.values({ ...index, ...mine }).find((e) => e.courseId === courseId)?.path.split("/")[0] ?? safeFileName(courses.find((c) => c.id === courseId)?.alias ?? "Havruta");
-  const free = (f: MyFile) => { const dir = folderOf(f.courseId), bare = safeFileName(f.name.replace(/\.pdf$/i, "")); let path = `${dir}/${bare}.pdf`, i = 2; while (at(path)) path = `${dir}/${bare} (${i++}).pdf`; return path; };
+  const free = (f: MyFile) => { const dir = folderOf(f.courseId), bare = safeFileName(f.name.replace(/\.pdf$/i, "")); return `${dir}/${numbered(bare, (n) => !!at(`${dir}/${n}`), ".pdf")}`; };
   const send = async (f: MyFile, path: string, old?: CloudPdf) => {
     if (f.size > MAX_PDF) { r.skipped++; return; }
     const x = await p.putPdf!(path, f.blob, old?.ref); there.set(x.path.normalize("NFC").toLowerCase(), x);

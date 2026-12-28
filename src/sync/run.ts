@@ -13,7 +13,7 @@ import { db, dropOrphanCourses, getKV, setKV } from "../db/db";
 import { isDemo } from "../demo/mode";
 import i18n, { i18nReady } from "../i18n";
 import { backoffMs } from "./backoff";
-import { FilesSync } from "./blobs";
+import { FilesSync, pruneDue } from "./blobs";
 import { CHECK, describe, getMeta, mayWrite, me, setMeta, type Me } from "./device";
 import { MANIFEST, Revoked, Stopped, SyncEngine, vaultInCloud, type Result, type ShardStore } from "./engine";
 import { keepNewCode, oldKey } from "./join";
@@ -41,7 +41,7 @@ export async function kit(p?: CloudProvider | null): Promise<Kit> {
 }
 const keyOf = (keys: Keys) => (epoch: number) => (epoch === keys.epoch ? keys.shard : oldKey(epoch));
 const booksOn = async (p: CloudProvider) => !!p.books && (await getKV<boolean>("settings.syncBooks", false));
-export const filesOf = async (k: Kit, o: { folders?: Set<string>; inline?: number } = {}) => new FilesSync({ db, store: k.store, keys: k.keys, keyOf: keyOf(k.keys), me: k.me.id, books: await booksOn(k.p), ...o });
+export const filesOf = async (k: Kit, o: { folders?: Set<string>; inline?: number; goneOnly?: boolean } = {}) => new FilesSync({ db, store: k.store, keys: k.keys, keyOf: keyOf(k.keys), me: k.me.id, books: await booksOn(k.p), ...o });
 
 /** Another cloud, or another account in it: what was agreed on belongs to the one before. */
 async function settleIn(place: string) {
@@ -59,7 +59,7 @@ interface Opts extends SyncOptions { only?: string[]; changed?: string[]; /** In
 export async function syncV2(p: CloudProvider, o: Opts = {}): Promise<SyncResult> {
   const step = (x: Opts) => withTabLock(LOCK, () => once(p, x), { wait: true }), r = (await step({ ...o, tell: true }))!; start(); if (r.foreign) return r;
   while (filesLeft) { await sendFiles(); await step({ quiet: true, only: [], changed: [FILES] }); if (r.files) r.files.up += sentNow; if (filesLeft && !sentNow) break; }
-  await heavy(p, r); return r;
+  await heavy(p, r); if ((await dirtyShards(db)).includes(FILES)) await step({ quiet: true, only: [], changed: [FILES] }); return r; // what was deleted in the notebooks
 }
 
 /** Files still to be sent, and how many the last round sent. */
@@ -94,7 +94,9 @@ async function once(p: CloudProvider, o: Opts): Promise<SyncResult> {
     if (o.replace) { // the others' epoch is passed, so what is left of theirs is never taken for ours
       const there = await vaultInCloud(k.store), at = Math.max(k.keys.epoch, there?.epoch ?? 0) + 1; await setMeta("keyEpoch", at); k = { ...k, keys: await makeKeys(internals.raw()!, at) };
     }
-    const files = (await getKV<boolean>(FILES_ON, false)) ? await filesOf(k, { folders: o.quiet ? await linked() : await phoneFolders(), inline: SMALL }) : undefined, secrets = await getKV<boolean>("settings.syncVault", true);
+    const carries = await getKV<boolean>(FILES_ON, false), files = carries ? await filesOf(k, { folders: o.quiet ? await linked() : await phoneFolders(), inline: SMALL }) : (await booksOn(p)) ? await filesOf(k, { goneOnly: true }) : undefined, how = !files ? "" : carries ? "all" : "gone", secrets = await getKV<boolean>("settings.syncVault", true);
+    if ((await getMeta("filesHow", how)) !== how) { const { [FILES]: _, ...rest } = await getMeta<Record<string, unknown>>("known", {}); await setMeta("known", rest); } await setMeta("filesHow", how); // turned on now: the list is read from its start
+    if (files && (await pruneDue(db, Date.now()))) await setMeta("say", [...new Set([...(await getMeta<string[]>("say", [])), FILES])]); // the list is read first, so nothing still on it goes
     const had = (await getKV<Record<string, { ct: string }>>("vault.secrets", {}));
     engine = new SyncEngine({ db, store: k.store, keys: k.keys, oldKey, id: k.me.id, replace: o.replace, secrets, files, copyTitle,
       device: () => k.me, wrap: async () => { const m = await db.kv.get("vault.meta"); return m ? { meta: m.value as VaultMeta, at: m.updatedAt } : null; } });
@@ -103,7 +105,8 @@ async function once(p: CloudProvider, o: Opts): Promise<SyncResult> {
     catch (e) { if (!(e instanceof WrongKey)) throw e; const out = await foreign(); if (await keepNewCode(k.store).catch(() => false) && !leaving && !o.replace) await askNewCode(); return out; }
     await afterwards(r, k, had);
     const out: SyncResult = { pulled: r.pulled.length > 0, foreign: false };
-    if (files) { out.files = { up: files.up, down: files.down, gone: files.gone, skipped: files.skipped }; if (files.looked) await setMeta("filesSkipped", files.skipped); }
+    await files?.prune().catch((e) => console.warn("blobs", (e as Error).message));
+    if (files && carries) { out.files = { up: files.up, down: files.down, gone: files.gone, skipped: files.skipped }; if (files.looked) await setMeta("filesSkipped", files.skipped); }
     filesLeft = files?.left ?? 0; if (!o.tell && newestFor(r.manifest, k.me.id) > (r.manifest.devices[k.me.id]?.saw ?? 0)) tellSoon();
     await db.syncOutbox.bulkDelete(noted);
     await say({ state: "ok", ...(r.bad.length ? { bad: r.bad } : {}) });
@@ -146,6 +149,7 @@ async function heavy(p: CloudProvider, out: SyncResult = { pulled: false }) {
   if (await getMeta(CHECK, 0)) return; await setMeta("heavyAt", Date.now()); let news = false;
   if (books) try { out.books = await (await import("../notes/cloudBooks")).syncBooks(p); news = !!out.books?.news; } catch (e) { out.booksError = e; console.warn("books sync failed", e); }
   else try { out.pdfs = await withTabLock("havruta-pdfs", async () => (await import("../cloud/pdfs")).syncPdfs(p), { wait: true }); news = !!out.pdfs?.news; } catch (e) { out.pdfsError = e; console.warn("pdf sync failed", e); }
+  if (on && (await dirtyShards(db)).includes(FILES)) listFiles();
   if (news) try { const k = await kit(p), w = await line(k.keys, k.me.id); if (w) await ping(w, k.keys, { type: "shard", shard: BOOKS, deviceId: k.me.id, ts: Date.now() }); } catch { /* they find it at their next look */ }
 }
 let heavyJob: Promise<void> | null = null, heavyAgain = false;

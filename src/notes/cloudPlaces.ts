@@ -4,6 +4,7 @@ import * as dbx from "../cloud/dropbox";
 import * as od from "../cloud/onedrive";
 import { errorTag } from "../cloud/errors";
 import { CloudConflict, type CloudPlace, type PlaceNode } from "../cloud/types";
+import { numberedFile } from "../util/numbered";
 import { stopOr } from "../util/timeout";
 import { joinPath, parentOf } from "./tree";
 
@@ -12,51 +13,57 @@ const ok = async (name: string, res: Response) => { if (!res.ok) throw new Error
 const json = (method: string, body: unknown): RequestInit => ({ method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 
 /**
- * Google Drive. Havruta sees only files it made, so a folder that looks empty may hold a file the student put there: it is
- * marked and not listed any more, and never deleted.
+ * Google Drive. Every file carries the id of its note or file (`havrutaId`), so it is known on every device whatever its
+ * name is and whatever became of the list. Havruta sees only files it made, so what is taken away goes to Drive's trash
+ * and is never erased: a folder may hold a file the student put there.
  */
 export async function drivePlace(): Promise<CloudPlace> {
   type File = gd.DriveFile & { mimeType?: string; appProperties?: Record<string, string>; createdTime?: string };
-  const API = "https://www.googleapis.com/drive/v3/files", FIELDS = "id,name,parents,md5Checksum,size,modifiedTime,createdTime,mimeType,appProperties", FOLDER = "application/vnd.google-apps.folder", LEFT = "havrutaLeft";
+  const API = "https://www.googleapis.com/drive/v3/files", FIELDS = "id,name,parents,md5Checksum,size,modifiedTime,createdTime,mimeType,appProperties", FOLDER = "application/vnd.google-apps.folder", LEFT = "havrutaLeft" /* an empty folder that versions until 12/2026 only hid */, TAG = "havrutaId";
   const root = await gd.findOrCreateFolder(ROOT, await gd.findOrCreateFolder("Havruta"));
-  const node = (f: File, path: string): PlaceNode => ({ path, id: f.id, size: Number(f.size ?? 0), mod: Date.parse(f.modifiedTime ?? "") || 0, ver: f.md5Checksum ?? f.modifiedTime, ...(f.mimeType === FOLDER ? { dir: true } : {}) });
+  const node = (f: File, path: string): PlaceNode => ({ path, id: f.id, size: Number(f.size ?? 0), mod: Date.parse(f.modifiedTime ?? "") || 0, ver: f.md5Checksum ?? f.modifiedTime, ...(f.mimeType === FOLDER ? { dir: true } : f.appProperties?.[TAG] ? { tag: f.appProperties[TAG] } : {}) });
   const call = async (url: string, init?: RequestInit) => ok("Google Drive", await gd.api(url, init));
   const get = async (id: string) => { const res = await gd.api(`${API}/${id}?fields=${FIELDS},trashed`); if (res.status === 404) return null; const f = (await (await ok("Google Drive", res)).json()) as File & { trashed?: boolean }; return f.trashed ? null : f; };
-  const left = new Map<string, File>();
   const patch = async (id: string, body: unknown, query = "") => (await call(`${API}/${id}?fields=${FIELDS}${query}`, json("PATCH", body))).json() as Promise<File>;
+  const trash = async (id: string) => { const res = await gd.api(`${API}/${id}?fields=id`, json("PATCH", { trashed: true })); if (res.status !== 404) await ok("Google Drive", res); };
+  /** Asked again right before: another device may have put something in it a moment ago. */
+  const drop = async (id: string) => { if ((await gd.every(`'${id}' in parents and trashed=false`, "id")).length) return false; await trash(id); return true; };
   return {
+    own: true,
     async tree() {
-      const kids = new Map<string, File[]>(), out: PlaceNode[] = []; left.clear();
+      const kids = new Map<string, File[]>(), out: PlaceNode[] = [], left: string[] = [];
       for (const f of (await gd.every("trashed=false", FIELDS)) as File[]) for (const p of f.parents ?? []) kids.set(p, [...(kids.get(p) ?? []), f]);
       const walk = (ids: string[], at: string, depth: number): boolean => {
         const used = new Map<string, string[]>(); let some = false;
         for (const f of ids.flatMap((id) => kids.get(id) ?? []).sort((a, b) => (a.createdTime ?? "").localeCompare(b.createdTime ?? "") || a.id.localeCompare(b.id))) {
           const name = f.name.replace(/[/\\]/g, "_").trim() || "_", k = `${f.mimeType === FOLDER ? "d" : "f"}${name.toLowerCase()}`;
           if (f.mimeType === FOLDER) { used.set(k, [...(used.get(k) ?? []), f.id]); if (used.get(k)!.length === 1) out.push(node(f, joinPath(at, name))); }
-          else if (!f.mimeType?.startsWith("application/vnd.google-apps")) { some = true; let n = name, i = 2; while (used.has(`f${n.toLowerCase()}`)) n = name.replace(/(\.[^.]*)?$/, (e) => ` (${i++})${e}`); used.set(`f${n.toLowerCase()}`, []); out.push(node(f, joinPath(at, n))); } // Drive allows two files of one name
+          else if (!f.mimeType?.startsWith("application/vnd.google-apps")) { some = true; const n = numberedFile(name, (x) => used.has(`f${x.toLowerCase()}`)); used.set(`f${n.toLowerCase()}`, []); out.push(node(f, joinPath(at, n))); } // Drive allows two files of one name
         }
         // Two devices may have made the same folder at once: it is read as one.
-        if (depth < 9) for (const [k, l] of used) if (k[0] === "d") { const i = out.findIndex((x) => x.dir && x.id === l[0]), path = out[i].path, had = walk(l, path, depth + 1), f = [...kids.values()].flat().find((x) => x.id === l[0])!; if (f.appProperties?.[LEFT] && !had) { left.set(path.toLowerCase(), f); out.splice(out.findIndex((x) => x.id === l[0]), 1); } else some = true; }
+        if (depth < 9) for (const [k, l] of used) if (k[0] === "d") { const i = out.findIndex((x) => x.dir && x.id === l[0]), path = out[i].path, had = walk(l, path, depth + 1), f = [...kids.values()].flat().find((x) => x.id === l[0])!; if (f.appProperties?.[LEFT] && !had) { left.push(f.id); out.splice(out.findIndex((x) => x.id === l[0]), 1); } else some = true; }
         return some;
       };
-      walk([root], "", 0); return out;
+      walk([root], "", 0); for (const id of left) await drop(id); return out;
     },
     async look(n) { const f = await get(n.id); return f && node(f, n.path); },
     blob: async (n) => (await call(`${API}/${n.id}?alt=media`)).blob(),
-    async upload(parent, name, data, old) {
+    async upload(parent, name, data, old, tag) {
       if (old) { const f = await get(old.id); if (!f || (f.md5Checksum ?? f.modifiedTime) !== old.ver) return null; }
-      const res = await ok("Google Drive", await gd.upload(name, parent?.id ?? root, data, data.type || "application/octet-stream", old?.id)), f = await get(((await res.json()) as File).id);
+      const res = await ok("Google Drive", await gd.upload(name, parent?.id ?? root, data, data.type || "application/octet-stream", old?.id, tag ? { [TAG]: tag } : undefined)), f = await get(((await res.json()) as File).id);
       return f && node(f, joinPath(parent?.path ?? "", name));
     },
     async folder(parent, name) {
-      const path = joinPath(parent?.path ?? "", name), was = left.get(path.toLowerCase()); if (was) { left.delete(path.toLowerCase()); return node(await patch(was.id, { appProperties: { [LEFT]: null } }), path); }
+      const path = joinPath(parent?.path ?? "", name);
       return node((await (await call(`${API}?fields=${FIELDS}`, json("POST", { name, mimeType: FOLDER, parents: [parent?.id ?? root] }))).json()) as File, path);
     },
     async move(n, parent, name) {
       const to = parent?.id ?? root, f = await get(n.id); if (!f) throw new Error("Google Drive 404");
       const from = (f.parents ?? []).filter((p) => p !== to); return node(await patch(n.id, { name }, from.length ? `&addParents=${to}&removeParents=${from.join(",")}` : ""), joinPath(parent?.path ?? "", name));
     },
-    async drop(n) { await patch(n.id, { appProperties: { [LEFT]: "1" } }); return true; },
+    async mark(n, tag) { await patch(n.id, { appProperties: { [TAG]: tag } }); },
+    trash: (n) => trash(n.id),
+    drop: (n) => drop(n.id),
   };
 }
 
@@ -85,6 +92,7 @@ export async function dropboxPlace(): Promise<CloudPlace> {
       return node(res.status === 409 ? ((await (await ok("Dropbox", await ask("get_metadata", { path: at(path) }))).json()) as Entry) : (((await (await ok("Dropbox", res)).json()) as { metadata: Entry }).metadata), path, true);
     },
     async move(n, parent, name) { const path = joinPath(parent?.path ?? "", name); return node(((await (await ok("Dropbox", await ask("move_v2", { from_path: at(n.path), to_path: at(path), autorename: false }))).json()) as { metadata: Entry }).metadata, path, n.dir); },
+    async trash(n) { const res = await ask("delete_v2", { path: n.id }); if (res.status !== 409) await ok("Dropbox", res); }, // its deleted files can be brought back for a month
     async drop(n) { if ((await list(at(n.path), false)).length) return false; await ok("Dropbox", await ask("delete_v2", { path: at(n.path) })); return true; },
   };
 }
@@ -114,6 +122,7 @@ export async function onedrivePlace(): Promise<CloudPlace> {
     },
     folder: async (parent, name) => { const id = item(parent?.id ?? root); return node(await make(id, `${id}:`, name), joinPath(parent?.path ?? "", name)); },
     async move(n, parent, name) { return node((await (await ok("OneDrive", await od.graph(item(n.id), json("PATCH", { name, parentReference: { id: parent?.id ?? root } })))).json()) as od.Item, joinPath(parent?.path ?? "", name)); },
+    async trash(n) { const res = await od.graph(item(n.id), { method: "DELETE" }); if (res.status !== 404) await ok("OneDrive", res); }, // to the recycle bin
     async drop(n) { if ((await od.children(item(n.id))).length) return false; await ok("OneDrive", await od.graph(item(n.id), { method: "DELETE" })); return true; }, // to the recycle bin
   };
 }

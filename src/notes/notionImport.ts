@@ -4,6 +4,7 @@
  *  1. readExport: files → pages (names cleaned, nothing converted yet), with limits on size and number of files.
  *  2. toNotes: the chosen pages → notes, with links between them turned into [[links]].
  */
+import { numbered, unnumber } from "../util/numbered";
 export interface NotionPage {
   /** Where it was in the export; links point to it. */
   path: string;
@@ -252,9 +253,7 @@ export interface NewNote { title: string; body: string; unit?: string }
 
 /** A free title: "Week 1", "Week 1 (2)"… */
 export function freeTitle(title: string, taken: Set<string>, fallback: string): string {
-  const base = title || fallback;
-  let out = base;
-  for (let i = 2; taken.has(out.normalize("NFC").toLowerCase()); i++) out = `${base.slice(0, 74)} (${i})`;
+  const has = (x: string) => taken.has(x.normalize("NFC").toLowerCase()), base = title || fallback, { bare, n } = unnumber(base), out = has(base) ? numbered(`${bare.slice(0, 74)} (${Math.max(2, n + 1)})`, has) : base;
   taken.add(out.normalize("NFC").toLowerCase());
   return out;
 }

@@ -45,7 +45,7 @@ export function useActs({ book, folder, onShow, onFolder, onNote, onMove }: Tree
     const fixed = x.kind === "file" && x.file.source === "folder", move: MenuItem = { icon: "folderOpen", label: t("books.moveTo"), run: () => onMove({ kind: x.kind, id: x.id, book: book.id, folder: x.folder }, x.title) };
     if (x.kind === "note") return [{ icon: "pencil", label: t("notes.rename"), run: () => setNaming(x.id) }, move,
       { icon: "copy", label: t("notes.duplicate"), run: () => void duplicateNote(x.id).then((n) => n && onShow({ ...x, id: n.id })) }, { icon: "download", label: t("notes.saveMd"), run: () => void giveFile(x.title, x.note.body) },
-      { icon: "trash", label: t("notes.delete"), danger: true, run: () => { void db.notes.update(x.id, { deleted: true, updatedAt: Date.now() }); toast(t("notes.deleted"), 8000, { label: t("dnd.undo"), run: () => void db.notes.update(x.id, { deleted: false, updatedAt: Date.now() }) }); } }];
+      { icon: "trash", label: t("notes.delete"), danger: true, run: () => { const put = (deleted: boolean) => void db.notes.update(x.id, { deleted, updatedAt: Date.now() }).then(() => diskSoon("", 60)); put(true); toast(t("notes.deleted"), 8000, { label: t("dnd.undo"), run: () => put(false) }); } }];
     return [...(fixed ? [] : [{ icon: "pencil", label: t("notes.rename"), run: () => setNaming(x.id) }, move]), { icon: "trash", label: t("myNotes.delete"), danger: true, run: () => void dropFile(x.file) }];
   };
   const dropFile = async (f: FileRow) => {

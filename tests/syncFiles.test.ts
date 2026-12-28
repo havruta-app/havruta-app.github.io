@@ -1,5 +1,5 @@
 import "fake-indexeddb/auto";
-import { beforeEach, expect, it } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import type { MyFile } from "../src/notes/myFiles";
 import { farFiles, FilesSync, letGo } from "../src/sync/blobs";
 import { makeKeys } from "../src/sync/seal";
@@ -31,7 +31,7 @@ it("deleted on one device: gone on the other, and not brought back", async () =>
   await home.db.myFiles.put(file("file-1", "א", 5)); await settle([home, phone]); await phone.files.open("file-1");
   clock.now += DAY; await home.db.myFiles.delete("file-1"); await settle([home, phone], 2);
   expect(await phone.db.myFiles.count()).toBe(0); expect(await farFiles(phone.db)).toEqual([]);
-  clock.now += DAY; await settle([home, phone], 2); await home.db.myFiles.put(file("file-2", "ב", 5)); await home.sync(); expect(blobs()).toHaveLength(1); // the deleted one's content is swept once both know
+  clock.now += DAY; await settle([home, phone], 2); await home.db.myFiles.put(file("file-2", "ב", 5)); await home.sync(); await home.files.prune(); expect(blobs()).toHaveLength(1); // the deleted one's content is no use to anyone
 });
 it("written on two devices: both stay", async () => {
   await home.db.myFiles.put(file("file-1", "א", 5)); await settle([home, phone]); await phone.files.open("file-1");
@@ -42,7 +42,7 @@ it("written on two devices: both stay", async () => {
 it("written on again: the newer reaches a device that has it, and the old content goes a day later", async () => {
   await home.db.myFiles.put(file("file-1", "א", 5)); await settle([home, phone]); await phone.files.open("file-1");
   clock.now += DAY; await home.db.myFiles.put(file("file-1", "אב", 50)); await settle([home, phone], 2); expect(await text(phone, "file-1")).toBe("אב"); expect(blobs()).toHaveLength(2);
-  clock.now += 2 * DAY; await home.db.myFiles.put(file("file-9", "ט", 5)); await settle([home, phone], 2); expect(blobs()).toHaveLength(2);
+  clock.now += 2 * DAY; await home.db.myFiles.put(file("file-9", "ט", 5)); await settle([home, phone], 2); clock.now += DAY; await home.files.prune(); expect(blobs()).toHaveLength(2);
 });
 it("an office computer lets go of what isn't open, without deleting it anywhere", async () => {
   await home.db.myFiles.bulkPut([file("file-1", "א", 5), file("file-2", "ב", 5)]); await settle([home, phone]); await phone.files.open("file-1"); await phone.files.open("file-2");
@@ -82,4 +82,12 @@ it("a file taken out of a linked folder, or a copy of it deleted on the phone, g
   clock.now += 1000; await home.db.myFiles.delete("file-a"); const two = await go(home, out, "main"); await go(phone, two); expect((await farFiles(phone.db)).map((x) => x.id)).toEqual(["file-b", "file-c"]);
   await f(phone).open("file-b"); clock.now += 1000; await phone.db.myFiles.delete("file-b"); const three = await go(phone, two); expect(three["file:file-b"].deletedAt).toBeTruthy(); await go(home, three, "main"); expect(await home.db.myFiles.get("file-b")).toBeTruthy(); // the folder's own file is never touched
   await home.db.myFiles.clear(); const four = await go(home, three); expect(four["file:file-c"].deletedAt).toBeUndefined();
+});
+it("content nobody needs any more leaves the cloud: not at once, never while another file has the same, and asked for again when it failed", async () => {
+  await home.db.myFiles.bulkPut([file("file-1", "same", 5), file("file-2", "same", 5), file("file-3", "other", 5)]); await settle([home, phone]); expect(blobs()).toHaveLength(2);
+  await home.db.myFiles.bulkDelete(["file-1", "file-3"]); await home.sync(); await home.files.prune(); expect(blobs()).toHaveLength(2); // another device may be on its way to use it
+  clock.now += 20 * 60_000; const real = store.remove.bind(store); store.remove = async () => { throw new Error("Google Drive 500"); }; const warn = vi.spyOn(console, "warn").mockImplementation(() => {}); await home.files.prune(); expect(blobs()).toHaveLength(2); warn.mockRestore(); store.remove = real;
+  await home.files.prune(); expect(blobs()).toHaveLength(1); await phone.sync(); expect(await text(phone, "file-2").catch(() => null) ?? (await phone.files.open("file-2")).name).toBeTruthy();
+  // Brought back after its content left: it goes up again.
+  await home.db.myFiles.put(file("file-3", "other", 5)); await settle([home, phone]); expect(blobs()).toHaveLength(2); await phone.files.open("file-3"); expect(await text(phone, "file-3")).toBe("other");
 });

@@ -14,16 +14,19 @@ export class CloudNotConfigured extends Error {
 }
 
 /** One file or folder under Havruta/Notebooks. `id`: stays when it is moved. `ver`: changes with the content only. */
-export interface PlaceNode { path: string; id: string; dir?: boolean; size: number; mod: number; ver?: string }
+export interface PlaceNode { path: string; id: string; dir?: boolean; size: number; mod: number; ver?: string; /** Which note or file of Havruta's it is, where a file can carry such a mark. */ tag?: string }
 /** The notebooks in the cloud as real folders and files (notes/cloudPlaces.ts). Paths start inside Havruta/Notebooks; "" is that folder. */
 export interface CloudPlace {
+  /** Only what Havruta made can be seen there (Google Drive), so a file nobody knows is one of its own. */ own?: true;
   tree(): Promise<PlaceNode[]>;
   /** The file as it is now. */ look(n: PlaceNode): Promise<PlaceNode | null>;
   blob(n: PlaceNode): Promise<Blob>;
-  /** null: another device wrote it a moment ago. */ upload(parent: PlaceNode | null, name: string, data: Blob, old?: PlaceNode): Promise<PlaceNode | null>;
+  /** null: another device wrote it a moment ago. */ upload(parent: PlaceNode | null, name: string, data: Blob, old?: PlaceNode, tag?: string): Promise<PlaceNode | null>;
   folder(parent: PlaceNode | null, name: string): Promise<PlaceNode>;
   move(n: PlaceNode, parent: PlaceNode | null, name: string): Promise<PlaceNode>;
-  /** Takes an empty folder away. false: there is something in it. */ drop(n: PlaceNode): Promise<boolean>;
+  /** Writes on a file which note it is. */ mark?(n: PlaceNode, tag: string): Promise<void>;
+  /** A file that was deleted in Havruta: to the cloud's own trash, where it can still be found for a while. */ trash(n: PlaceNode): Promise<void>;
+  /** Takes an empty folder away, to the trash too. false: there is something in it. */ drop(n: PlaceNode): Promise<boolean>;
 }
 /** One PDF in the cloud. `rev` changes with its content. */
 export interface CloudPdf { path: string; ref: string; rev: string; size: number; mod: number }
