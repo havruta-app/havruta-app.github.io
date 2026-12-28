@@ -662,6 +662,11 @@
       "dropbox": "Apps/Havruta in your Dropbox",
       "folder": "Any folder, e.g. iCloud Drive (Chrome/Edge)"
     },
+    "keep": {
+      "gdrive": "A quick click to renew about once an hour (free, no server)",
+      "dropbox": "Connect once and stay connected, nothing to renew",
+      "onedrive": "Personal Microsoft account. Sign in again now and then"
+    },
     "folderName": "Folder on this computer",
     "notSetUp": "Not set up on this site yet",
     "notSetUpLong": "The site owner hasn't connected {{name}} yet (a free one-time registration). You can pick another option for now.",
@@ -6582,7 +6587,7 @@
     "sub": "Sync with Google (computer ↔ phone)",
     "backup": {
       "title": "The same Havruta on every device",
-      "body": "Courses, groups and progress are kept in your own Drive and reach your phone. For about an hour after signing in it updates by itself, then with one click."
+      "body": "Courses, groups and progress are kept in your own Drive and reach your phone. Sync runs by itself, and about once an hour a quick click renews it."
     },
     "calendar": {
       "title": "Classes, assignments and exams in Google Calendar",
@@ -6601,7 +6606,7 @@
     "lastCal": "Calendar: {{date}}",
     "off": "Google isn't set up on this copy of the site. You can connect your phone with a QR code, or pick another cloud below.",
     "demo": "The demo never connects to real accounts. In your own Havruta, Google's window opens here.",
-    "privacy": "Zero servers: everything is kept only in your own Google Drive. Moodle keys and grades are encrypted. The rest (courses, notes, groups) is a regular file only you can see. Havruta sees only files it created: no other file, and no email.",
+    "privacy": "Zero servers: everything is kept only in your own Google Drive. The sync is encrypted with your code, except the list of your devices. Only what you choose to keep as ordinary files, like notebooks, stays readable. Havruta sees only files it created: no other file, and no email.",
     "mail": "Want your university email too? It connects separately, through Outlook, and stays in your browser.",
     "mailLink": "Open Mail",
     "nextTitle": "Now bring it to your phone",
@@ -6694,34 +6699,30 @@
         "body": "Colors, course names and files you added now travel with your cloud backup."
       }
     },
-    "v21": {
-      "messages": {
-        "title": "Messages are understood, not just scanned",
-        "body": "Havruta tells a new exam from a moved one, a cancelled class or more time, knows that HW4 and Homework 4 are the same, and updates what is already in your calendar instead of adding it twice."
+    "v23": {
+      "sync": {
+        "title": "All your devices in sync, all of it encrypted",
+        "body": "Connect a cloud once on each device, and what you write on the computer reaches your open tablet and phone within seconds: notes, folders, flashcards and the focus timer. PDFs and writing pages too, if you tick copying files in the cloud settings. Deleting reaches them all, and a note changed in two places keeps both versions."
       },
-      "cancelled": {
-        "title": "A cancelled class is crossed out on that day only",
-        "body": "Approve it with one click and the other weeks stay. Open the class to bring it back."
+      "office": {
+        "title": "On a public computer, with nothing left behind",
+        "body": "In office mode Havruta locks by itself, and one click at the end deletes everything from that computer. You can also remove a device from afar and change your vault code."
       },
-      "mail": {
-        "title": "Emails reach the right course",
-        "body": "Even when the subject uses a short name for it. Wrong one? Pick the course, and next time will be better."
+      "notebooks": {
+        "title": "Notebooks of your own, and a pen for PDFs",
+        "body": "A new notebooks screen with folders and dragging, and pages for handwriting. Write, highlight and draw on any slides or PDF."
       },
-      "search": {
-        "title": "Search that gets what you meant",
-        "body": "Finds a course by its short name, other forms of a word, and even text typed with the wrong keyboard. It looks in course materials too."
+      "smart": {
+        "title": "A calendar and flashcards that save you work",
+        "body": "Exam moved or class cancelled? Havruta spots it in Moodle messages, and one click updates your calendar. And flashcards come back when it is really worth reviewing them."
       },
-      "recordings": {
-        "title": "More recordings are found by themselves",
-        "body": "Also when the link goes to Drive or an unknown site. Something got in by mistake? Press \"Not a recording\"."
+      "settings": {
+        "title": "Settings where you can find everything",
+        "body": "Six clear categories and a quick search. Google Drive is calmer too: no window on every refresh, just a click to renew about once an hour."
       },
-      "cards": {
-        "title": "Flashcards that come back at the right time",
-        "body": "A new review engine: fewer needless repeats, and each button says when the card returns. After 100 answers the schedule fits itself to you."
-      },
-      "planner": {
-        "title": "A study plan that is not all on the last evening",
-        "body": "Work is spread over several days, with a spare day before an exam, and the focus timer teaches it how long things really take you."
+      "firefox": {
+        "title": "The extension is on Firefox too",
+        "body": "Install it with one click from the Firefox store on a computer, just like in Chrome and Edge."
       }
     }
   },

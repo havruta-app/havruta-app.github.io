@@ -165,7 +165,7 @@ export default function LockForm({ had, way, startBridge, onAbout }: { had: bool
           </Button>
           {!exists && restorable.length > 0 && (!showRestore
             ? <Button type="button" variant="subtle" className="w-full" onClick={() => setShowRestore(true)}><AppIcon n="cloud" /> {t("lock.restore")}</Button>
-            : <div className="grid grid-cols-1 animate-fade-up gap-2 sm:grid-cols-2">{restorable.map((p) => <Button key={p.id} type="button" variant="subtle" onClick={() => restore(p)}>{providerLabel(p, t)}</Button>)}</div>)}
+            : <div className="grid grid-cols-1 animate-fade-up gap-2 sm:grid-cols-2">{restorable.map((p) => <Button key={p.id} type="button" variant="subtle" onClick={() => restore(p)}><span className="min-w-0">{providerLabel(p, t)}{p.id !== "folder" && <span data-keep={p.id} className="block text-xs font-normal leading-snug text-slate-500">{t(`cloud.keep.${p.id}`)}</span>}</span></Button>)}</div>)}
           {exists && !forgot && (
             <button type="button" className="w-full text-center text-xs text-slate-500 hover:underline" onClick={() => setForgot(true)}>{t(fresh ? "lock.forgotNew" : "lock.forgot")}</button>
           )}

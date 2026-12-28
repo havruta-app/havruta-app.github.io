@@ -30,6 +30,7 @@ describe("what's new after an update", () => {
     expect(await unseenSince()).toBeNull(); expect([...store.values()]).toEqual([RELEASE]);
     exists.mockResolvedValue(true); expect(await unseenSince(), "after choosing a code").toBeNull();
   });
+  it("someone from the last published release gets one short list", () => { const l = releasesSince("2.0.0"); expect(l).toHaveLength(1); expect(l[0].items.length).toBeLessThanOrEqual(6); });
   it("the demo neither shows nor remembers anything", async () => { demo.mockReturnValue(true); exists.mockResolvedValue(true); expect(await unseenSince()).toBeNull(); expect(store.size).toBe(0); });
   it("an older number shows the releases in between", async () => { store.set("havruta.seenVersion", "1.0.0"); expect(await unseenSince()).toBe("1.0.0"); expect(releasesSince("1.0.0").length).toBeGreaterThan(0); });
 });

@@ -37,6 +37,7 @@ test("with a cloud: its state in one row, the rest behind one line, and one plac
   const cloud = p.locator("#set-cloud"); await expect(cloud.locator("[data-fold-state]")).toContainText("Dropbox"); await expect(cloud.getByRole("button", { name: "סנכרון עכשיו" })).toBeVisible(); await expect(cloud.getByRole("radiogroup")).toBeHidden(); await expect(cloud.getByRole("button", { name: "ניתוק" })).toBeHidden();
   await expect(p.locator("#set-devices [data-fold-state]")).toContainText("מכשיר אחד"); await shot(p, "on-1280");
   await cloud.locator("[data-cloud-more] > summary").click(); await expect(cloud.getByRole("radiogroup")).toBeVisible(); await expect(cloud.getByRole("button", { name: "ניתוק" })).toBeVisible();
+  await expect(cloud.locator("[data-keep=dropbox]")).toHaveText("מתחברים פעם אחת ונשארים מחוברים בלי חידוש"); await expect(cloud.locator("[data-keep=onedrive]")).toBeVisible();
   for (const name of ["החלף PIN לכספת", "נתק ומחק הכול מהמחשב הזה"]) await expect(p.getByRole("button", { name })).toHaveCount(0);
   await p.setViewportSize({ width: 360, height: 760 }); await settle(p, 800); await expectNoOverflow(p, "sync at 360"); await expect(p.locator("[data-clash-pref]")).toBeVisible(); await shot(p, "on-360");
   await p.locator("[data-cat=data]").click(); for (const name of ["החלף PIN לכספת", "נתק ומחק הכול מהמחשב הזה"]) await expect(p.getByRole("button", { name })).toHaveCount(1); await expect(p.getByRole("button", { name: "מחיקת כל הנתונים המקומיים" })).toHaveCount(0); await expectNoOverflow(p, "data at 360"); await shot(p, "on-360-data");

@@ -83,6 +83,8 @@ export function CloudSettings() {
               <div className="text-xs text-slate-500">
                 {s?.account ? <><AppIcon n="check" /> {s.account}</> : s && !s.available ? t("cloud.notSetUp") : t(`cloud.desc.${x.id}`)}
               </div>
+              {/* How often it asks for the student again: the honest difference between the clouds. */}
+              {x.id !== "folder" && s?.available && <div data-keep={x.id} className="mt-0.5 text-xs leading-snug text-slate-500">{t(`cloud.keep.${x.id}`)}</div>}
             </button>
           );
         })}
