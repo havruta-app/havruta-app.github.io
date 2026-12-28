@@ -63,13 +63,14 @@ export class LiveInk {
   private mark(p: number[]) { let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity; for (let i = 0; i < p.length; i += 3) { a = Math.min(a, p[i]); b = Math.min(b, p[i + 1]); c = Math.max(c, p[i]); d = Math.max(d, p[i + 1]); } const m = this.look.w * 1.2 + 2; this.dirty = [a - m, b - m, c - a + 2 * m, d - b + 2 * m]; }
 }
 
-/** The two canvases over a page, kept for the next stroke. Asked to go straight to the screen where the browser can (Chrome, Android). */
+/** The two canvases over a page, kept for the next stroke. */
 export class LiveLayer {
   readonly el = document.createElement("div"); private c: HTMLCanvasElement[]; private cx: CanvasRenderingContext2D[];
   constructor() {
     this.el.className = "ps-live"; this.el.setAttribute("aria-hidden", "true"); this.el.hidden = true;
     this.c = [0, 1].map(() => document.createElement("canvas")); this.el.append(...this.c);
-    this.cx = this.c.map((c) => c.getContext("2d", { desynchronized: true, alpha: true }) ?? c.getContext("2d")!);
+    // Never `desynchronized`: such a canvas may be handed to the screen by itself, and there its empty part is black instead of clear.
+    this.cx = this.c.map((c) => c.getContext("2d", { alpha: true })!);
   }
   /** Clean, over this element, in points. `k`: canvas pixels for a point. */
   open(over: HTMLElement, w: number, h: number, k: number): [CanvasRenderingContext2D, CanvasRenderingContext2D] {

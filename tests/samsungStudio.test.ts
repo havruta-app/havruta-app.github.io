@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { light, onDark } from "../src/pdf-studio/engine/draw";
 import { graph, GRAPHS, pieces } from "../src/pdf-studio/engine/graphs";
 import { flat, inkPaint, radius, straight, Stroke, type InkLook } from "../src/pdf-studio/engine/ink";
-import { expected, LiveInk, onSpot, passed, spotOf, type Pad } from "../src/pdf-studio/engine/live";
+import { expected, LiveInk, LiveLayer, onSpot, passed, spotOf, type Pad } from "../src/pdf-studio/engine/live";
 import { blankPage, boxOf, cleanDoc, erase, hits, isDark, lassoed, restyle, setLook, TINTS, wipe, type Doc, type Ink, type Obj, type Shape, type TextBox } from "../src/pdf-studio/engine/model";
 import { bakePdf, readPdf } from "../src/pdf-studio/engine/pdfFile";
 import { BarrelSwitch } from "../src/pdf-studio/engine/gestures";
@@ -54,6 +54,14 @@ describe("the line under the pen", () => {
   it("turns the screen into the page with what was measured when the pen came down", () => {
     let asked = 0; const el = { get left() { asked++; return 100; }, top: 50, width: 1190 }, spot = spotOf(el, 595); for (let i = 0; i < 500; i++) onSpot(spot, { clientX: i, clientY: i });
     expect(asked).toBe(1); expect(onSpot(spot, { clientX: 300, clientY: 250 })).toEqual([100, 100]);
+  });
+});
+
+describe("the canvas of the live line", () => {
+  it("is an ordinary clear canvas: one that goes to the screen by itself covered the page in black on real devices", () => {
+    const own = HTMLCanvasElement.prototype.getContext, asked: unknown[] = []; HTMLCanvasElement.prototype.getContext = function (_: string, o?: unknown) { asked.push(o); return {} as never; } as never;
+    try { new LiveLayer(); } finally { HTMLCanvasElement.prototype.getContext = own; }
+    expect(asked).toHaveLength(2); for (const o of asked as { alpha?: boolean; desynchronized?: boolean }[]) { expect(o?.alpha).not.toBe(false); expect(o?.desynchronized).toBeFalsy(); }
   });
 });
 
