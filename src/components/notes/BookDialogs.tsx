@@ -39,7 +39,7 @@ export function NewBook({ onMade, onClose }: { onMade: (id: string) => void; onC
   return (
     <Modal title={t("books.new")} onClose={onClose}>
       <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (title.trim()) void createBook({ title, courseId: course || undefined, color, cover }).then((b) => { onClose(); onMade(b.id); }); }}>
-        <Field label={t("books.name")}><Input autoFocus dir="auto" value={title} maxLength={80} onChange={(e) => setTitle(e.target.value)} placeholder={t("books.namePh")} /></Field>
+        <Field label={t("books.name")}><Input autoFocus className="bk-field" dir="auto" value={title} maxLength={80} onChange={(e) => setTitle(e.target.value)} placeholder={t("books.namePh")} /></Field>
         <CoursePick v={course} on={setCourse} />
         {!course && <Tones v={color} on={setColor} />}
         <Covers v={cover} on={setCover} vars={rec ? courseLook(rec).vars : toneVars(color)} />
@@ -51,7 +51,7 @@ export function NewBook({ onMade, onClose }: { onMade: (id: string) => void; onC
 export function RenameBook({ book, onClose }: { book: Book; onClose: () => void }) {
   const { t } = useTranslation(), [v, setV] = useState(book.title);
   return <Modal title={t("notes.rename")} onClose={onClose}><form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (v.trim() || !book.extra) void patchBook(book.id, { title: v.trim().slice(0, 80) }).then(onClose); }}>
-    <Input autoFocus dir="auto" value={v} maxLength={80} aria-label={t("books.name")} onFocus={(e) => e.target.select()} onChange={(e) => setV(e.target.value)} />{!book.extra && <p className="text-xs text-slate-500">{t("books.renameCourse")}</p>}<Button type="submit" disabled={book.extra && !v.trim()}><AppIcon n="check" /> {t("common.save")}</Button></form></Modal>;
+    <Input autoFocus className="bk-field" dir="auto" value={v} maxLength={80} aria-label={t("books.name")} onFocus={(e) => e.target.select()} onChange={(e) => setV(e.target.value)} />{!book.extra && <p className="text-xs text-slate-500">{t("books.renameCourse")}</p>}<Button type="submit" disabled={book.extra && !v.trim()}><AppIcon n="check" /> {t("common.save")}</Button></form></Modal>;
 }
 export function BookLook({ book, onClose }: { book: Book; onClose: () => void }) {
   const { t } = useTranslation();
@@ -86,7 +86,7 @@ export function MoveThing({ x, name, books, onClose }: { x: Thing; name: string;
 export function NewPage({ book, folder, onMade, onClose }: { book: string; folder: string; onMade: (id: string) => void; onClose: () => void }) {
   const { t } = useTranslation(), [title, setTitle] = useState(""), [paper, setPaper] = useState<Look>({ tpl: "lined" }), [busy, setBusy] = useState(false);
   return <Modal wide title={<><AppIcon n="pencil" /> {t("books.add.canvas")}</>} onClose={onClose}><form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (busy) return; setBusy(true); void import("../../pdf-studio/newBook").then((m) => m.newNotebook(book, title || t("books.pageName"), paper, folder)).then((id) => { onClose(); onMade(id); }).catch(() => { setBusy(false); toast(t("pdfst.saveFailed"), 5000); }); }}>
-    <Field label={t("books.pageTitle")}><Input autoFocus dir="auto" value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} placeholder={t("books.pageName")} /></Field><PaperPick v={paper} on={setPaper} /><Button type="submit" disabled={busy}>{t("books.createPage")}</Button></form></Modal>;
+    <Field label={t("books.pageTitle")}><Input autoFocus className="bk-field" dir="auto" value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} placeholder={t("books.pageName")} /></Field><PaperPick v={paper} on={setPaper} /><Button type="submit" disabled={busy}>{t("books.createPage")}</Button></form></Modal>;
 }
 
 const SHOWN = ["pdf", "ppt", "pptx", "doc", "docx", "png", "jpg", "jpeg", "md", "txt"];

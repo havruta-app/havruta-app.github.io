@@ -26,7 +26,7 @@ export function SavePill({ s, view, onClash }: { s: Session; view: View; onClash
   if (k === "ask") return <button type="button" className="ps-pill" data-k="bad" data-testid="ps-save" title={t("pdfst.save.askHelp")} onClick={() => void s.allow()}><Ic n="folder" /> {t("pdfst.save.ask")}</button>;
   if (k === "idle" && !view.savedAt) return null;
   const time = view.savedAt ? new Date(view.savedAt).toLocaleTimeString(i18n.language, { hour: "2-digit", minute: "2-digit" }) : "";
-  const done = k === "saved" || k === "idle", place = view.disk ? "disk" : cloud ? "cloud" : "here";
+  const place = view.disk ? "disk" : cloud ? "cloud" : "here", done = k === "saved" || k === "idle" || (k === "kept" && place === "here"); // kept only here: this is all the saving there is
   return <span className="ps-pill" data-k={done ? "saved" : k} data-place={done ? place : undefined} role="status" data-testid="ps-save" title={[time && t("pdfst.save.savedAt", { time }), view.disk && t("pdfst.save.where", { path: view.disk })].filter(Boolean).join(" · ") || undefined}><Ic n={!done && k !== "kept" ? "refresh" : place === "disk" ? "folder" : place === "cloud" ? "cloud" : "check"} /> {t(`pdfst.save.${done ? place : k}`)}</span>;
 }
 

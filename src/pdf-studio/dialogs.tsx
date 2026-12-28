@@ -73,7 +73,7 @@ export function StyleDialog({ init, many, onDone, onClose }: { init: Look | null
   const { t } = useTranslation(), [l, setL] = useState<Look>(init ?? { tpl: "blank" }), [all, setAll] = useState(false);
   return (
     <Modal title={<><Ic n="sheet" /> {t("pdfst.pageStyle")}</>} onClose={onClose} wide>
-      {init ? <><PaperPick v={l} on={setL} />{many && <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> {t("pdfst.styleAll")}</label>}<Button onClick={() => onDone(l, all)}>{t("pdfst.styleDo")}</Button></> : <p className="text-sm text-slate-600">{t("pdfst.styleNot")}</p>}
+      {init ? <><PaperPick v={l} on={setL} />{many && <label className="ps-set flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> {t("pdfst.styleAll")}</label>}<Button onClick={() => onDone(l, all)}>{t("pdfst.styleDo")}</Button></> : <p className="text-sm text-slate-600">{t("pdfst.styleNot")}</p>}
     </Modal>
   );
 }
@@ -92,7 +92,7 @@ export function ClashDialog({ name, disk, onPick, onClose }: { name: string; dis
   );
 }
 export function StudioSettings({ phone, onClose }: { phone: boolean; onClose: () => void }) {
-  const { t } = useTranslation(), p = usePrefs(), row = "flex min-h-11 items-center gap-3 text-sm";
+  const { t } = useTranslation(), p = usePrefs(), row = "ps-set flex min-h-11 items-center gap-3 text-sm";
   return (
     <Modal title={<><Ic n="sliders" /> {t("pdfst.settings")}</>} onClose={onClose}>
       <label className={row}><input type="checkbox" checked={p.penOnly} onChange={(e) => setPrefs({ penOnly: e.target.checked, penAsked: true })} /><span className="flex-1">{t("pdfst.penOnly")}<small className="block text-slate-500">{t("pdfst.penOnlyHelp")}</small></span></label>

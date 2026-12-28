@@ -52,7 +52,7 @@ type Ask = { kind: "rename" | "look" | "link" | "semester" | "remove"; id: strin
 
 function Shelf({ shelf }: { shelf: Data }) {
   const { t, i18n } = useTranslation(), lang = i18n.language, lens = useLens(), [q, setQ] = useState(""), [filterRaw, setFilter] = useSticky("books.filter", "all"), [sortRaw, setSort] = useSticky("books.sort", "edited"), [view, setView] = useState(() => (localStorage.getItem("havruta.books.view") === "list" ? "list" : "grid")), [ask, setAsk] = useState<Ask>(null), [pop, setPop] = useState<Menu | null>(null);
-  const narrow = useNarrow(1024), [railPref, setRail] = useState(() => kept(RAIL) !== "0"), [drawer, setDrawer] = useState(false), [group, setGroup] = useState(() => kept(GROUP) === "1"), [folds, setFolds] = useState(readFolds), rail = !narrow && railPref;
+  const narrow = useNarrow(1024), roomy = !useNarrow(1200), [railWish, setRail] = useState(() => { const k = kept(RAIL); return k === null ? null : k !== "0"; }), railPref = railWish ?? roomy, [drawer, setDrawer] = useState(false), [group, setGroup] = useState(() => kept(GROUP) === "1"), [folds, setFolds] = useState(readFolds), rail = !narrow && railPref;
   const sort = (SORTS as readonly string[]).includes(sortRaw) ? (sortRaw as Sort) : "edited";
   useDiskWatch();
   const bring = async (l: File[], b: string, f: string) => { const r = await addFiles(l, b, f); toast(r.made.length ? t("books.added", { count: r.made.length }) : t("books.fileBad", { names: [...r.bad, ...r.tooBig].slice(0, 3).join(", ") }), 5000); };
@@ -108,7 +108,7 @@ function Shelf({ shelf }: { shelf: Data }) {
         <div data-tools-bar className="flex flex-wrap items-center gap-2">
           <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("books.search")} aria-label={t("books.search")} className="bk-search" />
           <Select value={sort} onChange={(e) => setSort(e.target.value)} aria-label={t("books.sort")} className="bk-sort">{SORTS.map((s) => <option key={s} value={s}>{t(`books.sorts.${s}`)}</option>)}</Select>
-          {sems.length > 1 && <button type="button" className="bk-toggle" data-group aria-pressed={group} onClick={() => { setGroup(!group); keep(GROUP, group ? "0" : "1"); }}><AppIcon n="layers" /> {t("books.group")}</button>}
+          {sems.length > 1 && <button type="button" className="bk-toggle" data-group aria-label={t("books.group")} title={t("books.group")} aria-pressed={group} onClick={() => { setGroup(!group); keep(GROUP, group ? "0" : "1"); }}><AppIcon n="layers" /> <span>{t("books.group")}</span></button>}
           <div role="group" aria-label={t("books.view")} className="bk-views">{(["grid", "list"] as const).map((v) => <button key={v} type="button" aria-pressed={view === v} aria-label={t(`books.views.${v}`)} title={t(`books.views.${v}`)} onClick={() => { setView(v); keep("havruta.books.view", v); }} ><AppIcon n={v === "grid" ? "grid" : "menu"} /></button>)}</div>
           {pills.length > 0 && <div role="group" aria-label={t(rail ? "books.rail.semesters" : "books.filter")} className="bk-filters" data-sems={sems.length || undefined}>{pills.map(([f, name]) => <button key={f} type="button" {...(rail ? { "data-sem": f } : { "data-filter": f })} aria-pressed={filter === f} onClick={() => setFilter(f)}>{name}{f === `sem:${current}` && <i className="bk-now">{t("books.rail.now")}</i>}</button>)}</div>}
         </div>
