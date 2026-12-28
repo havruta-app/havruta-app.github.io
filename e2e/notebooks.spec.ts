@@ -133,4 +133,5 @@ test("in split view the notebook stays in its half", async ({ page, errors }) =>
   await page.setViewportSize({ width: 1440, height: 900 }); await enterDemo(page); await go(page, "#/notebooks/general"); await settle(page, 600);
   await page.keyboard.press("Alt+Backslash"); await settle(page, 600); await expectNoOverflow(page, "split notebook"); await expect(page.locator("[data-notebook]").first()).toBeVisible();
   await add(page, "דף כתיבה / PDF חדש"); await page.getByRole("dialog").getByRole("button", { name: "פתיחת הדף" }).click(); await expect(page.locator(".nb-studio .ps")).toBeVisible({ timeout: 20_000 }); await expectNoOverflow(page, "split page"); const st = (await page.locator(".nb-studio").boundingBox())!; expect(st.y + st.height, "all of the studio is on the screen").toBeLessThanOrEqual(900); expect(errors).toEqual([]);
+  expect(await page.locator("[data-side]:has(.nb-studio)").evaluate((e) => e.scrollHeight - e.clientHeight), "the half does not scroll under the studio").toBeLessThanOrEqual(1);
 });

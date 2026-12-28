@@ -95,3 +95,13 @@ test("the notice can be sent away, and the drawer of a phone leads to a folder",
   await expectNoOverflow(page, "shelf on a phone"); const fab = (await page.locator("[data-fab]").boundingBox())!, nav = (await page.getByRole("navigation").last().boundingBox())!; expect(fab.y + fab.height).toBeLessThanOrEqual(812 - 50); expect(nav).toBeTruthy();
   await page.locator("[data-rail-toggle]").click(); const drawer = page.locator(".bk-drawer"); await expect(drawer).toBeVisible(); await drawer.locator("[aria-expanded]").first().click(); await drawer.locator("[data-rail-folder]").first().click(); await expect(page.locator("[data-notebook]")).toBeVisible(); await expect(page.locator("[data-into-folder]")).toBeVisible(); expect(errors).toEqual([]);
 });
+
+test("on a phone the bar of a text is on the screen and never over what is written", async ({ page, errors }) => {
+  await page.setViewportSize({ width: 375, height: 812 }); await enterDemo(page); await go(page, "#/notebooks/general"); await page.locator("[data-add]").click(); await page.getByRole("menuitem", { name: "דף כתיבה / PDF חדש" }).click(); await page.getByRole("dialog").getByRole("button", { name: "פתיחת הדף" }).click();
+  await expect(studio(page).locator("[data-page]").first()).toBeVisible({ timeout: 20_000 }); await settle(page, 600); await page.getByRole("button", { name: "ערוך" }).click(); const b = await box(page), area = page.locator(".ps-edit textarea"), bar = page.locator(".ps-textbar-at");
+  for (const y of [24, 260]) {
+    await tool(page, "text").click(); if (await page.getByTestId("ps-opts").count()) await tool(page, "text").click(); await page.mouse.click(b.x + b.width * 0.6, b.y + y); await page.keyboard.type("שלום"); await expect(area).toBeVisible(); const w = (await bar.boundingBox())!, a = (await area.boundingBox())!;
+    expect(w.x).toBeGreaterThanOrEqual(0); expect(w.x + w.width).toBeLessThanOrEqual(376); expect(w.y >= a.y + a.height || w.y + w.height <= a.y).toBe(true); expect(w.y).toBeGreaterThanOrEqual(44); await page.keyboard.press("Escape");
+  }
+  await expectNoOverflow(page, "a text on a phone"); expect(errors).toEqual([]);
+});

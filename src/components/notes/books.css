@@ -44,7 +44,9 @@
 .bk-views { display: flex; padding: 3px; border-radius: 99px; background: var(--bk-soft); } .bk-views button { display: grid; place-items: center; width: 2.6rem; min-height: 2.25rem; border-radius: 99px; color: var(--color-slate-600); } .bk-views [aria-pressed="true"] { background: var(--card, #fff); color: var(--color-slate-900); box-shadow: 0 1px 4px rgb(15 33 66 / .18); } html.dark .bk-views [aria-pressed="true"] { background: rgb(255 255 255 / .16); }
 .bk-toggle { display: inline-flex; align-items: center; gap: .4rem; min-height: 2.75rem; padding-inline: 1rem; border-radius: 99px; font-size: .875rem; background: var(--bk-soft); color: var(--color-slate-700); }
 .bk-filters { display: flex; flex-basis: 100%; min-width: 0; gap: .4rem; overflow-x: auto; scrollbar-width: none; padding: 2px; } .bk-filters button { flex: none; min-height: 2.75rem; padding-inline: .95rem; border-radius: 99px; font-size: .875rem; background: var(--bk-soft); color: var(--color-slate-700); } .bk-filters [aria-pressed="true"], .bk-toggle[aria-pressed="true"], .nb-on { background: #1d4e89; border-color: #1d4e89; color: #fff; }
-@media (max-width: 767px) { [data-books-shelf] [data-new-book] { display: none; } [data-recent] > li:nth-child(n + 3) { display: none; } .bk-toggle { padding-inline: .85rem; } .bk-toggle span { display: none; } }
+@media (max-width: 767px) { [data-books-shelf] [data-new-book] { display: none; } [data-recent] > li:nth-child(n + 3) { display: none; }  .bk-toggle { padding-inline: .85rem; } .bk-toggle span { display: none; } }
+/* On a small screen the books come first. */
+@media (max-width: 1199px) { .bk-main > :has(> [data-recent]) { order: 1; } }
 /* On a tablet two round buttons would cover the books: the assistant waits in the search window. */
 @media (min-width: 768px) and (max-width: 1279px) { html:has([data-books-shelf] .bk-fab) .ask-fab { display: none; } }
 .bk-now { font-style: normal; font-size: .7rem; margin-inline-start: .4rem; opacity: .8; }
@@ -71,7 +73,7 @@
 .bk-fab { position: fixed; z-index: 18; inset-inline-end: 1.25rem; bottom: calc(5rem + env(safe-area-inset-bottom)); display: grid; place-items: center; width: 3.75rem; height: 3.75rem; padding: 0; border-radius: 99px; font-size: 1.6rem; color: #fff; background: #1d4e89; box-shadow: 0 12px 28px -8px rgb(15 33 66 / .65); transition: transform .2s cubic-bezier(.2, .9, .3, 1.3); } .bk-fab:hover { background: #245fa5; transform: scale(1.05); } .bk-fab:active { transform: scale(.94); } .bk-fab:focus-visible { outline: 3px solid var(--color-brand-600); outline-offset: 3px; }
 @media (min-width: 768px) { .bk-fab { bottom: 1.25rem; } html:has(.bk-fab) .ask-fab { inset-inline-end: 5.75rem; bottom: 1.6rem; } }
 /* In half a split screen it belongs to its half. */
-[data-split-pane] .bk-fab { position: sticky; inset-block-end: 1.25rem; margin-inline-start: auto; } [data-split-pane] .nb-side .bk-fab { position: static; width: 100%; height: 2.75rem; font-size: 1.2rem; box-shadow: none; }
+[data-split-pane] .bk-fab { position: sticky; inset-block-end: 1.25rem; margin-inline-start: auto; } .nb-add-word { display: none; } [data-split-pane] .nb-add-word { display: inline; font-size: .9rem; } [data-split-pane] .nb-side .bk-fab { position: static; display: flex; align-items: center; justify-content: center; gap: .4rem; width: 100%; height: 2.75rem; font-size: 1.2rem; box-shadow: none; }
 
 /* Said once: the notebooks are only here. */
 .bk-nudge { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1rem; padding: 1rem 1.15rem; border-radius: 1.25rem; font-size: .875rem; line-height: 1.5; color: var(--color-slate-700); background: rgb(59 130 246 / .09); } .bk-nudge h2 { font-weight: 700; color: var(--color-slate-900); } .bk-nudge-icon { display: grid; place-items: center; flex: none; width: 2.75rem; height: 2.75rem; border-radius: 99px; font-size: 1.25rem; color: var(--color-brand-700); background: var(--card, #fff); } .bk-nudge-do { display: flex; flex-wrap: wrap; gap: .5rem; } .bk-nudge-do button { border-radius: 99px; }
@@ -91,5 +93,7 @@
 @media (pointer: coarse), (max-width: 767px) { [data-books-shelf] .act, [data-notebook] .act, .dk .act, .dk-part p button, .nb-course a, .bk-views button, .nt-menu button, .nb-side button[aria-pressed], .nb-path button { min-height: 2.75rem; } .nb-side button[aria-haspopup="menu"] { min-width: 2.75rem; min-height: 2.75rem; } .bk-more { width: 2.75rem; height: 2.75rem; } }
 /* Half a split screen starts lower, under the bar of the tabs. */
 [data-split-pane] .nb-studio.ps-pane { height: calc(100dvh - 12rem); }
+/* The half is exactly full, so a wheel over the studio never moves the studio itself. */
+html:not([data-ps-full]) [data-side]:has(.nb-studio) { container-type: size; } html:not([data-ps-full]) [data-side] .nb-studio.ps-pane { height: calc(100cqh - 3.75rem); min-height: 20rem; } [data-side] .ws-page:has(.nb-studio) { padding-block-end: 1rem; }
 /* On the side of the page, whatever language is written in it. */
 .bk-field { text-align: -webkit-match-parent; text-align: match-parent; }

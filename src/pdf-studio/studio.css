@@ -99,7 +99,7 @@ html.dark .ps-seg button[aria-checked="true"] { background: rgb(255 255 255 / .1
 .ps-line-btn { display: flex; align-items: center; justify-content: center; gap: .45rem; width: 100%; min-height: 2.5rem; border-radius: 99px; font-weight: 600; color: var(--color-brand-700); background: var(--ps-soft); } .ps-line-btn[data-danger] { color: #b91c1c; background: rgb(239 68 68 / .1); } html.dark .ps-line-btn[data-danger] { color: #fca5a5; }
 .ps-foot { display: grid; gap: .3rem; }
 .ps-pins { display: flex; gap: .2rem; overflow-x: auto; scrollbar-width: none; }
-.ps-shapes { display: grid; grid-template-columns: repeat(auto-fill, minmax(2.6rem, 1fr)); gap: .15rem; } .ps-shapes button { display: grid; place-items: center; min-height: 2.6rem; border-radius: .9rem; font-size: 1.3rem; color: var(--color-slate-700); } .ps-shapes button:hover { background: var(--ps-soft); } .ps-shapes [aria-checked="true"] { color: var(--color-brand-700); background: var(--ps-on); }
+.ps-shapes { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .1rem; } .ps-shapes button { display: grid; place-items: center; min-height: 2.6rem; border-radius: .9rem; font-size: 1.3rem; color: var(--color-slate-700); } .ps-shapes button:hover { background: var(--ps-soft); } .ps-shapes [aria-checked="true"] { color: var(--color-brand-700); background: var(--ps-on); }
 .ps-colors { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
 .ps-dot { position: relative; display: grid; place-items: center; width: 1.9rem; height: 1.9rem; flex: none; border-radius: 99px; border: 3px solid var(--ps-card, #fff); box-shadow: 0 0 0 1px var(--ps-line, rgb(148 163 184 / .4)); transition: transform .12s; } .ps-dot:active { transform: scale(.9); }
 .ps-dot[aria-checked="true"] { box-shadow: 0 0 0 2px var(--color-brand-600); } .ps-dot[data-recent] { border-width: 5px; }
@@ -236,16 +236,16 @@ html.dark .ps-dot { border-color: #dbe3ee; }
 .ps-crop { position: relative; display: inline-block; max-width: 100%; touch-action: none; user-select: none; line-height: 0; overflow: hidden; padding: 0; }
 .ps-crop-img { max-width: 100%; max-height: 55dvh; }
 .ps-crop-box { position: absolute; border: 2px solid #4f6bed; box-shadow: 0 0 0 999px rgb(15 23 42 / .5); cursor: move; touch-action: none; }
-/* While a text is written its own bar is what is needed: the pens step aside, and a phone has the bar under the header. */
+/* While a text is written its own bar is what is needed: the pens step aside, and on a phone it is as wide as the screen. */
 .ps:has(.ps-textbar-at) :is(.ps-favs, .ps-favs-tab) { visibility: hidden; }
-.ps[data-phone] .ps-textbar-at { position: fixed; inset: calc(3.4rem + env(safe-area-inset-top)) .5rem auto !important; width: auto; overflow-x: auto; scrollbar-width: none; }
+.ps[data-phone] .ps-textbar-at { width: calc(100vw - 1rem); overflow-x: auto; scrollbar-width: none; }
 .ps-search input::-webkit-search-cancel-button { display: none; }
 /* Fields stand on the side of the page's language until something is written in them. */
 .ps-search input, .ps-edit-note textarea:placeholder-shown { text-align: -webkit-match-parent; text-align: match-parent; }
 .ps-set input[type="checkbox"], .ps-keep input[type="checkbox"] { appearance: none; flex: none; order: 1; position: relative; width: 2.4rem; height: 1.4rem; border-radius: 99px; background: var(--color-slate-300); transition: background .15s; cursor: pointer; }
 :is(.ps-set, .ps-keep) input[type="checkbox"]::after { content: ""; position: absolute; top: 3px; inset-inline-start: 3px; width: calc(1.4rem - 6px); height: calc(1.4rem - 6px); border-radius: 99px; background: #fff; transition: inset-inline-start .15s; }
 :is(.ps-set, .ps-keep) input[type="checkbox"]:checked { background: #2f5fc4; } :is(.ps-set, .ps-keep) input[type="checkbox"]:checked::after { inset-inline-start: calc(1rem + 3px); }
-.ps-set select { min-height: 2.5rem; border-radius: 99px; padding-inline: .9rem; }
+.ps-set select { min-width: 6.5rem; min-height: 2.5rem; border-radius: 99px; padding-inline: .9rem; }
 .ps-pane, .ps { overflow: clip; } /* nothing inside may scroll the studio itself, not even a field that gets the focus */
 @media (pointer: coarse) { .ps-dot { width: 2.25rem; height: 2.25rem; } .ps-textbar[data-slim] .ps-dot { width: 1.9rem; height: 1.9rem; } .ps-textbar[data-slim] .ps-mini { width: 2.35rem; } .ps-corner button { min-width: 2.35rem; min-height: 2.35rem; } .ps-favs-hide { height: 2.35rem; } .ps-fav-edit button { width: 2.35rem; } .ps-thumb-foot .ps-mini, .ps-thumb-foot > .relative > button { width: 2.25rem; height: 2.25rem; } }
 @media (prefers-reduced-motion: reduce) { .ps-window, .ps-pulse::after, .ps-menu, .ps-opts, .ps-wait { animation: none; } }
