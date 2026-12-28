@@ -27,7 +27,7 @@ import { clientFor, freshenContents, refreshStaffRoster, setCourseCode, syncCour
 import { RoleBadge } from "../components/RoleBadge";
 import { Feed } from "../components/Feed";
 import { AiChat, type AiPreset, type FileSource } from "../components/AiChat";
-import { Alert, Button, Card, Field, Input, Textarea, errMsg, formatDate } from "../components/ui";
+import { Alert, Button, Card, formatDate } from "../components/ui";
 import { CourseTabs } from "../components/CourseTabs";
 import { Materials, ViewToggle, savedView, type MaterialsView, type StaffEyes } from "../components/Materials";
 import { CourseAvatar, courseLook } from "../components/look";
@@ -49,6 +49,7 @@ const StaffTools = lazy(() => import("../components/StaffTools").then((m) => ({ 
 const Announcements = lazy(() => import("../components/Announcements"));
 const BulkDownloadModal = lazy(() => import("../components/BulkDownloadModal"));
 const PastExams = lazy(() => import("../components/PastExams"));
+const GuidedSubmit = lazy(() => import("../components/GuidedSubmit"));
 const PartnerPanel = lazy(() => import("../components/PartnerPanel"));
 const ExamHub = lazy(() => import("../components/ExamHub"));
 const Reviews = lazy(() => import("../components/Reviews"));
@@ -342,7 +343,7 @@ function AssignmentCard({ a, courseHash, lang, isStaff, courseName, files, hidde
       </div>
       {a.intro && <p className="prose-pre mt-2 text-sm text-slate-600">{stripHtml(a.intro)}</p>}
       {mode === "plan" && <div className="mt-3">{ai}</div>}
-      {mode === "submit" && (bySession ? <MoodleOnly href={`${bySession}/mod/assign/view.php?id=${a.cmid}`} /> : <GuidedSubmit a={a} />)}
+      {mode === "submit" && (bySession ? <MoodleOnly href={`${bySession}/mod/assign/view.php?id=${a.cmid}`} /> : <Suspense fallback={<div className="mt-3 h-64 animate-pulse rounded-xl bg-slate-100" />}><GuidedSubmit a={a} /></Suspense>)}
       {mode === "pair" && <Suspense fallback={null}><PartnerPanel a={a} courseHash={courseHash} /></Suspense>}
     </Card>
   );
@@ -352,64 +353,6 @@ function AssignmentCard({ a, courseHash, lang, isStaff, courseName, files, hidde
 function MoodleOnly({ href }: { href: string }) {
   const { t } = useTranslation();
   return <div className="mt-3 space-y-2 rounded-xl bg-slate-50 p-4 text-sm"><p>{t("session.submit")}</p><a href={safeHref(href)} target="_blank" rel="noopener noreferrer" className="act">{t("session.openMoodle")}</a></div>;
-}
-
-/** Guided submission: draft first, explicit confirmation before submit-for-grading. */
-function GuidedSubmit({ a }: { a: Assignment }) {
-  const { t } = useTranslation();
-  const [text, setText] = useState("");
-  const [file, setFile] = useState<File | null>(null);
-  const [confirmed, setConfirmed] = useState(false);
-  const [drafted, setDrafted] = useState(false);
-  const [msg, setMsg] = useState<{ tone: "error" | "success"; text: string } | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  async function client() {
-    const course = await db.courses.get(a.courseId);
-    const acc = course && (await db.accounts.get(course.accountId));
-    if (!acc) throw new Error("No account");
-    return clientFor(acc);
-  }
-
-  async function saveDraft() {
-    setBusy(true); setMsg(null);
-    try {
-      const c = await client();
-      const draftItemId = file ? await c.uploadDraft(file) : undefined;
-      await c.saveSubmission(a.assignId, { text: text || undefined, draftItemId });
-      setDrafted(true);
-      setMsg({ tone: "success", text: t("assign.draftSaved") });
-    } catch (e) { setMsg({ tone: "error", text: errMsg(e) }); } finally { setBusy(false); }
-  }
-
-  async function finalSubmit() {
-    setBusy(true); setMsg(null);
-    try {
-      await (await client()).submitForGrading(a.assignId, true);
-      await db.assignments.update(a.id, { submissionStatus: "submitted" });
-      setMsg({ tone: "success", text: t("assign.submitted") });
-    } catch (e) { setMsg({ tone: "error", text: errMsg(e) }); } finally { setBusy(false); }
-  }
-
-  return (
-    <div className="mt-3 space-y-3 rounded-xl bg-slate-50 p-4">
-      <h4 className="font-semibold">{t("assign.guidedTitle")}</h4>
-      <Alert tone="warn">{t("assign.integrity")}</Alert>
-      <Field label={t("assign.text")}><Textarea rows={4} value={text} onChange={(e) => setText(e.target.value)} /></Field>
-      <Field label={t("assign.file")}><Input type="file" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></Field>
-      <Button variant="subtle" onClick={saveDraft} disabled={busy || (!text && !file)}>{t("assign.saveDraft")}</Button>
-      {drafted && (
-        <div className="space-y-2 border-t border-slate-200 pt-3">
-          <label className="flex items-start gap-2 text-sm">
-            <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} className="mt-1" />
-            {t("assign.finalConfirm")}
-          </label>
-          <Button onClick={finalSubmit} disabled={!confirmed || busy}>{t("assign.final")}</Button>
-        </div>
-      )}
-      {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
-    </div>
-  );
 }
 
 function DueChip({ due, lang, submitted }: { due: number; lang: string; submitted: boolean }) {
@@ -450,7 +393,7 @@ function MaterialsSkeleton() {
   return <div className="animate-pulse space-y-3" aria-hidden>{[0, 1, 2].map((i) => <div key={i} className="h-16 rounded-2xl bg-slate-200" />)}</div>;
 }
 
-const AI_FILE = /\.(pdf|png|jpe?g|gif|webp|txt|md|py|c|h|cpp|java|js|ts|json|csv|tex|m|r|sql)$/i;
+const AI_FILE = /\.(pdf|png|jpe?g|gif|webp|txt|md|py|c|h|cpp|java|js|ts|json|csv|tex|m|r|sql|ipynb)$/i;
 
 /** Course files the AI chat can read, downloaded from Moodle only when picked. */
 function courseFiles(sections: CourseSection[], account?: Account, accept: (name: string) => boolean = (n) => AI_FILE.test(n)): FileSource[] {
