@@ -23,7 +23,7 @@ export function LockScreen() {
   // Ready by the time the button on the landing page is pressed.
   useEffect(() => { if (!landing) return; const id = setTimeout(() => void loadForm().catch(() => {}), 2500); return () => clearTimeout(id); }, [landing]);
 
-  if (exists === null) return null;
+  if (exists === null) return empty;
   if (landing) return <Suspense fallback={empty}><Landing onStart={(w) => { way.current = w; setBridge(w === "moodle" && onPhone() && !staysOnPhone()); setStarted(true); scrollTo(0, 0); }} /></Suspense>;
   return <Suspense fallback={empty}><LockForm had={exists} way={way.current} startBridge={bridge} onAbout={() => { setExists(false); setStarted(false); }} /></Suspense>;
 }

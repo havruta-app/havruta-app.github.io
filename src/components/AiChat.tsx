@@ -40,6 +40,8 @@ const MAX_FILE = 20 * 1024 * 1024;
 async function toAttachment(name: string, blob: Blob): Promise<ChatAttachment> {
   if (blob.size > MAX_FILE) throw new Error("TOO_BIG");
   const mime = blob.type || (name.toLowerCase().endsWith(".pdf") ? "application/pdf" : "");
+  // A notebook's cells, without its outputs: pictures inside them are huge and mean nothing as text.
+  if (/\.ipynb$/i.test(name)) { const { textPages } = await import("../study/extract"); return { name, mime: "text/plain", size: blob.size, text: textPages(await blob.text(), name).map((p) => p.text).join("\n") }; }
   const textLike = /^text\/|json|xml|javascript|x-python|x-c|x-java/.test(mime) || /\.(txt|md|py|c|h|cpp|java|js|ts|json|csv|tex|m|r|sql|html|css)$/i.test(name);
   if (textLike) return { name, mime: "text/plain", size: blob.size, text: await blob.text() };
   if (mime === "application/pdf" || /^image\/(png|jpeg|gif|webp)$/.test(mime)) {
@@ -408,7 +410,7 @@ export function AiChat({ scope, about, who = "student", courseId, everything, co
             ? <Button type="button" variant="subtle" className="min-h-11 shrink-0" onClick={() => abort.current?.abort()}><AppIcon n="stop" /> {t("ai.stop")}</Button>
             : <Button type="submit" className="min-h-11 shrink-0" disabled={!draft.trim()}>{t(canAsk ? "chat.send" : "chat.localSend")}</Button>}
         </div>}
-        <input ref={fileRef} type="file" className="hidden" accept=".pdf,image/*,.txt,.md,.py,.c,.h,.cpp,.java,.js,.ts,.json,.csv,.tex,.m,.r,.sql"
+        <input ref={fileRef} type="file" className="hidden" accept=".pdf,image/*,.txt,.md,.py,.c,.h,.cpp,.java,.js,.ts,.json,.csv,.tex,.m,.r,.sql,.ipynb"
           onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void addFile(f.name, f); }} />
         {canAsk && <p className="px-1 text-[11px] tabular-nums text-slate-500">
           {demo ? t("chat.demoCost") : <>{cost && t("chat.tokens", { n: Math.max(100, Math.round(cost.input / 100) * 100).toLocaleString(lang) })}{" · "}{cost?.known ? t("chat.estimate", { cost: cost.usd < 0.01 ? "<0.01" : cost.usd.toFixed(2) }) : t("chat.estimateUnknown")}

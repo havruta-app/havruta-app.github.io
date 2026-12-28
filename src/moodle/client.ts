@@ -81,6 +81,17 @@ export interface RawDiscussion {
   created?: number; modified?: number; timemodified?: number; numreplies?: number | string; pinned?: boolean;
 }
 
+/**
+ * Saving and submitting answer a refusal (past the due date, an empty submission…) with a list of warnings, not an error.
+ * The reason in the site's language is in `item`, sometimes after ids; `message` is a general English sentence.
+ */
+function refused(r: unknown) {
+  const w = Array.isArray(r) ? (r[0] as { item?: string; message?: string; warningcode?: string } | undefined) : undefined;
+  if (!w) return;
+  const why = String(w.item ?? "").replace(/^User id:.*?Notices:/s, "").trim();
+  throw new MoodleError(why || w.message || w.warningcode || "Not saved", w.warningcode);
+}
+
 export class MoodleClient {
   constructor(private o: MoodleClientOptions) {}
 
@@ -155,7 +166,7 @@ export class MoodleClient {
   }
 
   assignments(courseids: number[]) {
-    return this.call<{ courses: { id: number; assignments: { id: number; cmid: number; name: string; intro: string; duedate: number; /** The maximum grade; below 0: a scale (its id), 0: not graded. */ grade?: number; configs?: { plugin: string; subtype: string; name: string; value: string }[] }[] }[] }>("mod_assign_get_assignments", { courseids });
+    return this.call<{ courses: { id: number; assignments: { id: number; cmid: number; name: string; intro: string; duedate: number; /** The maximum grade; below 0: a scale (its id), 0: not graded. */ grade?: number; /** 1: saving keeps a draft. 0: every save is the submission itself. */ submissiondrafts?: number; configs?: { plugin: string; subtype: string; name: string; value: string }[] }[] }[] }>("mod_assign_get_assignments", { courseids });
   }
 
   /**
@@ -272,24 +283,29 @@ export class MoodleClient {
     fd.append("filearea", "draft");
     fd.append("itemid", String(itemid));
     fd.append("file_1", file, file.name);
-    const res = await f(`${base(this.o.siteUrl, this.o.proxyUrl)}/webservice/upload.php`, { method: "POST", body: fd });
-    const json = await res.json();
-    if (!Array.isArray(json) || !json[0]?.itemid) throw new MoodleError(json?.error ?? "Upload failed");
-    return json[0].itemid as number;
+    let res: Response;
+    try { res = await f(`${base(this.o.siteUrl, this.o.proxyUrl)}/webservice/upload.php`, { method: "POST", body: fd }); }
+    catch { throw new MoodleError("CORS_OR_NETWORK", "cors"); }
+    // A server in front of Moodle answers a file that is too big with a page of its own, not JSON.
+    const json = await res.json().catch(() => null);
+    // One refused file is an entry with its own "error"; a refused request is an object with "error" (and "message" on some sites).
+    const got = Array.isArray(json) ? json[0] : json;
+    if (!Array.isArray(json) || got?.error || !got?.itemid) throw new MoodleError(got?.error || got?.message || (res.ok ? "Upload failed" : `HTTP ${res.status}`), got?.errorcode ?? got?.errortype ?? (res.status === 413 ? "http413" : undefined));
+    return got.itemid as number;
   }
 
   /** Save a draft submission (online text and/or files). Does NOT submit for grading. */
-  saveSubmission(assignmentid: number, opts: { text?: string; draftItemId?: number }) {
+  async saveSubmission(assignmentid: number, opts: { text?: string; draftItemId?: number }) {
     track("submit-draft");
     const plugindata: Record<string, unknown> = {};
     if (opts.text !== undefined) plugindata.onlinetext_editor = { text: opts.text, format: 1, itemid: 0 };
     if (opts.draftItemId) plugindata.files_filemanager = opts.draftItemId;
-    return this.call("mod_assign_save_submission", { assignmentid, plugindata });
+    refused(await this.call("mod_assign_save_submission", { assignmentid, plugindata }));
   }
 
   /** Final step — only ever called after explicit user confirmation in the UI. */
-  submitForGrading(assignmentid: number, acceptsubmissionstatement = true) {
-    return this.call("mod_assign_submit_for_grading", { assignmentid, acceptsubmissionstatement });
+  async submitForGrading(assignmentid: number, acceptsubmissionstatement = true) {
+    refused(await this.call("mod_assign_submit_for_grading", { assignmentid, acceptsubmissionstatement }));
   }
   /* ---------- teaching staff (Moodle checks the capabilities; students get an access error) ---------- */
 
