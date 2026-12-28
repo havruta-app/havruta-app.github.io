@@ -36,6 +36,7 @@ if (isMsalReturn()) {
   import("@azure/msal-browser/redirect-bridge").then((m) => m.broadcastResponseToMainFrame()).catch((e) => console.error(e));
 } else if (!handleOAuthReturn()) {
   rememberScroll();
+  if (localStorage.getItem("havruta.removed")) void import("./sync/RemovedNotice").then((m) => m.showRemoved());
   // Mobile debug console, only when the link asks for it (?debug=1): a separate file, never loaded otherwise.
   if (/[?&]debug=1\b/.test(location.search + location.hash)) void import("eruda").then((m) => m.default.init()).catch(() => {});
   startServiceWorker();

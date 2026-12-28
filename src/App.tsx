@@ -18,6 +18,7 @@ import type { Group } from "./db/db";
 import { Landing, LockScreen } from "./pages/LockScreen";
 
 // Pages load on demand, so the first screen downloads less.
+const SyncPill = lazy(() => import("./sync/SyncPill"));
 const DemoOpening = lazy(() => import("./demo/DemoOpening"));
 const Dashboard = lazy(() => import("./pages/Dashboard").then((m) => ({ default: m.Dashboard })));
 const Connect = lazy(() => import("./pages/Connect").then((m) => ({ default: m.Connect })));
@@ -172,6 +173,14 @@ export default function App() {
     return () => { on = false; clearTimeout(id); };
   }, [unlocked, texts]);
 
+  // A shared computer locks by itself (Settings, my devices).
+  useEffect(() => {
+    if (!unlocked || isDemo()) return;
+    let stop: (() => void) | undefined, gone = false;
+    void import("./sync/office").then((m) => { if (!gone) stop = m.startOffice(); }).catch(() => {});
+    return () => { gone = true; stop?.(); };
+  }, [unlocked]);
+
   // Timetable classes from older versions could run past the semester.
   useEffect(() => { if (unlocked) void import("./schedule/cleanup").then((m) => m.trimTimetable()).catch(() => {}); }, [unlocked]);
 
@@ -315,11 +324,16 @@ export default function App() {
     return page;
   };
 
+  // The dot, and in its place how the sync between devices is doing, once a cloud is connected.
+  const dot = (compact?: boolean) => {
+    const plain = <span className={`flex items-center gap-1 ${online ? "text-emerald-700" : "text-amber-700"}`} title={online ? t("nav.online") : t("nav.offline")}>
+      <span className={`h-2 w-2 rounded-full ${online ? "bg-emerald-500" : "animate-pulse bg-amber-500"}`} />{compact && online ? <span className="sr-only">{t("nav.online")}</span> : online ? t("nav.online") : t("nav.offline")}
+    </span>;
+    return isDemo() || !unlocked ? plain : <Suspense fallback={plain}><SyncPill compact={compact}>{plain}</SyncPill></Suspense>;
+  };
   const status = (
     <>
-      <span className={`flex items-center gap-1 ${online ? "text-emerald-700" : "text-amber-700"}`} title={online ? t("nav.online") : t("nav.offline")}>
-        <span className={`h-2 w-2 rounded-full ${online ? "bg-emerald-500" : "animate-pulse bg-amber-500"}`} />{online ? t("nav.online") : t("nav.offline")}
-      </span>
+      {dot()}
       {queued > 0 && (
         <a href="#/settings" onClick={() => sessionStorage.setItem("havruta.scrollTo", "set-outbox")} className="rounded-full bg-amber-100 px-2 py-0.5 font-medium text-amber-900" title={t("outbox.title")}><AppIcon n="upload" /> {queued}</a>
       )}
@@ -342,10 +356,7 @@ export default function App() {
             <div className="ms-auto flex shrink-0 items-center gap-1 text-xs sm:gap-2">
               {shell ? (
                 <>
-                  <span className={`flex items-center gap-1 ${online ? "text-emerald-700" : "text-amber-700"}`} title={online ? t("nav.online") : t("nav.offline")}>
-                    <span className={`h-2 w-2 rounded-full ${online ? "bg-emerald-500" : "animate-pulse bg-amber-500"}`} />
-                    {!online && t("nav.offline")}<span className="sr-only">{online ? t("nav.online") : ""}</span>
-                  </span>
+                  {dot(true)}
                   <FocusPill compact link />
                   <span id="ask-slot" />
                   <button type="button" data-tour="assistant" onClick={() => dispatchEvent(new Event("havruta:feedback-open"))} className="grid h-11 w-10 place-items-center rounded-xl text-lg text-slate-600 transition hover:bg-slate-100" title={t("feedback.open")} aria-label={t("feedback.open")}><AppIcon n="help" /></button>

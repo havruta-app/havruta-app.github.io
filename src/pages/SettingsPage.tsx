@@ -40,10 +40,11 @@ import { Alert, Button, Card, Field, Input, Select, Textarea, errMsg, PageTitle 
 import { AppIcon, IconBadge } from "../components/ui/AppIcons";
 
 /** Settings groups: each opens and closes on its own; `ids` are the anchors other screens jump to. */
+const MyDevices = lazy(() => import("../sync/MyDevices"));
 const GROUPS = [
   { id: "profile", icon: "user", tone: "sky", ids: ["set-profile"] },
   { id: "courses", icon: "book", tone: "amber", ids: ["set-courses"] },
-  { id: "devices", icon: "phone", tone: "mint", ids: ["set-pair", "set-google", "set-cloud", "set-localbackup", "set-recovery", "set-storage"] },
+  { id: "devices", icon: "phone", tone: "mint", ids: ["set-pair", "set-google", "set-cloud", "set-devices", "set-localbackup", "set-recovery", "set-storage"] },
   { id: "reminders", icon: "bell", tone: "rose", ids: ["set-reminders"] },
   { id: "ai", icon: "sparkles", tone: "violet", ids: ["set-ai"] },
   { id: "notesapps", icon: "download", tone: "teal", ids: ["set-notesapps"] },
@@ -143,6 +144,7 @@ export function SettingsPage() {
         <Suspense fallback={null}><SessionSettings /></Suspense>
         <div id="set-google" className="scroll-mt-28"><Suspense fallback={null}><GoogleSync /></Suspense></div>
         <div id="set-cloud" className="scroll-mt-28"><CloudSettings /></div>
+        {!isDemo() && <div id="set-devices" className="scroll-mt-28"><Suspense fallback={null}><MyDevices /></Suspense></div>}
         <div id="set-localbackup" className="scroll-mt-28"><LocalBackupCard /></div>
         <div id="set-recovery" className="scroll-mt-28"><RecoveryKeyCard /></div>
         <div id="set-storage" className="scroll-mt-28"><StorageCard /></div>

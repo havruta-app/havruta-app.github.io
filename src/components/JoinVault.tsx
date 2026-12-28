@@ -2,12 +2,14 @@
  * The keys and grades in the cloud were made with another device's code. Entering that code joins the two; until then
  * they are left untouched. Giving them up is possible too, but only on purpose.
  */
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { adoptVault, syncNow, type CloudProvider } from "../cloud";
 import { cloudErrorKind } from "../cloud/errors";
 import { Alert, Button, Field, Input } from "./ui";
 import { AppIcon } from "./ui/AppIcons";
+
+const DeviceSetup = lazy(() => import("../sync/DeviceSetup"));
 
 export default function JoinVault({ provider, onDone }: { provider: CloudProvider; onDone: (joined: boolean) => void }) {
   const { t } = useTranslation();
@@ -29,6 +31,7 @@ export default function JoinVault({ provider, onDone }: { provider: CloudProvide
       <Field label={t("joinVault.code")} hint={t("joinVault.hint")}>
         <Input type="password" autoComplete="current-password" value={pin} onChange={(e) => setPin(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); join(); } }} />
       </Field>
+      {provider.id !== "folder" && <Suspense fallback={null}><DeviceSetup /></Suspense>}
       {err && <Alert tone="error">{err}</Alert>}
       <Button type="button" className="w-full" disabled={busy || !pin} onClick={join}>{t(busy ? "common.syncing" : "joinVault.go")}</Button>
       <details>

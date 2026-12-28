@@ -28,8 +28,8 @@ const say = (s: Omit<Status, "at">) => setMeta("status", { ...s, at: Date.now() 
 export const REMOVED = "removed", LOCK = "havruta-cloud-sync";
 const HEAVY = 10 * 60_000;
 
-export const thisDevice = async (): Promise<Me> => { await i18nReady; return me((type, office) => i18n.t(`sync.type.${office ? "office" : type}`)); };
-export const copyTitle = (title: string, device: string) => i18n.t("sync.copyTitle", { title, device });
+export const thisDevice = async (): Promise<Me> => { await i18nReady; return me((type, office) => i18n.t(`devices.type.${office ? "office" : type}`)); };
+export const copyTitle = (title: string, device: string) => i18n.t("devices.copyTitle", { title, device });
 
 /** What the sync works with now, for whoever needs it outside a sync (opening a file, removing a device). */
 export interface Kit { p: CloudProvider; store: ShardStore; keys: Keys; me: Me }
@@ -121,9 +121,21 @@ async function heavy(p: CloudProvider, out: SyncResult) {
   else if (await getKV<boolean>("settings.syncPdfs", false)) try { out.pdfs = await (await import("../cloud/pdfs")).syncPdfs(p); } catch (e) { out.pdfsError = e; console.warn("pdf sync failed", e); }
 }
 
+/** An engine that only reads and changes the list of devices. */
+export const bare = (k: Kit) => new SyncEngine({ db, store: k.store, keys: k.keys, id: k.me.id, device: () => k.me, wrap: async () => null, copyTitle });
+
 /* ---------- Removed from another device ---------- */
 
-export async function removedHere(by = "") { engine?.stop(); await setMeta(REMOVED, by || "?"); halt(); }
+let leaving = false;
+/** This device is being left on purpose: nothing starts again. */ export const setQuiet = () => { leaving = true; };
+/** For tests, where no reload follows. */ export const resetLeaving = () => { leaving = false; };
+/** Nothing more goes out, and everything of the student's goes from this device. The flag comes first: if the page closes in the middle, the next start (RemovedNotice.tsx) finishes it. */
+export async function removedHere(by = "") {
+  engine?.stop(); await setMeta(REMOVED, by || "?"); halt(); if (leaving) return; leaving = true;
+  try { localStorage.setItem("havruta.removed", "wipe"); } catch { /* storage is blocked */ }
+  const p = await activeProvider().catch(() => null); if (p) await (await import("./devices")).signOut(p, 2500);
+  vault.lock(); await (await import("../db/wipe")).wipeDevice({ everything: true, removed: true });
+}
 
 /* ---------- Live messages ---------- */
 
@@ -141,7 +153,7 @@ async function hear(m: Ping, id: string) {
     if (m.targetDeviceId !== id) return;
     engine?.stop(); // nothing more goes out while it is checked
     // The cloud has the last word, when it can be reached: a device that was itself removed must not be able to wipe the others.
-    try { if (!(await (await activeProvider())?.silentReady())) throw new Error("offline"); const k = await kit(), s = new SyncEngine({ db, store: k.store, keys: k.keys, id, device: () => k.me, wrap: async () => null, copyTitle }); await s.look(); engine?.resume(); }
+    try { if (!(await (await activeProvider())?.silentReady())) throw new Error("offline"); await bare(await kit()).look(); engine?.resume(); }
     catch (e) { await removedHere(e instanceof Revoked ? e.by : m.deviceId); }
     return;
   }
@@ -210,7 +222,8 @@ export async function flush(): Promise<void> {
 export function liveSoon(ms = 300) { if (on) { void mark([LIVE]).then(() => later(ms)); } }
 
 export function start() {
-  if (on || isDemo() || !vault.isUnlocked()) return; on = true;
+  if (on || leaving || isDemo() || !vault.isUnlocked()) return; on = true;
+  void getMeta<string | null>(REMOVED, null).then((by) => { if (by) return removedHere(by); });
   const listenTo = (t: EventTarget, name: string, f: () => void) => { t.addEventListener(name, f); off.push(() => t.removeEventListener(name, f)); };
   Dexie.on("storagemutated", onChange); off.push(() => Dexie.on("storagemutated").unsubscribe(onChange));
   const wake = () => { if (document.visibilityState === "visible" && Date.now() - lastLook > 10_000) go(); };
@@ -218,7 +231,7 @@ export function start() {
   listenTo(window, "online", () => go()); listenTo(window, "focus", wake);
   tick = setInterval(() => { if (document.visibilityState === "visible") wake(); }, EVERY);
   off.push(vault.subscribe(() => { if (!vault.isUnlocked()) halt(); }));
-  void mark([VAULT, ...Object.keys(SHARDS), NOTES]).then(() => go()); // changed while nothing was watching
+  void mark([VAULT, ...Object.keys(SHARDS), NOTES]).then(() => { if (on) go(); }); // changed while nothing was watching
 }
 /** Locked or removed: nothing runs and nothing listens. Unlocking starts again (cloud/index.ts). */
 export function halt() {

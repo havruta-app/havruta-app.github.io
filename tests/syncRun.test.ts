@@ -12,7 +12,7 @@ import { MANIFEST } from "../src/sync/engine";
 import { joinVault, replaceCode } from "../src/sync/join";
 import type { Manifest } from "../src/sync/manifest";
 import type { Wire } from "../src/sync/nostrPing";
-import { flush, halt, mark, REMOVED, start, syncV2, useWire } from "../src/sync/run";
+import { flush, halt, mark, REMOVED, resetLeaving, start, syncV2, useWire } from "../src/sync/run";
 import { makeKeys } from "../src/sync/seal";
 import { device, MemStore, type Clock } from "./syncBench";
 
@@ -23,6 +23,7 @@ function memCloud(id: "dropbox" = "dropbox") {
     async read<T>(n: string): Promise<CloudFile<T> | null> { return files.has(n) ? { data: structuredClone(files.get(n)) as T, etag: "1" } : null; }, async write(n: string, d: unknown) { writes.push(n); files.set(n, structuredClone(d)); }, async saveText() {}, store: async () => store } satisfies CloudProvider;
   return { p, store, files, writes };
 }
+vi.mock("../src/db/wipe", () => ({ wipeDevice: vi.fn(async () => {}) })); // tests/syncDevices.test.ts wipes for real
 let c: ReturnType<typeof memCloud>, sent: Event[], hearers: ((e: Event) => void)[];
 const wire = (): Wire => ({ publish: (e) => { sent.push(e); hearers.forEach((f) => f(e)); }, subscribe: (_f, on) => { hearers.push(on); return () => { hearers = hearers.filter((h) => h !== on); }; } });
 const clock = (): Clock => ({ now: Date.now() });
@@ -30,7 +31,7 @@ const other = async (epoch = 1) => device(c.store, clock(), "other1", "לפטו�
 const task = (id: string, updatedAt = Date.now()) => ({ id, title: id, due: 1, checklist: [], status: "todo" as const, updatedAt });
 
 beforeEach(async () => {
-  halt(); await Promise.all(db.tables.map((t) => t.clear())); vault.lock(); sent = []; hearers = []; useWire(wire()); c = memCloud();
+  halt(); resetLeaving(); await Promise.all(db.tables.map((t) => t.clear())); vault.lock(); sent = []; hearers = []; useWire(wire()); c = memCloud();
   vi.spyOn(cloud.PROVIDERS, "find").mockImplementation((f) => ([c.p] as CloudProvider[]).filter(f as never)[0]); await setKV("cloud.active", "dropbox"); await vault.create("123456");
 }, 20_000);
 afterEach(() => { halt(); vi.restoreAllMocks(); });

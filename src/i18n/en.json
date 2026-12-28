@@ -555,7 +555,7 @@
     "syncedFirst": "Backed up.",
     "syncedMerged": "Synced: merged with the copy in the cloud.",
     "nothingToRestore": "No Havruta backup found in {{name}}. If it is in another account, try again and choose that one.",
-    "autoSync": "Sync automatically every 10 minutes",
+    "autoSync": "Sync automatically",
     "advanced": "Advanced: use my own app ID",
     "clientId": "App / client ID",
     "clientIdHint": "Only for site owners. Register a web app and allow this address:",
@@ -590,7 +590,7 @@
     },
     "files": {
       "on": "Also copy the files I imported (\"My notes\")",
-      "hint": "The files go to your own cloud and reach your other devices. Up to 25 MB each and 500 MB in total. A file deleted on one device is deleted on the others too.",
+      "hint": "The files go to your own cloud, locked. Your other devices list them at once and download a file when you open it. Up to 25 MB each and 500 MB in total. A file deleted on one device is deleted on the others too.",
       "up_one": "1 file uploaded.",
       "up_other": "{{count}} files uploaded.",
       "down_one": "1 file arrived.",
@@ -1225,15 +1225,7 @@
       "grades": "grades",
       "roles": "course roles",
       "forums": "announcements and forums"
-    },
-    "type": {
-      "desktop": "Home computer",
-      "laptop": "Laptop",
-      "tablet": "Tablet",
-      "phone": "Phone",
-      "office": "Office computer"
-    },
-    "copyTitle": "{{title}} (Conflict — {{device}})"
+    }
   },
   "livecal": {
     "title": "Live calendar on your phone",
@@ -6492,16 +6484,16 @@
     "doneCalFailed": "Backup synced. Google didn't update the calendar this time, try again later."
   },
   "joinVault": {
-    "title": "The cloud holds keys and grades from another device",
-    "body": "They are locked with that device's code, and we left them alone. Enter its code and everything works here too.",
+    "title": "The cloud is locked with another device's code",
+    "body": "We left what is there alone. Enter the code your other devices open with, or the new one if you changed it there, and everything works here too.",
     "code": "The other device's code",
     "hint": "What is saved here stays and joins in. From now on this device opens with that code too.",
     "go": "Open and join",
     "bad": "That isn't the other device's code. Try again.",
     "forgot": "Don't remember the code?",
-    "replaceBody": "You can put this device's keys there instead. The keys and grades that were there are deleted. Nothing else is affected.",
-    "replace": "Replace with this device's keys",
-    "replaceConfirm": "The other device's keys and grades will be deleted from the cloud and can't be restored from there. Replace them?",
+    "replaceBody": "You can put what this device has in the cloud, with its own code. What is locked there with the other code is replaced. A device that still has the other code will ask for yours, and what it holds joins in.",
+    "replace": "Replace with what this device has",
+    "replaceConfirm": "What is locked in the cloud with the other code will be replaced, and unless another device has it too, you won't be able to open it again. Replace it?",
     "joined": "Joined. Both devices now open with the same code."
   },
   "workspace": {
@@ -7362,6 +7354,85 @@
     "insideViews": {
       "grid": "Folders and pages",
       "list": "List"
+    }
+  },
+  "devices": {
+    "type": {
+      "desktop": "Home computer",
+      "laptop": "Laptop",
+      "tablet": "Tablet",
+      "phone": "Phone",
+      "office": "Office computer"
+    },
+    "copyTitle": "{{title}} (Conflict — {{device}})",
+    "title": "My devices",
+    "intro": "Every device that syncs with your cloud. A change on one reaches the others within seconds while they are open.",
+    "introNoCloud": "Once you connect a cloud (Google Drive, OneDrive or Dropbox), all your devices show here and stay in sync.",
+    "name": "Device name",
+    "nameHint": "So you can tell it apart in your list of devices.",
+    "this": "This device",
+    "office": "Office mode",
+    "officeAsk": "This is an office or public computer (turn on office mode)",
+    "officeHint": "Havruta locks by itself after a few minutes without use, and leaves no file on the computer that isn't open. When you are done you can disconnect and delete everything from it.",
+    "lockAfter": "Lock after",
+    "minutes_one": "{{count}} minute without use",
+    "minutes_other": "{{count}} minutes without use",
+    "lockNow": "Lock now",
+    "wipeShort": "Disconnect and clear device",
+    "remove": "Remove remotely",
+    "removeConfirm": "Remove \"{{name}}\"? Everything of Havruta's is deleted from it as soon as it is opened there with the code and online. The cloud and your other devices keep everything.",
+    "removedNow": "\"{{name}}\" was removed. If Havruta is open there now, its data is deleted at once. If not, as soon as someone opens it there with the code. If the device is lost, disconnect it in your cloud account's security settings too.",
+    "kind": {
+      "desktop": "Desktop computer",
+      "laptop": "Laptop",
+      "tablet": "Tablet",
+      "phone": "Phone"
+    },
+    "state": {
+      "synced": "Synced",
+      "waiting": "Waiting",
+      "offline": "Offline",
+      "revoked": "Removed"
+    },
+    "code": {
+      "offer": "Change the vault PIN (recommended if the device is lost)",
+      "skip": "Not now",
+      "hint": "The new code comes with a new key: whoever holds the removed device can't read anything you save from now on. Your other devices ask for the new code once. The old recovery key stops working, so make a new one.",
+      "next": "New code",
+      "save": "Change the code",
+      "done": "The code was changed and everything in the cloud is locked again with it. Enter it on your other devices when they ask, and make a new recovery key in Settings.",
+      "later": "If the code was already changed here, the cloud is locked again at the next sync."
+    },
+    "leave": {
+      "title": "Disconnect and delete everything from this computer",
+      "body": "Everything of Havruta's is deleted from this device: courses, notes, grades and keys. The cloud and your other devices are not affected.",
+      "bodyNoCloud": "Everything of Havruta's is deleted from this device. No cloud is connected, so it can't be restored.",
+      "flush": "Sync waiting changes to the cloud before deleting",
+      "noFlush": "Changes that haven't reached the cloud will be lost for good.",
+      "go": "Disconnect and delete",
+      "notSent": "The changes didn't reach the cloud, so nothing was deleted. {{why}} You can try again, or untick the box and delete without syncing.",
+      "google": "Access to Google Drive is forgotten on this computer. The permission itself stays, so your other devices keep working."
+    },
+    "removed": {
+      "title": "This device was removed from another device",
+      "body": "Everything of Havruta's was deleted from this device. The cloud and your other devices are not affected. To use it here again, restore from the cloud with your code.",
+      "ok": "Got it"
+    },
+    "pill": {
+      "title": "Sync",
+      "synced": "Synced",
+      "syncing": "Syncing",
+      "pending": "{{n}} waiting",
+      "offline": "Offline",
+      "error": "Sync is stuck",
+      "paused": "Sync is paused",
+      "foreign": "Code needed",
+      "office": "Office mode",
+      "enterCode": "Enter the code",
+      "offlineWhy": "Changes are saved here and are sent when the connection is back.",
+      "pausedWhy": "The cloud asks for permission again. One tap goes on.",
+      "foreignWhy": "The cloud is locked with another code, for example because you changed it on another device.",
+      "bad": "One file in the cloud arrived damaged and was skipped. What is here is safe and takes its place at the next sync."
     }
   }
 }

@@ -186,6 +186,7 @@ export const gdrive: CloudProvider = {
     await setKV(ACCOUNT, null);
     await forgetFolders();
   },
+  async forget() { access = null; await setKV(ACCOUNT, null); await forgetFolders(); },
   // Google's token model has no refresh token in the browser: background sync only while a token is fresh.
   silentReady: async () => !!access && access.exp > Date.now() + 60_000,
   async read<T>(name: string): Promise<CloudFile<T> | null> {

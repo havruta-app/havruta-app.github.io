@@ -1,0 +1,57 @@
+/** What the student does about their devices: a name, taking one off from far away, and leaving this one. */
+import { activeProvider, syncNow } from "../cloud";
+import type { CloudProvider } from "../cloud/types";
+import { vault } from "../crypto/vault";
+import { db } from "../db/db";
+import { isDemo } from "../demo/mode";
+import { describe } from "./device";
+import { replaceCode } from "./join";
+import { dirtyShards } from "./local";
+import type { Manifest } from "./manifest";
+import { ping, relayWire, type Wire } from "./nostrPing";
+import { bare, halt, kit, LOCK, setQuiet, thisDevice } from "./run";
+import { withTabLock } from "./tabs";
+
+const edit = (change: (m: Manifest) => Manifest) => withTabLock(LOCK, async () => { const k = await kit(); return { k, m: await bare(k).editManifest(change) }; }, { wait: true }).then((x) => x!);
+const with_ = (m: Manifest, id: string, o: Partial<Manifest["devices"][string]>): Manifest => (m.devices[id] ? { ...m, devices: { ...m.devices, [id]: { ...m.devices[id], ...o } } } : m);
+
+/** Another device's name, from here. It takes it at its next sync. */
+export const renameDevice = async (id: string, name: string) => { const n = name.trim().slice(0, 60); if (n) await edit((m) => with_(m, id, { name: n, editedAt: Date.now() })); };
+/** This device: kept here at once, and told to the others when the cloud can be reached. */
+export async function setThisDevice(o: Parameters<typeof describe>[0]) {
+  await describe(o); if (o.name === undefined && o.officeMode === undefined) return;
+  const me = await thisDevice(); await edit((m) => with_(m, me.id, { name: me.name, officeMode: me.officeMode, editedAt: me.editedAt })).catch(() => { /* no cloud, or not now: the next sync says it */ });
+}
+/** Marks it removed in the cloud and tells it at once, if it is on. */
+export async function removeDevice(id: string, wire?: Wire): Promise<void> {
+  const now = Date.now(), me = (await thisDevice()).id; if (id === me) throw new Error("THIS_DEVICE");
+  const { k } = await edit((m) => with_(m, id, { revokedAt: now, revokedBy: me }));
+  const w = wire ?? (await relayWire().catch(() => null)); if (w) await ping(w, k.keys, { type: "revoke", deviceId: me, targetDeviceId: id, ts: now });
+}
+/** A new code with a new key: what is written from now on can't be read with the old one. */
+export async function changeCode(pin: string): Promise<void> {
+  await withTabLock(LOCK, () => replaceCode(pin), { wait: true }); const p = await activeProvider(); if (p) await syncNow(p);
+}
+
+export class NotSent extends Error { constructor(public why: unknown) { super("NOT_SENT"); } }
+/**
+ * Leaves this computer with nothing of the student's on it. With `flush`, what is waiting goes to the cloud first, and
+ * when it can't, nothing is deleted (NotSent). The cloud and the other devices stay as they are.
+ */
+export async function leaveDevice(o: { flush: boolean }): Promise<void> {
+  if (isDemo()) return;
+  const p = await activeProvider(), on = !!p && !!(await p.connected().catch(() => null));
+  if (on && o.flush) {
+    try { const r = await syncNow(p); if (r.foreign) throw new Error("FOREIGN"); if (r.filesError) throw r.filesError; if (p.store && (await dirtyShards(db)).length) await syncNow(p); if (p.store && (await dirtyShards(db)).length) throw new Error("PENDING"); }
+    catch (e) { throw new NotSent(e); }
+  }
+  setQuiet(); halt();
+  if (on && p.store && (await p.silentReady().catch(() => false))) {
+    const me = (await thisDevice()).id, bye = edit((m) => with_(m, me, { leftAt: Date.now() })).catch(() => { /* it will just look like a device that isn't used */ });
+    await Promise.race([bye, new Promise((r) => setTimeout(r, 8000))]);
+  }
+  if (on) await signOut(p);
+  vault.lock(); await (await import("../db/wipe")).wipeDevice({ everything: true });
+}
+/** Only this device's own access. Google has no such thing: taking the permission back would stop the other devices too, so it is forgotten here and ends by itself within the hour. */
+export const signOut = (p: CloudProvider, ms = 6000) => Promise.race([(p.forget ?? p.disconnect).call(p).catch(() => {}), new Promise<void>((r) => setTimeout(r, ms))]);

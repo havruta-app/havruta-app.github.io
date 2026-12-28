@@ -12,6 +12,7 @@ import { ensurePersistentStorage } from "../pwa/install";
 import { AppIcon } from "../components/ui/AppIcons";
 import { stayOnPhone } from "../lib/phone";
 import { enterDemo } from "../demo/mode";
+const DeviceSetup = lazy(() => import("../sync/DeviceSetup"));
 const Bridge = lazy(() => import("../components/Bridge"));
 
 const STRENGTH_COLORS = ["bg-slate-200", "bg-red-400", "bg-amber-400", "bg-emerald-400", "bg-emerald-500"];
@@ -31,7 +32,7 @@ export default function LockForm({ had, way, startBridge, onAbout }: { had: bool
   const [restorable, setRestorable] = useState<CloudProvider[]>([]);
   const [showRestore, setShowRestore] = useState(false);
   const [bridge, setBridge] = useState(startBridge); // on a phone, before connecting Moodle: "easier on a computer"
-  const [name, setName] = useState("");
+  const [name, setName] = useState(""), [joining, setJoining] = useState(false); // a device that just took its vault from the cloud
   const [forgot, setForgot] = useState(false);
   const [hasRecovery, setHasRecovery] = useState(false);
   useEffect(() => { void vault.hasRecovery().then(setHasRecovery); }, [exists]);
@@ -83,7 +84,7 @@ export default function LockForm({ had, way, startBridge, onAbout }: { had: bool
       if (!(await p.connected())) await p.connect();
       const m = cloud.current!;
       await m.setActiveProvider(p.id);
-      if (await m.restoreVault(p)) { setBridge(false); setExists(true); toast(t("lock.restored"), 5000); }
+      if (await m.restoreVault(p)) { setBridge(false); setExists(true); setJoining(p.id !== "folder"); toast(t("lock.restored"), 5000); }
       else { await m.wrongAccount(p); fail(t("cloud.nothingToRestore", { name: providerLabel(p, t) })); }
     } catch (e) {
       const { cloudErrorKind } = await import("../cloud/errors");
@@ -149,6 +150,7 @@ export default function LockForm({ had, way, startBridge, onAbout }: { had: bool
             </Field>
           )}
           {!exists && <Field label={t("lock.displayName")} hint={t("lock.displayNameHint")}><Input autoComplete="nickname" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} /></Field>}
+          {joining && <Suspense fallback={null}><DeviceSetup /></Suspense>}
           {err && <Alert tone="error">{err}</Alert>}
           <Button type="submit" disabled={busy} className="shine w-full !py-3 text-base transition active:scale-[0.98]">
             {busy ? <span className="inline-flex items-center gap-2"><span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />{t("common.loading")}</span> : exists ? t("lock.unlock") : t("lock.create")}

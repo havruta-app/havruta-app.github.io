@@ -44,6 +44,8 @@ export interface CloudProvider {
   /** Interactive sign-in / folder pick. Call from a click. Returns the account label. */
   connect(): Promise<string>;
   disconnect(): Promise<void>;
+  /** Signs out on this device only, where `disconnect` also takes the permission back everywhere. */
+  forget?(): Promise<void>;
   /** Can sync now without any window or prompt (used for background auto-sync). */
   silentReady(): Promise<boolean>;
   read<T>(name: string): Promise<CloudFile<T> | null>;
