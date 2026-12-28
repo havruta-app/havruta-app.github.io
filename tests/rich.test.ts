@@ -98,6 +98,7 @@ describe("handlers in a pasted page", () => {
     expect(noHandlers('<p onclick="x()">א</p><img src=x onerror=alert(1) alt="a > b"/><a href="/x" ONMOUSEOVER=\'y\'>on = 1</a>')).toBe('<p>א</p><img src=x alt="a > b"/><a href="/x">on = 1</a>');
     const same = '<p title=" onclick=1 " data-on="2">if a < b onclick</p><pre>&lt;p onclick="x"&gt;</pre>';
     expect(noHandlers(same)).toBe(same);
+    expect(noHandlers('<META charset=x><base href="https://a.b/"><p>א</p>')).toBe('<wbr charset=x><wbr href="https://a.b/"><p>א</p>'); expect(htmlToMd('<base href="https://a.b/"><p>א</p>')).toBe("א");
   });
   it("a very long page, also a broken one, takes no time", () => {
     const t = performance.now(); noHandlers('<a b="'.repeat(40_000)); noHandlers("<p ".repeat(80_000)); noHandlers(`<p ${"on ".repeat(80_000)}`);

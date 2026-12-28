@@ -32,6 +32,9 @@ export async function createLocalCourse(name: string): Promise<Course> {
 /** Delete a personal course and what was made in it. Notes are marked deleted (so backups agree), cards removed. */
 export async function deleteLocalCourse(id: string, now = Date.now()) {
   if (!id.startsWith(`${LOCAL_ACCOUNT}:`)) throw new Error("NOT_LOCAL");
+  // Notebooks the student added to it are their own: they stay, as personal ones, with what is in them.
+  const more = (await db.notebooks.filter((b) => !b.deleted && b.courseId === id && b.id.startsWith("nb-")).toArray()).map((b) => b.id);
+  if (more.length) { const { linkBook } = await import("../notes/books"); for (const b of more) await linkBook(b, undefined); }
   await db.transaction("rw", [db.courses, db.notes, db.flashcards, db.kv], async () => {
     await db.courses.delete(id);
     await db.notes.where("courseId").equals(id).modify({ deleted: true, updatedAt: now });

@@ -37,7 +37,7 @@ export default function Workspace({ shelf, id, item, sheet: wantSheet, nav }: { 
   const { t } = useTranslation(), book = shelf.byId.get(id), narrow = useNarrow(1024);
   useDiskWatch(); useEffect(() => { void recoverNotes().catch(() => 0); }, []);
   const [q, setQ] = useState(""), [pin, setPin] = useState(false), [ask, setAsk] = useState<Ask>(null), [moving, setMoving] = useState<{ x: Thing; name: string } | null>(null), [menu, setMenu] = useState<Menu | null>(null), [sheet, setSheet] = useState(wantSheet), [fresh, setFresh] = useState("");
-  useEffect(() => { if (wantSheet) setSheet(true); }, [wantSheet]);
+  useEffect(() => { if (wantSheet) { setSheet(true); nav(bookHref(id, item ?? undefined)); } }, [wantSheet]); // eslint-disable-line react-hooks/exhaustive-deps -- asked for once, then out of the address
   const [foldedPref, setFolded] = useState(() => localStorage.getItem("havruta.notes.list") === "0"), fold = (x: boolean) => { setFolded(x); localStorage.setItem("havruta.notes.list", x ? "0" : "1"); };
   const pushed = useRef(false), seen = useRef(""), making = useRef(new Set<string>()), picker = useRef<HTMLInputElement>(null), held = useHeld();
 
@@ -92,6 +92,9 @@ export default function Workspace({ shelf, id, item, sheet: wantSheet, nav }: { 
   const used = new Set<string>(), linkable = options.filter((n) => { const k = n.title.trim().toLowerCase(); return resolveLink(shelf.notes, courseId, n.title)?.id === n.id && !/[[\]\n]/.test(n.title) && n.title.trim().length <= 80 && !used.has(k) && !!used.add(k); }).map((n) => { const w = shelf.books.find((b) => b.notes.some((x) => x.id === n.id)); return { id: n.id, title: n.title, where: w?.id === id ? undefined : w?.title }; });
   if (sheet) return <Suspense fallback={wait}><Sheet book={id} name={book.title} onClose={() => setSheet(false)} /></Suspense>;
 
+  // The studio has an editor of its own: this one leaves first, and saves, so two never write the same note.
+  if (ask === "study" && course) return <Suspense fallback={wait}><StudyStudio courseId={course.id} courseName={book.title} onClose={close} /></Suspense>;
+
   const main = note ? <NoteEditor key={note.id} note={note} all={shelf.notes} options={linkable} nameOf={nameOf} fresh={fresh === note.id} onNew={newLinked} onOpen={(n) => openNote(shelf.notes.find((x) => x.id === n.id) ?? n)} onSheet={() => setSheet(true)} courseName={course ? book.title : ""} onList={toList} onUnfold={folded ? () => fold(false) : undefined} path={path(cleanFolder(note.folder))} />
     : file ? <div className="min-w-0 space-y-2">
       <div className="flex items-center gap-2">{narrow ? <button type="button" onClick={toList} className="act"><AppIcon n="prev" /> {t("books.toList")}</button> : folded && <button type="button" onClick={() => fold(false)} aria-label={t("notes.showList")} title={t("notes.showList")} className="min-h-9 min-w-9 rounded-lg text-slate-500 hover:bg-slate-100"><AppIcon n="panel" /></button>}{path(cleanFolder(file.dir))}</div>
@@ -126,8 +129,7 @@ export default function Workspace({ shelf, id, item, sheet: wantSheet, nav }: { 
       {moving && <MoveThing x={moving.x} name={moving.name} books={shelf.books} onClose={() => setMoving(null)} />}
       {ask === "rename" && <RenameBook book={book} onClose={close} />}{ask === "look" && <BookLook book={book} onClose={close} />}{ask === "link" && <LinkBook book={book} onClose={close} />}{ask === "remove" && <RemoveBook book={book} onDone={() => nav("#/notebooks", true)} onClose={close} />}
       {ask === "page" && <NewPage book={id} folder={folder} onMade={openNew} onClose={close} />}{ask === "course" && course && <CourseFiles course={course} book={id} folder={folder} onMade={(x) => { if (!narrow) show(x); }} onClose={close} />}
-      <Suspense fallback={null}>{ask === "notion" && <NotionImport courseId={courseId} onClose={close} onNotes={(n, c) => { close(); if (c === id) show(n); else nav(bookHref(c, n), true); }} onSheet={(c) => { close(); if (c === id) setSheet(true); else nav(`${bookHref(c)}?sheet=1`, true); }} />}
-        {ask === "study" && course && <StudyStudio courseId={course.id} courseName={book.title} onClose={close} />}</Suspense>
+      <Suspense fallback={null}>{ask === "notion" && <NotionImport courseId={courseId} onClose={close} onNotes={(n, c) => { close(); if (c === id) show(n); else nav(bookHref(c, n), true); }} onSheet={(c) => { close(); if (c === id) setSheet(true); else nav(`${bookHref(c)}?sheet=1`, true); }} />}</Suspense>
     </WikiContext.Provider>
   );
 }

@@ -16,9 +16,9 @@ for (const [width, lang, dark] of [[375, "he", false], [1440, "he", true], [375,
     const he = lang === "he", shot = async (n: string) => { if (SHOTS) await page.screenshot({ path: `${SHOTS}/notion-${n}-${width}-${lang}.png` }); };
     await page.setViewportSize({ width, height: 860 });
     await enterDemo(page, { lang, dark });
-    const course = (await demoTable<{ courseId: string }>(page, "notes"))[0].courseId, at = `#/course/${encodeURIComponent(course)}?tab=notes`;
+    const course = (await demoTable<{ courseId: string }>(page, "notes"))[0].courseId, at = `#/notebooks/${encodeURIComponent(course)}`;
     await go(page, at);
-    await page.getByRole("button", { name: he ? "ייבוא מ-Notion" : "Import from Notion" }).click();
+    await page.getByRole("button", { name: he ? /^אפשרויות/ : /^Options/ }).click(); await page.getByRole("menuitem", { name: he ? "ייבוא מ-Notion" : "Import from Notion" }).click();
     const box = page.getByRole("dialog");
     await expect(box).toContainText("Markdown & CSV");
     await expectNoOverflow(page, "notion drop"); await shot("1drop");
@@ -68,10 +68,11 @@ for (const [width, lang, dark] of [[375, "he", true], [1440, "en", false]] as co
   await expectNoOverflow(page, "notion export"); if (SHOTS) await page.screenshot({ path: `${SHOTS}/notion-out-${width}.png` });
   await page.keyboard.press("Escape");
   const course = encodeURIComponent((await demoTable<{ courseId: string }>(page, "notes"))[0].courseId);
-  await go(page, `#/course/${course}?tab=notes`);
-  if (width < 1024) await page.getByRole("complementary", { name: he ? "הפתקים בקורס" : "Notes in this course" }).locator("[data-note]").first().click();
+  await go(page, `#/notebooks/${course}`);
+  if (width < 1024) await page.getByRole("complementary", { name: he ? "תוכן המחברת" : "Notebook contents" }).locator("[data-note]").first().click();
   await page.getByRole("button", { name: he ? "העתקה ל-Notion" : "Copy for Notion" }).click();
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toMatch(/^# /);
+  await go(page, `#/course/${course}`);
   await page.getByRole("button", { name: he ? /^(שינוי שם|עריכת שם)/ : /^(Rename|Edit name)/ }).first().click();
   const field = page.getByPlaceholder("https://www.notion.so/…");
   await field.fill("javascript:alert(1)"); await expect(page.getByRole("dialog").getByRole("button", { name: he ? "שמירה" : "Save", exact: true })).toBeDisabled();

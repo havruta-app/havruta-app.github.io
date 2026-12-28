@@ -207,9 +207,9 @@ export const toMd = (root: Element) => blocksMd([...root.children]);
 
 /* ---------- what is pasted from other places ---------- */
 
-/** Without onclick="…" and the like. Nothing of it would run anyway (the page's policy refuses it), but each one is an error in the console. */
+/** Without onclick="…" and the like. Nothing of it would run anyway (the page's policy refuses it), but each one is an error in the console. So are <base> and <meta>, which become a tag that does nothing. */
 export const noHandlers = (html: string) => html.replace(/(<[a-z][^\s/>"']*)((?:[\s/]+(?:[^\s"'>/=]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+))?)?)*)/gi, (_, tag: string, attrs: string) =>
-  tag + attrs.replace(/[\s/]+([^\s"'>/=]+)(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+))?/g, (a, name: string) => (/^on/i.test(name) ? "" : a)));
+  (/^<(base|meta)$/i.test(tag) ? "<wbr" : tag) + attrs.replace(/[\s/]+([^\s"'>/=]+)(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+))?/g, (a, name: string) => (/^on/i.test(name) ? "" : a)));
 
 /** HTML from a browser, Word, Docs or Notion as Markdown. Parsed in a document that runs nothing; only known shapes come through. */
 export function htmlToMd(html: string): string {

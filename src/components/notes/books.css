@@ -35,6 +35,13 @@
 
 /* Where a dragged thing would land. */
 .nt-drop[data-over] { background: rgb(59 130 246 / .12); box-shadow: 0 0 0 2px var(--color-brand-600); border-radius: .8rem; }
-.nt-root { min-height: 6rem; padding-block-end: 1.5rem; } .nt-top { margin-block-end: .3rem; padding: .5rem; border: 1px dashed var(--color-brand-600); border-radius: .7rem; font-size: .75rem; text-align: center; color: var(--color-brand-700); }
+.nt-root { position: relative; min-height: 6rem; padding-block-end: 2.75rem; } .nt-top { position: absolute; inset-block-end: 0; inset-inline: 0; /* over room that is always kept, so nothing moves under the pointer */ padding: .5rem; border: 1px dashed var(--color-brand-600); border-radius: .7rem; font-size: .75rem; text-align: center; color: var(--color-brand-700); }
 .nt-row[data-into] { background: var(--color-slate-100); } [draggable="true"] { cursor: grab; } .nt-name small.block { margin: 0; }
 .dk-part { display: grid; gap: .4rem; justify-items: start; } .dk-part > * { max-width: 100%; } .dk-part > .dk-row { width: 100%; } .dk-part h3 { font-weight: 700; } .dk-part + .dk-part { padding-block-start: .75rem; margin-block-start: .35rem; border-block-start: 1px solid var(--color-slate-200); }
+
+/* The bar over the shelf. */
+.bk-search { flex: 1 0 100%; } .bk-sort { flex: 1; width: auto !important; min-width: 0; } @media (min-width: 640px) { .bk-search { flex: 1 1 14rem; width: auto !important; } .bk-sort { flex: none; } }
+.bk-views { display: flex; overflow: hidden; border-radius: .5rem; border: 1px solid var(--color-slate-300); } .bk-views button { display: grid; place-items: center; width: 2.75rem; min-height: 2.5rem; color: var(--color-slate-600); background: var(--card, #fff); } .bk-views [aria-pressed="true"] { background: var(--color-slate-200); color: var(--color-slate-900); }
+.bk-filters { display: flex; flex-basis: 100%; min-width: 0; gap: .4rem; overflow-x: auto; scrollbar-width: none; padding: 2px; } .bk-filters button { flex: none; min-height: 2.75rem; padding-inline: .95rem; border-radius: 9rem; font-size: .875rem; border: 1px solid var(--color-slate-200); background: var(--card, #fff); color: var(--color-slate-700); } .bk-filters [aria-pressed="true"] { background: var(--color-brand-700); border-color: var(--color-brand-700); color: #fff; }
+@media (min-width: 768px) { .bk-filters button { min-height: 2.25rem; } }
+.nb-files { max-height: 50dvh; overflow-y: auto; }

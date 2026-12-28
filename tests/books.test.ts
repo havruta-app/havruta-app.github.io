@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.stubGlobal("window", globalThis);
 vi.mock("../src/study/extract", () => ({ extract: async () => ({ pages: [] }) }));
 import Dexie from "dexie";
+import { deleteLocalCourse } from "../src/courses/local";
 import { db, getKV, setKV } from "../src/db/db";
 import { exportSnapshot, importSnapshot } from "../src/db/snapshot";
 import { canDrop, createBook, dissolveFolder, folderPaths, linkBook, moveThing, newFolder, removeBook, renameFile, renameFolder, whereIs } from "../src/notes/books";
@@ -32,6 +33,10 @@ describe("notebooks and folders", () => {
     const a = await createBook({ title: "א/ב" }), n = await note(a.id, "x", "t", "1/2"); await db.myFiles.put(pdf("aaaaaaaa", { courseId: GENERAL, notebookId: a.id })); await removeBook(a.id, "א/ב", true);
     expect(await db.notes.get(n.id)).toMatchObject({ courseId: GENERAL, folder: "א-ב/1/2" }); expect(bookOf((await db.notes.get(n.id))!)).toBe(GENERAL); expect((await db.myFiles.get("aaaaaaaa"))!.dir).toBe("א-ב");
     const b = await createBook({ title: "ב" }), m = await note(b.id, "y"); await removeBook(b.id, "ב", false); expect((await db.notes.get(m.id))!.deleted).toBe(true);
+  });
+  it("a personal course that is deleted leaves its extra notebooks, with what is in them", async () => {
+    await db.courses.put({ id: "local:x", fullname: "אישי", shortname: "x" } as never); const b = await createBook({ title: "שלי", courseId: "local:x" }); const mine = await createNote({ courseId: "local:x", notebookId: b.id, title: "נשאר", body: "1" }), its = await createNote({ courseId: "local:x", title: "של הקורס", body: "2" });
+    await deleteLocalCourse("local:x"); expect((await db.notes.get(mine.id))!).toMatchObject({ courseId: GENERAL, notebookId: b.id }); expect((await db.notes.get(mine.id))!.deleted).toBeFalsy(); expect((await db.notes.get(its.id))!.deleted).toBe(true); expect((await db.notebooks.get(b.id))!.courseId).toBeUndefined();
   });
   it("things are dropped into folders, up to the top and into other notebooks; a folder never into itself", async () => {
     const b = await createBook({ title: "B" }), n = await note("ds", "n", "x", "A/In"), top = await note("ds", "t"); await db.myFiles.put(pdf("aaaaaaaa", { dir: "A" })); await newFolder("ds", "A", "Empty"); await newFolder("ds", "", "C");

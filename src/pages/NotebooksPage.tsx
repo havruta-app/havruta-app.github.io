@@ -26,13 +26,14 @@ const FolderSummary = lazy(() => import("../components/NotesFolderStatus").then(
 
 export function NotebooksPage() {
   const pane = usePane(), [hash, setHash] = useState(pane.hash), shelf = useShelf();
-  useEffect(() => { setHash(pane.hash()); return pane.listen(() => setHash(pane.hash())); }, [pane]);
+  // On the way to another screen this one is still here for a moment, and must not read that address as a notebook.
+  useEffect(() => { const read = () => { const h = pane.hash(); if (/^#\/note(book)?s\b/.test(h)) setHash(h); }; read(); return pane.listen(read); }, [pane]);
   const nav = useCallback((h: string, push = false) => { if (push) location.hash = h; else { pane.replace(h); setHash(pane.hash()); } }, [pane]);
   const [page, a, b] = segments(hash), q = new URLSearchParams(hash.split("?")[1]);
   // `#/notes`, `#/notes?general=1` and `#/notes?note=<id>`: saved links, older cards and help pages.
   const old = page === "notes" ? (q.get("note") || q.has("general") ? bookHref(GENERAL, q.get("note") ?? undefined) : "#/notebooks") : null;
   const sheet = q.get("sheet") === "1";
-  useEffect(() => { if (old) { nav(old); dispatchEvent(new HashChangeEvent("hashchange")); } else if (sheet) nav(hash.split("?")[0]); }, [old, sheet, hash, nav]);
+  useEffect(() => { if (old) { nav(old); dispatchEvent(new HashChangeEvent("hashchange")); } }, [old, nav]);
   const wait = <div aria-hidden className="h-60 animate-pulse rounded-2xl bg-slate-100" />;
   if (!shelf || old) return wait;
   return a ? <Suspense fallback={wait}><Workspace key={a} shelf={shelf} id={fromUrl(a)} item={b ? fromUrl(b) : null} sheet={sheet} nav={nav} /></Suspense> : <Shelf shelf={shelf} />;
@@ -72,10 +73,10 @@ function Shelf({ shelf }: { shelf: Data }) {
       <RenewBar />
       <DegreeSwitch tracks={lens.tracks} view={lens.view} onView={(v) => void lens.setView(v)} />
       <div data-tools-bar className="flex flex-wrap items-center gap-2">
-        <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("books.search")} aria-label={t("books.search")} className="min-w-0 basis-full sm:!w-auto sm:min-w-56 sm:flex-1 sm:basis-0" />
-        <Select value={sort} onChange={(e) => setSort(e.target.value)} aria-label={t("books.sort")} className="!w-auto min-w-0 flex-1 sm:flex-none">{SORTS.map((s) => <option key={s} value={s}>{t(`books.sorts.${s}`)}</option>)}</Select>
-        <div role="group" aria-label={t("books.view")} className="flex overflow-hidden rounded-lg ring-1 ring-slate-200">{(["grid", "list"] as const).map((v) => <button key={v} type="button" aria-pressed={view === v} aria-label={t(`books.views.${v}`)} title={t(`books.views.${v}`)} onClick={() => { setView(v); localStorage.setItem("havruta.books.view", v); }} className={`flex min-h-10 min-w-10 items-center justify-center ${view === v ? "bg-brand-700 text-white" : "bg-white text-slate-600"}`}><AppIcon n={v === "grid" ? "grid" : "menu"} /></button>)}</div>
-        <div role="group" aria-label={t("books.filter")} className="flex basis-full gap-1.5 overflow-x-auto pb-1">{FILTERS.map((f) => <button key={f} type="button" data-filter={f} aria-pressed={filter === f} onClick={() => setFilter(f)} className={`min-h-9 shrink-0 rounded-full px-3.5 text-sm ring-1 ${filter === f ? "bg-brand-700 text-white ring-brand-700" : "bg-white text-slate-700 ring-slate-200"}`}>{t(`books.filters.${f}`)}</button>)}</div>
+        <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("books.search")} aria-label={t("books.search")} className="bk-search" />
+        <Select value={sort} onChange={(e) => setSort(e.target.value)} aria-label={t("books.sort")} className="bk-sort">{SORTS.map((s) => <option key={s} value={s}>{t(`books.sorts.${s}`)}</option>)}</Select>
+        <div role="group" aria-label={t("books.view")} className="bk-views">{(["grid", "list"] as const).map((v) => <button key={v} type="button" aria-pressed={view === v} aria-label={t(`books.views.${v}`)} title={t(`books.views.${v}`)} onClick={() => { setView(v); localStorage.setItem("havruta.books.view", v); }} ><AppIcon n={v === "grid" ? "grid" : "menu"} /></button>)}</div>
+        <div role="group" aria-label={t("books.filter")} className="bk-filters">{FILTERS.map((f) => <button key={f} type="button" data-filter={f} aria-pressed={filter === f} onClick={() => setFilter(f)} >{t(`books.filters.${f}`)}</button>)}</div>
       </div>
       {(found.length > 0 || dirs.length > 0) && <section className="card rounded-2xl bg-white p-3"><h2 className="text-sm font-semibold text-slate-700">{t("books.found")}</h2><ul className="rows">
         {dirs.map(({ b, f }) => <li key={`${b.id}/${f}`}><a href={bookHref(b.id)} className="flex min-h-11 items-center gap-3 px-1 text-sm" style={bookVars(b)}><AppIcon n="folder" /><bdi className="min-w-0 flex-1 truncate font-medium">{f.replace(/\//g, " / ")}</bdi><small className="truncate text-xs text-slate-500">{b.title}</small></a></li>)}{found.map(itemRow)}</ul></section>}

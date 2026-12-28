@@ -71,7 +71,7 @@ for (const [name, size, dark, lang] of [["phone", { width: 375, height: 812 }, f
       const at = `#/course/${encodeURIComponent(id)}`;
       await go(page, `${at}?tab=feed`);
       const solo = page.locator("[data-solo]"); await expect(solo).toBeVisible();
-      await expect(solo.locator("a.bg-brand-700")).toHaveAttribute("href", /tab=notes&sheet=1/);
+      await expect(solo.locator("a.bg-brand-700")).toHaveAttribute("href", /notebooks\/.*sheet=1/);
       await expectNoOverflow(page, "empty feed"); await solo.scrollIntoViewIfNeeded(); await shot(page, `feed-${name}`);
       await solo.locator('a[href*="pack=1"]').click(); await expect(page.getByRole("dialog")).toBeVisible(); await page.keyboard.press("Escape");
       await go(page, "#/"); await go(page, at);

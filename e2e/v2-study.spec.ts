@@ -62,14 +62,15 @@ test("split study from the notebook: a quote survives closing at once", async ({
   void errors;
   await page.addInitScript(() => localStorage.setItem("havruta.notes.mode", "raw"));
   await enterDemo(page);
-  await open(page, "tab=notes");
-  await page.getByRole("button", { name: "לימוד עם PDF לצד המחברת" }).click();
+  await go(page, `#/notebooks/${encodeURIComponent(await course(page))}`);
+  const study = async () => { await page.getByRole("button", { name: /^אפשרויות/ }).click(); await page.getByRole("menuitem", { name: "לימוד עם PDF לצד המחברת" }).click(); };
+  await study();
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   const area = page.locator("main textarea").first();
   await area.fill("טקסט חדש לגמרי");
-  await page.getByRole("button", { name: "לימוד עם PDF לצד המחברת" }).click(); // leaves the editor before its delayed save
+  await study(); // leaves the editor before its delayed save
   await expect(page.getByRole("dialog").locator("textarea").first()).toHaveValue("טקסט חדש לגמרי");
   const inner = page.getByRole("dialog").locator("textarea").first();
   await inner.fill("טקסט מתוך המסך המפוצל");

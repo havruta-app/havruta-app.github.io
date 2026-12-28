@@ -142,7 +142,7 @@ test("the screens fit half a window: no sideways scrolling anywhere", async ({ p
   await expect(side(page, "secondary")).toBeVisible();
   const course = await page.evaluate(() => document.querySelector<HTMLAnchorElement>('a[href^="#/course/"]')?.getAttribute("href")?.split("?")[0] ?? "");
   const bad: string[] = [];
-  for (const h of ["#/", "#/courses", course, `${course}?tab=grades`, `${course}?tab=examhub`, "#/calendar", "#/schedule", "#/grades", "#/recordings", "#/groups", "#/mail", "#/campus", "#/cards", "#/notes", "#/focus", "#/settings"]) {
+  for (const h of ["#/", "#/courses", course, `${course}?tab=grades`, `${course}?tab=examhub`, "#/calendar", "#/schedule", "#/grades", "#/recordings", "#/groups", "#/mail", "#/campus", "#/cards", "#/notebooks", "#/focus", "#/settings"]) {
     await page.evaluate((x) => { location.hash = x; }, h);
     await page.waitForTimeout(700);
     const over = await page.evaluate(() => { const e = document.querySelector("[data-pane-in-use]")!; return e.scrollWidth - e.clientWidth; });

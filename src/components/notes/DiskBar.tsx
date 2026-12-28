@@ -49,7 +49,7 @@ function useSyncAll() {
 /** The browser forgets its permission when it is closed: one click brings it back. */
 export function RenewBar() {
   const { t } = useTranslation(), { disk, state } = useDisk(), { busy, run } = useSyncAll();
-  return disk && state?.locked ? <div data-renew><Alert tone="warn"><div className="flex flex-wrap items-center gap-2"><span className="min-w-0 flex-1 basis-52">{t("books.locked")} <bdi>{disk.name}</bdi></span><Button onClick={() => void run()} disabled={busy}><AppIcon n="lock" /> {t("disk.renew")}</Button></div></Alert></div> : null;
+  return disk && state?.locked ? <div data-renew><Alert tone="warn"><div className="flex flex-wrap items-center gap-2"><span className="min-w-0 flex-1 basis-48">{t("books.locked")} <bdi>{disk.name}</bdi></span><Button onClick={() => void run()} disabled={busy}><AppIcon n="lock" /> {t("disk.renew")}</Button></div></Alert></div> : null;
 }
 
 /** One line that says where everything is, and opens the rest. */

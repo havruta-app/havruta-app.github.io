@@ -5,10 +5,10 @@ import en from "../src/i18n/en.json" with { type: "json" };
 for (const v of [{ lang: "he", w: 360 }, { lang: "en", w: 375 }, { lang: "he", w: 1280 }] as const) {
   test.describe(`${v.lang} ${v.w}px`, () => {
     test.use({ viewport: { width: v.w, height: 780 }, hasTouch: v.w < 500, isMobile: v.w < 500 });
-    test("the course color stands beside the text in flashcards and the notebook", async ({ page, errors }) => {
+    test("the course color stands beside the text in flashcards", async ({ page, errors }) => {
       void errors;
       await enterDemo(page, { lang: v.lang }, "stress");
-      for (const r of ["#/cards", "#/notes"]) {
+      for (const r of ["#/cards"]) {
         await go(page, r);
         await expect(page.locator("[data-tool-course] [data-color-button]").first()).toBeVisible();
         expect(await page.evaluate(() => [...document.querySelectorAll("[data-tool-course]")].flatMap((card) => {

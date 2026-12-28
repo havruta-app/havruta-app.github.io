@@ -87,8 +87,8 @@ export function BookTree({ book, nameOf, sel, folder, q, pinned, onShow, onFolde
     <div className="nt" data-tree onContextMenu={(e) => { const b = (e.target as HTMLElement).closest(".nt-row")?.querySelector<HTMLElement>(".nt-more"); if (b) { e.preventDefault(); b.click(); } }}>
       {q.trim() || pinned ? (hits.length ? <ul className="nt-list">{hits.map((x) => row(x, x.folder.replace(/\//g, " / ")))}</ul> : <p className="nt-none">{t("notes.noneFound")}</p>) : (
         <div className="nt-root nt-drop" data-root {...target(book.id, "")}>
-          {held && held.book === book.id && (held.kind === "folder" ? parentOf(held.path) : held.folder) !== "" && <p className="nt-top" data-top><AppIcon n="notebook" /> {t("books.toTop")}</p>}
           {items.length || book.folders.length ? branch("") : <p className="rounded-xl border border-dashed border-slate-300 p-4 text-center text-xs text-slate-500">{t("books.emptyBook")}</p>}
+          {held && held.book === book.id && (held.kind === "folder" ? parentOf(held.path) : held.folder) !== "" && <p className="nt-top" data-top><AppIcon n="notebook" /> {t("books.toTop")}</p>}
         </div>)}
       {menu && <PopMenu {...menu} onClose={() => setMenu(null)} />}
     </div>

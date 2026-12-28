@@ -62,7 +62,7 @@ test("the chosen degree filters home, courses, calendar, messages, flashcards an
   await expect(items.first()).toBeVisible();
   const before = await items.count();
   await pick("תואר שני"); await expect.poll(() => items.count()).toBeLessThan(before);
-  for (const r of ["#/cards", "#/notes", "#/messages", "#/recordings"]) {
+  for (const r of ["#/cards", "#/notebooks", "#/messages", "#/recordings"]) {
     await go(page, r); await expect(page.locator("[data-degree-switch]")).toBeVisible();
     await pick("תואר ראשון"); await expectNoOverflow(page, r);
     await pick("תואר שני");
