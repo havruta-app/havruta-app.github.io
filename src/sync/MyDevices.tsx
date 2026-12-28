@@ -8,7 +8,9 @@ import { Alert, Button, Card, Field, formatDate, Input, Select } from "../compon
 import { AppIcon } from "../components/ui/AppIcons";
 import { vault } from "../crypto/vault";
 import { db, getKV } from "../db/db";
-import { getMeta, OFFICE_MINUTES } from "./device";
+import Clashes, { countClashes } from "./Clashes";
+import { CLASH_PREF, type ClashPref } from "./ConflictBar";
+import { getMeta, OFFICE_MINUTES, setMeta } from "./device";
 import { changeCode, removeDevice, renameDevice, setThisDevice } from "./devices";
 import { emptyManifest, type DeviceRow, type DeviceType, type Manifest } from "./manifest";
 import { thisDevice } from "./run";
@@ -66,6 +68,8 @@ export default function MyDevices() {
       </ul>
       {err && <Alert tone="error">{err}</Alert>}
       {gone && <Removed name={gone} onDone={() => setGone("")} />}
+      <Decide />
+      {cloud && <Preference />}
       <div className="space-y-2 border-t border-slate-200 pt-4">
         <label className="flex min-h-11 items-center gap-2 text-sm font-medium"><input type="checkbox" data-office className="h-4 w-4 shrink-0" checked={me.officeMode} onChange={(e) => void setThisDevice({ officeMode: e.target.checked })} />{t("devices.officeAsk")}</label>
         <p className="text-xs text-slate-500">{t("devices.officeHint")}</p>
@@ -80,6 +84,14 @@ export default function MyDevices() {
   );
 }
 
+function Decide() {
+  const { t } = useTranslation(), n = useLiveQuery(countClashes, []);
+  return n ? <div className="space-y-1 border-t border-slate-200 pt-4"><h3 className="text-sm font-semibold">{t("devices.clash.title")}</h3><Clashes /></div> : null;
+}
+function Preference() {
+  const { t } = useTranslation(), pref = useLiveQuery(() => getMeta<ClashPref>(CLASH_PREF, "keep_both_banner"), []);
+  return <div className="border-t border-slate-200 pt-4"><Field label={t("devices.clash.pref")} hint={t("devices.clash.prefHint")}><Select data-clash-pref value={pref ?? "keep_both_banner"} onChange={(e) => void setMeta(CLASH_PREF, e.target.value)}>{(["keep_both_banner", "auto_open_compare"] as const).map((x) => <option key={x} value={x}>{t(`devices.clash.pref_${x}`)}</option>)}</Select></Field></div>;
+}
 function DeviceName({ name, label, onSave }: { name: string; label: string; onSave: (n: string) => void }) {
   const [v, setV] = useState(name);
   return <Input dir="auto" aria-label={label} maxLength={60} value={v} onChange={(e) => setV(e.target.value)} onBlur={() => { const n = v.trim(); if (!n) setV(name); else if (n !== name) onSave(n); }} className="!border-transparent !px-1 font-medium text-base sm:text-sm" />;

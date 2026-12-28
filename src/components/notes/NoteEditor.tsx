@@ -5,6 +5,7 @@ import { joinBlocks, registerEditor } from "../../notes/append";
 import { diskSoon } from "../../notes/disk";
 import { lineDiff, type Note } from "../../notes/notes";
 import { dropAside, putAside } from "../../notes/rescue";
+import { isDemo } from "../../demo/mode";
 import { saveNote } from "../../notes/save";
 import { giveFile, linksTo, mdFile, renameLinks, typing } from "../../notes/tree";
 import { ShareButton } from "../../share/ShareButton";
@@ -30,6 +31,7 @@ type Mode = "write" | "raw" | "read";
 const MODE = "havruta.notes.mode";
 
 /** The page to write on. Always drawn with `key={note.id}`: each note has its own editor, which saves to its own row only. */
+const ConflictBar = lazy(() => import("../../sync/ConflictBar"));
 export function NoteEditor({ note, all, options, nameOf, onOpen, onNew, compact, fresh, onSheet, onList, onUnfold, courseName, path }: { /** Notebook and folder, above the name. */ path?: ReactNode; note: Note; all: NoteRow[]; options: WikiOption[]; nameOf: (courseId: string) => string; onOpen: (n: { id: string; courseId: string }) => void; onNew: (title: string) => void; compact?: boolean; /** Just made: the name comes first. */ fresh?: boolean; onSheet: () => void; onList: () => void; /** Set when the list is folded away. */ onUnfold?: () => void; courseName: string }) {
   const { t, i18n } = useTranslation();
   const openTitle = useContext(WikiContext);
@@ -120,6 +122,7 @@ export function NoteEditor({ note, all, options, nameOf, onOpen, onNew, compact,
         </div>
         <div className="nb-under">{path}<SavedAt dirty={dirty} file={file} at={t("notes.savedAt", { at: when })} /></div>
       </div>
+      {!isDemo() && <Suspense fallback={null}><ConflictBar key={note.id} id={note.id} onOpen={(id) => { if (unsaved.current) void store(); onOpen({ id, courseId: note.courseId }); }} /></Suspense>}
       {file.off && <GoneBar id={note.id} />}
       {file.clash && <ClashBar id={note.id} path={file.path} cloud={file.clash === "cloud"} />}
 

@@ -7432,7 +7432,59 @@
       "offlineWhy": "Changes are saved here and are sent when the connection is back.",
       "pausedWhy": "The cloud asks for permission again. One tap goes on.",
       "foreignWhy": "The cloud is locked with another code, for example because you changed it on another device.",
-      "bad": "One file in the cloud arrived damaged and was skipped. What is here is safe and takes its place at the next sync."
+      "bad": "One file in the cloud arrived damaged and was skipped. What is here is safe and takes its place at the next sync.",
+      "conflict": "{{n}} to decide"
+    },
+    "clash": {
+      "bar": "This note was written on two devices at the same time. Both versions are saved. The other was written on {{name}}.",
+      "barCopy": "This is the version written on {{name}}, of a note that changed on two devices at the same time. Both versions are saved.",
+      "alone": "This is a version of a note that changed on two devices at the same time. The other note was already deleted.",
+      "keepAlone": "Keep as a regular note",
+      "openOther": "Open the other version",
+      "compare": "Compare and merge",
+      "here": "The version on this device",
+      "from": "The version from {{name}}",
+      "other": "another device",
+      "nothing": "Nothing here",
+      "hint": "What you don't choose stays in the note's history. Found:",
+      "mergeHint": "Tick what to keep wherever they differ. With everything ticked, no word is lost. Found:",
+      "mine": "Keep my version",
+      "theirs": "Keep the other version",
+      "keepFrom": "Keep the version from {{name}}",
+      "merge": "Merge by paragraph",
+      "mergeGo": "Merge into one note",
+      "both": "Keep both copies as separate notes",
+      "merged": "Merged. Both earlier versions are in the note's history.",
+      "kept": "Saved. The other version is in the note's history.",
+      "keptBoth": "Both notes stay, each on its own.",
+      "failed": "Couldn't save. Both versions are still here, try again.",
+      "sameLines_one": "{{count}} more line, the same",
+      "sameLines_other": "{{count}} more lines, the same",
+      "pref": "When a note is written on two devices at once",
+      "pref_keep_both_banner": "Keep both and show a message on the note",
+      "pref_auto_open_compare": "Open the comparison as soon as I open the note",
+      "prefHint": "Either way both versions are kept until you decide.",
+      "title": "Waiting for your decision"
+    },
+    "rules": {
+      "body": "The grading rules of {{course}} changed on two devices. The newer rules are in use now.",
+      "course": "a course",
+      "stay": "Leave it so",
+      "take": "Use the rules from {{name}}"
+    },
+    "far": {
+      "coming": "The file is coming from your cloud…",
+      "again": "Try again",
+      "failed": "The file didn't arrive. Try again in a moment.",
+      "noCloud": "The file is in your cloud, and this device isn't connected to it now. Connect it in Settings.",
+      "inCloud": "in the cloud"
+    },
+    "resume": {
+      "text": "Continue from {{name}}?"
+    },
+    "pdf": {
+      "resume": "Continued from page {{page}} (from {{name}})",
+      "first": "Back to page 1"
     }
   }
 }

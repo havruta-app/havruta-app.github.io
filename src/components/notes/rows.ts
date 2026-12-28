@@ -5,12 +5,12 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { courseName, isHidden, useCoursePrefs } from "../../courses/prefs";
 import { db, type Course } from "../../db/db";
 import type { Cover, Notebook } from "../../notes/books";
-import type { MyFile } from "../../notes/myFiles";
+import { kindOfFile, type MyFile } from "../../notes/myFiles";
 import type { Note } from "../../notes/notes";
 import { bookOf, cleanFolder, foldersKv, GENERAL, parentOf, type Folders } from "../../notes/tree";
 
 export type NoteRow = Pick<Note, "id" | "courseId" | "notebookId" | "title" | "body" | "folder" | "unit" | "tags" | "updatedAt" | "pinToCheatSheet" | "deleted">;
-export type FileRow = Pick<MyFile, "id" | "courseId" | "notebookId" | "name" | "kind" | "dir" | "source" | "paper"> & { at: number };
+export type FileRow = Pick<MyFile, "id" | "courseId" | "notebookId" | "name" | "kind" | "dir" | "source" | "paper"> & { at: number; /** In the cloud, and not on this device yet. */ far?: true };
 export interface Book { id: string; title: string; /** Made by the student, not a course's own. */ extra: boolean; course?: Course; color?: string; cover: Cover; pinned: boolean; /** Given by the student to a notebook with no course. */ semester?: string; notes: NoteRow[]; files: FileRow[]; folders: string[]; /** Last changed. */ at: number }
 export interface Shelf { books: Book[]; byId: Map<string, Book>; notes: NoteRow[]; kv: Folders }
 
@@ -21,6 +21,10 @@ export function useShelf(): Shelf | undefined {
     const [courses, rows, kv] = await Promise.all([db.courses.toArray(), db.notebooks.toArray(), foldersKv(),
       db.notes.each((n) => { if (!n.deleted) notes.push({ id: n.id, courseId: n.courseId, notebookId: n.notebookId, title: n.title, body: n.body, folder: n.folder, unit: n.unit, tags: n.tags, updatedAt: n.updatedAt, pinToCheatSheet: n.pinToCheatSheet }); }),
       db.myFiles.each((f) => { files.push({ id: f.id, courseId: f.courseId, notebookId: f.notebookId, name: f.name, kind: f.kind, dir: f.dir, source: f.source, paper: f.paper, at: f.edited ?? f.addedAt }); })]);
+    if (await db.syncRows.where("d").equals("files").count()) {
+      const have = new Set(files.map((f) => f.id)), { farFiles } = await import("../../sync/blobs");
+      for (const f of await farFiles(db)) if (!have.has(f.id)) files.push({ id: f.id, courseId: f.courseId, notebookId: f.notebookId, name: f.name, kind: kindOfFile(f.name, f.mime), dir: f.dir, source: "import", paper: f.paper, at: f.edited ?? f.addedAt, far: true });
+    }
     return { notes, files, courses, rows, kv };
   }, []);
   return useMemo(() => {

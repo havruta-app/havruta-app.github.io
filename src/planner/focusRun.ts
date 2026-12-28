@@ -33,6 +33,12 @@ function save(next: FocusRun | null) {
   schedule();
   emit();
 }
+/** The other devices hear only what the student did: when a phase ends each of them knows by itself (sync/live.ts). */
+let tell: ((r: FocusRun | null) => void) | undefined;
+export const onFocus = (f?: typeof tell) => { tell = f; };
+const did = (next: FocusRun | null) => { save(next); tell?.(next); };
+/** The timer as another device left it. */
+export const takeRun = save;
 function schedule() {
   clearInterval(timer);
   timer = undefined;
@@ -51,7 +57,7 @@ export const setFocusWords = (fn: Say) => { say = fn; };
 
 async function logMinutes(r: FocusRun, minutes: number) {
   if (minutes < 1) return;
-  await db.studySessions.put({ id: crypto.randomUUID(), start: r.startedAt, minutes: Math.round(minutes), courseId: r.courseId || undefined, blockId: r.blockId, updatedAt: Date.now() });
+  await db.studySessions.put({ id: `focus-${r.startedAt}`, start: r.startedAt, minutes: Math.round(minutes), courseId: r.courseId || undefined, blockId: r.blockId, updatedAt: Date.now() });
 }
 
 /** A short soft chime, made with Web Audio (no sound file to download). */
@@ -83,12 +89,12 @@ async function notify(title: string, body: string) {
 export function tick(now = Date.now()) {
   const r = run;
   if (!r?.endsAt || now < r.endsAt) return;
-  chime();
+  chime(); const from = now - r.endsAt < 5000 ? r.endsAt : now; // the same moment on every device
   if (r.phase === "work") {
     void logMinutes(r, r.workMin);
     if (typeof document !== "undefined" && document.visibilityState === "visible") void import("../components/fx").then((m) => m.confetti({ count: 90 }));
     void notify(say("focus.breakTitle"), say("focus.breakBody", { count: r.restMin }));
-    save({ ...r, phase: "rest", endsAt: now + r.restMin * 60_000, left: 0, startedAt: now });
+    save({ ...r, phase: "rest", endsAt: from + r.restMin * 60_000, left: 0, startedAt: from });
   } else {
     void notify(say("focus.backTitle"), say("focus.backBody"));
     save(null);
@@ -97,16 +103,16 @@ export function tick(now = Date.now()) {
 
 export function startFocus(o: { workMin: number; restMin: number; courseId?: string; blockId?: string }, now = Date.now()) {
   track("focus-start");
-  save({ phase: "work", endsAt: now + o.workMin * 60_000, left: 0, workMin: o.workMin, restMin: o.restMin, startedAt: now, courseId: o.courseId, blockId: o.blockId });
+  did({ phase: "work", endsAt: now + o.workMin * 60_000, left: 0, workMin: o.workMin, restMin: o.restMin, startedAt: now, courseId: o.courseId, blockId: o.blockId });
 }
-export function pauseFocus(now = Date.now()) { if (run?.endsAt) save({ ...run, endsAt: null, left: run.endsAt - now }); }
-export function resumeFocus(now = Date.now()) { if (run && !run.endsAt) save({ ...run, endsAt: now + run.left }); }
+export function pauseFocus(now = Date.now()) { if (run?.endsAt) did({ ...run, endsAt: null, left: run.endsAt - now }); }
+export function resumeFocus(now = Date.now()) { if (run && !run.endsAt) did({ ...run, endsAt: now + run.left }); }
 export async function stopFocus(now = Date.now()) {
   const r = run;
   if (r?.phase === "work") await logMinutes(r, (r.workMin * 60_000 - msLeft(r, now)) / 60_000);
-  save(null);
+  did(null);
 }
-export function setFocusCourse(courseId: string) { if (run) save({ ...run, courseId: courseId || undefined }); }
+export function setFocusCourse(courseId: string) { if (run) did({ ...run, courseId: courseId || undefined }); }
 
 /** Re-renders twice a second while a timer runs. */
 export function useFocusRun(): { run: FocusRun | null; left: number } {

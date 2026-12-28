@@ -108,6 +108,7 @@ async function afterwards(r: Result, k: Kit, had: Record<string, { ct: string }>
     await dropOrphanCourses();
     const on = (await db.degrees.toArray()).filter((d) => d.isActive && !d.deleted).sort((a, b) => b.updatedAt - a.updatedAt); for (const d of on.slice(1)) await db.degrees.update(d.id, { isActive: false });
   }
+  if (pulled.includes(LIVE)) await (await import("./live")).applyTimer(k.me.id);
   if (pulled.includes("settings")) {
     const cleared = await getKV<number>("algo.cleared", 0); if (cleared) await db.algoFeedback.where("at").belowOrEqual(cleared).delete();
     await applySyncedLook().catch((e) => console.warn("look", e));
@@ -231,6 +232,8 @@ export function start() {
   listenTo(window, "online", () => go()); listenTo(window, "focus", wake);
   tick = setInterval(() => { if (document.visibilityState === "visible") wake(); }, EVERY);
   off.push(vault.subscribe(() => { if (!vault.isUnlocked()) halt(); }));
+  let live: (() => void) | undefined, over = false; off.push(() => { over = true; live?.(); });
+  void import("./live").then(async (m) => { if (over) return; live = m.startLive((await thisDevice())); if (over) live(); }).catch(() => {});
   void mark([VAULT, ...Object.keys(SHARDS), NOTES]).then(() => { if (on) go(); }); // changed while nothing was watching
 }
 /** Locked or removed: nothing runs and nothing listens. Unlocking starts again (cloud/index.ts). */

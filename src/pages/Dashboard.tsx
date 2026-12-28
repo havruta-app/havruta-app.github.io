@@ -36,6 +36,7 @@ import { currentSemester, semLabel, teachingWeek } from "../util/semester";
 const FirstSyncCard = lazy(() => import("../components/FirstSyncCard"));
 const SessionPill = lazy(() => import("../components/SessionMode").then((m) => ({ default: m.SessionPill })));
 const CalendarNudge = lazy(() => import("../components/NotifyCenter").then((m) => ({ default: m.CalendarNudge })));
+const ResumePill = lazy(() => import("../sync/ResumePill"));
 const CloudNudge = lazy(() => import("../components/CloudNudge"));
 const Briefing = lazy(() => import("../components/Briefing"));
 
@@ -231,7 +232,7 @@ export function Dashboard({ mode = "home" }: { mode?: "home" | "courses" }) {
 
       {whole(<>
       {!coursesMode && first && <Suspense fallback={<Hold />}><FirstSyncCard courses={shown.filter((c) => !isLocalCourse(c))} /></Suspense>}
-      {!coursesMode && <Suspense fallback={<Hold />}><CloudNudge /><CalendarNudge /></Suspense>}
+      {!coursesMode && <Suspense fallback={<Hold />}>{!isDemo() && <ResumePill />}<CloudNudge /><CalendarNudge /></Suspense>}
       {!coursesMode && recoveryNudge && (
         <div className="flex animate-fade-up flex-wrap items-center gap-3 card rounded-2xl bg-white p-4 shadow-sm">
           <span className="text-2xl" aria-hidden><AppIcon n="key" /></span>

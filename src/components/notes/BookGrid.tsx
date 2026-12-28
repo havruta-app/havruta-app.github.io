@@ -42,11 +42,11 @@ export function BookGrid(p: TreeProps & { /** What to do in an empty folder. */ 
             : <button type="button" data-folder={path} className="bg-open" onClick={() => onFolder(path)} onKeyDown={act.keys(`/${path}`)}><span className="bg-folder"><AppIcon n="folder" /><span className="bg-name"><bdi>{name}</bdi></span></span><small>{looking && parentOf(path) ? parentOf(path).replace(/\//g, " / ") : inside(path)}</small></button>}
           {!on && more(t("notes.folderMenu", { name }), () => act.folderMenu(path))}
         </li>); })}</ul>}
-      {list.length > 0 && <ul className="bg-grid" data-sheets>{list.map((x) => { const on = act.naming === x.id, fixed = x.kind === "file" && x.file.source === "folder"; return (
+      {list.length > 0 && <ul className="bg-grid" data-sheets>{list.map((x) => { const on = act.naming === x.id, fixed = x.kind === "file" && (x.file.far || x.file.source === "folder"); return (
         <li key={x.id} {...(on || fixed ? {} : drag({ kind: x.kind, id: x.id, book: book.id, folder: x.folder }, x.title))}>
           <button type="button" tabIndex={on ? -1 : undefined} {...(x.kind === "note" ? { "data-note": x.id } : { "data-file": x.id })} data-kind={kindOf(x)} aria-label={x.title || t("tools.untitled")} className="bg-open" onClick={() => onShow(x)} onKeyDown={act.keys(x.id)}>
             <Sheet x={x} />{!on && <><span className="bg-title">{x.kind === "note" && x.note.pinToCheatSheet && <AppIcon n="pin" />}<bdi>{x.title || t("tools.untitled")}</bdi></span><small>{looking || pinned ? x.folder.replace(/\//g, " / ") || t("books.top") : when.format(x.at)}</small></>}</button>
-          {on ? <div className="bg-naming"><Naming icon={iconOf(x)} name={x.title} label={t("notes.rename")} onDone={(v) => void act.rename(x, v)} /></div> : more(t("notes.fileMenu", { title: x.title }), () => act.itemMenu(x))}
+          {on ? <div className="bg-naming"><Naming icon={iconOf(x)} name={x.title} label={t("notes.rename")} onDone={(v) => void act.rename(x, v)} /></div> : !(x.kind === "file" && x.file.far) && more(t("notes.fileMenu", { title: x.title }), () => act.itemMenu(x))}
         </li>); })}</ul>}
       {!dirs.length && !list.length && <div className="bg-none"><p>{t(looking || pinned ? "notes.noneFound" : "books.emptyHere")}</p>{!looking && !pinned && p.bare}</div>}
       {act.menu && <PopMenu {...act.menu} onClose={act.closeMenu} />}
