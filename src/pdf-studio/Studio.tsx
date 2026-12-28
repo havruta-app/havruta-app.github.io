@@ -225,12 +225,12 @@ export default function Studio({ s, courseId, inUse, onBack, onOpen, menu = [], 
         <button type="button" className="ps-h" aria-pressed={panel} onClick={() => setPanel(!panel)} aria-label={t("pdfst.panel")} title={t("pdfst.panel")}><Ic n="grid" /></button>
         <button type="button" className="ps-h" aria-pressed={search} onClick={() => setSearch(!search)} aria-label={t("pdfst.search")} title={t("pdfst.search")}><Ic n="search" /></button>
         <ViewMenu phone={phone} tiles={[
-          { ic: "send", label: t("pdfst.shareShort"), run: () => void giveBack(s, t) }, { ic: "printer", label: t("pdfst.print"), run: () => void printPdf(s, t) },
+          { icon: "send", label: t("pdfst.shareShort"), run: () => void giveBack(s, t) }, { icon: "printer", label: t("pdfst.print"), run: () => void printPdf(s, t) },
           { icon: p.night ? "sun" : "moon", label: t("pdfst.night"), on: p.night, run: () => setPrefs({ night: !p.night }) }, { icon: full ? "shrink" : "expand", label: t("pdfst.full"), on: full, run: toggleFull }]} rows={[
-          { ic: "fitWidth", label: t("pdfst.fitWidth"), on: fit === "width", run: () => stage.current?.fit("width") }, { ic: "fit", label: t("pdfst.fitPage"), on: fit === "page", run: () => stage.current?.fit("page") },
-          { ic: "bookmark", label: t("pdfst.bookmark"), on: !!here?.mark, run: () => here && ops.mark(here.id) },
-          ...(editing ? [{ ic: "sheet", label: t("pdfst.pageStyle"), run: () => setPaperOf(true) }, { ic: "addPage", label: t("pdfst.addAfter"), run: () => setInsert(cur + 1) }, { ic: "ball", label: t("pdfst.penOnly"), on: p.penOnly, run: () => setPrefs({ penOnly: !p.penOnly, penAsked: true }) }] : []),
-          ...menu, { ic: "sliders", label: t("pdfst.settings"), run: () => setSettings(true) }]} />
+          { icon: "fitWidth", label: t("pdfst.fitWidth"), on: fit === "width", run: () => stage.current?.fit("width") }, { icon: "fit", label: t("pdfst.fitPage"), on: fit === "page", run: () => stage.current?.fit("page") },
+          { icon: "bookmark", label: t("pdfst.bookmark"), on: !!here?.mark, run: () => here && ops.mark(here.id) },
+          ...(editing ? [{ icon: "sheet", label: t("pdfst.pageStyle"), run: () => setPaperOf(true) }, { icon: "addPage", label: t("pdfst.addAfter"), run: () => setInsert(cur + 1) }, { icon: "ball", label: t("pdfst.penOnly"), on: p.penOnly, run: () => setPrefs({ penOnly: !p.penOnly, penAsked: true }) }] : []),
+          ...menu, { icon: "sliders", label: t("pdfst.settings"), run: () => setSettings(true) }]} />
       </Head>
       {search && <SearchBar s={s} finds={finds} onFinds={(list, at) => setFinds({ list, at })} onGo={(f) => stage.current?.go(f.i, f.rects[0][1])} onClose={() => { setSearch(false); setFinds({ list: [], at: 0 }); }} />}
       <div className="ps-main" data-dock={reading ? undefined : phone ? "phone" : p.dock} data-panel={panel || undefined}>

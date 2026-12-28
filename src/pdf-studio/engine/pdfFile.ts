@@ -10,8 +10,7 @@ import { decodePDFRawStream, PDFArray, PDFDict, PDFDocument, PDFHexString, PDFNa
 import { placeOn } from "../../study/pdfPlace";
 import type { Paint, Seg } from "./ink";
 import { inkPaint } from "./ink";
-import { onDark } from "./draw";
-import { cleanDoc, isDark, type Assets, type Doc, type Obj, type Page } from "./model";
+import { cleanDoc, isDark, onDark, type Assets, type Doc, type Obj, type Page } from "./model";
 import { paper, shapePaint } from "./shapes";
 
 export const STATE = "havruta-annotations-v1";

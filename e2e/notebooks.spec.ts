@@ -67,7 +67,7 @@ test("a notebook, a folder in a folder, a note and a page reach the folder at on
   await newBook(page, "סמינר"); await expect.poll(() => paths(page)).toContain("סמינר/");
   await folder(page, "פרק א"); await folder(page, "טיוטות"); await expect.poll(() => paths(page)).toContain("סמינר/פרק א/טיוטות/");
   await typeNote(page, "מבוא", "שורה"); expect((await notes(page)).find((n) => n.title === "מבוא")!.folder).toBe("פרק א/טיוטות"); await expect.poll(() => read(page, "סמינר/פרק א/טיוטות/מבוא.md")).toBe("שורה");
-  await expect(page.locator("[data-editor]").getByRole("status").filter({ hasText: "ובתיקייה" })).toBeVisible();
+  await expect(page.locator("[data-editor]").getByRole("status").filter({ hasText: "נשמר בתיקייה" })).toBeVisible();
   // a page to write on: the file is there before the first stroke
   await add(page, "דף כתיבה / PDF חדש"); await page.getByRole("dialog").getByRole("textbox").fill("לוח"); await page.getByRole("dialog").getByRole("button", { name: "פתיחת הדף" }).click();
   await expect(page.locator(".nb-studio .ps")).toBeVisible({ timeout: 20_000 }); await expect.poll(() => paths(page), { timeout: 15_000 }).toContain("סמינר/פרק א/טיוטות/לוח.pdf"); expect((await read(page, "סמינר/פרק א/טיוטות/לוח.pdf")).slice(0, 5)).toBe("%PDF-");
@@ -76,7 +76,7 @@ test("a notebook, a folder in a folder, a note and a page reach the folder at on
   await drag(page, row("מבוא"), page.locator('[data-folder="פרק א"]')); await expect.poll(async () => (await notes(page)).find((n) => n.title === "מבוא")!.folder).toBe("פרק א");
   await expect.poll(() => paths(page), { timeout: 15_000 }).toContain("סמינר/פרק א/מבוא.md"); expect(await paths(page)).not.toContain("סמינר/פרק א/טיוטות/מבוא.md");
   // a folder with what is in it, to another folder
-  await page.locator(".nb-path button").first().click(); await folder(page, "ארכיון"); await expect(page.locator('[data-folder="ארכיון"]')).toBeVisible(); const arch = "ארכיון";
+  await page.locator("[data-into-folder] button").click(); await folder(page, "ארכיון"); await expect(page.locator('[data-folder="ארכיון"]')).toBeVisible(); const arch = "ארכיון";
   await drag(page, row("טיוטות"), page.locator(`[data-folder="${arch}"]`)); await expect.poll(async () => (await files(page)).find((f) => f.name === "לוח.pdf")!.dir).toBe(`${arch}/טיוטות`);
   await expect.poll(() => paths(page), { timeout: 15_000 }).toContain(`סמינר/${arch}/טיוטות/לוח.pdf`); await expect.poll(() => paths(page)).not.toContain("סמינר/פרק א/טיוטות/לוח.pdf");
   // a folder never goes into itself

@@ -137,7 +137,7 @@ test("a folder on the computer: files come in, changes go out, and a clash waits
   await page.locator("[data-sync-pill]").click(); await page.getByRole("button", { name: "חבר תיקייה במחשב" }).click(); await expect(page.locator('[data-disk="on"]')).toContainText("Havruta-Notes"); await page.keyboard.press("Escape");
   await page.locator("[data-note]", { hasText: "מהמחשב" }).click(); const box = page.locator("[data-rich]"); await expect(box).toContainText("שורה מהקובץ");
   await box.click(); await page.keyboard.press("ControlOrMeta+End"); await page.keyboard.type(" ועוד"); await expect.poll(() => file("מהמחשב.md")).toBe("שורה מהקובץ ועוד");
-  await expect(page.getByRole("status").filter({ hasText: "ובתיקייה Havruta-Notes" })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "נשמר בתיקייה Havruta-Notes" })).toBeVisible();
   // a new note becomes a file
   await add(page, "פתק חדש"); await page.getByRole("textbox", { name: "כותרת הפתק" }).fill("חדש"); await page.keyboard.press("Enter"); await page.keyboard.type("תוכן");
   await expect.poll(() => file("חדש.md").catch(() => ""), { timeout: 8000 }).toBe("תוכן");

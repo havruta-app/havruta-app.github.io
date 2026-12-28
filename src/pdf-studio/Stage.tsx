@@ -305,7 +305,7 @@ export function Stage({ s, view, tool, sel, setSel, hide, onPage, onZoom, onTap,
   };
   useEffect(() => {
     const el = box.current!, down = (e: PointerEvent) => h.current.down(e), mv = (e: PointerEvent) => h.current.move(e), up = (e: PointerEvent) => h.current.up(e), ts = (e: TouchEvent) => h.current.ts(e), tm = (e: TouchEvent) => h.current.tm(e), te = (e: TouchEvent) => h.current.te(e), wh = (e: WheelEvent) => h.current.wheel(e), no = { passive: false };
-    const out = () => { if (tip.current) tip.current.hidden = true; }, enter = () => measure(); el.addEventListener("pointerenter", enter);
+    const out = () => { if (tip.current) tip.current.hidden = true; }, enter = () => { if (!act.current) measure(); }; el.addEventListener("pointerenter", enter);
     el.addEventListener("pointerdown", down); el.addEventListener("pointermove", mv); addEventListener("pointerup", up); addEventListener("pointercancel", up); el.addEventListener("pointerleave", out);
     el.addEventListener("touchstart", ts, no); el.addEventListener("touchmove", tm, no); el.addEventListener("touchend", te); el.addEventListener("touchcancel", te); el.addEventListener("wheel", wh, no);
     // A mouse that pans may leave the stage.

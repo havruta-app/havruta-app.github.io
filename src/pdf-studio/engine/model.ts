@@ -272,3 +272,12 @@ export function cleanDoc(raw: unknown): Doc | null {
   }
   return { v: 1, pages };
 }
+
+/* ---------- on dark paper ---------- */
+/** The same mark as it is drawn on dark paper: dark ink turns light, the marker glows instead of darkening. Nothing is changed in the file. */
+export function onDark<T extends Obj>(o: T): T {
+  if (o.k === "img" || o.k === "note" || (o.k === "shape" && o.white) || (o.k === "ink" && o.pen === "white") || (o.k === "text" && o.bg)) return o;
+  let n = shaded.get(o); if (!n) { const c = light(o.c); n = { ...o, c, ...(o.k === "ink" ? { dark: true } : o.k === "shape" && o.fill ? { fill: light(o.fill) } : {}) } as Obj; shaded.set(o, n); } return n as T;
+}
+const shaded = new WeakMap<Obj, Obj>();
+export const light = (c: string) => { const l = lum(c); if (l > 0.5) return c; const k = l < 0.12 ? 0.92 : 0.45; return "#" + [1, 3, 5].map((i) => { const v = parseInt(c.slice(i, i + 2), 16); return Math.round(v + (255 - v) * k).toString(16).padStart(2, "0"); }).join(""); };

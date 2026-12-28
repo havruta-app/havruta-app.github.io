@@ -6,7 +6,9 @@ import { courseName, isHidden, useCoursePrefs } from "../../courses/prefs";
 import { db, type Course } from "../../db/db";
 import { collectFiles, type BulkFile } from "../../moodle/bulkDownload";
 import { canDrop, COVERS, createBook, linkBook, patchBook, removeBook, type Cover, type Thing } from "../../notes/books";
+import { semesterChoices } from "../../notes/semesters";
 import { placeIn } from "../../notes/tree";
+import { semLabel } from "../../util/semester";
 import type { Look } from "../../pdf-studio/engine/model";
 import { PaperPick } from "../../pdf-studio/PaperPick";
 import { ColorSwatches, colorTarget } from "../CourseColor";
@@ -60,6 +62,11 @@ export function BookLook({ book, onClose }: { book: Book; onClose: () => void })
 export function LinkBook({ book, onClose }: { book: Book; onClose: () => void }) {
   const { t } = useTranslation(), [v, setV] = useState(book.course?.id ?? "");
   return <Modal title={t("books.link")} onClose={onClose}><form className="space-y-3" onSubmit={(e) => { e.preventDefault(); void linkBook(book.id, v || undefined).then(onClose); }}><CoursePick v={v} on={setV} /><p className="text-xs text-slate-500">{t("books.linkHint")}</p><Button type="submit"><AppIcon n="check" /> {t("common.save")}</Button></form></Modal>;
+}
+/** A notebook with no course can still belong to a semester. */
+export function BookSemester({ book, sems, onClose }: { book: Book; sems: string[]; onClose: () => void }) {
+  const { t } = useTranslation(), [v, setV] = useState(book.semester ?? "");
+  return <Modal title={t("books.semester")} onClose={onClose}><form className="space-y-3" onSubmit={(e) => { e.preventDefault(); void patchBook(book.id, { semester: v || undefined }).then(onClose); }}><Field label={t("books.semesterOf")}><Select value={v} onChange={(e) => setV(e.target.value)}><option value="">{t("books.noSemester")}</option>{semesterChoices(sems).map((s) => <option key={s} value={s}>{semLabel(s, t)}</option>)}</Select></Field><Button type="submit"><AppIcon n="check" /> {t("common.save")}</Button></form></Modal>;
 }
 export function RemoveBook({ book, onDone, onClose }: { book: Book; onDone: () => void; onClose: () => void }) {
   const { t } = useTranslation(), n = book.notes.length + book.files.length, end = (keep: boolean) => void removeBook(book.id, book.title, keep).then(() => { onClose(); onDone(); toast(t("books.removed"), 5000); });

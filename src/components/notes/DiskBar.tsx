@@ -34,11 +34,12 @@ export function useDiskWatch() {
   }, []);
 }
 /** Both places, now. */
-function useSyncAll() {
-  const { t } = useTranslation(), [busy, setBusy] = useState(false), { disk } = useDisk(), { on } = useCloudBooks();
+export function useSyncAll() {
+  const { t } = useTranslation(), [busy, setBusy] = useState(false), { on } = useCloudBooks();
   const run = async (o: { all?: boolean } = {}) => {
     setBusy(true); let read = 0, wrote = 0, bad = "";
     try {
+      const disk = await getDisk().catch(() => null); // as it is now: it may have been connected a moment ago, by the same click
       if (disk) { const r = await runDisk({ ...o, ask: true }); if (!r) bad = "disk.denied"; else { if (r.failed) bad = "disk.failed"; read += r.added + r.updated; wrote += r.written; } }
       if (on) try { const { activeProvider, syncNow } = await import("../../cloud"), p = await activeProvider(); if (p) { const r = await syncNow(p); if (r.booksError) bad ||= "books.cloudFailed"; else if (r.books) { read += r.books.added + r.books.updated; wrote += r.books.written; } if (disk && r.books) await runDisk(); } } catch { bad ||= "books.cloudFailed"; }
       toast(bad ? t(bad) : t("disk.done", { read, wrote }), 5000);
@@ -50,6 +51,8 @@ function useSyncAll() {
 /** The browser forgets its permission when it is closed: one click brings it back. */
 export function RenewBar() {
   const { t } = useTranslation(), { disk, state } = useDisk(), { busy, run } = useSyncAll();
+  const c = useCloudBooks(), failed = (!!disk && !!state?.failed) || (c.on && !!c.state?.failed);
+  if (disk && !state?.locked && failed || !disk && failed) return <div data-sync-failed><Alert tone="warn"><div className="flex flex-wrap items-center gap-2"><span className="min-w-0 flex-1 basis-48">{t(disk && state?.failed ? "disk.failed" : "books.cloudFailed")}</span><Button onClick={() => void run()} disabled={busy}><AppIcon n="refresh" /> {t("books.retry")}</Button></div></Alert></div>;
   return disk && state?.locked ? <div data-renew><Alert tone="warn"><div className="flex flex-wrap items-center gap-2"><span className="min-w-0 flex-1 basis-48">{t("books.locked")} <bdi>{disk.name}</bdi></span><Button onClick={() => void run()} disabled={busy}><AppIcon n="lock" /> {t("disk.renew")}</Button></div></Alert></div> : null;
 }
 
@@ -107,7 +110,15 @@ export function useNoteFile(id: string, body: string) {
  
   const { disk, state } = useDisk(), map = useLiveQuery(() => getKV<DiskMap>("cloud.notesdisk.map", {}), []), on = useLiveQuery(() => getKV<boolean>(BOOKS_ON, false), []), there = useLiveQuery(() => cloudMap(), []);
   const rec = disk ? map?.[id] : undefined, far = on ? there?.[id] : undefined, clash = rec?.clash ? ("disk" as const) : far?.clash ? ("cloud" as const) : null;
-  return { name: rec && !rec.off && !rec.clash && rec.hash === mark && !state?.locked ? disk!.name : null, cloud: !!far && !far.off && !far.clash && far.hash === mark, clash, path: clash === "cloud" ? far!.path : rec?.path, off: !!rec?.off && !state?.locked };
+  return { name: rec && !rec.off && !rec.clash && rec.hash === mark && !state?.locked ? disk!.name : null, cloud: !!far && !far.off && !far.clash && far.hash === mark, clash, path: clash === "cloud" ? far!.path : rec?.path, off: !!rec?.off && !state?.locked,
+    /** Why it is not in the folder although one is connected. */ bad: disk && state?.locked ? ("locked" as const) : disk && state?.failed ? ("failed" as const) : null };
+}
+/** Where the open note is kept, in words that can't be read two ways. A failure is amber, with the button that fixes it. */
+export function SavedAt({ dirty, file, at }: { dirty: boolean; file: ReturnType<typeof useNoteFile>; at: string }) {
+  const { t } = useTranslation(), { busy, run } = useSyncAll(), place = file.name ? "disk" : file.cloud ? "cloud" : "device";
+  if (dirty) return <p role="status" className="nb-pill"><AppIcon n="hourglass" /> {t("notes.saving")}</p>;
+  if (file.bad && place === "device") return <p role="status" className="nb-pill" data-bad><AppIcon n="alert" /> <span data-sync="device">{t("books.saved.here")}</span> <button type="button" disabled={busy} onClick={() => void run()} data-retry>{t(file.bad === "locked" ? "disk.renew" : "books.retry")}</button></p>;
+  return <p role="status" className="nb-pill" data-place={place} title={at}><AppIcon n={place === "device" ? "lock" : "check"} /> <span data-sync={place} className="truncate">{t(place === "disk" ? "books.saved.disk" : place === "cloud" ? "books.saved.cloud" : "books.saved.here", { name: file.name ?? "" })}</span></p>;
 }
 export function ClashBar({ id, path, cloud }: { id: string; path?: string; cloud?: boolean }) {
   const { t } = useTranslation(), pick = (keep: "disk" | "mine") => void (cloud ? settleCloud(id, keep) : settleClash(id, keep)).catch(() => toast(t("disk.failed"), 5000));

@@ -11,7 +11,7 @@ import { bookOf, cleanFolder, foldersKv, GENERAL, parentOf, type Folders } from 
 
 export type NoteRow = Pick<Note, "id" | "courseId" | "notebookId" | "title" | "body" | "folder" | "unit" | "tags" | "updatedAt" | "pinToCheatSheet" | "deleted">;
 export type FileRow = Pick<MyFile, "id" | "courseId" | "notebookId" | "name" | "kind" | "dir" | "source" | "paper"> & { at: number };
-export interface Book { id: string; title: string; /** Made by the student, not a course's own. */ extra: boolean; course?: Course; color?: string; cover: Cover; pinned: boolean; notes: NoteRow[]; files: FileRow[]; folders: string[]; /** Last changed. */ at: number }
+export interface Book { id: string; title: string; /** Made by the student, not a course's own. */ extra: boolean; course?: Course; color?: string; cover: Cover; pinned: boolean; /** Given by the student to a notebook with no course. */ semester?: string; notes: NoteRow[]; files: FileRow[]; folders: string[]; /** Last changed. */ at: number }
 export interface Shelf { books: Book[]; byId: Map<string, Book>; notes: NoteRow[]; kv: Folders }
 
 export function useShelf(): Shelf | undefined {
@@ -26,7 +26,7 @@ export function useShelf(): Shelf | undefined {
   return useMemo(() => {
     if (!data) return undefined;
     const rows = new Map(data.rows.filter((b) => !b.deleted).map((b) => [b.id, b])), byCourse = new Map(data.courses.map((c) => [c.id, c])), byId = new Map<string, Book>();
-    const make = (id: string, extra: boolean, course?: Course, row?: Notebook) => byId.set(id, { id, extra, course, title: row?.title || courseName(course, prefs) || t("notes.general"), color: row?.color, cover: row?.cover ?? "plain", pinned: !!row?.pinned, notes: [], files: [], folders: [], at: row?.updatedAt ?? 0 });
+    const make = (id: string, extra: boolean, course?: Course, row?: Notebook) => byId.set(id, { id, extra, course, title: row?.title || courseName(course, prefs) || t("notes.general"), color: row?.color, cover: row?.cover ?? "plain", pinned: !!row?.pinned, semester: row?.semester, notes: [], files: [], folders: [], at: row?.updatedAt ?? 0 });
     make(GENERAL, false, undefined, rows.get(GENERAL));
     for (const c of data.courses) if (!isHidden(c.id, prefs)) make(c.id, false, c, rows.get(c.id));
     for (const b of rows.values()) if (b.id.startsWith("nb-")) make(b.id, true, b.courseId ? byCourse.get(b.courseId) : undefined, b);

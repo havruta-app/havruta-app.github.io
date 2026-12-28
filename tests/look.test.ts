@@ -32,10 +32,12 @@ describe("course colors", () => {
 
 describe("icon names", () => {
   const known = new Set([...readFileSync("src/components/ui/AppIcons.tsx", "utf8").matchAll(/^  (\w+): "M/gm)].map((m) => m[1]).concat(Object.keys(more)));
+  // The writing studio has more of its own, and uses these as well.
+  const studio = new Set([...readFileSync("src/pdf-studio/icons.tsx", "utf8").matchAll(/^ {2}(\w+): "M/gm)].map((m) => m[1]));
   const files = import.meta.glob("../src/**/*.tsx", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
   it("every icon named in the code exists", () => {
     const missing: string[] = [];
-    for (const [f, s] of Object.entries(files)) for (const m of s.matchAll(/(?:<AppIcon n=|<IconBadge n=|\bicon: |\bicon=)"([^"]+)"/g)) if (!known.has(m[1]) && !m[1].endsWith(".svg")) missing.push(`${f}: ${m[1]}`);
+    for (const [f, s] of Object.entries(files)) for (const m of s.matchAll(/(?:<AppIcon n=|<IconBadge n=|\bicon: |\bicon=)"([^"]+)"/g)) if (!known.has(m[1]) && !(f.includes("/pdf-studio/") && studio.has(m[1])) && !m[1].endsWith(".svg")) missing.push(`${f}: ${m[1]}`);
     expect(missing).toEqual([]);
   });
   it("group colors and icons have a spoken name in both languages", () => {

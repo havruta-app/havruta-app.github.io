@@ -12,7 +12,7 @@ import { addFolder, bookOf, cleanFolder, filesIn, foldersKv, GENERAL, inside, jo
 
 export const COVERS = ["plain", "band", "grid", "dots"] as const;
 export type Cover = (typeof COVERS)[number];
-export interface Notebook { id: string; title: string; courseId?: string; color?: string; cover?: Cover; pinned?: boolean; createdAt: number; updatedAt: number; deleted?: boolean }
+export interface Notebook { id: string; title: string; courseId?: string; color?: string; cover?: Cover; pinned?: boolean; /** For one with no course: "2026A". */ semester?: string; createdAt: number; updatedAt: number; deleted?: boolean }
 
 /** The id of a course's own notebook is the course's; a row with such an id only holds what was changed in it. */
 export const isExtra = (b: Pick<Notebook, "id" | "courseId">) => b.id.startsWith("nb-");
@@ -22,7 +22,7 @@ export async function createBook(x: { title: string; courseId?: string; color?: 
   await db.notebooks.put(b); diskSoon("", 60); return b;
 }
 /** Changes a notebook. For one that has no row yet (a course's own) the row is made. */
-export async function patchBook(id: string, p: Partial<Pick<Notebook, "title" | "color" | "cover" | "pinned">>) {
+export async function patchBook(id: string, p: Partial<Pick<Notebook, "title" | "color" | "cover" | "pinned" | "semester">>) {
   const now = Date.now(), b = (await db.notebooks.get(id)) ?? { id, title: "", createdAt: now, updatedAt: now };
   await db.notebooks.put({ ...b, ...p, updatedAt: now }); if (p.title !== undefined) diskSoon("", 60);
 }

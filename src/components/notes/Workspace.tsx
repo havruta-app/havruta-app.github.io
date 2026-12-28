@@ -8,7 +8,7 @@ import { newFolder, whereIs, type Thing } from "../../notes/books";
 import { diskSoon } from "../../notes/disk";
 import { ACCEPT } from "../../notes/myFiles";
 import { recoverNotes } from "../../notes/rescue";
-import { bookHref, cleanFolder, createNote, GENERAL, noteHref, notesIn, placeIn, resolveLink } from "../../notes/tree";
+import { bookHref, cleanFolder, createNote, GENERAL, lastOf, noteHref, notesIn, placeIn, resolveLink } from "../../notes/tree";
 import { fileHref, openStudio } from "../../pdf-studio/open";
 import { useNarrow } from "../../workspace/pane";
 import { isSplit } from "../../workspace/workspaceStore";
@@ -21,6 +21,7 @@ import { BookLook, bookVars, CourseFiles, LinkBook, MoveThing, NewPage, RemoveBo
 import { BookTree, type Item } from "./BookTree";
 import { patchBook } from "../../notes/books";
 import { RenewBar, SyncPill, useDiskWatch } from "./DiskBar";
+import { Nudge } from "./Nudge";
 import { useDrop, useHeld } from "./dnd";
 import { NoteEditor } from "./NoteEditor";
 import { PopMenu, type Menu } from "./PopMenu";
@@ -32,12 +33,14 @@ const NotionImport = lazy(() => import("../NotionImportModal"));
 const StudyStudio = lazy(() => import("../StudyStudio"));
 
 type Ask = "rename" | "look" | "link" | "remove" | "page" | "course" | "notion" | "study" | null;
+/** Opens the name of a folder that was just made. */
+const nameIt = (p: string) => void setTimeout(() => document.querySelector<HTMLElement>(`[data-folder="${CSS.escape(p)}"]`)?.dispatchEvent(new KeyboardEvent("keydown", { key: "F2", bubbles: true })), 120);
 const wait = <div className="h-60 animate-pulse rounded-2xl bg-slate-100" />;
 
-export default function Workspace({ shelf, id, item, sheet: wantSheet, nav }: { shelf: Shelf; id: string; item: string | null; sheet: boolean; /** `push`: Back returns to where we are now. */ nav: (hash: string, push?: boolean) => void }) {
-  const { t } = useTranslation(), book = shelf.byId.get(id), narrow = useNarrow(1024), tiny = useNarrow(480);
-  /** One narrow screen: the studio takes all of it. In half a split screen it opens in its place. */
-  const alone = () => narrow && !isSplit();
+export default function Workspace({ shelf, id, item, into, naming, sheet: wantSheet, nav }: { shelf: Shelf; id: string; item: string | null; /** A folder that was asked for from the shelf, and whether it was just made and needs a name. */ into: string | null; naming?: boolean; sheet: boolean; /** `push`: Back returns to where we are now. */ nav: (hash: string, push?: boolean) => void }) {
+  const { t } = useTranslation(), book = shelf.byId.get(id), narrow = useNarrow(1024), tiny = useNarrow(480), tablet = useNarrow(1280);
+  /** A phone or a tablet: the studio takes all of the screen. In half a split screen it opens in its place. */
+  const alone = () => tablet && !isSplit();
   useDiskWatch(); useEffect(() => { void recoverNotes().catch(() => 0); }, []);
   const [q, setQ] = useState(""), [pin, setPin] = useState(false), [ask, setAsk] = useState<Ask>(null), [moving, setMoving] = useState<{ x: Thing; name: string } | null>(null), [menu, setMenu] = useState<Menu | null>(null), [sheet, setSheet] = useState(wantSheet), [fresh, setFresh] = useState("");
   useEffect(() => { if (wantSheet) { setSheet(true); nav(bookHref(id, item ?? undefined)); } }, [wantSheet]); // eslint-disable-line react-hooks/exhaustive-deps -- asked for once, then out of the address
@@ -50,8 +53,9 @@ export default function Workspace({ shelf, id, item, sheet: wantSheet, nav }: { 
   // A query for the next note may still hold the one before it: only the note that was asked for is ever put in an editor.
   const loaded = useLiveQuery(async () => (sel && isNote ? ((await db.notes.get(sel)) ?? null) : null), [sel, isNote]), note = loaded && loaded.id === sel && !loaded.deleted ? loaded : null;
   const rec = useLiveQuery(async () => (file && file.kind !== "pdf" ? await db.myFiles.get(file.id) : undefined), [file?.id, file?.kind]), other = rec && rec.id === sel ? rec : null;
-  const here = file ? cleanFolder(file.dir) : note ? cleanFolder(note.folder) : "", [picked, setPicked] = useState<string | null>(null), folder = picked !== null && (!picked || book?.folders.includes(picked)) ? picked : here;
-  useEffect(() => { setPicked(null); }, [sel]);
+  const here = file ? cleanFolder(file.dir) : note ? cleanFolder(note.folder) : "", [picked, setPicked] = useState<string | null>(into), folder = picked !== null && (!picked || book?.folders.includes(picked)) ? picked : here;
+  const was = useRef(sel); useEffect(() => { if (was.current !== sel) { was.current = sel; setPicked(null); } }, [sel]);
+  useEffect(() => { if (into === null) return; setPicked(into); if (naming) { nameIt(into); nav(bookHref(id)); } }, [into]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const show = useCallback((to: string) => { if (narrow && !item) { pushed.current = true; nav(bookHref(id, to), true); } else nav(bookHref(id, to)); }, [narrow, item, id, nav]);
   const toList = () => { if (pushed.current) { pushed.current = false; history.back(); } else nav(bookHref(id)); };
@@ -79,7 +83,7 @@ export default function Workspace({ shelf, id, item, sheet: wantSheet, nav }: { 
     if (first && to === id) { if (first.kind === "file" && /\.pdf$/i.test(files.find((f) => /\.pdf$/i.test(f.name))?.name ?? "")) { if (!narrow) show(first.id); } else show(first.id); }
     if (r.tooBig.length) toast(t("myNotes.tooBig", { name: r.tooBig[0] }), 6000); else if (r.bad.length) toast(t("books.fileBad", { names: r.bad.slice(0, 3).join(", ") }), 6000); else if (r.made.length) toast(t("books.added", { count: r.made.length }));
   }
-  const makeFolder = () => void newFolder(id, folder, t("books.folderName")).then((p) => { setPicked(p); setQ(""); setTimeout(() => document.querySelector<HTMLElement>(`[data-folder="${CSS.escape(p)}"]`)?.dispatchEvent(new KeyboardEvent("keydown", { key: "F2", bubbles: true })), 120); });
+  const makeFolder = () => void newFolder(id, folder, t("books.folderName")).then((p) => { setPicked(p); setQ(""); nameIt(p); });
   const add: MenuItem[] = [
     { icon: "file", label: t("books.add.note"), run: () => void create() }, { icon: "pencil", label: t("books.add.canvas"), run: () => setAsk("page") }, { icon: "upload", label: t("books.add.device"), run: () => picker.current?.click() },
     ...(course ? [{ icon: "book", label: t("books.add.course"), run: () => setAsk("course") }] : []), { icon: "folder", label: t("books.add.folder"), run: makeFolder },
@@ -100,8 +104,8 @@ export default function Workspace({ shelf, id, item, sheet: wantSheet, nav }: { 
 
   const main = note ? <NoteEditor key={note.id} note={note} all={shelf.notes} options={linkable} nameOf={nameOf} fresh={fresh === note.id} onNew={newLinked} onOpen={(n) => openNote(shelf.notes.find((x) => x.id === n.id) ?? n)} onSheet={() => setSheet(true)} courseName={course ? book.title : ""} onList={toList} onUnfold={folded ? () => fold(false) : undefined} path={path(cleanFolder(note.folder))} />
     : file ? <div className="min-w-0 space-y-2">
-      <div className="flex items-center gap-2">{narrow ? <button type="button" onClick={toList} className="act"><AppIcon n="prev" /> {t("books.toList")}</button> : folded && <button type="button" onClick={() => fold(false)} aria-label={t("notes.showList")} title={t("notes.showList")} className="min-h-9 min-w-9 rounded-lg text-slate-500 hover:bg-slate-100"><AppIcon n="panel" /></button>}{path(cleanFolder(file.dir))}</div>
-      <Suspense fallback={wait}>{file.kind === "pdf" ? (tiny ? <div className="rounded-2xl bg-slate-50 p-6 text-center"><p className="mb-3 break-words font-medium" dir="auto">{file.name}</p><Button onClick={() => openStudio(fileHref(file.id))}><AppIcon n="pencil" /> {t("pdfst.openHere")}</Button></div> : <Studio key={file.id} id={file.id} onBack={() => nav(bookHref(id))} onOpen={(n) => nav(bookHref(id, n))} />)
+      {(file.kind !== "pdf" || tiny) && <div className="flex items-center gap-2">{narrow ? <button type="button" onClick={toList} className="act"><AppIcon n="prev" /> {t("books.toList")}</button> : folded && <button type="button" onClick={() => fold(false)} aria-label={t("notes.showList")} title={t("notes.showList")} className="min-h-9 min-w-9 rounded-lg text-slate-500 hover:bg-slate-100"><AppIcon n="panel" /></button>}{path(cleanFolder(file.dir))}</div>}
+      <Suspense fallback={wait}>{file.kind === "pdf" ? (tiny ? <div className="rounded-2xl bg-slate-50 p-6 text-center"><p className="mb-3 break-words font-medium" dir="auto">{file.name}</p><Button onClick={() => openStudio(fileHref(file.id))}><AppIcon n="pencil" /> {t("pdfst.openHere")}</Button></div> : <Studio key={file.id} id={file.id} onBack={narrow ? toList : () => nav(bookHref(id))} chip={lastOf(cleanFolder(file.dir)) || book.title} onChip={() => { setPicked(cleanFolder(file.dir)); if (narrow) toList(); else if (folded) fold(false); }} lead={folded ? <button type="button" className="ps-h" onClick={() => fold(false)} aria-label={t("notes.showList")} title={t("notes.showList")}><AppIcon n="panel" /></button> : undefined} onOpen={(n) => nav(bookHref(id, n))} />)
         : other && <Viewer key={other.id} f={other} onDelete={() => { if (confirm(t("myNotes.confirmDelete", { name: other.name }))) { nav(bookHref(id)); void db.myFiles.delete(other.id); } }} onToNote={(title, body) => void create(title, body, cleanFolder(other.dir))} />}</Suspense></div>
     : sel ? wait : (
       <div className="nb-empty"><IconBadge n="notebook" tone="mint" size={56} /><h2 className="text-lg font-bold">{t("books.start")}</h2><p className="text-sm text-slate-600">{t("books.startText")}</p>
@@ -110,13 +114,13 @@ export default function Workspace({ shelf, id, item, sheet: wantSheet, nav }: { 
   return (
     <WikiContext.Provider value={(title) => void openTitle(title)}>
       <div className="space-y-3" data-notebook={id} style={bookVars(book)}>
-        <RenewBar />
+        <RenewBar /><Nudge />
         <div className={`grid gap-4 ${folded ? "" : "lg:grid-cols-[18rem_minmax(0,1fr)]"}`}>
           {!folded && !(narrow && reading) && <aside className="nb-side" aria-label={t("books.contents")}>
             <div className="flex items-center gap-1"><a href="#/notebooks" className="act" data-all-books><AppIcon n="prev" /> {t("tools.allBooks")}</a><span className="flex-1" />{!narrow && sel && <button type="button" onClick={() => fold(true)} aria-label={t("notes.hideList")} title={t("notes.hideList")} className="min-h-9 min-w-9 rounded-lg text-slate-500 hover:bg-slate-100"><AppIcon n="panel" /></button>}<OverflowMenu label={t("books.menu", { name: book.title })} items={more} /></div>
             <div className="nb-head"><i aria-hidden className="nb-spine" /><h1 className="min-w-0 break-words" dir="auto">{book.title}</h1></div>
             {course && <p className="nb-course">{book.extra && <span className="nb-badge"><AppIcon n="cap" /> <bdi>{shelf.byId.get(course.id)?.title ?? course.shortname}</bdi></span>} <a href={`#/course/${encodeURIComponent(course.id)}`} data-to-course>{t("books.toCourse")}</a></p>}
-            <Button className="w-full" data-add aria-haspopup="menu" onClick={(e) => setMenu({ at: e.currentTarget, items: add, label: t("books.addTitle") })}><AppIcon n="plus" /> {t("books.addTitle")}</Button>
+            <Button className={narrow ? "bk-fab" : "nb-add w-full"} data-add data-fab={narrow || undefined} aria-haspopup="menu" aria-label={t("books.addTitle")} onClick={(e) => setMenu({ at: e.currentTarget, items: add, label: t("books.addTitle") })}><AppIcon n="plus" /> {!narrow && t("books.addTitle")}</Button>
             {folder && <p className="nb-into" data-into-folder><AppIcon n="folderOpen" /> {t("books.into")} <bdi>{folder.replace(/\//g, " / ")}</bdi> <button type="button" onClick={() => setPicked("")} aria-label={t("books.toTop")} title={t("books.toTop")}><AppIcon n="x" /></button></p>}
             <input ref={picker} type="file" multiple accept={`${ACCEPT},.md,.markdown,.txt`} className="hidden" aria-label={t("books.add.device")} onChange={(e) => { const l = [...(e.target.files ?? [])]; e.target.value = ""; if (l.length) void bring(l); }} />
             <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("books.searchIn")} aria-label={t("books.searchIn")} />

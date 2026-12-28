@@ -26,10 +26,10 @@ export default function PdfPage() {
   }, [key, known, !!takenBy]); // eslint-disable-line react-hooks/exhaustive-deps
   const [split, setSplit] = useState(isSplit); useEffect(() => subscribe(() => setSplit(isSplit())), []);
   const mark = useRef<HTMLDivElement>(null), [at, setAt] = useState<{ top: number; left: number; right: number } | null>(null);
-  // On a computer the studio stands where the page would: under the bar at the top and beside the menu.
+  // On a computer the studio stands where the page would: under the bar at the top and beside the menu. A tablet and a phone give it all of the screen.
   useLayoutEffect(() => {
     const el = mark.current; if (!el || split) return;
-    const see = () => { const m = document.getElementById("main"), box = m?.parentElement?.getBoundingClientRect(); if (!box || innerWidth < 768) return setAt({ top: 0, left: 0, right: 0 }); const bars = [...m!.parentElement!.children].filter((x) => x !== m && !(x.compareDocumentPosition(m!) & Node.DOCUMENT_POSITION_PRECEDING)).reduce((n, x) => Math.max(n, getComputedStyle(x).position === "sticky" ? x.getBoundingClientRect().height : 0), 0); setAt({ top: bars, left: box.left, right: innerWidth - box.right }); };
+    const see = () => { const m = document.getElementById("main"), box = m?.parentElement?.getBoundingClientRect(); if (!box || innerWidth < 1280) return setAt({ top: 0, left: 0, right: 0 }); const bars = [...m!.parentElement!.children].filter((x) => x !== m && !(x.compareDocumentPosition(m!) & Node.DOCUMENT_POSITION_PRECEDING)).reduce((n, x) => Math.max(n, getComputedStyle(x).position === "sticky" ? x.getBoundingClientRect().height : 0), 0); setAt({ top: bars, left: box.left, right: innerWidth - box.right }); };
     see(); const ro = new ResizeObserver(see); ro.observe(document.getElementById("main")!.parentElement!); addEventListener("resize", see); return () => { ro.disconnect(); removeEventListener("resize", see); };
   }, [split]);
   useEffect(() => { document.documentElement.toggleAttribute("data-ps-open", !split && !!s); return () => document.documentElement.removeAttribute("data-ps-open"); }, [split, s]);

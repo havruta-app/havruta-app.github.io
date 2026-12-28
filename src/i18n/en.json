@@ -6800,7 +6800,6 @@
     "denied": "The browser has no permission for the folder. Press again and choose Allow.",
     "failed": "Couldn't read or write in the folder. It may have moved, or its drive isn't connected. Your notes are saved here.",
     "done": "The folder is up to date. Read: {{read}}, written: {{wrote}}.",
-    "savedBoth": "Saved on this device and in {{name}} · {{at}}",
     "clashes_one": "1 item changed on both sides. Open it to choose.",
     "clashes_other": "{{count}} items changed on both sides. Open them to choose.",
     "clash": "This file also changed outside Havruta. Which version should be used? The other one is kept in earlier versions.",
@@ -7275,7 +7274,7 @@
       "both": "{{name}} and {{cloud}}",
       "disk": "{{name}}",
       "cloud": "{{cloud}}",
-      "device": "On this device",
+      "device": "Saved in Havruta only",
       "clash_one": "1 item needs a choice",
       "clash_other": "{{count}} items need a choice"
     },
@@ -7291,10 +7290,48 @@
     "older_one": "1 item from before the connection is only here.",
     "older_other": "{{count}} items from before the connection are only here.",
     "neverDeletes": "Deleting here never deletes files there, and deleting there never deletes here.",
-    "savedCloud": "Saved on this device and in the cloud · {{at}}",
     "takeCloud": "Use the cloud version",
     "gone": "The file is no longer in the folder. What is here stays.",
     "writeAgain": "Write it again",
-    "pickFiles": "Choose files"
+    "pickFiles": "Choose files",
+    "quick": {
+      "title": "Quick create",
+      "page": "New writing page",
+      "note": "Typed note",
+      "folder": "New folder"
+    },
+    "rail": {
+      "title": "Notebook navigation",
+      "hide": "Hide the navigation",
+      "show": "Show the navigation",
+      "all": "All notebooks",
+      "semesters": "Semesters",
+      "folders": "Folders",
+      "now": "current",
+      "open": "Show the folders of {{name}}"
+    },
+    "group": "Group by semester",
+    "personalBooks": "Personal notebooks",
+    "semester": "Assign to a semester",
+    "semesterOf": "Semester",
+    "noSemester": "No semester",
+    "retry": "Try again",
+    "saved": {
+      "here": "Saved in Havruta only",
+      "disk": "Saved to the folder {{name}}",
+      "cloud": "Synced to the cloud"
+    },
+    "nudge": {
+      "title": "Your notebooks are saved only in Havruta, on this device",
+      "cloud": "{{name}} is connected, but notebooks and writing pages are not saved there yet.",
+      "folder": "Every note and writing page can also be an ordinary file in a folder on this computer, and be edited there too.",
+      "start": "To keep them safe, they can also be saved as ordinary files in a folder on this computer.",
+      "phone": "To open them on a computer too, connect a cloud. Folders can be connected only on a computer.",
+      "open": "The files there are open (.md and .pdf), not encrypted, in",
+      "on": "Save and sync notebooks now",
+      "off": "Got it, keep them here only",
+      "connect": "Connect a cloud in settings",
+      "done": "From now on the notebooks are saved to the cloud too"
+    }
   }
 }

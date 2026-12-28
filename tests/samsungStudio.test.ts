@@ -1,5 +1,7 @@
 // @vitest-environment happy-dom
 /** The writing studio: pens, the live line, held shapes, graphs, ruler, erasers, choosing, levelling and the writing pad. */
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { PDFDocument } from "pdf-lib";
 import { beforeEach, describe, expect, it } from "vitest";
 import { light, onDark } from "../src/pdf-studio/engine/draw";
@@ -164,6 +166,10 @@ describe("choices", () => {
 });
 
 describe("paper and the file", () => {
+  it("what writes the file runs in a worker, so it brings no screens and no styles with it", () => {
+    const seen = new Set<string>(), walk = (f: string) => { if (seen.has(f)) return; seen.add(f); for (const [, type, from] of readFileSync(f, "utf8").matchAll(/^(?:import|export) (type )?(?:[^"\n]*? from )?"(\.[^"]+)"/gm)) { if (type) continue; const p = join(dirname(f), from), hit = ["", ".ts", ".tsx", "/index.ts"].map((x) => p + x).find((x) => /\.\w+$/.test(x) && existsSync(x)); if (hit) walk(hit); } };
+    walk("src/pdf-studio/engine/bake.worker.ts"); expect(seen.size).toBeGreaterThan(5); expect([...seen].filter((f) => !f.endsWith(".ts"))).toEqual([]);
+  });
   it("narrow and wide lines, and a colour that can change later", () => {
     const lines = (fine: boolean) => paper({ tpl: "lined", fine }, 595, 842).reduce((n, p) => n + p.d.filter((s) => s[0] === "M").length, 0); expect(lines(true)).toBeGreaterThan(lines(false) * 1.2);
     const d: Doc = { v: 1, pages: [blankPage(595, 842, "grid", { tint: TINTS[1] }), { ...blankPage(), src: 0 }] }, n = setLook(d, d.pages.map((p) => p.id), { tpl: "lined", fine: true, tint: TINTS[3] }); expect(n.pages[0]).toMatchObject({ tpl: "lined", fine: true, tint: TINTS[3] }); expect(n.pages[1]).toBe(d.pages[1]);
