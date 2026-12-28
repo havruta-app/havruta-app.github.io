@@ -29,6 +29,7 @@ const RecordingsPage = lazy(() => import("./pages/RecordingsPage").then((m) => (
 const ToolsPage = lazy(() => import("./pages/ToolsPage").then((m) => ({ default: m.ToolsPage })));
 const NewsPage = lazy(() => import("./pages/NewsPage").then((m) => ({ default: m.NewsPage })));
 const Announcements = lazy(() => import("./components/Announcements"));
+const NotebooksPage = lazy(() => import("./pages/NotebooksPage").then((m) => ({ default: m.NotebooksPage })));
 const StudyToolsPage = lazy(() => import("./pages/StudyToolsPage").then((m) => ({ default: m.StudyToolsPage })));
 const FeedbackBubble = lazy(() => import("./components/FeedbackBubble"));
 const SchedulePage = lazy(() => import("./pages/SchedulePage").then((m) => ({ default: m.SchedulePage })));
@@ -88,7 +89,7 @@ const NO_COLORS: CourseColors = {};
 // A #pair= link from another device's QR code: keep it for this tab and clean the address bar.
 capturePairLink();
 
-const TITLED = ["calendar", "campus", "cards", "courses", "degree", "focus", "free", "grades", "groups", "hours", "mail", "miluim", "news", "notes", "recordings", "schedule", "settings", "guides"] as const;
+const TITLED = ["calendar", "campus", "cards", "courses", "degree", "focus", "free", "grades", "groups", "hours", "mail", "miluim", "news", "notebooks", "recordings", "schedule", "settings", "guides"] as const;
 
 export default function App() {
   const { t, i18n } = useTranslation();
@@ -237,7 +238,7 @@ export default function App() {
     ...(hasCampus || ownerDevice ? [{ id: "campus", label: t("nav.campus"), icon: "building" as const, tone: "teal" as const, group: "main" as const }] : []),
     { id: "groups", label: t("nav.groups"), icon: "users", tone: "teal", group: "tools" },
     { id: "cards", label: t("nav.cards"), icon: "layers", tone: "violet", group: "tools" },
-    { id: "notes", label: t("nav.notes"), icon: "notebook", tone: "mint", group: "tools" },
+    { id: "notebooks", label: t("nav.notebooks"), icon: "notebook", tone: "mint", group: "tools" },
     { id: "focus", label: t("nav.focus"), icon: "timer", tone: "slate", group: "tools" },
     ...([
       { id: "degree", label: t("nav.degree"), icon: "nodes", tone: "violet", group: "degree" },
@@ -307,8 +308,8 @@ export default function App() {
     else if (route[0] === "courses") page = <Dashboard mode="courses" />;
     else if (route[0] === "messages") page = <div className="mx-auto max-w-4xl space-y-4"><PageTitle n="megaphone" tone="violet">{t("forums.allTitle")}</PageTitle><Announcements initialOpen={new URLSearchParams(hashOf(id).split("?")[1] ?? "").get("d") ?? undefined} /></div>;
     else if (route[0] === "recordings") page = <RecordingsPage />;
-    else if (route[0] === "cards") page = <StudyToolsPage kind="cards" />;
-    else if (route[0] === "notes") page = <StudyToolsPage kind="notes" />;
+    else if (route[0] === "cards") page = <StudyToolsPage />;
+    else if (route[0] === "notebooks" || route[0] === "notes") page = <NotebooksPage />;
     else if (route[0] === "admin") page = <AdminPage />;
     else page = <Dashboard />;
     return page;
@@ -386,7 +387,8 @@ export default function App() {
           <WorkspaceViewport view={view}>{(p) => (
             <ErrorBoundary resetKey={p.route.join("/")}>
               <Suspense fallback={<PageSkeleton />}>
-                <div key={p.route.join("/")} className="animate-fade-up [animation-duration:.35s]">{render(p.route, p.id)}</div>
+                {/* Going from one note to the next stays on the same screen: the notebook reads its own address. */}
+                <div key={(p.route[0] === "notebooks" ? p.route.slice(0, 2) : p.route).join("/")} className="animate-fade-up [animation-duration:.35s]">{render(p.route, p.id)}</div>
               </Suspense>
             </ErrorBoundary>
           )}</WorkspaceViewport>

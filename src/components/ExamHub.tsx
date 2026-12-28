@@ -108,7 +108,7 @@ export default function ExamHub({ courseId, onTab }: { courseId: string; onTab: 
       </Card>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-        <button type="button" className={tile} onClick={() => onTab("notes", "sheet=1")}>
+        <button type="button" className={tile} onClick={() => { location.hash = `#/notebooks/${encodeURIComponent(courseId)}?sheet=1`; }}>
           <span className="text-2xl" aria-hidden><AppIcon n="printer" /></span><span className="font-semibold">{t("examHub.sheet")}</span>
           <span className="text-xs text-slate-600">{t("examHub.sheetSub", { count: pinned })}</span>
         </button>

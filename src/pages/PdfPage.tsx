@@ -38,6 +38,6 @@ export default function PdfPage() {
   if (missing) return <div className="mx-auto max-w-lg space-y-3 pt-6"><Alert tone="info">{t("pdfst.err.gone")}</Alert><Button onClick={() => leaveStudio()}>{t("pdfst.close")}</Button></div>;
   if (takenBy) return <div className="mx-auto max-w-lg space-y-3 pt-6"><Alert tone="info">{t("pdfst.otherPane")}</Alert><Button onClick={goThere}>{t("pdfst.goThere")}</Button></div>;
   const original = where.kind === "moodle" ? [{ icon: "external", label: t("pdfst.original"), run: () => void import("../components/Materials").then((m) => m.openFile(where.courseId, { fileurl: where.url, filename: where.name })) }] : [];
-  const body = s && <Studio key={s.id} s={s} courseId={course} inUse={inUse} onBack={() => leaveStudio(course)} onOpen={(n) => pane.replace(fileHref(n))} menu={original} />;
+  const body = s && <Studio key={s.id} s={s} courseId={course} inUse={inUse} onBack={() => leaveStudio(where.kind === "file" ? `#/notebooks/${encodeURIComponent(rec?.notebookId ?? course)}` : `#/course/${encodeURIComponent(course)}`)} onOpen={(n) => pane.replace(fileHref(n))} menu={original} />;
   return <div ref={mark} className={split ? "ps-pane" : "h-[70dvh]"} data-pane-id={id ?? undefined}>{split ? body : body && at && createPortal(<div className="ps-window" style={{ top: at.top, left: at.left, right: at.right }}>{body}</div>, document.body)}</div>;
 }

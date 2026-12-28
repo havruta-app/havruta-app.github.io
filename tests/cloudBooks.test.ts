@@ -43,7 +43,7 @@ function provider(): CloudProvider {
 const devices = new Map<string, Record<string, unknown[]>>(); let me = "pc";
 async function on(who: string) {
   if (who === me) return; const keep: Record<string, unknown[]> = {}; for (const t of db.tables) keep[t.name] = await t.toArray(); devices.set(me, keep); me = who; const next = devices.get(who);
-  for (const t of db.tables) { await t.clear(); if (next?.[t.name]?.length) await t.bulkPut(next[t.name]); } if (!next) await setKV(BOOKS_ON, true);
+  for (const t of db.tables) { await t.clear(); const rows = next as Record<string, unknown[]> | undefined; if (rows?.[t.name]?.length) await t.bulkPut(rows[t.name]); } if (!next) await setKV(BOOKS_ON, true);
 }
 const sync = async () => { const r = await syncNow(p); if (r.booksError) throw r.booksError; return r.books!; };
 const both = async () => { for (const w of ["pc", "phone", "pc", "phone"]) { await on(w); await sync(); } };

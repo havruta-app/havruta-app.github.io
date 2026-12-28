@@ -70,5 +70,6 @@ export function screenOf(route: string[]): Screen {
   const r = route[0] ?? "";
   if (r === "") return "dashboard";
   if (r === "s") return "share";
+  if (r === "notebooks") return "notes";
   return (SCREENS as readonly string[]).includes(r) ? (r as Screen) : "other";
 }

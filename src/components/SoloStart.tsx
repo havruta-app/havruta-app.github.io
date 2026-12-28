@@ -6,9 +6,9 @@ import { AppIcon, type IconName } from "./ui/AppIcons";
 const btn = "inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3.5 text-sm font-semibold md:min-h-10";
 export function SoloStart({ courseId, icon, text, children }: { courseId?: string; icon: IconName; text: string; children?: ReactNode }) {
   const { t } = useTranslation();
-  const at = (tab: string) => (courseId ? `#/course/${encodeURIComponent(courseId)}?tab=${tab}` : tab === "study" ? "#/cards" : "#/notes");
+  const at = (tab: string) => (courseId ? `#/course/${encodeURIComponent(courseId)}?tab=${tab}` : tab === "study" ? "#/cards" : "#/notebooks");
   const make = [
-    { icon: "notebook", label: t("solo.sheet"), href: at("notes") + (courseId ? "&sheet=1" : "") },
+    { icon: "notebook", label: t("solo.sheet"), href: courseId ? `#/notebooks/${encodeURIComponent(courseId)}?sheet=1` : "#/notebooks" },
     { icon: "layers", label: t("solo.cards"), href: at("study") },
     ...(courseId ? [{ icon: "box", label: t("solo.pack"), href: `#/course/${encodeURIComponent(courseId)}?pack=1` }] : []),
   ] as { icon: IconName; label: string; href: string }[];

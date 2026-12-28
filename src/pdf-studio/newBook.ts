@@ -14,7 +14,7 @@ export const onDisk = (id: string) => Promise.race([runDisk({ only: id, all: tru
 /** A PDF with one empty page of the chosen paper, in a notebook and a folder of it. Returns its id. */
 export async function newNotebook(book: string, title: string, paper: Template, folder = ""): Promise<string> {
   const doc = { v: 1 as const, pages: [blankPage(A4[0], A4[1], paper)] }, blob = pdfBlob(await bake({ base: null, doc, assets: {}, rasters: {} })), now = Date.now(), id = crypto.randomUUID(), dir = cleanFolder(folder);
-  const rec: MyFile = { id, ...(await placeIn(book)), ...(dir ? { dir } : {}), name: `${freeTitle(bare(title.trim()).slice(0, 120) || "PDF", await taken(book))}.pdf`, mime: "application/pdf", kind: "pdf", size: blob.size, blob, source: "import", addedAt: now, lastModified: now, edited: now };
+  const rec: MyFile = { id, ...(await placeIn(book)), ...(dir ? { dir } : {}), name: `${freeTitle(bare(title.trim()).slice(0, 120) || "PDF", await taken(book))}.pdf`, mime: "application/pdf", kind: "pdf", paper, size: blob.size, blob, source: "import", addedAt: now, lastModified: now, edited: now };
   await db.myFiles.put(rec); await onDisk(id); diskSoon(id); return id;
 }
 /** A file from the device, kept among the course's summaries. */

@@ -145,7 +145,7 @@ function useUrl(blob: Blob | undefined) {
   return url;
 }
 
-function Viewer({ f, onDelete, onToNote }: { f: MyFile; onDelete: () => void; onToNote: (title: string, body: string) => void }) {
+export function Viewer({ f, onDelete, onToNote }: { f: MyFile; onDelete: () => void; onToNote: (title: string, body: string) => void }) {
   const { t } = useTranslation();
   const url = useUrl(f.blob);
   const [raw, setRaw] = useState<string | null>(null);

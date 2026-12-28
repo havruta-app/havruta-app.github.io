@@ -7,7 +7,7 @@ import { CloudConflict, type CloudPlace, type CloudProvider, type PlaceNode } fr
 import { getKV, setKV } from "../db/db";
 import { isDemo } from "../demo/mode";
 import { alone, namedCourses, runDisk } from "./disk";
-import { hash, low, readMap, settleMirror, syncMirror, type DiskState, type Entry, type Side, type Store } from "./mirror";
+import { hash, low, readMap, settleMirror, syncMirror, type DiskMap, type DiskState, type Entry, type Side, type Store } from "./mirror";
 import { joinPath, lastOf, parentOf } from "./tree";
 
 export const BOOKS_ON = "settings.syncBooks", BOOKS_INDEX = "havruta-books.json", BOOKS_STATE = "cloud.books.state", BOOKS_KEYS = "cloud.books.keys";
@@ -84,7 +84,7 @@ async function writeIndex(p: CloudProvider, index: Index, mine: Index, etag?: st
   }
 }
 /** The list of what both sides have, for this cloud. */
-export const cloudMap = async () => { const k = await getKV<string | null>(BOOKS_KEYS, null); return k ? readMap(k) : {}; };
+export const cloudMap = async (): Promise<DiskMap> => { const k = await getKV<string | null>(BOOKS_KEYS, null); return k ? readMap(k) : {}; };
 /** Both sides changed a note, and the student chose. */
 export async function settleCloud(id: string, keep: "disk" | "mine") {
   const { activeProvider, syncNow } = await import("../cloud"), p = await activeProvider(); if (!p?.books) return;

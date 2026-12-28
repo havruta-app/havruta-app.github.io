@@ -68,19 +68,21 @@ export function canDrop(x: Thing, book: string, folder: string): boolean {
 const depth = (p: string) => (p ? p.split("/").length : 0);
 /** Files that mirror a folder linked for reading only stay where that folder has them. */
 export class Linked extends Error { constructor() { super("LINKED"); } }
-export async function moveThing(x: Thing, book: string, folder: string): Promise<void> {
-  if (!canDrop(x, book, folder)) return;
+/** Returns where it is now: for a folder its new path, which may have got a number. null: nothing moved. */
+export async function moveThing(x: Thing, book: string, folder: string): Promise<string | null> {
+  if (!canDrop(x, book, folder)) return null;
+  let at = folder;
   if (x.kind === "folder") {
     const all = await filesIn(x.book); if (all.some((f) => f.source === "folder" && inside(cleanFolder(f.dir), x.path))) throw new Linked();
     // Deeper than folders go: say so instead of folding levels together.
     if (Math.max(...(await folderPaths(x.book)).filter((p) => inside(p, x.path)).map((p) => depth(p) - depth(x.path) + 1), 1) + depth(folder) > 6) throw new Error("DEEP");
-    await moveFolder(x.book, x.path, await freeFolder(book, joinPath(folder, lastOf(x.path))), book);
+    at = await freeFolder(book, joinPath(folder, lastOf(x.path))); await moveFolder(x.book, x.path, at, book);
   } else if (x.kind === "note") await moveNote(x.id, book, folder);
   else if (x.kind === "file") {
-    const f = await db.myFiles.get(x.id); if (!f) return; if (f.source === "folder") throw new Linked();
+    const f = await db.myFiles.get(x.id); if (!f) return null; if (f.source === "folder") throw new Linked();
     const p = await placeIn(book); await db.myFiles.update(x.id, { courseId: p.courseId, notebookId: p.notebookId, dir: cleanFolder(folder) || undefined });
   }
-  diskSoon("", 60);
+  diskSoon("", 60); return at;
 }
 export async function newFolder(book: string, parent: string, name: string): Promise<string> { const p = await addFolder(book, await freeFolder(book, cleanFolder(joinPath(parent, name.replace(/\//g, "-"))))); diskSoon("", 60); return p; }
 export async function renameFolder(book: string, path: string, name: string): Promise<string> {

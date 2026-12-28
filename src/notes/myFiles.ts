@@ -26,6 +26,8 @@ export interface MyFile {
   /** Folder files: the course's folder inside the linked folder, and the subfolder inside it ("" = top). */
   base?: string;
   dir?: string;
+  /** A page made here to write on, and its paper; not a PDF from somewhere else. */
+  paper?: string;
   /** An extra notebook it is in (notes/books.ts); none = its course's own. */
   notebookId?: string;
   lastModified?: number;

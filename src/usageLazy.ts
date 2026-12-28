@@ -4,5 +4,5 @@ export const track = (a: Action, detail?: string) => { void import("./usage").th
 export const trackScreen = (s: Screen) => { void import("./usage").then((m) => m.trackScreen(s)).catch(() => {}); };
 export const screenOf = (route: string[]): Screen => {
   const r = route[0] ?? "";
-  return (r === "" ? "dashboard" : r === "s" ? "share" : r) as Screen; // checked against the list when sent
+  return (r === "" ? "dashboard" : r === "s" ? "share" : r === "notebooks" ? "notes" : r) as Screen; // checked against the list when sent
 };

@@ -10,7 +10,7 @@ import { db } from "../db/db";
 import { useLens } from "../grades/degreeStore";
 import { PLACES } from "./look";
 
-const FIRST = ["grades", "calendar", "schedule", "notes", "cards", "focus", "", "recordings", "groups"];
+const FIRST = ["grades", "calendar", "schedule", "notebooks", "cards", "focus", "", "recordings", "groups"];
 
 export default function Launcher() {
   const { t } = useTranslation(), prefs = useCoursePrefs(), lens = useLens();

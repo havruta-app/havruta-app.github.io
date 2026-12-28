@@ -49,7 +49,7 @@ export const TOUR_STEPS: TourStep[] = [
   { id: "mailTools", topic: "mail", icon: "bulb", route: "#/mail", target: "mail-tools", demo: true },
   { id: "mailForward", topic: "mail", icon: "send", route: "#/mail", target: "mail-forward" },
   { id: "cards", topic: "study", icon: "layers", route: "#/cards", target: "tools" },
-  { id: "tools", topic: "study", icon: "notebook", route: "#/notes", target: "tools" },
+  { id: "tools", topic: "study", icon: "notebook", route: "#/notebooks", target: "tools" },
   { id: "assistant", icon: "chat", target: "assistant" },
   { id: "done", icon: "party" },
 ];

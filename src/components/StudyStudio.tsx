@@ -14,7 +14,7 @@ import { toast } from "./fx";
 import { Alert } from "./ui";
 import { AppIcon } from "./ui/AppIcons";
 
-const NotesTab = lazy(() => import("../pages/NotesTab").then((m) => ({ default: m.NotesTab })));
+const NotesTab = lazy(() => import("./notes/CompactNotes").then((m) => ({ default: m.CompactNotes })));
 const StudyTab = lazy(() => import("./Study").then((m) => ({ default: m.StudyTab })));
 export interface StudioSource { name: string; load: () => Promise<Blob> }
 const SPLIT = "havruta.studio.split";
@@ -86,7 +86,7 @@ export default function StudyStudio({ courseId, courseName, source, onClose }: {
           className="w-2 shrink-0 touch-none bg-slate-200 hover:bg-brand-100" style={{ cursor: "col-resize" }} />}
         <div className="min-w-0 flex-1 overflow-y-auto p-3" style={wide || pane === "side" ? undefined : { display: "none" }}>
           <Suspense fallback={<div className="h-40 animate-pulse rounded-2xl bg-slate-100" />}>
-            {side === "notes" ? <NotesTab courseId={courseId} courseName={courseName} compact /> : <StudyTab courseId={courseId} files={[]} courseName={courseName} />}
+            {side === "notes" ? <NotesTab courseId={courseId} courseName={courseName} /> : <StudyTab courseId={courseId} files={[]} courseName={courseName} />}
           </Suspense>
         </div>
       </div>
