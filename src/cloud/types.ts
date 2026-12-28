@@ -51,6 +51,8 @@ export interface CloudProvider {
   forget?(): Promise<void>;
   /** Can sync now without any window or prompt (used for background auto-sync). */
   silentReady(): Promise<boolean>;
+  /** From a click: gets the access again when it is over, with a small window. Does nothing when it still works. */
+  renew?(): Promise<void>;
   read<T>(name: string): Promise<CloudFile<T> | null>;
   /** Write JSON. When etag is given and the remote changed, throws CloudConflict. */
   write(name: string, data: unknown, etag?: string): Promise<void>;

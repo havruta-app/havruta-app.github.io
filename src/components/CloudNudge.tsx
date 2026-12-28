@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { pausedCloud, syncNow, type CloudProvider } from "../cloud";
+import { warmGoogle } from "../cloud/gdrive";
 import { cloudErrorKind } from "../cloud/errors";
 import { setKV } from "../db/db";
 import { providerLabel } from "./CloudSettings";
@@ -16,6 +17,7 @@ export default function CloudNudge() {
   useHold(!asked);
   const [busy, setBusy] = useState(false);
   useEffect(() => { void pausedCloud().then(setAt).catch(() => {}).then(() => setAsked(true)); }, []);
+  const google = at?.provider.id === "gdrive"; useEffect(() => { if (google) warmGoogle(); }, [google]);
   if (!at) return null;
   const renew = async () => {
     setBusy(true);

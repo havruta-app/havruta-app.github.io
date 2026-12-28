@@ -101,12 +101,12 @@ async function writeIndex(p: CloudProvider, index: Index, mine: Index, etag?: st
 export const cloudMap = async (): Promise<DiskMap> => { const k = await getKV<string | null>(BOOKS_KEYS, null); return k ? readMap(k) : {}; };
 /** Both sides changed a note, and the student chose. */
 export async function settleCloud(id: string, keep: "disk" | "mine") {
-  const { activeProvider, syncNow } = await import("../cloud"), p = await activeProvider(); if (!p?.books) return;
+  const { activeProvider, syncNow } = await import("../cloud"), p = await activeProvider(); if (!p?.books) return; await p.renew?.();
   const c = await sideOf(p); await c.store.list(); await alone(() => settleMirror(c, id, keep), LOCK); await syncNow(p);
 }
 /** Turned on or off, or everything asked for again. */
 export async function turnBooks(on: boolean, all = false) {
   await setKV(BOOKS_ON, on); if (!on) return;
-  const { activeProvider, syncNow } = await import("../cloud"), p = await activeProvider(); if (!p) return;
+  const { activeProvider, syncNow } = await import("../cloud"), p = await activeProvider(); if (!p) return; await p.renew?.();
   if (all && p.books) await syncBooks(p, { all: true }); const r = await syncNow(p); if (r.booksError) throw r.booksError;
 }

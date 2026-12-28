@@ -26,7 +26,7 @@ export async function activeProvider(): Promise<CloudProvider | null> { return p
 export async function setActiveProvider(id: ProviderId | null) { await setKV("cloud.active", id); }
 const sharded = async (p: CloudProvider) => !!p.store && !isDemo() && (await vault.exists());
 /** Is there anything of the student's in this cloud, from any device? */
-export const hasVault = async (p: CloudProvider) => (!!p.store && !!(await (await import("../sync/join")).cloudVault(p))) || !!(await p.read(VAULT));
+export const hasVault = async (p: CloudProvider) => { await p.renew?.(); return (!!p.store && !!(await (await import("../sync/join")).cloudVault(p))) || !!(await p.read(VAULT)); };
 
 export interface SyncResult { pulled: boolean; files?: FilesResult; /** The backup went through, the files did not. */ filesError?: unknown; pdfs?: PdfsState | null; pdfsError?: unknown; books?: DiskState | null; booksError?: unknown; /** Keys and grades there belong to another code, and were left alone. */ foreign?: boolean }
 
@@ -37,6 +37,7 @@ export interface SyncOptions {
 
 /** Pull remote, merge (field-level LWW), push guarded by the remote version; retry on conflict. */
 export async function syncNow(p: CloudProvider, o: SyncOptions = {}): Promise<SyncResult> {
+  await p.renew?.(); // first of all: a window opens only right after the click
   // A cloud that can hold shards syncs one shard at a time (sync/run.ts). A linked folder, or a device with no code, keeps one backup file.
   if (await sharded(p)) return (await import("../sync/run")).syncV2(p, o);
   // One tab at a time: two tabs merging and uploading together would race on the same backup file.
@@ -113,7 +114,7 @@ async function syncLocked(p: CloudProvider, o: SyncOptions = {}, attempt = 0): P
 
 /** On a device with no code yet: take the vault from the cloud; it then opens with the other device's code. False: nothing there. */
 export async function restoreVault(p: CloudProvider): Promise<boolean> {
-  if (await vault.exists()) throw new Error("VAULT_EXISTS"); // adoptVault joins the two instead of replacing one
+  await p.renew?.(); if (await vault.exists()) throw new Error("VAULT_EXISTS"); // adoptVault joins the two instead of replacing one
   if (!(p.store && (await (await import("../sync/join")).takeVault(p)))) {
     const remote = await p.read<VaultBlob>(VAULT);
     if (!remote) return false;
@@ -133,6 +134,7 @@ export const forgetRestore = () => setKV(PENDING, null);
 
 /** This device already has a code: join the vault in the cloud with that device's code, and sync. False: nothing there. Throws BAD_PIN. */
 export async function adoptVault(p: CloudProvider, pin: string): Promise<boolean> {
+  await p.renew?.();
   if (!(p.store && (await (await import("../sync/join")).joinVault(p, pin)))) {
     const remote = await p.read<VaultBlob>(VAULT);
     if (!remote) return false;
@@ -154,6 +156,7 @@ export async function shareToCloud(file: File): Promise<Attachment> {
   const p = await activeProvider();
   if (!p || !(await p.connected())) throw new Error("NO_CLOUD");
   if (!p.shareFile) throw new Error("NO_SHARE");
+  await p.renew?.();
   await (await import("../sync/device")).mayWrite();
   return p.shareFile(file);
 }
@@ -161,6 +164,7 @@ export async function shareToCloud(file: File): Promise<Attachment> {
 export async function saveToCloud(fileName: string, text: string): Promise<string> {
   const p = await activeProvider();
   if (!p || !(await p.connected())) throw new Error("NO_CLOUD");
+  await p.renew?.();
   await (await import("../sync/device")).mayWrite();
   await p.saveText(fileName, text);
   return p.name;

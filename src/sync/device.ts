@@ -43,8 +43,9 @@ export async function me(named: (type: DeviceType, office: boolean) => string): 
 }
 /** Changed here, on this device or for it: the time tells which name is the later one. */
 export async function describe(o: { name?: string; officeMode?: boolean; type?: DeviceType; lockAfter?: number }, now = Date.now()) {
-  await db.transaction("rw", db.syncMeta, async () => {
+  await db.transaction("rw", db.syncMeta, db.kv, async () => {
     if (o.name !== undefined) await db.syncMeta.put({ key: "deviceName", value: o.name.trim().slice(0, 60) });
+    if (o.officeMode) await db.kv.delete("cloud.gdrive.access"); // cloud/gdrive.ts: a shared computer keeps none after the tab closes
     if (o.officeMode !== undefined) await db.syncMeta.put({ key: "officeMode", value: o.officeMode });
     if (o.type) await db.syncMeta.put({ key: "deviceType", value: o.type });
     if (o.lockAfter) await db.syncMeta.put({ key: "lockAfter", value: o.lockAfter });

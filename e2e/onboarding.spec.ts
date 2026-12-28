@@ -72,7 +72,7 @@ async function fakeGoogle(context: BrowserContext, scopes: string) {
   const files = new Map<string, { id: string; body: string }>(), events: string[] = [], asked: string[] = [];
   await context.routeWebSocket(/^wss:/, (ws) => ws.onMessage((m) => { const [k, id] = JSON.parse(String(m)) as string[]; if (k === "REQ") ws.send(JSON.stringify(["EOSE", id])); })); // a sync tells the other devices through a relay
   await context.route("https://accounts.google.com/gsi/client", (r) => r.fulfill({ contentType: "text/javascript", body:
-    `window.google={accounts:{oauth2:{initTokenClient:(c)=>({requestAccessToken:()=>{window.__asked=c.scope;setTimeout(()=>c.callback({access_token:"t",expires_in:3600,scope:${JSON.stringify(scopes)}}),50)}}),revoke(){}}}}` }));
+    `window.google={accounts:{oauth2:{initTokenClient:(c)=>({requestAccessToken:(o)=>{window.__asked=c.scope;(window.__opts??=[]).push(o);setTimeout(()=>c.callback({access_token:"t",expires_in:3600,scope:${JSON.stringify(scopes)}}),50)}}),revoke(){}}}}` }));
   await context.route("https://www.googleapis.com/**", async (r) => {
     const q = r.request(), u = new URL(q.url()), json = (b: unknown) => r.fulfill({ contentType: "application/json", body: JSON.stringify(b), headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" } });
     if (q.method() === "OPTIONS") return json({});
@@ -145,6 +145,13 @@ test.describe("a computer", () => {
     await expect(card.getByText(/הגיבוי מסונכרן/)).toBeVisible({ timeout: 15_000 });
     expect(g.files.has("manifest.json") && g.files.has("vault.enc")).toBe(true); expect(g.events).toEqual([]);
     await expect(card.getByText("student@example.com")).toBeVisible();
+    // Opened again within the hour: goes on by itself. When it is over: one quiet button, and the same account.
+    const opts = () => page.evaluate(() => (window as unknown as { __opts?: unknown[] }).__opts ?? []), again = async () => { await page.reload(); await page.locator('input[autocomplete="current-password"]').first().fill("sod-1234-x"); await page.keyboard.press("Enter"); };
+    await again(); await expect(page.locator('[data-sync-pill="synced"]:visible')).toBeVisible({ timeout: 15_000 }); expect(await opts()).toEqual([]);
+    await page.addInitScript(() => { const real = Date.now.bind(Date); Date.now = () => real() + 3_600_000; });
+    await again(); await page.locator('[data-sync-pill="paused"]:visible').click({ timeout: 15_000 }); expect(await opts()).toEqual([]);
+    await page.locator("[data-sync-panel]").getByRole("button", { name: "חידוש מהיר" }).click();
+    await expect(page.locator('[data-sync-pill="synced"]:visible')).toBeAttached({ timeout: 15_000 }); expect(await opts()).toEqual([{ prompt: "", login_hint: "student@example.com" }]);
   });
 
   test("where Google is not set up, a calm note and no button", async ({ page, errors }) => {

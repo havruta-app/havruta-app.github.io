@@ -4,6 +4,7 @@ import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type Reac
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { activeProvider, syncNow } from "../cloud";
+import { warmGoogle } from "../cloud/gdrive";
 import { cloudErrorKind } from "../cloud/errors";
 import { useOnline } from "../components/hooks";
 import { Button, formatDate } from "../components/ui";
@@ -34,6 +35,7 @@ export default function SyncPill({ compact, children }: { compact?: boolean; chi
   useEffect(() => { const id = setTimeout(() => setSlow(going), going ? 700 : 0); return () => clearTimeout(id); }, [going]);
   if (!d || (!d.cloud && !d.office)) return <>{children}</>;
   const s = d.status?.state, kind: Kind = !d.cloud ? "office" : !online ? "offline" : d.check ? "paused" : s === "foreign" || s === "paused" || s === "error" ? s : slow && going ? "syncing" : d.clashes ? "conflict" : d.pending ? "pending" : "synced";
+  const google = kind === "paused" && !d.check && d.active === "gdrive"; // its hour is over
   const word = t(`devices.pill.${kind}`, { n: kind === "conflict" ? d.clashes : d.pending }), [icon, tone] = LOOK[kind];
   return (
     <>
@@ -44,11 +46,11 @@ export default function SyncPill({ compact, children }: { compact?: boolean; chi
       </button>
       {open && <Panel at={at.current!} onClose={() => setOpen(false)} title={word}>
         {d.last > 0 && d.cloud && <p className="text-xs text-slate-500 tabular-nums">{t("settings.lastSync", { date: formatDate(d.last, i18n.language) })}</p>}
-        {d.check ? <p className="text-sm text-slate-700">{t("devices.pill.checkWhy")}</p> : <Why kind={kind} status={d.status} />}
+        {d.check ? <p className="text-sm text-slate-700">{t("devices.pill.checkWhy")}</p> : google ? <p className="text-sm text-slate-700">{t("devices.pill.googleWhy")}</p> : <Why kind={kind} status={d.status} />}
         {d.cloud && d.files && <p data-files-way className="text-sm text-slate-700 tabular-nums">{t("devices.pill.files", d.files)}</p>}
         {d.cloud && d.big > 0 && <p className="text-xs text-slate-500 tabular-nums">{t("devices.pill.filesBig", { count: d.big })}</p>}
         <Clashes onGo={() => setOpen(false)} />
-        {d.cloud && kind !== "foreign" && <SyncButton quiet={kind === "conflict"} />}
+        {d.cloud && kind !== "foreign" && <SyncButton quiet={kind === "conflict"} google={google} />}
         <Button variant="subtle" className="w-full" onClick={() => { setOpen(false); toDevices(kind !== "foreign" ? undefined : d.active === "gdrive" ? "set-google" : "set-cloud"); }}>{t(kind === "foreign" ? "devices.pill.enterCode" : "devices.title")}</Button>
         {d.office && <div className="space-y-2 border-t border-slate-200 pt-3">
           <p className="text-xs font-medium text-slate-600">{t("devices.office")}</p>
@@ -64,10 +66,11 @@ function Why({ kind, status }: { kind: Kind; status: Status | null }) {
   const { t } = useTranslation(), said = kind === "error" ? t(`cloud.err.${cloudErrorKind(new Error(status?.error ?? ""))}`) : kind === "paused" || kind === "foreign" || kind === "offline" ? t(`devices.pill.${kind}Why`) : status?.bad?.length ? t("devices.pill.bad") : "";
   return said ? <p className="text-sm text-slate-700">{said}</p> : null;
 }
-function SyncButton({ quiet }: { quiet: boolean }) {
+function SyncButton({ quiet, google }: { quiet: boolean; google: boolean }) {
   const { t } = useTranslation(), [busy, setBusy] = useState(false), [err, setErr] = useState("");
+  useEffect(() => { if (google) warmGoogle(); }, [google]); // ready before the click, so the window opens at once
   const run = async () => { setBusy(true); setErr(""); try { const p = await activeProvider(); if (p) await syncNow(p); } catch (e) { setErr(t(`cloud.err.${cloudErrorKind(e)}`)); } finally { setBusy(false); } };
-  return <><Button variant={quiet ? "subtle" : "primary"} className="w-full" disabled={busy} onClick={() => void run()}>{t(busy ? "common.syncing" : "settings.syncNow")}</Button>{err && <p role="alert" className="text-xs text-red-700">{err}</p>}</>;
+  return <><Button variant={quiet ? "subtle" : "primary"} className="w-full" disabled={busy} onClick={() => void run()}>{t(busy ? "common.syncing" : google ? "devices.pill.renew" : "settings.syncNow")}</Button>{err && <p role="alert" className="text-xs text-red-700">{err}</p>}</>;
 }
 /** Under its button, inside the screen at any width. */
 function Panel({ at, title, onClose, children }: { at: HTMLElement; title: string; onClose: () => void; children: ReactNode }) {

@@ -4,7 +4,7 @@ Havruta has no server. Everything runs in the student's browser, and the only pa
 
 ## 1. The vault (tokens and keys on the device)
 
-- **What it holds:** Moodle tokens (`moodle:<account>`), AI keys (`llm:*`), the Nostr identity (`nostr:sk`), the TURN password (`turn`) and, on the owner's device only, the admin key (`admin-nostr-sk`).
+- **What it holds:** Moodle tokens (`moodle:<account>`), AI keys (`llm:*`), the Nostr identity (`nostr:sk`), the TURN password (`turn`) the Dropbox sign-in (`cloud:dropbox:refresh`) and, on the owner's device only, the admin key (`admin-nostr-sk`).
 - **How:** a random AES-GCM-256 data key encrypts every secret. That key is wrapped with a key derived from the PIN by PBKDF2-SHA256 (310,000 iterations, random salt). The PIN is never stored. The data key is held in memory only while the vault is open.
 - **Recovery key (optional):** wraps the same data key a second time under a random recovery code. The code is shown once and never stored.
 - **Not protected against:** malware or a malicious extension on the unlocked device, and a weak PIN against someone who copies the IndexedDB files and tries PINs offline.
@@ -17,6 +17,7 @@ Havruta has no server. Everything runs in the student's browser, and the only pa
 - **Not sealed:** everything else, including each group's symmetric key, is plain JSON in the student's own cloud folder. Whoever opens that cloud account can read it.
 - **Notebooks as files (off by default):** when turned on in the notebooks' sync panel, notes, written pages and files are kept as ordinary, readable files in `Havruta/Notebooks` in the same account. They are not sealed, so they open in other programs. In Google Drive each file also carries the random id of its note (`appProperties.havrutaId`, seen only by Havruta), so no device takes it for a new one. What is deleted in Havruta goes to the cloud's own trash.
 - **Two devices, two codes:** a vault is recognised by its first salt (`meta.id`). When the cloud holds a vault or sealed grades made with another code, sync leaves both exactly as they are and shows `JoinVault`: entering that code re-seals this device's secrets under the shared key (`adopt` in `src/crypto/vaultJoin.ts`). Replacing them needs an explicit confirmation.
+- **Google sign-in:** Google gives a page an access token for about an hour and no way to renew it without a window. The token, its permissions and the account's address are sealed with the vault's key under `cloud.gdrive.access` on this device only, so a reload doesn't ask again once the code is entered (`src/cloud/gdrive.ts`). With no vault it stays in memory. In office mode it is kept, sealed, only in the tab's `sessionStorage`, and locking deletes it. It is also deleted when Google refuses it, on disconnecting, and when the device is left or removed. Renewing needs a click and must return the same account, or nothing is sent.
 - **Never in a backup:** the admin key (`admin-*`), device-local settings (cloud sign-in, reminder state, pairing nonces).
 - **Merge safety:** tombstones stop deleted items from coming back. A backup from a newer schema version is refused rather than merged.
 

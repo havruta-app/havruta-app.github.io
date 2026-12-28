@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { cloudErrorKind } from "../cloud/errors";
+import { warmGoogle } from "../cloud/gdrive";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { getKV, setKV } from "../db/db";
@@ -105,7 +106,7 @@ export function CloudSettings() {
               <p className="break-words font-medium text-slate-900"><AppIcon n="checkCircle" className="text-emerald-700" /> {providerLabel(p, t)}</p>
               <p className="break-words text-slate-600">{t("cloud.connectedAs", { account: st.account })}</p>
             </div>
-            <Button disabled={busy} onClick={() => run(async () => {
+            <Button disabled={busy} onPointerEnter={p.id === "gdrive" ? warmGoogle : undefined} onFocus={p.id === "gdrive" ? warmGoogle : undefined} onClick={() => run(async () => {
               const r = await syncNow(p); setLastError(null);
               setMsg({ tone: "success", text: `${r.pulled ? t("cloud.syncedMerged") : t("cloud.syncedFirst")}${filesText(r.files)}${r.filesError ? ` ${t("cloud.files.failed")}` : ""}` });
               setFiles(await getKV<boolean>(FILES_ON, false));

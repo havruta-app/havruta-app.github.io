@@ -705,7 +705,9 @@
       "autoFailed": "The last automatic sync failed:",
       "unsupported": "This option isn't available in this browser or isn't set up on this site yet.",
       "newer": "The backup in the cloud was made by a newer version of Havruta. Refresh the site and sync again.",
-      "orgBlocked": "Your institution blocks this connection: its administrator has to approve it. You can back up to a personal Google Drive or Dropbox, or choose \"Folder on this computer\" inside your OneDrive."
+      "orgBlocked": "Your institution blocks this connection: its administrator has to approve it. You can back up to a personal Google Drive or Dropbox, or choose \"Folder on this computer\" inside your OneDrive.",
+      "renew": "The connection to Google Drive expired. Press \"Sync now\" to renew it.",
+      "otherAccount": "You picked a different Google account from the connected one, so nothing was sent to it. To change accounts, disconnect the cloud in Settings and connect again."
     },
     "files": {
       "on": "Also copy the files I imported (\"My notes\")",
@@ -7574,7 +7576,9 @@
       "checkWhy": "A message said this device was removed. Until the cloud answers whether that is so, nothing goes up from here, and nothing is deleted.",
       "files": "Files on their way to the cloud: {{done}} of {{total}} uploaded",
       "filesBig_one": "One file doesn't sync: it is larger than 25MB, or there is no room left (500MB).",
-      "filesBig_other": "{{count}} files don't sync: they are larger than 25MB, or there is no room left (500MB)."
+      "filesBig_other": "{{count}} files don't sync: they are larger than 25MB, or there is no room left (500MB).",
+      "googleWhy": "The connection to Google Drive expired. One click renews it, with no account to pick and nothing to approve again.",
+      "renew": "Renew now"
     },
     "clash": {
       "bar": "This note was written on two devices at the same time. Both versions are saved. The other was written on {{name}}.",

@@ -32,9 +32,9 @@ export default function PhoneCalendarDialog({ onClose }: { onClose: () => void }
     if (isDemo()) { setMsg({ tone: "info", text: t("phonecal.demo") }); return; }
     setBusy(t("phonecal.connecting"));
     try {
-      const [{ googleToken }, gcal] = await Promise.all([import("../cloud/gdrive"), import("../calendar/gcal")]);
-      const { token } = await googleToken(gcal.GCAL_SCOPE);
-      const r = await gcal.syncToGoogle(token, { deadlinePrefix: t("remind.calPrefix"), onProgress: (d, n) => setBusy(t("phonecal.progress", { done: d, total: n })) });
+      const [{ DRIVE_SCOPE, gdrive, googleAccess, googleToken, refused }, gcal] = await Promise.all([import("../cloud/gdrive"), import("../calendar/gcal")]);
+      const { token } = await ((await gdrive.connected()) ? googleAccess(`${DRIVE_SCOPE} ${gcal.GCAL_SCOPE}`) : googleToken(gcal.GCAL_SCOPE));
+      const r = await gcal.syncToGoogle(token, { deadlinePrefix: t("remind.calPrefix"), onProgress: (d, n) => setBusy(t("phonecal.progress", { done: d, total: n })) }).catch(async (e) => { if ((e as Error).message === "GCAL_401") await refused(token); throw e; });
       track("gcal-sync");
       setMsg({ tone: r.failed ? "info" : "success", text: t("phonecal.done", { count: r.written }) + (r.failed ? ` ${t("phonecal.someFailed", { n: r.failed })}` : "") });
     } catch (e) {

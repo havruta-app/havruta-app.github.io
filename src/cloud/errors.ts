@@ -4,7 +4,7 @@
  */
 export type CloudErrorKind =
   | "cancelled" | "popupBlocked" | "folderPermission" | "signedOut" | "permission" | "notFound"
-  | "quota" | "rateLimit" | "conflict" | "corrupt" | "newer" | "tooBig" | "offline" | "server" | "dropboxSharing" | "unsupported" | "orgBlocked" | "unknown";
+  | "quota" | "rateLimit" | "conflict" | "corrupt" | "newer" | "tooBig" | "offline" | "server" | "dropboxSharing" | "unsupported" | "orgBlocked" | "renew" | "otherAccount" | "unknown";
 
 /** A short machine reason from a failed cloud response ("path/insufficient_space", "storageQuotaExceeded"), never user data. */
 export async function errorTag(res: Response): Promise<string> {
@@ -36,6 +36,8 @@ export function cloudErrorKind(e: unknown): CloudErrorKind {
   if (m === "FOLDER_PERMISSION") return "folderPermission";
   if (m === "DROPBOX_SHARING_SCOPE") return "dropboxSharing";
   if (m === "NOT_SIGNED_IN" || m === "NO_REFRESH_TOKEN" || m === "NO_CLOUD" || m === "GOOGLE_AUTH_FAILED" || /\bauth\b/i.test(m)) return "signedOut";
+  if (m === "GOOGLE_EXPIRED") return "renew"; // one click, nothing to disconnect
+  if (m === "OTHER_ACCOUNT") return "otherAccount";
   if (m === "CONFLICT") return "conflict";
   if (m === "CORRUPT_BACKUP_FILE" || m === "BACKUP_CORRUPT") return "corrupt";
   if (m === "BACKUP_NEWER") return "newer";

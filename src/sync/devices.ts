@@ -13,7 +13,7 @@ import { LIST, ping, relayWire, type Wire } from "./nostrPing";
 import { bare, halt, kit, LOCK, removedHere, setQuiet, settledFiles, thisDevice, type Kit } from "./run";
 import { withTabLock } from "./tabs";
 
-const edit = (change: (m: Manifest) => Manifest) => withTabLock(LOCK, async () => { const k = await kit(); if (!(await k.store.get(MANIFEST))) throw new Error("NOT_YET"); /* never the first to write it: that is a whole sync, which looks for an older backup */ return { k, m: await bare(k).editManifest(change) }; }, { wait: true }).then((x) => x!, async (e) => { if (e instanceof Revoked) await removedHere(e.by); throw e; }); // removed itself: it has no say about the others
+const edit = async (change: (m: Manifest) => Manifest) => { await (await activeProvider())?.renew?.(); return withTabLock(LOCK, async () => { const k = await kit(); if (!(await k.store.get(MANIFEST))) throw new Error("NOT_YET"); /* never the first to write it: that is a whole sync, which looks for an older backup */ return { k, m: await bare(k).editManifest(change) }; }, { wait: true }).then((x) => x!, async (e) => { if (e instanceof Revoked) await removedHere(e.by); throw e; }); }; // removed itself: it has no say about the others
 const with_ = (m: Manifest, id: string, o: Partial<Manifest["devices"][string]>): Manifest => (m.devices[id] ? { ...m, devices: { ...m.devices, [id]: { ...m.devices[id], ...o } } } : m);
 
 /** The list changed: every open device looks at it now, and not at its next look. */
@@ -23,6 +23,7 @@ export const renameDevice = async (id: string, name: string) => { const n = name
 /** This device: kept here at once, and told to the others when the cloud can be reached. */
 export async function setThisDevice(o: Parameters<typeof describe>[0]) {
   await describe(o); if (o.name === undefined && o.officeMode === undefined) return;
+  if (!(await (await activeProvider())?.silentReady())) return; // not worth a window: the next sync says it
   const me = await thisDevice(); await edit((m) => with_(m, me.id, { name: me.name, officeMode: me.officeMode, editedAt: me.editedAt })).then((x) => tell(x)).catch(() => { /* no cloud, or not now: the next sync says it */ });
 }
 /** Marks it removed in the cloud and says so at once: that device checks and goes, and the others see it in their list (run.ts, `hear`). */

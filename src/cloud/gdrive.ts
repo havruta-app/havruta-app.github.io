@@ -4,6 +4,8 @@
  */
 import { stopOr } from "../util/timeout";
 import { db, getKV, setKV } from "../db/db";
+import { vault, type Sealed } from "../crypto/vault";
+import { parseJson } from "../lib/safe";
 import { errorTag } from "./errors";
 import { CloudConflict, CloudNotConfigured, safeFileName, type CloudFile, type CloudPdf, type CloudProvider } from "./types";
 
@@ -12,11 +14,10 @@ const API = "https://www.googleapis.com/drive/v3";
 const UPLOAD = "https://www.googleapis.com/upload/drive/v3";
 const ACCOUNT = "cloud.gdrive.account";
 const FOLDER_MIME = "application/vnd.google-apps.folder";
-let access: { token: string; exp: number } | null = null;
 
 interface TokenResponse { access_token?: string; expires_in?: number; error?: string; /** What was really allowed. */ scope?: string }
 interface GisWindow { google?: { accounts: { oauth2: {
-  initTokenClient(cfg: { client_id: string; scope: string; callback: (r: TokenResponse) => void; error_callback?: (e: { type: string }) => void }): { requestAccessToken(o?: { prompt?: string }): void };
+  initTokenClient(cfg: { client_id: string; scope: string; login_hint?: string; callback: (r: TokenResponse) => void; error_callback?: (e: { type: string }) => void }): { requestAccessToken(o?: { prompt?: string; login_hint?: string }): void };
   revoke(token: string, done?: () => void): void;
 } } } }
 const gis = () => (window as unknown as GisWindow).google?.accounts.oauth2;
@@ -39,15 +40,8 @@ function loadGis(): Promise<void> {
   return loading;
 }
 
-/** Needs a click when no valid token is cached (Google opens a small window). */
-async function requestToken(prompt: "" | "select_account"): Promise<string> {
-  const r = await googleToken(DRIVE_SCOPE, prompt);
-  access = r;
-  return r.token;
-}
-
-/** A Google access token for one scope (Drive backup, Calendar sync…). Opens Google's small window. */
-export async function googleToken(scope: string, prompt: "" | "select_account" = ""): Promise<{ token: string; exp: number; scope: string }> {
+/** Opens Google's small window. `prompt` "": it closes by itself when everything was approved before. `hint`: the account, so there is none to pick. */
+export async function googleToken(scope: string, prompt: "" | "select_account" | "consent" = "", hint?: string): Promise<{ token: string; exp: number; scope: string }> {
   const clientId = await googleClientId();
   if (!clientId) throw new CloudNotConfigured("gdrive");
   await loadGis();
@@ -57,40 +51,114 @@ export async function googleToken(scope: string, prompt: "" | "select_account" =
       scope,
       callback: (r) => {
         if (!r.access_token) return reject(new Error(r.error ?? "GOOGLE_AUTH_FAILED"));
-        resolve({ token: r.access_token, exp: Date.now() + (r.expires_in ?? 3600) * 1000, scope: r.scope ?? scope });
+        resolve({ token: r.access_token, exp: Date.now() + (Number(r.expires_in) || 3600) * 1000, scope: r.scope ?? scope });
       },
       error_callback: (e) => reject(new Error(e.type === "popup_closed" ? "CANCELLED" : e.type)),
-    }).requestAccessToken({ prompt });
+    }).requestAccessToken({ prompt, ...(hint ? { login_hint: hint } : {}) });
   });
 }
 
 /** Folder ids belong to one account. */
 export const forgetFolders = () => { seen.clear(); return db.kv.where("key").startsWith("cloud.gdrive.folder.").delete(); };
 
-/** Signed in: remember this access for the next hour, and whose Drive it is. */
-export async function adoptToken(r: { token: string; exp: number }): Promise<string> {
-  access = r;
-  let label = "Google Drive";
+/* ---------- The access itself: about an hour, kept so that a reload doesn't ask for it again ---------- */
+
+/** What Google gave, for whom, and for which permissions. */
+interface Access { token: string; exp: number; scope: string; account?: string }
+let access: Access | null = null;
+/**
+ * Sealed with the vault's key, so it opens only after the code is entered: in the database, or on a shared computer
+ * (sync/office.ts) in this tab's own storage, which ends with the tab. With no vault it stays in memory only.
+ */
+export const KEPT = "cloud.gdrive.access";
+/** Google says how long it lasts; it is given up a little before, so nothing starts with one that ends in the middle. */
+const EARLY = 90_000;
+const fits = (a: Access | null | undefined, scope: string): a is Access => !!a && a.exp > Date.now() + EARLY && scope.split(" ").every((s) => a.scope.split(" ").includes(s));
+const inTab = { get: (): Sealed | null => { try { return parseJson<Sealed | null>(sessionStorage.getItem(KEPT) ?? "", null); } catch { return null; } }, clear: () => { try { sessionStorage.removeItem(KEPT); } catch { /* storage is blocked */ } } };
+const office = async () => !!(await db.syncMeta.get("officeMode"))?.value;
+
+async function keep() {
+  const a = access; if (!a || !vault.isUnlocked()) return;
   try {
-    const me = await (await api(`${API}/about?fields=user(emailAddress,displayName)`)).json();
-    label = me.user?.emailAddress || me.user?.displayName || label;
-  } catch { /* keep generic label */ }
-  if (label !== (await getKV<string | null>(ACCOUNT, null))) await forgetFolders();
-  await setKV(ACCOUNT, label);
-  return label;
+    const sealed = await vault.sealJSON(a), shared = await office(); if (access !== a || !vault.isUnlocked()) return; // locked or signed out meanwhile
+    if (shared) { await db.kv.delete(KEPT); sessionStorage.setItem(KEPT, JSON.stringify(sealed)); } else { inTab.clear(); await setKV(KEPT, sealed); }
+  } catch { /* it still works until the page closes */ }
 }
+/** Signed out, refused by Google, or another account. */
+async function drop() { access = null; inTab.clear(); await db.kv.delete(KEPT); }
+/** One that works now and covers `scope`: from memory, or kept from before a reload or by another tab. Never opens a window. */
+async function usable(scope = DRIVE_SCOPE): Promise<Access | null> {
+  if (fits(access, scope)) return access;
+  if (!vault.isUnlocked()) return null;
+  const shared = await office(), sealed = shared ? inTab.get() : await getKV<Sealed | null>(KEPT, null), a = sealed && (await vault.openJSON<Access>(sealed));
+  if (!a || a.account !== (await getKV<string | null>(ACCOUNT, null)) || !fits(a, scope) || !vault.isUnlocked()) return null;
+  return (access = a);
+}
+let open = vault.isUnlocked();
+vault.subscribe(() => {
+  const was = open; open = vault.isUnlocked();
+  if (was && !open) { access = null; inTab.clear(); } // locked. On a shared computer nothing is left of it; elsewhere what is left is sealed
+  else if (!was && open) void keep(); // signed in on the lock screen, before there was a code to seal it with
+});
+
+const label = async (token: string): Promise<string | undefined> => {
+  const res = await fetch(`${API}/about?fields=user(emailAddress,displayName)`, { headers: { authorization: `Bearer ${token}` }, signal: stopOr(undefined, 30_000) });
+  if (!res.ok) throw new Error(`Google Drive ${res.status} ${await errorTag(res)}`);
+  const { user } = await res.json(); return user?.emailAddress || user?.displayName;
+};
+/** Signed in: remember this access for the next hour, and whose Drive it is. */
+export async function adoptToken(r: { token: string; exp: number; scope?: string }): Promise<string> {
+  const name = (await label(r.token).catch(() => undefined)) ?? "Google Drive"; // no name is no reason to stop
+  if (name !== (await getKV<string | null>(ACCOUNT, null))) await forgetFolders();
+  await setKV(ACCOUNT, name);
+  access = { token: r.token, exp: r.exp, scope: r.scope ?? DRIVE_SCOPE, account: name };
+  await keep();
+  return name;
+}
+
+/** Its hour is over (or Google took it back): one click brings the next. */
+const expired = () => new Error("GOOGLE_EXPIRED");
+/** Browsers let a page open a window only right after a click. Where they don't say, it is tried. */
+const clicked = () => navigator.userActivation?.isActive !== false;
+/** Google wants more than its quick window this time. Remembered, for a second window needs a click of its own. */
+let fuller: "" | "select_account" | "consent" = "";
+/** The same account again, with nothing to choose or approve: Google's window opens and closes by itself. */
+async function ask(scope: string): Promise<Access> {
+  const account = await getKV<string | null>(ACCOUNT, null); if (!account) throw new Error("NOT_SIGNED_IN");
+  if (!clicked()) throw expired();
+  const had = vault.isUnlocked(), hint = account.includes("@") ? account : undefined; let r: Awaited<ReturnType<typeof googleToken>>;
+  try { r = await googleToken(scope, fuller, hint); } catch (e) {
+    const m = /(interaction|consent|login|account_selection)_required/.exec((e as Error).message); if (!m) throw e;
+    fuller = m[1] === "consent" ? "consent" : "select_account"; if (!clicked()) throw expired();
+    r = await googleToken(scope, fuller, hint);
+  }
+  fuller = "";
+  if (!r.scope.includes(DRIVE_SCOPE)) throw new Error("NO_SHARE");
+  // Another account was picked in the window: its Drive is another place, and nothing of this one's may go there.
+  const who = await label(r.token); if (hint && who !== account) { fuller = "select_account"; throw new Error("OTHER_ACCOUNT"); }
+  if ((had && !vault.isUnlocked()) || (await getKV<string | null>(ACCOUNT, null)) !== account) throw expired(); // locked or disconnected while the window was open
+  access = { ...r, account }; await keep(); return access;
+}
+let asking: Promise<Access> | null = null, askedAt = 0;
+/** Access for what a click asked for, with Google's window when the hour is over. Asked for by several at once: one window. */
+export function googleAccess(scope = DRIVE_SCOPE): Promise<Access> {
+  if (asking && Date.now() - askedAt > 30_000 && navigator.userActivation?.isActive) asking = null; // a window that never answered doesn't hold up the next click
+  if (asking && scope !== DRIVE_SCOPE) return asking.catch(() => {}).then(() => googleAccess(scope));
+  if (asking) return asking;
+  askedAt = Date.now(); const mine: Promise<Access> = (async () => (await usable(scope)) ?? ask(scope))().finally(() => { if (asking === mine) asking = null; });
+  return (asking = mine);
+}
+/** Google refused this one. */
+export async function refused(token: string) { if (access?.token === token || !access) await drop(); }
 
 /** Google's script, fetched when a click is about to come: a window opened long after the click would be blocked. */
 export const warmGoogle = () => { void googleClientId().then((id) => (id ? loadGis() : undefined)).catch(() => {}); };
 
-async function token(): Promise<string> {
-  if (access && access.exp > Date.now() + 60_000) return access.token;
-  return requestToken("");
-}
-
+/** For whatever runs by itself: never opens a window. */
 export async function api(url: string, init: RequestInit = {}) {
-  const res = await fetch(url, { ...init, signal: stopOr(init.signal, init.body instanceof Blob ? 30 * 60_000 : 120_000), headers: { ...(init.headers ?? {}), authorization: `Bearer ${await token()}` } });
-  if (res.status === 401) { access = null; }
+  const a = await usable(); if (!a) throw (await getKV<string | null>(ACCOUNT, null)) ? expired() : new Error("NOT_SIGNED_IN");
+  const res = await fetch(url, { ...init, signal: stopOr(init.signal, init.body instanceof Blob ? 30 * 60_000 : 120_000), headers: { ...(init.headers ?? {}), authorization: `Bearer ${a.token}` } });
+  if (res.status === 401) { await refused(a.token); throw expired(); }
   return res;
 }
 
@@ -182,13 +250,14 @@ export const gdrive: CloudProvider = {
   },
   async disconnect() {
     if (access) gis()?.revoke(access.token);
-    access = null;
+    await drop(); fuller = "";
     await setKV(ACCOUNT, null);
     await forgetFolders();
   },
-  async forget() { access = null; await setKV(ACCOUNT, null); await forgetFolders(); },
+  async forget() { await drop(); fuller = ""; await setKV(ACCOUNT, null); await forgetFolders(); },
   // Google's token model has no refresh token in the browser: background sync only while a token is fresh.
-  silentReady: async () => !!access && access.exp > Date.now() + 60_000,
+  silentReady: async () => !!(await usable()),
+  async renew() { await googleAccess(); },
   async read<T>(name: string): Promise<CloudFile<T> | null> {
     const folder = await findOrCreateFolder("Havruta");
     const f = await findFile(name, folder);

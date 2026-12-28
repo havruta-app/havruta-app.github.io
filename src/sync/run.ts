@@ -6,6 +6,7 @@
 import Dexie from "dexie";
 import { activeProvider, FOREIGN, PENDING, type SyncOptions, type SyncResult } from "../cloud";
 import { FILES_ON, phoneFolders } from "../cloud/files";
+import { cloudErrorKind } from "../cloud/errors";
 import { applySyncedLook, captureLook } from "../cloud/look";
 import type { CloudProvider } from "../cloud/types";
 import { internals, vault, type VaultMeta } from "../crypto/vault";
@@ -115,6 +116,7 @@ async function once(p: CloudProvider, o: Opts): Promise<SyncResult> {
   } catch (e) {
     if (e instanceof Revoked) { await removedHere(e.by); throw e; }
     if (e instanceof Stopped) { await say({ state: "ok" }); throw e; }
+    if (cloudErrorKind(e) === "renew") { await say({ state: "paused" }); throw e; } // the hour ended in the middle
     const m = e instanceof Error ? e.message : String(e); await say({ state: "error", error: m }); await setKV("cloud.lastError", `${p.id}|${m}`); throw e;
   } finally { engine = null; }
 }
