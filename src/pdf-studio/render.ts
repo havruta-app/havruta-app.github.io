@@ -1,6 +1,6 @@
 /** A page on a canvas: what the file shows, with the marks over it. For the screen, the small pictures and cut-outs. */
-import { drawObj, drawPaint, pathOf } from "./engine/draw";
-import type { Obj, Page } from "./engine/model";
+import { drawObj, onDark, drawPaint, pathOf } from "./engine/draw";
+import { isDark, type Obj, type Page } from "./engine/model";
 import { paper } from "./engine/shapes";
 import type { Session } from "./session";
 
@@ -10,13 +10,14 @@ export function sharp(p: Page, px: number): number {
   const k = px * Math.min(window.devicePixelRatio || 1, 3), area = coarse() ? 9e6 : 16e6;
   return Math.min(k, 4096 / Math.max(p.w, p.h), Math.sqrt(area / (p.w * p.h)));
 }
+export const nightPage = (p: Page) => p.src === null && isDark(p.tint);
 /** The page without marks. `stop` ends it early. */
 export function pageBase(s: Session, p: Page, k: number): { done: Promise<HTMLCanvasElement | null>; stop: () => void } {
   const cv = document.createElement("canvas"); cv.width = Math.max(1, Math.round(p.w * k)); cv.height = Math.max(1, Math.round(p.h * k));
   const cx = cv.getContext("2d", { alpha: false })!; cx.fillStyle = "#fff"; cx.fillRect(0, 0, cv.width, cv.height);
   if (p.src === null || !s.pdf) {
     cx.save(); cx.scale(k, k); cx.beginPath();
-    for (const x of paper(p.tpl ?? "blank", p.w, p.h)) drawPaint(cx, new Path2D(pathOf(x.d)), x);
+    for (const x of paper({ tpl: p.tpl ?? "blank", fine: p.fine, tint: p.tint }, p.w, p.h)) drawPaint(cx, new Path2D(pathOf(x.d)), x);
     cx.restore(); return { done: Promise.resolve(cv), stop: () => {} };
   }
   let dead = false, cancel = () => {};
@@ -28,12 +29,12 @@ export function pageBase(s: Session, p: Page, k: number): { done: Promise<HTMLCa
     await t.promise; return dead ? null : cv;
   })().catch((e: Error) => { if (e.name !== "RenderingCancelledException" && !dead) console.warn("pdf page", e.name); return dead || e.name === "RenderingCancelledException" ? null : cv; }) };
 }
-export function paintMarks(cx: CanvasRenderingContext2D, objs: Obj[], k: number, s: Session) {
-  cx.save(); cx.setTransform(k, 0, 0, k, 0, 0); for (const o of objs) drawObj(cx, o, (a) => s.pics.get(a)); cx.restore();
+export function paintMarks(cx: CanvasRenderingContext2D, objs: Obj[], k: number, s: Session, night = false, dx = 0, dy = 0) {
+  cx.save(); cx.setTransform(k, 0, 0, k, dx, dy); for (const o of objs) drawObj(cx, night ? onDark(o) : o, (a) => s.pics.get(a)); cx.restore();
 }
 /** The whole page with its marks, `k` pixels for a point. */
 export async function pagePicture(s: Session, p: Page, k: number): Promise<HTMLCanvasElement | null> {
-  const cv = await pageBase(s, p, k).done; if (cv) paintMarks(cv.getContext("2d")!, p.objs, cv.width / p.w, s); return cv;
+  const cv = await pageBase(s, p, k).done; if (cv) paintMarks(cv.getContext("2d")!, p.objs, cv.width / p.w, s, nightPage(p)); return cv;
 }
 export const jpegOf = async (cv: HTMLCanvasElement, q = 0.88) => { const b = await new Promise<Blob | null>((r) => cv.toBlob(r, "image/jpeg", q)); if (!b) throw new Error("CANVAS"); return b; };
 /** A picture from the device, turned to JPEG and not larger than a page needs. */

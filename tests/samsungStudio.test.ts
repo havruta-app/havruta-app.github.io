@@ -1,0 +1,185 @@
+// @vitest-environment happy-dom
+/** The writing studio: pens, the live line, held shapes, graphs, ruler, erasers, choosing, levelling and the writing pad. */
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { PDFDocument } from "pdf-lib";
+import { beforeEach, describe, expect, it } from "vitest";
+import { light, onDark } from "../src/pdf-studio/engine/draw";
+import { graph, GRAPHS, pieces } from "../src/pdf-studio/engine/graphs";
+import { flat, inkPaint, radius, straight, Stroke, type InkLook } from "../src/pdf-studio/engine/ink";
+import { expected, LiveInk, onSpot, passed, spotOf, type Pad } from "../src/pdf-studio/engine/live";
+import { blankPage, boxOf, cleanDoc, erase, hits, isDark, lassoed, restyle, setLook, TINTS, wipe, type Doc, type Ink, type Obj, type Shape, type TextBox } from "../src/pdf-studio/engine/model";
+import { bakePdf, readPdf } from "../src/pdf-studio/engine/pdfFile";
+import { BarrelSwitch } from "../src/pdf-studio/engine/gestures";
+import { advance, along, edgeAt, level, nearEnd, nextLine, slant, snapDeg } from "../src/pdf-studio/engine/ruler";
+import { adjust, paper, shapePaint, snap } from "../src/pdf-studio/engine/shapes";
+import { DEFAULTS, hlNow, KEY, load, lookOf, penNow, recall, reload, sameFav, setPrefs, prefs, takeFav } from "../src/pdf-studio/prefs";
+
+const ink = (pts: number[], p: Partial<Ink> = {}): Ink => ({ id: `i${pts[0]}-${pts[1]}`, k: "ink", pen: "ball", pts, c: "#2563eb", w: 2, ...p });
+const path = (f: (k: number) => [number, number], n = 60) => Array.from({ length: n + 1 }, (_, i) => [...f(i / n), 0.5]).flat();
+const shaky = (p: number[]) => p.map((v, i) => (i % 3 === 2 ? v : v + Math.sin(i * 7.3) * 0.5));
+const poly = (...c: [number, number][]) => path((k) => { const s = Math.min(c.length - 2, Math.floor(k * (c.length - 1))), u = k * (c.length - 1) - s; return [c[s][0] + (c[s + 1][0] - c[s][0]) * u, c[s][1] + (c[s + 1][1] - c[s][1]) * u]; }, 100);
+
+/** A canvas that only remembers what it was asked to do. */
+function pad() {
+  const log: [string, ...number[]][] = [], put = (n: string) => (...a: unknown[]) => { log.push([n, ...(a as number[])]); };
+  return { log, count: (n: string) => log.filter((x) => x[0] === n).length, cx: { ...Object.fromEntries(["save", "restore", "setTransform", "clearRect", "beginPath", "moveTo", "lineTo", "bezierCurveTo", "stroke", "fill", "arc"].map((n) => [n, put(n)])), lineWidth: 1, lineCap: "round", lineJoin: "round", strokeStyle: "", fillStyle: "" } as unknown as Pad };
+}
+
+describe("the line under the pen", () => {
+  const look: InkLook = { pen: "ball", c: "#000000", w: 2 };
+  it("draws every piece of the curve once: the settled part is never cleared or drawn again", () => {
+    for (const l of [look, { ...look, pen: "fountain" as const }, { ...look, pen: "fountain" as const, calli: true }, { ...look, pen: "pencil" as const }]) {
+      const body = pad(), tip = pad(), s = new Stroke(l.calli ? "calli" : l.pen, 0.5), live = new LiveInk(body.cx, tip.cx, s, l); let most = 0, before = 0;
+      for (let i = 0; i < 400; i++) { s.add({ x: i * 3, y: Math.sin(i / 9) * 30, t: i * 4 }); live.draw(); most = Math.max(most, body.log.length - before); before = body.log.length; }
+      expect(body.count("clearRect")).toBe(0); expect(live.settled).toBe(s.pts.length / 3 - 2);
+      expect(most).toBeLessThan(60); // the last point costs as much as the first one
+    }
+    const body = pad(), s = new Stroke("ball", 0.5), live = new LiveInk(body.cx, pad().cx, s, look); for (let i = 0; i < 50; i++) { s.add({ x: i * 3, y: i % 7, t: i * 4 }); live.draw(); }
+    expect(body.count("bezierCurveTo")).toBe(s.pts.length / 3 - 2);
+  });
+  it("reaches the real tip and the expected points, and clears only the small rectangle they covered", () => {
+    const tip = pad(), s = new Stroke("ball", 0.5), live = new LiveInk(pad().cx, tip.cx, s, look);
+    for (let i = 0; i < 100; i++) s.add({ x: i * 5, y: 40, t: i * 4 });
+    live.draw([{ x: 505, y: 40 }, { x: 515, y: 41 }]); const last = tip.log.filter((x) => x[0] === "bezierCurveTo").pop()!; expect(last.slice(-2)).toEqual([515, 41]);
+    const r = live.rect!; expect(r[2]).toBeLessThan(60); expect(r[3]).toBeLessThan(20);
+    s.add({ x: 500, y: 40, t: 400 }); live.draw(); expect(tip.log.find((x) => x[0] === "clearRect")).toEqual(["clearRect", ...r]);
+  });
+  it("takes every point that was gathered into one event, once, and only predictions that are ahead", () => {
+    const at = (timeStamp: number) => ({ timeStamp }), e = { ...at(30), getCoalescedEvents: () => [at(10), at(20), at(30)], getPredictedEvents: () => [at(25), at(38), at(46)] };
+    expect(passed(e).map((q) => q.timeStamp)).toEqual([10, 20, 30]); expect(passed(e, 20).map((q) => q.timeStamp)).toEqual([30]); expect(passed(e, 30)).toEqual([]);
+    expect(expected(e).map((q) => q.timeStamp)).toEqual([38, 46]);
+    expect(passed({ timeStamp: 5 })).toHaveLength(1); expect(expected({ timeStamp: 5 })).toEqual([]);
+  });
+  it("turns the screen into the page with what was measured when the pen came down", () => {
+    let asked = 0; const el = { get left() { asked++; return 100; }, top: 50, width: 1190 }, spot = spotOf(el, 595); for (let i = 0; i < 500; i++) onSpot(spot, { clientX: i, clientY: i });
+    expect(asked).toBe(1); expect(onSpot(spot, { clientX: 300, clientY: 250 })).toEqual([100, 100]);
+  });
+});
+
+describe("pens", () => {
+  it("a calligraphy nib is thin along its edge and full across it, and turns with a pen that leans", () => {
+    expect(flat(1, -1)).toBeLessThan(0.2); expect(flat(1, 1)).toBeCloseTo(1); expect(flat(1, 0, 0, 50)).toBeLessThan(0.2); expect(flat(0, 1, 0, 50)).toBeCloseTo(1);
+    const wide = (dx: number, dy: number) => { const s = new Stroke("calli"); for (let i = 0; i < 40; i++) s.add({ x: i * dx, y: 100 + i * dy, t: i * 8 }); return radius("calli", 6, s.pts[62]); };
+    expect(wide(3, 3)).toBeGreaterThan(wide(3, -3) * 2.5);
+  });
+  it("a ballpoint keeps its width; a pencil is grainy, and wider and paler when it lies down", () => {
+    expect(radius("ball", 2, 0.1)).toBe(radius("ball", 2, 1));
+    const p = inkPaint(ink([0, 0, 0.5, 50, 0, 0.5], { pen: "pencil" })), low = inkPaint(ink([0, 0, 0.5, 50, 0, 0.5], { pen: "pencil", sh: 1 }));
+    expect(p.length).toBeGreaterThan(2); expect(p.some((x) => x.dash)).toBe(true); expect(low[0].alpha!).toBeLessThan(p[0].alpha!);
+    const s = new Stroke("pencil"); for (let i = 0; i < 20; i++) s.add({ x: i * 4, y: 0, t: i * 8, tiltX: 60, tiltY: 20 }); expect(s.shade).toBeGreaterThan(0.8);
+  });
+  it("a marker darkens what is under it, and a straight one keeps to level, upright and 45°", () => {
+    expect(inkPaint(ink([0, 0, 0.5, 9, 0, 0.5], { pen: "hl", a: 0.4 }))[0]).toMatchObject({ multiply: true, alpha: 0.4 });
+    expect(straight(0, 0, 100, 6)).toEqual([0, 0, 0.5, 100, 0, 0.5]); expect(straight(0, 0, -4, 90)).toEqual([0, 0, 0.5, 0, 90, 0.5]); expect(straight(0, 0, 100, -94)).toEqual([0, 0, 0.5, 97, -97, 0.5]); expect(straight(0, 0, 100, 50)[4]).toBe(50);
+  });
+  it("ink on dark paper is light, and only on the screen", () => { expect(isDark(TINTS[3])).toBe(true); expect(TINTS.slice(0, 3).some(isDark)).toBe(false); expect(isDark(light("#0f172a"))).toBe(false); const o = ink([0, 0, 0.5, 5, 5, 0.5], { c: "#0f172a" }); expect(onDark(o).c).not.toBe(o.c); expect(o.c).toBe("#0f172a"); });
+});
+
+describe("shapes that are held", () => {
+  const as = (pts: number[]) => snap(shaky(pts), "#000000", 2);
+  it("knows a line, both arrows, a circle, a rectangle, a square, a triangle and a polygon", () => {
+    expect(as(path((k) => [10 + k * 200, 50 + k * 30]))?.s).toBe("line");
+    expect(as(poly([10, 50], [200, 50], [175, 38], [200, 50], [175, 62]))?.s).toBe("arrow");
+    expect(as(poly([35, 38], [10, 50], [35, 62], [10, 50], [200, 50], [175, 38], [200, 50], [175, 62]))?.s).toBe("double");
+    const c = as(path((k) => [100 + Math.cos(k * 6.28) * 50, 100 + Math.sin(k * 6.28) * 50]))!; expect(c.s).toBe("ellipse"); expect(Math.abs(c.w - c.h)).toBeLessThan(3);
+    expect(as(poly([0, 0], [160, 0], [160, 80], [0, 80], [0, 0]))?.s).toBe("rect");
+    const q = as(poly([0, 0], [100, 0], [100, 97], [0, 97], [0, 0]))!; expect(q.s).toBe("rect"); expect(q.w).toBeCloseTo(q.h, 0);
+    expect(as(poly([50, 0], [100, 90], [0, 90], [50, 0]))?.s).toBe("tri");
+    expect(as(poly(...Array.from({ length: 6 }, (_, i): [number, number] => [100 + Math.cos((i * 2 * Math.PI) / 5) * 80, 100 + Math.sin((i * 2 * Math.PI) / 5) * 80])))?.poly?.length).toBe(10);
+  });
+  it("leaves writing alone", () => { expect(as(path((k) => [k * 120, 40 + Math.sin(k * 40) * 14]))).toBeNull(); });
+  it("goes on with the pen before it is lifted: an end moves, a closed shape grows", () => {
+    const l = as(path((k) => [10 + k * 200, 50]))!, moved = adjust(l, [210, 50], [210, 150]); expect(moved.y + moved.h).toBeGreaterThan(140); expect(moved.x).toBeCloseTo(l.x, 0);
+    const r: Shape = { id: "r", k: "shape", s: "rect", x: 0, y: 0, w: 100, h: 60, rot: 0, c: "#000000", lw: 1 }, big = adjust(r, [100, 60], [150, 90]); expect(big.w).toBeGreaterThan(120); expect(big.w / big.h).toBeCloseTo(100 / 60, 1);
+  });
+});
+
+describe("graphs", () => {
+  it("every one stays in its box, with whole numbers, and can be found by its lines", () => {
+    for (const g of GRAPHS) for (const [w, h] of [[200, 140], [60, 200]]) {
+      const d = graph(g, w, h, 7), all = pieces([...d.line, ...d.thin]).flat(); expect(all.length, g).toBeGreaterThan(8); expect(all.every(Number.isFinite), g).toBe(true);
+      pieces([...d.line, ...d.thin]).forEach(([ax, ay]) => { expect(ax, g).toBeGreaterThanOrEqual(-5); expect(ax, g).toBeLessThanOrEqual(w + 5); expect(ay, g).toBeGreaterThanOrEqual(-5); expect(ay, g).toBeLessThanOrEqual(h + 5); });
+      const o: Shape = { id: "g", k: "shape", s: "axes", g, x: 50, y: 50, w, h, rot: 0, c: "#000000", lw: 1.5 }; expect(shapePaint(o).length, g).toBeGreaterThan(0); const [ax, ay] = pieces(d.line)[0]; expect(hits(o, 50 + ax, 50 + ay, 2), g).toBe(true);
+    }
+  });
+  it("the curves are the right ones", () => {
+    const ys = (g: "sin" | "cos" | "bell" | "parab") => pieces(graph(g, 200, 100, 7).line); expect(ys("sin")[0][1]).toBeCloseTo(50); expect(ys("cos")[0][1]).toBeCloseTo(10);
+    const top = ys("bell").reduce((a, b) => (b[1] < a[1] ? b : a)); expect(top[0]).toBeCloseTo(100, -1); const low = ys("parab").reduce((a, b) => (b[1] > a[1] ? b : a)); expect(low[0]).toBeCloseTo(100, -1);
+  });
+  it("dots are not dashes", () => { const s = (p: Partial<Shape>) => shapePaint({ id: "s", k: "shape", s: "rect", x: 0, y: 0, w: 50, h: 50, rot: 0, c: "#000000", lw: 2, ...p })[0].dash; expect(s({})).toBeUndefined(); expect(s({ dash: true })).not.toEqual(s({ dash: true, dot: true })); });
+});
+
+describe("ruler", () => {
+  it("is pulled to the common angles only when it is near", () => { expect([1.5, 28, 46, 61, 88, 178.5, -43, 200].map((d) => snapDeg(d))).toEqual([0, 30, 45, 60, 90, 0, 135, 20]); expect(snapDeg(37)).toBe(37); });
+  it("holds the pen to the edge it came down on, and lets it write elsewhere", () => {
+    const r = { x: 100, y: 100, deg: 0, half: 20 }, up = edgeAt(r, 40, 76, 8)!; expect(along(up, 90, 60)).toEqual([90, 80]); expect(along(edgeAt(r, 40, 123, 8)!, 90, 300)).toEqual([90, 120]);
+    expect(edgeAt(r, 40, 100, 8)).toBeNull(); expect(edgeAt(r, 40, 20, 8)).toBeNull();
+    const e = edgeAt({ ...r, deg: 45 }, 100 + 14.2, 100 - 14.2, 4)!, a = along(e, 150, 40), b = along(e, 20, 10); expect((b[1] - a[1]) / (b[0] - a[0])).toBeCloseTo(1);
+  });
+});
+
+describe("erasing", () => {
+  const word = ink([0, 50, 0.5, 100, 50, 0.5]), mark = ink([0, 52, 0.5, 100, 52, 0.5], { pen: "hl", w: 14, c: "#fde047" }), text: TextBox = { id: "t", k: "text", x: 0, y: 40, w: 100, h: 20, rot: 0, text: "x", fs: 12, c: "#000000" }, all: Obj[] = [mark, word, text];
+  it("takes a whole line, or only the part it went over", () => {
+    expect(erase(all, 50, 50, 5, { part: false, hlOnly: false })).toEqual([text]);
+    const left = erase([word], 50, 50, 8, { part: true, hlOnly: false }) as Ink[]; expect(left).toHaveLength(2); expect(boxOf(left[0])[2]).toBeLessThan(44); expect(boxOf(left[1])[0]).toBeGreaterThan(56);
+    expect(erase(all, 50, 300, 5, { part: true, hlOnly: false })).toBe(all);
+  });
+  it("only the marker goes when that was asked for", () => { expect(erase(all, 50, 50, 5, { part: false, hlOnly: true })).toEqual([word, text]); expect(erase([word], 50, 50, 5, { part: true, hlOnly: true })).toEqual([word]); });
+  it("a page is cleared of what was written, and keeps typed text", () => { expect(wipe(all, false)).toEqual([text]); expect(wipe(all, true)).toEqual([word, text]); const l = [text]; expect(wipe(l, false)).toBe(l); });
+  it("the pen's button is the eraser, or the lasso, only while it is held", () => {
+    let k: "eraser" | "lasso" = "eraser"; const b = new BarrelSwitch<string>(() => k), pen = (buttons: number, button = -1) => ({ pointerType: "pen", button, buttons });
+    b.read(pen(33)); expect(b.tool(pen(33), "pen")).toBe("eraser"); b.read(pen(1)); expect(b.tool(pen(1), "pen")).toBe("pen"); k = "lasso"; b.read(pen(1, 5)); expect(b.tool(pen(1, 5), "pen")).toBe("lasso");
+  });
+});
+
+describe("choosing", () => {
+  const long = ink([0, 50, 0.5, 200, 50, 0.5]), near = ink([20, 20, 0.5, 40, 30, 0.5]), loop = [10, 10, 60, 10, 60, 60, 10, 60];
+  it("takes what is mostly inside, or everything it touched", () => { expect(lassoed([long, near], loop)).toEqual([near]); expect(lassoed([long, near], loop, true)).toEqual([long, near]); expect(lassoed([ink([300, 300, 0.5, 310, 300, 0.5])], loop, true)).toEqual([]); });
+  it("another colour and thickness for all of it", () => { const [a, b, c] = restyle([long, { ...near, pen: "hl" }, { id: "s", k: "shape", s: "rect", x: 0, y: 0, w: 5, h: 5, rot: 0, c: "#000000", lw: 1, fill: "#000000" }], { c: "#dc2626", w: 3 }); expect(a).toMatchObject({ c: "#dc2626", w: 3 }); expect((b as Ink).w).toBeGreaterThan(12); expect(c).toMatchObject({ c: "#dc2626", fill: "#dc2626", lw: 3 }); });
+  /** Letters that stand on a line. */
+  const line = (deg: number, y0 = 200): Ink[] => { const a = (deg * Math.PI) / 180, r = (x: number, y: number) => [x * Math.cos(a) - y * Math.sin(a) + 60, x * Math.sin(a) + y * Math.cos(a) + y0, 0.5]; return Array.from({ length: 14 }, (_, i) => ink([...r(i * 18, 0), ...r(i * 18 + 1, -11), ...r(i * 18 + 9, -11.5), ...r(i * 18 + 9.5, -1), ...r(i * 18 + 1, 0.5)], { id: `l${i}-${y0}` })); };
+  it("levels writing that climbs, down or up, also in two lines", () => {
+    for (const d of [-14, -6, 5, 12]) { expect(slant(line(d))).toBeCloseTo(d, -0.3); expect(Math.abs(slant(level(line(d))))).toBeLessThan(0.8); }
+    expect(slant([...line(8), ...line(8, 236)])).toBeCloseTo(8, -0.3);
+  });
+  it("leaves level writing exactly as it is", () => { const l = line(0); expect(level(l)).toBe(l); expect(level([])).toEqual([]); });
+});
+
+describe("the writing pad", () => {
+  const r = { x: 200, y: 100, w: 200, h: 50 };
+  it("moves on to the left in Hebrew and to the right in English", () => { expect(advance(r, 595, 842, true).x).toBeLessThan(200); expect(advance(r, 595, 842, false).x).toBeGreaterThan(200); expect(nearEnd(r, 215, true)).toBe(true); expect(nearEnd(r, 215, false)).toBe(false); expect(nearEnd(r, 385, false)).toBe(true); });
+  it("at the end of a line it starts the next one, from the right side", () => { expect(advance({ ...r, x: 0 }, 595, 842, true, 40)).toMatchObject({ x: 395, y: 140 }); expect(advance({ ...r, x: 395 }, 595, 842, false, 40)).toMatchObject({ x: 0, y: 140 }); expect(nextLine({ ...r, y: 800 }, 595, 842, true).y).toBe(792); });
+});
+
+describe("choices", () => {
+  beforeEach(() => { localStorage.clear(); reload(); });
+  it("starts with held shapes on, the zoom free and the page scrolling down", () => expect(load()).toMatchObject({ snap: true, lock: false, flow: "v", hlOnly: false, favOpen: true }));
+  it("keeps the zoom lock, and choices from before dotted lines existed", () => { setPrefs({ lock: true }); reload(); expect(prefs().lock).toBe(true); localStorage.setItem(KEY, JSON.stringify({ dash: true, shape: "nonsense", pencilA: 9 })); reload(); expect(prefs()).toMatchObject({ line: "dash", shape: "rect", pencilA: 1 }); });
+  it("a pinned pen comes back as it was, up to eight of them", () => {
+    const f = { pen: "calli" as const, c: "#7c3aed", w: 4 }; setPrefs(takeFav(f)); expect(sameFav(f, penNow(prefs()))).toBe(true); expect(lookOf(f)).toEqual({ pen: "fountain", calli: true, c: "#7c3aed", w: 4 });
+    setPrefs(takeFav({ pen: "hl", c: "#86efac", w: 20, a: 0.5 })); expect(hlNow(prefs())).toEqual({ pen: "hl", c: "#86efac", w: 20, a: 0.5 });
+    localStorage.setItem(KEY, JSON.stringify({ favs: Array(12).fill(f) })); reload(); expect(prefs().favs).toHaveLength(8); localStorage.setItem(KEY, JSON.stringify({ favs: [{ pen: "x" }] })); reload(); expect(prefs().favs).toEqual(DEFAULTS.favs);
+  });
+  it("remembers five colours picked by hand", () => { expect(recall([], "#123456", ["#000000"])).toEqual(["#123456"]); expect(recall(["#1", "#2", "#3", "#4", "#5"], "#3", [])).toEqual(["#3", "#1", "#2", "#4", "#5"]); expect(recall(["#1"], "#000000", ["#000000"])).toEqual(["#1"]); });
+});
+
+describe("paper and the file", () => {
+  it("what writes the file runs in a worker, so it brings no screens and no styles with it", () => {
+    const seen = new Set<string>(), walk = (f: string) => { if (seen.has(f)) return; seen.add(f); for (const [, type, from] of readFileSync(f, "utf8").matchAll(/^(?:import|export) (type )?(?:[^"\n]*? from )?"(\.[^"]+)"/gm)) { if (type) continue; const p = join(dirname(f), from), hit = ["", ".ts", ".tsx", "/index.ts"].map((x) => p + x).find((x) => /\.\w+$/.test(x) && existsSync(x)); if (hit) walk(hit); } };
+    walk("src/pdf-studio/engine/bake.worker.ts"); expect(seen.size).toBeGreaterThan(5); expect([...seen].filter((f) => !f.endsWith(".ts"))).toEqual([]);
+  });
+  it("narrow and wide lines, and a colour that can change later", () => {
+    const lines = (fine: boolean) => paper({ tpl: "lined", fine }, 595, 842).reduce((n, p) => n + p.d.filter((s) => s[0] === "M").length, 0); expect(lines(true)).toBeGreaterThan(lines(false) * 1.2);
+    const d: Doc = { v: 1, pages: [blankPage(595, 842, "grid", { tint: TINTS[1] }), { ...blankPage(), src: 0 }] }, n = setLook(d, d.pages.map((p) => p.id), { tpl: "lined", fine: true, tint: TINTS[3] }); expect(n.pages[0]).toMatchObject({ tpl: "lined", fine: true, tint: TINTS[3] }); expect(n.pages[1]).toBe(d.pages[1]);
+  });
+  it("everything new goes into the PDF and comes back the same, again and again", async () => {
+    const wave = path((k) => [100 + k * 200, 100 + Math.sin(k * 9) * 20], 24), sh = (p: Partial<Shape>): Shape => ({ id: "s", k: "shape", s: "axes", x: 100, y: 300, w: 160, h: 120, rot: 0, c: "#0f172a", lw: 1.6, ...p });
+    const objs: Obj[] = [ink(wave, { id: "1", pen: "fountain" }), ink(wave, { id: "2", pen: "fountain", calli: true }), ink(wave, { id: "3", pen: "pencil", a: 0.6, sh: 0.5 }), ink(wave, { id: "4", pen: "hl", a: 0.5, w: 14 }), ...GRAPHS.map((g, i) => sh({ id: `g${i}`, g, rot: i * 10 })), sh({ id: "dot", s: "rect", dash: true, dot: true, fill: "#2563eb" }), sh({ id: "poly", s: "rect", poly: [0.5, 0, 1, 0.4, 0.8, 1, 0.2, 1, 0, 0.4] })];
+    const doc: Doc = { v: 1, pages: [{ ...blankPage(595, 842, "lined", { fine: true, tint: TINTS[3] }), objs }, blankPage(595, 842, "dots", { tint: TINTS[1] })] }; expect(cleanDoc(JSON.parse(JSON.stringify(doc)))).toEqual(JSON.parse(JSON.stringify(doc)));
+    let bytes = await bakePdf({ base: null, doc, assets: {}, rasters: {} }); const size = bytes.length;
+    for (let i = 0; i < 3; i++) { const r = await readPdf(bytes); expect(JSON.parse(JSON.stringify(r.doc!.pages.map((p) => ({ ...p, src: null }))))).toEqual(JSON.parse(JSON.stringify(doc.pages))); bytes = await bakePdf({ base: r.base, doc: r.doc!, assets: r.assets, rasters: {} }); }
+    expect(bytes.length).toBeLessThan(size * 1.3); expect((await PDFDocument.load(bytes)).getPageCount()).toBe(2);
+  });
+});

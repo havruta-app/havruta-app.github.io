@@ -2,10 +2,11 @@
 import { isRtl } from "../../staff/annotate";
 import { inkPaint, type Paint, type Seg } from "./ink";
 import { getMath, mathFor } from "./mathCanvas";
-import type { BoxObj, Obj, Pic, Sticky, TextBox } from "./model";
+import { type BoxObj, type Obj, type Pic, type Sticky, type TextBox } from "./model";
 import { shapePaint } from "./shapes";
 
 export const pathOf = (d: Seg[]) => d.map((s) => s.join(" ")).join("");
+export { light, onDark } from "./model";
 /** Drawn paths are kept with their mark: a page of handwriting is drawn again on every zoom. */
 const ready = new WeakMap<Obj, { p: Path2D; paint: Paint }[]>();
 export const paintOf = (o: Obj): Paint[] => (o.k === "ink" ? inkPaint(o) : o.k === "shape" ? shapePaint(o) : []);

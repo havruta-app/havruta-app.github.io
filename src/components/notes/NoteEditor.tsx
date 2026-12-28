@@ -17,7 +17,7 @@ import { SendToNotes } from "../SendToNotes";
 import { Button, Input } from "../ui";
 import { AppIcon } from "../ui/AppIcons";
 import { CopyForNotion } from "./CopyForNotion";
-import { ClashBar, GoneBar, useNoteFile } from "./DiskBar";
+import { ClashBar, GoneBar, SavedAt, useNoteFile } from "./DiskBar";
 import { Linked } from "./Linked";
 import { RawEditor } from "./RawEditor";
 import { RichEditor, type RichHandle, type WikiOption } from "./RichEditor";
@@ -111,16 +111,15 @@ export function NoteEditor({ note, all, options, nameOf, onOpen, onNew, compact,
 
   return (
     <section className="note min-w-0 space-y-3" data-editor={note.id} aria-label={title}>
-      {path}
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="nb-top">
         {!compact && <button type="button" onClick={onList} className="act lg:hidden"><AppIcon n="prev" /> {t("notes.toList")}</button>}
         {!compact && onUnfold && <button type="button" onClick={onUnfold} aria-label={t("notes.showList")} title={t("notes.showList")} className="hidden min-h-9 min-w-9 rounded-lg text-slate-500 hover:bg-slate-100 lg:block"><AppIcon n="panel" /></button>}
-        <input value={title} dir="auto" autoFocus={fresh} onFocus={(e) => { nameAt.current = titled(title); if (fresh && title === t("notes.untitled")) e.target.select(); }} onChange={(e) => setTitle(e.target.value)} onBlur={() => void named()} onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); page.current?.focus(); } }} aria-label={t("notes.title")} className="note-title min-w-0 flex-1 rounded-lg bg-transparent px-1 text-xl font-bold outline-none focus:ring-2 focus:ring-brand-300" />
-        <div role="group" data-modes aria-label={t("notes.view")} className="flex overflow-hidden rounded-lg ring-1 ring-slate-200">
-          {(["write", "read", "raw"] as const).map((m) => <button key={m} type="button" onClick={() => setMode(m)} aria-pressed={mode === m} title={m === "raw" ? t("notes.mode.rawHint") : undefined} className={`px-2.5 py-1 text-xs ${mode === m ? "bg-brand-700 text-white" : "bg-white"}`}>{t(`notes.mode.${m}`)}</button>)}
+        <input value={title} dir="auto" autoFocus={fresh} onFocus={(e) => { nameAt.current = titled(title); if (fresh && title === t("notes.untitled")) e.target.select(); }} onChange={(e) => setTitle(e.target.value)} onBlur={() => void named()} onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); page.current?.focus(); } }} aria-label={t("notes.title")} className="note-title min-w-0 flex-1 bg-transparent font-bold outline-none" />
+        <div role="group" data-modes aria-label={t("notes.view")} className="nb-modes">
+          {(["write", "read", "raw"] as const).map((m) => <button key={m} type="button" onClick={() => setMode(m)} aria-pressed={mode === m} title={m === "raw" ? t("notes.mode.rawHint") : undefined}>{t(`notes.mode.${m}`)}</button>)}
         </div>
+        <div className="nb-under">{path}<SavedAt dirty={dirty} file={file} at={t("notes.savedAt", { at: when })} /></div>
       </div>
-      <p role="status" className="text-xs text-slate-500">{dirty ? <><AppIcon n="hourglass" /> {t("notes.saving")}</> : <><AppIcon n="check" /> <span data-sync={file.name ? "disk" : file.cloud ? "cloud" : "device"}>{file.name ? t("disk.savedBoth", { at: when, name: file.name }) : file.cloud ? t("books.savedCloud", { at: when }) : t("notes.savedAt", { at: when })}</span></>}</p>
       {file.off && <GoneBar id={note.id} />}
       {file.clash && <ClashBar id={note.id} path={file.path} cloud={file.clash === "cloud"} />}
 

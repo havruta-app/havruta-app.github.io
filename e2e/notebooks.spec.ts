@@ -8,7 +8,7 @@ const notes = async (page: Page) => (await demoTable<Note>(page, "notes")).filte
 const add = async (page: Page, what: string) => { await page.locator("[data-add]").click(); await page.getByRole("menuitem", { name: what }).click(); };
 const folder = async (page: Page, name: string) => { await add(page, "תיקייה חדשה"); await page.locator("[data-naming]").fill(name); await page.keyboard.press("Enter"); await expect(page.locator(`[data-folder$="${name}"]`)).toBeVisible(); };
 const typeNote = async (page: Page, title: string, text: string) => { await add(page, "פתק חדש"); await page.getByRole("textbox", { name: "כותרת הפתק" }).fill(title); await page.keyboard.press("Enter"); await page.keyboard.type(text); await expect.poll(async () => (await notes(page)).find((n) => n.title === title)?.body).toBe(text); };
-const newBook = async (page: Page, name: string) => { await page.locator("[data-new-book]").click(); await page.getByRole("dialog").getByRole("textbox").fill(name); await page.getByRole("dialog").getByRole("button", { name: "יצירת המחברת" }).click(); await expect(page.locator("[data-notebook] h1")).toHaveText(name); };
+const newBook = async (page: Page, name: string) => { if (page.viewportSize()!.width < 768) { await page.locator("[data-fab]").click(); await page.getByRole("menuitem", { name: "מחברת חדשה" }).click(); } else await page.locator("[data-new-book]").click(); await page.getByRole("dialog").getByRole("textbox").fill(name); await page.getByRole("dialog").getByRole("button", { name: "יצירת המחברת" }).click(); await expect(page.locator("[data-notebook] h1")).toHaveText(name); };
 const drag = (page: Page, from: Locator, to: Locator) => from.dragTo(to, { sourcePosition: { x: 30, y: 12 }, targetPosition: { x: 40, y: 12 } }).then(() => page.waitForTimeout(150));
 /** A directory of the browser's own file system stands in for the one a person would pick. */
 const computer = (page: Page) => page.addInitScript(() => {
@@ -67,7 +67,7 @@ test("a notebook, a folder in a folder, a note and a page reach the folder at on
   await newBook(page, "סמינר"); await expect.poll(() => paths(page)).toContain("סמינר/");
   await folder(page, "פרק א"); await folder(page, "טיוטות"); await expect.poll(() => paths(page)).toContain("סמינר/פרק א/טיוטות/");
   await typeNote(page, "מבוא", "שורה"); expect((await notes(page)).find((n) => n.title === "מבוא")!.folder).toBe("פרק א/טיוטות"); await expect.poll(() => read(page, "סמינר/פרק א/טיוטות/מבוא.md")).toBe("שורה");
-  await expect(page.locator("[data-editor]").getByRole("status").filter({ hasText: "ובתיקייה" })).toBeVisible();
+  await expect(page.locator("[data-editor]").getByRole("status").filter({ hasText: "נשמר בתיקייה" })).toBeVisible();
   // a page to write on: the file is there before the first stroke
   await add(page, "דף כתיבה / PDF חדש"); await page.getByRole("dialog").getByRole("textbox").fill("לוח"); await page.getByRole("dialog").getByRole("button", { name: "פתיחת הדף" }).click();
   await expect(page.locator(".nb-studio .ps")).toBeVisible({ timeout: 20_000 }); await expect.poll(() => paths(page), { timeout: 15_000 }).toContain("סמינר/פרק א/טיוטות/לוח.pdf"); expect((await read(page, "סמינר/פרק א/טיוטות/לוח.pdf")).slice(0, 5)).toBe("%PDF-");
@@ -76,7 +76,7 @@ test("a notebook, a folder in a folder, a note and a page reach the folder at on
   await drag(page, row("מבוא"), page.locator('[data-folder="פרק א"]')); await expect.poll(async () => (await notes(page)).find((n) => n.title === "מבוא")!.folder).toBe("פרק א");
   await expect.poll(() => paths(page), { timeout: 15_000 }).toContain("סמינר/פרק א/מבוא.md"); expect(await paths(page)).not.toContain("סמינר/פרק א/טיוטות/מבוא.md");
   // a folder with what is in it, to another folder
-  await page.locator(".nb-path button").first().click(); await folder(page, "ארכיון"); await expect(page.locator('[data-folder="ארכיון"]')).toBeVisible(); const arch = "ארכיון";
+  await page.locator("[data-into-folder] button").click(); await folder(page, "ארכיון"); await expect(page.locator('[data-folder="ארכיון"]')).toBeVisible(); const arch = "ארכיון";
   await drag(page, row("טיוטות"), page.locator(`[data-folder="${arch}"]`)); await expect.poll(async () => (await files(page)).find((f) => f.name === "לוח.pdf")!.dir).toBe(`${arch}/טיוטות`);
   await expect.poll(() => paths(page), { timeout: 15_000 }).toContain(`סמינר/${arch}/טיוטות/לוח.pdf`); await expect.poll(() => paths(page)).not.toContain("סמינר/פרק א/טיוטות/לוח.pdf");
   // a folder never goes into itself
@@ -133,4 +133,5 @@ test("in split view the notebook stays in its half", async ({ page, errors }) =>
   await page.setViewportSize({ width: 1440, height: 900 }); await enterDemo(page); await go(page, "#/notebooks/general"); await settle(page, 600);
   await page.keyboard.press("Alt+Backslash"); await settle(page, 600); await expectNoOverflow(page, "split notebook"); await expect(page.locator("[data-notebook]").first()).toBeVisible();
   await add(page, "דף כתיבה / PDF חדש"); await page.getByRole("dialog").getByRole("button", { name: "פתיחת הדף" }).click(); await expect(page.locator(".nb-studio .ps")).toBeVisible({ timeout: 20_000 }); await expectNoOverflow(page, "split page"); const st = (await page.locator(".nb-studio").boundingBox())!; expect(st.y + st.height, "all of the studio is on the screen").toBeLessThanOrEqual(900); expect(errors).toEqual([]);
+  expect(await page.locator("[data-side]:has(.nb-studio)").evaluate((e) => e.scrollHeight - e.clientHeight), "the half does not scroll under the studio").toBeLessThanOrEqual(1);
 });
