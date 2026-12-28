@@ -25,21 +25,23 @@ export type Nib = PenKind | "calli";
 export class Stroke {
   pts: number[] = [];
   private last: Sample | null = null;
-  private p = 0.5; private dx = 0; private dy = 0; private lean = 0; private n = 0;
+  private p = 0.5; private dx = 0; private dy = 0; private lean = 0; private n = 0; private far = 0;
   /** The last raw point: where the nib is, a little ahead of the calmed line. */ tip: [number, number] = [0, 0];
   constructor(private kind: Nib, /** Smallest step worth keeping. */ private min = 0.6, /** How much the hand's pressure counts: 0 not at all, 1 as it is. */ private feel = 1) {}
   private press(p: number) { return this.kind === "fountain" ? Math.max(0, Math.min(1, 0.5 + (p - 0.5) * this.feel)) : p; }
   add(s: Sample) {
     const l = this.last; this.tip = [s.x, s.y]; this.lean += Math.hypot(s.tiltX ?? 0, s.tiltY ?? 0); this.n++;
-    // A pen touches the glass lightly and leaves it lightly: that is not a thin line, so the start is evened out and the end falls slowly.
-    if (!l) { this.p = this.kind === "fountain" ? 0.35 + 0.3 * this.press(s.p ?? 0.5) : s.p ?? 0.5; this.last = s; this.pts.push(round(s.x), round(s.y), round(this.p)); return; }
+    // A line starts a little thin and fills up as it goes. Starting at full width would leave a ball at its head.
+    if (!l) { this.p = this.kind === "fountain" ? 0.15 + 0.3 * this.press(s.p ?? 0.5) : this.kind === "calli" ? 0.3 : s.p ?? 0.5; this.last = s; this.pts.push(round(s.x), round(s.y), round(this.p)); return; }
     const x = l.x + (s.x - l.x) * 0.7, y = l.y + (s.y - l.y) * 0.7, d = Math.hypot(x - l.x, y - l.y);
-    if (d < this.min) return;
-    const want = this.press(s.p ?? 1 - 0.65 * Math.min(1, d / Math.max(1, s.t - l.t) / 1.6));
+    // The hand trembles as the pen lands: that is not a line yet.
+    if (d < (this.n > 1 && this.pts.length === 3 && (this.kind === "fountain" || this.kind === "calli") ? Math.max(this.min, 1.1) : this.min)) return;
+    this.far += d;
+    const slow = this.press(s.p ?? 1 - 0.65 * Math.min(1, d / Math.max(1, s.t - l.t) / 1.6)), want = this.kind === "fountain" && s.p === undefined && this.far < 8 ? Math.min(slow, 0.5) : slow; // every line starts slowly: without a real pressure that says nothing
     if (this.kind === "calli") {
       // By the way the last few points went, not by one shaky step: the width changes slowly along the line.
       const k = Math.min(1, d / 3.5); this.dx += ((x - l.x) / d - this.dx) * (this.n < 4 ? 1 : k); this.dy += ((y - l.y) / d - this.dy) * (this.n < 4 ? 1 : k);
-      const f = flat(this.dx, this.dy); if (this.pts.length === 3) { this.p = f; this.pts[2] = round(f); } this.p += (f - this.p) * Math.min(1, d / 3); this.last = { ...s, x, y }; this.pts.push(round(x), round(y), round(Math.max(0.05, Math.min(1, this.p)))); return;
+      const f = flat(this.dx, this.dy); this.p += (f - this.p) * Math.min(1, d / 3); this.last = { ...s, x, y }; this.pts.push(round(x), round(y), round(Math.max(0.05, Math.min(1, this.p)))); return;
     }
     this.p += (want - this.p) * (this.kind !== "fountain" ? 0.35 : want < this.p ? 0.16 : 0.3);
     const k = this.kind === "fountain" ? nib(x - l.x, y - l.y, s.tiltX, s.tiltY) : 1;
@@ -49,9 +51,16 @@ export class Stroke {
   /** How low the pen was held: 0 upright or unknown, 1 nearly flat on the glass. */
   get shade() { return round(Math.max(0, Math.min(1, (this.lean / Math.max(1, this.n) - 38) / 24))); }
   /** The last raw point, so the line ends where the pen left the page. */
-  end(x: number, y: number) { const n = this.pts.length; if (n >= 6 && Math.hypot(x - this.pts[n - 3], y - this.pts[n - 2]) > 0.2) this.pts.push(round(x), round(y), this.pts[n - 1]); return thinned(this.pts); }
+  end(x: number, y: number) { const n = this.pts.length; if (n >= 6 && Math.hypot(x - this.pts[n - 3], y - this.pts[n - 2]) > 0.2) this.pts.push(round(x), round(y), this.pts[n - 1]); return thinned(this.kind === "fountain" || this.kind === "calli" ? calmEnds(this.pts) : this.pts); }
 }
 
+/** Without the little knot a hand leaves where it lands and where it lifts: under a wide line it looks like a ball. */
+function calmEnds(pts: number[], near = 1.6): number[] {
+  const n = pts.length / 3, off = (i: number, k: number) => Math.hypot(pts[i * 3] - pts[k * 3], pts[i * 3 + 1] - pts[k * 3 + 1]); if (n < 4 || lengthOf(pts) < 8) return pts;
+  let a = 1, b = n - 2; while (a < b && off(a, 0) < near) a++; while (b > a && off(b, n - 1) < near) b--;
+  return [...pts.slice(0, 3), ...pts.slice(a * 3, (b + 1) * 3), ...pts.slice(-3)];
+}
+const lengthOf = (pts: number[]) => { let l = 0; for (let i = 3; i < pts.length; i += 3) l += Math.hypot(pts[i] - pts[i - 3], pts[i + 1] - pts[i - 2]); return l; };
 /** Drops points that lie on the line between their neighbours, and brings back those without which the curve would run elsewhere. */
 export function thinned(pts: number[], tol = 0.08): number[] {
   if (pts.length <= 9) return pts;
@@ -116,7 +125,7 @@ export const stepsOf = (x0: number, y0: number, c: readonly [unknown, number, nu
 };
 /** Half the width at a point: by pressure, and narrowing a little to a round tip at both ends of a fountain pen's line. */
 export function radius(kind: Nib, w: number, p: number, fromStart = Infinity, toEnd = Infinity): number {
-  const [lo, hi] = RANGE[kind], tip = kind === "fountain" ? 0.78 + 0.22 * ease(Math.min(1, fromStart / (w * 2), toEnd / (w * 2.5))) : 1;
+  const [lo, hi] = RANGE[kind], tip = kind === "fountain" ? 0.62 + 0.38 * ease(Math.min(1, fromStart / (w * 2), toEnd / (w * 2.5))) : 1;
   return (w / 2) * (lo + (hi - lo) * p) * tip;
 }
 
@@ -145,6 +154,11 @@ export function outlineOf(o: Pick<Ink, "pen" | "pts" | "w" | "calli">): Seg[] {
   }
   if (s.length < 2) return circle(pts[0], pts[1], radius(pen, w, pts[2]));
   const r = s.map((q) => radius(pen, w, q.p, q.d, d - q.d)), out: Seg[] = [];
+  // Never wider at an end than just inside the line: a slow landing or a pen that rests before it lifts would look like a ball.
+  if (pen === "fountain" || pen === "calli") {
+    const reach = Math.min(Math.max(5, w * 2.5), d * 0.45); let a = 0, b = s.length - 1; while (s[a].d < reach && a < b) a++; while (d - s[b].d < reach && b > 0) b--;
+    for (let i = a - 1; i >= 0; i--) r[i] = Math.min(r[i], r[i + 1]); for (let i = b + 1; i < s.length; i++) r[i] = Math.min(r[i], r[i - 1]);
+  }
   const dir = (i: number) => { const a = s[Math.max(0, i - 1)], b = s[Math.min(s.length - 1, i + 1)], l = Math.hypot(b.x - a.x, b.y - a.y) || 1; return [(b.x - a.x) / l, (b.y - a.y) / l]; };
   const part = (a: number, b: number) => {
     const left: number[] = [], right: number[] = [];

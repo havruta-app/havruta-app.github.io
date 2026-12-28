@@ -6,7 +6,7 @@ import { PDFDocument } from "pdf-lib";
 import { beforeEach, describe, expect, it } from "vitest";
 import { light, onDark } from "../src/pdf-studio/engine/draw";
 import { graph, GRAPHS, pieces } from "../src/pdf-studio/engine/graphs";
-import { flat, inkPaint, nearLine, piece, thinned, radius, straight, Stroke, type InkLook } from "../src/pdf-studio/engine/ink";
+import { flat, inkPaint, nearLine, outlineOf, piece, thinned, radius, straight, Stroke, type InkLook } from "../src/pdf-studio/engine/ink";
 import { expected, LiveInk, LiveLayer, onSpot, passed, spotOf, type Pad } from "../src/pdf-studio/engine/live";
 import { blankPage, boxOf, cleanDoc, erase, hits, isDark, lassoed, lookOfPage, restyle, setLook, TINTS, wipe, type Doc, type Ink, type Obj, type Shape, type TextBox } from "../src/pdf-studio/engine/model";
 import { bakePdf, readPdf } from "../src/pdf-studio/engine/pdfFile";
@@ -216,6 +216,23 @@ describe("where a file was left", () => {
 describe("the start of a note on its sheet", () => {
   it("ends between lines and never inside a block of code or a formula", () => {
     expect(startOf("short")).toBe("short"); expect(startOf("see [[BFS]]")).toBe("see BFS"); expect(startOf("```\na[[1]]\n```")).toContain("a[[1]]"); const code = `${"x".repeat(690)}\n\`\`\`js\n${"a\n".repeat(20)}\`\`\`\nafter`; expect((startOf(code).match(/```/g) ?? []).length).toBe(2); expect(startOf(code)).not.toContain("after"); expect(startOf("y".repeat(9000)).length).toBeLessThanOrEqual(700);
+  });
+});
+describe("the ends of a line", () => {
+  // Lands trembling, goes fast, slows down and rests before it lifts, as a hand does.
+  const write = (kind: "fountain" | "calli", pen: boolean, dx: number, dy: number) => {
+    const s = new Stroke(kind, 0.5); let t = 0, x = 50, y = 50; const add = (p: number, jx = 0, jy = 0) => s.add({ x: x + jx, y: y + jy, t: (t += 8), ...(pen ? { p, tiltX: 35, tiltY: 20 } : {}) });
+    for (let i = 0; i < 6; i++) add(0.6, Math.sin(i * 2.3) * 0.7, Math.sin(i * 1.7) * 0.7);
+    for (let i = 0; i < 30; i++) { const v = i < 5 ? i * 0.5 : i > 24 ? (30 - i) * 0.5 : 3; x += dx * v; y += dy * v; add(0.35); } for (let i = 0; i < 6; i++) add(0.6, Math.sin(i * 2.9) * 0.6, Math.sin(i * 1.3) * 0.6);
+    return { live: s.pts.slice(), pts: s.end(x, y) };
+  };
+  it("have no ball: nowhere near them is the line wider than a little further in", () => {
+    for (const kind of ["fountain", "calli"] as const) for (const pen of [true, false]) for (const [dx, dy] of [[1, 0], [0, 1], [0.7, 0.7], [0.7, -0.7]]) {
+      const w = 3, { live, pts } = write(kind, pen, dx, dy), name = `${kind} ${pen} ${dx},${dy}`, seg = outlineOf({ pen: "fountain", calli: kind === "calli" || undefined, w, pts }), end = 50 + (pts[pts.length - 3] - 50) * dx + (pts[pts.length - 2] - 50) * dy;
+      const wide = (a: number, b: number) => { let m = 0; for (const q of seg) { if (q[0] === "Z") continue; const x = Number(q[q.length - 2]) - 50, y = Number(q[q.length - 1]) - 50, at = 50 + x * dx + y * dy; if (at >= a && at <= b) m = Math.max(m, Math.abs(x * dy - y * dx)); } return m; };
+      const inside = wide(58, 66), out = wide(end - 16, end - 8); expect(wide(46, 53), `start ${name}`).toBeLessThanOrEqual(inside * 1.05 + 0.25); expect(wide(end - 3, end + 4), `end ${name}`).toBeLessThanOrEqual(out * 1.05 + 0.25);
+      expect(radius(kind, w, live[2], 0), `live start ${name}`).toBeLessThanOrEqual(radius(kind, w, live[Math.floor(live.length / 6) * 3 + 2]) * 1.02);
+    }
   });
 });
 describe("lifting the pen", () => {
