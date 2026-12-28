@@ -5,12 +5,11 @@
  * version this copy was made from, nothing is written and the student chooses. Files are never deleted.
  */
 import { db, getKV, setKV } from "../db/db";
-import { getDisk, type DiskDir, type DiskFile } from "../notes/disk";
-import { folderLinks, matchCourse, placeOf, type CourseLike } from "../notes/folderLink";
+import { getDisk, namedCourses, newPath, type DiskDir, type DiskFile } from "../notes/disk";
+import { folderLinks, placeOf } from "../notes/folderLink";
 import { MAX_MY_FILE, type MyFile } from "../notes/myFiles";
-import { cleanFolder, fileNameOf, GENERAL } from "../notes/tree";
+import { cleanFolder, GENERAL } from "../notes/tree";
 
-type Named = CourseLike & { name: string };
 export interface Known { path?: string; /** Chosen by itself: its handle is in kv. */ own?: true; size: number; mod: number; /** This copy is newer: the file still has to be written. */ wait?: true }
 export type Put = { k: "none" | "ask" | "away" } | { k: "clash"; file: File } | { k: "ok"; size: number; mod: number; disk: Known };
 const ownKey = (id: string) => `cloud.pdfhandle.${id}`;
@@ -55,19 +54,6 @@ export async function takeDisk(rec: MyFile, file: File): Promise<MyFile> {
   await db.myFiles.put(next); return next;
 }
 
-async function courses(): Promise<Named[]> { const { courseName } = await import("../courses/prefs"); return (await db.courses.toArray()).map((c) => ({ ...c, alias: courseName(c), name: courseName(c) })); }
-/** The course's folder that is there already, under whatever name the student gave it, or a new one. */
-async function courseDirs(root: DiskDir, courseId: string, all: Named[]): Promise<string[]> {
-  if (courseId === GENERAL) return [];
-  const look = async (d: DiskDir, at: string[], depth: number): Promise<string[] | null> => {
-    const next: [DiskDir, string[]][] = [];
-    for await (const e of d.values()) if (e.kind === "directory" && !e.name.startsWith(".")) { if (matchCourse(e.name, all) === courseId) return [...at, e.name]; next.push([e, [...at, e.name]]); }
-    if (depth < 3) for (const [e, p] of next) { const r = await look(e, p, depth + 1); if (r) return r; }
-    return null;
-  };
-  return (await look(root, [], 0)) ?? [fileNameOf(all.find((c) => c.id === courseId)?.name ?? courseId)];
-}
-
 /**
  * Writes a changed PDF to its file. `ask`: from a click, so the browser may show its question. `force`: over a version
  * that was changed outside, because the student chose so.
@@ -78,7 +64,7 @@ export async function putOnDisk(rec: MyFile, bytes: Blob, o: { ask?: boolean; fo
     if (rec.source === "folder") return { k: "none" };
     const d = await getDisk(); if (!d) return { k: "none" };
     if (!(await allowed(d.handle, !!o.ask))) return { k: "ask" };
-    try { const dirs = await courseDirs(d.handle, rec.courseId, await courses()), dir = await dirAt(d.handle, dirs, true); p = { root: d.handle, path: [...dirs, await freeName(dir, fileNameOf(rec.name.replace(/\.pdf$/i, "")))].join("/") }; fresh = true; }
+    try { p = { root: d.handle, path: await newPath(d.handle, rec) }; fresh = true; }
     catch (e) { console.warn("pdf folder", (e as Error).name); return { k: "away" }; }
   }
   try {
@@ -114,7 +100,7 @@ export interface DiskPdf { path: string; name: string; courseId: string; size: n
 /** PDFs in the notebook's folder that have no copy here yet. null: no folder, or the browser wants to ask first. */
 export async function listDisk(courseId: string): Promise<DiskPdf[] | null> {
   const d = await getDisk(); if (!d || !(await allowed(d.handle, false))) return null;
-  const out: DiskPdf[] = [], all = await courses(), mine = await db.myFiles.filter((f) => f.kind === "pdf").toArray();
+  const out: DiskPdf[] = [], all = await namedCourses(), mine = await db.myFiles.filter((f) => f.kind === "pdf").toArray();
   const has = new Set(mine.flatMap((f) => (f.disk?.path ? [f.disk.path] : []))), same = new Set(mine.map((f) => `${f.name}:${f.size}:${f.lastModified}`));
   const walk = async (dir: DiskDir, at: string, depth: number) => {
     for await (const e of dir.values()) {
@@ -129,7 +115,7 @@ export async function listDisk(courseId: string): Promise<DiskPdf[] | null> {
 /** Opens one of them: a copy is made here, tied to the file. */
 export async function openFromDisk(x: DiskPdf): Promise<string> {
   const d = await getDisk(); if (!d) throw new Error("GONE");
-  const f = await (await handleAt({ root: d.handle, path: x.path })).getFile(), { addPdf } = await import("./newBook"), dir = placeOf(x.path, {}, await courses())?.dir;
+  const f = await (await handleAt({ root: d.handle, path: x.path })).getFile(), { addPdf } = await import("./newBook"), dir = placeOf(x.path, {}, await namedCourses())?.dir;
   return (await addPdf(x.courseId, f, { ...(dir ? { dir: cleanFolder(dir) } : {}), disk: { path: x.path, size: f.size, mod: f.lastModified } })).id;
 }
 

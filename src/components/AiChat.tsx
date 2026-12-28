@@ -299,7 +299,7 @@ export function AiChat({ scope, about, who = "student", courseId, everything, co
       {m.stopped && <p className="mt-2 text-xs text-slate-500">{t("chat.stopped")}</p>}
       <div className="mt-2 flex flex-wrap items-center gap-1 border-t border-slate-100 pt-2 text-xs">
         <Act icon="copy" label={t("chat.copy")} onClick={() => void navigator.clipboard.writeText(md(m)).then(() => toast(t("chat.copied")), () => toast(t("chat.copyFailed")))} />
-        {courseId && <Act icon="notebook" label={t("chat.toNote")} onClick={() => void saveNote(courseId, noteTitle(m.text, question(i)), md(m)).then((id) => toast(t("chat.noteSaved"), 5000, { label: t("chat.openNote"), run: () => jump({ to: "hash", hash: `#/course/${encodeURIComponent(courseId)}?tab=notes&note=${id}` }) }))} />}
+        {courseId && <Act icon="notebook" label={t("chat.toNote")} onClick={() => void saveNote(courseId, noteTitle(m.text, question(i)), md(m)).then((id) => toast(t("chat.noteSaved"), 5000, { label: t("chat.openNote"), run: () => jump({ to: "hash", hash: `#/notebooks/${encodeURIComponent(courseId)}/${encodeURIComponent(id)}` }) }))} />}
         {courseId && !m.local && <Act icon="layers" label={t("chat.toCards")} onClick={() => setMaking({ kind: "cards", text: m.text, title: noteTitle(m.text, question(i)) })} />}
         {onInsert && <Act icon="clipboard" label={insertLabel ?? ""} onClick={() => { onInsert(dropCites(m.text, m.cites?.length ?? 0)); toast(t("chat.inserted")); }} />}
         {i === last && !busy && <Act icon="refresh" label={t("chat.again")} onClick={retry} />}

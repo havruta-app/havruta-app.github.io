@@ -21,7 +21,7 @@ test("a course's color changes in the calendar, course, flashcards, notebook and
   await page.keyboard.press("Escape");
   const pink = "#ec4899";
   await expect.poll(() => page.locator("main [style*='--course-accent']").evaluateAll((l) => l.some((e) => getComputedStyle(e).getPropertyValue("--course-accent").includes("#ec4899")))).toBe(true);
-  for (const r of ["#/cards", "#/notes"]) {
+  for (const r of ["#/cards", "#/notebooks"]) {
     await go(page, r);
     expect(await accent(page, "[data-tool-course]:has-text('מבני נתונים')"), r).toContain(pink);
   }

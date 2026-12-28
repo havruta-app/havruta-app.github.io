@@ -30,7 +30,8 @@ test("an open tab is remembered, and hiding, deleting and completing can be undo
   await page.getByRole("tab", { name: "פתקים", exact: true }).first().click();
   await go(page, "#/courses"); await go(page, at);
   await expect(page.getByRole("tab", { name: "פתקים", exact: true }).first()).toHaveAttribute("aria-selected", "true");
-  const list = page.locator("main ul button[aria-current], main ul button").filter({ hasText: /2026/ });
+  await page.locator("[data-open-book]").click(); await page.locator("[data-tree] [data-note]").first().click(); await expect(page.locator("[data-editor]")).toBeVisible();
+  const list = page.locator("[data-tree] [data-note]");
   const n = await list.count();
   await page.getByRole("button", { name: /מחיקה|מחיקת/ }).last().click();
   await expect(list).toHaveCount(n - 1);

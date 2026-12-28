@@ -149,8 +149,10 @@ export function CloudSettings() {
 
 /** The PDFs that were written on, as real files in the cloud: on or off, how many, how big and when. */
 function PdfsRow({ name }: { name: string }) {
+  const books = useLiveQuery(() => getKV<boolean>("settings.syncBooks", false), [], false);
   const { t, i18n } = useTranslation(), on = useLiveQuery(() => getKV<boolean>(PDFS_ON, false), [], false), s = useLiveQuery(() => getKV<PdfsState | null>("cloud.pdfs.state", null), [], null), [bad, setBad] = useState(false);
   const turn = async (v: boolean) => { await setKV(PDFS_ON, v); setBad(false); if (v) try { const p = await activeProvider(); if (p) await syncNow(p); } catch { setBad(true); } };
+  if (books) return null; // they go with the notebooks then (notes/cloudBooks.ts)
   return <>
     <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={on} onChange={(e) => void turn(e.target.checked)} />{t("cloud.pdfs.on", { name })}</label>
     <p className="ps-6 text-xs text-slate-500">{t("cloud.pdfs.hint")} <span dir="ltr">Havruta/summaries</span></p>

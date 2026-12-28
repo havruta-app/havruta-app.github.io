@@ -12,5 +12,5 @@ export function whereOf(hash: string): Where {
 }
 let came = false;
 export function openStudio(href: string) { came = true; location.hash = href; }
-/** Back to where the file was opened from, or to its course. */
-export function leaveStudio(courseId?: string) { if (came && history.length > 1) { came = false; history.back(); } else location.hash = courseId && courseId !== "general" ? `#/course/${encodeURIComponent(courseId)}` : "#/notes"; }
+/** Back to where the file was opened from, or to `home`. */
+export function leaveStudio(home = "#/notebooks") { if (came && history.length > 1) { came = false; history.back(); } else location.hash = home; }

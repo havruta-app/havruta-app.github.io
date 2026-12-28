@@ -148,10 +148,11 @@ test("Exam hub: countdown, need-on-exam and launchers", async ({ page, errors })
   await expect(page.getByText("כמה צריך במבחן")).toBeVisible();
   await expect(page.getByRole("progressbar")).toBeVisible(); // syllabus progress from the demo data
   await page.getByRole("button", { name: /דף נוסחאות/ }).click();
-  await expect(page).toHaveURL(/tab=notes/);
+  await expect(page).toHaveURL(/#\/notebooks\//);
   await expect(page.getByRole("button", { name: "חזרה לפתקים" })).toBeVisible(); // the sheet itself, not just the notebook
   await expect(page).not.toHaveURL(/sheet=1/); // opened once, then dropped from the address
   // Launchers keep working after moving between tabs (the address must not go stale)
+  await page.goBack(); await expect(page.getByRole("heading", { name: "כמה צריך במבחן" })).toBeVisible(); // the sheet is in the notebook; Back returns to the course
   for (let i = 0; i < 2; i++) {
     await page.locator("[data-parts]").getByRole("tab", { name: /חמ״ל מבחן/ }).click();
     await page.getByRole("button", { name: /כרטיסיות ומצב/ }).click();

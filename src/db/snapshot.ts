@@ -36,11 +36,11 @@ export async function validateSnapshot(s: unknown): Promise<Snapshot> {
 export const isGradeKey = (k: string) => k.startsWith("grades.") || k.startsWith("private.");
 
 export async function exportSnapshot() {
-  const [accounts, courses, sections, assignments, posts, groups, allKv, grades, classes, flashcards, plannerItems, studyBlocks, studySessions, notes, degrees, feedback, reviewLogs] = await Promise.all([
+  const [accounts, courses, sections, assignments, posts, groups, allKv, grades, classes, flashcards, plannerItems, studyBlocks, studySessions, notes, degrees, feedback, reviewLogs, notebooks] = await Promise.all([
     db.accounts.toArray(), db.courses.toArray(), db.sections.toArray(), db.assignments.toArray(),
     db.posts.toArray(), db.groups.toArray(), db.kv.toArray(), db.grades.toArray(), db.classes.toArray(), db.flashcards.toArray(),
     // Catch-up tasks carry the dates of missed classes, which show when someone was in reserve duty: device only, like the dossier.
-    db.plannerItems.filter((p) => !p.id.startsWith("catchup:")).toArray(), db.studyBlocks.toArray(), db.studySessions.toArray(), db.notes.toArray(), db.degrees.toArray(), db.algoFeedback.toArray(), db.reviewLogs.toArray(),
+    db.plannerItems.filter((p) => !p.id.startsWith("catchup:")).toArray(), db.studyBlocks.toArray(), db.studySessions.toArray(), db.notes.toArray(), db.degrees.toArray(), db.algoFeedback.toArray(), db.reviewLogs.toArray(), db.notebooks.toArray(),
   ]);
   const kv = allKv.filter((r) => !isDeviceLocalKey(r.key) && !isGradeKey(r.key));
   const gradeKv = allKv.filter((r) => isGradeKey(r.key));
@@ -48,7 +48,7 @@ export async function exportSnapshot() {
   // Encrypted with the vault key; left out entirely when the vault is locked.
   const copies = await siteCopies(accounts);
   const sealedGrades = vault.isUnlocked() && (grades.length || gradeKv.length || copies.length || feedback.length) ? await vault.sealJSON({ grades, kv: gradeKv, copies, feedback }) : undefined;
-  const snap = { v: 1, schema: DB_VERSION, exportedAt: Date.now(), accounts, courses, sections, assignments, posts, groups, kv, classes, flashcards, plannerItems, studyBlocks, studySessions, notes, degrees, reviewLogs, sealedGrades, sha256: "" as string | undefined };
+  const snap = { v: 1, schema: DB_VERSION, exportedAt: Date.now(), accounts, courses, sections, assignments, posts, groups, kv, classes, flashcards, plannerItems, studyBlocks, studySessions, notes, notebooks, degrees, reviewLogs, sealedGrades, sha256: "" as string | undefined };
   snap.sha256 = await snapshotHash(snap);
   return snap;
 }
@@ -145,7 +145,7 @@ export async function importSnapshot(raw: Snapshot) {
   // Clock-skew guard: a row stamped more than a day ahead would win every merge forever.
   const future = Date.now() + 24 * 3600_000;
   const sane = <T extends { updatedAt: number }>(r: T) => r.updatedAt <= future;
-  await db.transaction("rw", [db.accounts, db.courses, db.sections, db.assignments, db.posts, db.groups, db.kv, db.classes, db.flashcards, db.plannerItems, db.studyBlocks, db.studySessions, db.notes, db.degrees, db.reviewLogs], async () => {
+  await db.transaction("rw", [db.accounts, db.courses, db.sections, db.assignments, db.posts, db.groups, db.kv, db.classes, db.flashcards, db.plannerItems, db.studyBlocks, db.studySessions, db.notes, db.notebooks, db.degrees, db.reviewLogs], async () => {
     // Tombstones first (union of both sides), so deleted rows are skipped below.
     const deleted: Record<string, Record<string, number>> = {};
     for (const table of ["accounts", "groups", "courses", "flashcards"] as const) {
@@ -181,6 +181,11 @@ export async function importSnapshot(raw: Snapshot) {
       const cur = await db.notes.get(n.id);
       const m = cur ? mergeNote(cur, n) : n;
       if (!cur || JSON.stringify(m) !== JSON.stringify(cur)) await db.notes.put(m);
+    }
+    // Older backups have no notebooks. Newest edit wins; a deletion is an edit.
+    for (const b of (s.notebooks ?? []).filter(sane)) {
+      const cur = await db.notebooks.get(b.id);
+      if (!cur || cur.updatedAt < b.updatedAt) await db.notebooks.put(b);
     }
     // Older backups have no degree tracks. Newest edit wins; a deletion is an edit.
     for (const d of (s.degrees ?? []).filter(sane)) {

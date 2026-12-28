@@ -32,14 +32,14 @@ for (const set of [["null", "{}"], ["{broken", "[1,null]"], ["\"x\"", "9"]]) tes
 test("a browser that refuses to save settings still works", async ({ page, errors }) => {
   await enterDemo(page);
   await page.evaluate(() => { Storage.prototype.setItem = () => { throw new DOMException("full", "QuotaExceededError"); }; });
-  for (const r of ["#/courses", "#/recordings", "#/grades", "#/schedule", "#/calendar", "#/settings", "#/notes", "#/cards"]) { await page.evaluate((h) => { location.hash = h; }, r); await settle(page, 300); await ok(page, r); }
+  for (const r of ["#/courses", "#/recordings", "#/grades", "#/schedule", "#/calendar", "#/settings", "#/notebooks", "#/cards"]) { await page.evaluate((h) => { location.hash = h; }, r); await settle(page, 300); await ok(page, r); }
   expect(errors).toEqual([]);
 });
 
 for (const preset of ["empty", "stress"] as const) test(`demo ${preset}: every main screen on a phone`, async ({ page, errors }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await enterDemo(page, {}, preset);
-  for (const r of ["#/", "#/courses", "#/calendar", "#/calendar?view=month", "#/grades", "#/groups", "#/recordings", "#/notes", "#/cards", "#/focus", "#/mail", "#/schedule", "#/free", "#/degree", "#/hours", "#/miluim", "#/settings", "#/connect"]) {
+  for (const r of ["#/", "#/courses", "#/calendar", "#/calendar?view=month", "#/grades", "#/groups", "#/recordings", "#/notebooks", "#/cards", "#/focus", "#/mail", "#/schedule", "#/free", "#/degree", "#/hours", "#/miluim", "#/settings", "#/connect"]) {
     await go(page, r); await ok(page, r); await expectNoOverflow(page, `${preset} ${r}`);
   }
   expect(errors).toEqual([]);

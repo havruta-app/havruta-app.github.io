@@ -8,6 +8,7 @@
 import { liveQuery } from "dexie";
 import type { PDFDocumentLoadingTask, PDFDocumentProxy } from "pdfjs-dist";
 import { db } from "../db/db";
+import { diskSoon } from "../notes/disk";
 import type { MyFile } from "../notes/myFiles";
 import { openPdf } from "../study/pdfjs";
 import { asPictures, bake, rasters, read } from "./bake";
@@ -180,10 +181,12 @@ export class Session {
   private async store(rec: MyFile, bytes: Uint8Array, doc: Doc, r: Put) {
     const now = Date.now(), blob = pdfBlob(bytes), known = rec.disk ?? (rec.source === "folder" ? { size: rec.size, mod: rec.lastModified ?? 0 } : undefined), late = r.k === "ask" || r.k === "away";
     const next: MyFile = { ...rec, blob, size: r.k === "ok" ? r.size : blob.size, lastModified: r.k === "ok" ? r.mod : now, edited: now, ...(r.k === "ok" ? { disk: r.disk } : late && known ? { disk: { ...known, wait: true as const } } : {}) };
-    await db.myFiles.put(next); this.stamp = stampOf(next); this.inFile = doc;
+    // Renamed or moved to another folder while the file was being made: that stays, and the file on the disk is written again.
+    await db.transaction("rw", db.myFiles, async () => { const cur = await db.myFiles.get(this.id); if (cur) { for (const k of ["name", "courseId", "notebookId", "dir"] as const) (next as Partial<Record<typeof k, string>>)[k] = cur[k]; if (cur.disk?.path && cur.disk.path !== rec.disk?.path) next.disk = { ...cur.disk, wait: true }; } await db.myFiles.put(next); });
+    this.stamp = stampOf(next); this.inFile = doc;
     if (this.doc === doc) { await draftDone(this.id, this.stamp); this.inDraft = doc; } else await keepDraft(this.id, this.doc, this.stamp);
     this.set({ save: this.doc !== doc ? "draft" : late ? "ask" : "saved", savedAt: now, disk: where(next) });
-    clearTimeout(cloud); cloud = window.setTimeout(() => void import("../cloud").then((m) => m.pdfsSoon()).catch((e) => console.warn("pdf cloud", (e as Error).message)), 15_000);
+    clearTimeout(cloud); cloud = window.setTimeout(() => void import("../cloud").then((m) => m.pdfsSoon()).catch((e) => console.warn("pdf cloud", (e as Error).message)), 15_000); diskSoon(this.id);
   }
   /** What is kept here goes into the file on the computer. From a click, the browser may ask for permission. */
   async allow(ask = true) {
@@ -213,7 +216,7 @@ export class Session {
       const { freeTitle } = await import("../notes/tree"), bytes = await this.bytes(), blob = pdfBlob(bytes), now = Date.now(), bare = other.name.replace(/\.pdf$/i, "");
       const names = (await db.myFiles.where("courseId").equals(other.courseId).toArray()).map((f) => f.name.replace(/\.pdf$/i, ""));
       const beside = disk ? await putBeside(other, blob).catch(() => ({})) : {};
-      id = crypto.randomUUID(); await db.myFiles.put({ id, courseId: other.courseId, name: `${freeTitle(bare, names)}.pdf`, mime: "application/pdf", kind: "pdf", size: blob.size, blob, text: other.text, source: "import", addedAt: now, lastModified: now, edited: now, ...beside });
+      id = crypto.randomUUID(); await db.myFiles.put({ id, courseId: other.courseId, notebookId: other.notebookId, dir: other.dir, name: `${freeTitle(bare, names)}.pdf`, mime: "application/pdf", kind: "pdf", size: blob.size, blob, text: other.text, source: "import", addedAt: now, lastModified: now, edited: now, ...beside });
     }
     this.clash = null; this.onDisk = false; await dropDraft(this.id);
     if (disk && other) { const rec = await db.myFiles.get(this.id); if (rec) await takeDisk(rec, other.blob as File); }

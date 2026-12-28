@@ -6,9 +6,10 @@ const notes = async (page: Page) => (await demoTable<Note>(page, "notes")).filte
 const body = async (page: Page, id: string) => (await notes(page)).find((n) => n.id === id)?.body;
 async function openNote(page: Page, id = "demo-note-2") {
   const n = (await notes(page)).find((x) => x.id === id)!;
-  await go(page, `#/course/${encodeURIComponent(n.courseId)}?tab=notes&note=${id}`);
+  await go(page, `#/notebooks/${encodeURIComponent(n.courseId)}/${id}`);
   const box = page.locator("[data-rich]"); await expect(box).toBeVisible(); return box;
 }
+const add = async (page: Page, what: string) => { await page.locator("[data-add]").click(); await page.getByRole("menuitem", { name: what }).click(); };
 const wipe = async (page: Page) => { await page.locator("[data-rich]").click(); await page.keyboard.press("ControlOrMeta+a"); await page.keyboard.press("Backspace"); };
 const word = (page: Page, w: string) => page.locator("[data-rich]").evaluate((r, x) => { const it = document.createTreeWalker(r, 4); while (it.nextNode()) { const n = it.currentNode as Text, i = n.data.indexOf(x); if (i >= 0) { getSelection()!.setBaseAndExtent(n, i, n, i + x.length); return; } } throw new Error(`no ${x}`); }, w);
 
@@ -81,7 +82,7 @@ test("[[ links notes across the notebook, makes a new one on the way, and the ot
   // a new name is followed by the links
   await page.getByRole("textbox", { name: "כותרת הפתק" }).fill("Master"); await page.keyboard.press("Enter");
   await expect.poll(() => body(page, "demo-note-2")).toContain("[[Master]]");
-  await page.locator("[data-linked]").getByRole("button", { name: "תוכנית לתקופת המבחנים" }).click(); await expect(page).toHaveURL(/#\/notes\?note=demo-note-general/);
+  await page.locator("[data-linked]").getByRole("button", { name: "תוכנית לתקופת המבחנים" }).click(); await expect(page).toHaveURL(/#\/notebooks\/general\/demo-note-general/);
   await expect(page.locator("[data-rich]")).toBeVisible(); expect(errors).toEqual([]);
 });
 
@@ -97,12 +98,12 @@ test("selected text becomes a flashcard that leads back to its note", async ({ p
 
 for (const width of [375, 1440]) test(`files: folder, move, copy, open and save, ${width}px`, async ({ page, errors }) => {
   await page.setViewportSize({ width, height: 860 }); await enterDemo(page);
-  const c = (await notes(page)).find((n) => n.id === "demo-note-2")!.courseId; await go(page, `#/course/${encodeURIComponent(c)}?tab=notes`);
-  const list = page.getByRole("complementary", { name: "הפתקים בקורס" });
-  await list.getByRole("button", { name: "תיקייה חדשה" }).click(); await list.getByRole("textbox", { name: "שם התיקייה" }).fill("סיכומים"); await page.keyboard.press("Enter");
+  const c = (await notes(page)).find((n) => n.id === "demo-note-2")!.courseId; await go(page, `#/notebooks/${encodeURIComponent(c)}`);
+  const list = page.getByRole("complementary", { name: "תוכן המחברת" });
+  await add(page, "תיקייה חדשה"); await list.locator("[data-naming]").fill("סיכומים"); await page.keyboard.press("Enter");
   await expect(list.locator('[data-folder="סיכומים"]')).toBeVisible();
-  await list.getByRole("button", { name: "פעולות: BFS" }).click(); await page.getByRole("menuitem", { name: "העברה לקורס או לתיקייה" }).click();
-  await page.getByRole("dialog").getByRole("combobox").nth(1).selectOption("סיכומים"); await page.getByRole("dialog").getByRole("button", { name: "שמירה" }).click();
+  await list.getByRole("button", { name: "פעולות: BFS" }).click(); await page.getByRole("menuitem", { name: "העברה אל…" }).click();
+  await page.getByRole("dialog").getByRole("combobox").nth(1).selectOption("סיכומים"); await page.getByRole("dialog").getByRole("button", { name: "העברה", exact: true }).click();
   await expect.poll(async () => (await notes(page)).find((n) => n.id === "demo-note-2")?.folder).toBe("סיכומים");
   if ((await list.locator('[data-folder="סיכומים"]').getAttribute("aria-expanded")) === "false") await list.locator('[data-folder="סיכומים"]').click();
   await list.getByRole("button", { name: "פעולות: BFS" }).click(); await page.getByRole("menuitem", { name: "שכפול" }).click();
@@ -117,7 +118,7 @@ for (const width of [375, 1440]) test(`files: folder, move, copy, open and save,
 test("what is typed right after \"new note\" goes to the new note, and the open one stays as it was", async ({ page, errors }) => {
   await page.setViewportSize({ width: 1440, height: 900 }); await enterDemo(page); await openNote(page); const was = (await notes(page)).find((n) => n.id === "demo-note-2")!;
   // The click and what is on the screen in the same moment, before the database had time to answer.
-  const left = await page.evaluate(async () => { [...document.querySelectorAll("aside button")].find((b) => b.textContent!.trim() === "פתק")!.dispatchEvent(new MouseEvent("click", { bubbles: true })); await Promise.resolve(); return document.querySelector<HTMLInputElement>('section.note input')?.value ?? ""; });
+  const left = await page.evaluate(async () => { [...document.querySelectorAll("aside button")].find((b) => b.hasAttribute("data-add"))!.dispatchEvent(new MouseEvent("click", { bubbles: true })); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); document.querySelector<HTMLElement>("[role=menuitem]")!.click(); await Promise.resolve(); return document.querySelector<HTMLInputElement>('section.note input')?.value ?? ""; });
   expect(left).not.toBe(was.title);
   await page.getByRole("textbox", { name: "כותרת הפתק" }).fill("מיד"); await page.keyboard.press("Enter"); await page.keyboard.type("שורה");
   await expect.poll(async () => (await notes(page)).find((n) => n.title === "מיד")?.body).toBe("שורה");
@@ -132,25 +133,26 @@ test("a folder on the computer: files come in, changes go out, and a clash waits
   });
   const file = (name: string, text?: string) => page.evaluate(async ([n, x]) => { const d = await (await navigator.storage.getDirectory()).getDirectoryHandle("Havruta-Notes", { create: true }), h = await d.getFileHandle(n!, { create: x !== undefined }); if (x !== undefined) { const w = await h.createWritable(); await w.write(x); await w.close(); } return (await h.getFile()).text(); }, [name, text] as const);
   await page.setViewportSize({ width: 1440, height: 900 }); await enterDemo(page);
-  await file("מהמחשב.md", "שורה מהקובץ"); await go(page, "#/notes?general=1");
-  await page.getByRole("button", { name: "חבר תיקייה במחשב" }).click(); await expect(page.locator('[data-disk="on"]')).toContainText("Havruta-Notes");
+  await file("מהמחשב.md", "שורה מהקובץ"); await go(page, "#/notebooks/general");
+  await page.locator("[data-sync-pill]").click(); await page.getByRole("button", { name: "חבר תיקייה במחשב" }).click(); await expect(page.locator('[data-disk="on"]')).toContainText("Havruta-Notes"); await page.keyboard.press("Escape");
   await page.locator("[data-note]", { hasText: "מהמחשב" }).click(); const box = page.locator("[data-rich]"); await expect(box).toContainText("שורה מהקובץ");
   await box.click(); await page.keyboard.press("ControlOrMeta+End"); await page.keyboard.type(" ועוד"); await expect.poll(() => file("מהמחשב.md")).toBe("שורה מהקובץ ועוד");
   await expect(page.getByRole("status").filter({ hasText: "ובתיקייה Havruta-Notes" })).toBeVisible();
   // a new note becomes a file
-  await page.getByRole("complementary", { name: "הפתקים בקורס" }).getByRole("button", { name: "פתק", exact: true }).click(); await page.getByRole("textbox", { name: "כותרת הפתק" }).fill("חדש"); await page.keyboard.press("Enter"); await page.keyboard.type("תוכן");
+  await add(page, "פתק חדש"); await page.getByRole("textbox", { name: "כותרת הפתק" }).fill("חדש"); await page.keyboard.press("Enter"); await page.keyboard.type("תוכן");
   await expect.poll(() => file("חדש.md").catch(() => ""), { timeout: 8000 }).toBe("תוכן");
   // changed outside while the page is open, and here as well
   await file("חדש.md", "מבחוץ"); await page.keyboard.type(" שלי"); await expect(page.getByText("הקובץ השתנה גם מחוץ לחברותא")).toBeVisible({ timeout: 8000 }); expect(await file("חדש.md")).toBe("מבחוץ");
   await page.getByRole("button", { name: "טעינת הגרסה מהתיקייה" }).click(); await expect(box).toContainText("מבחוץ"); await expect(page.getByText("הקובץ השתנה גם מחוץ לחברותא")).toHaveCount(0);
   // back another day: one button renews
-  await page.evaluate(() => localStorage.setItem("t.locked", "1")); await page.reload(); await settle(page, 600); await go(page, "#/notes?general=1");
-  await page.getByRole("button", { name: "חדש גישה לתיקייה" }).click(); await expect(page.locator('[data-disk="on"]')).toBeVisible(); expect(errors).toEqual([]);
+  await page.evaluate(() => localStorage.setItem("t.locked", "1")); await page.reload(); await settle(page, 600); await go(page, "#/notebooks/general");
+  await page.locator("[data-renew]").getByRole("button", { name: "חדש גישה לתיקייה" }).click(); await expect(page.locator('[data-sync-pill="disk"]')).toBeVisible(); await expect(page.locator("[data-renew]")).toHaveCount(0); expect(errors).toEqual([]);
 });
 
 test("where a folder can't be opened, no button offers it", async ({ page, errors }) => {
   await page.addInitScript(() => { delete (window as unknown as Record<string, unknown>).showDirectoryPicker; delete (Window.prototype as unknown as Record<string, unknown>).showDirectoryPicker; });
-  await page.setViewportSize({ width: 375, height: 812 }); await enterDemo(page); await go(page, "#/notes?general=1");
-  await expect(page.locator('[data-disk="none"]')).toBeVisible(); await expect(page.getByRole("button", { name: /חבר תיקייה/ })).toHaveCount(0); await expect(page.getByRole("button", { name: "פתיחת קובץ" })).toBeVisible();
+  await page.setViewportSize({ width: 375, height: 812 }); await enterDemo(page); await go(page, "#/notebooks/general");
+  await page.locator("[data-sync-pill]").click(); await expect(page.locator('[data-disk="none"]')).toBeVisible(); await expect(page.getByRole("button", { name: /חבר תיקייה/ })).toHaveCount(0); await page.keyboard.press("Escape");
+  await page.locator("[data-add]").click(); await expect(page.getByRole("menuitem", { name: "הוסף קובץ מהמכשיר" })).toBeVisible();
   expect(errors).toEqual([]);
 });

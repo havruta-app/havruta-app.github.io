@@ -283,7 +283,7 @@ export function CoursePage({ courseId }: { courseId: string }) {
       {tab === "exams" && <Feed key="exams" exams courseId={courseId} courseHash={course.courseHash} courseKey={course.courseKey} altKey={course.altKey} context={`${course.fullname} ${course.shortname}`} staffName={staffName} showAds={false} />}
       {tab === "reviews" && course.courseKey && <Suspense fallback={null}><CourseOpinions course={course} /></Suspense>}
       {tab === "reviews" && course.courseKey && <Suspense fallback={<MaterialsSkeleton />}><Reviews key={course.courseKey} course={course} /></Suspense>}
-      {tab === "notes" && <Suspense fallback={<MaterialsSkeleton />}><NotesTab courseId={courseId} courseName={courseName(course)} open={params.get("note") ?? undefined} /></Suspense>}
+      {tab === "notes" && <Suspense fallback={<MaterialsSkeleton />}><NotesTab courseId={courseId} /></Suspense>}
       {tab === "study" && <Suspense fallback={<MaterialsSkeleton />}><StudyTab courseId={courseId} files={studyFiles} courseName={courseName(course)} /></Suspense>}
       {tab === "ai" && (
         <div data-tour="course-ai"><AiChat key={`${courseId}:${isStaff}`} scope={`course:${courseId}`} about={`${courseName(course)} (${course.shortname})`} who={isStaff ? "staff" : "student"}

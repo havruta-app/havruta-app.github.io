@@ -92,7 +92,7 @@ test.describe("phone", () => {
     expect(foot!.height).toBeGreaterThanOrEqual(44); expect(foot!.y).toBeGreaterThan(600); expect(foot!.y + foot!.height).toBeLessThanOrEqual(812);
     expect(await stage.evaluate((e) => [...e.querySelectorAll("*")].some((x) => { const r = x.getBoundingClientRect(); return r.width > 0 && (r.right > innerWidth + 1 || r.left < -1) && !x.closest(".katex,pre"); }))).toBe(false);
     await note.tap();
-    await expect(page).toHaveURL(/tab=notes&note=demo-note-/);
+    await expect(page).toHaveURL(/#\/notebooks\/.*demo-note-/);
     await expect(page.locator("[data-stage]")).toHaveCount(0);
     expect(errors).toEqual([]);
   });

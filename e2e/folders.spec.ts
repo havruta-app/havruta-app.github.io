@@ -39,7 +39,7 @@ test("on a phone the notebook says how files get there", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 });
   await page.addInitScript(() => { delete (window as unknown as { showDirectoryPicker?: unknown }).showDirectoryPicker; });
   await enterDemo(page, { lang: "he" });
-  await go(page, "#/notes");
+  await go(page, "#/notebooks");
   await expect(page.locator("[data-from-computer]").first()).toBeVisible();
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/phone-notes.png` });
   await expectNoOverflow(page, "notes");

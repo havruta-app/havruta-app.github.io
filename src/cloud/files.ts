@@ -35,12 +35,14 @@ export async function syncFiles(p: CloudProvider, now = Date.now()): Promise<Fil
   const r: FilesResult = { up: 0, down: 0, gone: 0, skipped: 0 };
   if (isDemo() || !p.putFile || !p.getFile || !p.removeFile || !(await getKV<boolean>(FILES_ON, false))) return r;
   const phone = await phoneFolders();
+  // The notebooks go to the cloud as folders and files of their own (notes/cloudBooks.ts): what is there is not sent twice, and is not "missing" here.
+  const books = !!p.books && (await getKV<boolean>("settings.syncBooks", false)) ? new Set((await db.myFiles.filter((f) => f.source === "import").primaryKeys()) as string[]) : new Set<string>();
   const remote = await p.read<FileIndex>(FILES_INDEX);
   const index = mergeIndex({}, remote?.data ?? {}), mine: FileIndex = {};
-  const local = new Map((await db.myFiles.toArray()).filter((f) => f.source === "import" || phone.has(f.link ?? "main")).map((f) => [f.id, f] as const));
+  const local = new Map((await db.myFiles.toArray()).filter((f) => (f.source === "import" && !books.has(f.id)) || phone.has(f.link ?? "main")).map((f) => [f.id, f] as const));
   const had = await getKV<string[]>(haveKey(p), []), mods = await getKV<Record<string, number>>(modsKey(p), {}), theirs = new Set<string>();
 
-  for (const id of had) if (!local.has(id) && index[id] && !index[id].deleted) {
+  for (const id of had) if (!local.has(id) && !books.has(id) && index[id] && !index[id].deleted) {
     // A folder's copy deleted here (the phone) stays deleted until the file changes in the folder. When the folder itself was switched off, it may come back.
     const off = (await db.myFiles.get(id))?.source === "folder";
     mine[id] = { at: now, deleted: true, ...(off || !index[id].mod ? {} : { mod: index[id].mod }) };
@@ -69,7 +71,7 @@ export async function syncFiles(p: CloudProvider, now = Date.now()): Promise<Fil
 
   for (const [id, e] of Object.entries(index)) {
     const here = local.get(id), changed = theirs.has(id) || (here?.source === "import" && (e.mod ?? 0) > (here.lastModified ?? 0) && !!e.mod);
-    if (e.deleted || mine[id] || (here && !changed) || typeof e.courseId !== "string" || typeof e.name !== "string" || (e.size ?? 0) > MAX_FILE) continue;
+    if (e.deleted || mine[id] || books.has(id) || (here && !changed) || typeof e.courseId !== "string" || typeof e.name !== "string" || (e.size ?? 0) > MAX_FILE) continue;
     if (e.mod && !here && (await db.myFiles.where("courseId").equals(e.courseId).filter((f) => f.source === "folder" && f.name === e.name && f.size === e.size).count())) continue; // this computer has the folder itself
     const blob = await p.getFile(blobName(id));
     if (!blob) continue;
@@ -79,7 +81,7 @@ export async function syncFiles(p: CloudProvider, now = Date.now()): Promise<Fil
     await db.myFiles.put(rec); local.set(id, rec); r.down++;
   }
   await setKV(modsKey(p), Object.fromEntries([...local].flatMap(([id, f]) => { const m = mine[id]?.mod ?? index[id]?.mod; return m && m === f.lastModified ? [[id, m]] : mods[id] ? [[id, mods[id]]] : []; })));
-  await setKV(haveKey(p), [...local.keys()].filter((id) => (index[id] && !index[id].deleted) || (mine[id] && !mine[id].deleted)));
+  await setKV(haveKey(p), [...new Set([...local.keys(), ...had.filter((id) => books.has(id))])].filter((id) => (index[id] && !index[id].deleted) || (mine[id] && !mine[id].deleted)));
   return r;
 }
 

@@ -22,7 +22,7 @@ const shots = {
     const c = await p.locator("[data-scheme-card]").boundingBox(), y = (await need.boundingBox()).y - 76;
     return { x: c.x + 4, y, width: c.width - 8, height: ((c.width - 8) * H) / W }; } },
   split: { w: 1100, async run(p) {
-    await go(p, "#/calendar"); await p.locator('nav a[href="#/notes"], aside a[href="#/notes"]').first().click({ modifiers: ["Alt"] }); await sleep(2000);
+    await go(p, "#/calendar"); await p.locator('nav a[href="#/notebooks"], aside a[href="#/notebooks"]').first().click({ modifiers: ["Alt"] }); await sleep(2000);
     return { x: 0, y: 0, width: 1100, height: (1100 * H) / W }; } },
   groups: { w: 900, h: 715, async run(p) {
     await go(p, "#/groups/demo-group-ds?tab=board", 2500);

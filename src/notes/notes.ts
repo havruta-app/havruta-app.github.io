@@ -14,6 +14,8 @@ export interface Note {
   pinToCheatSheet?: boolean;
   /** Folder inside its course, "Lectures/Week 1"; none = at the top. */
   folder?: string;
+  /** An extra notebook it is in (notes/books.ts); none = its course's own. */
+  notebookId?: string;
   versions: NoteVersion[];
   createdAt: number;
   updatedAt: number;

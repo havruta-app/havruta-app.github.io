@@ -39,7 +39,7 @@ test("offline: a refresh still opens the app with everything in it", async ({ pa
   await settle(page, 1500);
   await context.setOffline(true);
   await page.reload(); await settle(page, 800);
-  for (const r of ["#/", "#/courses", "#/notes", "#/grades"]) { await page.evaluate((h) => { location.hash = h; }, r); await settle(page, 400); await expect(page.locator("main")).toBeVisible(); }
+  for (const r of ["#/", "#/courses", "#/notebooks", "#/grades"]) { await page.evaluate((h) => { location.hash = h; }, r); await settle(page, 400); await expect(page.locator("main")).toBeVisible(); }
   await context.setOffline(false);
   expect(errors.filter((e) => !/ERR_INTERNET_DISCONNECTED|Failed to load resource/.test(String(e)))).toEqual([]);
 });
