@@ -8,7 +8,9 @@ import { getMeta } from "./device";
 
 const TOUCHED = "havruta.touched", LOCKED = "havruta.locked", EVERY = 10_000;
 /** "Lock now": in every open tab. */
-export function lockAll() { try { localStorage.setItem(LOCKED, String(Date.now())); } catch { /* storage is blocked: only this one */ } vault.lock(); }
+export function lockAll() { lockOthers(); vault.lock(); }
+/** The other tabs only: they still hold a key that was just replaced. */
+export function lockOthers() { try { localStorage.setItem(LOCKED, String(Date.now())); } catch { /* storage is blocked: only this one */ } }
 /** Moved, typed or scrolled in any tab: they lock together, so they also stay open together. */
 const touched = () => { try { return Number(localStorage.getItem(TOUCHED)) || 0; } catch { return 0; } };
 

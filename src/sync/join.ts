@@ -10,6 +10,7 @@ import { db, getKV } from "../db/db";
 import { getMeta } from "./device";
 import { pathOf, vaultInCloud, type ShardStore } from "./engine";
 import { markOf, type Recs } from "./merge";
+import { lockOthers } from "./office";
 import { makeKeys, openShard } from "./seal";
 import { VAULT } from "./tables";
 
@@ -63,7 +64,7 @@ export async function replaceCode(pin: string, now = Date.now()): Promise<number
 }
 
 async function swap(key: CryptoKey, old: CryptoKey, secrets: Record<string, Sealed>, meta: VaultMeta, at: number, epoch: number, clocks?: import("../db/db").SyncRow[]) {
-  const rows = await rowsUnder(old, key);
+  lockOthers(); const rows = await rowsUnder(old, key);
   await db.transaction("rw", db.kv, db.syncMeta, db.syncRows, async () => {
     await db.kv.bulkPut([...rows, { key: "vault.secrets", value: secrets, updatedAt: at }, { key: "vault.meta", value: meta, updatedAt: at }]);
     await db.syncMeta.put({ key: "keyEpoch", value: epoch });

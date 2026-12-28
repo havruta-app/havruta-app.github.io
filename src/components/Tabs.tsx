@@ -1,6 +1,7 @@
 /** Rows of choices: the sliding pill, and the tab row. Apart from ui.tsx, so the first screen doesn't load them. */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppIcon } from "./ui/AppIcons";
+import "./seg.css";
 
 /** The lit pill of a row of choices (.seg): slides to the chosen one whenever `at` changes. First child of the row. */
 export function Pill({ at }: { at: unknown }) {

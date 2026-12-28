@@ -216,6 +216,11 @@ export const gdrive: CloudProvider = {
     if (!res.ok) throw new Error(`Google Drive ${res.status} ${await errorTag(res)}`);
     return res.blob();
   },
+  async remove(name) {
+    const folder = await findOrCreateFolder("Havruta"), ids = new Set<string>(); // two files can have one name
+    for (let f = await findFile(name, folder); f && !ids.has(f.id); f = await findFile(name, folder)) { ids.add(f.id); const r = await api(`${API}/files/${f.id}`, { method: "DELETE" }); if (!r.ok && r.status !== 404) throw new Error(`Google Drive ${r.status} ${await errorTag(r)}`); }
+    return ids.size > 0;
+  },
   async removeFile(name) {
     const f = await findFile(name, await findOrCreateFolder("files", await findOrCreateFolder("Havruta")));
     if (f) await api(`${API}/files/${f.id}`, { method: "DELETE" });

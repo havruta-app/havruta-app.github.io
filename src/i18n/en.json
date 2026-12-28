@@ -7397,11 +7397,21 @@
     "code": {
       "offer": "Change the vault PIN (recommended if the device is lost)",
       "skip": "Not now",
-      "hint": "The new code comes with a new key: whoever holds the removed device can't read anything you save from now on. Your other devices ask for the new code once. The old recovery key stops working, so make a new one.",
+      "hint": "The new code comes with a new key: whoever holds the removed device can't read anything you save from now on. Your other devices ask for the new code once. At the end you get a new recovery key, and the old one stops working.",
       "next": "New code",
       "save": "Change the code",
-      "done": "The code was changed and everything in the cloud is locked again with it. Enter it on your other devices when they ask, and make a new recovery key in Settings.",
-      "later": "If the code was already changed here, the cloud is locked again at the next sync."
+      "done": "The code was changed, and the sync in the cloud is locked again. Enter the new code on your other devices when they ask.",
+      "later": "If the code was already changed here, the cloud is locked again at the next sync.",
+      "change": "Change the vault PIN",
+      "drop": "Also delete the old backup file from the cloud",
+      "dropHint": "The backup of an earlier version of Havruta opens with the old code. It is deleted only after we check that everything in the cloud is locked with the new code.",
+      "dropBin": "This cloud keeps a deleted file in its bin for a while, so empty that too.",
+      "sealing": "The code was changed. Locking what is in the cloud again and checking it…",
+      "old_deleted": "The old backup was deleted from the cloud.",
+      "old_none": "There was no old backup in the cloud.",
+      "notDropped": "The code was changed on this device, but we couldn't finish in the cloud. The old backup may still be there.",
+      "failed": "The code wasn't changed. Try again.",
+      "recovery": "Your new recovery key. The old one no longer works, and you can delete it."
     },
     "leave": {
       "title": "Disconnect and delete everything from this computer",
@@ -7433,7 +7443,8 @@
       "pausedWhy": "The cloud asks for permission again. One tap goes on.",
       "foreignWhy": "The cloud is locked with another code, for example because you changed it on another device.",
       "bad": "One file in the cloud arrived damaged and was skipped. What is here is safe and takes its place at the next sync.",
-      "conflict": "{{n}} to decide"
+      "conflict": "{{n}} to decide",
+      "checkWhy": "A message said this device was removed. Until the cloud answers whether that is so, nothing goes up from here, and nothing is deleted."
     },
     "clash": {
       "bar": "This note was written on two devices at the same time. Both versions are saved. The other was written on {{name}}.",
@@ -7485,6 +7496,7 @@
     "pdf": {
       "resume": "Continued from page {{page}} (from {{name}})",
       "first": "Back to page 1"
-    }
+    },
+    "checking": "A message said this device was removed, and we couldn't check that with the cloud. Havruta was locked to be safe. Nothing was deleted."
   }
 }

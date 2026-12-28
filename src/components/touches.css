@@ -1,0 +1,14 @@
+/* Small touches of a few screens. Beside index.css, so the first load stays small: a file that uses one imports this. */
+/* A sheen that sweeps across the main call to action */
+.shine { position: relative; overflow: hidden; }
+.shine::after { content: ""; position: absolute; inset: 0; width: 40%; background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.35), transparent); animation: shimmer 3.2s ease-in-out infinite; animation-delay: 1.2s; }
+@keyframes shimmer { from { transform: translateX(-120%) skewX(-20deg); } to { transform: translateX(220%) skewX(-20deg); } }
+@media (prefers-reduced-motion: reduce) { .shine::after { display: none; } }
+
+/* Lift on hover */
+/* A card has a transition of its own (index.css). */
+.lift:not(.card, .spot) { transition: transform 0.25s ease, box-shadow 0.25s ease; }
+.lift:hover { transform: translateY(-4px); box-shadow: 0 14px 30px -12px rgb(30 58 95 / 0.25); }
+
+.check-draw { stroke-dasharray: 24; stroke-dashoffset: 24; animation: draw 0.4s 0.05s ease-out forwards; }
+@keyframes draw { to { stroke-dashoffset: 0; } }

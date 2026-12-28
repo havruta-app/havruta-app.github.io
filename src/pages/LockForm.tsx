@@ -12,6 +12,7 @@ import { ensurePersistentStorage } from "../pwa/install";
 import { AppIcon } from "../components/ui/AppIcons";
 import { stayOnPhone } from "../lib/phone";
 import { enterDemo } from "../demo/mode";
+import "../components/touches.css";
 const DeviceSetup = lazy(() => import("../sync/DeviceSetup"));
 const Bridge = lazy(() => import("../components/Bridge"));
 

@@ -90,7 +90,7 @@ export default function Assistant({ info, onClose }: { info: string; onClose: ()
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 sm:items-end sm:justify-end sm:bg-transparent sm:p-5 print:hidden" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div ref={box} role="dialog" aria-modal="true" aria-labelledby="help-title" tabIndex={-1}
-        className="flex h-[85dvh] w-full flex-col overflow-hidden rounded-t-2xl bg-slate-50 shadow-xl ring-1 ring-slate-200 sm:h-[min(38rem,calc(100dvh-2.5rem))] sm:w-[25rem] sm:rounded-2xl">
+        className="help-box flex h-[85dvh] w-full flex-col overflow-hidden rounded-t-2xl bg-slate-50 shadow-xl ring-1 ring-slate-200 sm:w-[25rem] sm:rounded-2xl">
         <div className="flex items-center gap-2 border-b border-slate-200 bg-white px-4 py-3">
           <DuoMoodAvatar mood="welcome" size={40} />
           <div className="min-w-0 flex-1">

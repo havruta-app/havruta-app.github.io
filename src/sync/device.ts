@@ -4,6 +4,12 @@ import type { DeviceType } from "./manifest";
 
 export async function getMeta<T>(key: string, none: T): Promise<T> { return ((await db.syncMeta.get(key))?.value as T | undefined) ?? none; }
 export const setMeta = async (key: string, value: unknown) => { await db.syncMeta.put({ key, value }); };
+/** Someone said this device was removed, and the cloud hasn't answered yet whether it was: until it does, nothing goes up (run.ts). */
+export const CHECK = "check";
+export async function mayWrite(): Promise<void> {
+  if (!(await getMeta(CHECK, 0)) || (await (await import("./run")).verify())) return;
+  throw new Error(navigator.onLine ? "NOT_SIGNED_IN" : "offline");
+}
 /** The v2 folder in Google Drive (cloudStore.ts). */
 export const savedFolder = { get: () => getMeta<string | undefined>("folderId", undefined), set: (id: string) => setMeta("folderId", id) };
 

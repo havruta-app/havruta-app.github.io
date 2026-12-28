@@ -7,7 +7,7 @@ import type { HavrutaDB } from "../db/db";
 import type { VaultMeta } from "../crypto/vault";
 import { CloudConflict } from "../cloud/types";
 import { agreed, dirtyShards, mergeShard, stampAll, stampNotes, stampShard, type MergeOpts } from "./local";
-import { activeDevices, emptyManifest, everyoneKnows, KEEP_DELETED, mergeManifest, readManifest, type DeviceRow, type Manifest, type ShardRow } from "./manifest";
+import { activeDevices, emptyManifest, everyoneKnows, honest, KEEP_DELETED, mergeManifest, readManifest, type DeviceRow, type Manifest, type ShardRow } from "./manifest";
 import type { Recs } from "./merge";
 import { openShard, readHead, sealShard, ShardCorrupt, ShardNewer, WrongKey, type Head, type KeyOf, type Keys } from "./seal";
 import { FILES, isNoteShard, NOTES, ORDER, VAULT } from "./tables";
@@ -80,7 +80,7 @@ export class SyncEngine {
       if (this.now() - since.at < GRACE) throw new ShardCorrupt();
       m = readManifest(JSON.stringify(await this.meta("manifest", null))) ?? emptyManifest(this.d.keys.epoch);
     }
-    this.manifest = m; await this.set("manifest", m);
+    m = honest(m, await this.meta<Manifest | null>("manifest", null)); this.manifest = m; await this.set("manifest", m);
     const mine = m.devices[this.d.id];
     if (mine?.revokedAt) { this.stop(); throw new Revoked(mine.revokedBy); } // from here on every write fails too
     return { manifest: m, tag: got.tag };
@@ -136,6 +136,23 @@ export class SyncEngine {
     }
     r.manifest = this.manifest; return r;
   }
+  /** After the code was replaced: opens every shard in the cloud with the new key, and seals again what a sync here doesn't touch (the list of files, when they are off on this device). Throws when one can't be, so nothing older is thrown away on its account. */
+  async sealAll(): Promise<void> {
+    const { keys, store } = this.d, m = (await this.look())?.manifest; if (!m || m.keyEpoch !== keys.epoch || !m.shards[VAULT]) throw new WrongKey(m?.keyEpoch ?? 0);
+    const left = Object.keys(m.shards), rows: Record<string, ShardRow> = {}, one = async (k: string) => {
+      for (let i = 0; ; i++) {
+        this.guard(); const got = await store.get(pathOf(k)); if (!got) throw new ShardCorrupt();
+        const { head, body } = await openShard<Body>(this.keyOf, got.bytes, k); if (head.epoch === keys.epoch) { if ((m.shards[k].epoch ?? 1) < keys.epoch) rows[k] = { rev: head.rev, hash: head.sum, updatedAt: head.at, updatedBy: head.by, epoch: head.epoch }; return; }
+        if (k === VAULT) throw new WrongKey(head.epoch);
+        const next = await sealShard(keys, { shard: k, rev: Math.max(head.rev, m.shards[k].rev) + 1, by: this.d.id, at: this.now() }, body); this.guard();
+        try { await store.put(pathOf(k), next.bytes, got.tag); } catch (e) { if (!(e instanceof CloudConflict) || i >= RETRIES) throw e; await this.pause(i); continue; }
+        rows[k] = { rev: next.head.rev, hash: next.head.sum, updatedAt: next.head.at, updatedBy: this.d.id, epoch: keys.epoch }; return;
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(4, left.length) }, async () => { for (let k = left.shift(); k; k = left.shift()) await one(k); }));
+    if (Object.keys(rows).length) await this.editManifest((x) => mergeManifest(x, { version: 2, keyEpoch: keys.epoch, devices: {}, shards: rows }));
+  }
+  get halted() { return this.stopped; }
   private waits = async (k: string) => (await this.d.db.syncRows.where("d").equals(k).filter((x) => x.dirty === 1).count()) > 0 || !(await this.d.db.syncMeta.get(`init.${k}`));
   private wrapMoved = async () => { const w = await this.d.wrap(); return !!w && w.at > (await this.meta("wrapAt", 0)); };
 

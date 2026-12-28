@@ -5,13 +5,14 @@ import { useTranslation } from "react-i18next";
 import { cloudErrorKind } from "../cloud/errors";
 import { useOnline } from "../components/hooks";
 import { Alert, Button, Card, Field, formatDate, Input, Select } from "../components/ui";
+import { RecoveryCode } from "../components/RecoveryKey";
 import { AppIcon } from "../components/ui/AppIcons";
 import { lockAll } from "./office";
 import { db, getKV } from "../db/db";
 import Clashes, { countClashes } from "./Clashes";
 import { CLASH_PREF, type ClashPref } from "./ConflictBar";
 import { getMeta, OFFICE_MINUTES, setMeta } from "./device";
-import { changeCode, removeDevice, renameDevice, setThisDevice } from "./devices";
+import { finishCode, newCode, removeDevice, renameDevice, setThisDevice } from "./devices";
 import { waitingCount } from "./local";
 import { emptyManifest, type DeviceRow, type DeviceType, type Manifest } from "./manifest";
 import { thisDevice } from "./run";
@@ -29,7 +30,7 @@ export function stateOf(m: Manifest, id: string, now: number, mine?: { online: b
 const TONE: Record<DeviceState, string> = { synced: "text-emerald-700", waiting: "text-amber-700", offline: "text-slate-500", revoked: "text-red-700" };
 
 export default function MyDevices() {
-  const { t, i18n } = useTranslation(), online = useOnline(), [err, setErr] = useState(""), [busy, setBusy] = useState(""), [gone, setGone] = useState(""), [leave, setLeave] = useState(false);
+  const { t, i18n } = useTranslation(), online = useOnline(), [err, setErr] = useState(""), [busy, setBusy] = useState(""), [gone, setGone] = useState(""), [leave, setLeave] = useState(false), [code, setCode] = useState(false);
   const data = useLiveQuery(async () => {
     const [me, m, pending, active] = await Promise.all([thisDevice(), getMeta<Manifest | null>("manifest", null), waitingCount(db), getKV<string | null>("cloud.active", null)]);
     return { me, m: m ?? emptyManifest(), pending, cloud: !!active && active !== "folder" };
@@ -78,7 +79,9 @@ export default function MyDevices() {
         <div className="flex flex-wrap gap-2 pt-1">
           <Button variant="subtle" onClick={lockAll}><AppIcon n="lock" /> {t("devices.lockNow")}</Button>
           <Button variant="subtle" className="!border-red-200 !text-red-700 hover:!bg-red-50" onClick={() => setLeave(true)}>{t("devices.leave.title")}</Button>
+          {cloud && !code && !gone && <Button variant="subtle" onClick={() => setCode(true)}><AppIcon n="key" /> {t("devices.code.change")}</Button>}
         </div>
+        {code && <NewCode dropOld={false} onDone={() => setCode(false)} />}
       </div>
       {leave && <Suspense fallback={null}><LeaveDialog onClose={() => setLeave(false)} /></Suspense>}
     </Card>
@@ -100,25 +103,39 @@ function DeviceName({ name, label, onSave }: { name: string; label: string; onSa
 
 /** After a removal: a new code, for a device that was lost. */
 function Removed({ name, onDone }: { name: string; onDone: () => void }) {
-  const { t } = useTranslation(), [open, setOpen] = useState(false), [a, setA] = useState(""), [b, setB] = useState(""), [err, setErr] = useState(""), [busy, setBusy] = useState(false), [done, setDone] = useState(false);
-  async function save(e: React.FormEvent) {
-    e.preventDefault(); setErr(""); if (a.length < 6) return setErr(t("lock.tooShort")); if (a !== b) return setErr(t("lock.mismatch"));
-    setBusy(true); try { await changeCode(a); setDone(true); } catch (x) { setErr(`${t("devices.code.later")} ${t(`cloud.err.${cloudErrorKind(x)}`)}`); } finally { setBusy(false); setA(""); setB(""); }
-  }
+  const { t } = useTranslation(), [open, setOpen] = useState(false);
   return (
     <div data-removed className="space-y-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm">
       <p>{t("devices.removedNow", { name })}</p>
-      {done ? <><Alert tone="success">{t("devices.code.done")}</Alert><Button variant="subtle" onClick={onDone}>{t("common.close")}</Button></> : !open ? (
-        <div className="flex flex-wrap gap-2"><Button onClick={() => setOpen(true)}><AppIcon n="key" /> {t("devices.code.offer")}</Button><Button variant="ghost" onClick={onDone}>{t("devices.code.skip")}</Button></div>
-      ) : (
-        <form onSubmit={(e) => void save(e)} className="space-y-3">
-          <p className="text-xs text-slate-600">{t("devices.code.hint")}</p>
-          <Field label={t("devices.code.next")}><Input type="password" autoComplete="new-password" value={a} onChange={(e) => setA(e.target.value)} className="text-base sm:text-sm" /></Field>
-          <Field label={t("lock.confirm")}><Input type="password" autoComplete="new-password" value={b} onChange={(e) => setB(e.target.value)} className="text-base sm:text-sm" /></Field>
-          {err && <Alert tone="error">{err}</Alert>}
-          <Button type="submit" disabled={busy}>{t(busy ? "common.syncing" : "devices.code.save")}</Button>
-        </form>
-      )}
+      {open ? <NewCode dropOld onDone={onDone} /> : <div className="flex flex-wrap gap-2"><Button onClick={() => setOpen(true)}><AppIcon n="key" /> {t("devices.code.offer")}</Button><Button variant="ghost" onClick={onDone}>{t("devices.code.skip")}</Button></div>}
     </div>
+  );
+}
+/** The new code; then the cloud is sealed again, and the new recovery key waits until the student has kept it, whatever happened with the cloud. */
+function NewCode({ dropOld, onDone }: { dropOld: boolean; onDone: () => void }) {
+  const { t } = useTranslation(), [a, setA] = useState(""), [b, setB] = useState(""), [drop, setDrop] = useState(dropOld), [err, setErr] = useState(""), [busy, setBusy] = useState(false), [key, setKey] = useState(""), [kept, setKept] = useState(false), [old, setOld] = useState<Awaited<ReturnType<typeof finishCode>> | null>(null);
+  const active = useLiveQuery(() => getKV<string | null>("cloud.active", null), [], null);
+  const finish = async () => { setBusy(true); setErr(""); try { setOld(await finishCode({ dropOld: drop })); } catch (x) { console.warn("new code", x); setErr(`${t(drop ? "devices.code.notDropped" : "devices.code.later")} ${t(`cloud.err.${cloudErrorKind(x)}`)}`); } finally { setBusy(false); } };
+  async function save(e: React.FormEvent) {
+    e.preventDefault(); setErr(""); if (a.length < 6) return setErr(t("lock.tooShort")); if (a !== b) return setErr(t("lock.mismatch"));
+    setBusy(true); try { setKey(await newCode(a)); } catch (x) { console.warn("new code", x); setErr(t("devices.code.failed")); setBusy(false); return; }
+    setA(""); setB(""); await finish();
+  }
+  if (key) return (
+    <div data-new-code className="space-y-3">
+      {busy ? <p role="status">{t("devices.code.sealing")}</p> : err ? <><Alert tone="error">{err}</Alert><Button variant="subtle" onClick={() => void finish()}>{t("devices.far.again")}</Button></> : <Alert tone="success">{t("devices.code.done")}{drop && old && old !== "kept" ? ` ${t(`devices.code.old_${old}`)}` : ""}</Alert>}
+      {kept ? <Button variant="subtle" disabled={busy} onClick={onDone}>{t("common.close")}</Button> : <><p className="font-semibold">{t("devices.code.recovery")}</p><RecoveryCode code={key} onSaved={() => setKept(true)} /></>}
+    </div>
+  );
+  return (
+    <form data-new-code onSubmit={(e) => void save(e)} className="space-y-3 text-sm">
+      <p className="text-xs text-slate-600">{t("devices.code.hint")}</p>
+      <Field label={t("devices.code.next")}><Input type="password" autoComplete="new-password" value={a} onChange={(e) => setA(e.target.value)} className="text-base sm:text-sm" /></Field>
+      <Field label={t("lock.confirm")}><Input type="password" autoComplete="new-password" value={b} onChange={(e) => setB(e.target.value)} className="text-base sm:text-sm" /></Field>
+      <label className="flex min-h-11 items-center gap-2"><input type="checkbox" data-drop-old className="h-4 w-4 shrink-0" checked={drop} disabled={busy} onChange={(e) => setDrop(e.target.checked)} />{t("devices.code.drop")}</label>
+      <p className="text-xs text-slate-600">{t("devices.code.dropHint")}{active === "dropbox" || active === "onedrive" ? ` ${t("devices.code.dropBin")}` : ""}</p>
+      {err && <Alert tone="error">{err}</Alert>}
+      <div className="flex flex-wrap gap-2"><Button type="submit" disabled={busy}>{t(busy ? "common.loading" : "devices.code.save")}</Button><Button variant="ghost" disabled={busy} onClick={onDone}>{t("common.cancel")}</Button></div>
+    </form>
   );
 }

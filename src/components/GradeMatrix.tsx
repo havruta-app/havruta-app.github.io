@@ -28,7 +28,7 @@ export function GradeMatrix({ parts, minExam }: { parts: Scored[]; minExam?: num
         {[5, 10].map((s) => <button key={s} type="button" onClick={() => setStep(s)} className={`rounded-lg px-2 py-0.5 ${step === s ? "bg-brand-700 text-white" : "ring-1 ring-slate-200"}`}>{s}</button>)}
       </div>
       <div className="relative mt-2 max-w-full overflow-x-auto">
-        <table className={`w-full ${m.assumptions.length ? "min-w-[22rem]" : ""} border-separate border-spacing-0.5 text-center text-xs tabular-nums`}>
+        <table className={`w-full ${m.assumptions.length ? "min-w-[22rem]" : ""} border-separate text-center text-xs tabular-nums`} style={{ borderSpacing: 2 }}>
           <thead>
             <tr>
               <th scope="col" className="px-1 text-start font-medium text-slate-500">{t("analytics.examCol")}</th>

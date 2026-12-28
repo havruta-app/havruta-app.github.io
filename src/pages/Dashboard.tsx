@@ -32,6 +32,7 @@ import { useLens } from "../grades/degreeStore";
 import { DegreeSwitch, DegreeTag, DegreesButton, SemestersButton } from "../components/Degrees";
 import { Greeting } from "../greeting/Greeting";
 import { currentSemester, semLabel, teachingWeek } from "../util/semester";
+import "../components/touches.css";
 
 const FirstSyncCard = lazy(() => import("../components/FirstSyncCard"));
 const SessionPill = lazy(() => import("../components/SessionMode").then((m) => ({ default: m.SessionPill })));

@@ -17,6 +17,7 @@ import { go } from "../components/hooks";
 import { AppIcon } from "../components/ui/AppIcons";
 
 import { GroupView } from "./GroupView";
+import "../components/touches.css";
 
 export function GroupsPage({ groupId }: { groupId?: string }) {
   const { t } = useTranslation();

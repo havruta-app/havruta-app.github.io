@@ -107,6 +107,12 @@ export const dropbox: CloudProvider = {
     if (await isConflict(res)) throw new CloudConflict();
     if (!res.ok) throw new Error(`Dropbox ${res.status} ${await errorTag(res)}`);
   },
+  async remove(name) {
+    const res = await api("https://api.dropboxapi.com/2/files/delete_v2", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ path: `/${name}` }) });
+    if (res.ok) return true;
+    const why = await errorTag(res); if (res.status === 409 && /not_found/.test(why)) return false;
+    throw new Error(`Dropbox ${res.status} ${why}`);
+  },
   async putFile(name, data) {
     const res = await api("https://content.dropboxapi.com/2/files/upload", {
       method: "POST",

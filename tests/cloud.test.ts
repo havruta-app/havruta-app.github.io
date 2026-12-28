@@ -105,6 +105,13 @@ describe("dropbox provider", () => {
     expect(String(tokenCall.init.body)).not.toContain("secret");
     expect(calls.filter((c) => c.url.endsWith("/oauth2/token")).length).toBe(1); // access token cached
   });
+  it("deletes an old backup file: gone, never there, or an error that is told", async () => {
+    let answer = () => new Response("{}"); const asked: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit) => { if (url.endsWith("/oauth2/token")) return new Response(JSON.stringify({ access_token: "acc", expires_in: 14400 })); asked.push(`${url.split("/2/")[1]} ${String(init.body)}`); return answer(); }));
+    expect(await dropbox.remove!("havruta-vault.json")).toBe(true); expect(asked).toEqual(['files/delete_v2 {"path":"/havruta-vault.json"}']);
+    answer = () => new Response('{"error_summary":"path_lookup/not_found/"}', { status: 409 }); expect(await dropbox.remove!("havruta-vault.json")).toBe(false);
+    answer = () => new Response('{"error_summary":"too_many_write_operations/"}', { status: 409 }); await expect(dropbox.remove!("havruta-vault.json")).rejects.toThrow("409");
+  });
   it("lists, sends and brings PDFs as real files, page after page", async () => {
     const f = (n: string) => ({ ".tag": "file", path_display: `/summaries/חדו״א/${n}`, path_lower: `/summaries/חדו״א/${n.toLowerCase()}`, rev: `r-${n}`, size: 7, server_modified: "2026-12-20T10:00:00Z" }), args: unknown[] = [];
     vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit) => {

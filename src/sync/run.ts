@@ -14,7 +14,7 @@ import { isDemo } from "../demo/mode";
 import i18n, { i18nReady } from "../i18n";
 import { backoffMs } from "./backoff";
 import { FilesSync } from "./blobs";
-import { describe, getMeta, me, setMeta, type Me } from "./device";
+import { CHECK, describe, getMeta, me, setMeta, type Me } from "./device";
 import { MANIFEST, Revoked, Stopped, SyncEngine, vaultInCloud, type Result, type ShardStore } from "./engine";
 import { oldKey } from "./join";
 import { dirtyShards, stampNotes, stampShard } from "./local";
@@ -64,6 +64,8 @@ async function once(p: CloudProvider, o: Opts): Promise<SyncResult> {
   try {
     if (!o.only) await captureLook();
     let k = await kit(p); await settleIn(`${p.id}|${await p.connected()}`);
+    if (await getMeta(CHECK, 0)) { await bare(k).look(); await setMeta(CHECK, 0); } // nothing before the cloud says it is still one of the devices
+    const plain = k.store; k = { ...k, store: { get: (x) => plain.get(x), put: (...x) => plain.put(...x), remove: (x) => plain.remove(x), putOnce: async (...x) => { if (engine?.halted) throw new Stopped(); return plain.putOnce(...x); } } }; // a file on its way stops too
     const foreign = async () => { await setKV(FOREIGN, p.id); await say({ state: "foreign" }); return { ...none, foreign: true }; };
     if (!(await getMeta("joined", 0))) {
       if (!(await k.store.get(MANIFEST)) && !(await vaultInCloud(k.store)) && (await importV1(p, o.replace)) === "foreign") return await foreign();
@@ -82,7 +84,7 @@ async function once(p: CloudProvider, o: Opts): Promise<SyncResult> {
     await afterwards(r, k, had);
     const out: SyncResult = { pulled: r.pulled.length > 0, foreign: false };
     if (files) out.files = { up: files.up, down: files.down, gone: files.gone, skipped: files.skipped };
-    if (!o.quiet || Date.now() - (await getMeta("heavyAt", 0)) > HEAVY) await heavy(p, out);
+    if (!(await getMeta(CHECK, 0)) && (!o.quiet || Date.now() - (await getMeta("heavyAt", 0)) > HEAVY)) await heavy(p, out);
     await db.syncOutbox.clear();
     await say({ state: "ok", ...(r.bad.length ? { bad: r.bad } : {}) });
     const w = await line(k.keys, k.me.id); if (w && r.pushed.length) await announce(w, k.keys, k.me.id, r);
@@ -123,7 +125,7 @@ async function heavy(p: CloudProvider, out: SyncResult) {
 }
 
 /** An engine that only reads and changes the list of devices. */
-export const bare = (k: Kit) => new SyncEngine({ db, store: k.store, keys: k.keys, id: k.me.id, device: () => k.me, wrap: async () => null, copyTitle });
+export const bare = (k: Kit) => new SyncEngine({ db, store: k.store, keys: k.keys, id: k.me.id, device: () => k.me, wrap: async () => null, oldKey, copyTitle });
 
 /* ---------- Removed from another device ---------- */
 
@@ -137,6 +139,17 @@ export async function removedHere(by = "") {
   const p = await activeProvider().catch(() => null); if (p) await (await import("./devices")).signOut(p, 2500);
   vault.lock(); await (await import("../db/wipe")).wipeDevice({ everything: true, removed: true });
 }
+
+/** Asks the cloud whether this device was removed. True: it wasn't. If it was, everything is deleted here. False: no answer, so nothing may go up yet. */
+export async function verify(): Promise<boolean> {
+  try {
+    const p = await activeProvider(); if (!p || !navigator.onLine || !(await p.silentReady())) return false;
+    const k = await kit(p); let late: ReturnType<typeof setTimeout> | undefined;
+    try { await Promise.race([bare(k).look(), new Promise((_, no) => { late = setTimeout(() => no(new Error("offline")), ANSWER); })]); } finally { clearTimeout(late); }
+    await setMeta(CHECK, 0); return true;
+  } catch (e) { if (e instanceof Revoked) await removedHere(e.by); return false; }
+}
+const ANSWER = 15_000;
 
 /* ---------- Live messages ---------- */
 
@@ -153,9 +166,12 @@ async function hear(m: Ping, id: string) {
   if (m.type === "revoke") {
     if (m.targetDeviceId !== id) return;
     engine?.stop(); // nothing more goes out while it is checked
-    // The cloud has the last word, when it can be reached: a device that was itself removed must not be able to wipe the others.
-    try { if (!(await (await activeProvider())?.silentReady())) throw new Error("offline"); await bare(await kit()).look(); engine?.resume(); }
-    catch (e) { await removedHere(e instanceof Revoked ? e.by : m.deviceId); }
+    // The message alone deletes nothing: whoever holds a removed device could send one. Only the list in the cloud decides.
+    const asked = await getMeta(CHECK, 0); await setMeta(CHECK, asked || Date.now());
+    if (await verify()) return go();
+    // No answer now: locked, and nothing goes up until there is one. Once for each question, so repeating the message can't keep the student out.
+    if (asked || leaving || !vault.isUnlocked()) return;
+    (await import("./office")).lockAll(); await i18nReady; (await import("../components/fx")).toast(i18n.t("devices.checking"), 12_000);
     return;
   }
   const known = m.shard ? (await getMeta<Record<string, { rev: number }>>("known", {}))[m.shard] : undefined;

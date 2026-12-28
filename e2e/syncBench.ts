@@ -3,7 +3,7 @@ import type { Browser, BrowserContextOptions, Page, Route, WebSocketRoute } from
 import { expect } from "./fixtures";
 
 export class Bench {
-  files = new Map<string, { bytes: Buffer; rev: string }>(); /** Every file that was written, in order, with the device. */ writes: { path: string; by: string }[] = []; /** Every request to the cloud or a relay. */ asked: string[] = []; offline = new Set<string>();
+  files = new Map<string, { bytes: Buffer; rev: string }>(); /** Every file that was written, in order, with the device. */ writes: { path: string; by: string }[] = []; /** Every request to the cloud or a relay. */ asked: string[] = []; offline = new Set<string>(); /** No cloud, but live messages arrive. */ noCloud = new Set<string>();
   private n = 0; private socks = new Set<{ ws: WebSocketRoute; subs: Map<string, { kinds?: number[] }[]> }>();
   json<T>(path: string): T { return JSON.parse(this.files.get(path.toLowerCase())!.bytes.toString("utf8")) as T; }
 
@@ -22,7 +22,7 @@ export class Bench {
     await context.route(/^https:\/\/(?!localhost)/, (r) => (new URL(r.request().url()).hostname.endsWith("dropboxapi.com") ? r.fallback() : r.abort()));
     await context.route(/^https:\/\/(api|content)\.dropboxapi\.com\//, async (r) => {
       const q = r.request(), path = new URL(q.url()).pathname; if (q.method() === "OPTIONS") return r.fulfill({ status: 200, headers: cors });
-      this.asked.push(`${by} ${path}`); if (this.offline.has(by)) return r.abort("internetdisconnected");
+      this.asked.push(`${by} ${path}`); if (this.offline.has(by) || this.noCloud.has(by)) return r.abort("internetdisconnected");
       const arg = JSON.parse(q.headers()["dropbox-api-arg"] ?? (path.startsWith("/2/files") ? q.postData() : null) ?? "{}") as { path?: string; mode?: string | { update?: string } }, key = (arg.path ?? "").toLowerCase(), f = this.files.get(key);
       if (path === "/oauth2/token") return json(r, { access_token: "t", expires_in: 14400, refresh_token: "r" }); if (path === "/2/auth/token/revoke") return json(r, null); if (path === "/2/users/get_current_account") return json(r, { name: { display_name: "Student" } });
       if (path === "/2/files/download") return f ? r.fulfill({ status: 200, headers: { ...cors, "Dropbox-API-Result": JSON.stringify({ rev: f.rev }) }, body: f.bytes }) : json(r, { error_summary: "path/not_found/" }, 409);
@@ -30,7 +30,7 @@ export class Bench {
         const update = typeof arg.mode === "object" ? arg.mode.update : undefined; if ((arg.mode === "add" && f) || (update && f?.rev !== update)) return json(r, { error_summary: "path/conflict/file/" }, 409);
         const rev = `r${++this.n}`; this.files.set(key, { bytes: q.postDataBuffer() ?? Buffer.alloc(0), rev }); this.writes.push({ path: key, by }); return json(r, { rev, path_display: arg.path });
       }
-      if (path === "/2/files/delete_v2") { this.files.delete(key); return json(r, {}); }
+      if (path === "/2/files/delete_v2") return this.files.delete(key) ? json(r, {}) : json(r, { error_summary: "path_lookup/not_found/" }, 409);
       if (path === "/2/files/get_metadata") return f ? json(r, { rev: f.rev, size: f.bytes.length }) : json(r, { error_summary: "path/not_found/" }, 409);
       if (/list_folder/.test(path)) return json(r, { entries: [], has_more: false, cursor: "c" });
       return json(r, { error_summary: "path/not_found/" }, 409);

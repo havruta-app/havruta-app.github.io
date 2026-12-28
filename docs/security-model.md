@@ -22,14 +22,15 @@ Havruta has no server. Everything runs in the student's browser, and the only pa
 
 ### Sync between devices (v2)
 
-With Google Drive, Dropbox or OneDrive and a vault, the above is replaced by files under `Havruta/Sync/v2/` (`src/sync/`). The points above still hold for a local folder, for a device with no code, and for the v1 file, which stays in the cloud as it was.
+With Google Drive, Dropbox or OneDrive and a vault, the above is replaced by files under `Havruta/Sync/v2/` (`src/sync/`). The points above still hold for a local folder, for a device with no code, and for the v1 file, which stays in the cloud as it was until the student has it deleted.
 
 - **Sealed:** every shard and file is AES-GCM-256 with a key derived (HKDF) from the vault's key, with the shard's name and version bound to it.
 - **Readable by whoever opens the cloud account:** `manifest.json` (device names, kinds, office mode, sync times, shard names including note ids) and file sizes and times. The vault shard's header holds the wrapped key, as good as the code that wraps it.
 - **Live messages:** an ephemeral Nostr event signed by a key derived from the vault. Relays see that key, the time and the IP address; which shard or device it is about is encrypted.
 - **Removing a device:** it stops writing and deletes everything when it hears of it or next reads the manifest. A device that is locked, off or modified doesn't: it can't be forced. So the app also suggests replacing the code (a new key for everything written from then on) and disconnecting the device in the cloud account.
-- **Replacing the code:** what the removed device already had, and the v1 file, still open with the old one. The recovery key must be made again.
-- **A removal message with no cloud to check it against is trusted.** Someone holding a removed device's key could therefore make another device of the student's, one that can't reach the cloud at that moment, delete its local copy.
+- **Replacing the code:** what the removed device already had still opens with the old one. A new recovery key is made and shown at the end, and the old one stops working. The backup file of older versions (v1) opens with the old code, so the student can have it deleted (ticked in advance after a removal). That happens only after every shard in the cloud was opened with the new key. Dropbox and OneDrive keep deleted files in a bin for a while, and earlier versions of the shards in their history.
+- **A removal message deletes nothing by itself.** The device stops sending and reads `manifest.json`; only a removal written there deletes. With no answer from the cloud it locks, and sends nothing until it gets one, so a forged message can at most lock a device once and hold its sync until the cloud answers.
+- **A removed device can't remove others through the app,** and a removal signed by a device already known to be removed is ignored. This isn't a signature: `manifest.json` is plain, so whoever can still write to the cloud account can sign as a device that wasn't removed. That is why a lost device should also be disconnected in the cloud account.
 - **Google:** leaving a computer forgets the access there, and it ends by itself within the hour. Revoking it would disconnect the student's other devices too.
 - **Never synced:** staff tools' data, the admin key, cloud sign-ins, folder permissions, the demo.
 

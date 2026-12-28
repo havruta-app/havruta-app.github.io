@@ -43,6 +43,19 @@ export function mergeManifest(a: Manifest, b: Manifest): Manifest {
   for (const [k, s] of Object.entries(b.shards)) { const c = out.shards[k]; if (!c || s.rev > c.rev || (s.rev === c.rev && s.updatedAt > c.updatedAt)) out.shards[k] = s; }
   return out;
 }
+/**
+ * Leaves out a removal signed by a device that was itself removed before it: such a device has no say about the others. `was`: the list
+ * as this device last saw it, which a changed date can't fool.
+ */
+export function honest(m: Manifest, was?: Manifest | null): Manifest {
+  const out: Manifest = { ...m, devices: { ...m.devices } };
+  const gone = (id: string) => was?.devices[id]?.revokedAt, since = (id: string) => gone(id) ?? (gone(m.devices[id]?.revokedBy ?? "") ? undefined : m.devices[id]?.revokedAt);
+  for (const [id, d] of Object.entries(m.devices)) {
+    if (!d.revokedAt || gone(id)) continue; const by = d.revokedBy ?? "", at = since(by);
+    if (gone(by) || (at && at < d.revokedAt)) { const { revokedAt: _a, revokedBy: _b, ...rest } = d; out.devices[id] = rest; }
+  }
+  return out;
+}
 export const activeDevices = (m: Manifest) => Object.entries(m.devices).filter(([, d]) => !d.revokedAt && !d.leftAt);
 /** A mark of deletion is dropped once every device has synced after it (with room for clocks that disagree), or after 30 days. */
 export function everyoneKnows(m: Manifest, deletedAt: number, now: number): boolean {

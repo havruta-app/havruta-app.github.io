@@ -22,7 +22,7 @@ const clean = (x: Index | undefined): Index => Object.fromEntries(Object.entries
 const join = (a: Index, b: Index) => { const out = { ...a }; for (const [id, e] of Object.entries(b)) if (e.at >= (out[id]?.at ?? 0)) out[id] = e; return out; };
 
 export async function syncPdfs(p: CloudProvider, now = Date.now()): Promise<PdfsState | null> {
-  if (isDemo() || !p.listPdfs || !p.putPdf || !p.getPdf || !(await getKV<boolean>(PDFS_ON, false))) return null;
+  if (isDemo() || !p.listPdfs || !p.putPdf || !p.getPdf || !(await getKV<boolean>(PDFS_ON, false))) return null; await (await import("../sync/device")).mayWrite();
   const r: PdfsState = { at: now, count: 0, bytes: 0, up: 0, down: 0, copies: 0, skipped: 0 };
   const there = new Map((await p.listPdfs()).filter((x) => SAFE_PATH.test(x.path)).map((x) => [x.path.normalize("NFC").toLowerCase(), x]));
   const list = await p.read<Index>(PDFS_INDEX), index = clean(list?.data), mine: Index = {}, seen = { ...(await getKV<Seen>(seenKey(p), {})) };

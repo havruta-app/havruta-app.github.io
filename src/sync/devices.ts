@@ -1,19 +1,19 @@
 /** What the student does about their devices: a name, taking one off from far away, and leaving this one. */
-import { activeProvider, syncNow } from "../cloud";
+import { activeProvider, BACKUP, syncNow, VAULT } from "../cloud";
 import type { CloudProvider } from "../cloud/types";
 import { vault } from "../crypto/vault";
 import { db } from "../db/db";
 import { isDemo } from "../demo/mode";
 import { describe } from "./device";
 import { replaceCode } from "./join";
-import { MANIFEST } from "./engine";
+import { MANIFEST, Revoked } from "./engine";
 import { waitingCount } from "./local";
 import type { Manifest } from "./manifest";
 import { ping, relayWire, type Wire } from "./nostrPing";
-import { bare, halt, kit, LOCK, setQuiet, thisDevice } from "./run";
+import { bare, halt, kit, LOCK, removedHere, setQuiet, thisDevice } from "./run";
 import { withTabLock } from "./tabs";
 
-const edit = (change: (m: Manifest) => Manifest) => withTabLock(LOCK, async () => { const k = await kit(); if (!(await k.store.get(MANIFEST))) throw new Error("NOT_YET"); /* never the first to write it: that is a whole sync, which looks for an older backup */ return { k, m: await bare(k).editManifest(change) }; }, { wait: true }).then((x) => x!);
+const edit = (change: (m: Manifest) => Manifest) => withTabLock(LOCK, async () => { const k = await kit(); if (!(await k.store.get(MANIFEST))) throw new Error("NOT_YET"); /* never the first to write it: that is a whole sync, which looks for an older backup */ return { k, m: await bare(k).editManifest(change) }; }, { wait: true }).then((x) => x!, async (e) => { if (e instanceof Revoked) await removedHere(e.by); throw e; }); // removed itself: it has no say about the others
 const with_ = (m: Manifest, id: string, o: Partial<Manifest["devices"][string]>): Manifest => (m.devices[id] ? { ...m, devices: { ...m.devices, [id]: { ...m.devices[id], ...o } } } : m);
 
 /** Another device's name, from here. It takes it at its next sync. */
@@ -29,9 +29,19 @@ export async function removeDevice(id: string, wire?: Wire): Promise<void> {
   const { k } = await edit((m) => with_(m, id, { revokedAt: now, revokedBy: me }));
   const w = wire ?? (await relayWire().catch(() => null)); if (w) await ping(w, k.keys, { type: "revoke", deviceId: me, targetDeviceId: id, ts: now });
 }
-/** A new code with a new key: what is written from now on can't be read with the old one. */
-export async function changeCode(pin: string): Promise<void> {
-  await withTabLock(LOCK, () => replaceCode(pin), { wait: true }); const p = await activeProvider(); if (p) await syncNow(p);
+/** A new code with a new key: what is written from now on can't be read with the old one. Gives the new recovery key, which is shown once; the old one no longer opens anything here. */
+export const newCode = async (pin: string): Promise<string> => (await withTabLock(LOCK, async () => { await replaceCode(pin); return vault.createRecoveryKey(); }, { wait: true }))!;
+/**
+ * Seals the cloud again with the new key. With `dropOld`, and only once every shard was opened with the new key, the backup of older
+ * versions is deleted too, because the old code opens it. Says whether there was one. Can be asked again when it fails.
+ */
+export async function finishCode(o: { dropOld?: boolean } = {}): Promise<"deleted" | "none" | "kept"> {
+  const p = await activeProvider(); if (!p?.store) return "kept";
+  const r = await syncNow(p); if (r.foreign) throw new Error("CONFLICT");
+  await withTabLock(LOCK, async () => bare(await kit(p)).sealAll(), { wait: true });
+  if (!o.dropOld || !p.remove) return "kept";
+  let any = false; for (const name of [VAULT, BACKUP]) any = (await p.remove(name)) || any;
+  return any ? "deleted" : "none";
 }
 
 export class NotSent extends Error { constructor(public why: unknown) { super("NOT_SENT"); } }

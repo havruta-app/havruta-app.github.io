@@ -51,6 +51,8 @@ export interface CloudProvider {
   read<T>(name: string): Promise<CloudFile<T> | null>;
   /** Write JSON. When etag is given and the remote changed, throws CloudConflict. */
   write(name: string, data: unknown, etag?: string): Promise<void>;
+  /** Deletes one of the backup files. False: there was none. */
+  remove?(name: string): Promise<boolean>;
   /** Save a user-visible text file under summaries/. */
   saveText(fileName: string, text: string): Promise<void>;
   /** The student's own files (cloud/files.ts): one binary file each, by a name of ours. getFile gives null when there is none. */

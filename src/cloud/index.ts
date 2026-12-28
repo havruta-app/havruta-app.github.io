@@ -154,12 +154,14 @@ export async function shareToCloud(file: File): Promise<Attachment> {
   const p = await activeProvider();
   if (!p || !(await p.connected())) throw new Error("NO_CLOUD");
   if (!p.shareFile) throw new Error("NO_SHARE");
+  await (await import("../sync/device")).mayWrite();
   return p.shareFile(file);
 }
 
 export async function saveToCloud(fileName: string, text: string): Promise<string> {
   const p = await activeProvider();
   if (!p || !(await p.connected())) throw new Error("NO_CLOUD");
+  await (await import("../sync/device")).mayWrite();
   await p.saveText(fileName, text);
   return p.name;
 }

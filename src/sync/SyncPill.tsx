@@ -12,7 +12,7 @@ import { useFocusTrap } from "../components/useFocusTrap";
 import { lockAll } from "./office";
 import { db, getKV } from "../db/db";
 import Clashes, { countClashes } from "./Clashes";
-import { getMeta } from "./device";
+import { CHECK, getMeta } from "./device";
 import { waitingCount } from "./local";
 import type { Status } from "./run";
 
@@ -27,13 +27,13 @@ export const toDevices = (id = "set-devices") => { sessionStorage.setItem("havru
 export default function SyncPill({ compact, children }: { compact?: boolean; children: ReactNode }) {
   const { t, i18n } = useTranslation(), online = useOnline(), [open, setOpen] = useState(false), [leave, setLeave] = useState(false), at = useRef<HTMLButtonElement>(null);
   const d = useLiveQuery(async () => {
-    const [active, status, pending, office, last] = await Promise.all([getKV<string | null>("cloud.active", null), getMeta<Status | null>("status", null), waitingCount(db), getMeta("officeMode", false), getKV("cloud.lastSync", 0)]), clashes = await countClashes();
-    return { active, cloud: !!active && active !== "folder" && !!status, status, pending, office, last, clashes };
+    const [active, status, pending, office, last, check] = await Promise.all([getKV<string | null>("cloud.active", null), getMeta<Status | null>("status", null), waitingCount(db), getMeta("officeMode", false), getKV("cloud.lastSync", 0), getMeta(CHECK, 0)]), clashes = await countClashes();
+    return { active, cloud: !!active && active !== "folder" && !!status, status, pending, office, last, check, clashes };
   }, []);
   const [slow, setSlow] = useState(false), going = d?.status?.state === "syncing"; // most take a moment: only a longer one is worth saying
   useEffect(() => { const id = setTimeout(() => setSlow(going), going ? 700 : 0); return () => clearTimeout(id); }, [going]);
   if (!d || (!d.cloud && !d.office)) return <>{children}</>;
-  const s = d.status?.state, kind: Kind = !d.cloud ? "office" : !online ? "offline" : s === "foreign" || s === "paused" || s === "error" ? s : slow && going ? "syncing" : d.clashes ? "conflict" : d.pending ? "pending" : "synced";
+  const s = d.status?.state, kind: Kind = !d.cloud ? "office" : !online ? "offline" : d.check ? "paused" : s === "foreign" || s === "paused" || s === "error" ? s : slow && going ? "syncing" : d.clashes ? "conflict" : d.pending ? "pending" : "synced";
   const word = t(`devices.pill.${kind}`, { n: kind === "conflict" ? d.clashes : d.pending }), [icon, tone] = LOOK[kind];
   return (
     <>
@@ -44,7 +44,7 @@ export default function SyncPill({ compact, children }: { compact?: boolean; chi
       </button>
       {open && <Panel at={at.current!} onClose={() => setOpen(false)} title={word}>
         {d.last > 0 && d.cloud && <p className="text-xs text-slate-500 tabular-nums">{t("settings.lastSync", { date: formatDate(d.last, i18n.language) })}</p>}
-        <Why kind={kind} status={d.status} />
+        {d.check ? <p className="text-sm text-slate-700">{t("devices.pill.checkWhy")}</p> : <Why kind={kind} status={d.status} />}
         <Clashes onGo={() => setOpen(false)} />
         {d.cloud && kind !== "foreign" && <SyncButton quiet={kind === "conflict"} />}
         <Button variant="subtle" className="w-full" onClick={() => { setOpen(false); toDevices(kind !== "foreign" ? undefined : d.active === "gdrive" ? "set-google" : "set-cloud"); }}>{t(kind === "foreign" ? "devices.pill.enterCode" : "devices.title")}</Button>
