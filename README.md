@@ -75,7 +75,7 @@ Not yet tried on a real course or between real devices unless noted. Everything 
 | **Teaching staff** | Factor lab (grades in memory only, erased with the tab); a bank of grading comments; a live office-hours queue and a class pulse by QR, no account needed; a course check before the semester; clarification announcements from answered questions |
 | **Community** | Course starter pack by link (weights, rules, exam dates, topics, links; nothing personal; importing never overwrites what you set); course reviews and tips shared by all semesters, signed with a separate key per course, with an optional range of the final grade where no grades are published (a chart from 5 students); scholarship and volunteering hours with a monthly report |
 
-Staff tools, course reviews and the hours tracker can be switched off in Settings → Courses.
+Staff tools, course reviews and the hours tracker can be switched off in Settings → Institution and courses.
 
 ## Run
 
@@ -94,7 +94,7 @@ How the parts fit together: [`docs/architecture.md`](docs/architecture.md).
 
 ## Setup you do once
 
-All three cloud registrations are free. Each one gives a public ID (not a secret), which you put in a repository variable (Settings → Secrets and variables → Actions → Variables) so every visitor gets it. A user can also paste their own ID under Settings → Cloud → Advanced.
+All three cloud registrations are free. Each one gives a public ID (not a secret), which you put in a repository variable (Settings → Secrets and variables → Actions → Variables) so every visitor gets it. A user can also paste their own ID under Settings → Sync and devices → Cloud sync.
 
 1. **Google Drive** → variable `GOOGLE_CLIENT_ID`. In Google Cloud Console: create a project, enable the **Google Drive API**, configure the OAuth consent screen (External; scope `drive.file`), then Credentials → OAuth client ID → *Web application* with the authorized JavaScript origin `https://havruta-app.github.io`. The `drive.file` scope only lets Havruta see files it created, in a "Havruta" folder. For "sync to Google Calendar", also enable the **Google Calendar API** and add the scope `calendar.app.created` (it only touches the one calendar Havruta creates).
 2. **Dropbox** → variable `DROPBOX_APP_KEY`. In the Dropbox App Console: Create app → Scoped access → **App folder**. Permissions: `files.content.read`, `files.content.write`, `account_info.read`, and `sharing.write` (needed for file attachments in the feed). Redirect URI: `https://havruta-app.github.io/`. Enable "Allow public clients (Implicit Grant & PKCE)". Copy the App key.

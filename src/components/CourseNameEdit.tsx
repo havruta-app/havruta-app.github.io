@@ -107,17 +107,11 @@ export function CoursePrefsCard({ courses }: { courses: Course[] }) {
   const prefs = useCoursePrefs();
   const [editing, setEditing] = useState<Course | null>(null);
   const { multi } = useDegrees();
-  const [open, setOpen] = useState(() => localStorage.getItem("havruta.cprefs.open") !== "0");
   if (!courses.length) return null;
   return (
     <Card className="space-y-3">
-      <button type="button" onClick={() => setOpen((o) => { localStorage.setItem("havruta.cprefs.open", o ? "0" : "1"); return !o; })} aria-expanded={open}
-        className="flex w-full items-center gap-2 text-start">
-        <h2 className="font-semibold"><AppIcon n="clipboard" /> {t("cprefs.settingsTitle")}</h2>
-        <span className="text-xs text-slate-500">{t("cprefs.count", { count: courses.length, hidden: courses.filter((c) => isHidden(c.id, prefs)).length })}</span>
-        <span aria-hidden className={`ms-auto text-slate-500 transition-transform ${open ? "rotate-180" : ""}`}><AppIcon n="chevron" /></span>
-      </button>
-      {open && <><p className="text-sm text-slate-600">{t("cprefs.settingsHint")}</p>
+      <h2 className="font-semibold"><AppIcon n="clipboard" /> {t("cprefs.settingsTitle")} <span className="text-xs font-normal text-slate-500">{t("cprefs.count", { count: courses.length, hidden: courses.filter((c) => isHidden(c.id, prefs)).length })}</span></h2>
+      <p className="text-sm text-slate-600">{t("cprefs.settingsHint")}</p>
       <p className="text-xs text-slate-500">{!multi && <>{t("degrees.settingsHint")} </>}<DegreesButton multi={multi} /> <SemestersButton /></p>
       <ul className="divide-y divide-slate-100">
         {courses.map((c) => (
@@ -130,7 +124,7 @@ export function CoursePrefsCard({ courses }: { courses: Course[] }) {
             <button className="act" onClick={() => setEditing(c)}><AppIcon n="pencil" /> {t("cprefs.edit")}</button>
           </li>
         ))}
-      </ul></>}
+      </ul>
       {editing && <CourseNameDialog course={editing} onClose={() => setEditing(null)} />}
     </Card>
   );

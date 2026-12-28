@@ -325,3 +325,12 @@ export function downloadIcs(text: string, fileName = "havruta-deadlines.ics") {
 }
 
 export const siteUrl = () => `${location.origin}${location.pathname}`;
+
+/** Ask for notification permission (must come from a click) and turn reminders on. */
+export async function enable(): Promise<"granted" | "denied" | "unsupported"> {
+  if (!notificationsSupported()) return "unsupported";
+  const p = Notification.permission === "default" ? await Notification.requestPermission() : Notification.permission;
+  if (p !== "granted") return "denied";
+  await setKV("reminders.enabled", true);
+  return "granted";
+}

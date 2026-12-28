@@ -79,4 +79,6 @@ export async function another(page: Page, name: string, office = false) {
   const setup = page.locator("[data-device-setup]"); await expect(setup).toBeVisible({ timeout: 20_000 }); await setup.getByLabel("שם המכשיר").fill(name); if (office) await setup.getByRole("checkbox").click();
   await unlock(page); await expect(page.locator('[data-sync-pill="synced"]:visible').first()).toBeVisible({ timeout: 20_000 });
 }
+/** Settings, at one row of it, the way the rest of the app gets there. */
+export const toFold = async (page: Page, id: string) => { await page.evaluate((i) => { sessionStorage.setItem("havruta.scrollTo", `set-${i}`); location.hash = "#/"; location.hash = "#/settings"; }, id); await expect(page.locator(`#set-${id}-body`)).toBeVisible({ timeout: 15_000 }); };
 export const toSettings = async (page: Page) => { await page.evaluate(() => { sessionStorage.setItem("havruta.scrollTo", "set-devices"); location.hash = "#/"; location.hash = "#/settings"; }); await expect(page.locator("[data-my-devices]")).toBeVisible({ timeout: 15_000 }); };

@@ -1,6 +1,6 @@
 /** One student, several devices: everything syncs through a Dropbox and a relay that this test plays itself (syncBench.ts). */
 import { demoTable, enterDemo, expect, expectNoOverflow, go, pdf, settle, test } from "./fixtures";
-import { all, another, Bench, first, PIN, put, toSettings, unlock } from "./syncBench";
+import { all, another, Bench, first, PIN, put, toFold, toSettings, unlock } from "./syncBench";
 
 const M = "/sync/v2/manifest.json", phone = { viewport: { width: 360, height: 760 }, hasTouch: true, isMobile: true };
 type Dev = { name: string; officeMode: boolean; revokedAt?: number; leftAt?: number };
@@ -30,7 +30,7 @@ test("my devices: a name, office mode, removing one from afar, and leaving a com
   await B.page.getByRole("button", { name: "הבנתי" }).click(); await expect(B.page.locator("[data-removed-notice]")).toHaveCount(0); await B.page.reload(); await settle(B.page); await expect(B.page.locator("[data-removed-notice]")).toHaveCount(0);
   await expect(A.page.locator('[data-device="other"] [data-state="revoked"]')).toBeVisible(); await expect(A.page.locator("[data-removed]").getByRole("button", { name: /החלף PIN לכספת/ })).toBeVisible();
   // Leaving this computer: what waits goes first; when it can't, nothing is deleted.
-  await put(A.page, "notes", [note("late1", "נכתב רגע לפני היציאה")]); b.offline.add("A"); await A.page.getByRole("button", { name: "נתק ומחק הכול מהמחשב הזה" }).click(); const leave = A.page.locator("[data-leave-dialog]"); await expect(leave.getByRole("checkbox")).toBeChecked();
+  await put(A.page, "notes", [note("late1", "נכתב רגע לפני היציאה")]); await toFold(A.page, "data"); b.offline.add("A"); await A.page.getByRole("button", { name: "נתק ומחק הכול מהמחשב הזה" }).click(); const leave = A.page.locator("[data-leave-dialog]"); await expect(leave.getByRole("checkbox")).toBeChecked();
   await leave.getByRole("button", { name: "נתק ומחק" }).click(); await expect(leave).toContainText("לא נמחק כלום", { timeout: 40_000 }); expect((await all<N>(A.page, "notes")).length).toBe(1); b.offline.delete("A");
   await leave.getByRole("button", { name: "נתק ומחק" }).click(); await expect(A.page.getByRole("button", { name: /חברו את ה/ }).first()).toBeVisible({ timeout: 40_000 });
   await expect(tab.getByRole("button", { name: /חברו את ה/ }).first()).toBeVisible({ timeout: 20_000 }); // and it is empty in the other tab too
@@ -56,7 +56,7 @@ test("a lost device: with no cloud it locks and deletes nothing, then the cloud 
   await expect(box).toContainText("המפתח הישן כבר לא עובד"); await expect(box.locator("[data-recovery-code]")).toContainText(/[A-Z0-9]{5}-/); await expectNoOverflow(A.page, "the recovery key at 360"); await expect(box.getByRole("button", { name: "סגירה" })).toHaveCount(0);
   await box.getByLabel("שמרתי את המפתח במקום בטוח").check(); await box.getByRole("button", { name: "סגירה" }).click(); await expect(box).toHaveCount(0);
   // From the settings, with nothing lost: offered, not ticked.
-  await A.page.getByRole("button", { name: "החלף PIN לכספת" }).click(); await expect(A.page.locator("[data-drop-old]")).not.toBeChecked();
+  await toFold(A.page, "recovery"); await A.page.getByRole("button", { name: "החלף PIN לכספת" }).click(); await expect(A.page.locator("[data-drop-old]")).not.toBeChecked();
   expect([...A.errors, ...B.errors]).toEqual([]); await A.context.close(); await B.context.close();
 });
 
@@ -128,8 +128,8 @@ for (const sw of ["allow", "block"] as const) test(`removed while it has no netw
 });
 
 test("the code was replaced on another device: a short field for the new one, the recovery key behind a link, and it opens", async ({ browser }) => {
-  test.setTimeout(100_000); const b = new Bench(), A = await b.device(browser, "A"), B = await b.device(browser, "B", phone); await first(A.page); await another(B.page, "טאבלט"); await toSettings(A.page);
-  await A.page.getByRole("button", { name: "החלף PIN לכספת" }).click(); const box = A.page.locator("#set-devices"); for (const i of [0, 1]) await box.locator('input[type="password"]').nth(i).fill("newcode7"); await box.getByRole("button", { name: "החלפת הקוד" }).click(); await expect(box.locator("[data-recovery-code]")).toBeVisible({ timeout: 40_000 });
+  test.setTimeout(100_000); const b = new Bench(), A = await b.device(browser, "A"), B = await b.device(browser, "B", phone); await first(A.page); await another(B.page, "טאבלט"); await toFold(A.page, "recovery");
+  await A.page.getByRole("button", { name: "החלף PIN לכספת" }).click(); const box = A.page.locator("#set-recovery"); for (const i of [0, 1]) await box.locator('input[type="password"]').nth(i).fill("newcode7"); await box.getByRole("button", { name: "החלפת הקוד" }).click(); await expect(box.locator("[data-recovery-code]")).toBeVisible({ timeout: 40_000 });
   /* it hears by itself, soon after */ await expect(B.page.locator("[data-code-changed]")).toHaveText("קוד הכספת הוחלף במכשיר אחר. הזינו את הקוד החדש.", { timeout: 25_000 }); await expect(B.page.locator('form input')).toHaveCount(1); await expect(B.page.getByRole("button", { name: "שכחתם את הקוד? פתיחה עם מפתח שחזור" })).toBeVisible(); await expectNoOverflow(B.page, "the new code at 360");
   const f = B.page.locator('input[autocomplete="current-password"]'); await f.fill("wrong-one"); await f.press("Enter"); await expect(B.page.getByRole("alert").first()).toContainText("זה לא הקוד החדש"); await unlock(B.page, "newcode7"); await expect(B.page.locator('[data-sync-pill="synced"]:visible').first()).toBeVisible({ timeout: 20_000 });
   expect([...A.errors, ...B.errors]).toEqual([]); await A.context.close(); await B.context.close();

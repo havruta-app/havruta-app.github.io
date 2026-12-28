@@ -1,6 +1,6 @@
 /** Settings, my devices: every device that syncs with this cloud, and what can be done about each. */
 import { useLiveQuery } from "dexie-react-hooks";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { cloudErrorKind } from "../cloud/errors";
 import { useOnline } from "../components/hooks";
@@ -17,7 +17,6 @@ import { waitingCount } from "./local";
 import { behind, emptyManifest, type DeviceRow, type DeviceType, type Manifest } from "./manifest";
 import { thisDevice } from "./run";
 
-const LeaveDialog = lazy(() => import("./LeaveDialog"));
 const ICON: Record<DeviceType, string> = { desktop: "monitor", laptop: "window", tablet: "rect", phone: "phone" }, WEEK = 7 * 86_400_000, MONTH = 30 * 86_400_000;
 export type DeviceState = "synced" | "waiting" | "offline" | "revoked";
 /** `mine`: what is known of this device itself, which knows better than the list. */
@@ -30,7 +29,7 @@ export function stateOf(m: Manifest, id: string, now: number, mine?: { online: b
 const TONE: Record<DeviceState, string> = { synced: "text-emerald-700", waiting: "text-amber-700", offline: "text-slate-500", revoked: "text-red-700" };
 
 export default function MyDevices() {
-  const { t, i18n } = useTranslation(), online = useOnline(), [err, setErr] = useState(""), [busy, setBusy] = useState(""), [gone, setGone] = useState(""), [leave, setLeave] = useState(false), [code, setCode] = useState(false);
+  const { t, i18n } = useTranslation(), online = useOnline(), [err, setErr] = useState(""), [busy, setBusy] = useState(""), [gone, setGone] = useState("");
   const data = useLiveQuery(async () => {
     const [me, m, pending, active] = await Promise.all([thisDevice(), getMeta<Manifest | null>("manifest", null), waitingCount(db), getKV<string | null>("cloud.active", null)]);
     return { me, m: m ?? emptyManifest(), pending, cloud: !!active && active !== "folder" };
@@ -79,12 +78,8 @@ export default function MyDevices() {
         {me.officeMode && <Field label={t("devices.lockAfter")}><Select className="tabular-nums" value={me.lockAfter} onChange={(e) => void setThisDevice({ lockAfter: Number(e.target.value) })}>{OFFICE_MINUTES.map((n) => <option key={n} value={n}>{t("devices.minutes", { count: n })}</option>)}</Select></Field>}
         <div className="flex flex-wrap gap-2 pt-1">
           <Button variant="subtle" onClick={lockAll}><AppIcon n="lock" /> {t("devices.lockNow")}</Button>
-          <Button variant="subtle" className="!border-red-200 !text-red-700 hover:!bg-red-50" onClick={() => setLeave(true)}>{t("devices.leave.title")}</Button>
-          {cloud && !code && !gone && <Button variant="subtle" onClick={() => setCode(true)}><AppIcon n="key" /> {t("devices.code.change")}</Button>}
         </div>
-        {code && <NewCode dropOld={false} onDone={() => setCode(false)} />}
       </div>
-      {leave && <Suspense fallback={null}><LeaveDialog onClose={() => setLeave(false)} /></Suspense>}
     </Card>
   );
 }
@@ -113,7 +108,7 @@ function Removed({ name, onDone }: { name: string; onDone: () => void }) {
   );
 }
 /** The new code; then the cloud is sealed again, and the new recovery key waits until the student has kept it, whatever happened with the cloud. */
-function NewCode({ dropOld, onDone }: { dropOld: boolean; onDone: () => void }) {
+export function NewCode({ dropOld, onDone }: { dropOld: boolean; onDone: () => void }) {
   const { t } = useTranslation(), [a, setA] = useState(""), [b, setB] = useState(""), [drop, setDrop] = useState(dropOld), [err, setErr] = useState(""), [busy, setBusy] = useState(false), [key, setKey] = useState(""), [kept, setKept] = useState(false), [old, setOld] = useState<Awaited<ReturnType<typeof finishCode>> | null>(null);
   const active = useLiveQuery(() => getKV<string | null>("cloud.active", null), [], null);
   const finish = async () => { setBusy(true); setErr(""); try { setOld(await finishCode({ dropOld: drop })); } catch (x) { console.warn("new code", x); setErr(`${t(drop ? "devices.code.notDropped" : "devices.code.later")} ${t(`cloud.err.${cloudErrorKind(x)}`)}`); } finally { setBusy(false); } };

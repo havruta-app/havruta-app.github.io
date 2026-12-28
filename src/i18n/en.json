@@ -449,7 +449,7 @@
     "relays": "Nostr relays (one per line)",
     "proxy": "Personal Moodle proxy URL",
     "ads": "Ad manifest URL",
-    "data": "Data",
+    "data": "A file for this browser, not encrypted",
     "export": "Export backup file",
     "import": "Import backup file",
     "imported": "Imported.",
@@ -459,70 +459,184 @@
     "aboutBody": "Havruta runs entirely in your browser. No Havruta server stores your data.",
     "version": "Version",
     "advancedHint": "optional",
-    "sections": {
-      "profile": "Profile",
-      "reminders": "Reminders",
-      "cloud": "Cloud",
-      "ai": "AI",
-      "checks": "Checks",
-      "advanced": "Advanced",
-      "data": "Data",
-      "outbox": "Waiting to send",
-      "storage": "Storage on this device",
-      "notesapps": "Notes apps"
-    },
     "proxyHttps": "The address must start with https://. Any other address is ignored.",
     "proxyWarn": "A proxy sees every request that passes through it, including your Moodle token. Use only a personal proxy of your own, never someone else’s.",
     "proxyTemplate": "Ready Cloudflare Worker template",
-    "groups": {
-      "profile": {
-        "title": "Profile and look",
-        "desc": "Photo, nickname, status, language and appearance"
-      },
-      "courses": {
-        "title": "Courses",
-        "desc": "Short names and hidden courses"
-      },
-      "devices": {
-        "title": "Devices, cloud and backup",
-        "desc": "Phone pairing, Google Drive, OneDrive, Dropbox, recovery key and storage"
-      },
-      "reminders": {
-        "title": "Reminders and calendar",
-        "desc": "Deadline alerts and a live calendar on your phone"
-      },
-      "ai": {
-        "title": "AI",
-        "desc": "Your own key, provider and monthly budget"
-      },
-      "notesapps": {
-        "title": "Notes apps",
-        "desc": "Samsung Notes, Apple Notes, Goodnotes, Notion and a notes folder"
-      },
-      "checks": {
-        "title": "Checks and problems",
-        "desc": "Moodle and network checks, debug log and pending sends"
-      },
-      "advanced": {
-        "title": "Advanced",
-        "desc": "Feed relays, proxy, TURN for study rooms"
-      },
-      "data": {
-        "title": "Data",
-        "desc": "Export, import and delete"
-      }
-    },
-    "groupsHint": "Click a topic to open it.",
-    "openAll": "Open all",
-    "closeAll": "Close all",
     "noPrice": "We have no price list for this model. Fill in the prices from the provider's site above, and Havruta estimates the spend and keeps the budget. Without them the budget here does not stop requests, so set a spending limit in your account with the provider.",
-    "dataHint": "A file for restoring in this browser. Courses, notes and groups are written in it without encryption, so keep it to yourself. Grades and keys are encrypted. To move to a new device, use \"Backup to a file\" under \"Devices, cloud and backup\".",
+    "dataHint": "Courses, notes and groups are written in this file without encryption, so keep it to yourself. Grades and keys in it are encrypted, and open only in the vault that made it. To move to a new device, use the encrypted file above.",
     "importedNoGrades": "Imported, except for the grades: they are encrypted and open only in the vault the file was made in. They will come back with the next Moodle sync.",
     "price": {
       "in": "Input price (USD per million tokens)",
       "out": "Output price (USD per million tokens)"
     },
-    "estimated": "Estimated — editable. Check the price on OpenAI's site."
+    "estimated": "Estimated — editable. Check the price on OpenAI's site.",
+    "search": "Find a setting…",
+    "noHits": "No setting like that. Try another word.",
+    "danger": "Deletes everything Havruta keeps on this device. It can't be undone.",
+    "dangerCloud": "Deletes everything Havruta keeps on this device and disconnects it from the cloud. You can first send what is still waiting. The cloud and your other devices don't change.",
+    "code": "Vault code",
+    "codeHint": "The code opens Havruta on all your devices. If a device is lost, or someone saw the code, change it.",
+    "cardsLink": "Flashcards: how much you want to remember, and the pace",
+    "addPlace": "Connect another, or again",
+    "managePlaces": "Disconnect or refresh, by the courses",
+    "app": {
+      "installed": "Havruta is installed on this device.",
+      "byMenu": "You can install Havruta as an app: choose \"Install\" or \"Add to Home Screen\" in your browser's menu."
+    },
+    "see": {
+      "backup": "Backup with no cloud:",
+      "code": "Changing the code, and the recovery key:",
+      "leave": "Disconnecting this device and deleting what is on it:"
+    },
+    "cats": {
+      "general": "Profile and look",
+      "moodle": "Institution and courses",
+      "sync": "Sync and devices",
+      "reminders": "Notifications and calendar",
+      "tools": "AI and study tools",
+      "data": "Privacy and data"
+    },
+    "state": {
+      "courses_one": "One course",
+      "courses_other": "{{count}} courses",
+      "accounts_one": "One institution connected",
+      "accounts_other": "{{count}} institutions connected",
+      "noAccounts": "No institution connected yet",
+      "expired": "Needs a new sign-in",
+      "connected": "Connected",
+      "noCloud": "No cloud connected. Everything is on this device only",
+      "devices_one": "One device",
+      "devices_other": "{{count}} devices",
+      "outbox_one": "One action waiting to be sent",
+      "outbox_other": "{{count}} actions waiting to be sent",
+      "outboxNone": "Everything was sent",
+      "aiOn": "{{name}}, with your own key",
+      "aiOff": "Optional. Works with your own key",
+      "recoveryOn": "There is a code and a recovery key",
+      "recoveryOff": "There is a code, and no recovery key yet"
+    },
+    "folds": {
+      "profile": {
+        "title": "My profile",
+        "desc": "Picture, nickname and status",
+        "words": "name avatar photo"
+      },
+      "look": {
+        "title": "Language and look",
+        "desc": "Hebrew or English, light or dark, density",
+        "words": "dark mode night theme עברית"
+      },
+      "app": {
+        "title": "Havruta as an app",
+        "desc": "Installing it, and the number on its icon",
+        "words": "pwa install home screen badge"
+      },
+      "moodle": {
+        "title": "My institution and Moodle",
+        "desc": "Connecting, renewing and how the sync is doing",
+        "words": "university college extension login"
+      },
+      "courses": {
+        "title": "My courses",
+        "desc": "Short names, colors, hiding and bringing back",
+        "words": "hidden semester degree"
+      },
+      "modules": {
+        "title": "What the menu shows",
+        "desc": "Optional tools, campus, scholarship hours and reserve duty",
+        "words": "optional modules degree tree staff tools"
+      },
+      "checks": {
+        "title": "Checks and problems",
+        "desc": "Moodle and network checks, and a debug log",
+        "words": "bug not working debug"
+      },
+      "outbox": {
+        "title": "Waiting to send",
+        "desc": "Actions that go out when you are online",
+        "words": "outbox queue"
+      },
+      "advanced": {
+        "title": "Advanced servers",
+        "desc": "Feed relays, a proxy, and TURN for study rooms",
+        "words": "nostr cors"
+      },
+      "cloud": {
+        "title": "Cloud sync",
+        "desc": "Google Drive, OneDrive, Dropbox or a folder",
+        "words": "backup"
+      },
+      "google": {
+        "title": "Google: cloud and calendar together",
+        "desc": "One sign-in for sync and Google Calendar",
+        "words": "gcal"
+      },
+      "devices": {
+        "title": "My devices",
+        "desc": "Names, removing from afar and office mode",
+        "words": "phone tablet lost lock"
+      },
+      "pair": {
+        "title": "Connect your phone with a QR",
+        "desc": "Moves your connections in one scan, with no cloud",
+        "words": "pair scan code"
+      },
+      "reminders": {
+        "title": "What notifies you, and where",
+        "desc": "In the browser, on the phone and in Google Calendar",
+        "words": "reminders notifications push gcal"
+      },
+      "remindtimes": {
+        "title": "When to remind",
+        "desc": "How long before a deadline, a test and a calendar file",
+        "words": "reminders ics export hours"
+      },
+      "livecal": {
+        "title": "Live calendar on your phone",
+        "desc": "Moodle deadlines in the Google or Apple calendar",
+        "words": "webcal"
+      },
+      "ai": {
+        "title": "AI key",
+        "desc": "Provider, key and monthly budget",
+        "words": "claude openai gemini api"
+      },
+      "notesapps": {
+        "title": "Notes apps",
+        "desc": "Samsung Notes, Goodnotes, Notion and folders",
+        "words": "apple notes notability obsidian import"
+      },
+      "learned": {
+        "title": "Personal learning",
+        "desc": "What Havruta learned from you, and the review pace",
+        "words": "corrections classifier reset fsrs flashcards"
+      },
+      "recovery": {
+        "title": "My code and recovery key",
+        "desc": "Changing the code, and a key for when it's forgotten",
+        "words": "pin password vault"
+      },
+      "localbackup": {
+        "title": "Manual backup to a file",
+        "desc": "Save, restore, and copies of the last days",
+        "words": "export import json"
+      },
+      "storage": {
+        "title": "Storage on this device",
+        "desc": "How much is used and what can be freed",
+        "words": "cache memory space"
+      },
+      "usage": {
+        "title": "Anonymous statistics",
+        "desc": "What is counted, and turning it off",
+        "words": "privacy analytics tracking"
+      },
+      "data": {
+        "title": "Delete from this device",
+        "desc": "Everything Havruta keeps here",
+        "words": "reset wipe logout disconnect"
+      }
+    }
   },
   "ads": {
     "sponsored": "Sponsored",
@@ -626,7 +740,14 @@
       "wait": "The files go up at the next sync.",
       "failed": "The sync did not work. We will try again at the next one."
     },
-    "onedriveClosed": "If Microsoft asked for an administrator's approval, your institution blocks it. Use a personal Microsoft account, Google Drive, Dropbox or \"Folder on this computer\" instead."
+    "onedriveClosed": "If Microsoft asked for an administrator's approval, your institution blocks it. Use a personal Microsoft account, Google Drive, Dropbox or \"Folder on this computer\" instead.",
+    "what": "What syncs",
+    "more": "Disconnect, restore or change the cloud",
+    "other": "Another cloud",
+    "withCalendar": "Want your calendar in the same sign-in?",
+    "booksOn": "Your notebooks and their files are also kept as ordinary files in the cloud.",
+    "booksOff": "Notebooks can also be kept as ordinary files, on the computer or in the cloud.",
+    "booksGo": "In the notebooks"
   },
   "room": {
     "title": "Live study room",
@@ -649,7 +770,7 @@
       "failed": "Connection failed",
       "relay": "Connected, no voice or video"
     },
-    "failedHint": "The direct connection was blocked, probably by the network (common on university networks). The quickest fix is a phone hotspot. You can also set a TURN server under Settings → Network. The board, notes and chat go on, encrypted, through the public relays.",
+    "failedHint": "The direct connection was blocked, probably by the network (common on university networks). The quickest fix is a phone hotspot. You can also set a TURN server under Settings → Institution and courses → Advanced servers. The board, notes and chat go on, encrypted, through the public relays.",
     "timer": "Pomodoro timer",
     "focus": "Focus · {{min}} minutes",
     "break": "Break · {{min}} min",
@@ -716,7 +837,7 @@
     "controls": "Room controls",
     "inRoom_one": "1 in the room",
     "inRoom_other": "{{count}} in the room",
-    "relayHint": "This network blocks a direct connection between the devices. The board, timer, notes and chat still work, encrypted, a second or two behind. Pictures and PDFs on the board, voice, camera and screen sharing need a direct connection: try putting the devices on the same Wi-Fi, or set up a TURN server in Settings → Network.",
+    "relayHint": "This network blocks a direct connection between the devices. The board, timer, notes and chat still work, encrypted, a second or two behind. Pictures and PDFs on the board, voice, camera and screen sharing need a direct connection: try putting the devices on the same Wi-Fi, or set up a TURN server in Settings → Institution and courses → Advanced servers.",
     "devices_one": "1 device",
     "devices_other": "{{count}} devices"
   },
@@ -1555,7 +1676,7 @@
       "title": "The easiest start: Gemini, on its free tier",
       "s1": "Open Google AI Studio with a personal Google account.",
       "s2": "Press Create API key and copy the key.",
-      "s3": "Here, in Settings → AI, choose Google Gemini and paste it.",
+      "s3": "Here, in Settings → AI and study tools, choose Google Gemini and paste it.",
       "note": "The free tier has limits, and its terms change. Google may use text sent on it to improve its products. If you are asked for a credit card and don't want to pay, you can stop there."
     }
   },
@@ -1907,12 +2028,12 @@
       "OK": "Everything looks fine.",
       "BAD_URL": "The address is not valid. Copy it from the address bar while you are in Moodle, e.g. https://moodle.example.edu",
       "NOT_HTTPS": "The address must start with https://",
-      "UNREACHABLE": "The browser could not reach the site. Check the address and your connection. If the address is right, the institution probably blocks browser access (CORS): you can set a personal proxy in Settings → Advanced.",
+      "UNREACHABLE": "The browser could not reach the site. Check the address and your connection. If the address is right, the institution probably blocks browser access (CORS): you can set a personal proxy in Settings → Institution and courses → Advanced servers.",
       "NOT_MOODLE": "No Moodle was found at this address, or it is very old. Check the address: sometimes it ends with a folder such as /moodle.",
       "WS_OFF": "The institution doesn't support the Moodle app. You can connect through the Havruta extension on a computer, with your normal login.",
       "MOBILE_OFF": "The institution doesn't support the Moodle app. You can connect through the Havruta extension on a computer, with your normal login.",
       "MAINTENANCE": "The site is in maintenance mode. Try again later.",
-      "BLOCKED": "Some Moodle interfaces are blocked for browsers (CORS). You can set a personal proxy in Settings → Advanced.",
+      "BLOCKED": "Some Moodle interfaces are blocked for browsers (CORS). You can set a personal proxy in Settings → Institution and courses → Advanced servers.",
       "BROWSER_LOGIN": "This site logs in through the browser: use \"Connect without an extension\" (copy a link) or the extension.",
       "RELOGIN": "This site is set to log in \"inside the app\". If you have a Moodle password, try username and password. If you sign in through your institution’s login page, use connect-without-extension with sign out and sign in again.",
       "PASSWORD_LOGIN": "Sign in with your username and password."
@@ -3395,7 +3516,7 @@
     "count_other": "{{count}} courses · {{hidden}} hidden",
     "remove": "Delete course",
     "removeConfirm": "Delete \"{{name}}\" from Havruta? It won't show or sync from Moodle anymore. Your notes, cards and files stay. Nothing changes in Moodle itself. You can bring it back in Settings.",
-    "removed": "Course deleted. You can bring it back in Settings → Courses.",
+    "removed": "Course deleted. You can bring it back in Settings → Institution and courses.",
     "removedCount_one": "1 deleted course",
     "removedCount_other": "{{count}} deleted courses",
     "restore": "Restore",
@@ -6348,7 +6469,7 @@
     "needsExt": "Needs the browser extension, version 0.10.0 or later.",
     "open": {
       "title": "While Havruta is open",
-      "body": "Deadline reminders and new grades on this device. Turn on in the \"Deadline reminders\" card below."
+      "body": "Deadline reminders and new grades on this device. Choose when to remind in the next row."
     },
     "calendar": {
       "title": "Reminders from Google Calendar",
@@ -6391,9 +6512,9 @@
     "connecting": "Connecting…",
     "connected": "Connected. A first notification was sent to the phone.",
     "sent": "A notification was sent to the phone.",
-    "typeCode": "On the phone: Settings → Reminders → \"New grades and assignments from your computer\" → Connect. Type here the code it shows.",
+    "typeCode": "On the phone: Settings → Notifications and calendar → \"New grades and assignments from your computer\" → Connect. Type here the code it shows.",
     "codeLabel": "Code from the phone",
-    "showCode": "On the computer: Settings → Reminders → \"Notifications to your phone\" → Connect, and type there:",
+    "showCode": "On the computer: Settings → Notifications and calendar → \"Notifications to your phone\" → Connect, and type there:",
     "codeLife": "The code works for 10 minutes. Connecting again replaces a computer connected before.",
     "iosHome": "On iPhone, first add Havruta to the Home Screen (Share → Add to Home Screen) and open it from there.",
     "cant": "This browser can't receive notifications.",
@@ -6438,7 +6559,7 @@
     "here": "Continue on this phone without a computer (standalone / token)",
     "connectHint": "Easier on a computer. Send myself the link",
     "scanSteps": {
-      "show": "On the computer: Settings → Devices, cloud and backup → \"Show QR to connect your phone\".",
+      "show": "On the computer: Settings → Sync and devices → \"Show QR to connect your phone\".",
       "camera": "Open your phone's camera and scan the code. Havruta opens by itself.",
       "here": "Scan the code here, or with your phone's camera.",
       "code": "Type the 6 digits shown next to the code."
@@ -6484,7 +6605,7 @@
     "mail": "Want your university email too? It connects separately, through Outlook, and stays in your browser.",
     "mailLink": "Open Mail",
     "nextTitle": "Now bring it to your phone",
-    "nextSub": "Optional. It's always waiting in Settings → Devices, cloud and backup.",
+    "nextSub": "Optional. It's always waiting in Settings → Sync and devices.",
     "skip": "Skip, take me to my courses",
     "toCourses": "To my courses",
     "qr": "Connect the phone by QR",

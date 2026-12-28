@@ -4,6 +4,7 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { KB } from "../src/help/kb";
+import { CATS } from "../src/settings/map";
 import { TOUR_STEPS } from "../src/tour/steps";
 
 function files(dir: string): string[] {
@@ -18,7 +19,7 @@ const anchors = new Set([
 ]);
 const settingsIds = new Set([
   ...[...src.matchAll(/id="(set-[a-z0-9-]+)"/g)].map((m) => m[1]),
-  ...[...readFileSync("src/pages/SettingsPage.tsx", "utf8").matchAll(/\{ id: "([a-z0-9]+)", icon/g)].map((m) => `set-${m[1]}`),
+  ...CATS.flatMap((c) => c.folds.map((f) => `set-${f.id}`)),
 ]);
 
 describe("anchors", () => {

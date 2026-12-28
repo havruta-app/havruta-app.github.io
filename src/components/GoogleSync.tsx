@@ -27,7 +27,7 @@ const JoinVault = lazy(() => import("./JoinVault"));
 const connector = () => import("../cloud/google");
 const GAINS: [IconName, string][] = [["cloud", "backup"], ["calendar", "calendar"]];
 
-export default function GoogleSync({ onDone }: { onDone?: () => void }) {
+export default function GoogleSync({ onDone, compact }: { onDone?: () => void; /** In Settings, where the row around it already says what it is. */ compact?: boolean }) {
   const { t, i18n } = useTranslation();
   const [state, setState] = useState<{ ok: boolean; account: string | null } | null>(null);
   const [busy, setBusy] = useState<GoogleStep | null>(null);
@@ -60,7 +60,7 @@ export default function GoogleSync({ onDone }: { onDone?: () => void }) {
   const when = (n: number) => formatDate(n, i18n.language);
   return (
     <section data-google-sync aria-labelledby="gsync-title" className="card space-y-4 rounded-2xl bg-white p-5 shadow-sm">
-      <div>
+      {compact ? <p id="gsync-title" className="text-sm text-slate-600">{t("gsync.sub")}</p> : <><div>
         <h2 id="gsync-title" className="text-lg font-bold text-slate-900">{t("gsync.title")}</h2>
         <p className="text-sm text-slate-600">{t("gsync.sub")}</p>
       </div>
@@ -69,11 +69,11 @@ export default function GoogleSync({ onDone }: { onDone?: () => void }) {
           <li key={k} className="flex gap-3"><AppIcon n={icon} className="mt-0.5 text-lg text-brand-700" />
             <span><b className="font-semibold text-slate-900">{t(`gsync.${k}.title`)}</b><span className="block text-slate-600">{t(`gsync.${k}.body`)}</span></span></li>
         ))}
-      </ul>
+      </ul></>}
       {state.account && <p className="text-sm font-medium text-emerald-700"><AppIcon n="checkCircle" /> <bdi>{state.account}</bdi>
         <span className="block text-xs font-normal text-slate-500">{[last > 0 && t("gsync.lastBackup", { date: when(last) }), cal > 0 && t("gsync.lastCal", { date: when(cal) })].filter(Boolean).join(" · ")}</span></p>}
       {state.ok || isDemo()
-        ? <Button type="button" className="min-h-12 w-full text-base md:min-h-12" onPointerEnter={warm} onPointerDown={warm} onFocus={warm} disabled={!!busy} onClick={() => void connect()}><GoogleMark /> {t(busy ? `gsync.step.${busy}` : state.account ? "gsync.again" : "gsync.go")}</Button>
+        ? <Button type="button" className={compact ? "" : "min-h-12 w-full text-base md:min-h-12"} onPointerEnter={warm} onPointerDown={warm} onFocus={warm} disabled={!!busy} onClick={() => void connect()}><GoogleMark /> {t(busy ? `gsync.step.${busy}` : state.account ? "gsync.again" : "gsync.go")}</Button>
         : <p className="rounded-xl bg-slate-50 p-3 text-sm text-slate-600"><AppIcon n="info" /> {t("gsync.off")}</p>}
       {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
       {foreign && <Suspense fallback={null}><JoinVault provider={gdrive} onDone={(joined) => { setMsg({ tone: "success", text: t(joined ? "joinVault.joined" : "cloud.syncedMerged") }); onDone?.(); }} /></Suspense>}

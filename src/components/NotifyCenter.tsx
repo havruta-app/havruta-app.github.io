@@ -3,7 +3,7 @@ import { Suspense, lazy, useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useLiveQuery } from "dexie-react-hooks";
 import { getKV, setKV } from "../db/db";
-import { reminderSettings } from "../reminders";
+import { checkReminders, enable, reminderSettings } from "../reminders";
 import { isDemo } from "../demo/mode";
 import { browserFamily } from "../moodle/extensionLinks";
 import type { ExtStatus } from "../reminders/viaExtension";
@@ -55,6 +55,11 @@ export default function NotifyCenter() {
       if (on) { if (!(await m.turnOn(what))) setMsg(t("notify.refused")); } else await m.turnOff(what);
     } finally { setBusy(""); }
   };
+  /** While Havruta is open: the browser's own notifications. */
+  const here = async (on: boolean) => {
+    setMsg(""); if (!on) { await setKV("reminders.enabled", false); return; }
+    const r = await enable(); if (r !== "granted") setMsg(t(r === "denied" ? "remind.denied" : "remind.unsupported")); else await checkReminders((k, o) => t(k, o ?? {}) as string, i18n.language);
+  };
   const toggle = (what: "remind" | "watch") => ext !== "none" && ext && (
     <Button variant="subtle" disabled={!!busy} onClick={flip(what, !kv[what])}>{t(kv[what] ? "notify.turnOff" : "notify.turnOn")}</Button>
   );
@@ -65,7 +70,7 @@ export default function NotifyCenter() {
       <p className="text-sm text-slate-600">{t("notify.intro")}</p>
       {isDemo() && <Alert tone="info">{t("notify.demo")}</Alert>}
       <ul className="divide-y divide-slate-100">
-        <Row id="open" icon="bell" state={kv.open ? "on" : "off"}>{t("notify.open.body")}</Row>
+        <Row id="open" icon="bell" state={kv.open ? "on" : "off"} action={<Button variant="subtle" disabled={!!busy} onClick={() => void here(!kv.open)}>{t(kv.open ? "notify.turnOff" : "notify.turnOn")}</Button>}>{t("notify.open.body")}</Row>
         <Row id="calendar" icon="calendar" state={!cal.last ? "off" : cal.changed ? "act" : "on"}
           action={<Button variant="subtle" onClick={() => setDialog(true)}>{t(cal.last ? "notify.update" : "notify.connect")}</Button>}>
           {t("notify.calendar.body")}

@@ -7,20 +7,10 @@ import {
   reminderSettings, setOverride, siteUrl, upcoming, OVERRIDES_KEY, type DueItem, type OverrideReason,
 } from "../reminders";
 import { Alert, Button, Card, formatDate } from "./ui";
-import { badgeSupported, updateBadge } from "../pwa/badge";
 import { AppIcon } from "./ui/AppIcons";
 
 function useSettings() {
   return useLiveQuery(() => reminderSettings(), []) ?? { enabled: false, offsets: DEFAULT_OFFSETS };
-}
-
-/** Ask for notification permission (must come from a click) and turn reminders on. */
-async function enable(): Promise<"granted" | "denied" | "unsupported"> {
-  if (!notificationsSupported()) return "unsupported";
-  const p = Notification.permission === "default" ? await Notification.requestPermission() : Notification.permission;
-  if (p !== "granted") return "denied";
-  await setKV("reminders.enabled", true);
-  return "granted";
 }
 
 const REASONS: OverrideReason[] = ["miluim", "extension", "medical", "personal"];
@@ -71,28 +61,11 @@ export function ReminderSettings() {
   const s = useSettings();
   const [msg, setMsg] = useState<{ tone: "error" | "info" | "success"; text: string } | null>(null);
   const permission = notificationsSupported() ? Notification.permission : "unsupported";
-  const badge = useLiveQuery(() => getKV<boolean>("settings.appBadge", true), [], true);
 
   return (
     <Card className="space-y-3">
       <h2 className="font-semibold"><AppIcon n="bell" /> {t("remind.settings")}</h2>
       <p className="text-sm text-slate-600">{t("remind.intro")}</p>
-      <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" checked={s.enabled && permission === "granted"} onChange={async (e) => {
-          setMsg(null);
-          if (!e.target.checked) { await setKV("reminders.enabled", false); return; }
-          const r = await enable();
-          if (r !== "granted") setMsg({ tone: "error", text: r === "denied" ? t("remind.denied") : t("remind.unsupported") });
-          else await checkReminders((k, o) => t(k, o ?? {}) as string, i18n.language);
-        }} />
-        {t("remind.toggle")}
-      </label>
-      {badgeSupported() && (
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={badge} onChange={async (e) => { await setKV("settings.appBadge", e.target.checked); void updateBadge(); }} />
-          {t("remind.badge")}
-        </label>
-      )}
       <fieldset className="space-y-1">
         <legend className="text-sm font-medium">{t("remind.when")}</legend>
         <div className="flex flex-wrap gap-3">
