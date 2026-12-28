@@ -28,7 +28,7 @@
 .nb-badge { display: inline-flex; align-items: center; gap: .3rem; max-width: 100%; padding: .1rem .55rem; border-radius: 9rem; background: var(--course-bg); color: var(--course-text) !important; border: 1px solid var(--course-border); overflow-wrap: anywhere; }
 .nb-into { display: flex; align-items: center; gap: .35rem; font-size: .75rem; color: var(--color-slate-600); } .nb-into bdi { min-width: 0; flex: 1; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .nb-into button { min-width: 2.25rem; min-height: 2.25rem; }
 .nb-path { display: flex; flex-wrap: wrap; align-items: center; min-width: 0; font-size: .75rem; color: var(--color-slate-600); } .nb-path span { display: inline-flex; align-items: center; min-width: 0; } .nb-path i { opacity: .5; padding-inline: .1rem; } .nb-path button { max-width: 14rem; min-height: 1.75rem; padding-inline: .3rem; border-radius: .4rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .nb-path button:hover { background: var(--color-slate-100); color: var(--color-slate-900); }
-@media (pointer: coarse) { .nb-path button { min-height: 2.75rem; } }
+@media (pointer: coarse) { .nb-path button { min-height: 2.75rem; } .nb-side button[aria-haspopup="menu"] { min-width: 2.75rem; min-height: 2.75rem; } }
 .nb-empty { display: grid; justify-items: center; align-content: center; gap: .75rem; min-height: 50dvh; padding: 2rem 1rem; text-align: center; border: 1px dashed var(--color-slate-300); border-radius: 1rem; }
 .nb-studio.ps-pane { position: relative; inset: auto; height: calc(100dvh - 12rem); min-height: 28rem; overflow: hidden; border: 1px solid var(--color-slate-200); border-radius: 1rem; } html[data-ps-full] .nb-studio.ps-pane { position: fixed; inset: 0; height: auto; border: 0; border-radius: 0; }
 .nb-others { border-block-start: 1px solid var(--color-slate-200); font-size: .8125rem; } .nb-others summary { cursor: pointer; min-height: 2.25rem; display: flex; align-items: center; font-weight: 600; color: var(--color-slate-600); } .nb-others ul { max-height: 14rem; overflow-y: auto; }
@@ -46,4 +46,8 @@
 @media (min-width: 768px) { .bk-filters button { min-height: 2.25rem; } }
 .nb-files { max-height: 50dvh; overflow-y: auto; }
 .nb-badge bdi { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-@media (pointer: coarse), (max-width: 767px) { [data-books-shelf] .act, [data-notebook] .act, .nb-course a, .bk-views button, .nt-menu button, .nb-on, .nb-path button { min-height: 2.75rem; } .bk-more { width: 2.75rem; height: 2.75rem; } }
+@media (pointer: coarse), (max-width: 767px) { [data-books-shelf] .act, [data-notebook] .act, .dk .act, .dk-part p button, .nb-course a, .bk-views button, .nt-menu button, .nb-side button[aria-pressed], .nb-path button { min-height: 2.75rem; } .nb-side button[aria-haspopup="menu"] { min-width: 2.75rem; min-height: 2.75rem; } .bk-more { width: 2.75rem; height: 2.75rem; } }
+/* The title keeps its full width: what does not fit beside it goes to the next line. */
+[data-books-shelf] > header > :first-child { flex: 1 0 auto; min-width: max-content; }
+/* Half a split screen starts lower, under the bar of the tabs. */
+[data-split-pane] .nb-studio.ps-pane { height: calc(100dvh - 15rem); }

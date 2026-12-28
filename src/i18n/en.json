@@ -7206,6 +7206,7 @@
     "savedCloud": "Saved on this device and in the cloud · {{at}}",
     "takeCloud": "Use the cloud version",
     "gone": "The file is no longer in the folder. What is here stays.",
-    "writeAgain": "Write it again"
+    "writeAgain": "Write it again",
+    "pickFiles": "Choose files"
   }
 }
