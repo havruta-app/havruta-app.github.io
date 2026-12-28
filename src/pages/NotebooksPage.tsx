@@ -5,11 +5,11 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react
 import { useTranslation } from "react-i18next";
 import { DegreeSwitch } from "../components/Degrees";
 import { fromUrl, segments, useSticky } from "../components/hooks";
-import { OverflowMenu } from "../components/OverflowMenu";
 import { BookLook, bookVars, LinkBook, NewBook, RemoveBook, RenameBook } from "../components/notes/BookDialogs";
 import { itemsOf } from "../components/notes/BookTree";
 import { RenewBar, SyncPill, useDiskWatch } from "../components/notes/DiskBar";
 import { useDrop } from "../components/notes/dnd";
+import { PopMenu, type Menu } from "../components/notes/PopMenu";
 import { useShelf, type Book, type Shelf as Data } from "../components/notes/rows";
 import { Button, Input, PageTitle, Select } from "../components/ui";
 import { AppIcon, IconBadge } from "../components/ui/AppIcons";
@@ -44,7 +44,7 @@ type Filter = (typeof FILTERS)[number]; type Sort = (typeof SORTS)[number];
 type Ask = { kind: "rename" | "look" | "link" | "remove"; id: string } | { kind: "new" } | null;
 
 function Shelf({ shelf }: { shelf: Data }) {
-  const { t, i18n } = useTranslation(), lang = i18n.language, lens = useLens(), [q, setQ] = useState(""), [filterRaw, setFilter] = useSticky("books.filter", "all"), [sortRaw, setSort] = useSticky("books.sort", "edited"), [view, setView] = useState(() => (localStorage.getItem("havruta.books.view") === "list" ? "list" : "grid")), [ask, setAsk] = useState<Ask>(null);
+  const { t, i18n } = useTranslation(), lang = i18n.language, lens = useLens(), [q, setQ] = useState(""), [filterRaw, setFilter] = useSticky("books.filter", "all"), [sortRaw, setSort] = useSticky("books.sort", "edited"), [view, setView] = useState(() => (localStorage.getItem("havruta.books.view") === "list" ? "list" : "grid")), [ask, setAsk] = useState<Ask>(null), [pop, setPop] = useState<Menu | null>(null);
   const filter = (FILTERS as readonly string[]).includes(filterRaw) ? (filterRaw as Filter) : "all", sort = (SORTS as readonly string[]).includes(sortRaw) ? (sortRaw as Sort) : "edited";
   useDiskWatch();
   const bring = async (l: File[], b: string, f: string) => { const r = await addFiles(l, b, f); toast(r.made.length ? t("books.added", { count: r.made.length }) : t("books.fileBad", { names: [...r.bad, ...r.tooBig].slice(0, 3).join(", ") }), 5000); };
@@ -65,11 +65,11 @@ function Shelf({ shelf }: { shelf: Data }) {
   ];
   const count = (b: Book) => [b.folders.length ? t("books.folders", { count: b.folders.length }) : "", t("books.items", { count: b.notes.length + b.files.length })].filter(Boolean).join(" · ");
   const asked = ask && ask.kind !== "new" ? shelf.byId.get(ask.id) : undefined, close = () => setAsk(null);
-  const itemRow = ({ x, b }: (typeof all)[number]) => <li key={x.id}><a href={bookHref(b.id, x.id)} data-found={x.id} className="flex min-h-11 items-center gap-3 px-1 py-2 hover:bg-slate-50" style={bookVars(b)}><i aria-hidden className="nt-dot" /><span className="min-w-0 flex-1"><bdi className="block truncate text-sm font-medium text-slate-800">{x.title || t("tools.untitled")}</bdi><small className="block truncate text-xs text-slate-500">{[b.title, x.folder.replace(/\//g, " / ")].filter(Boolean).join(" · ")}</small></span><small className="shrink-0 text-xs text-slate-500">{when.format(x.at)}</small></a></li>;
+  const itemRow = ({ x, b }: (typeof all)[number]) => <li key={x.id}><a href={bookHref(b.id, x.id)} data-found={x.id} className="flex min-h-11 items-center gap-3 px-1 py-2 hover:bg-slate-50" style={bookVars(b)}><i aria-hidden className="nt-dot" /><span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium text-slate-800"><bdi>{x.title || t("tools.untitled")}</bdi></span><small className="block truncate text-xs text-slate-500">{[b.title, x.folder.replace(/\//g, " / ")].filter(Boolean).join(" · ")}</small></span><small className="shrink-0 text-xs text-slate-500">{when.format(x.at)}</small></a></li>;
 
   return (
     <div data-tour="tools" data-books-shelf className="mx-auto max-w-5xl space-y-4">
-      <header className="flex flex-wrap items-center gap-2"><PageTitle n="notebook" tone="mint" className="min-w-0 flex-1">{t("nav.notebooks")}</PageTitle><SyncPill /><Button onClick={() => setAsk({ kind: "new" })} data-new-book><AppIcon n="plus" /> {t("books.new")}</Button></header>
+      <header className="flex flex-wrap items-center gap-2"><PageTitle n="notebook" tone="mint" className="flex-1">{t("nav.notebooks")}</PageTitle><SyncPill /><Button onClick={() => setAsk({ kind: "new" })} data-new-book><AppIcon n="plus" /> {t("books.new")}</Button></header>
       <RenewBar />
       <DegreeSwitch tracks={lens.tracks} view={lens.view} onView={(v) => void lens.setView(v)} />
       <div data-tools-bar className="flex flex-wrap items-center gap-2">
@@ -79,16 +79,17 @@ function Shelf({ shelf }: { shelf: Data }) {
         <div role="group" aria-label={t("books.filter")} className="bk-filters">{FILTERS.map((f) => <button key={f} type="button" data-filter={f} aria-pressed={filter === f} onClick={() => setFilter(f)} >{t(`books.filters.${f}`)}</button>)}</div>
       </div>
       {(found.length > 0 || dirs.length > 0) && <section className="card rounded-2xl bg-white p-3"><h2 className="text-sm font-semibold text-slate-700">{t("books.found")}</h2><ul className="rows">
-        {dirs.map(({ b, f }) => <li key={`${b.id}/${f}`}><a href={bookHref(b.id)} className="flex min-h-11 items-center gap-3 px-1 text-sm" style={bookVars(b)}><AppIcon n="folder" /><bdi className="min-w-0 flex-1 truncate font-medium">{f.replace(/\//g, " / ")}</bdi><small className="truncate text-xs text-slate-500">{b.title}</small></a></li>)}{found.map(itemRow)}</ul></section>}
+        {dirs.map(({ b, f }) => <li key={`${b.id}/${f}`}><a href={bookHref(b.id)} className="flex min-h-11 items-center gap-3 px-1 text-sm" style={bookVars(b)}><AppIcon n="folder" /><span className="min-w-0 flex-1 truncate font-medium"><bdi>{f.replace(/\//g, " / ")}</bdi></span><small className="truncate text-xs text-slate-500">{b.title}</small></a></li>)}{found.map(itemRow)}</ul></section>}
       {recent.length > 1 && <section className="card rounded-2xl bg-white p-3"><h2 className="text-sm font-semibold text-slate-700">{t("books.recent")}</h2><ul className="rows" data-recent>{recent.map(itemRow)}</ul></section>}
       {list.length ? <ul className={view === "grid" ? "bk-grid" : "bk-list card"} data-books={view}>{list.map((b) => (
         <li key={b.id} data-book={b.id} data-tool-course={b.course && !b.extra ? "" : undefined} style={bookVars(b)} className="nt-drop" {...target(b.id, "")}>
           <a href={bookHref(b.id)} draggable={false} className="bk"><span className="bk-cover" data-cover={b.cover}>{view === "grid" && <bdi className="bk-title">{b.title}</bdi>}{b.pinned && <AppIcon n="pin" />}</span>
-            <span className="bk-info">{view === "list" && <bdi className="block truncate text-sm font-semibold text-slate-800">{b.title}</bdi>}{b.course && b.extra && <small className="nb-badge"><AppIcon n="cap" /> <bdi className="truncate">{shelf.byId.get(b.course.id)?.title ?? b.course.shortname}</bdi></small>}<small>{count(b)}</small>{b.at > 0 && b.notes.length + b.files.length > 0 && <small>{t("books.edited", { date: when.format(b.at) })}</small>}</span></a>
-          <OverflowMenu label={t("books.menu", { name: b.title })} items={menu(b)} className="bk-more" />
+            <span className="bk-info">{view === "list" && <span className="block truncate text-sm font-semibold text-slate-800"><bdi>{b.title}</bdi></span>}{b.course && b.extra && <small className="nb-badge"><AppIcon n="cap" /> <bdi className="truncate">{shelf.byId.get(b.course.id)?.title ?? b.course.shortname}</bdi></small>}<small>{count(b)}</small>{b.at > 0 && b.notes.length + b.files.length > 0 && <small>{t("books.edited", { date: when.format(b.at) })}</small>}</span></a>
+          <button type="button" className="nt-more bk-more" aria-haspopup="menu" aria-label={t("books.menu", { name: b.title })} title={t("books.menu", { name: b.title })} onClick={(e) => setPop({ at: e.currentTarget, items: menu(b), label: t("books.menu", { name: b.title }) })}><AppIcon n="dots" /></button>
         </li>))}</ul>
         : !found.length && !dirs.length && <div className="card rounded-2xl bg-white py-10 text-center"><IconBadge n="notebook" tone="mint" size={56} /><p className="mt-2 text-sm text-slate-600">{t(q.trim() ? "books.nothing" : `books.none.${filter}`)}</p></div>}
       {inside.size > 0 && <Suspense fallback={null}><FolderSummary /></Suspense>}
+      {pop && <PopMenu {...pop} onClose={() => setPop(null)} />}
       {ask?.kind === "new" && <NewBook onClose={close} onMade={(id) => { location.hash = bookHref(id); }} />}
       {asked && ask?.kind === "rename" && <RenameBook book={asked} onClose={close} />}{asked && ask?.kind === "look" && <BookLook book={asked} onClose={close} />}{asked && ask?.kind === "link" && <LinkBook book={asked} onClose={close} />}{asked && ask?.kind === "remove" && <RemoveBook book={asked} onDone={() => {}} onClose={close} />}
     </div>

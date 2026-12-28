@@ -11,6 +11,7 @@ import { recoverNotes } from "../../notes/rescue";
 import { bookHref, cleanFolder, createNote, GENERAL, noteHref, notesIn, placeIn, resolveLink } from "../../notes/tree";
 import { fileHref, openStudio } from "../../pdf-studio/open";
 import { useNarrow } from "../../workspace/pane";
+import { isSplit } from "../../workspace/workspaceStore";
 import { toast } from "../fx";
 import { WikiContext } from "../Markdown";
 import { OverflowMenu, type MenuItem } from "../OverflowMenu";
@@ -34,7 +35,9 @@ type Ask = "rename" | "look" | "link" | "remove" | "page" | "course" | "notion" 
 const wait = <div className="h-60 animate-pulse rounded-2xl bg-slate-100" />;
 
 export default function Workspace({ shelf, id, item, sheet: wantSheet, nav }: { shelf: Shelf; id: string; item: string | null; sheet: boolean; /** `push`: Back returns to where we are now. */ nav: (hash: string, push?: boolean) => void }) {
-  const { t } = useTranslation(), book = shelf.byId.get(id), narrow = useNarrow(1024);
+  const { t } = useTranslation(), book = shelf.byId.get(id), narrow = useNarrow(1024), tiny = useNarrow(480);
+  /** One narrow screen: the studio takes all of it. In half a split screen it opens in its place. */
+  const alone = () => narrow && !isSplit();
   useDiskWatch(); useEffect(() => { void recoverNotes().catch(() => 0); }, []);
   const [q, setQ] = useState(""), [pin, setPin] = useState(false), [ask, setAsk] = useState<Ask>(null), [moving, setMoving] = useState<{ x: Thing; name: string } | null>(null), [menu, setMenu] = useState<Menu | null>(null), [sheet, setSheet] = useState(wantSheet), [fresh, setFresh] = useState("");
   useEffect(() => { if (wantSheet) { setSheet(true); nav(bookHref(id, item ?? undefined)); } }, [wantSheet]); // eslint-disable-line react-hooks/exhaustive-deps -- asked for once, then out of the address
@@ -60,8 +63,8 @@ export default function Workspace({ shelf, id, item, sheet: wantSheet, nav }: { 
 
   if (!book) return <div className="mx-auto max-w-lg space-y-3 pt-6"><p className="text-sm text-slate-600">{t("books.missing")}</p><a href="#/notebooks" className="act"><AppIcon n="prev" /> {t("tools.allBooks")}</a></div>;
   const course = book.course, courseId = course?.id ?? GENERAL, nameOf = (x: string) => shelf.byId.get(x)?.title ?? "";
-  const openItem = (x: Item) => { if (x.kind === "file" && x.file.kind === "pdf" && narrow) openStudio(fileHref(x.id)); else show(x.id); };
-  const openNew = (to: string) => { if (narrow) openStudio(fileHref(to)); else show(to); };
+  const openItem = (x: Item) => { if (x.kind === "file" && x.file.kind === "pdf" && alone()) openStudio(fileHref(x.id)); else show(x.id); };
+  const openNew = (to: string) => { if (alone()) openStudio(fileHref(to)); else show(to); };
   async function create(title = t("notes.untitled"), body = "", at = folder) {
     // Leave the note that is open before anything is written: what is typed right after the click belongs to the new one.
     const next = crypto.randomUUID(); making.current.add(next); setPin(false); setQ(""); setFresh(next); show(next);
@@ -98,7 +101,7 @@ export default function Workspace({ shelf, id, item, sheet: wantSheet, nav }: { 
   const main = note ? <NoteEditor key={note.id} note={note} all={shelf.notes} options={linkable} nameOf={nameOf} fresh={fresh === note.id} onNew={newLinked} onOpen={(n) => openNote(shelf.notes.find((x) => x.id === n.id) ?? n)} onSheet={() => setSheet(true)} courseName={course ? book.title : ""} onList={toList} onUnfold={folded ? () => fold(false) : undefined} path={path(cleanFolder(note.folder))} />
     : file ? <div className="min-w-0 space-y-2">
       <div className="flex items-center gap-2">{narrow ? <button type="button" onClick={toList} className="act"><AppIcon n="prev" /> {t("books.toList")}</button> : folded && <button type="button" onClick={() => fold(false)} aria-label={t("notes.showList")} title={t("notes.showList")} className="min-h-9 min-w-9 rounded-lg text-slate-500 hover:bg-slate-100"><AppIcon n="panel" /></button>}{path(cleanFolder(file.dir))}</div>
-      <Suspense fallback={wait}>{file.kind === "pdf" ? (narrow ? <div className="rounded-2xl bg-slate-50 p-6 text-center"><p className="mb-3 break-words font-medium" dir="auto">{file.name}</p><Button onClick={() => openStudio(fileHref(file.id))}><AppIcon n="pencil" /> {t("pdfst.openHere")}</Button></div> : <Studio key={file.id} id={file.id} onBack={() => nav(bookHref(id))} onOpen={(n) => nav(bookHref(id, n))} />)
+      <Suspense fallback={wait}>{file.kind === "pdf" ? (tiny ? <div className="rounded-2xl bg-slate-50 p-6 text-center"><p className="mb-3 break-words font-medium" dir="auto">{file.name}</p><Button onClick={() => openStudio(fileHref(file.id))}><AppIcon n="pencil" /> {t("pdfst.openHere")}</Button></div> : <Studio key={file.id} id={file.id} onBack={() => nav(bookHref(id))} onOpen={(n) => nav(bookHref(id, n))} />)
         : other && <Viewer key={other.id} f={other} onDelete={() => { if (confirm(t("myNotes.confirmDelete", { name: other.name }))) { nav(bookHref(id)); void db.myFiles.delete(other.id); } }} onToNote={(title, body) => void create(title, body, cleanFolder(other.dir))} />}</Suspense></div>
     : sel ? wait : (
       <div className="nb-empty"><IconBadge n="notebook" tone="mint" size={56} /><h2 className="text-lg font-bold">{t("books.start")}</h2><p className="text-sm text-slate-600">{t("books.startText")}</p>
@@ -112,12 +115,12 @@ export default function Workspace({ shelf, id, item, sheet: wantSheet, nav }: { 
           {!folded && !(narrow && reading) && <aside className="nb-side" aria-label={t("books.contents")}>
             <div className="flex items-center gap-1"><a href="#/notebooks" className="act" data-all-books><AppIcon n="prev" /> {t("tools.allBooks")}</a><span className="flex-1" />{!narrow && sel && <button type="button" onClick={() => fold(true)} aria-label={t("notes.hideList")} title={t("notes.hideList")} className="min-h-9 min-w-9 rounded-lg text-slate-500 hover:bg-slate-100"><AppIcon n="panel" /></button>}<OverflowMenu label={t("books.menu", { name: book.title })} items={more} /></div>
             <div className="nb-head"><i aria-hidden className="nb-spine" /><h1 className="min-w-0 break-words" dir="auto">{book.title}</h1></div>
-            {course && <p className="nb-course"><span className="nb-badge"><AppIcon n="cap" /> <bdi>{shelf.byId.get(course.id)?.title ?? course.shortname}</bdi></span> <a href={`#/course/${encodeURIComponent(course.id)}`} data-to-course>{t("books.toCourse")}</a></p>}
+            {course && <p className="nb-course">{book.extra && <span className="nb-badge"><AppIcon n="cap" /> <bdi>{shelf.byId.get(course.id)?.title ?? course.shortname}</bdi></span>} <a href={`#/course/${encodeURIComponent(course.id)}`} data-to-course>{t("books.toCourse")}</a></p>}
             <Button className="w-full" data-add aria-haspopup="menu" onClick={(e) => setMenu({ at: e.currentTarget, items: add, label: t("books.addTitle") })}><AppIcon n="plus" /> {t("books.addTitle")}</Button>
             {folder && <p className="nb-into" data-into-folder><AppIcon n="folderOpen" /> {t("books.into")} <bdi>{folder.replace(/\//g, " / ")}</bdi> <button type="button" onClick={() => setPicked("")} aria-label={t("books.toTop")} title={t("books.toTop")}><AppIcon n="x" /></button></p>}
             <input ref={picker} type="file" multiple accept={`${ACCEPT},.md,.markdown,.txt`} className="hidden" aria-label={t("books.add.device")} onChange={(e) => { const l = [...(e.target.files ?? [])]; e.target.value = ""; if (l.length) void bring(l); }} />
             <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("books.searchIn")} aria-label={t("books.searchIn")} />
-            {book.notes.some((n) => n.pinToCheatSheet) && <button type="button" aria-pressed={pin} onClick={() => setPin(!pin)} className={`min-h-9 rounded-full px-3 text-xs ring-1 ${pin ? "bg-brand-700 text-white ring-brand-700" : "bg-white ring-slate-200"}`}><AppIcon n="pin" /> {t("notes.pinnedOnly")}</button>}
+            {book.notes.some((n) => n.pinToCheatSheet) && <button type="button" aria-pressed={pin} onClick={() => setPin(!pin)} className={`min-h-9 rounded-full px-3 text-xs ring-1 ${pin ? "nb-on ring-transparent" : "bg-white ring-slate-200"}`}><AppIcon n="pin" /> {t("notes.pinnedOnly")}</button>}
             <div className="nt-scroll"><BookTree book={book} nameOf={nameOf} sel={sel} folder={folder} q={q} pinned={pin && book.notes.some((n) => n.pinToCheatSheet)} onShow={openItem} onFolder={setPicked} onNote={(f) => void create(undefined, "", f)} onMove={(x, name) => setMoving({ x, name })} onFiles={(l, b, f) => void bring(l, b, f)} /></div>
             <Others shelf={shelf} id={id} open={!!held} onFiles={(l, b, f) => void bring(l, b, f)} />
             <SyncPill />

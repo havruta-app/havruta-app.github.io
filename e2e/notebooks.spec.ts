@@ -22,6 +22,8 @@ const read = (page: Page, path: string) => page.evaluate(async (p) => { const pa
 for (const width of [375, 1440]) test(`the menu opens the shelf, and a notebook opens there and not in the course, ${width}px`, async ({ page, errors }) => {
   await page.setViewportSize({ width, height: 860 }); await enterDemo(page); await go(page, "#/notebooks");
   await expect(page.locator("[data-books-shelf]")).toBeVisible(); await expect(page.locator("[data-books] > li").first()).toBeVisible(); await expectNoOverflow(page, "shelf");
+  const [title, pill] = [await page.locator("[data-books-shelf] h1").boundingBox(), await page.locator("[data-sync-pill]").boundingBox()]; expect(title!.y + title!.height <= pill!.y + 1 || title!.x + title!.width <= pill!.x + 1 || pill!.x + pill!.width <= title!.x + 1, "the title and the sync button stand apart").toBe(true);
+  for (const i of [0, 1]) { await page.locator(".bk-more").nth(i).click(); const m = (await page.getByRole("menu").boundingBox())!; expect(m.x).toBeGreaterThanOrEqual(0); expect(m.x + m.width).toBeLessThanOrEqual(width); await page.keyboard.press("Escape"); }
   const note = (await notes(page)).find((n) => n.id === "demo-note-2")!, card = page.locator(`[data-book="${note.courseId}"]`);
   await card.locator("a").click(); await expect(page).toHaveURL(new RegExp(`#/notebooks/${encodeURIComponent(note.courseId).replace(/%/g, "%")}`)); await expect(page.locator("[data-notebook]")).toBeVisible(); await expect(page.locator("[data-parts]")).toHaveCount(0);
   await page.locator('[data-note="demo-note-2"]').click(); await expect(page.locator('[data-editor="demo-note-2"]')).toBeVisible(); await expectNoOverflow(page, "notebook");
@@ -129,5 +131,6 @@ test("phone: files are moved from the menu, and a page opens in the studio and c
 
 test("in split view the notebook stays in its half", async ({ page, errors }) => {
   await page.setViewportSize({ width: 1440, height: 900 }); await enterDemo(page); await go(page, "#/notebooks/general"); await settle(page, 600);
-  await page.keyboard.press("Alt+Backslash"); await settle(page, 600); await expectNoOverflow(page, "split notebook"); await expect(page.locator("[data-notebook]").first()).toBeVisible(); expect(errors).toEqual([]);
+  await page.keyboard.press("Alt+Backslash"); await settle(page, 600); await expectNoOverflow(page, "split notebook"); await expect(page.locator("[data-notebook]").first()).toBeVisible();
+  await add(page, "דף כתיבה / PDF חדש"); await page.getByRole("dialog").getByRole("button", { name: "פתיחת הדף" }).click(); await expect(page.locator(".nb-studio .ps")).toBeVisible({ timeout: 20_000 }); await expectNoOverflow(page, "split page"); expect(errors).toEqual([]);
 });

@@ -116,7 +116,7 @@ export function NoteEditor({ note, all, options, nameOf, onOpen, onNew, compact,
         {!compact && <button type="button" onClick={onList} className="act lg:hidden"><AppIcon n="prev" /> {t("notes.toList")}</button>}
         {!compact && onUnfold && <button type="button" onClick={onUnfold} aria-label={t("notes.showList")} title={t("notes.showList")} className="hidden min-h-9 min-w-9 rounded-lg text-slate-500 hover:bg-slate-100 lg:block"><AppIcon n="panel" /></button>}
         <input value={title} dir="auto" autoFocus={fresh} onFocus={(e) => { nameAt.current = titled(title); if (fresh && title === t("notes.untitled")) e.target.select(); }} onChange={(e) => setTitle(e.target.value)} onBlur={() => void named()} onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); page.current?.focus(); } }} aria-label={t("notes.title")} className="note-title min-w-0 flex-1 rounded-lg bg-transparent px-1 text-xl font-bold outline-none focus:ring-2 focus:ring-brand-300" />
-        <div role="group" aria-label={t("notes.view")} className="flex overflow-hidden rounded-lg ring-1 ring-slate-200">
+        <div role="group" data-modes aria-label={t("notes.view")} className="flex overflow-hidden rounded-lg ring-1 ring-slate-200">
           {(["write", "read", "raw"] as const).map((m) => <button key={m} type="button" onClick={() => setMode(m)} aria-pressed={mode === m} title={m === "raw" ? t("notes.mode.rawHint") : undefined} className={`px-2.5 py-1 text-xs ${mode === m ? "bg-brand-700 text-white" : "bg-white"}`}>{t(`notes.mode.${m}`)}</button>)}
         </div>
       </div>
