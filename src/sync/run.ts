@@ -204,7 +204,7 @@ export async function flush(): Promise<void> {
     const fresh = [...changed]; changed.clear(); if (fresh.length) await mark(fresh, now);
     const rows = await db.syncOutbox.toArray(), names = [...new Set(rows.map((r) => r.domain))], { id } = await thisDevice();
     await withTabLock(LOCK, async () => { for (const d of names) if (d === NOTES) await stampNotes(db, id, now); else if (SHARDS[d] || d === VAULT) await stampShard(db, d, id, now); }, { wait: true });
-    const p = await allowed(), left = new Set(await dirtyShards(db));
+    const p = await allowed(), left = new Set(await dirtyShards(db)); if (!(await getKV<boolean>("settings.syncVault", true))) left.delete(VAULT);
     const waits = (d: string) => (d === NOTES ? [...left].some((x) => x.startsWith(NOTES)) : left.has(d) || (d === FILES && !!p)), waiting = left.size > 0 || names.some(waits);
     await db.syncOutbox.bulkDelete(rows.filter((r) => !waits(r.domain)).map((r) => r.id!)); // touched, but nothing the others don't have
     if (!p || (!waiting && !asked)) return;

@@ -6,12 +6,13 @@ import { cloudErrorKind } from "../cloud/errors";
 import { useOnline } from "../components/hooks";
 import { Alert, Button, Card, Field, formatDate, Input, Select } from "../components/ui";
 import { AppIcon } from "../components/ui/AppIcons";
-import { vault } from "../crypto/vault";
+import { lockAll } from "./office";
 import { db, getKV } from "../db/db";
 import Clashes, { countClashes } from "./Clashes";
 import { CLASH_PREF, type ClashPref } from "./ConflictBar";
 import { getMeta, OFFICE_MINUTES, setMeta } from "./device";
 import { changeCode, removeDevice, renameDevice, setThisDevice } from "./devices";
+import { waitingCount } from "./local";
 import { emptyManifest, type DeviceRow, type DeviceType, type Manifest } from "./manifest";
 import { thisDevice } from "./run";
 
@@ -30,7 +31,7 @@ const TONE: Record<DeviceState, string> = { synced: "text-emerald-700", waiting:
 export default function MyDevices() {
   const { t, i18n } = useTranslation(), online = useOnline(), [err, setErr] = useState(""), [busy, setBusy] = useState(""), [gone, setGone] = useState(""), [leave, setLeave] = useState(false);
   const data = useLiveQuery(async () => {
-    const [me, m, pending, active] = await Promise.all([thisDevice(), getMeta<Manifest | null>("manifest", null), db.syncRows.where("dirty").equals(1).count(), getKV<string | null>("cloud.active", null)]);
+    const [me, m, pending, active] = await Promise.all([thisDevice(), getMeta<Manifest | null>("manifest", null), waitingCount(db), getKV<string | null>("cloud.active", null)]);
     return { me, m: m ?? emptyManifest(), pending, cloud: !!active && active !== "folder" };
   }, []);
   if (!data) return null;
@@ -75,7 +76,7 @@ export default function MyDevices() {
         <p className="text-xs text-slate-500">{t("devices.officeHint")}</p>
         {me.officeMode && <Field label={t("devices.lockAfter")}><Select className="tabular-nums" value={me.lockAfter} onChange={(e) => void setThisDevice({ lockAfter: Number(e.target.value) })}>{OFFICE_MINUTES.map((n) => <option key={n} value={n}>{t("devices.minutes", { count: n })}</option>)}</Select></Field>}
         <div className="flex flex-wrap gap-2 pt-1">
-          <Button variant="subtle" onClick={() => vault.lock()}><AppIcon n="lock" /> {t("devices.lockNow")}</Button>
+          <Button variant="subtle" onClick={lockAll}><AppIcon n="lock" /> {t("devices.lockNow")}</Button>
           <Button variant="subtle" className="!border-red-200 !text-red-700 hover:!bg-red-50" onClick={() => setLeave(true)}>{t("devices.leave.title")}</Button>
         </div>
       </div>
@@ -94,7 +95,7 @@ function Preference() {
 }
 function DeviceName({ name, label, onSave }: { name: string; label: string; onSave: (n: string) => void }) {
   const [v, setV] = useState(name);
-  return <Input dir="auto" aria-label={label} maxLength={60} value={v} onChange={(e) => setV(e.target.value)} onBlur={() => { const n = v.trim(); if (!n) setV(name); else if (n !== name) onSave(n); }} className="!border-transparent !px-1 font-medium text-base sm:text-sm" />;
+  return <Input dir="auto" aria-label={label} maxLength={60} value={v} onChange={(e) => setV(e.target.value)} onBlur={() => { const n = v.trim(); if (!n) setV(name); else if (n !== name) onSave(n); }} style={{ background: "transparent", marginInlineStart: -5 }} className="!border-transparent !px-1 font-medium text-base sm:text-sm" />;
 }
 
 /** After a removal: a new code, for a device that was lost. */

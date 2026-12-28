@@ -6,13 +6,14 @@ import { db } from "../db/db";
 import { isDemo } from "../demo/mode";
 import { describe } from "./device";
 import { replaceCode } from "./join";
-import { dirtyShards } from "./local";
+import { MANIFEST } from "./engine";
+import { waitingCount } from "./local";
 import type { Manifest } from "./manifest";
 import { ping, relayWire, type Wire } from "./nostrPing";
 import { bare, halt, kit, LOCK, setQuiet, thisDevice } from "./run";
 import { withTabLock } from "./tabs";
 
-const edit = (change: (m: Manifest) => Manifest) => withTabLock(LOCK, async () => { const k = await kit(); return { k, m: await bare(k).editManifest(change) }; }, { wait: true }).then((x) => x!);
+const edit = (change: (m: Manifest) => Manifest) => withTabLock(LOCK, async () => { const k = await kit(); if (!(await k.store.get(MANIFEST))) throw new Error("NOT_YET"); /* never the first to write it: that is a whole sync, which looks for an older backup */ return { k, m: await bare(k).editManifest(change) }; }, { wait: true }).then((x) => x!);
 const with_ = (m: Manifest, id: string, o: Partial<Manifest["devices"][string]>): Manifest => (m.devices[id] ? { ...m, devices: { ...m.devices, [id]: { ...m.devices[id], ...o } } } : m);
 
 /** Another device's name, from here. It takes it at its next sync. */
@@ -41,8 +42,9 @@ export class NotSent extends Error { constructor(public why: unknown) { super("N
 export async function leaveDevice(o: { flush: boolean }): Promise<void> {
   if (isDemo()) return;
   const p = await activeProvider(), on = !!p && !!(await p.connected().catch(() => null));
+  if (p && !on && o.flush) throw new NotSent(new Error("NOT_SIGNED_IN"));
   if (on && o.flush) {
-    try { const r = await syncNow(p); if (r.foreign) throw new Error("FOREIGN"); if (r.filesError) throw r.filesError; if (p.store && (await dirtyShards(db)).length) await syncNow(p); if (p.store && (await dirtyShards(db)).length) throw new Error("PENDING"); }
+    try { const r = await syncNow(p); if (r.foreign) throw new Error("FOREIGN"); if (r.filesError) throw r.filesError; if (p.store && (await waitingCount(db))) await syncNow(p); if (p.store && (await waitingCount(db))) throw new Error("PENDING"); }
     catch (e) { throw new NotSent(e); }
   }
   setQuiet(); halt();

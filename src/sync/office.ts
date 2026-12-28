@@ -6,7 +6,9 @@ import { vault } from "../crypto/vault";
 import { db } from "../db/db";
 import { getMeta } from "./device";
 
-const TOUCHED = "havruta.touched", EVERY = 10_000;
+const TOUCHED = "havruta.touched", LOCKED = "havruta.locked", EVERY = 10_000;
+/** "Lock now": in every open tab. */
+export function lockAll() { try { localStorage.setItem(LOCKED, String(Date.now())); } catch { /* storage is blocked: only this one */ } vault.lock(); }
 /** Moved, typed or scrolled in any tab: they lock together, so they also stay open together. */
 const touched = () => { try { return Number(localStorage.getItem(TOUCHED)) || 0; } catch { return 0; } };
 
@@ -23,8 +25,11 @@ export function startOffice(o: { now?: () => number; lock?: () => void; every?: 
   const events = ["pointerdown", "pointermove", "keydown", "wheel", "touchstart"] as const, first = (e: Event) => { if (now() - last > EVERY * 2) void check().then(() => { if (up && vault.isUnlocked()) touch(); }); else if (e.isTrusted !== false) touch(); };
   for (const e of events) addEventListener(e, first, { passive: true, capture: true });
   document.addEventListener("visibilitychange", seen);
+  // Another tab was locked by hand.
+  const other = (e: StorageEvent) => { if (e.storageArea === localStorage && e.key === LOCKED && e.newValue) lock(); };
+  addEventListener("storage", other);
   touch(); void check(); const id = setInterval(() => void check(), o.every ?? EVERY);
-  return () => { up = false; clearInterval(id); for (const e of events) removeEventListener(e, first, { capture: true }); document.removeEventListener("visibilitychange", seen); };
+  return () => { up = false; clearInterval(id); removeEventListener("storage", other); for (const e of events) removeEventListener(e, first, { capture: true }); document.removeEventListener("visibilitychange", seen); };
 }
 
 /** Files that came from another device and aren't open now: they stay in the cloud, and leave this computer. */

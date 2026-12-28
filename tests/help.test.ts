@@ -53,6 +53,11 @@ describe("help search", () => {
   });
 });
 
+describe("several devices", () => {
+  it.each([["איבדתי את הלפטופ", "my-devices"], ["להסיר מכשיר מרחוק", "my-devices"], ["מחשב משרדי", "office-mode"], ["חברותא במחשב של הספרייה", "office-mode"], ["עותק מתנגש", "note-conflict"]])("%s", (q, id) => expect(top(he, q)).toBe(id));
+  it.each([["remove a lost device", "my-devices"], ["public computer", "office-mode"], ["conflict copy", "note-conflict"]])("%s", (q, id) => expect(top(en, q)).toBe(id));
+});
+
 describe("real questions find their answer", () => {
   const ASK: [string, string][] = [
     ["איך מוסיפים מילואים", "miluim"], ["להשתמש בעוזר בלי מפתח", "ai"], ["להעתיק את החומר ל gpt", "ai"], ["הייתי במילואים ופספסתי שיעורים", "miluim"], ["צו 8", "miluim"], ["איפה רושמים שעות פר״ח", "hours"], ["שעות מלגה", "hours"],

@@ -20,6 +20,19 @@ Havruta has no server. Everything runs in the student's browser, and the only pa
 - **Never in a backup:** the admin key (`admin-*`), device-local settings (cloud sign-in, reminder state, pairing nonces).
 - **Merge safety:** tombstones stop deleted items from coming back. A backup from a newer schema version is refused rather than merged.
 
+### Sync between devices (v2)
+
+With Google Drive, Dropbox or OneDrive and a vault, the above is replaced by files under `Havruta/Sync/v2/` (`src/sync/`). The points above still hold for a local folder, for a device with no code, and for the v1 file, which stays in the cloud as it was.
+
+- **Sealed:** every shard and file is AES-GCM-256 with a key derived (HKDF) from the vault's key, with the shard's name and version bound to it.
+- **Readable by whoever opens the cloud account:** `manifest.json` (device names, kinds, office mode, sync times, shard names including note ids) and file sizes and times. The vault shard's header holds the wrapped key, as good as the code that wraps it.
+- **Live messages:** an ephemeral Nostr event signed by a key derived from the vault. Relays see that key, the time and the IP address; which shard or device it is about is encrypted.
+- **Removing a device:** it stops writing and deletes everything when it hears of it or next reads the manifest. A device that is locked, off or modified doesn't: it can't be forced. So the app also suggests replacing the code (a new key for everything written from then on) and disconnecting the device in the cloud account.
+- **Replacing the code:** what the removed device already had, and the v1 file, still open with the old one. The recovery key must be made again.
+- **A removal message with no cloud to check it against is trusted.** Someone holding a removed device's key could therefore make another device of the student's, one that can't reach the cloud at that moment, delete its local copy.
+- **Google:** leaving a computer forgets the access there, and it ends by itself within the hour. Revoking it would disconnect the student's other devices too.
+- **Never synced:** staff tools' data, the admin key, cloud sign-ins, folder permissions, the demo.
+
 ## 3. Pairing a phone (QR)
 
 - The QR link carries the chosen data in the URL fragment (`#pair=…`). Browsers never send fragments to a server, not even to GitHub Pages.

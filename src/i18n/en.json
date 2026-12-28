@@ -7461,8 +7461,8 @@
       "sameLines_one": "{{count}} more line, the same",
       "sameLines_other": "{{count}} more lines, the same",
       "pref": "When a note is written on two devices at once",
-      "pref_keep_both_banner": "Keep both and show a message on the note",
-      "pref_auto_open_compare": "Open the comparison as soon as I open the note",
+      "pref_keep_both_banner": "Show a message on the note",
+      "pref_auto_open_compare": "Open the comparison at once",
       "prefHint": "Either way both versions are kept until you decide.",
       "title": "Waiting for your decision"
     },

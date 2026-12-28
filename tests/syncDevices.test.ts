@@ -9,6 +9,7 @@ import { db, setKV } from "../src/db/db";
 import { describe as say, getMeta, setMeta } from "../src/sync/device";
 import { changeCode, leaveDevice, NotSent, removeDevice, renameDevice, setThisDevice } from "../src/sync/devices";
 import { MANIFEST } from "../src/sync/engine";
+import { waitingCount } from "../src/sync/local";
 import { emptyManifest, type Manifest } from "../src/sync/manifest";
 import { stateOf } from "../src/sync/MyDevices";
 import { ping, type Wire } from "../src/sync/nostrPing";
@@ -39,6 +40,10 @@ describe("office mode", () => {
     now += 60 * 60_000; await wait(); expect(lock).not.toHaveBeenCalled(); // off: never
     now -= 60 * 60_000; await say({ officeMode: true }); now += 9 * 60_000; await wait(); expect(lock).not.toHaveBeenCalled();
     now += 2 * 60_000; await wait(); expect(lock).toHaveBeenCalled(); stop();
+  });
+  it("locked by hand in one tab: the others lock too, also without office mode", () => {
+    const lock = vi.fn(), stop = startOffice({ lock }), say = (key: string, newValue: string) => dispatchEvent(new StorageEvent("storage", { key, newValue, storageArea: localStorage }));
+    say("havruta.touched", "1"); expect(lock).not.toHaveBeenCalled(); say("havruta.locked", "1"); expect(lock).toHaveBeenCalledTimes(1); stop(); say("havruta.locked", "2"); expect(lock).toHaveBeenCalledTimes(1);
   });
   it("a touch, here or in another tab, starts the count again", async () => {
     await say({ officeMode: true, lockAfter: 5 }); let now = 1e12; const lock = vi.fn(), stop = startOffice({ now: () => now, lock, every: 5 }), wait = () => new Promise((r) => setTimeout(r, 40));
@@ -71,6 +76,10 @@ describe("leaving this computer", () => {
   it("can't send: says so and deletes nothing", async () => {
     await syncV2(p); await db.plannerItems.put(task("late")); store.put = async () => { throw new TypeError("Failed to fetch"); };
     await expect(leaveDevice({ flush: true })).rejects.toBeInstanceOf(NotSent); expect(await db.plannerItems.get("late")).toBeTruthy(); expect(reload).not.toHaveBeenCalled(); expect(vault.isUnlocked()).toBe(true);
+  }, 20_000);
+  it("signed out of the cloud: it can't be sent, so nothing is deleted without asking", async () => { p.connected = async () => null; await db.plannerItems.put(task("late")); await expect(leaveDevice({ flush: true })).rejects.toBeInstanceOf(NotSent); expect(await db.plannerItems.get("late")).toBeTruthy(); });
+  it("keys that stay on this device by choice don't count as waiting", async () => {
+    await setKV("settings.syncVault", false); await vault.set("ai", "k"); await syncV2(p); expect(await waitingCount(db)).toBe(0); await leaveDevice({ flush: true }); expect(await gone()).toBe(true);
   }, 20_000);
   it("no cloud at all: just the wipe", async () => { await db.kv.delete("cloud.active"); await leaveDevice({ flush: true }); expect(await gone()).toBe(true); expect(reload).toHaveBeenCalled(); });
 });
@@ -107,6 +116,7 @@ describe("names", () => {
     await setThisDevice({ name: "בית", officeMode: true }); const me = (await thisDevice()).id; expect(list().devices[me]).toMatchObject({ name: "בית", officeMode: true });
     await setThisDevice({ lockAfter: 5 }); await syncV2(p); expect((await getMeta<Manifest>("manifest", emptyManifest())).devices.other1.name).toBe("המחשב של אבא");
   }, 20_000);
+  it("before the first sync the name stays here, and the list isn't started without it", async () => { await setThisDevice({ name: "בית" }); expect(store.files.size).toBe(0); expect((await thisDevice()).name).toBe("בית"); });
   it("what the list says about each", () => {
     const now = 1e12, row = { name: "a", type: "laptop" as const, officeMode: false, lastSeenAt: now, lastSyncAt: now - 10 };
     const m: Manifest = { version: 2, keyEpoch: 1, devices: { a: row, b: { ...row, lastSeenAt: now - 8 * 86_400_000 }, c: { ...row, revokedAt: 1 } }, shards: { tasks: { rev: 1, hash: "", updatedAt: now - 20, updatedBy: "b" } } };

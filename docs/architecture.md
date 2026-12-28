@@ -105,6 +105,27 @@ flowchart LR
   Check -- yes --> Merge["two-way merge in one Dexie transaction<br/>(tombstones for deletes)"]
 ```
 
+Above is v1: one file for everything. It is what a local folder and a device with no code still use, and what a first v2 sync reads (`src/sync/migrateV1.ts`, the old file stays).
+
+**Sync v2** (`src/sync/`, Google Drive, Dropbox and OneDrive once there is a vault) keeps `Havruta/Sync/v2/` in the student's cloud:
+
+```mermaid
+flowchart LR
+  Db["Dexie change<br/>(storagemutated)"] --> Box["syncOutbox<br/>4 s after the last change"]
+  Box --> Stamp["local.ts: a clock (HLC) per record in syncRows"]
+  Stamp --> Eng["engine.ts: read, join (merge.ts), seal, write"]
+  Eng <--> Cloud["manifest.json (devices, shard versions)<br/>shards/*.enc, shards/notes/*.enc, blobs/*.enc"]
+  Eng --> Ping["nostrPing.ts: 'shard X changed'"]
+  Ping --> Other["other open devices pull that shard"]
+```
+
+- A write names the version it was made from (Drive: checked before and after; Dropbox `rev`; OneDrive `If-Match`). Another device was faster: read, join, try again.
+- Deleted records leave a mark, kept until every active device has seen it, or 30 days.
+- The same note changed on two devices: both stay (`conflictOf`), and the student decides (`NoteConflictModal.tsx`).
+- `live_context` carries the focus timer, the page of each PDF and the last place. `run.ts` watches and wakes; it never runs in the demo, and staff data is in no shard.
+- Devices: `devices.ts` (rename, remove, leave, new code), `office.ts` (locks itself), `RemovedNotice.tsx`.
+- Tests: `tests/sync*.test.ts` (`sync5` plays five devices) and `e2e/devices.spec.ts` (two browsers, a pretend Dropbox and relay).
+
 ## 6. AI with the user's own key, and local search
 
 ```mermaid

@@ -7754,8 +7754,8 @@
       "sameLines_many": "עוד {{count}} שורות זהות",
       "sameLines_other": "עוד {{count}} שורות זהות",
       "pref": "כשפתק נכתב בשני מכשירים בו זמנית",
-      "pref_keep_both_banner": "לשמור את שניהם ולהראות הודעה בפתק",
-      "pref_auto_open_compare": "לפתוח מיד את ההשוואה כשנכנסים לפתק",
+      "pref_keep_both_banner": "להראות הודעה בפתק",
+      "pref_auto_open_compare": "לפתוח מיד השוואה",
       "prefHint": "בכל מקרה שתי הגרסאות נשמרות עד שתחליטו.",
       "title": "מחכה להחלטה שלכם"
     },

@@ -10,7 +10,7 @@ import type { ReviewLog } from "../flashcards/fsrs";
 import type { Note } from "../notes/notes";
 import { compareHlc, laterHlc, tickHlc, unpackHlc } from "./hlc";
 import { clashKey, isRules, joinCards, joinKV, joinNotes, markOf, mergeLive, verdict, type Mine, type Rec, type Recs, type RulesClash, type Who } from "./merge";
-import { isNoteShard, LIVE, NOTE, NOTES, ORDER, SHARDS, specsOf, tableOf, VAULT, type Ctx, type Spec } from "./tables";
+import { FILES, isNoteShard, LIVE, NOTE, NOTES, ORDER, SHARDS, specsOf, tableOf, VAULT, type Ctx, type Spec } from "./tables";
 
 const SECRETS: Spec = { t: "kv", at: () => 0 };
 /** Each device signs in to the cloud by itself, so signing one out never disconnects another; the owner's key never leaves its device. */
@@ -202,6 +202,12 @@ export async function agreed(db: HavrutaDB, d: string, out: Recs): Promise<void>
     }
     if (next.length) await db.syncRows.bulkPut(next); if (drop.length) await db.syncRows.bulkDelete(drop);
   });
+}
+
+/** How many changes wait to go up. What the student chose to keep here (the keys, the files) isn't waiting for anything. */
+export async function waitingCount(db: HavrutaDB): Promise<number> {
+  const on = async (key: string, none: boolean) => ((await db.kv.get(key))?.value as boolean | undefined) ?? none, [keys, files] = await Promise.all([on("settings.syncVault", true), on("settings.syncFiles", false)]);
+  return db.syncRows.where("dirty").equals(1).filter((r) => (r.d !== VAULT || keys) && (r.d !== FILES || files)).count();
 }
 
 /* ---------- Live ---------- */

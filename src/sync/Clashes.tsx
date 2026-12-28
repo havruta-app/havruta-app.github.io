@@ -19,7 +19,7 @@ export default function Clashes({ onGo }: { onGo?: () => void }) {
   if (!d || !(d.notes.length + d.rules.length)) return null;
   return (
     <ul data-clashes className="rows">
-      {d.notes.map((n) => <li key={n.id} className="py-2 text-sm"><p className="break-words"><bdi>{n.title}</bdi></p><a className="act" href={bookHref(n.notebookId ?? n.courseId, n.id)} onClick={onGo}>{t("devices.clash.compare")}</a></li>)}
+      {d.notes.map((n) => <li key={n.id} className="space-y-2 py-2 text-sm"><p className="break-words"><bdi>{n.title}</bdi></p><a className="act" href={bookHref(n.notebookId ?? n.courseId, n.id)} onClick={onGo}>{t("devices.clash.compare")}</a></li>)}
       {d.rules.map((r) => (
         <li key={r.row} data-rules-clash className="space-y-2 py-2 text-sm">
           <p className="break-words">{t("devices.rules.body", { course: r.course ? courseName(r.course) : t("devices.rules.course") })}</p>

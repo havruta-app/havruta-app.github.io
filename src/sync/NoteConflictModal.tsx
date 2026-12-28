@@ -52,8 +52,9 @@ export default function NoteConflictModal({ pair, onClose, onOpen }: { pair: Pai
 }
 const Lines = ({ l }: { l: string[] }) => <>{l.map((x, i) => <p key={i} dir="auto" className="min-w-0 whitespace-pre-wrap break-words">{x || " "}</p>)}</>;
 /** What is the same is only there to show the place. */
-function Same({ l }: { l: string[] }) {
-  const { t } = useTranslation(), [open, setOpen] = useState(false);
+function Same({ l: all }: { l: string[] }) {
+  const { t } = useTranslation(), [open, setOpen] = useState(false), from = all.findIndex((x) => x.trim()), l = from < 0 ? [] : all.slice(from, all.length - [...all].reverse().findIndex((x) => x.trim())); // empty lines at the edges only leave holes
+  if (!l.length) return null;
   if (l.length <= 3 || open) return <div className="px-2 text-slate-500"><Lines l={l} /></div>;
-  return <div className="px-2 text-slate-500"><Lines l={l.slice(0, 1)} /><button type="button" className="act" onClick={() => setOpen(true)}>{t("devices.clash.sameLines", { count: l.length - 2 })}</button><Lines l={l.slice(-1)} /></div>;
+  return <div className="px-2 text-slate-500"><Lines l={l.slice(0, 1)} /><button type="button" className="act my-1" onClick={() => setOpen(true)}>{t("devices.clash.sameLines", { count: l.length - 2 })}</button><Lines l={l.slice(-1)} /></div>;
 }
