@@ -42,7 +42,7 @@ export function NoteEditor({ note, all, options, nameOf, onOpen, onNew, compact,
   const [cards, setCards] = useState<NoteText[] | null>(null);
   const [card, setCard] = useState<string | null>(null);
   const page = useRef<RichHandle>(null), nameAt = useRef(note.title);
-  const file = useNoteFile(note.id);
+  const file = useNoteFile(note.id, note.body);
   const saved = useRef(note.body), savedTitle = useRef(note.title);
 
   // Debounced save; a version of the previous text is kept when the change is real. Leaving the editor saves at once.

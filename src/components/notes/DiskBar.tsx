@@ -1,10 +1,11 @@
 /** Where the notebooks are besides this device: a folder on the computer, and the student's cloud for the phone. */
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLiveQuery } from "dexie-react-hooks";
 import { getKV } from "../../db/db";
 import { BOOKS_ON, BOOKS_STATE, cloudMap, settleCloud, turnBooks } from "../../notes/cloudBooks";
 import { connectDisk, disconnectDisk, diskSupported, getDisk, putBack, runDisk, settleClash, type DiskMap, type DiskState } from "../../notes/disk";
+import { hash } from "../../notes/mirror";
 import { toast } from "../fx";
 import { go } from "../hooks";
 import { Modal } from "../Modal";
@@ -101,10 +102,12 @@ export function DiskBar() {
 }
 
 /** For the open note: where is it, and the choice when both sides changed. */
-export function useNoteFile(id: string) {
+export function useNoteFile(id: string, body: string) {
+  const mark = useMemo(() => hash(body), [body]); // "saved there" is said only of the text that is there
+ 
   const { disk, state } = useDisk(), map = useLiveQuery(() => getKV<DiskMap>("cloud.notesdisk.map", {}), []), on = useLiveQuery(() => getKV<boolean>(BOOKS_ON, false), []), there = useLiveQuery(() => cloudMap(), []);
   const rec = disk ? map?.[id] : undefined, far = on ? there?.[id] : undefined, clash = rec?.clash ? ("disk" as const) : far?.clash ? ("cloud" as const) : null;
-  return { name: rec && !rec.off && !rec.clash && !state?.locked ? disk!.name : null, cloud: !!far && !far.off && !far.clash, clash, path: clash === "cloud" ? far!.path : rec?.path, off: !!rec?.off && !state?.locked };
+  return { name: rec && !rec.off && !rec.clash && rec.hash === mark && !state?.locked ? disk!.name : null, cloud: !!far && !far.off && !far.clash && far.hash === mark, clash, path: clash === "cloud" ? far!.path : rec?.path, off: !!rec?.off && !state?.locked };
 }
 export function ClashBar({ id, path, cloud }: { id: string; path?: string; cloud?: boolean }) {
   const { t } = useTranslation(), pick = (keep: "disk" | "mine") => void (cloud ? settleCloud(id, keep) : settleClash(id, keep)).catch(() => toast(t("disk.failed"), 5000));
