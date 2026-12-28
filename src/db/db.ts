@@ -321,6 +321,17 @@ export interface KV {
   updatedAt: number;
 }
 
+/** Devices of one person (src/sync/): this device's name and settings, what waits to go up, and the clock of each synced record. Never in a backup. */
+export interface SyncMetaRow { key: string; value: unknown }
+export interface SyncOutboxRow { id?: number; domain: string; entityId?: string; dirtyAt: number; retryCount: number; lastError?: string }
+export interface SyncRow {
+  /** The shard it is in, and `<table>:<id>`. */ d: string; id: string;
+  /** Its clock (sync/hlc.ts), and what it said then. */ hlc: string; hash: string;
+  /** Its clock when this device and the cloud last agreed, and what is worth remembering from then. */ base?: string; keep?: unknown;
+  deletedAt?: number; deletedHlc?: string;
+  /** 1: not in the cloud yet. */ dirty: 0 | 1;
+}
+
 export class HavrutaDB extends Dexie {
   accounts!: Table<Account, string>;
   courses!: Table<Course, string>;
@@ -349,6 +360,9 @@ export class HavrutaDB extends Dexie {
   algoFeedback!: Table<import("../algorithms/feedback").Feedback, string>;
   reviewLogs!: Table<import("../flashcards/fsrs").ReviewLog, string>;
   degrees!: Table<import("../grades/degrees").DegreeTrack, string>;
+  syncMeta!: Table<SyncMetaRow, string>;
+  syncOutbox!: Table<SyncOutboxRow, number>;
+  syncRows!: Table<SyncRow, [string, string]>;
 
   constructor(name = "havruta") {
     super(name);
@@ -387,6 +401,8 @@ export class HavrutaDB extends Dexie {
     this.version(14).stores({ pdfDrafts: "id", pdfParts: "id, file" });
     // v15: notebooks (notes/books.ts). A new table and an index; no note or file is rewritten: one with no notebook belongs to its course's own.
     this.version(15).stores({ notebooks: "id, courseId, updatedAt", notes: "id, courseId, updatedAt, notebookId", myFiles: "id, courseId, addedAt, path, notebookId" });
+    // v16: several devices (src/sync/). New tables only: the clocks are kept beside the records, so nothing of the student's is rewritten.
+    this.version(16).stores({ syncMeta: "key", syncOutbox: "++id, [domain+entityId], dirtyAt", syncRows: "[d+id], d, dirty" });
   }
 }
 

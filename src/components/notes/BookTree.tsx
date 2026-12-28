@@ -73,11 +73,11 @@ export function BookTree(p: TreeProps) {
 
   const { menu, closeMenu, naming, more, itemMenu, folderMenu, rename, keys } = useActs(p, { choose: true, reveal: (path) => flip(path, true), renamed: (a, b) => { const n = new Set(open); if (n.has(key(a))) { n.add(key(b)); keep(n); } } });
   const row = (x: Item, where?: string) => (
-    <li key={x.id} className="nt-row" data-on={x.id === sel || undefined} {...(naming === x.id || (x.kind === "file" && x.file.source === "folder") ? {} : drag({ kind: x.kind, id: x.id, book: book.id, folder: x.folder }, x.title))}>
+    <li key={x.id} className="nt-row" data-on={x.id === sel || undefined} {...(naming === x.id || (x.kind === "file" && (x.file.far || x.file.source === "folder")) ? {} : drag({ kind: x.kind, id: x.id, book: book.id, folder: x.folder }, x.title))}>
       {naming === x.id ? <Naming icon={iconOf(x)} name={x.title} label={t("notes.rename")} onDone={(v) => void rename(x, v)} /> : <>
         <button type="button" {...(x.kind === "note" ? { "data-note": x.id } : { "data-file": x.id })} data-kind={kindOf(x)} onClick={() => onShow(x)} onKeyDown={keys(x.id)} aria-current={x.id === sel ? "true" : undefined} className="nt-name">
-          <AppIcon n={iconOf(x)} /><span className="min-w-0 flex-1"><bdi className="block truncate">{x.title}</bdi><small className="block truncate">{where || [t(`books.kind.${kindOf(x)}`), x.kind === "note" ? x.note.unit : x.file.source === "folder" ? t("myNotes.fromFolder") : "", when.format(x.at)].filter(Boolean).join(" · ")}</small></span>
-        </button>{more(t("notes.fileMenu", { title: x.title }), () => itemMenu(x))}</>}
+          <AppIcon n={iconOf(x)} /><span className="min-w-0 flex-1"><bdi className="block truncate">{x.title}</bdi><small className="block truncate">{where || [t(`books.kind.${kindOf(x)}`), x.kind === "note" ? x.note.unit : x.file.far ? t("devices.far.inCloud") : x.file.source === "folder" ? t("myNotes.fromFolder") : "", when.format(x.at)].filter(Boolean).join(" · ")}</small></span>
+        </button>{!(x.kind === "file" && x.file.far) && more(t("notes.fileMenu", { title: x.title }), () => itemMenu(x))}</>}
     </li>);
   const kids = useMemo(() => { const m = new Map<string, string[]>(), c = new Intl.Collator(i18n.language, { numeric: true }); for (const f of book.folders) m.set(parentOf(f), [...(m.get(parentOf(f)) ?? []), f]); for (const l of m.values()) l.sort((a, b) => c.compare(lastOf(a), lastOf(b))); return m; }, [book, i18n.language]);
   const count = (path: string) => items.filter((x) => x.folder === path || x.folder.startsWith(`${path}/`)).length;

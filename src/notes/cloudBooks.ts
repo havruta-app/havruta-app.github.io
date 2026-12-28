@@ -59,7 +59,7 @@ async function sideOf(p: CloudProvider, ids?: Side["ids"], now?: number): Promis
 
 /** Runs inside the cloud sync, after the backup: a note and its notebook are known by then, and only their files are new. */
 export async function syncBooks(p: CloudProvider, o: { all?: boolean; now?: number } = {}): Promise<DiskState | null> {
-  if (isDemo() || !p.books || !(await getKV<boolean>(BOOKS_ON, false))) return null;
+  if (isDemo() || !p.books || !(await getKV<boolean>(BOOKS_ON, false))) return null; await (await import("../sync/device")).mayWrite();
   const now = o.now ?? Date.now(), file = await p.read<Index>(BOOKS_INDEX), index = clean(file?.data), mine: Index = { v: 1, files: {}, books: {} };
   const byPath = <T extends { path: string; at: number }>(x: Record<string, T>) => { const m = new Map<string, T & { id: string }>(); for (const [id, e] of Object.entries(x)) if (e.at >= (m.get(low(e.path))?.at ?? 0)) m.set(low(e.path), { ...e, id }); return m; }, files = byPath(index.files), books = byPath(index.books);
   const ids: Side["ids"] = {

@@ -6,6 +6,7 @@ import { MakeCard } from "../components/cards/MakeCard";
 import { toast } from "../components/fx";
 import type { MenuItem } from "../components/OverflowMenu";
 import { Alert } from "../components/ui";
+import { db } from "../db/db";
 import { renameFile } from "../notes/books";
 import { fixVisualHebrew, looksVisualHebrew } from "../study/search";
 import { useNarrow } from "../workspace/pane";
@@ -174,6 +175,17 @@ export default function Studio({ s, courseId, inUse, onBack, onOpen, menu = [], 
 
   // It opens on the page it was left on.
   useEffect(() => { if (!view.ready || settled.current) return; const id = setTimeout(() => { if (startAt < s.doc.pages.length) stage.current?.go(startAt); settled.current = true; }, 60); return () => clearTimeout(id); }, [view.ready, s, startAt]);
+
+  // Read further on another device since: it goes there, and says so. In the demo nothing was ever read elsewhere.
+  useEffect(() => {
+    if (!view.ready) return; let on = true;
+    void db.syncMeta.get(`live:pdf:${s.id}`).then(async (r) => {
+      const at = r && (await (await import("../sync/live")).pdfElsewhere(s.id)); if (!at || !on) return;
+      if (!settled.current) await new Promise((f) => setTimeout(f, 80)); if (!on || at.page === now.current.cur || at.page >= s.doc.pages.length) return;
+      settled.current = true; stage.current?.go(at.page); toast(t("devices.pdf.resume", { page: at.page + 1, name: at.deviceName }), 7000, at.page ? { label: t("devices.pdf.first"), run: () => stage.current?.go(0) } : undefined);
+    }).catch(() => {});
+    return () => { on = false; };
+  }, [view.ready, s]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* ---------- the whole screen ---------- */
   useEffect(() => { const f = () => { if (!document.fullscreenElement) setFull(false); }; document.addEventListener("fullscreenchange", f); return () => { document.removeEventListener("fullscreenchange", f); if (document.fullscreenElement) void document.exitFullscreen().catch(() => {}); }; }, []);

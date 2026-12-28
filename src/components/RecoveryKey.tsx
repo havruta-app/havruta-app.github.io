@@ -6,19 +6,9 @@ import { db } from "../db/db";
 import { Alert, Button, Card } from "./ui";
 import { AppIcon } from "./ui/AppIcons";
 
-/** Settings card: create a one-time recovery key, shown once, to reset a forgotten code. */
-export function RecoveryKeyCard() {
-  const { t } = useTranslation();
-  // Re-read when the vault meta changes.
-  const has = useLiveQuery(async () => { await db.kv.get("vault.meta"); return vault.hasRecovery(); }, []);
-  const [code, setCode] = useState("");
-  const [saved, setSaved] = useState(false);
-  const [copied, setCopied] = useState(false);
-
-  async function create() {
-    if (has && !confirm(t("recovery.replaceConfirm"))) return;
-    setCode(await vault.createRecoveryKey()); setSaved(false); setCopied(false);
-  }
+/** The new key, shown once: copied, saved as a file, and gone when the student says it is kept. */
+export function RecoveryCode({ code, onSaved }: { code: string; onSaved: () => void }) {
+  const { t } = useTranslation(), [copied, setCopied] = useState(false);
   const download = () => {
     const text = `${t("recovery.fileTitle")}\n\n${code}\n\n${t("recovery.fileNote")}\nhttps://havruta-app.github.io/\n`;
     const url = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
@@ -26,22 +16,36 @@ export function RecoveryKeyCard() {
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
+  return (
+    <div data-recovery-code className="animate-fade-up space-y-3 rounded-2xl border-2 border-dashed border-brand-600 bg-brand-50 p-4">
+      <p className="text-sm font-semibold">{t("recovery.showOnce")}</p>
+      <p dir="ltr" className="select-all text-center font-mono text-xl font-bold tracking-wider text-brand-800 sm:text-2xl">{code}</p>
+      <div className="flex flex-wrap justify-center gap-2">
+        <Button variant="subtle" onClick={async () => { await navigator.clipboard.writeText(code); setCopied(true); }}>{copied ? <><AppIcon n="check" /> {t("common.copied")}</> : t("common.copy")}</Button>
+        <Button variant="subtle" onClick={download}><AppIcon n="download" /> {t("recovery.download")}</Button>
+      </div>
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" onChange={(e) => e.target.checked && setTimeout(onSaved, 300)} />{t("recovery.savedIt")}</label>
+    </div>
+  );
+}
+
+/** Settings card: create a one-time recovery key, shown once, to reset a forgotten code. */
+export function RecoveryKeyCard() {
+  const { t } = useTranslation();
+  // Re-read when the vault meta changes.
+  const has = useLiveQuery(async () => { await db.kv.get("vault.meta"); return vault.hasRecovery(); }, []);
+  const [code, setCode] = useState("");
+
+  async function create() {
+    if (has && !confirm(t("recovery.replaceConfirm"))) return;
+    setCode(await vault.createRecoveryKey());
+  }
 
   return (
     <Card className="space-y-3">
       <h2 className="font-semibold"><AppIcon n="key" /> {t("recovery.title")}</h2>
       <p className="text-sm text-slate-600">{t("recovery.intro")}</p>
-      {code && !saved ? (
-        <div className="animate-fade-up space-y-3 rounded-2xl border-2 border-dashed border-brand-600 bg-brand-50 p-4">
-          <p className="text-sm font-semibold">{t("recovery.showOnce")}</p>
-          <p dir="ltr" className="select-all text-center font-mono text-xl font-bold tracking-wider text-brand-800 sm:text-2xl">{code}</p>
-          <div className="flex flex-wrap justify-center gap-2">
-            <Button variant="subtle" onClick={async () => { await navigator.clipboard.writeText(code); setCopied(true); }}>{copied ? <><AppIcon n="check" /> {t("common.copied")}</> : t("common.copy")}</Button>
-            <Button variant="subtle" onClick={download}><AppIcon n="download" /> {t("recovery.download")}</Button>
-          </div>
-          <label className="flex items-center gap-2 text-sm"><input type="checkbox" onChange={(e) => e.target.checked && setTimeout(() => { setSaved(true); setCode(""); }, 300)} />{t("recovery.savedIt")}</label>
-        </div>
-      ) : (
+      {code ? <RecoveryCode code={code} onSaved={() => setCode("")} /> : (
         <>
           {has ? <Alert tone="success"><AppIcon n="check" /> {t("recovery.has")}</Alert> : <Alert tone="warn">{t("recovery.none")}</Alert>}
           <Button variant={has ? "subtle" : "primary"} onClick={create}>{has ? t("recovery.replace") : t("recovery.create")}</Button>

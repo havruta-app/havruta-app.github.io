@@ -65,7 +65,7 @@ export async function googleToken(scope: string, prompt: "" | "select_account" =
 }
 
 /** Folder ids belong to one account. */
-const forgetFolders = () => db.kv.where("key").startsWith("cloud.gdrive.folder.").delete();
+export const forgetFolders = () => { seen.clear(); return db.kv.where("key").startsWith("cloud.gdrive.folder.").delete(); };
 
 /** Signed in: remember this access for the next hour, and whose Drive it is. */
 export async function adoptToken(r: { token: string; exp: number }): Promise<string> {
@@ -186,6 +186,7 @@ export const gdrive: CloudProvider = {
     await setKV(ACCOUNT, null);
     await forgetFolders();
   },
+  async forget() { access = null; await setKV(ACCOUNT, null); await forgetFolders(); },
   // Google's token model has no refresh token in the browser: background sync only while a token is fresh.
   silentReady: async () => !!access && access.exp > Date.now() + 60_000,
   async read<T>(name: string): Promise<CloudFile<T> | null> {
@@ -215,6 +216,11 @@ export const gdrive: CloudProvider = {
     if (!res.ok) throw new Error(`Google Drive ${res.status} ${await errorTag(res)}`);
     return res.blob();
   },
+  async remove(name) {
+    const folder = await findOrCreateFolder("Havruta"), ids = new Set<string>(); // two files can have one name
+    for (let f = await findFile(name, folder); f && !ids.has(f.id); f = await findFile(name, folder)) { ids.add(f.id); const r = await api(`${API}/files/${f.id}`, { method: "DELETE" }); if (!r.ok && r.status !== 404) throw new Error(`Google Drive ${r.status} ${await errorTag(r)}`); }
+    return ids.size > 0;
+  },
   async removeFile(name) {
     const f = await findFile(name, await findOrCreateFolder("files", await findOrCreateFolder("Havruta")));
     if (f) await api(`${API}/files/${f.id}`, { method: "DELETE" });
@@ -236,6 +242,7 @@ export const gdrive: CloudProvider = {
     return res.blob();
   },
   books: async () => (await import("../notes/cloudPlaces")).drivePlace(),
+  store: async () => { const m = await import("../sync/device"); return (await import("../sync/cloudStore")).driveStore(m.savedFolder); },
   async saveText(fileName, text) {
     const folder = await findOrCreateFolder("summaries", await findOrCreateFolder("Havruta"));
     const name = `${safeFileName(fileName)}.md`;

@@ -48,6 +48,7 @@ export function watchLook(): void {
   applyLook();
   matchMedia?.("(prefers-color-scheme: dark)").addEventListener?.("change", () => getTheme() === "system" && applyLook());
   window.addEventListener("storage", (e) => {
+    if (e.key === null && e.storageArea === localStorage) return location.reload(); // another tab deleted everything from this computer (db/wipe.ts)
     if (e.key === THEME_KEY || e.key === DENSITY_KEY) applyLook();
   });
 }

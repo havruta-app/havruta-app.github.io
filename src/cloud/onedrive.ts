@@ -112,6 +112,11 @@ export const onedrive: CloudProvider = {
     if (res.status === 412) throw new CloudConflict();
     if (!res.ok) throw new Error(`OneDrive ${res.status} ${await errorTag(res)}`);
   },
+  async remove(name) {
+    const res = await graph(`/me/drive/special/approot:/${encodeURIComponent(name)}`, { method: "DELETE" });
+    if (res.status === 404) return false; if (!res.ok) throw new Error(`OneDrive ${res.status} ${await errorTag(res)}`);
+    return true;
+  },
   async putFile(name, data) {
     await send(`/me/drive/special/approot:/files/${encodeURIComponent(name)}:`, data);
   },
@@ -140,6 +145,7 @@ export const onedrive: CloudProvider = {
     return res.blob();
   },
   books: async () => (await import("../notes/cloudPlaces")).onedrivePlace(),
+  store: async () => (await import("../sync/cloudStore")).onedriveStore(),
   async saveText(fileName, text) {
     const res = await graph(`/me/drive/special/approot:/summaries/${encodeURIComponent(safeFileName(fileName))}.md:/content`, {
       method: "PUT", headers: { "content-type": "text/markdown" }, body: text,

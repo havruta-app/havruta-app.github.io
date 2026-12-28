@@ -24,7 +24,7 @@ When the owner hands over a spec to run autonomously, don't stop for small quest
 - Local-first: Dexie / IndexedDB (`src/db/db.ts`, versioned schema; add a new `version(n)`, never edit an old one). Moodle tokens, AI keys and the admin key live in the encrypted vault (`src/crypto/`, PBKDF2 → AES-GCM-256, PIN never stored).
 - Moodle: multi-institution (`src/moodle/institutions.ts`), Moodle Mobile web service token, via a link, the browser extension (`extension/`) or phone pairing (QR).
 - AI is BYOK only (Claude / OpenAI / Gemini, `src/llm/`), quiet and contextual, never pushy.
-- Cloud backup is the user's choice: Google Drive, Dropbox, OneDrive, local folder (`src/cloud/`). Grades are sealed in backups.
+- Cloud backup is the user's choice: Google Drive, Dropbox, OneDrive, local folder (`src/cloud/`). Grades are sealed in backups. With a cloud and a code, devices sync shard by shard, all of it sealed (`src/sync/`, `docs/architecture.md` §5). A new synced table or setting is added in `src/sync/tables.ts`.
 - Works without Moodle too (personal courses, demo mode).
 - Social: course feed and open groups on Nostr (public), study groups end-to-end encrypted, rooms over WebRTC with Nostr signalling.
 - Course feed posts are sealed with a key from the institution and the course code (`src/social/courseSeal.ts`); never describe it as secret. Older posts are plain and must stay readable.
@@ -80,7 +80,7 @@ npm run check:bundle  # initial JS ≤ 480,000 B raw / 155,000 B gzip; CSS ≤ 1
 ## Where things are
 - `src/pages/` screens, `src/components/` shared UI (`ui.tsx`, `fx.tsx` toast), `src/App.tsx` routes (hash routing `#/...`).
 - `src/schedule/` timetable sources; data from the `data` branch via raw.githubusercontent.com, collected weekly by `.github/workflows/schedule-data.yml` (one job per source, each publishes itself with `tools/publish-data.sh`). Collectors in `tools/`. When GitHub's raw files don't answer, `source.ts` takes the same files from jsDelivr.
-- Merging two devices: `src/db/merge.ts` + `snapshot.ts`; a copy from before a merge is kept for 3 days (`src/backup/copies.ts`). The cloud backup is uploaded only when its content changed (`contentMark`), and a damaged one is replaced on the second sync that finds it so.
+- Merging two devices: `src/sync/` (v2); v1, for a local folder or no code: `src/db/merge.ts` + `snapshot.ts`; a copy from before a merge is kept for 3 days (`src/backup/copies.ts`). The cloud backup is uploaded only when its content changed (`contentMark`), and a damaged one is replaced on the second sync that finds it so.
 - Every request has a time limit (`src/util/timeout.ts`). Days are counted by the calendar (`daysOn`, `studyDay`), never by adding 24 hours: the clock changes twice a year.
 - **Nothing jumps on the home screen**: every card that reads data calls `useHold(!read)` (`src/components/settle.tsx`), and `Settle` shows them together. A new home card must do the same (`e2e/solo.spec.ts` measures CLS).
 - **Course grade**: `src/grades/scheme.ts` is the only place that computes it (parts that are תקף/מגן, exam sittings, minimum exam grade, the exact inverse solver, the sensitivity table). Kept in kv `grades.model.<courseId>` only once the student set it; before that `suggest()` shows a proposal and the average works from Moodle as before. Read it with `finalOf`, change it with `updateScheme` (`components/useScheme.ts`). Moodle items are sorted by name at read time; only what the student moved by hand is stored (`placed`), so a sync can't overwrite a choice.

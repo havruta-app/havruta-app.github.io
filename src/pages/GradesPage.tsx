@@ -25,6 +25,7 @@ import { useDegrees } from "../grades/degreeStore";
 import { DegreeSwitch, DegreesButton } from "../components/Degrees";
 import { AppIcon, IconBadge } from "../components/ui/AppIcons";
 import { Duo } from "../components/ui/Duo";
+import "../components/touches.css";
 
 type Meta = CourseMeta;
 const OUTCOMES: Outcome[] = ["numeric", "pass", "exempt", "fail", "pending"];

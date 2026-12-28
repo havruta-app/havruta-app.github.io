@@ -139,9 +139,9 @@ export function Connect() {
   async function restore() {
     setMsg(null);
     try {
-      const { setActiveProvider, wrongAccount, VAULT } = await import("../cloud");
+      const { setActiveProvider, wrongAccount, hasVault } = await import("../cloud");
       await gdrive.connect(); // always from the account picker
-      if (await gdrive.read(VAULT)) { await setActiveProvider(gdrive.id); setJoin(true); }
+      if (await hasVault(gdrive)) { await setActiveProvider(gdrive.id); setJoin(true); }
       else { await wrongAccount(gdrive); setMsg({ tone: "info", text: t("cloud.nothingToRestore", { name: gdrive.name }) }); }
     } catch (e) {
       const { cloudErrorKind } = await import("../cloud/errors");

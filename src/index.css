@@ -60,8 +60,6 @@
 @keyframes shake { 10%, 90% { transform: translateX(-2px); } 20%, 80% { transform: translateX(4px); } 30%, 50%, 70% { transform: translateX(-8px); } 40%, 60% { transform: translateX(8px); } }
 @keyframes head-a { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2.5px); } }
 @keyframes head-b { 0%, 100% { transform: translateY(-2.5px); } 50% { transform: translateY(0); } }
-@keyframes shimmer { from { transform: translateX(-120%) skewX(-20deg); } to { transform: translateX(220%) skewX(-20deg); } }
-@keyframes draw { to { stroke-dashoffset: 0; } }
 
 
 /* Decorative backdrops bleed past the edges; clip them so phones never zoom the page out to fit. */
@@ -92,15 +90,6 @@ body { font-family: var(--font-sans); font-variant-numeric: tabular-nums; line-h
 .logo-anim .head-b { animation: head-b 2.4s ease-in-out infinite; transform-box: fill-box; }
 
 
-/* A sheen that sweeps across the main call to action */
-.shine { position: relative; overflow: hidden; }
-.shine::after { content: ""; position: absolute; inset: 0; width: 40%; background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.35), transparent); animation: shimmer 3.2s ease-in-out infinite; animation-delay: 1.2s; }
-
-/* Lift on hover */
-.lift { transition: transform 0.25s ease, box-shadow 0.25s ease; }
-.lift:hover { transform: translateY(-4px); box-shadow: 0 14px 30px -12px rgb(30 58 95 / 0.25); }
-
-.check-draw { stroke-dasharray: 24; stroke-dashoffset: 24; animation: draw 0.4s 0.05s ease-out forwards; }
 /* Phones: 16px form text, so iOS Safari doesn't zoom in on focus and shift the page sideways. */
 @media (max-width: 639px) {
   input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]), select, textarea { font-size: 16px; }
@@ -121,7 +110,6 @@ body { font-family: var(--font-sans); font-variant-numeric: tabular-nums; line-h
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
-  .shine::after { display: none; }
 }
 
 /* ───────────── Dark theme ─────────────
@@ -246,10 +234,6 @@ html.dark .bg-white.rounded-2xl:not(.card) { border-color: rgb(255 255 255 / .08
 .row { transition: background-color .15s; }
 .rows > .row { border-radius: 0; }
 .row:hover { background: rgb(59 130 246 / .05); }
-/* A row of tabs with a lit pill that slides to the selected one. */
-.seg { position: relative; display: flex; gap: .125rem; overflow-x: auto; scrollbar-width: none; padding: .25rem; border-radius: 1rem; background: rgb(100 116 139 / .1); }
-.seg-on { position: absolute; left: 0; inset-block: .25rem; border-radius: .75rem; background: var(--card); box-shadow: 0 0 0 1px rgb(15 23 42 / .05), 0 6px 16px -8px rgb(15 33 66 / .4); transition: transform .32s cubic-bezier(.2, .9, .3, 1), width .32s cubic-bezier(.2, .9, .3, 1); }
-html.dark .seg-on { background: rgb(255 255 255 / .12); box-shadow: inset 0 1px 0 rgb(255 255 255 / .14); }
 /* The "now" beam: a lit line with the time on it, in the day list and across the day track. It breathes slowly. */
 [dir="ltr"] { --end: right; }
 /* The sky behind every screen: fixed, so the page scrolls over it. */

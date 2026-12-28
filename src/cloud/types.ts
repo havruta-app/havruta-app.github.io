@@ -44,11 +44,15 @@ export interface CloudProvider {
   /** Interactive sign-in / folder pick. Call from a click. Returns the account label. */
   connect(): Promise<string>;
   disconnect(): Promise<void>;
+  /** Signs out on this device only, where `disconnect` also takes the permission back everywhere. */
+  forget?(): Promise<void>;
   /** Can sync now without any window or prompt (used for background auto-sync). */
   silentReady(): Promise<boolean>;
   read<T>(name: string): Promise<CloudFile<T> | null>;
   /** Write JSON. When etag is given and the remote changed, throws CloudConflict. */
   write(name: string, data: unknown, etag?: string): Promise<void>;
+  /** Deletes one of the backup files. False: there was none. */
+  remove?(name: string): Promise<boolean>;
   /** Save a user-visible text file under summaries/. */
   saveText(fileName: string, text: string): Promise<void>;
   /** The student's own files (cloud/files.ts): one binary file each, by a name of ours. getFile gives null when there is none. */
@@ -61,6 +65,8 @@ export interface CloudProvider {
   getPdf?(ref: string): Promise<Blob | null>;
   /** The notebooks as real folders and files, both ways (notes/cloudBooks.ts). */
   books?(): Promise<CloudPlace>;
+  /** Havruta/Sync/v2, for the sync between devices (sync/cloudStore.ts). Without it, one backup file is kept (cloud/index.ts). */
+  store?(): Promise<import("../sync/engine").ShardStore>;
   /** Upload a file under shared/ and return a view link anyone with the link can open. Absent when the provider cannot make links. */
   shareFile?(file: File): Promise<Attachment>;
 }

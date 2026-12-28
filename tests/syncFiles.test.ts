@@ -1,0 +1,52 @@
+import "fake-indexeddb/auto";
+import { beforeEach, expect, it } from "vitest";
+import type { MyFile } from "../src/notes/myFiles";
+import { farFiles, FilesSync, letGo } from "../src/sync/blobs";
+import { makeKeys } from "../src/sync/seal";
+import { device, MemStore, RAW, settle, type Clock, type Device } from "./syncBench";
+
+type D = Device & { files: FilesSync };
+let store: MemStore, clock: Clock, home: D, phone: D;
+const DAY = 86_400_000;
+async function dev(id: string, name: string): Promise<D> {
+  const keys = await makeKeys(RAW, 1), box: { files?: FilesSync } = {};
+  const d = await device(store, clock, id, name, { deps: { files: { stamp: () => box.files!.stamp(), merge: (r, o) => box.files!.merge(r, o), agreed: (o) => box.files!.agreed(o) } } });
+  box.files = new FilesSync({ db: d.db, store, keys, keyOf: (e) => (e === 1 ? keys.shard : undefined), me: id, now: d.now }); return { ...d, files: box.files };
+}
+const file = (id: string, text: string, mod: number, name = `${id}.txt`): MyFile => { const blob = new Blob([text], { type: "text/plain" }); return { id, courseId: "c", name, mime: "text/plain", size: blob.size, kind: "text", blob, source: "import", lastModified: mod, addedAt: clock.now }; };
+const blobs = () => [...store.files.keys()].filter((k) => k.startsWith("blobs/"));
+const text = async (d: D, id: string) => (await d.db.myFiles.get(id))?.blob.text();
+beforeEach(async () => { store = new MemStore(); clock = { now: 1_790_000_000_000 }; home = await dev("home", "בית"); phone = await dev("phone", "טלפון"); });
+
+it("a file is listed on the other device at once, and brought when it is opened", async () => {
+  await home.db.myFiles.bulkPut([file("file-1", "שלום", 5), file("file-2", "שלום", 6, "עותק.txt")]); await home.sync();
+  expect(blobs()).toHaveLength(1); // the same content goes up once
+  expect(new TextDecoder().decode(store.files.get(blobs()[0])!.bytes)).not.toContain("שלום");
+  store.drain(); await phone.sync(); expect(store.gets.filter((g) => g.startsWith("blobs/"))).toEqual([]); expect(await phone.db.myFiles.count()).toBe(0);
+  expect((await farFiles(phone.db)).map((f) => f.name).sort()).toEqual(["file-1.txt", "עותק.txt"]);
+  await phone.files.open("file-1"); expect(await text(phone, "file-1")).toBe("שלום"); expect(await farFiles(phone.db)).toHaveLength(1);
+  store.drain(); await settle([phone, home], 2); expect(store.drain().filter((p) => p !== "manifest.json")).toEqual([]);
+});
+it("deleted on one device: gone on the other, and not brought back", async () => {
+  await home.db.myFiles.put(file("file-1", "א", 5)); await settle([home, phone]); await phone.files.open("file-1");
+  clock.now += DAY; await home.db.myFiles.delete("file-1"); await settle([home, phone], 2);
+  expect(await phone.db.myFiles.count()).toBe(0); expect(await farFiles(phone.db)).toEqual([]);
+  clock.now += DAY; await settle([home, phone], 2); await home.db.myFiles.put(file("file-2", "ב", 5)); await home.sync(); expect(blobs()).toHaveLength(1); // the deleted one's content is swept once both know
+});
+it("written on two devices: both stay", async () => {
+  await home.db.myFiles.put(file("file-1", "א", 5)); await settle([home, phone]); await phone.files.open("file-1");
+  clock.now += DAY; await home.db.myFiles.put(file("file-1", "מהבית", 50)); await phone.db.myFiles.put(file("file-1", "מהטלפון", 60)); await home.sync(); await phone.sync(); await settle([phone, home], 2);
+  expect(await text(phone, "file-1")).toBe("מהבית"); expect(await text(home, "file-1")).toBe("מהבית");
+  const [far] = await farFiles(home.db); expect(far.name).toContain("עותק מתנגש"); await home.files.open(far.id); expect(await text(home, far.id)).toBe("מהטלפון");
+});
+it("written on again: the newer reaches a device that has it, and the old content goes a day later", async () => {
+  await home.db.myFiles.put(file("file-1", "א", 5)); await settle([home, phone]); await phone.files.open("file-1");
+  clock.now += DAY; await home.db.myFiles.put(file("file-1", "אב", 50)); await settle([home, phone], 2); expect(await text(phone, "file-1")).toBe("אב"); expect(blobs()).toHaveLength(2);
+  clock.now += 2 * DAY; await home.db.myFiles.put(file("file-9", "ט", 5)); await settle([home, phone], 2); expect(blobs()).toHaveLength(2);
+});
+it("an office computer lets go of what isn't open, without deleting it anywhere", async () => {
+  await home.db.myFiles.bulkPut([file("file-1", "א", 5), file("file-2", "ב", 5)]); await settle([home, phone]); await phone.files.open("file-1"); await phone.files.open("file-2");
+  await phone.db.myFiles.put(file("file-3", "חדש, עוד לא נשלח", 5));
+  expect(await letGo(phone.db, (id) => id === "file-2")).toBe(1); expect((await phone.db.myFiles.toCollection().primaryKeys()).sort()).toEqual(["file-2", "file-3"]);
+  await settle([phone, home], 2); expect(await home.db.myFiles.count()).toBe(2); expect((await farFiles(phone.db)).map((f) => f.id)).toEqual(["file-1"]);
+});

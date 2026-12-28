@@ -4,6 +4,7 @@ import { useModulesOff } from "../modules";
 import { hoursText, listEntries, listPrograms, progress } from "../life/hours";
 import { useHold } from "./settle";
 import { IconBadge } from "./ui/AppIcons";
+import "./touches.css";
 
 /** Scholarship hours on the dashboard, once there is a program. */
 export default function HoursWidget() {

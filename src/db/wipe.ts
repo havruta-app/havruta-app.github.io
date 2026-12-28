@@ -2,7 +2,8 @@
 import { isDemo, resetDemo } from "../demo/mode";
 import { db, getKV } from "./db";
 
-export async function wipeDevice() {
+/** `everything`: also the app's own saved files (a shared computer). `removed`: says after the reload that another device did it. */
+export async function wipeDevice(o: { everything?: boolean; removed?: boolean } = {}) {
   if (isDemo()) return resetDemo(); // sample data only: this browser's real settings are not the demo's to delete
   // The extension keeps the coming reminders (and, in memory, the key for its checks); a phone has an address for notifications.
   const off = (async () => {
@@ -13,10 +14,11 @@ export async function wipeDevice() {
       getKV(push.PUSH_ON, 0).then((on) => (on ? push.phoneOff() : undefined)),
     ]);
   })().catch(() => {});
-  await Promise.race([off, new Promise((r) => setTimeout(r, 6000))]);
+  await Promise.race([off, new Promise((r) => setTimeout(r, o.removed ? 1500 : 6000))]); // removed from afar: soon matters more
   // The app's own files stay, so it still opens offline; reminders and other saved copies go.
-  if ("caches" in globalThis) for (const k of await caches.keys()) if (!k.includes("precache")) await caches.delete(k);
+  if ("caches" in globalThis) for (const k of await caches.keys()) if (o.everything || !k.includes("precache")) await caches.delete(k);
   await db.delete();
   localStorage.clear(); sessionStorage.clear();
+  if (o.removed) localStorage.setItem("havruta.removed", "1");
   location.reload();
 }
