@@ -36,6 +36,7 @@ test("a course PDF is written on, gets a text and a grid page, and is kept", asy
   await openCoursePdf(page);
   await studio(page).getByRole("button", { name: "עמודים ותוכן" }).click();
   await expect(studio(page).locator(".ps-has").first()).toBeVisible();
+  let was = ""; await expect.poll(async () => { const x = JSON.stringify(await pageBox(page)), still = x === was; was = x; return still; }, { intervals: [250] }).toBe(true); // the page is still making room for the panel
   const again = await pageBox(page);
   const k = again.width / b.width; // the panel is open now, so the page is a little smaller
   await page.mouse.dblclick(again.x + 370 * k, again.y + 418 * k);
