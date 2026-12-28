@@ -94,6 +94,10 @@ describe("sending changes as they come", () => {
     await flush(); const row = (await db.syncOutbox.toArray()).find((r) => r.domain === "tasks"); expect(row).toMatchObject({ domain: "tasks", retryCount: 1, lastError: "Dropbox 503" }); expect(await getMeta("status", null)).toMatchObject({ state: "error" }); expect(quiet).toHaveBeenCalled();
     c.store.before = undefined; await flush(); expect(await db.syncOutbox.count()).toBe(0); expect(c.store.puts).toContain("shards/tasks.enc");
   }, 20_000);
+  it("what is marked while a sync is running waits for the next one, and isn't forgotten", async () => {
+    await syncV2(c.p); halt(); await db.plannerItems.put(task("a")); await mark(["tasks"]); let once = true; c.store.before = async () => { if (once) { once = false; await mark(["files"]); } };
+    await flush(); expect((await db.syncOutbox.toArray()).map((r) => r.domain)).toEqual(["files"]); c.store.before = undefined;
+  }, 20_000);
   it("locked: nothing leaves", async () => { await syncV2(c.p); c.store.drain(); vault.lock(); await db.plannerItems.put(task("a")); await flush(); await expect(syncV2(c.p)).rejects.toThrow("LOCKED"); expect(c.store.puts).toEqual([]); }, 20_000);
 });
 

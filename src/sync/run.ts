@@ -80,6 +80,7 @@ const listFiles = () => { if (on) { changed.add(FILES); later(0, true); } };
 async function once(p: CloudProvider, o: Opts): Promise<SyncResult> {
   if (await getMeta(REMOVED, null)) throw new Revoked();
   const none: SyncResult = { pulled: false }; await say({ state: "syncing" });
+  const noted = await db.syncOutbox.toCollection().primaryKeys(); // what is marked while this runs waits for the next one
   try {
     if (!o.only) await captureLook();
     let k = await kit(p); await settleIn(`${p.id}|${await p.connected()}`);
@@ -104,7 +105,7 @@ async function once(p: CloudProvider, o: Opts): Promise<SyncResult> {
     const out: SyncResult = { pulled: r.pulled.length > 0, foreign: false };
     if (files) { out.files = { up: files.up, down: files.down, gone: files.gone, skipped: files.skipped }; if (files.looked) await setMeta("filesSkipped", files.skipped); }
     filesLeft = files?.left ?? 0; if (!o.tell && newestFor(r.manifest, k.me.id) > (r.manifest.devices[k.me.id]?.saw ?? 0)) tellSoon();
-    await db.syncOutbox.clear();
+    await db.syncOutbox.bulkDelete(noted);
     await say({ state: "ok", ...(r.bad.length ? { bad: r.bad } : {}) });
     const w = await line(k.keys, k.me.id); if (w && (r.pushed.length || r.list)) await announce(w, k.keys, k.me.id, r);
     return out;
