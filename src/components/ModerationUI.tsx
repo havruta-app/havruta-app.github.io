@@ -35,7 +35,7 @@ export function AnnouncementBanner() {
   if (!a || dismissed.includes(a.id) || !isActive({ expiresAt: a.expiresAt ?? null })) return null;
   const he = i18n.language === "he";
   return (
-    <div className="mx-auto max-w-6xl px-4 pt-4">
+    <div className="mx-auto w-full max-w-6xl px-4 pt-4">
       <Alert tone={a.level === "warning" ? "warn" : "info"}>
         <div className="flex items-start gap-2">
           <div className="flex-1"><b>{he ? a.titleHe : a.titleEn}</b> {he ? a.bodyHe : a.bodyEn}</div>
@@ -56,7 +56,7 @@ export function LockNotice() {
   const { myLock } = useModeration();
   if (!myLock) return null;
   return (
-    <div className="mx-auto max-w-6xl px-4 pt-4">
+    <div className="mx-auto w-full max-w-6xl px-4 pt-4">
       <Alert tone="error">
         <p className="font-semibold"><AppIcon n="ban" /> {t("mod.lockedTitle")}</p>
         <p>{t("mod.lockedBody", { reason: t(`mod.reason.${myLock.reasonCode}`) })}

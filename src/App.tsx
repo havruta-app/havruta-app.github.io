@@ -329,10 +329,10 @@ export default function App() {
   const navProps = { items: nav, active, badge, onSearch: openPalette, onLogout: logout, status, attention: !online || queued > 0 };
 
   return (
-    <div className="min-h-dvh md:flex">
+    <div className="flex min-h-dvh">
       <a href="#main" onClick={(e) => { e.preventDefault(); document.getElementById("main")?.focus(); }} className="sr-only focus:not-sr-only focus:fixed focus:start-2 focus:top-2 focus:z-50 focus:rounded-lg focus:bg-brand-700 focus:px-4 focus:py-2 focus:text-white">{t("a11y.skip")}</a>
       {shell && <Sidebar {...navProps} narrow={view.split} />}
-      <div className={`min-w-0 flex-1 ${bar ? "ws-bar" : ""} ${view.split ? "ws-split" : ""}`}>
+      <div className={`flex min-w-0 flex-1 flex-col ${bar ? "ws-bar" : ""} ${view.split ? "ws-split" : ""}`}>
         <header className={`glass sticky top-0 z-20 border-b border-slate-200/70 ${shell ? "md:hidden" : ""}`}>
           <div className="mx-auto flex max-w-6xl items-center gap-2 px-4 py-2.5 sm:gap-3">
             <a href="#/" className="group flex min-h-11 min-w-0 items-center gap-2 font-extrabold text-slate-900">
@@ -382,18 +382,19 @@ export default function App() {
         {home && since && !tour && <Suspense fallback={null}><WhatsNew since={since} onDone={() => setSince(null)} /></Suspense>}
         {unlocked && <Suspense fallback={null}><AnnouncementBanner /><LockNotice /></Suspense>}
         <p className="sr-only" aria-live="polite">{unlocked && (!route.length || route[0] === "course" || (TITLED as readonly string[]).includes(route[0])) ? pageName : ""}</p>
-        {/* The first screens are long: the footer waits below the fold instead of being pushed down as they fill. */}
-        <main id="main" tabIndex={-1} className={view.split ? "min-h-0 flex-1 outline-none" : `mx-auto max-w-6xl px-4 pb-24 pt-3 outline-none sm:pt-5 md:px-8 ${!route.length || !unlocked ? "min-h-dvh" : ""}`}>
+        {/* The column is at least as tall as the screen and main takes what is left, so the footer of a short screen rests at the bottom.
+            While the home screen is still filling it holds a whole screen (here and in Settle), so the footer is not pushed down in sight. */}
+        <main id="main" tabIndex={-1} className={view.split ? "min-h-0 flex-1 outline-none" : "mx-auto w-full max-w-6xl flex-1 px-4 pb-6 pt-3 outline-none sm:pt-5 md:px-8"}>
           <WorkspaceViewport view={view}>{(p) => (
             <ErrorBoundary resetKey={p.route.join("/")}>
-              <Suspense fallback={<PageSkeleton />}>
+              <Suspense fallback={<div className={p.route.length ? "" : "min-h-dvh"}><PageSkeleton /></div>}>
                 {/* Going from one note to the next stays on the same screen: the notebook reads its own address. */}
                 <div key={(p.route[0] === "notebooks" ? p.route.slice(0, 2) : p.route).join("/")} className="animate-fade-up [animation-duration:.35s]">{render(p.route, p.id)}</div>
               </Suspense>
             </ErrorBoundary>
           )}</WorkspaceViewport>
         </main>
-        <footer hidden={view.split} className={`mx-auto max-w-6xl space-y-4 px-4 md:px-8 ${shell ? "pb-36 md:pb-8" : "pb-8"}`}>
+        <footer hidden={view.split} className={`mx-auto mt-auto w-full max-w-6xl shrink-0 space-y-4 px-4 md:px-8 md:pb-8 ${!shell ? "pb-8" : queueAway || liveRoom ? "pb-24" : "pb-4"}`}>
           {unlocked && <Suspense fallback={null}><AdSlot variant="banner" context="general" seed={new Date().getDate()} /></Suspense>}
           <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 border-t border-slate-200 pt-4 text-xs text-slate-500">
             <a href="#/about" className="hover:underline">{t("footer.about")}</a>
@@ -404,6 +405,8 @@ export default function App() {
             <span>{t("footer.disclaimer")}</span>
           </div>
         </footer>
+        {/* The place of the bottom bar on a phone (as tall as BottomNav), so the footer ends where the bar begins. */}
+        {shell && <div aria-hidden className="shrink-0 md:hidden print:hidden" style={{ height: "calc(4.25rem + env(safe-area-inset-bottom))" }} />}
       </div>
       {shell && <BottomNav {...navProps} />}
       {shell && <Suspense fallback={null}><FeedbackBubble /></Suspense>}

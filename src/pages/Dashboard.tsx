@@ -109,7 +109,7 @@ export function Dashboard({ mode = "home" }: { mode?: "home" | "courses" }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [accounts, courses]);
 
-  if (!accounts || !lens.ready) return null;
+  if (!accounts || !lens.ready) return coursesMode ? null : <div className="min-h-dvh" />;
   const hello = name ? t(`dash.greeting.${greetingKey()}`, { name }) : t(`dash.greetingNoName.${greetingKey()}`);
   const today = new Intl.DateTimeFormat(lang === "he" ? "he-IL" : "en-GB", { weekday: "long", day: "numeric", month: "long" }).format(new Date());
 
