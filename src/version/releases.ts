@@ -4,16 +4,17 @@ import { newer } from "./seen";
 /**
  * What a student would notice, newest first: 3 to 7 per release, never a list of commits. Those with `pic`
  * get a screen of their own, with public/whats-new/<item>-<he|en>-<light|dark>.webp (scripts/whats-new/capture.mjs); the rest share the last one.
+ * `clip` adds a silent loop of 3 to 5 seconds beside it, <item>-<he|en>-<light|dark>.mp4; the picture stays under it, for less motion and for when it can't play.
  * The words are in he.json and en.json under whatsNew.<id>.<item>. `to` opens the place itself.
  */
-export type Release = { version: string; id: string; items: { id: string; icon: IconName; pic?: true; to?: string }[] };
+export type Release = { version: string; id: string; items: { id: string; icon: IconName; pic?: true; clip?: true; to?: string }[] };
 export const RELEASES: Release[] = [
   { version: "2.3.0", id: "v23", items: [
-    { id: "sync", icon: "cloud", to: "#/settings#set-cloud" },
+    { id: "notebooks", icon: "notebook", pic: true, clip: true, to: "#/notebooks" },
+    { id: "sync", icon: "cloud", pic: true, to: "#/settings#set-cloud" },
+    { id: "settings", icon: "sliders", pic: true, clip: true, to: "#/settings" },
+    { id: "smart", icon: "bulb", pic: true, to: "#/calendar?suggest=1" },
     { id: "office", icon: "monitor", to: "#/settings#set-devices" },
-    { id: "notebooks", icon: "notebook", to: "#/notebooks" },
-    { id: "smart", icon: "bulb", to: "#/calendar?suggest=1" },
-    { id: "settings", icon: "sliders", to: "#/settings" },
     { id: "firefox", icon: "puzzle" },
   ] },
   { version: "2.0.0", id: "v2", items: [

@@ -100,7 +100,7 @@ npm run check:bundle  # initial JS ≤ 480,000 B raw / 155,000 B gzip; CSS ≤ 1
 
 ## Telling people what changed ("What's new")
 - `src/version/`: after an update to a new release, a window opens once per device on the home screen: one improvement per screen with a real picture, and the small ones together at the end. Settings opens it again. It follows `version` in `package.json`, not the build, so ordinary deploys show nothing. Never in the demo or to a new person.
-- When the owner asks to prepare a release: raise `version` (also in `package-lock.json`), add an entry on top of `releases.ts` (3 to 7 items, plain words, `pic: true` for those worth a picture, only what is really in that version) and its texts under `whatsNew` in both languages. Pictures: add the item to `scripts/whats-new/capture.mjs` and run it (demo data, he/en, light/dark, into `public/whats-new/`). `tests/whatsNew.test.ts` checks that texts and pictures are there.
+- When the owner asks to prepare a release: raise `version` (also in `package-lock.json`), add an entry on top of `releases.ts` (3 to 7 items, plain words, `pic: true` for those worth a picture, only what is really in that version) and its texts under `whatsNew` in both languages. Pictures: add the item to `scripts/whats-new/capture.mjs` and run it (demo data, he/en, light/dark, into `public/whats-new/`). `clip: true` adds a silent loop over the picture (`film` there, needs ffmpeg, under 350 KB each). `tests/whatsNew.test.ts` checks that texts and pictures are there.
 - After publishing, check by hand on a device that already used Havruta: refresh, the window opens once, "הבנתי", refresh again, it stays away.
 - In Hebrew write מודל, with one ו.
 

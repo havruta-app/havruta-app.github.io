@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import he from "../src/i18n/he.json";
 import en from "../src/i18n/en.json";
@@ -18,6 +18,7 @@ describe("what's new after an update", () => {
     for (const r of RELEASES) {
       expect(r.items.length).toBeGreaterThanOrEqual(3); expect(r.items.length).toBeLessThanOrEqual(7);
       for (const x of r.items) if (x.pic) for (const l of ["he", "en"]) for (const t of ["light", "dark"]) expect(existsSync(`public/whats-new/${x.id}-${l}-${t}.webp`), `${x.id} ${l} ${t}`).toBe(true);
+      for (const x of r.items) if (x.clip) { expect(x.pic, "a clip lies over its picture").toBe(true); for (const l of ["he", "en"]) for (const t of ["light", "dark"]) { const f = `public/whats-new/${x.id}-${l}-${t}.mp4`; expect(existsSync(f), f).toBe(true); expect(statSync(f).size, f).toBeLessThan(350 * 1024); expect(readFileSync(f).subarray(0, 64).includes("ftyp") && readFileSync(f).indexOf("moov") < readFileSync(f).indexOf("mdat"), `${f} starts before it is all there`).toBe(true); } }
       for (const d of [he, en]) for (const x of r.items) { const w = (d.whatsNew as unknown as Record<string, Record<string, { title: string; body: string }>>)[r.id][x.id]; expect(w.title && w.body).toBeTruthy(); }
     }
   });

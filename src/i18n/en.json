@@ -6667,6 +6667,9 @@
     "gotIt": "Got it",
     "open": "Take a look",
     "next": "Next",
+    "prev": "Previous",
+    "pause": "Pause the clip",
+    "play": "Play the clip",
     "step": "{{n}} of {{total}}",
     "more": "And also",
     "v2": {
@@ -6702,7 +6705,7 @@
     "v23": {
       "sync": {
         "title": "All your devices in sync, all of it encrypted",
-        "body": "Connect a cloud once on each device, and what you write on the computer reaches your open tablet and phone within seconds: notes, folders, flashcards and the focus timer. PDFs and writing pages too, if you tick copying files in the cloud settings. Deleting reaches them all, and a note changed in two places keeps both versions."
+        "body": "What you write on the computer reaches your open tablet and phone within seconds, through your own cloud: notes, folders, flashcards and the focus timer. PDFs too, if you tick copying files."
       },
       "office": {
         "title": "On a public computer, with nothing left behind",
