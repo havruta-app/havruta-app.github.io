@@ -10,6 +10,8 @@ export interface SubmitRules {
   maxFiles?: number;
   /** The most one file may weigh. undefined: Moodle did not say. */
   maxBytes?: number;
+  /** false: the assignment has no drafts, so saving hands it in. undefined: Moodle did not say. */
+  drafts?: boolean;
 }
 export const ANY: SubmitRules = { types: null };
 
@@ -90,10 +92,10 @@ export function isAllowed(file: { name: string; type?: string }, types: string[]
 }
 
 type Config = { plugin: string; subtype: string; name: string; value: string };
-export function readRules(configs?: Config[]): SubmitRules {
+export function readRules(configs?: Config[], submissiondrafts?: number): SubmitRules {
   const get = (name: string) => configs?.find((c) => c.subtype === "assignsubmission" && c.plugin === "file" && c.name === name)?.value;
   const num = (name: string) => { const n = Number(get(name)); return n > 0 ? n : undefined; };
-  return { types: parseTypes(get("filetypeslist")), maxFiles: num("maxfilesubmissions"), maxBytes: num("maxsubmissionsizebytes") };
+  return { types: parseTypes(get("filetypeslist")), maxFiles: num("maxfilesubmissions"), maxBytes: num("maxsubmissionsizebytes"), drafts: submissiondrafts === undefined ? undefined : Number(submissiondrafts) === 1 };
 }
 
 export type Problem = { code: "type" | "size"; name: string } | { code: "count" };

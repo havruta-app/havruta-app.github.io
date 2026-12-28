@@ -57,6 +57,9 @@ describe("limits", () => {
   const rules = readRules([...cfg({ enabled: "1", filetypeslist: ".ipynb", maxfilesubmissions: "2", maxsubmissionsizebytes: "100" }), { plugin: "file", subtype: "assignfeedback", name: "filetypeslist", value: ".zip" }]);
   it("come from the submission settings, not the feedback ones", () => expect(rules).toEqual({ types: [".ipynb"], maxFiles: 2, maxBytes: 100 }));
   it("0 means Moodle did not set one", () => expect(readRules(cfg({ maxfilesubmissions: "0", maxsubmissionsizebytes: "0" }))).toEqual({ types: null, maxFiles: undefined, maxBytes: undefined }));
+  it("know whether a save is a draft or the submission itself", () => {
+    expect([1, 0, undefined].map((d) => readRules([], d).drafts)).toEqual([true, false, undefined]);
+  });
   it("stop what Moodle would drop", () => {
     expect(checkFiles([f("a.ipynb", "", 100), f("b.ipynb")], rules)).toEqual([]);
     expect(checkFiles([f("a.ipynb", "", 101)], rules)).toEqual([{ code: "size", name: "a.ipynb" }]);

@@ -1,9 +1,13 @@
-/** Guided submission: draft first, explicit confirmation before submit-for-grading. */
+/**
+ * Guided submission: draft first, explicit confirmation before submit-for-grading. In an assignment without drafts
+ * Moodle takes every save as the submission itself, so there the confirmation comes before saving.
+ */
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { db, type Assignment } from "../db/db";
 import { isDemo } from "../demo/mode";
 import { MoodleError, type MoodleClient } from "../moodle/client";
+import { submissionState } from "../moodle/submission";
 import { clientFor } from "../moodle/sync";
 import { ANY, acceptedList, addFiles, badgeOf, checkFiles, keptFiles, kindOfFile, missingFiles, readRules, sizeText, type FileKind, type Problem, type SubmitRules } from "../moodle/submissionFiles";
 import { Alert, Button, Field, Textarea, errMsg } from "./ui";
@@ -37,16 +41,20 @@ export default function GuidedSubmit({ a }: { a: Assignment }) {
     return { c: await clientFor(acc), moodleId: course.moodleId };
   }
 
+  const readLimits = async (): Promise<SubmitRules> => {
+    try {
+      const { c, moodleId } = await client(), r = await c.assignments([moodleId]);
+      const x = r.courses.flatMap((y) => y.assignments).find((y) => y.id === a.assignId);
+      return readRules(x?.configs, x?.submissiondrafts);
+    } catch { return ANY; }
+  };
+
   // The lecturer's limits and what is already handed in, as they are now. When Moodle doesn't say, every file is taken.
   useEffect(() => {
     if (isDemo()) return;
     let on = true;
-    reading.current = (async () => {
-      const { c, moodleId } = await client();
-      void c.submissionStatus(a.assignId).then((s) => { if (on) setKept(keptFiles(s)); }, () => {});
-      const r = await c.assignments([moodleId]);
-      return readRules(r.courses.flatMap((x) => x.assignments).find((x) => x.id === a.assignId)?.configs);
-    })().catch(() => ANY);
+    void client().then(({ c }) => c.submissionStatus(a.assignId)).then((s) => { if (on) setKept(keptFiles(s)); }, () => {});
+    reading.current = readLimits();
     void reading.current.then((r) => { if (on) setRules(r); });
     return () => { on = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -55,6 +63,7 @@ export default function GuidedSubmit({ a }: { a: Assignment }) {
   const say = (p: Problem) => p.code === "count" ? t("assign.err.count", { count: rules.maxFiles })
     : p.code === "size" ? t("assign.err.size", { name: p.name, max: sizeText(rules.maxBytes ?? 0) }) : t("assign.err.type", { name: p.name });
   const problems = checkFiles(files, rules);
+  const direct = rules.drafts === false;
 
   // What was saved is no longer what is on screen, so it has to be saved again before the final step.
   const change = (next: File[]) => { setFiles(next); setDrafted(false); setConfirmed(false); setMsg(null); };
@@ -67,27 +76,35 @@ export default function GuidedSubmit({ a }: { a: Assignment }) {
     return t("assign.err.moodle", { msg: e.message });
   }
 
-  async function saveDraft() {
+  async function save() {
     setBusy(true); setMsg(null);
     try {
       const { c } = await client();
       // The limits may still be on their way when the button is pressed.
-      const now = (await reading.current) ?? ANY;
-      if (checkFiles(files, now).length) { setRules(now); return; }
+      let now = (await reading.current) ?? ANY;
+      if (now.drafts === undefined) now = await readLimits();
+      // Not known: ask as if it is final, never the other way round.
+      now = { ...now, drafts: now.drafts ?? false };
+      setRules(now);
+      if (checkFiles(files, now).length) return;
+      if (!now.drafts && !(direct && confirmed)) { setConfirmed(false); setMsg({ tone: "error", text: t("assign.err.confirm") }); return; }
       let draftItemId = 0;
       for (const f of files) draftItemId = await c.uploadDraft(f, draftItemId);
       await c.saveSubmission(a.assignId, { text: text || undefined, draftItemId: draftItemId || undefined });
-      if (files.length) {
-        // Moodle can accept the save and leave a file out, so look at what it really has.
-        const s = await c.submissionStatus(a.assignId).catch(() => null);
-        if (s) {
-          const there = keptFiles(s), gone = missingFiles(files, there);
-          setKept(there);
+      // Moodle can accept the save and leave a file out, so look at what it really has, and whether it is handed in.
+      const s = await c.submissionStatus(a.assignId).catch(() => null), state = submissionState(s);
+      const final = !now.drafts || state === "submitted";
+      if (final) { setConfirmed(false); await db.assignments.update(a.id, { submissionStatus: state ?? "submitted" }); }
+      if (s) {
+        const there = keptFiles(s);
+        setKept(there);
+        if (files.length) {
+          const gone = missingFiles(files, there);
           if (gone.length) { setDrafted(false); setMsg({ tone: "error", text: t("assign.err.dropped", { names: gone.join(", ") }) }); return; }
         }
       }
-      setDrafted(true);
-      setMsg({ tone: "success", text: t("assign.draftSaved") });
+      setDrafted(!final);
+      setMsg({ tone: "success", text: t(final ? "assign.submitted" : "assign.draftSaved") });
     } catch (e) { setMsg({ tone: "error", text: failed(e) }); } finally { setBusy(false); }
   }
 
@@ -141,7 +158,16 @@ export default function GuidedSubmit({ a }: { a: Assignment }) {
           </div>
         )}
       </div>
-      <Button variant="subtle" onClick={saveDraft} disabled={busy || !!problems.length || (!text && !files.length)}>{t("assign.saveDraft")}</Button>
+      {direct && (
+        <div className="space-y-2" data-direct>
+          <Alert tone="warn">{t("assign.noDrafts")}</Alert>
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} className="mt-1" />
+            {t("assign.finalConfirm")}
+          </label>
+        </div>
+      )}
+      <Button variant={direct ? "primary" : "subtle"} onClick={save} disabled={busy || !!problems.length || (!text && !files.length) || (direct && !confirmed)}>{t(direct ? "assign.final" : "assign.saveDraft")}</Button>
       {drafted && (
         <div className="space-y-2 border-t border-slate-200 pt-3">
           <label className="flex items-start gap-2 text-sm">

@@ -4,10 +4,10 @@ import type { Page } from "@playwright/test";
 
 const SITE = "https://moodle.example.org";
 type Cfg = Record<string, string>;
-interface Site { cfg: Cfg; up: { name: string; itemid: string; body: string }[]; saved: string[]; kept: string[]; refuse?: unknown; warn?: unknown[]; drop?: string }
+interface Site { cfg: Cfg; up: { name: string; itemid: string; body: string }[]; saved: string[]; kept: string[]; refuse?: unknown; warn?: unknown[]; drop?: string; drafts?: number; status?: string }
 
-async function student(page: Page, cfg: Cfg, lang: "he" | "en" = "en"): Promise<Site> {
-  const s: Site = { cfg, up: [], saved: [], kept: [] };
+async function student(page: Page, cfg: Cfg, lang: "he" | "en" = "en", drafts: number | undefined = 1): Promise<Site> {
+  const s: Site = { drafts, status: "new", cfg, up: [], saved: [], kept: [] };
   const headers = { "access-control-allow-origin": "*" };
   await page.route(`${SITE}/**`, async (r) => {
     const u = new URL(r.request().url());
@@ -23,6 +23,7 @@ async function student(page: Page, cfg: Cfg, lang: "he" | "en" = "en"): Promise<
     if (fn === "mod_assign_save_submission") {
       if (s.warn) return r.fulfill({ json: s.warn, headers });
       s.saved.push(q.toString()); s.kept = s.up.map((x) => x.name).filter((n) => n !== s.drop);
+      s.status = s.drafts ? "draft" : "submitted";
       return r.fulfill({ json: [], headers });
     }
     const A: Record<string, unknown> = {
@@ -31,8 +32,8 @@ async function student(page: Page, cfg: Cfg, lang: "he" | "en" = "en"): Promise<
       core_course_get_contents: [], core_calendar_get_action_events_by_timesort: { events: [] },
       core_course_get_user_administration_options: { courses: [{ id: 5, options: [] }] },
       core_user_get_course_user_profiles: [{ id: 1, roles: [{ roleid: 5, name: "Student", shortname: "student" }] }],
-      mod_assign_get_assignments: { courses: [{ id: 5, assignments: [{ id: 11, cmid: 21, name: "HW 1", intro: "", duedate: 0, configs: Object.entries(s.cfg).map(([name, value]) => ({ plugin: "file", subtype: "assignsubmission", name, value })) }] }] },
-      mod_assign_get_submission_status: { lastattempt: { submission: { status: "draft", plugins: [{ type: "file", fileareas: [{ area: "submission_files", files: s.kept.map((filename) => ({ filename, fileurl: "", filesize: 2048 })) }] }] } } },
+      mod_assign_get_assignments: { courses: [{ id: 5, assignments: [{ id: 11, cmid: 21, name: "HW 1", intro: "", duedate: 0, submissiondrafts: s.drafts, configs: Object.entries(s.cfg).map(([name, value]) => ({ plugin: "file", subtype: "assignsubmission", name, value })) }] }] },
+      mod_assign_get_submission_status: { lastattempt: { submission: { status: s.status, plugins: [{ type: "file", fileareas: [{ area: "submission_files", files: s.kept.map((filename) => ({ filename, fileurl: "", filesize: 2048 })) }] }] } } },
     };
     return r.fulfill({ json: A[fn] ?? { exception: "x", errorcode: "accessexception", message: "Access control exception" }, headers });
   });
@@ -119,6 +120,37 @@ test("a refusal or a file Moodle left out is said, never 'saved'", async ({ page
   s.warn = undefined; s.drop = "b.zip"; s.up = [];
   await save(page).click(); await expect(alert).toContainText("without these files: b.zip"); await expect(saved).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Submit for grading" })).toHaveCount(0);
+});
+
+for (const lang of ["en", "he"] as const) test(`no drafts: the button says it hands in, and only after a confirmation (${lang})`, async ({ page, errors }) => {
+  void errors;
+  if (lang === "he") await page.setViewportSize({ width: 375, height: 850 });
+  const he = lang === "he", s = await student(page, { enabled: "1" }, lang, 0);
+  const hand = page.locator("[data-submit]").getByRole("button", { name: he ? "הגשה לבדיקה" : "Submit for grading" });
+  await expect(hand).toBeVisible();
+  await expect(page.getByRole("button", { name: he ? "שמירה כטיוטה ב-Moodle" : "Save as draft in Moodle" })).toHaveCount(0);
+  await input(page).setInputFiles([file("a.ipynb")]);
+  await expect(hand).toBeDisabled();
+  await page.locator("[data-direct] input").check(); await expectNoOverflow(page, "direct"); await shot(page, `direct-${lang}`);
+  await hand.click();
+  await expect(page.getByText(he ? "הוגש לבדיקה." : "Submitted for grading.")).toBeVisible();
+  expect(s.saved).toHaveLength(1); await expect(hand).toBeDisabled(); // a second one asks again
+  await expect(page.locator("[data-submit]")).not.toContainText(he ? "הטיוטה נשמרה" : "Draft saved");
+});
+
+test("pressed before Moodle said there are no drafts: nothing is sent without a confirmation", async ({ page, errors }) => {
+  void errors;
+  const s = await student(page, { enabled: "1" });
+  await input(page).setInputFiles([file("a.ipynb")]);
+  // Moodle's answer never came when the form opened, and now it says there are none.
+  await page.getByRole("button", { name: "Submit…" }).click();
+  let hold = () => {}; const wait = new Promise<void>((ok) => { hold = ok; }); s.drafts = 0;
+  await page.route(`${SITE}/webservice/rest/server.php*`, async (r) => { if ((r.request().postData() ?? "").includes("mod_assign_get_assignments")) await wait; return r.fallback(); });
+  await page.getByRole("button", { name: "Submit…" }).click();
+  await input(page).setInputFiles([file("a.ipynb")]);
+  await save(page).click(); hold();
+  await expect(page.getByRole("alert")).toContainText("no drafts");
+  expect(s.up).toEqual([]); expect(s.saved).toEqual([]);
 });
 
 for (const width of [1280, 375]) test(`Hebrew, ${width}px: the list fits`, async ({ page, errors }) => {

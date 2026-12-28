@@ -269,6 +269,7 @@
     "files": "Files",
     "pick": "Choose files or drop them here",
     "allTypes": "All file types (PDF, Word, slides, Colab/Jupyter, code, ZIP & more)",
+    "noDrafts": "This assignment has no drafts: what you send is handed in for grading right away.",
     "onlyTypes": "The lecturer accepts only:",
     "maxFiles_one": "One file",
     "maxFiles_other": "Up to {{count}} files",
@@ -285,6 +286,7 @@
       "network": "No answer from Moodle. Check your connection and try again.",
       "tooBig": "The Moodle server refused the file because it is too big.",
       "moodle": "Moodle did not accept the submission: {{msg}}",
+      "confirm": "This assignment has no drafts, so saving is the submission itself. Confirm below and press again.",
       "dropped": "Moodle saved the submission without these files: {{names}}. Check the submission in Moodle."
     },
     "saveDraft": "Save as draft in Moodle",
