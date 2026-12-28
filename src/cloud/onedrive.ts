@@ -140,6 +140,7 @@ export const onedrive: CloudProvider = {
     return res.blob();
   },
   books: async () => (await import("../notes/cloudPlaces")).onedrivePlace(),
+  store: async () => (await import("../sync/cloudStore")).onedriveStore(),
   async saveText(fileName, text) {
     const res = await graph(`/me/drive/special/approot:/summaries/${encodeURIComponent(safeFileName(fileName))}.md:/content`, {
       method: "PUT", headers: { "content-type": "text/markdown" }, body: text,

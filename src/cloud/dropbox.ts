@@ -146,6 +146,7 @@ export const dropbox: CloudProvider = {
     return res.blob();
   },
   books: async () => (await import("../notes/cloudPlaces")).dropboxPlace(),
+  store: async () => (await import("../sync/cloudStore")).dropboxStore(),
   async saveText(fileName, text) {
     const res = await api("https://content.dropboxapi.com/2/files/upload", {
       method: "POST",

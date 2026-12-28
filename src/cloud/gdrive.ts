@@ -65,7 +65,7 @@ export async function googleToken(scope: string, prompt: "" | "select_account" =
 }
 
 /** Folder ids belong to one account. */
-const forgetFolders = () => db.kv.where("key").startsWith("cloud.gdrive.folder.").delete();
+export const forgetFolders = () => { seen.clear(); return db.kv.where("key").startsWith("cloud.gdrive.folder.").delete(); };
 
 /** Signed in: remember this access for the next hour, and whose Drive it is. */
 export async function adoptToken(r: { token: string; exp: number }): Promise<string> {
@@ -236,6 +236,7 @@ export const gdrive: CloudProvider = {
     return res.blob();
   },
   books: async () => (await import("../notes/cloudPlaces")).drivePlace(),
+  store: async () => { const m = await import("../sync/device"); return (await import("../sync/cloudStore")).driveStore(m.savedFolder); },
   async saveText(fileName, text) {
     const folder = await findOrCreateFolder("summaries", await findOrCreateFolder("Havruta"));
     const name = `${safeFileName(fileName)}.md`;

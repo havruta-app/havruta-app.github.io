@@ -24,6 +24,9 @@ export const VAULT = "havruta-vault.json";
 export const providerById = (id: ProviderId | null | undefined) => PROVIDERS.find((p) => p.id === id) ?? null;
 export async function activeProvider(): Promise<CloudProvider | null> { return providerById(await getKV<ProviderId | null>("cloud.active", null)); }
 export async function setActiveProvider(id: ProviderId | null) { await setKV("cloud.active", id); }
+const sharded = async (p: CloudProvider) => !!p.store && !isDemo() && (await vault.exists());
+/** Is there anything of the student's in this cloud, from any device? */
+export const hasVault = async (p: CloudProvider) => (!!p.store && !!(await (await import("../sync/join")).cloudVault(p))) || !!(await p.read(VAULT));
 
 export interface SyncResult { pulled: boolean; files?: FilesResult; /** The backup went through, the files did not. */ filesError?: unknown; pdfs?: PdfsState | null; pdfsError?: unknown; books?: DiskState | null; booksError?: unknown; /** Keys and grades there belong to another code, and were left alone. */ foreign?: boolean }
 
@@ -34,13 +37,15 @@ export interface SyncOptions {
 
 /** Pull remote, merge (field-level LWW), push guarded by the remote version; retry on conflict. */
 export async function syncNow(p: CloudProvider, o: SyncOptions = {}): Promise<SyncResult> {
+  // A cloud that can hold shards syncs one shard at a time (sync/run.ts). A linked folder, or a device with no code, keeps one backup file.
+  if (await sharded(p)) return (await import("../sync/run")).syncV2(p, o);
   // One tab at a time: two tabs merging and uploading together would race on the same backup file.
   return (await withTabLock("havruta-cloud-sync", () => syncLocked(p, o), { wait: true }))!;
 }
 
 /** Set when the keys in the cloud belong to a vault with another code: which provider. */
 export const FOREIGN = "cloud.foreign";
-const PENDING = "cloud.pendingRestore";
+export const PENDING = "cloud.pendingRestore";
 
 const DAMAGED = "cloud.damagedAt", SENT = "cloud.sent";
 const same = (a: VaultBlob, b: VaultBlob) => stable(a) === stable(b);
@@ -48,7 +53,7 @@ const same = (a: VaultBlob, b: VaultBlob) => stable(a) === stable(b);
  * The two files in the cloud. One that can't be read may still be on its way there (another device is writing it), so the
  * first time only says so. Still unreadable at the next sync: this device writes a good one over it.
  */
-async function readBoth(p: CloudProvider): Promise<{ remote: CloudFile<Snapshot> | null; theirs: CloudFile<VaultBlob> | null }> {
+export async function readBoth(p: CloudProvider): Promise<{ remote: CloudFile<Snapshot> | null; theirs: CloudFile<VaultBlob> | null }> {
   let damaged: unknown = null;
   const damage = (e: unknown) => { if (cloudErrorKind(e) !== "corrupt") throw e; damaged = e; return null; };
   const remote = await p.read<Snapshot>(BACKUP).then(async (r) => { if (r) await validateSnapshot(r.data); return r; }).catch(damage);
@@ -109,9 +114,11 @@ async function syncLocked(p: CloudProvider, o: SyncOptions = {}, attempt = 0): P
 /** On a device with no code yet: take the vault from the cloud; it then opens with the other device's code. False: nothing there. */
 export async function restoreVault(p: CloudProvider): Promise<boolean> {
   if (await vault.exists()) throw new Error("VAULT_EXISTS"); // adoptVault joins the two instead of replacing one
-  const remote = await p.read<VaultBlob>(VAULT);
-  if (!remote) return false;
-  await vault.importBlob(remote.data);
+  if (!(p.store && (await (await import("../sync/join")).takeVault(p)))) {
+    const remote = await p.read<VaultBlob>(VAULT);
+    if (!remote) return false;
+    await vault.importBlob(remote.data);
+  }
   // Only keys came so far. The courses, groups and grades follow once it is opened (see finishRestore), also after a reload.
   await setKV(PENDING, p.id);
   return true;
@@ -126,9 +133,11 @@ export const forgetRestore = () => setKV(PENDING, null);
 
 /** This device already has a code: join the vault in the cloud with that device's code, and sync. False: nothing there. Throws BAD_PIN. */
 export async function adoptVault(p: CloudProvider, pin: string): Promise<boolean> {
-  const remote = await p.read<VaultBlob>(VAULT);
-  if (!remote) return false;
-  await adopt(remote.data, pin);
+  if (!(p.store && (await (await import("../sync/join")).joinVault(p, pin)))) {
+    const remote = await p.read<VaultBlob>(VAULT);
+    if (!remote) return false;
+    await adopt(remote.data, pin);
+  }
   await syncNow(p);
   return true;
 }
@@ -168,16 +177,19 @@ export async function pdfsSoon(): Promise<void> {
   await withTabLock("havruta-cloud-sync", async () => (await import("./pdfs")).syncPdfs(p), { wait: true });
 }
 
-let timer: ReturnType<typeof setInterval> | undefined;
+let timer: ReturnType<typeof setInterval> | undefined, stopLive: (() => void) | undefined;
 /** Background sync: soon after the app is unlocked, then every 10 minutes. Only when it needs no window or prompt. */
 export function startAutoSync(everyMs = 10 * 60_000) {
   if (isDemo()) return;
   clearInterval(timer);
+  // Between devices: watched and synced as things change, from the moment the vault is open.
+  const live = () => void activeProvider().then(async (p) => { if (p && vault.isUnlocked() && (await sharded(p))) (await import("../sync/run")).start(); }).catch((e) => console.warn("sync start", e));
+  stopLive?.(); stopLive = vault.subscribe(live); live();
   let last = 0;
   timer = setInterval(async () => {
     if (!vault.isUnlocked() || !navigator.onLine || Date.now() - last < everyMs) return;
     const p = await activeProvider();
-    if (!p || !(await getKV<boolean>("settings.autoSync", true)) || !(await p.connected()) || !(await p.silentReady())) return;
+    if (!p || (await sharded(p)) || !(await getKV<boolean>("settings.autoSync", true)) || !(await p.connected()) || !(await p.silentReady())) return;
     last = Date.now();
     try { await withTabLock("havruta-cloud-sync", () => syncLocked(p), { wait: false }); } catch (e) {
       console.warn("auto-sync failed", e);

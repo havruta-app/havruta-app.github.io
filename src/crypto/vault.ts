@@ -236,5 +236,5 @@ export const vault = {
   },
 };
 
-/** For vaultJoin.ts only (loaded with the cloud code, not with the first screen). */
-export const internals = { key: () => sessionKey, start: startSession, unwrapWithSecret, upgradeV1, importDataKey };
+/** For vaultJoin.ts and sync/ only (loaded with the cloud code, not with the first screen). */
+export const internals = { key: () => sessionKey, raw: () => sessionRaw, wrapWithSecret, start: startSession, unwrapWithSecret, upgradeV1, importDataKey };

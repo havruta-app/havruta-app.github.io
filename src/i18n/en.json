@@ -1225,7 +1225,15 @@
       "grades": "grades",
       "roles": "course roles",
       "forums": "announcements and forums"
-    }
+    },
+    "type": {
+      "desktop": "Home computer",
+      "laptop": "Laptop",
+      "tablet": "Tablet",
+      "phone": "Phone",
+      "office": "Office computer"
+    },
+    "copyTitle": "{{title}} (Conflict — {{device}})"
   },
   "livecal": {
     "title": "Live calendar on your phone",

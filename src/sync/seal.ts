@@ -17,6 +17,8 @@ export class ShardCorrupt extends Error { constructor() { super("SHARD_CORRUPT")
 export class WrongKey extends Error { constructor(public epoch = 0) { super("WRONG_KEY"); } }
 export class ShardNewer extends Error { constructor() { super("BACKUP_NEWER"); } }
 
+/** The key of an epoch, or none. */
+export type KeyOf = (epoch: number) => CryptoKey | undefined | Promise<CryptoKey | undefined>;
 export interface Keys { epoch: number; shard: CryptoKey; ping: CryptoKey; /** Signs the live messages; its public half is the channel. */ pingSk: Uint8Array }
 type Bytes = Uint8Array<ArrayBuffer>;
 const MAGIC = "HVR2\n";
@@ -31,7 +33,7 @@ export async function makeKeys(raw: Bytes, epoch: number): Promise<Keys> {
   return { epoch, shard, ping, pingSk: new Uint8Array(sk) };
 }
 
-const extra = (h: Pick<Head, "shard" | "epoch" | "rev">) => strToU8(`havruta|2|${h.shard}|${h.epoch}|${h.rev}`) as Bytes;
+const extra = (h: Pick<Head, "shard" | "epoch" | "rev" | "wrap" | "wrapAt">) => strToU8(`havruta|2|${h.shard}|${h.epoch}|${h.rev}|${h.wrap ? JSON.stringify([h.wrap, h.wrapAt]) : ""}`) as Bytes;
 const concat = (...l: Uint8Array[]): Bytes => { const out = new Uint8Array(l.reduce((n, x) => n + x.length, 0)); let at = 0; for (const x of l) { out.set(x, at); at += x.length; } return out; };
 
 export async function sealShard(keys: Keys, head: Omit<Head, "v" | "epoch" | "sum">, body: unknown): Promise<{ bytes: Bytes; head: Head }> {
@@ -49,8 +51,8 @@ export function readHead(bytes: Uint8Array): { head: Head; at: number } {
   if (head?.v !== 2 || typeof head.shard !== "string" || !Number.isInteger(head.epoch) || !Number.isInteger(head.rev) || typeof head.sum !== "string") throw new ShardCorrupt();
   return { head, at: end + 1 };
 }
-export async function openShard<T>(keyOf: (epoch: number) => CryptoKey | undefined, bytes: Bytes, name: string): Promise<{ head: Head; body: T }> {
-  const { head, at } = readHead(bytes), sealed = bytes.slice(at), key = keyOf(head.epoch);
+export async function openShard<T>(keyOf: KeyOf, bytes: Bytes, name: string): Promise<{ head: Head; body: T }> {
+  const { head, at } = readHead(bytes), sealed = bytes.slice(at), key = await keyOf(head.epoch);
   if (head.shard !== name || sealed.length < 28 || (await sha256(sealed)) !== head.sum) throw new ShardCorrupt();
   if (!key) throw new WrongKey(head.epoch);
   let open: ArrayBuffer;
@@ -65,8 +67,8 @@ async function sealRaw(keys: Keys, name: string, data: Bytes): Promise<Bytes> {
   const sealed = concat(iv, new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: extra(h) }, keys.shard, data)));
   return concat(strToU8(MAGIC + JSON.stringify({ v: 2, ...h, by: "", at: 0, sum: await sha256(sealed) } satisfies Head) + "\n"), sealed);
 }
-export async function openBlob(keyOf: (epoch: number) => CryptoKey | undefined, sha: string, bytes: Bytes): Promise<Bytes> {
-  const { head, at } = readHead(bytes), key = keyOf(head.epoch), sealed = bytes.slice(at);
+export async function openBlob(keyOf: KeyOf, sha: string, bytes: Bytes): Promise<Bytes> {
+  const { head, at } = readHead(bytes), key = await keyOf(head.epoch), sealed = bytes.slice(at);
   if (!key) throw new WrongKey(head.epoch);
   const data = new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: sealed.slice(0, 12), additionalData: extra(head) }, key, sealed.slice(12)).catch(() => { throw new ShardCorrupt(); }));
   if ((await sha256(data)) !== sha) throw new ShardCorrupt();

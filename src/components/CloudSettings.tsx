@@ -6,7 +6,7 @@ import type { TFunction } from "i18next";
 import { getKV, setKV } from "../db/db";
 import { PDFS_ON, type PdfsState } from "../cloud/pdfs";
 import { FILES_ON, type FilesResult } from "../cloud/files";
-import { PROVIDERS, activeProvider, FOREIGN, VAULT, setActiveProvider, syncNow, type CloudProvider, type ProviderId } from "../cloud";
+import { PROVIDERS, activeProvider, FOREIGN, hasVault, setActiveProvider, syncNow, type CloudProvider, type ProviderId } from "../cloud";
 import { resetOneDrive } from "../cloud/onedrive";
 import { Alert, Button, Card, Field, Input, errMsg, formatDate } from "./ui";
 import { track } from "../usageLazy";
@@ -113,7 +113,7 @@ export function CloudSettings() {
                   setFiles(await getKV<boolean>(FILES_ON, false));
                 })}>{busy ? t("common.syncing") : t("settings.syncNow")}</Button>
                 <Button variant="subtle" disabled={busy} onClick={() => run(async () => {
-                  if (await p.read(VAULT)) setJoin(true); else setMsg({ tone: "info", text: t("cloud.nothingToRestore", { name: p.name }) });
+                  if (await hasVault(p)) setJoin(true); else setMsg({ tone: "info", text: t("cloud.nothingToRestore", { name: p.name }) });
                 })}>{t("settings.restore")}</Button>
                 <Button variant="ghost" disabled={busy} onClick={() => run(async () => { await p.disconnect(); clearLast(); })}>{t("cloud.disconnect")}</Button>
               </div>

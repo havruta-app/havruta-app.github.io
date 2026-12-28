@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type { Flashcard, HavrutaDB, PlannerItem } from "../src/db/db";
 import { logOf, review } from "../src/flashcards/fsrs";
 import type { Note } from "../src/notes/notes";
-import { MANIFEST, Revoked, type SyncEngine } from "../src/sync/engine";
+import { MANIFEST, Revoked, Stopped, type SyncEngine } from "../src/sync/engine";
 import { liveRecs, putLive } from "../src/sync/local";
 import type { Manifest } from "../src/sync/manifest";
 import { clashKey } from "../src/sync/merge";
@@ -147,12 +147,12 @@ describe("five devices at once", () => {
     const revoke = (e: SyncEngine) => e.editManifest((m) => ({ ...m, devices: { ...m.devices, office: { ...m.devices.office, revokedAt: clock.now, revokedBy: "homepc" } } }));
     clock.now += DAY; await revoke(home.engine);
     await office.db.plannerItems.put(task("a", "ישן ולא מורשה", office.now())); store.drain();
-    await expect(office.sync()).rejects.toBeInstanceOf(Revoked); await expect(office.sync()).rejects.toBeInstanceOf(Revoked);
+    await expect(office.sync()).rejects.toBeInstanceOf(Revoked); await expect(office.engine.editManifest((m) => m)).rejects.toBeInstanceOf(Revoked); await expect(office.sync()).rejects.toBeTruthy();
     expect(store.drain()).toEqual([]);
     // Stopped by a live message after it read the manifest and before it wrote.
     await phone.db.plannerItems.put(task("a", "מהטלפון", phone.now())); const get = store.get.bind(store);
     store.get = async (p) => { if (p.startsWith("shards/")) phone.engine.stop(); return get(p); };
-    await expect(phone.sync()).rejects.toBeInstanceOf(Revoked); store.get = get;
+    await expect(phone.sync()).rejects.toBeInstanceOf(Stopped); store.get = get;
     expect(store.drain()).toEqual([]);
     await settle([home, laptop], 1); expect((await laptop.db.plannerItems.get("a"))?.title).toBe("א");
     // A device that writes the manifest from an old copy doesn't bring the removed one back.

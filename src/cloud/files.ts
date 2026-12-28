@@ -86,7 +86,7 @@ export async function syncFiles(p: CloudProvider, now = Date.now()): Promise<Fil
 }
 
 /** The linked folders whose files go to the phone. Their newest files are read first, when the browser allows it without asking. */
-async function phoneFolders(): Promise<Set<string>> {
+export async function phoneFolders(): Promise<Set<string>> {
   const { folderLinks, scanFolder } = await import("../notes/folderLink");
   const on = (await folderLinks()).filter((l) => l.phone).map((l) => l.id);
   if (on.length) {

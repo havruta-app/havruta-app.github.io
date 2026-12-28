@@ -30,6 +30,12 @@ export async function takeMissing(blob: VaultBlob, names: string[]): Promise<str
   return taken;
 }
 
+/** Records sealed with the vault's key outside the vault (the reserve-duty file), sealed again with the next one. */
+export async function rowsUnder(old: CryptoKey, key: CryptoKey) {
+  const rows = (await db.kv.toArray()).filter((r) => isSealed(r.value) && !r.key.startsWith("vault."));
+  return Promise.all(rows.map(async (r) => ({ ...r, value: await open(old, r.value as Sealed).then((x) => seal(key, x), () => r.value) })));
+}
+
 /**
  * Join the vault of another device: open it with that device's code, and move what this one holds into it. Both then
  * open with that code and can share one backup. Nothing changes when the code is wrong (BAD_PIN).
@@ -48,9 +54,7 @@ export async function adopt(blob: VaultBlob, pin: string) {
     // A Moodle key that works here is the fresher one. For anything else the other device's stays, and ours is kept beside it.
     if (!secrets[name] || name.startsWith("moodle:")) secrets[name] = moved; else secrets[`before:${name}`] = moved;
   }
-  // Records sealed with the old key outside the vault (the reserve-duty file) move too.
-  const sealedRows = (await db.kv.toArray()).filter((r) => isSealed(r.value) && !r.key.startsWith("vault."));
-  const again = await Promise.all(sealedRows.map(async (r) => ({ ...r, value: await open(old, r.value as Sealed).then((x) => seal(key, x), () => r.value) })));
+  const again = await rowsUnder(old, key);
   await db.transaction("rw", db.kv, async () => {
     await db.kv.bulkPut([...again, { key: "vault.secrets", value: secrets, updatedAt: Date.now() }, { key: "vault.meta", value: next.meta, updatedAt: Date.now() }]);
   });

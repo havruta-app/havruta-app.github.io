@@ -17,6 +17,7 @@ export class MemStore implements ShardStore {
     this.puts.push(path); this.files.set(path, { bytes: bytes.slice(), n: ++this.n }); return String(this.n);
   }
   async putOnce(path: string, bytes: Uint8Array<ArrayBuffer>) { if (!this.files.has(path)) { this.puts.push(path); this.files.set(path, { bytes: bytes.slice(), n: ++this.n }); } }
+  async remove(path: string) { this.files.delete(path); }
   json<T>(path: string) { return JSON.parse(new TextDecoder().decode(this.files.get(path)!.bytes)) as T; }
   drain() { const p = this.puts; this.puts = []; this.gets = []; return p; }
 }

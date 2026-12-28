@@ -61,6 +61,8 @@ export interface CloudProvider {
   getPdf?(ref: string): Promise<Blob | null>;
   /** The notebooks as real folders and files, both ways (notes/cloudBooks.ts). */
   books?(): Promise<CloudPlace>;
+  /** Havruta/Sync/v2, for the sync between devices (sync/cloudStore.ts). Without it, one backup file is kept (cloud/index.ts). */
+  store?(): Promise<import("../sync/engine").ShardStore>;
   /** Upload a file under shared/ and return a view link anyone with the link can open. Absent when the provider cannot make links. */
   shareFile?(file: File): Promise<Attachment>;
 }
