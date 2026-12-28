@@ -7,7 +7,7 @@ import type { HavrutaDB } from "../db/db";
 import type { VaultMeta } from "../crypto/vault";
 import { CloudConflict } from "../cloud/types";
 import { agreed, dirtyShards, mergeShard, stampAll, stampNotes, stampShard, type MergeOpts } from "./local";
-import { activeDevices, emptyManifest, everyoneKnows, honest, KEEP_DELETED, mergeManifest, readManifest, type DeviceRow, type Manifest, type ShardRow } from "./manifest";
+import { activeDevices, emptyManifest, everyoneKnows, honest, KEEP_DELETED, mergeManifest, newestFor, readManifest, type DeviceRow, type Manifest, type ShardRow } from "./manifest";
 import type { Recs } from "./merge";
 import { openShard, readHead, sealShard, ShardCorrupt, ShardNewer, WrongKey, type Head, type KeyOf, type Keys } from "./seal";
 import { FILES, isNoteShard, NOTES, ORDER, VAULT } from "./tables";
@@ -30,7 +30,7 @@ export const MANIFEST = "manifest.json";
 export const pathOf = (shard: string) => `shards/${shard}.enc`;
 export interface Known { rev: number; hash: string; at: number }
 interface Body { recs: Recs; /** Marks of deletion up to this moment may have been swept. */ swept?: number }
-export interface Result { pulled: string[]; pushed: string[]; clashes: number; /** Damaged in the cloud and left out for now. */ bad: string[]; manifest: Manifest }
+export interface Result { pulled: string[]; pushed: string[]; clashes: number; /** Damaged in the cloud and left out for now. */ bad: string[]; manifest: Manifest; /** The list of devices changed: one joined or was renamed, or this one says what it has taken in. */ list?: "new" | "saw" }
 
 export interface EngineDeps {
   db: HavrutaDB; store: ShardStore; keys: Keys; /** Keys from before the code was replaced. */ oldKey?: (epoch: number) => Promise<CryptoKey | undefined>;
@@ -98,13 +98,13 @@ export class SyncEngine {
   }
   private pause = (i: number) => this.wait(Math.round((0.5 + Math.random()) * 250 * 2 ** Math.min(i, 4)));
 
-  private me(m: Manifest): DeviceRow {
+  private me(m: Manifest, saw = 0): DeviceRow {
     const d = this.d.device(), was = m.devices[this.d.id], at = this.now(), said = was && (was.editedAt ?? 0) > (d.editedAt ?? 0) ? was : d;
-    return { name: said.name, type: d.type, officeMode: said.officeMode, lastSeenAt: at, lastSyncAt: at, ...(said.editedAt ? { editedAt: said.editedAt } : {}) };
+    return { name: said.name, type: d.type, officeMode: said.officeMode, lastSeenAt: at, lastSyncAt: at, ...(saw || was?.saw ? { saw: Math.max(saw, was?.saw ?? 0) } : {}), ...(said.editedAt ? { editedAt: said.editedAt } : {}) };
   }
 
-  /** `only`: bring just these shards, after a live message. `changed`: where to look for changes made here; without it, everywhere. */
-  async sync(o: { only?: string[]; changed?: string[] } = {}): Promise<Result> {
+  /** `only`: bring just these shards, after a live message. `changed`: where to look for changes made here; without it, everywhere. `tell`: say in the list what this device has taken in, also when it wrote nothing. */
+  async sync(o: { only?: string[]; changed?: string[]; tell?: boolean } = {}): Promise<Result> {
     this.guard(); await this.stamp(o.changed);
     const { db } = this.d, r: Result = { pulled: [], pushed: [], clashes: 0, bad: [], manifest: this.manifest };
     const seen = await this.look(), before = seen?.manifest ?? emptyManifest(this.d.keys.epoch);
@@ -128,8 +128,10 @@ export class SyncEngine {
     } finally {
       // What was written is announced also when a later shard failed.
       const mine = before.devices[this.d.id], d = this.d.device(), moved = !mine || mine.leftAt || mine.lastSyncAt < this.now() - SEEN_EVERY || (d.editedAt ?? 0) > (mine.editedAt ?? 0);
-      if (!this.stopped && (Object.keys(wrote).length || moved || before.keyEpoch < this.d.keys.epoch)) {
-        await this.editManifest((m) => { const next = mergeManifest(m, { version: 2, keyEpoch: this.d.keys.epoch, devices: {}, shards: wrote }); next.devices[this.d.id] = this.me(next); return next; });
+      const have = { ...known, ...read }, all = Object.entries(before.shards).every(([k, s]) => (k === FILES && !this.d.files) || k === "live_context" || (have[k]?.rev ?? 0) >= s.rev), saw = all ? newestFor(before, this.d.id) : 0, news1 = !!o.tell && !!mine && saw > (mine.saw ?? mine.lastSyncAt);
+      if (!this.stopped && (!mine || mine.leftAt || (d.editedAt ?? 0) > (mine.editedAt ?? 0))) r.list = "new"; else if (!this.stopped && news1) r.list = "saw";
+      if (!this.stopped && (Object.keys(wrote).length || moved || news1 || before.keyEpoch < this.d.keys.epoch)) {
+        await this.editManifest((m) => { const next = mergeManifest(m, { version: 2, keyEpoch: this.d.keys.epoch, devices: {}, shards: wrote }); next.devices[this.d.id] = this.me(next, saw); return next; });
       }
       // Only now: a device that stopped in the middle says again what it wrote.
       await this.set("known", { ...known, ...read }); if (!this.stopped) await this.set("say", []);

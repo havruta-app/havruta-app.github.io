@@ -99,11 +99,12 @@ describe("removing a device from far away", () => {
     await expect(removeDevice(me)).rejects.toThrow("THIS_DEVICE");
   }, 20_000);
   it("the removed device stops, wipes itself and says why, the moment it hears", async () => {
+    localStorage.setItem("havruta.lang", "he");
     await syncV2(p); start(); await vi.waitFor(() => expect(hearers.length).toBeGreaterThan(0)); const me = (await thisDevice()).id, d = await other(); await d.sync();
     await d.engine.editManifest((m) => ({ ...m, devices: { ...m.devices, [me]: { ...m.devices[me], revokedAt: Date.now(), revokedBy: "other1" } } })); await db.plannerItems.put(task("late")); store.drain();
     await ping(wire(), await makeKeys(internals.raw()!, 1), { type: "revoke", deviceId: "other1", targetDeviceId: me, ts: Date.now() });
     await vi.waitFor(() => expect(reload).toHaveBeenCalled(), 8000);
-    expect(store.puts).toEqual([]); expect(await gone()).toBe(true); expect(vault.isUnlocked()).toBe(false); expect(localStorage.getItem("havruta.removed")).toBe("1"); expect(p.forget).toHaveBeenCalled();
+    expect(store.puts).toEqual([]); expect(await gone()).toBe(true); expect(vault.isUnlocked()).toBe(false); expect(localStorage.getItem("havruta.removed")).toBe("1"); expect(localStorage.getItem("havruta.lang")).toBe("he"); /* the notice is in the language they worked in */ expect(p.forget).toHaveBeenCalled();
   }, 20_000);
   it("closed in the middle of the wipe: finishes when it opens again", async () => {
     await syncV2(p); halt(); await setMeta(REMOVED, "other1"); start(); await vi.waitFor(() => expect(reload).toHaveBeenCalled(), 8000); expect(await gone()).toBe(true);
@@ -184,6 +185,12 @@ describe("names", () => {
     const now = 1e12, row = { name: "a", type: "laptop" as const, officeMode: false, lastSeenAt: now, lastSyncAt: now - 10 };
     const m: Manifest = { version: 2, keyEpoch: 1, devices: { a: row, b: { ...row, lastSeenAt: now - 8 * 86_400_000 }, c: { ...row, revokedAt: 1 } }, shards: { tasks: { rev: 1, hash: "", updatedAt: now - 20, updatedBy: "b" } } };
     expect(["a", "b", "c"].map((id) => stateOf(m, id, now))).toEqual(["synced", "offline", "revoked"]);
-    expect(stateOf({ ...m, shards: { tasks: { ...m.shards.tasks, updatedAt: now } } }, "a", now)).toBe("waiting"); expect(stateOf(m, "a", now, { online: true, pending: 2 })).toBe("waiting"); expect(stateOf(m, "a", now, { online: false, pending: 0 })).toBe("offline");
+    const at = (updatedAt: number, o: Partial<typeof row> & { saw?: number } = {}, shard = "tasks") => stateOf({ ...m, devices: { a: { ...row, lastSyncAt: now - 3_600_000, ...o } }, shards: { [shard]: { ...m.shards.tasks, updatedAt } } }, "a", now);
+    expect(at(now - 200_000)).toBe("waiting"); // new for a while, and it hasn't said that it has it
+    expect(at(now - 200_000, { saw: now - 200_000 })).toBe("synced"); // it took it in, without writing anything itself
+    expect(at(now - 5000)).toBe("synced"); // on its way this very moment
+    expect(at(now - 200_000, {}, "live_context")).toBe("synced"); // a timer or a page is no news
+    expect(at(now - 200_000, { saw: now - 900_000 })).toBe("waiting");
+    expect(stateOf(m, "a", now, { online: true, pending: 2 })).toBe("waiting"); expect(stateOf(m, "a", now, { online: false, pending: 0 })).toBe("offline");
   });
 });

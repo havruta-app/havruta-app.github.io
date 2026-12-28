@@ -1,7 +1,7 @@
 /**
  * Files the student imported ("My notes"), copied through their own cloud to their other devices. Off until they turn it on.
  * Each file is one cloud file; a small list next to them says which exist and which were deleted. Files that mirror a
- * linked folder go only when the student asked for that folder on their phone (FolderLink.phone). They travel one way:
+ * linked folder go too, unless the student switched that folder off (FolderLink.phone). They travel one way:
  * the folder decides, and a copy deleted on the phone never touches the folder.
  */
 import { db, getKV, setKV } from "../db/db";
@@ -88,7 +88,7 @@ export async function syncFiles(p: CloudProvider, now = Date.now()): Promise<Fil
 /** The linked folders whose files go to the phone. Their newest files are read first, when the browser allows it without asking. */
 export async function phoneFolders(): Promise<Set<string>> {
   const { folderLinks, scanFolder } = await import("../notes/folderLink");
-  const on = (await folderLinks()).filter((l) => l.phone).map((l) => l.id);
+  const on = (await folderLinks()).filter((l) => l.phone !== false).map((l) => l.id);
   if (on.length) {
     const { courseName } = await import("../courses/prefs"), courses = (await db.courses.toArray()).map((c) => ({ ...c, alias: courseName(c) }));
     for (const id of on) await scanFolder(courses, false, undefined, id).catch(() => { /* the files read last time go */ });

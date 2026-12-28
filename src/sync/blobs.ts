@@ -14,55 +14,80 @@ import { FILES } from "./tables";
 
 export const MAX_FILE = 25 * 1024 * 1024, MAX_ALL = 500 * 1024 * 1024, OLD_FOR = 86_400_000;
 /** `was`: earlier contents, removed from the cloud a day later (another device may be reading one). */
-export interface FileRec { name: string; mime: string; size: number; courseId: string; notebookId?: string; dir?: string; addedAt: number; mod?: number; edited?: number; paper?: string; sha: string; folder?: true; was?: [string, number][] }
+export interface FileRec { name: string; mime: string; size: number; courseId: string; notebookId?: string; dir?: string; addedAt: number; mod?: number; edited?: number; paper?: string; sha: string; folder?: true; /** The notebooks in the cloud (notes/cloudBooks.ts) don't take it: from a linked folder, or a single file of the computer. */ ext?: true; was?: [string, number][] }
 interface Keep { v: FileRec; sig: string; /** The file itself is on this device. */ here: boolean; /** Sent already. */ up?: string }
 type Bytes = Uint8Array<ArrayBuffer>;
 const KEY = "file:", blobPath = (sha: string) => `blobs/${sha}.enc`, SAFE = /^[\w-]{4,80}$/;
 const sigOf = (f: MyFile) => markOf([f.name, f.courseId, f.notebookId ?? "", f.dir ?? "", f.size, f.lastModified ?? 0]);
 const read = async (b: Blob): Promise<Bytes> => new Uint8Array(await b.arrayBuffer());
 
-export interface FilesDeps { db: HavrutaDB; store: ShardStore; keys: Keys; keyOf: KeyOf; me: string; /** Linked folders the student sends to the phone. */ folders?: Set<string>; now?: () => number }
+export interface FilesDeps { db: HavrutaDB; store: ShardStore; keys: Keys; keyOf: KeyOf; me: string; /** Linked folders whose files go too. */ folders?: Set<string>;
+  /** The notebooks go to the cloud as files of their own: only what they leave out goes here (`ext`). */ books?: boolean;
+  /** More than this many bytes to send are left for `send`, which doesn't hold the rest of the sync. */ inline?: number; now?: () => number }
 export class FilesSync {
-  skipped = 0; up = 0; down = 0; gone = 0;
+  skipped = 0; up = 0; down = 0; gone = 0; /** Still to be sent. */ left = 0; /** The files here were gone over, so `skipped` is known. */ looked = false;
   private trash: string[] = [];
   constructor(private d: FilesDeps) {}
   private now = () => (this.d.now ?? Date.now)();
+  /** Goes with the notebooks and not here. */
+  private mirrored = (v?: FileRec) => !!this.d.books && !v?.ext && !v?.folder;
   private clocks = async () => new Map((await this.d.db.syncRows.where("d").equals(FILES).toArray()).map((r) => [r.id, r]));
 
   /** What changed here since last time: a new file, a new name, written on, or deleted. */
   async stamp(): Promise<void> {
     const { db, me } = this.d, now = this.now(), clocks = await this.clocks(), seen = new Set<string>(), puts: SyncRow[] = [];
-    const live = () => [...clocks.values()].filter((c) => !c.deletedAt).map((c) => (c.keep as Keep).v); let total = live().reduce((n, v) => n + v.size, 0); this.skipped = 0;
+    const live = () => [...clocks.values()].filter((c) => !c.deletedAt).map((c) => (c.keep as Keep).v); let total = live().reduce((n, v) => n + v.size, 0); this.skipped = 0; this.looked = true;
     for (const id of await db.myFiles.toCollection().primaryKeys()) {
       const f = await db.myFiles.get(id); if (!f || !SAFE.test(f.id)) continue;
       const folder = f.source === "folder"; if (folder && !this.d.folders?.has(f.link ?? "main")) continue;
-      const k = KEY + f.id, c = clocks.get(k), was = c?.keep as Keep | undefined, sig = sigOf(f); seen.add(k);
+      const k = KEY + f.id, c = clocks.get(k), was = c?.keep as Keep | undefined, sig = sigOf(f), ext = folder || !!f.disk?.own || !!was?.v.ext || !!was?.v.folder; seen.add(k); if (this.d.books && !ext) continue;
       if (c && was?.sig === sig && (was.here || folder) && (!c.deletedAt || folder)) continue; // a folder's file deleted on the phone stays deleted there until it changes
       if (folder && !c && live().some((v) => v.name === f.name && v.courseId === f.courseId && v.size === f.size && (v.dir ?? "") === (f.dir ?? ""))) continue; // another computer with the same folder sent it
       if (f.size > MAX_FILE || total + f.size - (was && !c?.deletedAt ? was.v.size : 0) > MAX_ALL) { this.skipped++; continue; }
       const same = was && was.v.size === f.size && was.v.mod === f.lastModified && was.v.sha, sha = same || (await sha256(await read(f.blob)));
       const old: [string, number][] = [...(was?.v.was ?? []), ...(was?.v.sha && was.v.sha !== sha ? [[was.v.sha, now] as [string, number]] : [])].filter(([s]) => s !== sha);
-      const v: FileRec = { name: f.name, mime: f.mime, size: f.size, courseId: f.courseId, notebookId: f.notebookId, dir: f.dir, addedAt: f.addedAt, mod: f.lastModified, edited: f.edited, paper: f.paper, sha, ...(folder ? { folder: true } : {}), ...(old.length ? { was: old } : {}) };
+      const v: FileRec = { name: f.name, mime: f.mime, size: f.size, courseId: f.courseId, notebookId: f.notebookId, dir: f.dir, addedAt: f.addedAt, mod: f.lastModified, edited: f.edited, paper: f.paper, sha, ...(folder ? { folder: true } : {}), ...(ext ? { ext: true } : {}), ...(old.length ? { was: old } : {}) };
       total += f.size - (was && !c?.deletedAt ? was.v.size : 0);
       const row: SyncRow = { d: FILES, id: k, hlc: tickHlc(c?.hlc, c ? now : Math.min(now, f.edited ?? f.addedAt), me), hash: sha, base: c?.base, keep: { v, sig, here: true, up: was?.up } satisfies Keep, dirty: 1 };
       puts.push(row); clocks.set(k, row);
     }
     for (const c of clocks.values()) {
-      const was = c.keep as Keep | undefined; if (seen.has(c.id) || c.deletedAt || !was?.here || was.v.folder) continue;
+      const was = c.keep as Keep | undefined; if (seen.has(c.id) || c.deletedAt || !was?.here || was.v.folder || this.mirrored(was.v)) continue;
       const hlc = tickHlc(c.hlc, now, me); puts.push({ ...c, hlc, deletedAt: now, deletedHlc: hlc, dirty: 1, keep: { ...was, here: false } satisfies Keep });
     }
     if (puts.length) await db.syncRows.bulkPut(puts);
   }
 
+  private unsent = (l: Iterable<SyncRow>) => [...l].filter((c) => { const k = c.keep as Keep | undefined; return !c.deletedAt && !!k?.here && k.up !== k.v.sha && !this.mirrored(k.v); });
+  /** Sends the files the list is waiting for, three at a time. They are named to the others by the next sync. */
+  async send(o: { /** After each file. */ sent?: () => void; /** Throws when nothing may go up any more. */ may?: () => Promise<void> } = {}): Promise<void> {
+    const { db, store, keys } = this.d, by = new Map<string, SyncRow[]>(); for (const c of this.unsent((await this.clocks()).values())) { const s = (c.keep as Keep).v.sha; by.set(s, [...(by.get(s) ?? []), c]); }
+    const todo = [...by].sort((a, b) => (a[1][0].keep as Keep).v.size - (b[1][0].keep as Keep).v.size); let bad: unknown; // the small ones first: more of them show up sooner
+    await Promise.all(Array.from({ length: Math.min(3, todo.length) }, async () => {
+      for (let x = todo.shift(); x && !bad; x = todo.shift()) try {
+        const [sha, rows] = x; await o.may?.(); let data: Bytes | null = null;
+        for (const c of rows) { const f = await db.myFiles.get(c.id.slice(KEY.length)); if (f && sigOf(f) === (c.keep as Keep).sig) { data = await read(f.blob); break; } }
+        if (!data) continue; // changed or deleted since: noted next time
+        await store.putOnce(blobPath(sha), await sealBlob(keys, sha, data)); this.up++;
+        await db.transaction("rw", db.syncRows, async () => { for (const { id } of rows) { const c = await db.syncRows.get([FILES, id]), k = c?.keep as Keep | undefined; if (c && k?.v.sha === sha) await db.syncRows.put({ ...c, keep: { ...k, up: sha } satisfies Keep }); } });
+        o.sent?.();
+      } catch (e) { bad ??= e; }
+    }));
+    if (bad) throw bad;
+  }
+
   async merge(remote: Recs | null, o: MergeOpts): Promise<{ out: Recs; push: boolean }> {
     await this.stamp();
-    const { db, store, keys } = this.d, clocks = await this.clocks(), theirs = remote ?? {}, out: Recs = {}, now = this.now(); let push = false; this.trash = [];
+    const { db, store, keys } = this.d; let clocks = await this.clocks(); const wait = this.unsent(clocks.values()), later = new Set(wait.reduce((n, c) => n + (c.keep as Keep).v.size, 0) > (this.d.inline ?? Infinity) ? wait.map((c) => c.id) : []); this.left = 0;
+    if (wait.length > 1 && !later.size) { await this.send(); clocks = await this.clocks(); }
+    const theirs = remote ?? {}, out: Recs = {}, now = this.now(); let push = false; this.trash = [];
     const save = (r: SyncRow) => db.syncRows.put(r), recOf = (c: SyncRow): Rec => ({ hlc: c.hlc, v: (c.keep as Keep).v, ...(c.deletedAt ? { deletedAt: c.deletedAt, deletedHlc: c.deletedHlc } : {}) });
     const give = async (c: SyncRow) => {
       const k = c.keep as Keep, id = c.id.slice(KEY.length);
       if (!c.deletedAt && k.here && k.up !== k.v.sha) {
         const f = await db.myFiles.get(id); if (!f || sigOf(f) !== k.sig) { if (theirs[c.id]) out[c.id] = theirs[c.id]; return; } // changed this very moment: next time
-        await store.putOnce(blobPath(k.v.sha), await sealBlob(keys, k.v.sha, await read(f.blob))); this.up++; // the file first, so nobody finds a name without it
+        if (later.has(c.id)) { this.left++; if (theirs[c.id]) out[c.id] = theirs[c.id]; return; } // the file first, so nobody finds a name without it
+        await store.putOnce(blobPath(k.v.sha), await sealBlob(keys, k.v.sha, await read(f.blob))); this.up++;
         c = { ...c, keep: { ...k, up: k.v.sha } satisfies Keep }; await save(c);
       }
       out[c.id] = recOf(c); push ||= theirs[c.id]?.hlc !== c.hlc;
@@ -81,6 +106,7 @@ export class FilesSync {
     for (const id of new Set([...clocks.keys(), ...Object.keys(theirs)])) {
       const c = clocks.get(id), t = theirs[id] as Rec | undefined, k = c?.keep as Keep | undefined;
       if (!id.startsWith(KEY) || !SAFE.test(id.slice(KEY.length)) || (t && !valid(t))) { if (t) out[id] = t; continue; }
+      if (this.mirrored((t?.v as FileRec | undefined) ?? k?.v) && this.mirrored(k?.v ?? (t?.v as FileRec))) { if (t) out[id] = t; continue; }
       const w = verdict(c && { hlc: c.hlc, base: c.base, v: k!.v, deletedAt: c.deletedAt }, t, o.away);
       if (w === "same") { out[id] = t!; if (c!.dirty || c!.base !== t!.hlc) await save({ ...c!, base: t!.hlc, dirty: 0 }); }
       else if (w === "give") await give(c!);
@@ -109,7 +135,7 @@ export class FilesSync {
   }
   async agreed(out: Recs): Promise<void> {
     const { db, store } = this.d, next: SyncRow[] = [];
-    for (const c of (await this.clocks()).values()) { const r = out[c.id]; if (!r) { if (c.deletedAt) await db.syncRows.delete([FILES, c.id]); continue; } next.push({ ...c, base: r.hlc, dirty: r.hlc === c.hlc ? 0 : 1 }); }
+    for (const c of (await this.clocks()).values()) { const r = out[c.id]; if (this.mirrored((c.keep as Keep | undefined)?.v)) continue; if (!r) { if (c.deletedAt) await db.syncRows.delete([FILES, c.id]); continue; } next.push({ ...c, base: r.hlc, dirty: r.hlc === c.hlc ? 0 : 1 }); }
     await db.syncRows.bulkPut(next);
     for (const s of this.trash) await store.remove(blobPath(s)).catch(() => { /* tried again never: a sealed leftover, harmless */ });
     this.trash = [];
@@ -132,8 +158,9 @@ const valid = (t: Rec) => { const v = t.v as FileRec | undefined; return !!v && 
 const copyName = (name: string, title: (t: string, d: string) => string, dev: string) => { const m = /^(.*?)(\.[^.]+)?$/.exec(name)!; return `${title(m[1], dev)}${m[2] ?? ""}`; };
 
 /** Files of the student's other devices that are not on this one yet. */
-export async function farFiles(db: HavrutaDB): Promise<(FileRec & { id: string })[]> {
-  const rows = (await db.syncRows.where("d").equals(FILES).toArray()).filter((c) => !c.deletedAt && !(c.keep as Keep).here); if (!rows.length) return [];
+/** `all`: the rows, when they were read already. */
+export async function farFiles(db: HavrutaDB, all?: SyncRow[]): Promise<(FileRec & { id: string })[]> {
+  const rows = (all ?? (await db.syncRows.where("d").equals(FILES).toArray())).filter((c) => !c.deletedAt && !(c.keep as Keep).here); if (!rows.length) return [];
   const folder = new Set((await db.myFiles.where("courseId").anyOf([...new Set(rows.map((c) => (c.keep as Keep).v.courseId))]).filter((f) => f.source === "folder").toArray()).map((f) => `${f.courseId}|${f.name}|${f.size}`));
   return rows.map((c) => ({ ...(c.keep as Keep).v, id: c.id.slice(KEY.length) })).filter((v) => !(v.folder && folder.has(`${v.courseId}|${v.name}|${v.size}`)));
 }

@@ -10,6 +10,8 @@ import { openPing, sealPing, type Keys } from "./seal";
 
 export const PING_KIND = 24817;
 export interface Ping { type: "shard" | "revoke"; /** None: several changed, look at the manifest. */ shard?: string; rev?: number; deviceId: string; targetDeviceId?: string; ts: number }
+/** Words in place of a shard: the notebooks and PDFs that are real files in the cloud, and the list of devices. */
+export const BOOKS = "books", LIST = "manifest";
 export interface Wire { publish(ev: Event): void | Promise<unknown>; subscribe(filter: { kinds: number[]; authors: string[] }, on: (ev: Event) => void): () => void }
 
 /** The app's own connections. Nothing here throws or warns: without relays the cloud is looked at instead. */
@@ -36,7 +38,8 @@ export function listen(w: Wire, keys: Keys, me: string, on: (p: Ping) => void): 
   return () => { up = false; stop(); };
 }
 /** After a sync: what was written, one message each, or one for all when there is a lot. */
-export async function announce(w: Wire, keys: Keys, me: string, r: Pick<Result, "pushed" | "manifest">, now = Date.now()) {
-  if (r.pushed.length > 3) return ping(w, keys, { type: "shard", deviceId: me, ts: now });
+export async function announce(w: Wire, keys: Keys, me: string, r: Pick<Result, "pushed" | "manifest" | "list">, now = Date.now()) {
+  if (r.list === "new" || r.pushed.length > 3) return ping(w, keys, { type: "shard", deviceId: me, ts: now });
   for (const shard of r.pushed) await ping(w, keys, { type: "shard", shard, rev: r.manifest.shards[shard]?.rev, deviceId: me, ts: now });
+  if (r.list) await ping(w, keys, { type: "shard", shard: LIST, deviceId: me, ts: now });
 }

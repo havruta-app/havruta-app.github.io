@@ -14,11 +14,12 @@ import { isDemo } from "../demo/mode";
 import i18n, { i18nReady } from "../i18n";
 import { backoffMs } from "./backoff";
 import { FilesSync } from "./blobs";
-import { CHECK, describe, getMeta, me, setMeta, type Me } from "./device";
+import { CHECK, describe, getMeta, mayWrite, me, setMeta, type Me } from "./device";
 import { MANIFEST, Revoked, Stopped, SyncEngine, vaultInCloud, type Result, type ShardStore } from "./engine";
 import { oldKey } from "./join";
 import { dirtyShards, stampNotes, stampShard } from "./local";
-import { announce, listen, relayWire, type Ping, type Wire } from "./nostrPing";
+import { newestFor } from "./manifest";
+import { announce, BOOKS, LIST, listen, ping, relayWire, type Ping, type Wire } from "./nostrPing";
 import { makeKeys, WrongKey, type Keys } from "./seal";
 import { withTabLock } from "./tabs";
 import { FILES, LIVE, NOTES, SHARDS, shardsOf, VAULT } from "./tables";
@@ -26,7 +27,7 @@ import { FILES, LIVE, NOTES, SHARDS, shardsOf, VAULT } from "./tables";
 export interface Status { state: "ok" | "syncing" | "error" | "paused" | "foreign" | "off"; at: number; error?: string; bad?: string[] }
 const say = (s: Omit<Status, "at">) => setMeta("status", { ...s, at: Date.now() } satisfies Status);
 export const REMOVED = "removed", LOCK = "havruta-cloud-sync";
-const HEAVY = 10 * 60_000;
+const HEAVY = 3 * 60_000, SMALL = 3 * 1024 * 1024;
 
 export const thisDevice = async (): Promise<Me> => { await i18nReady; return me((type, office) => i18n.t(`devices.type.${office ? "office" : type}`)); };
 export const copyTitle = (title: string, device: string) => i18n.t("devices.copyTitle", { title, device });
@@ -39,8 +40,8 @@ export async function kit(p?: CloudProvider | null): Promise<Kit> {
   return { p, store: await p.store(), keys: await makeKeys(raw, await getMeta("keyEpoch", 1)), me: await thisDevice() };
 }
 const keyOf = (keys: Keys) => (epoch: number) => (epoch === keys.epoch ? keys.shard : oldKey(epoch));
-export const filesOn = async (p: CloudProvider) => (await getKV<boolean>(FILES_ON, false)) && !(p.books && (await getKV<boolean>("settings.syncBooks", false)));
-export const filesOf = async (k: Kit, folders?: Set<string>) => new FilesSync({ db, store: k.store, keys: k.keys, keyOf: keyOf(k.keys), me: k.me.id, folders });
+const booksOn = async (p: CloudProvider) => !!p.books && (await getKV<boolean>("settings.syncBooks", false));
+export const filesOf = async (k: Kit, o: { folders?: Set<string>; inline?: number } = {}) => new FilesSync({ db, store: k.store, keys: k.keys, keyOf: keyOf(k.keys), me: k.me.id, books: await booksOn(k.p), ...o });
 
 /** Another cloud, or another account in it: what was agreed on belongs to the one before. */
 async function settleIn(place: string) {
@@ -53,10 +54,28 @@ async function settleIn(place: string) {
 }
 
 let engine: SyncEngine | null = null;
-interface Opts extends SyncOptions { only?: string[]; changed?: string[]; /** In the background: the notebooks and PDFs only now and then. */ quiet?: boolean }
+interface Opts extends SyncOptions { only?: string[]; changed?: string[]; /** In the background. */ quiet?: boolean; /** Say in the list what this device has taken in. */ tell?: boolean }
+/** Asked for by the student: everything, to the end. */
 export async function syncV2(p: CloudProvider, o: Opts = {}): Promise<SyncResult> {
-  const r = (await withTabLock(LOCK, () => once(p, o), { wait: true }))!; start(); return r;
+  const step = (x: Opts) => withTabLock(LOCK, () => once(p, x), { wait: true }), r = (await step({ ...o, tell: true }))!; start(); if (r.foreign) return r;
+  while (filesLeft) { await sendFiles(); await step({ quiet: true, only: [], changed: [FILES] }); if (r.files) r.files.up += sentNow; if (filesLeft && !sentNow) break; }
+  await heavy(p, r); return r;
 }
+
+/** Files still to be sent, and how many the last round sent. */
+let filesLeft = 0, sentNow = 0, sending: Promise<void> | null = null;
+/**
+ * The files themselves go up beside the sync and not inside it, so a folder of lectures doesn't hold back a note or the timer.
+ * Every few seconds the list names what has arrived.
+ */
+function sendFiles(): Promise<void> {
+  return (sending ??= (async () => {
+    sentNow = 0;
+    const k = await kit(), f = await filesOf(k); let last = Date.now();
+    await f.send({ may: async () => { if (leaving || !vault.isUnlocked() || (await getMeta(REMOVED, null))) throw new Stopped(); await mayWrite(); }, sent: () => { sentNow++; if (Date.now() - last > 4000) { last = Date.now(); listFiles(); } } });
+  })().finally(() => { sending = null; }));
+}
+const listFiles = () => { if (on) { changed.add(FILES); later(0, true); } };
 
 async function once(p: CloudProvider, o: Opts): Promise<SyncResult> {
   if (await getMeta(REMOVED, null)) throw new Revoked();
@@ -74,20 +93,20 @@ async function once(p: CloudProvider, o: Opts): Promise<SyncResult> {
     if (o.replace) { // the others' epoch is passed, so what is left of theirs is never taken for ours
       const there = await vaultInCloud(k.store), at = Math.max(k.keys.epoch, there?.epoch ?? 0) + 1; await setMeta("keyEpoch", at); k = { ...k, keys: await makeKeys(internals.raw()!, at) };
     }
-    const files = (await filesOn(p)) ? await filesOf(k, o.quiet ? await linked() : await phoneFolders()) : undefined, secrets = await getKV<boolean>("settings.syncVault", true);
+    const files = (await getKV<boolean>(FILES_ON, false)) ? await filesOf(k, { folders: o.quiet ? await linked() : await phoneFolders(), inline: SMALL }) : undefined, secrets = await getKV<boolean>("settings.syncVault", true);
     const had = (await getKV<Record<string, { ct: string }>>("vault.secrets", {}));
     engine = new SyncEngine({ db, store: k.store, keys: k.keys, oldKey, id: k.me.id, replace: o.replace, secrets, files, copyTitle,
       device: () => k.me, wrap: async () => { const m = await db.kv.get("vault.meta"); return m ? { meta: m.value as VaultMeta, at: m.updatedAt } : null; } });
     let r: Result;
-    try { r = await engine.sync({ only: o.only, changed: o.changed }); }
+    try { r = await engine.sync({ only: o.only, changed: o.changed, tell: o.tell }); }
     catch (e) { if (e instanceof WrongKey) return await foreign(); throw e; }
     await afterwards(r, k, had);
     const out: SyncResult = { pulled: r.pulled.length > 0, foreign: false };
-    if (files) out.files = { up: files.up, down: files.down, gone: files.gone, skipped: files.skipped };
-    if (!(await getMeta(CHECK, 0)) && (!o.quiet || Date.now() - (await getMeta("heavyAt", 0)) > HEAVY)) await heavy(p, out);
+    if (files) { out.files = { up: files.up, down: files.down, gone: files.gone, skipped: files.skipped }; if (files.looked) await setMeta("filesSkipped", files.skipped); }
+    filesLeft = files?.left ?? 0; if (!o.tell && newestFor(r.manifest, k.me.id) > (r.manifest.devices[k.me.id]?.saw ?? 0)) tellSoon();
     await db.syncOutbox.clear();
     await say({ state: "ok", ...(r.bad.length ? { bad: r.bad } : {}) });
-    const w = await line(k.keys, k.me.id); if (w && r.pushed.length) await announce(w, k.keys, k.me.id, r);
+    const w = await line(k.keys, k.me.id); if (w && (r.pushed.length || r.list)) await announce(w, k.keys, k.me.id, r);
     return out;
   } catch (e) {
     if (e instanceof Revoked) { await removedHere(e.by); throw e; }
@@ -96,7 +115,7 @@ async function once(p: CloudProvider, o: Opts): Promise<SyncResult> {
   } finally { engine = null; }
 }
 const importV1 = async (p: CloudProvider, replace?: boolean) => (await import("./migrateV1")).importV1(p, replace);
-const linked = async () => new Set((await (await import("../notes/folderLink")).folderLinks()).filter((l) => l.phone).map((l) => l.id));
+const linked = async () => new Set((await (await import("../notes/folderLink")).folderLinks()).filter((l) => l.phone !== false).map((l) => l.id));
 
 /** What the rest of the app expects after a merge. */
 async function afterwards(r: Result, k: Kit, had: Record<string, { ct: string }>) {
@@ -117,12 +136,24 @@ async function afterwards(r: Result, k: Kit, had: Record<string, { ct: string }>
   }
   await Promise.all([setKV(FOREIGN, null), setKV(PENDING, null), setKV("cloud.lastSync", Date.now()), setKV("cloud.lastError", null)]);
 }
-/** The notebooks and the PDFs as real files, which are not part of the shards. */
-async function heavy(p: CloudProvider, out: SyncResult) {
-  await setMeta("heavyAt", Date.now());
-  if (p.books && (await getKV<boolean>("settings.syncBooks", false))) try { out.books = await (await import("../notes/cloudBooks")).syncBooks(p); } catch (e) { out.booksError = e; console.warn("books sync failed", e); }
-  else if (await getKV<boolean>("settings.syncPdfs", false)) try { out.pdfs = await (await import("../cloud/pdfs")).syncPdfs(p); } catch (e) { out.pdfsError = e; console.warn("pdf sync failed", e); }
+/**
+ * The notebooks and the PDFs as real files, which are not part of the shards. Beside the sync too, for it reads whole folders of the cloud.
+ * When something went up, the other devices are told, and look for it at once.
+ */
+async function heavy(p: CloudProvider, out: SyncResult = { pulled: false }) {
+  const books = await booksOn(p); if (!books && !(await getKV<boolean>("settings.syncPdfs", false))) return;
+  if (await getMeta(CHECK, 0)) return; await setMeta("heavyAt", Date.now()); let news = false;
+  if (books) try { out.books = await (await import("../notes/cloudBooks")).syncBooks(p); news = !!out.books?.news; } catch (e) { out.booksError = e; console.warn("books sync failed", e); }
+  else try { out.pdfs = await withTabLock("havruta-pdfs", async () => (await import("../cloud/pdfs")).syncPdfs(p), { wait: true }); news = !!out.pdfs?.up; } catch (e) { out.pdfsError = e; console.warn("pdf sync failed", e); }
+  if (news) try { const k = await kit(p), w = await line(k.keys, k.me.id); if (w) await ping(w, k.keys, { type: "shard", shard: BOOKS, deviceId: k.me.id, ts: Date.now() }); } catch { /* they find it at their next look */ }
 }
+let heavyJob: Promise<void> | null = null, heavyAgain = false;
+function heavySoon(p: CloudProvider) {
+  if (heavyJob) { heavyAgain = true; return; }
+  heavyJob = heavy(p).catch((e) => console.warn("notebooks sync", (e as Error).message)).finally(() => { heavyJob = null; if (heavyAgain && on) { heavyAgain = false; heavySoon(p); } });
+}
+/** After something changed in the notebooks, or a PDF was written on: first the notes, so a file never comes before what it belongs to. */
+export function booksSoon() { if (on) { books = true; go([], 0); } }
 
 /** An engine that only reads and changes the list of devices. */
 export const bare = (k: Kit) => new SyncEngine({ db, store: k.store, keys: k.keys, id: k.me.id, device: () => k.me, wrap: async () => null, oldKey, copyTitle });
@@ -158,13 +189,13 @@ let wire: Wire | null = null, heard: { sk: string; stop: () => void } | null = n
 async function line(keys: Keys, id: string): Promise<Wire | null> {
   try {
     wire ??= await relayWire(); if (!wire) return null;
-    const sk = keys.pingSk.join(); if (heard?.sk !== sk) { heard?.stop(); heard = { sk, stop: listen(wire, keys, id, (m) => void hear(m, id)) }; }
+    const sk = keys.pingSk.join(); if (heard?.sk !== sk) { heard?.stop(); heard = { sk, stop: listen(wire, keys, id, (m) => void hear(m, id).catch((e) => console.warn("live message", (e as Error).message))) }; }
     return wire;
   } catch { return null; }
 }
 async function hear(m: Ping, id: string) {
   if (m.type === "revoke") {
-    if (m.targetDeviceId !== id) return;
+    if (m.targetDeviceId !== id) { go(undefined, 50); return; } // another one was removed: the list says so
     engine?.stop(); // nothing more goes out while it is checked
     // The message alone deletes nothing: whoever holds a removed device could send one. Only the list in the cloud decides.
     const asked = await getMeta(CHECK, 0); await setMeta(CHECK, asked || Date.now());
@@ -176,13 +207,14 @@ async function hear(m: Ping, id: string) {
   }
   const known = m.shard ? (await getMeta<Record<string, { rev: number }>>("known", {}))[m.shard] : undefined;
   if (known && m.rev && known.rev >= m.rev) return;
-  go(m.shard ? [m.shard] : undefined, 50);
+  if (m.shard === BOOKS) books = true;
+  go(m.shard && m.shard !== BOOKS ? (m.shard === LIST ? [] : [m.shard]) : undefined, 50);
 }
 
 /* ---------- Watching ---------- */
 
-const SOON = 4000, LATEST = 20_000, EVERY = 90_000;
-let on = false, timer: ReturnType<typeof setTimeout> | undefined, tick: ReturnType<typeof setInterval> | undefined, since = 0, lastLook = 0, busy = false, want: "all" | Set<string> | null = null, off: (() => void)[] = [];
+const SOON = 3000, FILES_SOON = 2000, LATEST = 20_000, EVERY = 90_000, TELL = 15_000;
+let on = false, timer: ReturnType<typeof setTimeout> | undefined, tick: ReturnType<typeof setInterval> | undefined, since = 0, lastLook = 0, due = 0, again = false, busy = false, books = false, tell = false, run = 0, telling: ReturnType<typeof setTimeout> | undefined, want: "all" | Set<string> | null = null, off: (() => void)[] = [];
 const domainsOf = (table: string) => (table === "notes" ? [NOTES] : table === "kv" ? [VAULT, "settings", "grades"] : shardsOf(table));
 
 /** Marks shards as changed here. Kept in the database, so a page that closes in between sends them next time. */
@@ -191,16 +223,21 @@ export async function mark(domains: string[], now = Date.now()) {
 }
 const changed = new Set<string>();
 function onChange(parts: object) {
-  let any = false;
-  for (const key of Object.keys(parts)) { const m = /^idb:\/\/([^/]+)\/([^/]+)\//.exec(key); if (m?.[1] === db.name) for (const d of domainsOf(m[2])) { changed.add(d); any = true; } }
-  if (any && vault.isUnlocked()) later(SOON);
+  let any = false, file = false;
+  for (const key of Object.keys(parts)) { const m = /^idb:\/\/([^/]+)\/([^/]+)\//.exec(key); if (m?.[1] === db.name) for (const d of domainsOf(m[2])) { changed.add(d); any = true; file ||= d === FILES; } }
+  if (any && vault.isUnlocked()) later(file ? FILES_SOON : SOON);
 }
-/** After `ms` with no further change, but never later than 20 seconds after the first. */
-function later(ms: number) { const now = Date.now(); since ||= now; clearTimeout(timer); timer = setTimeout(() => void flush(), Math.max(0, Math.min(ms, since + LATEST - now))); }
+/** After `ms` with no further change, but never later than 20 seconds after the first. `now`: a change that comes after it doesn't put it off. */
+function later(ms: number, now = false) {
+  const at = Date.now(); since ||= at; if (now) due = Math.min(due || Infinity, at + ms);
+  clearTimeout(timer); timer = setTimeout(() => void flush(), Math.max(0, Math.min(ms, since + LATEST - at, due ? due - at : Infinity)));
+}
+/** A little after something came: the list says that this device has it. Together for what comes in a row. */
+function tellSoon() { if (!on) return; telling ??= setTimeout(() => { telling = undefined; if (on) { tell = true; go([], 0); } }, TELL); }
 /** Looks for news: everywhere, or in these shards. */
 function go(few?: string[], ms = 0) {
   if (!few) want = "all"; else if (want !== "all") { want ??= new Set(); for (const k of few) want.add(k); }
-  clearTimeout(timer); timer = setTimeout(() => void flush(), ms);
+  later(ms, true);
 }
 
 async function allowed(): Promise<CloudProvider | null> {
@@ -212,9 +249,9 @@ async function allowed(): Promise<CloudProvider | null> {
 }
 /** Notes what changed here (also with no network), and syncs when there is something to send or to look for. */
 export async function flush(): Promise<void> {
-  if (busy) { later(1000); return; }
-  busy = true; clearTimeout(timer); since = 0;
-  const asked = want, few = asked instanceof Set ? [...asked] : undefined, now = Date.now(); want = null;
+  if (busy) { again = true; return; }
+  busy = true; clearTimeout(timer); since = 0; due = 0;
+  const asked = want, few = asked instanceof Set ? [...asked] : undefined, now = Date.now(), mine = run, files = books, say1 = tell; want = null; books = tell = false;
   try {
     if (!vault.isUnlocked() || isDemo()) return;
     const fresh = [...changed]; changed.clear(); if (fresh.length) await mark(fresh, now);
@@ -223,23 +260,25 @@ export async function flush(): Promise<void> {
     const p = await allowed(), left = new Set(await dirtyShards(db)); if (!(await getKV<boolean>("settings.syncVault", true))) left.delete(VAULT);
     const waits = (d: string) => (d === NOTES ? [...left].some((x) => x.startsWith(NOTES)) : left.has(d) || (d === FILES && !!p)), waiting = left.size > 0 || names.some(waits);
     await db.syncOutbox.bulkDelete(rows.filter((r) => !waits(r.domain)).map((r) => r.id!)); // touched, but nothing the others don't have
-    if (!p || (!waiting && !asked)) return;
+    if (!p) { books ||= files; return; } if (!waiting && !asked) return;
     if (asked === "all") lastLook = now;
-    await withTabLock(LOCK, () => once(p, { quiet: true, changed: names.includes(FILES) ? [FILES] : [], only: asked === "all" ? undefined : few ?? [] }), { wait: true });
+    await withTabLock(LOCK, async () => mine !== run ? undefined /* stopped while it waited */ : once(p, { quiet: true, changed: names.includes(FILES) ? [FILES] : [], only: asked === "all" ? undefined : few ?? [], tell: say1 || asked === "all" }), { wait: true });
+    if (files || now - (await getMeta("heavyAt", 0)) > HEAVY) heavySoon(p);
+    if (filesLeft && !sending) void sendFiles().then(() => { if (sentNow) listFiles(); }, (e) => { if (!(e instanceof Stopped)) console.warn("files", (e as Error).message); });
   } catch (e) {
     if (e instanceof Revoked || e instanceof Stopped) return;
-    console.warn("sync", e instanceof Error ? e.message : e);
+    books ||= files; console.warn("sync", e instanceof Error ? e.message : e);
     const m = e instanceof Error ? e.message : String(e); let tries = 1;
     await db.syncOutbox.toCollection().modify((r) => { r.retryCount++; r.lastError = m; tries = Math.max(tries, r.retryCount); }).catch(() => {});
     if (on) { want = "all"; clearTimeout(timer); timer = setTimeout(() => void flush(), backoffMs(tries)); }
-  } finally { busy = false; if (changed.size && on) later(SOON); }
+  } finally { busy = false; if (on && (again || due)) later(0, true); else if (changed.size && on) later(SOON); again = false; }
 }
 
 /** Live things (the focus timer, the page of a PDF): sent sooner. */
-export function liveSoon(ms = 300) { if (on) { void mark([LIVE]).then(() => later(ms)); } }
+export function liveSoon(ms = 300) { if (on) { void mark([LIVE]).then(() => later(ms, true)); } }
 
 export function start() {
-  if (on || leaving || isDemo() || !vault.isUnlocked()) return; on = true;
+  if (on || leaving || isDemo() || !vault.isUnlocked()) return; on = books = true;
   void getMeta<string | null>(REMOVED, null).then((by) => { if (by) return removedHere(by); });
   const listenTo = (t: EventTarget, name: string, f: () => void) => { t.addEventListener(name, f); off.push(() => t.removeEventListener(name, f)); };
   Dexie.on("storagemutated", onChange); off.push(() => Dexie.on("storagemutated").unsubscribe(onChange));
@@ -254,6 +293,6 @@ export function start() {
 }
 /** Locked or removed: nothing runs and nothing listens. Unlocking starts again (cloud/index.ts). */
 export function halt() {
-  engine?.stop(); on = false; clearTimeout(timer); clearInterval(tick); for (const f of off) f(); off = []; changed.clear(); want = null; since = 0;
+  engine?.stop(); on = false; run++; clearTimeout(timer); clearInterval(tick); clearTimeout(telling); telling = undefined; due = 0; again = books = tell = heavyAgain = false; for (const f of off) f(); off = []; changed.clear(); want = null; since = 0;
   heard?.stop(); heard = null;
 }

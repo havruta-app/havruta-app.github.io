@@ -25,6 +25,7 @@ export function FolderLinks() {
     catch (e) { if ((e as DOMException).name !== "AbortError") setErr(t("notesApps.scanFailed")); }
   };
   const phone = async (l: FolderLink, on: boolean) => { await updateLink(l.id, { phone: on }); await sendToPhone(on); };
+  const goes = (l: FolderLink) => l.phone ?? !!cloud?.on; // with the files, unless this folder was switched off
   if (!links) return null;
   return (
     <div className="mt-3 space-y-3 rounded-2xl bg-slate-50 p-3">
@@ -44,8 +45,8 @@ export function FolderLinks() {
           {last?.failed?.includes(l.id) && <Alert tone="warn">{t("notesApps.cantRead")}</Alert>}
           <label className="flex flex-wrap items-center gap-2 text-sm">{t("notesApps.belongs")}
             <CourseSelect value={l.courseId ?? ""} none={t("notesApps.byName")} onPick={(v) => void updateLink(l.id, { courseId: v || undefined }).then(() => scan.run(l.id))} className="!w-auto min-w-0 max-w-full flex-1 !py-1 text-sm" /></label>
-          <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={!!l.phone} onChange={(e) => void phone(l, e.target.checked)} /><span>{t("notesApps.phone")}
-            <span className="block text-xs text-slate-500">{l.phone && cloud && !cloud.connected ? <span className="text-amber-800">{t("notesApps.phoneNoCloud")}</span> : t("notesApps.phoneHint")}</span></span></label>
+          <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={goes(l)} onChange={(e) => void phone(l, e.target.checked)} /><span>{t("notesApps.phone")}
+            <span className="block text-xs text-slate-500">{goes(l) && cloud && !cloud.connected ? <span className="text-amber-800">{t("notesApps.phoneNoCloud")}</span> : t("notesApps.phoneHint")}</span></span></label>
           {!l.courseId && <Subfolders link={l} courses={cl} at={last?.at ?? 0} />}
           {!l.courseId && !!last?.loose?.[l.id]?.length && <Alert tone="warn">{t("notesApps.unmatched", { list: last.loose[l.id].join(", ") })}</Alert>}
         </section>

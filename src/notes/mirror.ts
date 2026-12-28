@@ -34,7 +34,7 @@ export type DiskMap = Record<string, Rec>;
 /** Which folder of which notebook a folder there is. `as`: what it was when it got its place; different means it has to move. */
 interface Dir { book: string; folder: string; as: string; title?: string; off?: boolean; drop?: boolean }
 interface Dirs { seen: number; at: Record<string, Dir>; /** New here the last time, and not taken in yet (see `ids`). */ fresh?: string[] }
-export interface DiskState { at: number; locked?: boolean; failed?: boolean; added: number; updated: number; written: number; clashes: number; /** Files too big or too many to bring here. */ skipped?: number; /** Things made before the folder was connected, and not written to it. */ older?: number }
+export interface DiskState { at: number; locked?: boolean; failed?: boolean; added: number; updated: number; written: number; clashes: number; /** Files too big or too many to bring here. */ skipped?: number; /** Something here was put in the cloud, so the other devices should look. */ news?: true; /** Things made before the folder was connected, and not written to it. */ older?: number }
 
 export interface Side {
   store: Store; keys: { map: string; dirs: string };
@@ -86,6 +86,8 @@ export async function pathThere(c: Side, x: { courseId: string; notebookId?: str
 
 /** One reading, both ways. `only`: just this note or file, right after it was saved. `all`: write what is older too. */
 export async function syncMirror(c: Side, o: { only?: string; all?: boolean } = {}): Promise<DiskState> {
+  // Came from a linked folder of another device: it travels with the list of files (sync/blobs.ts), and not here too.
+  const apart = new Set(c.onDisk ? [] : (await db.syncRows.where("d").equals("files").filter((x) => !!(x.keep as { v?: { ext?: true } } | undefined)?.v?.ext).toArray()).map((x) => x.id.slice(5)));
   const now = c.now ?? Date.now(), { store } = c, r: DiskState = { at: now, added: 0, updated: 0, written: 0, clashes: 0 };
   const map = await readMap(c.keys.map), log = await getKV<Move[]>(MOVES_KEY, []), last = log.at(-1)?.n ?? 0, kept = await getKV<Dirs>(c.keys.dirs, { seen: last, at: {} }), dirs = new Map<string, Dir & { path: string }>(Object.entries(kept.at).map(([path, d]) => [low(path), { ...d, path }]));
   const newDirs: string[] = [];
@@ -98,9 +100,9 @@ export async function syncMirror(c: Side, o: { only?: string; all?: boolean } = 
     await readBooks(); folders = await foldersKv(); items.clear();
     for (const n of await db.notes.toArray()) items.set(n.id, itemOf({ note: n }));
     const files = await db.myFiles.toArray(); linked = new Set(files.filter((f) => f.source === "folder").map((f) => `${f.name}:${f.size}:${f.lastModified}`));
-    for (const f of files) if (f.source === "import" && !f.disk?.own) items.set(f.id, itemOf({ file: f }));
+    for (const f of files) if (f.source === "import" && !f.disk?.own && !apart.has(f.id)) items.set(f.id, itemOf({ file: f }));
   };
-  const fresh1 = async (id: string): Promise<Item | null> => { const n = await db.notes.get(id); if (n) return itemOf({ note: n }); const f = await db.myFiles.get(id); return f && f.source === "import" && !f.disk?.own ? itemOf({ file: f }) : null; };
+  const fresh1 = async (id: string): Promise<Item | null> => { const n = await db.notes.get(id); if (n) return itemOf({ note: n }); const f = apart.has(id) ? undefined : await db.myFiles.get(id); return f && f.source === "import" && !f.disk?.own ? itemOf({ file: f }) : null; };
   const list = async () => { L = await store.list(); there = new Set(L.dirs.map(low)); return L; };
 
   /* ---------- which folder is which ---------- */

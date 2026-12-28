@@ -50,3 +50,20 @@ it("an office computer lets go of what isn't open, without deleting it anywhere"
   expect(await letGo(phone.db, (id) => id === "file-2")).toBe(1); expect((await phone.db.myFiles.toCollection().primaryKeys()).sort()).toEqual(["file-2", "file-3"]);
   await settle([phone, home], 2); expect(await home.db.myFiles.count()).toBe(2); expect((await farFiles(phone.db)).map((f) => f.id)).toEqual(["file-1"]);
 });
+
+const from = (o: Partial<MyFile>, x: MyFile): MyFile => ({ ...x, ...o });
+it("a lot to send is left for beside the sync: the list names only what has arrived", async () => {
+  const f = (inline?: number) => new FilesSync({ db: home.db, store, keys: k, keyOf: () => k.shard, me: "home", now: home.now, inline, folders: new Set(["main"]) }), k = await makeKeys(RAW, 1), o = { me: { id: "home", name: "בית" }, now: clock.now, nameOf: () => "", copyTitle: (t: string) => t } as never;
+  await home.db.myFiles.bulkPut(["a", "b", "c", "d", "e"].map((x, i) => from({ source: "folder", path: `${x}.txt`, dir: "הרצאות" }, file(`file-${x}`, `${x}`.repeat(20 + i), 5))));
+  const a = f(50), first = await a.merge(null, o); expect(a.left).toBe(5); expect(first.out).toEqual({}); expect(blobs()).toEqual([]);
+  let now = 0, most = 0; const once = store.putOnce.bind(store); store.putOnce = async (...x) => { most = Math.max(most, ++now); await new Promise((r) => setTimeout(r, 5)); await once(...x); now--; };
+  let sent = 0; await f(50).send({ sent: () => sent++ }); expect(sent).toBe(5); expect(blobs()).toHaveLength(5); expect(most).toBe(3); // not one by one, and not all at once
+  const b = f(50), then = await b.merge(null, o); expect(b.left).toBe(0); expect(Object.keys(then.out)).toHaveLength(5);
+  await expect(f().send({ may: async () => { throw new Error("CHECK"); } })).resolves.toBeUndefined(); // nothing left to ask about
+});
+it("with the notebooks as files in the cloud: only what they leave out goes here", async () => {
+  const k = await makeKeys(RAW, 1), f = new FilesSync({ db: home.db, store, keys: k, keyOf: () => k.shard, me: "home", now: home.now, books: true, folders: new Set(["main"]) }), o = { me: { id: "home", name: "בית" }, now: clock.now, nameOf: () => "", copyTitle: (t: string) => t } as never;
+  await home.db.myFiles.bulkPut([file("file-page", "דף", 5), from({ source: "folder", path: "a.txt" }, file("file-folder", "הרצאה", 5)), from({ disk: { own: true, size: 1, mod: 1 } }, file("file-own1", "קובץ", 5))]);
+  const theirs = { "file:file-other": { hlc: "0000000000001-0000-phone", v: { name: "x", mime: "", size: 1, courseId: "c", addedAt: 1, sha: "a".repeat(64) } } };
+  const { out } = await f.merge(theirs, o); expect(Object.keys(out).sort()).toEqual(["file:file-folder", "file:file-other", "file:file-own1"]); expect((await home.db.syncRows.toArray()).map((r) => r.id).sort()).toEqual(["file:file-folder", "file:file-own1"]);
+});

@@ -2,6 +2,7 @@
 import { isDemo, resetDemo } from "../demo/mode";
 import { db, getKV } from "./db";
 
+const LANG = "havruta.lang"; // src/i18n/index.ts
 /** `everything`: also the app's own saved files (a shared computer). `removed`: says after the reload that another device did it. */
 export async function wipeDevice(o: { everything?: boolean; removed?: boolean } = {}) {
   if (isDemo()) return resetDemo(); // sample data only: this browser's real settings are not the demo's to delete
@@ -18,7 +19,8 @@ export async function wipeDevice(o: { everything?: boolean; removed?: boolean } 
   // The app's own files stay, so it still opens offline; reminders and other saved copies go.
   if ("caches" in globalThis) for (const k of await caches.keys()) if (o.everything || !k.includes("precache")) await caches.delete(k);
   await db.delete();
+  const lang = localStorage.getItem(LANG) ?? document.documentElement.lang; // the notice is read after the reload, in the language they worked in
   localStorage.clear(); sessionStorage.clear();
-  if (o.removed) localStorage.setItem("havruta.removed", "1");
+  if (o.removed) { localStorage.setItem("havruta.removed", "1"); if (lang === "he" || lang === "en") localStorage.setItem(LANG, lang); }
   location.reload();
 }

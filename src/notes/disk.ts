@@ -140,6 +140,6 @@ const soon = new Map<string, ReturnType<typeof setTimeout>>();
 /** A little after a save: this note's file. Without an id: the whole folder, and at once when something was made or moved. The student's cloud follows, when it keeps the notebooks too. */
 export function diskSoon(id = "", ms = 900) {
   clearTimeout(soon.get(id)); soon.set(id, setTimeout(() => { soon.delete(id); void getDisk().then((d) => d && runDisk(id ? { only: id } : {})).catch(() => {}); }, ms));
-  clearTimeout(cloud); cloud = setTimeout(() => void import("../cloud").then((m) => m.booksSoon()).catch((e) => console.warn("books cloud", (e as Error).message)), id ? 12_000 : 2500);
+  clearTimeout(cloud); cloud = setTimeout(() => void import("../cloud").then((m) => m.booksSoon()).catch((e) => console.warn("books cloud", (e as Error).message)), id ? 4000 : 1500);
 }
 let cloud: ReturnType<typeof setTimeout> | undefined;

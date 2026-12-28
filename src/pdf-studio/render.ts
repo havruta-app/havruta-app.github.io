@@ -21,19 +21,28 @@ export const nightPage = (p: Page) => p.src === null && isDark(p.tint);
 export function pageBase(s: Session, p: Page, k: number, v?: Win): { done: Promise<HTMLCanvasElement | null>; stop: () => void } {
   const cv = document.createElement("canvas"); cv.width = Math.max(1, Math.round((v?.w ?? p.w) * k)); cv.height = Math.max(1, Math.round((v?.h ?? p.h) * k));
   const cx = cv.getContext("2d", { alpha: false })!; cx.fillStyle = "#fff"; cx.fillRect(0, 0, cv.width, cv.height);
-  if (p.src === null || !s.pdf) {
+  if (p.src !== null && !s.pdf) return { done: Promise.resolve(null), stop: () => {} }; // the file isn't open yet: drawn when it is, and not as an empty page
+  if (p.src === null) {
     cx.save(); if (v) cx.translate(-v.x * k, -v.y * k); cx.scale(k, k); cx.beginPath();
     for (const x of paper(lookOfPage(p), p.w, p.h)) drawPaint(cx, new Path2D(pathOf(x.d)), x);
     cx.restore(); return { done: Promise.resolve(cv), stop: () => {} };
   }
   let dead = false, cancel = () => {};
-  const pdf = s.pdf, src = p.src;
-  return { stop: () => { dead = true; cancel(); }, done: (async () => {
-    const pg = await pdf.getPage(src + 1); if (dead) return null;
+  const src = p.src;
+  const draw = async () => {
+    const pg = await s.pdf!.getPage(src + 1); if (dead) return null;
     const rotation = (pg.rotate + p.rot) % 360, one = pg.getViewport({ scale: 1, rotation }), t = pg.render({ canvas: cv, viewport: pg.getViewport({ scale: (v ? p.w * k : cv.width) / one.width, rotation }), ...(v ? { transform: [1, 0, 0, 1, -v.x * k, -v.y * k] } : {}) });
     cancel = () => t.cancel();
     await t.promise; return dead ? null : cv;
-  })().catch((e: Error) => { if (e.name !== "RenderingCancelledException" && !dead) console.warn("pdf page", e.name); return dead || e.name === "RenderingCancelledException" ? null : cv; }) };
+  };
+  // A page that failed is tried again, not left empty: the file may have been opened anew in between.
+  return { stop: () => { dead = true; cancel(); }, done: (async () => {
+    for (let i = 0; ; i++) try { return await draw(); } catch (e) {
+      const name = (e as Error).name; if (dead || name === "RenderingCancelledException") return null;
+      if (i >= 2) { console.warn("pdf page", name); return cv; }
+      await new Promise((f) => setTimeout(f, 250 * 4 ** i)); if (dead) return null; cx.setTransform(1, 0, 0, 1, 0, 0); cx.fillStyle = "#fff"; cx.fillRect(0, 0, cv.width, cv.height);
+    }
+  })() };
 }
 export function paintMarks(cx: CanvasRenderingContext2D, objs: Obj[], k: number, s: Session, night = false, dx = 0, dy = 0) {
   cx.save(); cx.setTransform(k, 0, 0, k, dx, dy); for (const o of objs) drawObj(cx, night ? onDark(o) : o, (a) => s.pics.get(a)); cx.restore();

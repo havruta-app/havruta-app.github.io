@@ -27,7 +27,7 @@ export interface Source {
 export interface View { ready: boolean; error: null | "open" | "password" | "gone"; history: History; save: Save; savedAt: number; name: string; /** Your copy of a course file. */ rec: boolean; tick: number; pictures: boolean; /** Its path in the folder on this computer, or its name when it was chosen by itself. */ disk: string }
 
 let cloud = 0;
-const DRAFT_MS = 800, BAKE_MS = 4000, BAKE_MAX = 30_000;
+const DRAFT_MS = 800, BAKE_MS = 2500, BAKE_MAX = 30_000;
 const EMPTY: Doc = { v: 1, pages: [] };
 
 export class Session {
@@ -186,7 +186,7 @@ export class Session {
     this.stamp = stampOf(next); this.inFile = doc;
     if (this.doc === doc) { await draftDone(this.id, this.stamp); this.inDraft = doc; } else await keepDraft(this.id, this.doc, this.stamp);
     this.set({ save: this.doc !== doc ? "draft" : late ? "ask" : "saved", savedAt: now, disk: where(next) });
-    clearTimeout(cloud); cloud = window.setTimeout(() => void import("../cloud").then((m) => m.pdfsSoon()).catch((e) => console.warn("pdf cloud", (e as Error).message)), 15_000); diskSoon(this.id);
+    clearTimeout(cloud); cloud = window.setTimeout(() => void import("../cloud").then((m) => m.pdfsSoon()).catch((e) => console.warn("pdf cloud", (e as Error).message)), 4000); diskSoon(this.id);
   }
   /** What is kept here goes into the file on the computer. From a click, the browser may ask for permission. */
   async allow(ask = true) {

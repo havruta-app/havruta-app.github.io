@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import "fake-indexeddb/auto";
+import { Blob as NodeBlob } from "node:buffer";
 import type { Event } from "nostr-tools";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as cloud from "../src/cloud";
@@ -107,6 +108,51 @@ describe("another device", () => {
     await ping(wire(), keys, { type: "revoke", deviceId: d.id, targetDeviceId: id, ts: 1 }); await new Promise((r) => setTimeout(r, 200)); expect(await getMeta(REMOVED, null)).toBeNull(); // not so in the manifest: a false alarm
     await d.engine.editManifest((m) => ({ ...m, devices: { ...m.devices, [id]: { ...m.devices[id], revokedAt: 1, revokedBy: d.id } } })); await ping(wire(), keys, { type: "revoke", deviceId: d.id, targetDeviceId: id, ts: 2 });
     await vi.waitFor(async () => expect(await getMeta(REMOVED, null)).toBe(d.id)); c.store.drain(); await db.plannerItems.put(task("late")); await expect(syncV2(c.p)).rejects.toThrow("REVOKED"); expect(c.store.puts).toEqual([]);
+  }, 20_000);
+});
+
+const lec = (id: string, o: object = {}) => { const blob = new NodeBlob([`%PDF ${id}`], { type: "application/pdf" }) as unknown as Blob; // the one of happy-dom can't be kept in the database
+   return { id, courseId: "c", name: `${id}.pdf`, mime: "application/pdf", size: blob.size, kind: "pdf" as const, blob, source: "import" as const, lastModified: 5, addedAt: Date.now(), ...o }; };
+describe("files, by themselves", () => {
+  const blobs = () => [...c.store.files.keys()].filter((k) => k.startsWith("blobs/"));
+  it("a page made in a notebook goes up within seconds and the others are told, and so does what is written on it", async () => {
+    await setKV("settings.syncFiles", true); await syncV2(c.p); await new Promise((r) => setTimeout(r, 300)); sent = [];
+    const t0 = Date.now(); await db.myFiles.put(lec("page-0001")); await vi.waitFor(() => expect(c.store.files.has("shards/files.enc")).toBe(true), { timeout: 5000 }); expect(Date.now() - t0).toBeLessThan(4000); expect(blobs()).toHaveLength(1); await vi.waitFor(() => expect(sent.length).toBeGreaterThan(0));
+    sent = []; await db.myFiles.put(lec("page-0001", { blob: new NodeBlob(["%PDF 2 written"]) as unknown as Blob, size: 14, lastModified: 9, edited: 9 })); await vi.waitFor(() => expect(blobs()).toHaveLength(2), { timeout: 5000 }); await vi.waitFor(() => expect(sent.length).toBeGreaterThan(0));
+  }, 20_000);
+  it("the files of a linked folder go too, unless that folder was switched off", async () => {
+    const link = (o = {}) => setKV("cloud.notesfolder.links", [{ id: "main", name: "קורס", handle: {}, ...o }]);
+    const m = await import("../src/notes/folderLink"); vi.spyOn(m, "folderLinks").mockImplementation(async () => getKV("cloud.notesfolder.links", []) as ReturnType<typeof m.folderLinks>);
+    await setKV("settings.syncFiles", true); await link({ phone: false }); await db.myFiles.bulkPut([1, 2, 3].map((i) => lec(`lecture-${i}`, { source: "folder", path: `${i}.pdf` })));
+    await syncV2(c.p); expect(blobs()).toEqual([]); await link(); await syncV2(c.p); expect(blobs()).toHaveLength(3); expect((await db.syncRows.where("d").equals("files").toArray()).every((x) => !x.dirty)).toBe(true);
+  }, 20_000);
+  it("with the notebooks as files in the cloud: a change goes there at once, and the other devices are told to look", async () => {
+    const m = await import("../src/notes/cloudBooks"), books = vi.spyOn(m, "syncBooks").mockResolvedValue({ at: 1, added: 0, updated: 0, written: 1, clashes: 0, news: true });
+    Object.assign(c.p, { books: async () => ({}) }); await setKV("settings.syncBooks", true); await syncV2(c.p); await new Promise((r) => setTimeout(r, 400)); books.mockClear(); sent = [];
+    await cloud.booksSoon(); await vi.waitFor(() => expect(books).toHaveBeenCalledTimes(1), { timeout: 3000 }); await vi.waitFor(() => expect(sent.length).toBeGreaterThan(0));
+    // Told by another device: looked for at once. Nothing new here, so nobody is told back.
+    books.mockClear(); books.mockResolvedValue({ at: 1, added: 1, updated: 0, written: 0, clashes: 0 }); const { ping, BOOKS } = await import("../src/sync/nostrPing"); const n = sent.length;
+    await ping(wire(), await makeKeys(internals.raw()!, 1), { type: "shard", shard: BOOKS, deviceId: "other1", ts: 1 }); await vi.waitFor(() => expect(books).toHaveBeenCalled(), { timeout: 3000 }); await new Promise((r) => setTimeout(r, 300)); expect(sent.length).toBe(n + 1);
+  }, 20_000);
+});
+
+describe("the timer and the list of devices", () => {
+  it("a timer goes out at once, also when something else is saved right after it", async () => {
+    await syncV2(c.p); await new Promise((r) => setTimeout(r, 600)); c.store.drain(); sent = [];
+    const { putLive } = await import("../src/sync/local"), { liveSoon } = await import("../src/sync/run"), t0 = Date.now();
+    await putLive(db, "timer", { status: "running" }, await getMeta("deviceId", ""), t0); liveSoon(300); await new Promise((r) => setTimeout(r, 50)); await db.plannerItems.put(task("with-it"));
+    await vi.waitFor(() => expect(c.store.puts).toContain("shards/live_context.enc"), { timeout: 2000 }); expect(Date.now() - t0).toBeLessThan(1500); await vi.waitFor(() => expect(sent.length).toBeGreaterThan(0));
+  }, 20_000);
+  it("another device joined, or was removed: seen here at once", async () => {
+    await syncV2(c.p); const d = await other(), keys = await makeKeys(internals.raw()!, 1), { announce, ping } = await import("../src/sync/nostrPing"), list = async () => (await getMeta<Manifest | null>("manifest", null))!.devices;
+    const r = await d.sync(); expect(r.list).toBe("new"); await announce(wire(), keys, d.id, r); await vi.waitFor(async () => expect((await list()).other1).toBeTruthy(), { timeout: 3000 });
+    await d.engine.editManifest((m) => ({ ...m, devices: { ...m.devices, office: { ...m.devices.other1, revokedAt: 1, revokedBy: d.id } } })); await ping(wire(), keys, { type: "revoke", deviceId: d.id, targetDeviceId: "office", ts: 1 });
+    await vi.waitFor(async () => expect((await list()).office?.revokedAt).toBe(1), { timeout: 3000 }); expect(await getMeta(REMOVED, null)).toBeNull();
+  }, 20_000);
+  it("a device that only took something in says so in the list, once", async () => {
+    await syncV2(c.p); const d = await other(); await d.sync(); await new Promise((r) => setTimeout(r, 20)); await db.plannerItems.put(task("a")); await syncV2(c.p);
+    const at = () => c.store.json<Manifest>(MANIFEST), saw = () => at().devices.other1.saw ?? 0; await d.sync(); expect(saw()).toBeLessThan(at().shards.tasks.updatedAt);
+    expect((await d.engine.sync({ tell: true })).list).toBe("saw"); expect(saw()).toBeGreaterThanOrEqual(at().shards.tasks.updatedAt); c.store.drain(); expect((await d.engine.sync({ tell: true })).list).toBeUndefined(); expect(c.store.puts).toEqual([]);
   }, 20_000);
 });
 

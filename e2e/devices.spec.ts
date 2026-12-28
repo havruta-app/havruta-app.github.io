@@ -97,6 +97,19 @@ test("one focus timer, one page of a PDF, and continue where you left off", asyn
   for (const p of [A.page, B.page]) { await put(p, "kv", [{ key: "settings.syncFiles", value: true, updatedAt: Date.now() }]); await go(p, "#/calendar"); await p.locator("[data-sync-pill]:visible").first().click(); await p.locator("[data-sync-panel]").getByRole("button", { name: "סנכרון עכשיו" }).click(); await p.keyboard.press("Escape"); if (p === A.page) await expect.poll(() => b.files.has("/sync/v2/shards/files.enc"), { timeout: 20_000 }).toBe(true); }
   await expect.poll(async () => (await all<{ d: string }>(B.page, "syncRows")).some((r) => r.d === "files"), { timeout: 20_000 }).toBe(true); // the list came, the file itself didn't
   expect((await all(B.page, "myFiles")).length).toBe(0); await go(B.page, "#/pdf/f/pdf-test-1"); await expect(B.page.getByTestId("pdf-studio").locator("[data-page]").first()).toBeVisible({ timeout: 30_000 }); await expect(B.page.getByText(/המשכת מעמוד \d+ \(מ-/)).toBeVisible({ timeout: 10_000 }); await expect(B.page.getByRole("button", { name: "חזור לעמוד 1" })).toBeVisible(); await expectNoOverflow(B.page, "the PDF at 360");
+  // And the page itself is drawn, not an empty sheet: there is ink on the one in the middle of the screen.
+  await expect.poll(() => B.page.evaluate(() => { const s = document.querySelector("[data-testid=ps-scroll]")!.getBoundingClientRect(), p = [...document.querySelectorAll<HTMLElement>("[data-testid=ps-scroll] [data-page]")].find((x) => { const r = x.getBoundingClientRect(); return r.top < s.top + 40 && r.bottom > s.top + 40; }), c = p?.querySelector("canvas"); if (!c?.width || p!.dataset.n === "1") return 0; const d = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 120) n++; return n; }), { timeout: 10_000 }).toBeGreaterThan(50);
+  expect([...A.errors, ...B.errors]).toEqual([]); await A.context.close(); await B.context.close();
+});
+
+test("a page made on one device reaches the other by itself, and the list there fills in", async ({ browser }) => {
+  test.setTimeout(120_000); const b = new Bench(), A = await b.device(browser, "A"), B = await b.device(browser, "B", phone); await first(A.page); await another(B.page, "טאבלט");
+  for (const p of [A.page, B.page]) await put(p, "kv", [{ key: "settings.syncFiles", value: true, updatedAt: Date.now() }]);
+  await go(B.page, "#/notebooks/general"); await go(A.page, "#/notebooks/general"); await settle(A.page, 500);
+  const add = (id: string, name: string, o: object) => A.page.evaluate(async ([l, id, name, o]) => { const blob = new Blob([new Uint8Array(l as number[])], { type: "application/pdf" }), db: IDBDatabase = await new Promise((ok) => { const q = indexedDB.open("havruta"); q.onsuccess = () => ok(q.result); }); await new Promise<void>((ok) => { const x = db.transaction(["myFiles", "syncOutbox"], "readwrite"); x.objectStore("myFiles").put({ id, courseId: "general", name, mime: "application/pdf", size: blob.size, kind: "pdf", blob, addedAt: Date.now(), ...(o as object) }); x.objectStore("syncOutbox").add({ domain: "files", dirtyAt: Date.now(), retryCount: 0 }); x.oncomplete = () => ok(); }); db.close(); }, [[...pdf(2)], id, name, o] as const);
+  await add("page-e2e-1", "דף כתיבה.pdf", { source: "import" }); await A.page.evaluate(() => dispatchEvent(new Event("online")));
+  await expect(B.page.locator("#main").getByRole("button", { name: "דף כתיבה", exact: true })).toBeVisible({ timeout: 15_000 }); // nobody pressed anything on B, and it didn't reload
+  expect((await all(B.page, "myFiles")).length).toBe(0); await B.page.locator("#main").getByRole("button", { name: "דף כתיבה", exact: true }).click(); await expect.poll(async () => (await all(B.page, "myFiles")).length, { timeout: 15_000 }).toBe(1);
   expect([...A.errors, ...B.errors]).toEqual([]); await A.context.close(); await B.context.close();
 });
 

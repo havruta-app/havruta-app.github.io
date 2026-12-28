@@ -170,12 +170,14 @@ export async function saveToCloud(fileName: string, text: string): Promise<strin
 export async function booksSoon(): Promise<void> {
   if (isDemo() || !navigator.onLine || !(await getKV<boolean>("settings.syncBooks", false)) || !(await getKV<boolean>("settings.autoSync", true))) return;
   const p = await activeProvider(); if (!p?.books || !(await p.connected()) || !(await p.silentReady())) return;
+  if (await sharded(p)) { if (vault.isUnlocked()) (await import("../sync/run")).booksSoon(); return; }
   await syncNow(p);
 }
 /** Right after a PDF was written on: only the PDFs, when it needs no window. */
 export async function pdfsSoon(): Promise<void> {
   if (isDemo() || !navigator.onLine || !(await getKV<boolean>("settings.syncPdfs", false)) || (await getKV<boolean>("settings.syncBooks", false))) return;
   const p = await activeProvider(); if (!p || !(await p.connected()) || !(await p.silentReady())) return;
+  if (await sharded(p)) { if (vault.isUnlocked()) (await import("../sync/run")).booksSoon(); return; }
   await withTabLock("havruta-cloud-sync", async () => (await import("./pdfs")).syncPdfs(p), { wait: true });
 }
 

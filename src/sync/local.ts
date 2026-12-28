@@ -210,6 +210,13 @@ export async function waitingCount(db: HavrutaDB): Promise<number> {
   return db.syncRows.where("dirty").equals(1).filter((r) => (r.d !== VAULT || keys) && (r.d !== FILES || files)).count();
 }
 
+/** The student's files on their way to the cloud: how many of this device's are there already. */
+export async function filesOnWay(db: HavrutaDB): Promise<{ done: number; total: number } | null> {
+  if (!((await db.kv.get("settings.syncFiles"))?.value)) return null;
+  const l = (await db.syncRows.where("d").equals(FILES).toArray()).filter((r) => !r.deletedAt).map((r) => r.keep as { here?: boolean; up?: string; v?: { sha: string } } | undefined).filter((k) => k?.here), done = l.filter((k) => k!.up === k!.v?.sha).length;
+  return done < l.length ? { done, total: l.length } : null;
+}
+
 /* ---------- Live ---------- */
 
 const LIVE_ROW = "live:";

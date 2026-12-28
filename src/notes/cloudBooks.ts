@@ -69,7 +69,7 @@ export async function syncBooks(p: CloudProvider, o: { all?: boolean; now?: numb
   };
   const c = await sideOf(p, ids, now);
   try {
-    const r = await alone(() => syncMirror(c, { all: o.all }), LOCK); await setKV(BOOKS_STATE, r);
+    const r = await alone(() => syncMirror(c, { all: o.all }), LOCK); await setKV(BOOKS_STATE, r); if (r.written || Object.keys(mine.files).length || Object.keys(mine.books).length) r.news = true;
     if (r.added || r.updated) void runDisk().catch(() => {});
     return r;
   } catch (e) { await setKV(BOOKS_STATE, { ...((await getKV<DiskState | null>(BOOKS_STATE, null)) ?? { at: 0, added: 0, updated: 0, written: 0, clashes: 0 }), failed: true }); throw e; }

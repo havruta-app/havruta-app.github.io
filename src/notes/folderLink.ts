@@ -21,7 +21,7 @@ export interface FolderLink {
   id: string; name: string; handle: FsDir;
   /** Everything in it belongs to this course; without it, subfolders are matched to courses. */
   courseId?: string;
-  /** Copy its files through the student's cloud to their other devices (cloud/files.ts). */
+  /** false: its files stay on this computer. Otherwise they go to the other devices when files do (cloud/files.ts). */
   phone?: boolean;
 }
 interface FsDir extends FsEntry {

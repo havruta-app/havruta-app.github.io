@@ -3866,7 +3866,7 @@
     "scanned": "Scan done: {{added}} new, {{updated}} updated, {{removed}} removed",
     "scanFailed": "Scan failed. Try choosing the folder again",
     "permission": "Havruta needs permission to read the folder. Press \"Scan now\" and allow it",
-    "unsupported": "Linking a folder works in Chrome and Edge on a computer. There you can tick \"Also on my phone\", and the files get here through your cloud.",
+    "unsupported": "Linking a folder works in Chrome and Edge on a computer. The files in it get here through your cloud, when copying files is on.",
     "guides": "Guides per app",
     "dir": {
       "in": "From the app to Havruta",
@@ -3895,8 +3895,8 @@
     "another": "Link another folder",
     "belongs": "The files belong to",
     "byName": "All courses, by folder names",
-    "phone": "Also on my phone",
-    "phoneHint": "A copy of the files goes through your cloud to your other devices. Deleting on the phone never touches the folder.",
+    "phone": "On my other devices too",
+    "phoneHint": "A copy of the files goes through your own cloud to your other devices, and is downloaded there when you open it. Deleting on another device doesn't touch the folder.",
     "phoneNoCloud": "No cloud is connected on this device yet. Connect one above, in backup and sync.",
     "cantRead": "The folder could not be read. It may have been moved, renamed, or be on a drive that is not connected. Files that already came are kept."
   },
@@ -4145,7 +4145,7 @@
     "phone": {
       "noCloud": "Notes, flashcards and files from the computer get here through your cloud. Phones can't pick a folder, so connect the same cloud as on the computer.",
       "off": "Notes and flashcards already go through the cloud. Files can come too.",
-      "on": "Files from the computer get here through the cloud. For a whole folder: on the computer, Settings → Notes apps, tick \"Also on my phone\".",
+      "on": "Files from the computer arrive here through the cloud, also from folders you linked there.",
       "connect": "Connect a cloud",
       "turnOn": "Bring the files"
     }
@@ -7444,7 +7444,10 @@
       "foreignWhy": "The cloud is locked with another code, for example because you changed it on another device.",
       "bad": "One file in the cloud arrived damaged and was skipped. What is here is safe and takes its place at the next sync.",
       "conflict": "{{n}} to decide",
-      "checkWhy": "A message said this device was removed. Until the cloud answers whether that is so, nothing goes up from here, and nothing is deleted."
+      "checkWhy": "A message said this device was removed. Until the cloud answers whether that is so, nothing goes up from here, and nothing is deleted.",
+      "files": "Files on their way to the cloud: {{done}} of {{total}} uploaded",
+      "filesBig_one": "One file doesn't sync: it is larger than 25MB, or there is no room left (500MB).",
+      "filesBig_other": "{{count}} files don't sync: they are larger than 25MB, or there is no room left (500MB)."
     },
     "clash": {
       "bar": "This note was written on two devices at the same time. Both versions are saved. The other was written on {{name}}.",

@@ -178,3 +178,14 @@ describe("icons of the studio", () => {
     expect(missing).toEqual([]);
   });
 });
+
+describe("going to the page it was left on", () => {
+  it("waits until the window was measured and the page was fitted to it, and then goes there once", async () => {
+    const { Jump } = await import("../src/pdf-studio/jump"), j = new Jump();
+    expect(j.ask(2, 0, { h: 0, pages: 6, zoom: 1, fits: null })).toBeNull(); // the file has just been brought, and nothing is laid out
+    expect(j.due({ h: 0, pages: 6, zoom: 1, fits: null })).toBeNull();
+    expect(j.due({ h: 800, pages: 6, zoom: 1, fits: 0.7 })).toBeNull(); // another layout is coming, which would move it
+    expect(j.due({ h: 800, pages: 6, zoom: 0.7, fits: 0.7 })).toEqual({ i: 2, y: 0 }); expect(j.due({ h: 800, pages: 6, zoom: 0.7, fits: 0.7 })).toBeNull();
+    expect(j.ask(4, 0, { h: 800, pages: 6, zoom: 1.3, fits: null })).toEqual({ i: 4, y: 0 }); // laid out: at once
+  });
+});

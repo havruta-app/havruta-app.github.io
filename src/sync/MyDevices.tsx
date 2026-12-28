@@ -1,6 +1,6 @@
 /** Settings, my devices: every device that syncs with this cloud, and what can be done about each. */
 import { useLiveQuery } from "dexie-react-hooks";
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { cloudErrorKind } from "../cloud/errors";
 import { useOnline } from "../components/hooks";
@@ -14,7 +14,7 @@ import { CLASH_PREF, type ClashPref } from "./ConflictBar";
 import { getMeta, OFFICE_MINUTES, setMeta } from "./device";
 import { finishCode, newCode, removeDevice, renameDevice, setThisDevice } from "./devices";
 import { waitingCount } from "./local";
-import { emptyManifest, type DeviceRow, type DeviceType, type Manifest } from "./manifest";
+import { behind, emptyManifest, type DeviceRow, type DeviceType, type Manifest } from "./manifest";
 import { thisDevice } from "./run";
 
 const LeaveDialog = lazy(() => import("./LeaveDialog"));
@@ -25,7 +25,7 @@ export function stateOf(m: Manifest, id: string, now: number, mine?: { online: b
   const d = m.devices[id]; if (d?.revokedAt) return "revoked";
   if (mine) return !mine.online ? "offline" : mine.pending ? "waiting" : "synced";
   if (now - d.lastSeenAt > WEEK) return "offline";
-  return Object.values(m.shards).some((s) => s.updatedBy !== id && s.updatedAt > d.lastSyncAt) ? "waiting" : "synced";
+  return behind(m, id, now) ? "waiting" : "synced";
 }
 const TONE: Record<DeviceState, string> = { synced: "text-emerald-700", waiting: "text-amber-700", offline: "text-slate-500", revoked: "text-red-700" };
 
@@ -35,6 +35,7 @@ export default function MyDevices() {
     const [me, m, pending, active] = await Promise.all([thisDevice(), getMeta<Manifest | null>("manifest", null), waitingCount(db), getKV<string | null>("cloud.active", null)]);
     return { me, m: m ?? emptyManifest(), pending, cloud: !!active && active !== "folder" };
   }, []);
+  const [, again] = useState(0); useEffect(() => { const id = setInterval(() => again((n) => n + 1), 30_000); return () => clearInterval(id); }, []); // a device falls behind with time
   if (!data) return null;
   const { me, m, pending, cloud } = data, now = Date.now();
   const self: DeviceRow = { ...(m.devices[me.id] ?? { lastSeenAt: 0, lastSyncAt: 0 }), name: me.name, type: me.type, officeMode: me.officeMode };

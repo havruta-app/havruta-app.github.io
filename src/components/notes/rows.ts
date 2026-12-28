@@ -21,9 +21,10 @@ export function useShelf(): Shelf | undefined {
     const [courses, rows, kv] = await Promise.all([db.courses.toArray(), db.notebooks.toArray(), foldersKv(),
       db.notes.each((n) => { if (!n.deleted) notes.push({ id: n.id, courseId: n.courseId, notebookId: n.notebookId, title: n.title, body: n.body, folder: n.folder, unit: n.unit, tags: n.tags, updatedAt: n.updatedAt, pinToCheatSheet: n.pinToCheatSheet }); }),
       db.myFiles.each((f) => { files.push({ id: f.id, courseId: f.courseId, notebookId: f.notebookId, name: f.name, kind: f.kind, dir: f.dir, source: f.source, paper: f.paper, at: f.edited ?? f.addedAt }); })]);
-    if (await db.syncRows.where("d").equals("files").count()) {
+    const listed = await db.syncRows.where("d").equals("files").toArray(); // read here, before the import: only what is read by then is watched
+    if (listed.length) {
       const have = new Set(files.map((f) => f.id)), { farFiles } = await import("../../sync/blobs");
-      for (const f of await farFiles(db)) if (!have.has(f.id)) files.push({ id: f.id, courseId: f.courseId, notebookId: f.notebookId, name: f.name, kind: kindOfFile(f.name, f.mime), dir: f.dir, source: "import", paper: f.paper, at: f.edited ?? f.addedAt, far: true });
+      for (const f of await farFiles(db, listed)) if (!have.has(f.id)) files.push({ id: f.id, courseId: f.courseId, notebookId: f.notebookId, name: f.name, kind: kindOfFile(f.name, f.mime), dir: f.dir, source: "import", paper: f.paper, at: f.edited ?? f.addedAt, far: true });
     }
     return { notes, files, courses, rows, kv };
   }, []);

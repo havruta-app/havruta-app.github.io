@@ -9,6 +9,7 @@
  * (engine/live.ts). Points are taken from `pointerrawupdate` where there is one, without waiting for the next frame.
  */
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
+import { Jump } from "./jump";
 import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { PDF_TEXT_CSS } from "../study/pdfjs";
@@ -122,7 +123,11 @@ export function Stage({ s, view, tool, sel, setSel, hide, onPage, onZoom, onTap,
   // Zoomed in far: what is on the screen is drawn sharp once the page stands still.
   const [parts, setParts] = useState<Record<string, Win>>({}), still = useRef(0), sharpen = (ms: number) => { clearTimeout(still.current); still.current = window.setTimeout(() => { if (act.current) return sharpen(200); const n: Record<string, Win> = {}; st.current.pages.forEach((g, i) => { const v = seen(i); if (v) n[g.id] = v; }); setParts((was) => (JSON.stringify(was) === JSON.stringify(n) ? was : Object.fromEntries(Object.entries(n).map(([id, v]) => [id, JSON.stringify(was[id]) === JSON.stringify(v) ? was[id] : v])))); }, ms); };
   useEffect(() => { sharpen(170); return () => clearTimeout(still.current); }, [px, lay, size]); // eslint-disable-line react-hooks/exhaustive-deps
-  const goTo = (i: number, y = 0, smooth = false) => { const el = box.current!, a = L.current.at[Math.max(0, Math.min(L.current.at.length - 1, i))]; if (a) el.scrollTo({ top: a.top + y * st.current.px - (y ? el.clientHeight / 3 : st.current.flow === "h" ? a.top : 8), ...(a.cell !== undefined ? { left: a.cell } : {}), behavior: smooth ? "smooth" : "auto" }); };
+  const jump = useRef(new Jump()), readyNow = () => ({ h: box.current?.clientHeight ?? 0, pages: L.current.at.length, zoom, fits: fitted(fit) || null });
+  const readyRef = useRef(readyNow); readyRef.current = readyNow;
+  // Asked to go to a page before the window was measured or the page was fitted to it (a file that was just brought): now it has a place.
+  useLayoutEffect(() => { const w = jump.current.due(readyRef.current()); if (w) goTo(w.i, w.y); }); // eslint-disable-line react-hooks/exhaustive-deps
+  const goTo = (i: number, y = 0, smooth = false) => { if (!jump.current.ask(i, y, readyRef.current())) return; const el = box.current!, a = L.current.at[Math.max(0, Math.min(L.current.at.length - 1, i))]; if (a) el.scrollTo({ top: a.top + y * st.current.px - (y ? el.clientHeight / 3 : st.current.flow === "h" ? a.top : 8), ...(a.cell !== undefined ? { left: a.cell } : {}), behavior: smooth ? "smooth" : "auto" }); if (!smooth) look.current(); /* the pages there are drawn now, also if the browser sends no scroll event */ };
   /** Pages that turn to the side come to rest on one page, as long as it is not larger than the screen. */
   const rest = useRef(0), calm = (dir = 0) => { const el = box.current; if (!el || st.current.flow !== "h" || fg.current.mode || act.current) return; const { at } = L.current, i = Math.max(0, Math.min(at.length - 1, cur.current + dir)), a = at[i]; if (st.current.pages[i].w * st.current.px > el.clientWidth) return; if (Math.abs(el.scrollLeft - a.cell!) > 1) el.scrollTo({ left: a.cell, behavior: "smooth" }); };
   const scrolled = () => { look.current(); sharpen(140); if (act.current) act.current.spot = spotOf(act.current.page.el.getBoundingClientRect(), act.current.page.page.w); clearTimeout(rest.current); if (flow === "h") rest.current = window.setTimeout(() => calm(), 140); };

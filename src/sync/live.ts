@@ -79,7 +79,7 @@ export function startLive(me: Me): () => void {
   const place = async () => { clearTimeout(stay); const h = location.hash; if (!up || h === was) return; const p = await placeOf(h).catch(() => null); if (!p || !up) return; was = h; await put(`activity:${me.id}`, { ...p, deviceName: await name(), at: Date.now() } satisfies Activity, 1000); };
   const moved = () => { clearTimeout(stay); stay = setTimeout(() => void place(), STAY); };
   const hide = () => { if (document.visibilityState === "visible") return; for (const id of [...pages.keys()]) void sendPage(id, 0); void place(); };
-  onFocus((r) => void put("timer", toTimer(r), 0));
+  onFocus((r) => void put("timer", toTimer(r), 300));
   onLeft((id, page) => { clearTimeout(pages.get(id)?.timer); pages.set(id, { page, timer: setTimeout(() => void sendPage(id), PAGE) }); });
   addEventListener("hashchange", moved); document.addEventListener("visibilitychange", hide); moved(); void applyTimer(me.id);
   return () => { up = false; clearTimeout(stay); for (const p of pages.values()) clearTimeout(p.timer); onFocus(); onLeft(); removeEventListener("hashchange", moved); document.removeEventListener("visibilitychange", hide); };
