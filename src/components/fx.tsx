@@ -112,10 +112,10 @@ export function toast(text: string, ms = 2600, action?: { label: string; run: ()
     el.append(b);
   }
   Object.assign(el.style, {
-    position: "fixed", top: "18px", left: "50%", transform: "translate(-50%, -20px)", opacity: "0", zIndex: "10000",
+    position: "fixed", top: "var(--toast-top, 18px)", left: "50%", transform: "translate(-50%, -20px)", opacity: "0", zIndex: "10000",
     background: "#1c3359", color: "#f6f7f9", padding: "10px 18px", borderRadius: "999px", fontWeight: "600",
     boxShadow: "0 12px 30px -10px rgb(30 58 95 / .5)", transition: "opacity .35s ease, transform .35s cubic-bezier(.34,1.56,.64,1)",
-    fontFamily: "inherit", maxWidth: "90vw", textAlign: "center",
+    fontFamily: "inherit", width: "max-content", maxWidth: "90vw", textAlign: "center",
   });
   document.body.append(el);
   requestAnimationFrame(() => { el.style.opacity = "1"; el.style.transform = "translate(-50%, 0)"; });

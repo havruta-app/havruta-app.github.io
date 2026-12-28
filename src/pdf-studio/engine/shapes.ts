@@ -2,7 +2,7 @@
 import { recognise } from "../../social/boardTools";
 import { graph, headAt as head } from "./graphs";
 import { thinned, type Paint, type Seg } from "./ink";
-import { isDark, newId, round, transform, turn, type Look, type Shape } from "./model";
+import { gapOf, isDark, newId, round, transform, turn, type Look, type Shape } from "./model";
 
 const len = (a: number, b: number) => Math.hypot(a, b);
 /** `pts` = x, y, pressure. null: it does not look like any of them. */
@@ -137,24 +137,24 @@ export function dragShape(s: Shape["s"], x0: number, y0: number, x1: number, y1:
   return { x: round(Math.min(x0, x0 + w)), y: round(Math.min(y0, y0 + h)), w: round(Math.abs(w)), h: round(Math.abs(h)) };
 }
 
-/** The lines of a paper, in points: rows 8 mm apart (6 when close), squares of 5 mm (4 when small). Its colour comes first. */
-export function paper({ tpl: t, fine, tint }: Look, w: number, h: number): Paint[] {
-  const MM = 72 / 25.4, night = isDark(tint), line = night ? "#4b5a72" : "#c3d0e6", row = (fine ? 6 : 8) * MM, out: Paint[] = [];
+/** The lines of a paper, in points: rows and squares as far apart as was chosen (8 and 5 mm at first). Its colour comes first. */
+export function paper({ tpl: t, gap, fine, tint }: Look, w: number, h: number): Paint[] {
+  const MM = 72 / 25.4, night = isDark(tint), line = night ? "#4b5a72" : "#c3d0e6", step = gapOf({ tpl: t, gap, fine }) * MM, out: Paint[] = [];
   if (tint) out.push({ d: poly([0, 0, w, 0, w, h, 0, h]), fill: tint });
   if (t === "lined" || t === "cornell") {
     const side = w * 0.28, foot = h - h * 0.18, d: Seg[] = [], end = t === "cornell" ? foot : h - 24;
-    for (let y = 60; y < end; y += row) d.push(["M", t === "cornell" ? side : 24, y], ["L", w - 24, y]);
+    for (let y = 60; y < end; y += step) d.push(["M", t === "cornell" ? side : 24, y], ["L", w - 24, y]);
     out.push({ d, stroke: line, lw: 0.6 });
     if (t === "cornell") out.push({ d: [["M", side, 36], ["L", side, foot], ["M", 24, foot], ["L", w - 24, foot], ["M", 24, 36], ["L", w - 24, 36]], stroke: night ? "#7186a8" : "#8fa6cf", lw: 1 });
   }
   if (t === "grid") {
-    const d: Seg[] = [], s = (fine ? 4 : 5) * MM, x0 = (w % s) / 2, y0 = (h % s) / 2;
+    const d: Seg[] = [], s = step, x0 = (w % s) / 2, y0 = (h % s) / 2;
     for (let x = x0; x <= w; x += s) d.push(["M", x, 0], ["L", x, h]);
     for (let y = y0; y <= h; y += s) d.push(["M", 0, y], ["L", w, y]);
     out.push({ d, stroke: night ? "#3b4960" : "#d3ddee", lw: 0.45 });
   }
   if (t === "dots") {
-    const s = (fine ? 4 : 5) * MM, d: Seg[] = [];
+    const s = step, d: Seg[] = [];
     // A dashed line whose dashes have no length: one round dot every step.
     for (let y = (h % s) / 2; y <= h; y += s) d.push(["M", (w % s) / 2, y], ["L", w, y]);
     out.push({ d, stroke: night ? "#64748b" : "#a9b8d2", lw: 1.3, dash: [0.01, s - 0.01] });

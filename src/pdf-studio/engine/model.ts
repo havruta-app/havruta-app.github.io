@@ -30,7 +30,7 @@ export interface Page {
   id: string;
   /** Which page of the clean file is under the marks; null for a page added here. */
   src: number | null;
-  tpl?: Template; /** Closer lines or smaller squares. */ fine?: boolean; /** The paper's colour, when it is not white. */ tint?: string;
+  tpl?: Template; /** Millimetres between lines, or the side of a square. */ gap?: number; /** Closer lines or smaller squares: how it was written before there was `gap`, and what older versions read. */ fine?: boolean; /** The paper's colour, when it is not white. */ tint?: string;
   w: number; h: number;
   /** Turned here, on top of the page's own rotation. */
   rot: number;
@@ -48,13 +48,19 @@ export type Line = Shape & { s: "line" | "arrow" | "double" };
 export const isLine = (o: Obj): o is Line => o.k === "shape" && (o.s === "line" || o.s === "arrow" || o.s === "double");
 
 /** What a page added here looks like. */
-export interface Look { tpl: Template; fine?: boolean; tint?: string }
+export interface Look { tpl: Template; gap?: number; fine?: boolean; tint?: string }
+export const lookOfPage = (g: Page): Look => ({ tpl: g.tpl ?? "blank", gap: g.gap, fine: g.fine, tint: g.tint });
+export const hasRows = (t?: Template) => t === "lined" || t === "cornell";
+/** How far apart the lines can be, in millimetres, and the sizes people look for. */
+export const GAPS = { rows: { min: 4, max: 20, quick: [6, 7, 8, 10, 12] }, squares: { min: 2, max: 20, quick: [3, 4, 5, 7, 10] } };
+export const gapOf = (l: Pick<Look, "gap" | "fine"> & { tpl?: Template }) => l.gap ?? (hasRows(l.tpl) ? (l.fine ? 6 : 8) : l.fine ? 4 : 5);
+const gapFields = (l: Look): { gap?: number; fine?: true } => (l.tpl === "blank" ? {} : { ...(l.gap ? { gap: l.gap } : {}), ...(gapOf(l) <= (hasRows(l.tpl) ? 6 : 4) ? { fine: true as const } : {}) });
 export const TINTS = ["#ffffff", "#fdf6e6", "#fff9d6", "#1f2937"];
 /** Paper that needs light ink. */
 export const isDark = (c?: string) => !!c && lum(c) < 0.4;
 export const lum = (c: string) => (parseInt(c.slice(1, 3), 16) * 0.299 + parseInt(c.slice(3, 5), 16) * 0.587 + parseInt(c.slice(5, 7), 16) * 0.114) / 255;
-export const blankPage = (w = A4[0], h = A4[1], tpl: Template = "blank", look: Omit<Look, "tpl"> = {}): Page => ({ id: newId(), src: null, tpl, ...(look.fine ? { fine: true } : {}), ...(look.tint && look.tint !== TINTS[0] ? { tint: look.tint } : {}), w: round(w), h: round(h), rot: 0, objs: [] });
-export const setLook = (d: Doc, ids: string[], l: Look): Doc => ({ ...d, pages: d.pages.map((p) => (p.src === null && ids.includes(p.id) ? { ...p, tpl: l.tpl, fine: l.fine || undefined, tint: l.tint && l.tint !== TINTS[0] ? l.tint : undefined } : p)) });
+export const blankPage = (w = A4[0], h = A4[1], tpl: Template = "blank", look: Omit<Look, "tpl"> = {}): Page => ({ id: newId(), src: null, tpl, ...gapFields({ ...look, tpl }), ...(look.tint && look.tint !== TINTS[0] ? { tint: look.tint } : {}), w: round(w), h: round(h), rot: 0, objs: [] });
+export const setLook = (d: Doc, ids: string[], l: Look): Doc => ({ ...d, pages: d.pages.map((p) => (p.src === null && ids.includes(p.id) ? { ...p, tpl: l.tpl, gap: undefined, fine: undefined, ...gapFields(l), tint: l.tint && l.tint !== TINTS[0] ? l.tint : undefined } : p)) });
 
 /* ---------- geometry ---------- */
 export type Rect = [x0: number, y0: number, x1: number, y1: number];
@@ -268,7 +274,7 @@ export function cleanDoc(raw: unknown): Doc | null {
   const pages: Page[] = [];
   for (const p of d.pages) {
     if (!p || !num(p.w) || !num(p.h) || p.w <= 0 || p.h <= 0 || !(p.src === null || (Number.isInteger(p.src) && p.src >= 0)) || !Array.isArray(p.objs)) return null;
-    pages.push({ id: str(p.id) ? p.id : newId(), src: p.src, ...(p.src === null ? { tpl: TEMPLATES.includes(p.tpl!) ? p.tpl : "blank", ...(p.fine === true ? { fine: true } : {}), ...(color(p.tint) ? { tint: p.tint } : {}) } : {}), w: p.w, h: p.h, rot: [0, 90, 180, 270].includes(p.rot) ? p.rot : 0, ...(p.mark ? { mark: true } : {}), objs: p.objs.filter(obj) });
+    pages.push({ id: str(p.id) ? p.id : newId(), src: p.src, ...(p.src === null ? { tpl: TEMPLATES.includes(p.tpl!) ? p.tpl : "blank", ...(p.fine === true ? { fine: true } : {}), ...(num(p.gap) && p.gap >= 2 && p.gap <= 20 ? { gap: p.gap } : {}), ...(color(p.tint) ? { tint: p.tint } : {}) } : {}), w: p.w, h: p.h, rot: [0, 90, 180, 270].includes(p.rot) ? p.rot : 0, ...(p.mark ? { mark: true } : {}), objs: p.objs.filter(obj) });
   }
   return { v: 1, pages };
 }

@@ -138,11 +138,12 @@ html.dark .ps-dot { border-color: #dbe3ee; }
 .ps-page { position: relative; background: #fff; border-radius: 3px; box-shadow: 0 1px 2px rgb(15 23 42 / .14), 0 10px 28px -18px rgb(15 23 42 / .45); }
 .ps-page > .ps-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .ps-canvas { display: block; width: 100%; height: 100%; }
+.ps-fine { position: absolute; } .ps-fine[hidden] { display: none; }
 .ps-live { position: absolute; inset: 0; pointer-events: none; z-index: 2; overflow: hidden; } .ps-live canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .ps-live[hidden] { display: none; }
 /* Easy on the eyes at night: the light is turned over and the colours keep their name. Only on the screen. */
 .ps-stage[data-night] .ps-page { background: #14181f; }
-.ps-stage[data-night] :is(.ps-canvas, .ps-live), .ps-thumb-page[data-night] .ps-canvas { filter: invert(.9) hue-rotate(180deg); }
+.ps-stage[data-night] :is(.ps-canvas, .ps-fine, .ps-live), .ps-thumb-page[data-night] .ps-canvas { filter: invert(.9) hue-rotate(180deg); }
 .ps-tip { position: absolute; inset: 0 auto auto 0; pointer-events: none; z-index: 6; border-radius: 99px; border: 1px solid rgb(255 255 255 / .9); box-shadow: 0 0 0 1px rgb(15 23 42 / .55); background: color-mix(in srgb, var(--c, transparent) 45%, transparent); will-change: transform; }
 .ps-tip[hidden] { display: none; }
 .ps-tip[data-rub="1"] { background: rgb(148 163 184 / .2); }
@@ -219,12 +220,13 @@ html.dark .ps-dot { border-color: #dbe3ee; }
 .ps-ruler-grab { position: absolute; inset: 0; cursor: grab; touch-action: none; } .ps-ruler-grab:active { cursor: grabbing; }
 .ps-ruler-turn, .ps-ruler-x { position: absolute; top: 50%; display: grid; place-items: center; width: 2.9rem; height: 2.9rem; margin-top: -1.45rem; border-radius: 99px; color: #fff; background: #1e293b; touch-action: none !important; } .ps-ruler-turn { left: calc(50% - 1.45rem); font-size: .82rem; font-weight: 600; font-variant-numeric: tabular-nums; cursor: ew-resize; } .ps-ruler-x { left: calc(50% + 2.2rem); width: 2.3rem; height: 2.3rem; margin-top: -1.15rem; background: rgb(30 41 59 / .55); font-size: .85rem; }
 
-/* the enlarged writing area */
-.ps-region { position: absolute; z-index: 4; border: 2px solid #2f5fc4; border-radius: 6px; background: rgb(47 95 196 / .07); cursor: move; touch-action: none; } .ps-region i { position: absolute; bottom: -13px; left: calc(50% - 18px); width: 36px; height: 8px; border-radius: 8px; background: #2f5fc4; } .ps-region::before { content: ""; position: absolute; inset: -14px; }
-.ps-easy { flex: none; order: 1; position: relative; z-index: 10; background: var(--ps-card); border-start-start-radius: 1.5rem; border-start-end-radius: 1.5rem; box-shadow: 0 -1px 0 var(--ps-line), 0 -14px 34px -22px rgb(15 23 42 / .5); padding: .25rem .75rem .75rem; } .ps[data-phone] .ps-easy { padding: .1rem .4rem .4rem; }
-.ps-easy-bar { display: flex; align-items: center; gap: .1rem; } .ps-chip { display: inline-flex; align-items: center; gap: .4rem; min-height: 2.25rem; padding-inline: .8rem; border-radius: 99px; font-size: .78rem; background: var(--ps-soft); white-space: nowrap; }
-.ps-easy-pad { position: relative; height: clamp(8rem, 24dvh, 13rem); overflow: hidden; border-radius: 1rem; background: #fff; box-shadow: inset 0 0 0 1px var(--ps-line); touch-action: none; cursor: crosshair; user-select: none; -webkit-user-select: none; } .ps-easy-pad > canvas { display: block; width: 100%; height: 100%; } .ps-easy-pad > i { position: absolute; inset-block: 0; width: 20%; background: rgb(47 95 196 / .07); pointer-events: none; }
-.ps[data-full] .ps-easy { padding-bottom: max(.75rem, env(safe-area-inset-bottom)); }
+/* one more page at the end */
+.ps-more { position: absolute; left: 50%; translate: -50% 0; display: inline-flex; align-items: center; gap: .5rem; min-height: 2.75rem; padding-inline: 1.3rem; border-radius: 99px; font-size: .88rem; font-weight: 500; color: var(--color-slate-700); background: var(--ps-card); box-shadow: 0 0 0 1px var(--ps-line); }
+html:has(.ps) { --toast-top: 7rem; } @media (min-width: 768px) { html:has(.ps:not([data-full])) { --toast-top: 13.5rem; } } /* under the tools, which are needed right then */
+.ps:has(.ps-pull:not([hidden])) .ps-more { visibility: hidden; }
+.ps-pull { position: absolute; z-index: 9; bottom: 3.5rem; left: 50%; translate: -50% 0; display: flex; align-items: center; gap: .6rem; padding: .45rem 1.1rem .45rem .5rem; border-radius: 99px; font-size: .88rem; font-weight: 500; color: var(--color-slate-800); background: var(--ps-card); box-shadow: 0 0 0 1px var(--ps-line), 0 12px 30px -14px rgb(15 23 42 / .5); opacity: calc(.35 + var(--k, 0) * .65); transform: translateY(calc((1 - var(--k, 0)) * 1.2rem)); pointer-events: none; white-space: nowrap; } .ps-pull[hidden] { display: none; }
+[dir="rtl"] .ps-pull { padding: .45rem .5rem .45rem 1.1rem; } .ps-pull[data-side] { bottom: 45%; } .ps-pull[data-side="left"] { left: 1rem; translate: none; } .ps-pull[data-side="right"] { left: auto; right: 1rem; translate: none; }
+.ps-pull i { display: grid; place-items: center; width: 2.1rem; height: 2.1rem; border-radius: 99px; background: radial-gradient(closest-side, var(--ps-card) 80%, transparent 82%), conic-gradient(#2f5fc4 calc(var(--k, 0) * 360deg), var(--ps-line) 0); } .ps-pull b { display: none; font-weight: 600; } .ps-pull[data-ready] i { background: #2f5fc4; color: #fff; } .ps-pull[data-ready] span { display: none; } .ps-pull[data-ready] b { display: inline; }
 
 /* windows */
 .ps-snips { display: flex; flex-wrap: wrap; gap: .3rem; max-height: 9.9rem; overflow-y: auto; }

@@ -1,6 +1,6 @@
 /** A page on a canvas: what the file shows, with the marks over it. For the screen, the small pictures and cut-outs. */
 import { drawObj, onDark, drawPaint, pathOf } from "./engine/draw";
-import { isDark, type Obj, type Page } from "./engine/model";
+import { isDark, lookOfPage, type Obj, type Page } from "./engine/model";
 import { paper } from "./engine/shapes";
 import type { Session } from "./session";
 
@@ -10,21 +10,27 @@ export function sharp(p: Page, px: number): number {
   const k = px * Math.min(window.devicePixelRatio || 1, 3), area = coarse() ? 9e6 : 16e6;
   return Math.min(k, 4096 / Math.max(p.w, p.h), Math.sqrt(area / (p.w * p.h)));
 }
+/** A part of a page, in points: what is on the screen when the page is too large to be drawn sharp as a whole. */
+export interface Win { x: number; y: number; w: number; h: number }
+/** Canvas pixels for one point when only this part is drawn. */
+export const sharpPart = (v: Win, px: number) => Math.min(px * Math.min(window.devicePixelRatio || 1, 3), Math.sqrt((coarse() ? 9e6 : 16e6) / (v.w * v.h)));
+/** Is the whole page, as it can be drawn, too coarse for this zoom? */
+export const needsPart = (p: Page, px: number) => px * Math.min(window.devicePixelRatio || 1, 3) > sharp(p, px) * 1.1;
 export const nightPage = (p: Page) => p.src === null && isDark(p.tint);
-/** The page without marks. `stop` ends it early. */
-export function pageBase(s: Session, p: Page, k: number): { done: Promise<HTMLCanvasElement | null>; stop: () => void } {
-  const cv = document.createElement("canvas"); cv.width = Math.max(1, Math.round(p.w * k)); cv.height = Math.max(1, Math.round(p.h * k));
+/** The page without marks, or only a part of it. `stop` ends it early. */
+export function pageBase(s: Session, p: Page, k: number, v?: Win): { done: Promise<HTMLCanvasElement | null>; stop: () => void } {
+  const cv = document.createElement("canvas"); cv.width = Math.max(1, Math.round((v?.w ?? p.w) * k)); cv.height = Math.max(1, Math.round((v?.h ?? p.h) * k));
   const cx = cv.getContext("2d", { alpha: false })!; cx.fillStyle = "#fff"; cx.fillRect(0, 0, cv.width, cv.height);
   if (p.src === null || !s.pdf) {
-    cx.save(); cx.scale(k, k); cx.beginPath();
-    for (const x of paper({ tpl: p.tpl ?? "blank", fine: p.fine, tint: p.tint }, p.w, p.h)) drawPaint(cx, new Path2D(pathOf(x.d)), x);
+    cx.save(); if (v) cx.translate(-v.x * k, -v.y * k); cx.scale(k, k); cx.beginPath();
+    for (const x of paper(lookOfPage(p), p.w, p.h)) drawPaint(cx, new Path2D(pathOf(x.d)), x);
     cx.restore(); return { done: Promise.resolve(cv), stop: () => {} };
   }
   let dead = false, cancel = () => {};
   const pdf = s.pdf, src = p.src;
   return { stop: () => { dead = true; cancel(); }, done: (async () => {
     const pg = await pdf.getPage(src + 1); if (dead) return null;
-    const rotation = (pg.rotate + p.rot) % 360, one = pg.getViewport({ scale: 1, rotation }), t = pg.render({ canvas: cv, viewport: pg.getViewport({ scale: cv.width / one.width, rotation }) });
+    const rotation = (pg.rotate + p.rot) % 360, one = pg.getViewport({ scale: 1, rotation }), t = pg.render({ canvas: cv, viewport: pg.getViewport({ scale: (v ? p.w * k : cv.width) / one.width, rotation }), ...(v ? { transform: [1, 0, 0, 1, -v.x * k, -v.y * k] } : {}) });
     cancel = () => t.cancel();
     await t.promise; return dead ? null : cv;
   })().catch((e: Error) => { if (e.name !== "RenderingCancelledException" && !dead) console.warn("pdf page", e.name); return dead || e.name === "RenderingCancelledException" ? null : cv; }) };

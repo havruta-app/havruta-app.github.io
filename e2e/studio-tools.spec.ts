@@ -61,13 +61,15 @@ test("erasing only the marker, choosing, another style, levelling, and a whole p
   await page.keyboard.press("Control+z"); expect(await marks(page)).toHaveLength(6); expect(errors).toEqual([]);
 });
 
-test("the zoom is locked, the writing pad moves on to the left, reading hides the tools, and all pages are on one screen", async ({ page, errors }) => {
+test("the zoom is locked and goes up to 500%, reading hides the tools, and all pages are on one screen", async ({ page, errors }) => {
   await open(page, 1024, 768); await expectNoOverflow(page, "studio on a tablet"); const wide = async () => (await box(page)).width, was = await wide(), scroll = page.getByTestId("ps-scroll");
   await aid(page, "lock").click(); await expect(page.getByTestId("ps-locked")).toBeVisible(); await scroll.hover(); await page.keyboard.down("Control"); await page.mouse.wheel(0, -400); await page.keyboard.up("Control"); await page.waitForTimeout(300); expect(await wide()).toBeCloseTo(was, 0);
   await page.getByTestId("ps-locked").click(); await page.keyboard.down("Control"); await page.mouse.wheel(0, -200); await page.keyboard.up("Control"); await expect.poll(wide).toBeGreaterThan(was + 5);
-  await page.keyboard.press("p"); await aid(page, "easy").click(); const pad = page.getByTestId("ps-easy-pad"), region = page.getByTestId("ps-region"); await expect(pad).toBeVisible(); const x0 = await region.evaluate((e) => parseFloat((e as HTMLElement).style.left)), p = (await pad.boundingBox())!;
-  await drag(page, [[p.x + p.width * 0.5, p.y + 40], [p.x + p.width * 0.4, p.y + 70]]); expect((await marks(page)).at(-1)).toMatchObject({ k: "ink" }); await drag(page, [[p.x + p.width * 0.12, p.y + 40], [p.x + p.width * 0.08, p.y + 70]]);
-  await expect.poll(() => region.evaluate((e) => parseFloat((e as HTMLElement).style.left)), { timeout: 5000 }).toBeLessThan(x0 - 10); await page.getByRole("button", { name: "סגירת משטח הכתיבה" }).click(); await expect(pad).toHaveCount(0);
+  await page.keyboard.down("Control"); for (let i = 0; i < 14; i++) await page.mouse.wheel(0, -400); await page.keyboard.up("Control"); await expect(page.locator(".ps-pct")).toHaveText("500%"); await expect(page.getByTestId("ps-fine").first()).toBeVisible(); await expect(page.locator('[data-aid="easy"]')).toHaveCount(0);
+  // writing while zoomed in lands where the pen is, and the sharp part holds it
+  await page.keyboard.press("p"); const sc = (await scroll.boundingBox())!, m = [sc.x + sc.width / 2, sc.y + sc.height / 2]; await drag(page, [[m[0] - 90, m[1]], [m[0] + 90, m[1] + 10]]);
+  const dark = () => page.getByTestId("ps-fine").first().evaluate((c: HTMLCanvasElement, at: number[]) => { const r = c.getBoundingClientRect(), k = c.width / r.width, d = c.getContext("2d")!.getImageData(Math.round((at[0] - r.left) * k) - 12, Math.round((at[1] - r.top) * k) - 24, 24, 60).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] < 200) n++; return n; }, [m[0], m[1] + 5]); await expect.poll(dark).toBeGreaterThan(20);
+  await studio(page).getByTestId("ps-full").click(); await expect(page.locator(".ps[data-full]")).toBeVisible(); await studio(page).getByTestId("ps-full").click(); await expect(page.locator(".ps[data-full]")).toHaveCount(0);
   const read = studio(page).getByRole("button", { name: "מצב קריאה" }); await read.click(); await expect(page.getByTestId("ps-toolbar")).toHaveCount(0); await expect(page.getByTestId("ps-favs")).toHaveCount(0); await read.click(); await expect(page.getByTestId("ps-toolbar")).toBeVisible();
   await studio(page).getByRole("button", { name: "עוד אפשרויות" }).click(); const menu = page.getByTestId("ps-menu"); await expect(menu).toBeVisible(); await menu.getByRole("radio", { name: "שני דפים" }).click(); await expect(page.locator('.ps-stage[data-flow="2"]')).toBeVisible();
   await studio(page).getByRole("button", { name: "עמודים ותוכן" }).click(); await expect(page.getByTestId("ps-panel")).toBeVisible(); await expectNoOverflow(page, "all pages"); expect(errors).toEqual([]);
@@ -93,7 +95,7 @@ test("the notice can be sent away, and the drawer of a phone leads to a folder",
   await page.setViewportSize({ width: 375, height: 812 }); await enterDemo(page); await page.evaluate(async () => { const db: IDBDatabase = await new Promise((ok) => { const q = indexedDB.open("HavrutaDemoDB"); q.onsuccess = () => ok(q.result); }); await new Promise((ok) => { const tx = db.transaction("kv", "readwrite"); tx.objectStore("kv").put({ key: "cloud.notesfolder.links", value: [{ id: "l1", name: "ישן" }] }); tx.oncomplete = ok; }); db.close(); });
   await go(page, "#/notebooks"); await page.locator("[data-nudge-off]").click(); await expect(page.locator("[data-nudge]")).toHaveCount(0); await go(page, "#/home"); await go(page, "#/notebooks"); await expect(page.locator("[data-books-shelf]")).toBeVisible(); await expect(page.locator("[data-nudge]")).toHaveCount(0);
   await expectNoOverflow(page, "shelf on a phone"); const fab = (await page.locator("[data-fab]").boundingBox())!, nav = (await page.getByRole("navigation").last().boundingBox())!; expect(fab.y + fab.height).toBeLessThanOrEqual(812 - 50); expect(nav).toBeTruthy();
-  await page.locator("[data-rail-toggle]").click(); const drawer = page.locator(".bk-drawer"); await expect(drawer).toBeVisible(); await drawer.locator("[aria-expanded]").first().click(); await drawer.locator("[data-rail-folder]").first().click(); await expect(page.locator("[data-notebook]")).toBeVisible(); await expect(page.locator("[data-into-folder]")).toBeVisible(); expect(errors).toEqual([]);
+  await page.locator("[data-rail-toggle]").click(); const drawer = page.locator(".bk-drawer"); await expect(drawer).toBeVisible(); await drawer.locator("[aria-expanded]").first().click(); await drawer.locator("[data-rail-folder]").first().click(); await expect(page.locator("[data-notebook]")).toBeVisible(); await expect(page.locator("[data-up]")).toBeVisible(); expect(errors).toEqual([]);
 });
 
 test("on a phone the bar of a text is on the screen and never over what is written", async ({ page, errors }) => {
@@ -104,4 +106,17 @@ test("on a phone the bar of a text is on the screen and never over what is writt
     expect(w.x).toBeGreaterThanOrEqual(0); expect(w.x + w.width).toBeLessThanOrEqual(376); expect(w.y >= a.y + a.height || w.y + w.height <= a.y).toBe(true); expect(w.y).toBeGreaterThanOrEqual(44); await page.keyboard.press("Escape");
   }
   await expectNoOverflow(page, "a text on a phone"); expect(errors).toEqual([]);
+});
+
+test("a held marker becomes straight, and pulling past the end adds a page like the last one", async ({ page, errors }) => {
+  await open(page, 1180, 820); const b = await box(page), at = (x: number, y: number): [number, number] => [b.x + x * b.width, b.y + y * b.height], count = () => page.evaluate(() => Number(document.querySelector(".ps-count")!.textContent!.match(/\d+/g)!.at(-1)));
+  await page.keyboard.press("h"); await page.mouse.move(...at(0.2, 0.2)); await page.mouse.down(); for (let i = 1; i <= 20; i++) await page.mouse.move(...at(0.2 + i * 0.025, 0.2 + Math.sin(i / 2) * 0.004)); await page.waitForTimeout(600); await page.mouse.up();
+  const hl = (await marks(page)).at(-1) as unknown as { pen: string; pts: number[] }; expect(hl.pen).toBe("hl"); expect(hl.pts).toHaveLength(6); expect(hl.pts[1]).toBe(hl.pts[4]);
+  const was = await count(); await page.getByTestId("ps-scroll").hover(); for (let i = 0; i < 6; i++) await page.mouse.wheel(0, 900); await page.waitForTimeout(500); expect(await count(), "getting to the end adds nothing").toBe(was);
+  for (let i = 0; i < 8; i++) { await page.mouse.wheel(0, 120); await page.waitForTimeout(40); } await expect.poll(count).toBe(was + 1); await page.waitForTimeout(400); expect(await count()).toBe(was + 1);
+  await page.keyboard.press("Control+z"); await expect.poll(count).toBe(was);
+  // a finger: pulled a little and let go adds nothing, pulled further adds one
+  await page.getByTestId("ps-scroll").evaluate((el) => { el.scrollTop = el.scrollHeight; }); await page.keyboard.press("Escape"); await studio(page).getByRole("button", { name: "יד", exact: false }).first().click().catch(() => {});
+  const pull = (by: number) => page.getByTestId("ps-scroll").evaluate(async (el, by) => { el.scrollTop = el.scrollHeight; const r = el.getBoundingClientRect(), t = (y: number) => new Touch({ identifier: 7, target: el, clientX: r.x + 200, clientY: r.y + 500 - y }), send = (type: string, y: number, up = false) => el.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, touches: up ? [] : [t(y)], changedTouches: [t(y)] })); send("touchstart", 0); for (let y = 0; y <= by; y += 10) { send("touchmove", y); await new Promise((f) => setTimeout(f, 8)); } send("touchend", by, true); }, by);
+  await pull(60); await page.waitForTimeout(200); expect(await count()).toBe(was); await pull(180); await expect.poll(count).toBe(was + 1); expect(errors).toEqual([]);
 });

@@ -61,18 +61,20 @@ function highlight(code: string, lang: string): ReactNode {
   return out;
 }
 
+/** A small picture of a text: nothing in it can be pressed. */
+export const StillContext = createContext(false);
 function CodeBlock({ code, lang }: { code: string; lang: string }) {
   const { t } = useTranslation();
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState(false), still = useContext(StillContext);
   return (
     <div className="md-code overflow-hidden rounded-lg code-box" dir="ltr" style={ISOLATE}>
       <div className="md-code-bar flex items-center justify-between px-3 py-1 text-[11px]">
         <span>{lang || "code"}</span>
-        <button type="button" className="rounded px-1.5 hover:bg-white/10" onClick={() => {
+        {!still && <button type="button" className="rounded px-1.5 hover:bg-white/10" onClick={() => {
           void navigator.clipboard?.writeText(code).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); });
         }}>
           {copied ? <><AppIcon n="check" /> {t("md.copied")}</> : <><AppIcon n="copy" /> {t("md.copy")}</>}
-        </button>
+        </button>}
       </div>
       <pre tabIndex={0} className="overflow-x-auto p-3 text-start text-xs leading-relaxed"><code>{highlight(code, lang)}</code></pre>
     </div>

@@ -1,4 +1,5 @@
 /** The PDF studio: one file on the whole screen (or in its pane), with the tools around it. */
+import { leftAt, pageLeft } from "./lastPage";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { MakeCard } from "../components/cards/MakeCard";
@@ -9,10 +10,8 @@ import { renameFile } from "../notes/books";
 import { fixVisualHebrew, looksVisualHebrew } from "../study/search";
 import { useNarrow } from "../workspace/pane";
 import { ClashDialog, CropDialog, InsertDialog, MathDialog, StudioSettings, StyleDialog } from "./dialogs";
-import { EasyPad } from "./EasyPad";
 import { heightOf, onDark, PIN } from "./engine/draw";
-import { A4, blankPage, cloneObjs, copyPage, insertPage, movePage, newId, removePage, rotatePage, round, setLook, setObjs, toggleMark, topAt, transform, unionBox, wipe, type Doc, type Formula, type Ink, type Look, type Obj, type Page, type Pic, type Sticky, type TextBox } from "./engine/model";
-import type { Region } from "./engine/ruler";
+import { A4, blankPage, lookOfPage, cloneObjs, copyPage, insertPage, movePage, newId, removePage, rotatePage, round, setLook, setObjs, toggleMark, topAt, transform, unionBox, wipe, type Doc, type Formula, type Ink, type Look, type Obj, type Page, type Pic, type Sticky, type TextBox } from "./engine/model";
 import { find, type Found } from "./find";
 import { Ic } from "./icons";
 import { FavPens } from "./Pens";
@@ -32,7 +31,6 @@ import "./studio.css";
 let clip: { objs: Obj[]; from: Session } | null = null;
 const CLIP = "havruta-marks";
 const typing = (e: Event) => !!(e.target as Element | null)?.closest?.("input:not([type=checkbox]):not([type=radio]):not([type=color]),textarea,select,[contenteditable=true]");
-const lookOfPage = (g: Page): Look => ({ tpl: g.tpl ?? "blank", fine: g.fine, tint: g.tint });
 type Edit = { page: string; o: TextBox | Sticky; fresh: boolean };
 
 export default function Studio({ s, courseId, inUse, onBack, onOpen, menu = [], chip, onChip, lead }: { s: Session; courseId: string; /** Keys go to this pane. */ inUse: boolean; onBack: () => void; /** Another file took over (a copy was made). */ onOpen: (id: string) => void; menu?: MenuItem[]; /** The folder or the notebook it is in. */ chip?: string; onChip?: () => void; /** A button before the name. */ lead?: ReactNode }) {
@@ -40,13 +38,13 @@ export default function Studio({ s, courseId, inUse, onBack, onOpen, menu = [], 
   const [tool, setToolNow] = useState<Tool>("hand"), [editing, setEditing] = useState(!phone), [sel, setSel] = useState<Sel | null>(null), [edit, setEdit] = useState<Edit | null>(null);
   const [cur, setCur] = useState(0), [zoom, setZoom] = useState(1), [fit, setFit] = useState<Fit>("width"), [panel, setPanel] = useState(false), [full, setFull] = useState(false), [search, setSearch] = useState(false), [finds, setFinds] = useState<{ list: Found[]; at: number }>({ list: [], at: 0 });
   const [math, setMath] = useState<{ page: string; x: number; y: number; o?: Formula } | null>(null), [crop, setCrop] = useState<{ page: string; o: Pic } | null>(null), [insert, setInsert] = useState<number | null>(null), [settings, setSettings] = useState(false), [clash, setClash] = useState(false), [card, setCard] = useState<{ text: string; img?: string; page: number } | null>(null), [peek, setPeek] = useState<{ page: string; id: string } | null>(null), [pick, setPick] = useState<{ text: string; top: number; left: number } | null>(null);
-  const [pop, setPop] = useState<Pop>(null), [ruler, setRuler] = useState(false), [easy, setEasy] = useState<{ page: string; r: Region } | null>(null), [paperOf, setPaperOf] = useState(false), rtl = i18n.dir() === "rtl", closePop = useCallback(() => setPop(null), []), noRuler = useCallback(() => setRuler(false), []);
+  const [pop, setPop] = useState<Pop>(null), [ruler, setRuler] = useState(false), [paperOf, setPaperOf] = useState(false), rtl = i18n.dir() === "rtl", closePop = useCallback(() => setPop(null), []), noRuler = useCallback(() => setRuler(false), []);
   const [clipOn, setClipOn] = useState(!!clip), stage = useRef<StageApi>(null), file = useRef<HTMLInputElement>(null), root = useRef<HTMLDivElement>(null), reading = !editing;
   const now = useRef({ tool, sel, edit, doc, cur }); now.current = { tool, sel, edit, doc, cur };
   const pageOf = (id: string) => s.doc.pages.find((g) => g.id === id);
 
   const setTool = useCallback((x: Tool) => { if (x === "img") { file.current?.click(); return; } if (x === "math") { const m = stage.current!.middle(); setMath(m); return; } setToolNow(x); setPick(null); setPeek(null); if (!["hand", "lasso", "text", "note"].includes(x)) setSel(null); }, []);
-  const onPage = useCallback((i: number) => setCur(i), []), onZoom = useCallback((z: number, f: Fit) => { setZoom(z); setFit(f); }, []);
+  const [startAt] = useState(() => pageLeft(s.id)), settled = useRef(!startAt), onPage = useCallback((i: number) => { setCur(i); if (settled.current) leftAt(s.id, i); }, [s]), onZoom = useCallback((z: number, f: Fit) => { setZoom(z); setFit(f); }, []);
   const change = (page: string, fn: (l: Obj[]) => Obj[]) => s.edit(setObjs(s.doc, page, fn));
   const put = (page: string, list: Obj[]) => { change(page, (l) => [...l, ...list]); setSel({ page, ids: list.map((o) => o.id) }); if (!["hand", "lasso"].includes(now.current.tool)) setToolNow("lasso"); };
 
@@ -121,22 +119,9 @@ export default function Studio({ s, courseId, inUse, onBack, onOpen, menu = [], 
     insert: (i: number) => setInsert(i), move: (id: string, to: number) => { s.edit(movePage(s.doc, id, to)); }, rotate: (id: string) => s.edit(rotatePage(s.doc, id)), copy: (id: string) => s.edit(copyPage(s.doc, id)),
     remove: (id: string) => { setSel(null); s.edit(removePage(s.doc, id)); toast(t("pdfst.pageDeleted"), 6000, { label: t("pdfst.undoIt"), run: () => s.undo() }); }, mark: (id: string) => s.edit(toggleMark(s.doc, id)),
   };
+  /** One more page at the end, like the last one. After a page of the file itself: a clean page of its size. */
+  const onMore = () => { const g = s.doc.pages[s.doc.pages.length - 1], l: Look = g.src === null ? lookOfPage(g) : { tpl: "blank" }; s.edit(insertPage(s.doc, s.doc.pages.length, blankPage(g.w, g.h, l.tpl, l))); toast(t("pdfst.added"), 5000, { label: t("pdfst.undoIt"), run: () => s.undo() }); requestAnimationFrame(() => stage.current?.go(s.doc.pages.length - 1, 0, true)); };
   const near = insert === null ? undefined : doc.pages[Math.max(0, insert - 1)], a4ish = (g: Page) => Math.abs(g.w - A4[0]) < 6 && Math.abs(g.h - A4[1]) < 6;
-
-  /* ---------- the enlarged writing area ---------- */
-  /** On this page, at the side the writing starts from. */
-  const regionOn = (g: Page, y = 24): Region => { const w = round(g.w / 2.8); return { x: prefs().padRtl ? round(g.w - w - 16) : 16, y: round(Math.min(g.h - 60, Math.max(0, y))), w, h: 50 }; };
-  const toggleEasy = () => { if (easy) return setEasy(null); const m = stage.current!.middle(), g = pageOf(m.page)!; setEasy({ page: g.id, r: regionOn(g, m.y - 60) }); if (!["pen", "hl", "eraser"].includes(tool)) setTool("pen"); };
-  const onRegion = useCallback((r: Region) => setEasy((e) => e && { ...e, r }), []), easyPage = easy && doc.pages.find((g) => g.id === easy.page), easyBase = useCallback(() => (easy ? stage.current?.base(easy.page) ?? null : null), [easy?.page]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { const g = doc.pages[cur]; if (easy && g && (easy.page !== g.id || !easyPage)) setEasy({ page: g.id, r: regionOn(g) }); }, [cur, doc.pages.length]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (reading) setEasy(null); }, [reading]);
-  // What is being written stays in sight above the strip.
-  useEffect(() => { if (!easy) return; const a = root.current?.querySelector(".ps-region")?.getBoundingClientRect(), b = root.current?.querySelector(".ps-stage")?.getBoundingClientRect(); if (a && b && (a.top < b.top + 4 || a.bottom > b.bottom - 4)) stage.current?.go(doc.pages.findIndex((g) => g.id === easy.page), easy.r.y); }, [easy?.r.y, easy?.page, !!easy]); // eslint-disable-line react-hooks/exhaustive-deps
-  const drag = useRef<{ x: number; y: number; r: Region; k: number } | null>(null);
-  const region = (g: Page, px: number) => <div data-ui className="ps-region" data-testid="ps-region" style={{ left: easy!.r.x * px, top: easy!.r.y * px, width: easy!.r.w * px, height: easy!.r.h * px }}
-    onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); e.currentTarget.setPointerCapture(e.pointerId); drag.current = { x: e.clientX, y: e.clientY, r: easy!.r, k: px }; }}
-    onPointerMove={(e) => { const q = drag.current; if (q) onRegion({ ...q.r, x: round(Math.min(g.w - q.r.w, Math.max(0, q.r.x + (e.clientX - q.x) / q.k))), y: round(Math.min(g.h - q.r.h, Math.max(0, q.r.y + (e.clientY - q.y) / q.k))) }); }}
-    onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }}><i /></div>;
 
   /* ---------- selected text of the file ---------- */
   useEffect(() => {
@@ -187,6 +172,9 @@ export default function Studio({ s, courseId, inUse, onBack, onOpen, menu = [], 
   };
   useEffect(() => { const k = (e: KeyboardEvent) => keys.current(e), c = (e: ClipboardEvent) => clipboard.current(e); addEventListener("keydown", k, true); addEventListener("paste", c); addEventListener("copy", c); return () => { removeEventListener("keydown", k, true); removeEventListener("paste", c); removeEventListener("copy", c); }; }, []);
 
+  // It opens on the page it was left on.
+  useEffect(() => { if (!view.ready || settled.current) return; const id = setTimeout(() => { if (startAt < s.doc.pages.length) stage.current?.go(startAt); settled.current = true; }, 60); return () => clearTimeout(id); }, [view.ready, s, startAt]);
+
   /* ---------- the whole screen ---------- */
   useEffect(() => { const f = () => { if (!document.fullscreenElement) setFull(false); }; document.addEventListener("fullscreenchange", f); return () => { document.removeEventListener("fullscreenchange", f); if (document.fullscreenElement) void document.exitFullscreen().catch(() => {}); }; }, []);
   const toggleFull = () => { const on = !full; setFull(on); if (on) void document.documentElement.requestFullscreen?.().catch(() => { /* an iPhone: the app's own bars go, the browser's stay */ }); else if (document.fullscreenElement) void document.exitFullscreen().catch(() => {}); };
@@ -207,7 +195,6 @@ export default function Studio({ s, courseId, inUse, onBack, onOpen, menu = [], 
       {g.mark && <span className="ps-ribbon" aria-hidden><Ic n="bookmark" className="ps-filled" /></span>}
       {sel?.page === id && !edit && <SelectionBox page={g} ids={sel.ids} px={px} stage={() => stage.current} onChange={(next) => { const m = new Map(next.map((o) => [o.id, o])); change(id, (l) => l.map((o) => m.get(o.id) ?? o)); }} onDuplicate={duplicate} onCopy={copy} onDelete={erase} onOrder={order} onEdit={(o) => editObj(id, o)} onCrop={(o) => setCrop({ page: id, o: o as Pic })} onCut={cut} onCard={(b) => void onSnip(id, b)} />}
       {edit?.page === id && <TextEditor key={edit.o.id} o={edit.o} px={px} pw={g.w * px} fresh={edit.fresh} set={setText} dark={edit.o.k === "text" && nightPage(g) ? onDark(edit.o).c : undefined} onDone={onEdited(edit)} />}
-      {easy?.page === id && region(g, px)}
       {note?.k === "note" && <div data-ui className="ps-edit ps-edit-note ps-peek" dir="auto" style={{ left: Math.max(0, Math.min(note.x * px, g.w * px - 224)), top: note.y * px, background: note.c }}><p>{note.text}</p><button type="button" className="ps-mini" aria-label={t("common.close")} onClick={() => setPeek(null)}><Ic n="x" /></button></div>}
     </>;
   };
@@ -224,20 +211,21 @@ export default function Studio({ s, courseId, inUse, onBack, onOpen, menu = [], 
         {(!phone || editing) && <button type="button" className="ps-h" aria-pressed={reading} onClick={() => setEditing(reading)} aria-label={t("pdfst.read")} title={t("pdfst.read")}><Ic n="read" /></button>}
         <button type="button" className="ps-h" aria-pressed={panel} onClick={() => setPanel(!panel)} aria-label={t("pdfst.panel")} title={t("pdfst.panel")}><Ic n="grid" /></button>
         <button type="button" className="ps-h" aria-pressed={search} onClick={() => setSearch(!search)} aria-label={t("pdfst.search")} title={t("pdfst.search")}><Ic n="search" /></button>
-        <ViewMenu phone={phone} tiles={[
+        {!phone && <button type="button" className="ps-h" data-testid="ps-full" aria-pressed={full} onClick={toggleFull} aria-label={t(full ? "pdfst.fullOff" : "pdfst.full")} title={t(full ? "pdfst.fullOff" : "pdfst.full")}><Ic n={full ? "shrink" : "expand"} /></button>}
+        <span className="contents" onClickCapture={closePop}><ViewMenu phone={phone} tiles={[
           { icon: "send", label: t("pdfst.shareShort"), run: () => void giveBack(s, t) }, { icon: "printer", label: t("pdfst.print"), run: () => void printPdf(s, t) },
-          { icon: p.night ? "sun" : "moon", label: t("pdfst.night"), on: p.night, run: () => setPrefs({ night: !p.night }) }, { icon: full ? "shrink" : "expand", label: t("pdfst.full"), on: full, run: toggleFull }]} rows={[
+          { icon: p.night ? "sun" : "moon", label: t("pdfst.night"), on: p.night, run: () => setPrefs({ night: !p.night }) }, phone ? { icon: full ? "shrink" : "expand", label: t("pdfst.full"), on: full, run: toggleFull } : { icon: "bookmark", label: t("pdfst.bookmark"), on: !!here?.mark, run: () => here && ops.mark(here.id) }]} rows={[
           { icon: "fitWidth", label: t("pdfst.fitWidth"), on: fit === "width", run: () => stage.current?.fit("width") }, { icon: "fit", label: t("pdfst.fitPage"), on: fit === "page", run: () => stage.current?.fit("page") },
-          { icon: "bookmark", label: t("pdfst.bookmark"), on: !!here?.mark, run: () => here && ops.mark(here.id) },
+          ...(phone ? [{ icon: "bookmark", label: t("pdfst.bookmark"), on: !!here?.mark, run: () => here && ops.mark(here.id) }] : []),
           ...(editing ? [{ icon: "sheet", label: t("pdfst.pageStyle"), run: () => setPaperOf(true) }, { icon: "addPage", label: t("pdfst.addAfter"), run: () => setInsert(cur + 1) }, { icon: "ball", label: t("pdfst.penOnly"), on: p.penOnly, run: () => setPrefs({ penOnly: !p.penOnly, penAsked: true }) }] : []),
-          ...menu, { icon: "sliders", label: t("pdfst.settings"), run: () => setSettings(true) }]} />
+          ...menu, { icon: "sliders", label: t("pdfst.settings"), run: () => setSettings(true) }]} /></span>
       </Head>
       {search && <SearchBar s={s} finds={finds} onFinds={(list, at) => setFinds({ list, at })} onGo={(f) => stage.current?.go(f.i, f.rects[0][1])} onClose={() => { setSearch(false); setFinds({ list: [], at: 0 }); }} />}
       <div className="ps-main" data-dock={reading ? undefined : phone ? "phone" : p.dock} data-panel={panel || undefined}>
-        {!reading && <Toolbar tool={tool} onTool={setTool} pop={pop} setPop={setPop} canUndo={view.history.undo.length > 0} canRedo={view.history.redo.length > 0} onUndo={() => s.undo()} onRedo={() => s.redo()} phone={phone} dock={p.dock} canPaste={clipOn} onPaste={() => void paste()} onStyle={onStyle} onWipe={wipePage} ruler={ruler} onRuler={() => setRuler(!ruler)} easy={!!easy} onEasy={toggleEasy} />}
+        {!reading && <Toolbar tool={tool} onTool={setTool} pop={pop} setPop={setPop} canUndo={view.history.undo.length > 0} canRedo={view.history.redo.length > 0} onUndo={() => s.undo()} onRedo={() => s.redo()} phone={phone} dock={p.dock} canPaste={clipOn} onPaste={() => void paste()} onStyle={onStyle} onWipe={wipePage} ruler={ruler} onRuler={() => setRuler(!ruler)} />}
         <div className="ps-body">
           {panel && <SidePanel s={s} view={view} cur={cur} onGo={(i) => { go(i); if (phone) setPanel(false); }} ops={ops} onClose={() => setPanel(false)} reading={reading} night={p.night} />}
-          <Stage s={s} view={view} tool={reading ? "hand" : tool} sel={sel} setSel={setSel} hide={edit?.fresh ? undefined : edit?.o.id} reading={reading} night={p.night} flow={phone && p.flow === "2" ? "v" : p.flow} rtl={rtl} ruler={ruler} onRuler={noRuler} onTouch={closePop} api={stage} onPage={onPage} onZoom={onZoom} onTap={onTap} onSnip={(g, r) => void onSnip(g, r)} onEdit={editObj}
+          <Stage s={s} view={view} tool={reading ? "hand" : tool} sel={sel} setSel={setSel} hide={edit?.fresh ? undefined : edit?.o.id} reading={reading} night={p.night} flow={phone && p.flow === "2" ? "v" : p.flow} rtl={rtl} ruler={ruler} onRuler={noRuler} onTouch={closePop} onMore={onMore} api={stage} onPage={onPage} onZoom={onZoom} onTap={onTap} onSnip={(g, r) => void onSnip(g, r)} onEdit={editObj}
             over={<>
               {!phone && !reading && <FavPens tool={tool} onTool={setTool} />}
               <div className="ps-corner">
@@ -247,7 +235,6 @@ export default function Studio({ s, courseId, inUse, onBack, onOpen, menu = [], 
               </div></>}>{layer}</Stage>
           {reading && <button type="button" className="ps-fab" onClick={() => { setEditing(true); setToolNow("pen"); }}><Ic n="pencil" /> {t("pdfst.editMode")}</button>}
         </div>
-        {easy && easyPage && <EasyPad s={s} page={easyPage} tool={tool} region={easy.r} onRegion={onRegion} base={easyBase} onClose={() => setEasy(null)} tick={view.tick} />}
       </div>
       {pick && <div role="toolbar" aria-label={t("pdfst.selection")} className="ps-pick" style={{ top: pick.top, left: pick.left }} onPointerDown={(e) => e.preventDefault()}>
         {!reading && <button type="button" onClick={markText}><Ic n="mark" /> {t("pdfst.highlight")}</button>}

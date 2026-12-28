@@ -16,12 +16,8 @@ export function nib(dx: number, dy: number, tiltX = 0, tiltY = 0): number {
   return 1 - lean * 0.55 * Math.abs(Math.cos(Math.atan2(dy, dx) - Math.atan2(tiltY, tiltX)));
 }
 
-/** A flat nib of a calligraphy pen: thin along its edge, full across it. A pen that leans turns the nib with it. */
-export function flat(dx: number, dy: number, tiltX = 0, tiltY = 0): number {
-  if (!dx && !dy) return 0.6;
-  const edge = Math.hypot(tiltX, tiltY) > 15 ? Math.atan2(tiltY, tiltX) + Math.PI / 2 : -Math.PI / 4;
-  return 0.14 + 0.86 * Math.abs(Math.sin(Math.atan2(dy, dx) - edge));
-}
+/** A flat nib of a calligraphy pen, held at 45°: thin along its edge, full across it. It never turns with the hand, so letters stay alike. */
+export const flat = (dx: number, dy: number): number => (!dx && !dy ? 0.6 : 0.3 + 0.7 * Math.abs(Math.sin(Math.atan2(dy, dx) + Math.PI / 4)));
 /** What a hand can hold. Calligraphy is stored as a fountain pen with a flat nib (see model.ts). */
 export type Nib = PenKind | "calli";
 
@@ -29,17 +25,23 @@ export type Nib = PenKind | "calli";
 export class Stroke {
   pts: number[] = [];
   private last: Sample | null = null;
-  private p = 0.5; private lean = 0; private n = 0;
+  private p = 0.5; private dx = 0; private dy = 0; private lean = 0; private n = 0;
   /** The last raw point: where the nib is, a little ahead of the calmed line. */ tip: [number, number] = [0, 0];
-  constructor(private kind: Nib, /** Smallest step worth keeping. */ private min = 0.6) {}
+  constructor(private kind: Nib, /** Smallest step worth keeping. */ private min = 0.6, /** How much the hand's pressure counts: 0 not at all, 1 as it is. */ private feel = 1) {}
+  private press(p: number) { return this.kind === "fountain" ? Math.max(0, Math.min(1, 0.5 + (p - 0.5) * this.feel)) : p; }
   add(s: Sample) {
     const l = this.last; this.tip = [s.x, s.y]; this.lean += Math.hypot(s.tiltX ?? 0, s.tiltY ?? 0); this.n++;
-    if (!l) { this.p = s.p ?? 0.5; this.last = s; this.pts.push(round(s.x), round(s.y), round(this.p)); return; }
+    // A pen touches the glass lightly and leaves it lightly: that is not a thin line, so the start is evened out and the end falls slowly.
+    if (!l) { this.p = this.kind === "fountain" ? 0.35 + 0.3 * this.press(s.p ?? 0.5) : s.p ?? 0.5; this.last = s; this.pts.push(round(s.x), round(s.y), round(this.p)); return; }
     const x = l.x + (s.x - l.x) * 0.7, y = l.y + (s.y - l.y) * 0.7, d = Math.hypot(x - l.x, y - l.y);
     if (d < this.min) return;
-    const want = s.p ?? 1 - 0.65 * Math.min(1, d / Math.max(1, s.t - l.t) / 1.6);
-    this.p += (want - this.p) * 0.35;
-    if (this.kind === "calli") { const f = flat(x - l.x, y - l.y, s.tiltX, s.tiltY) * (0.8 + 0.2 * (s.p ?? 1)); this.p += (f - this.p) * 0.6; if (this.pts.length === 3) this.pts[2] = round(f); this.last = { ...s, x, y }; this.pts.push(round(x), round(y), round(Math.max(0.05, Math.min(1, this.p)))); return; }
+    const want = this.press(s.p ?? 1 - 0.65 * Math.min(1, d / Math.max(1, s.t - l.t) / 1.6));
+    if (this.kind === "calli") {
+      // By the way the last few points went, not by one shaky step: the width changes slowly along the line.
+      const k = Math.min(1, d / 3.5); this.dx += ((x - l.x) / d - this.dx) * (this.n < 4 ? 1 : k); this.dy += ((y - l.y) / d - this.dy) * (this.n < 4 ? 1 : k);
+      const f = flat(this.dx, this.dy); if (this.pts.length === 3) { this.p = f; this.pts[2] = round(f); } this.p += (f - this.p) * Math.min(1, d / 3); this.last = { ...s, x, y }; this.pts.push(round(x), round(y), round(Math.max(0.05, Math.min(1, this.p)))); return;
+    }
+    this.p += (want - this.p) * (this.kind !== "fountain" ? 0.35 : want < this.p ? 0.16 : 0.3);
     const k = this.kind === "fountain" ? nib(x - l.x, y - l.y, s.tiltX, s.tiltY) : 1;
     this.last = { ...s, x, y };
     this.pts.push(round(x), round(y), round(Math.max(0.05, Math.min(1, this.p * k))));
@@ -50,8 +52,8 @@ export class Stroke {
   end(x: number, y: number) { const n = this.pts.length; if (n >= 6 && Math.hypot(x - this.pts[n - 3], y - this.pts[n - 2]) > 0.2) this.pts.push(round(x), round(y), this.pts[n - 1]); return thinned(this.pts); }
 }
 
-/** Drops points that lie on the line between their neighbours. */
-export function thinned(pts: number[], tol = 0.12): number[] {
+/** Drops points that lie on the line between their neighbours, and brings back those without which the curve would run elsewhere. */
+export function thinned(pts: number[], tol = 0.08): number[] {
   if (pts.length <= 9) return pts;
   const keep = new Uint8Array(pts.length / 3); keep[0] = keep[keep.length - 1] = 1;
   const stack: [number, number][] = [[0, keep.length - 1]];
@@ -65,6 +67,23 @@ export function thinned(pts: number[], tol = 0.12): number[] {
       if (d > far) { far = d; at = i; }
     }
     if (far > tol) { keep[at] = 1; stack.push([a, at], [at, b]); }
+  }
+  for (let round = 0; round < 5; round++) {
+    const at = [...keep.keys()].filter((i) => keep[i]), kept = at.flatMap((i) => [pts[i * 3], pts[i * 3 + 1], 0]); let back = 0;
+    for (let k = 0; k < at.length - 1; k++) {
+      if (at[k + 1] - at[k] < 2) continue;
+      const c = piece(kept, k), x0 = kept[k * 3], y0 = kept[k * 3 + 1], way: number[] = [];
+      for (let j = 0; j <= 10; j++) { const t = j / 10, u = 1 - t; way.push(u ** 3 * x0 + 3 * u * u * t * c[1] + 3 * u * t * t * c[3] + t ** 3 * c[5], u ** 3 * y0 + 3 * u * u * t * c[2] + 3 * u * t * t * c[4] + t ** 3 * c[6]); }
+      let far = tol * 1.3, which = -1;
+      for (let i = at[k] + 1; i < at[k + 1]; i++) {
+        let near = Infinity; const px = pts[i * 3], py = pts[i * 3 + 1];
+        for (let j = 0; j < 20; j += 2) { const dx = way[j + 2] - way[j], dy = way[j + 3] - way[j + 1], q = Math.max(0, Math.min(1, ((px - way[j]) * dx + (py - way[j + 1]) * dy) / (dx * dx + dy * dy || 1))); near = Math.min(near, Math.hypot(px - way[j] - q * dx, py - way[j + 1] - q * dy)); }
+        if (near > far) { far = near; which = i; }
+      }
+      // Beside a corner one point is not enough: its neighbours hold the straight parts straight.
+      if (which >= 0) { keep[which] = keep[at[k] + 1] = keep[at[k + 1] - 1] = 1; back++; }
+    }
+    if (!back) break;
   }
   return pts.filter((_, i) => keep[Math.floor(i / 3)]);
 }
@@ -88,10 +107,16 @@ export function piece(pts: number[], i: number): Extract<Seg, ["C", ...unknown[]
   return ["C", x(i) + ax, y(i) + ay, x(i + 1) - bx, y(i + 1) - by, x(i + 1), y(i + 1)];
 }
 
-const RANGE: Record<Nib, [number, number]> = { calli: [0.1, 1.9], ball: [1, 1], hl: [1, 1], white: [1, 1], pencil: [0.7, 1.2], fountain: [0.3, 1.45] };
-/** Half the width at a point: by pressure, and narrowing to a tip at both ends of a fountain pen's line. */
+const RANGE: Record<Nib, [number, number]> = { calli: [0.15, 1.55], ball: [1, 1], hl: [1, 1], white: [1, 1], pencil: [0.7, 1.2], fountain: [0.5, 1.4] };
+const ease = (t: number) => t * t * (3 - 2 * t);
+/** In how many straight steps a piece of the curve is walked, so that no edge shows even at 500%. */
+export const stepsOf = (x0: number, y0: number, c: readonly [unknown, number, number, number, number, number, number], w: number): number => {
+  const bend = Math.max(Math.hypot(x0 - 2 * c[1] + c[3], y0 - 2 * c[2] + c[4]), Math.hypot(c[1] - 2 * c[3] + c[5], c[2] - 2 * c[4] + c[6]));
+  return Math.max(1, Math.min(32, Math.ceil(Math.max(Math.hypot(c[5] - x0, c[6] - y0) / Math.max(1, w * 0.4), Math.sqrt(bend * 60)))));
+};
+/** Half the width at a point: by pressure, and narrowing a little to a round tip at both ends of a fountain pen's line. */
 export function radius(kind: Nib, w: number, p: number, fromStart = Infinity, toEnd = Infinity): number {
-  const [lo, hi] = RANGE[kind], tip = kind === "fountain" ? Math.max(0.12, Math.min(1, fromStart / (w * 2.2), toEnd / (w * 3.2)) ** 0.6) : 1;
+  const [lo, hi] = RANGE[kind], tip = kind === "fountain" ? 0.78 + 0.22 * ease(Math.min(1, fromStart / (w * 2), toEnd / (w * 2.5))) : 1;
   return (w / 2) * (lo + (hi - lo) * p) * tip;
 }
 
@@ -109,7 +134,7 @@ export function outlineOf(o: Pick<Ink, "pen" | "pts" | "w" | "calli">): Seg[] {
   let d = 0;
   for (let i = 1; i < segs.length; i++) {
     const a = segs[i], x0 = pts[(i - 1) * 3], y0 = pts[(i - 1) * 3 + 1], p0 = pts[(i - 1) * 3 + 2], p1 = pts[i * 3 + 2], x3 = pts[i * 3], y3 = pts[i * 3 + 1];
-    const steps = Math.max(1, Math.min(24, Math.ceil(Math.hypot(x3 - x0, y3 - y0) / Math.max(1.2, w * 0.45))));
+    const steps = a[0] === "C" ? stepsOf(x0, y0, a, w) : Math.max(1, Math.min(24, Math.ceil(Math.hypot(x3 - x0, y3 - y0) / Math.max(1, w * 0.4))));
     for (let k = 1; k <= steps; k++) {
       const t = k / steps, u = 1 - t;
       const [x, y] = a[0] === "C" ? [u ** 3 * x0 + 3 * u * u * t * a[1] + 3 * u * t * t * a[3] + t ** 3 * x3, u ** 3 * y0 + 3 * u * u * t * a[2] + 3 * u * t * t * a[4] + t ** 3 * y3] : [x0 + (x3 - x0) * t, y0 + (y3 - y0) * t];
@@ -170,4 +195,10 @@ export function straight(x0: number, y0: number, x1: number, y1: number): number
   const dx = Math.abs(x1 - x0), dy = Math.abs(y1 - y0);
   if (dy < dx * 0.12) y1 = y0; else if (dx < dy * 0.12) x1 = x0; else if (Math.abs(dx - dy) < Math.max(dx, dy) * 0.14) { const m = (dx + dy) / 2; x1 = x0 + m * Math.sign(x1 - x0); y1 = y0 + m * Math.sign(y1 - y0); }
   return [round(x0), round(y0), 0.5, round(x1), round(y1), 0.5];
+}
+/** Did the hand mean a straight line? Long enough, and never far from the way between its ends. */
+export function nearLine(pts: number[], w: number): boolean {
+  const n = pts.length, dx = pts[n - 3] - pts[0], dy = pts[n - 2] - pts[1], l = Math.hypot(dx, dy); if (n < 9 || l < Math.max(12, w * 1.2)) return false;
+  for (let i = 3; i < n - 3; i += 3) if (Math.abs((pts[i] - pts[0]) * dy - (pts[i + 1] - pts[1]) * dx) / l > Math.max(w * 0.6, l * 0.16)) return false;
+  return true;
 }

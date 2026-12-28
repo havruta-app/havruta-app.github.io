@@ -59,7 +59,7 @@ export function pinch(a0: Pt, b0: Pt, a: Pt, b: Pt) {
 }
 
 /* ---------- zoom ---------- */
-export const ZOOM_MIN = 0.5, ZOOM_MAX = 3;
+export const ZOOM_MIN = 0.5, ZOOM_MAX = 5;
 /** 100% is the real size: 96 CSS pixels for 72 points. */
 export const PX = 96 / 72;
 export const clampZoom = (z: number) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z));

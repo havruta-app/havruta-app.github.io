@@ -7097,14 +7097,6 @@
     "ruler": "Ruler",
     "rulerAngle": "Ruler angle",
     "rulerOff": "Hide the ruler",
-    "easy": "Easy writing pad",
-    "easyDir": "Writing direction",
-    "easyBack": "Back along the line",
-    "easyOn": "On along the line",
-    "easyLine": "Next line",
-    "easyOff": "Close the writing pad",
-    "rtl": "Right to left",
-    "ltr": "Left to right",
     "favs": "Favourite pens",
     "favOpen": "Show favourite pens",
     "favHide": "Hide favourite pens",
@@ -7152,20 +7144,22 @@
       "2": "Soft yellow",
       "3": "Dark slate"
     },
-    "rows": {
-      "fine": "Narrow",
-      "wide": "Wide"
-    },
-    "squares": {
-      "fine": "Small",
-      "wide": "Medium"
-    },
     "flow": {
       "title": "Page layout",
       "v": "Scroll",
       "h": "One page",
       "2": "Two pages"
-    }
+    },
+    "fullOff": "Leave full screen",
+    "more1": "Another page",
+    "pullMore": "Keep pulling for a new page",
+    "pullDrop": "Let go to add a page",
+    "added": "A page in the same style was added.",
+    "feel": "Pressure sensitivity",
+    "hlHold": "Hold to straighten",
+    "gapRows": "Space between lines",
+    "gapSquares": "Square size",
+    "mm": "{{n}} mm"
   },
   "books": {
     "new": "New notebook",
@@ -7248,7 +7242,6 @@
     "searchIn": "Search this notebook",
     "toList": "Notebook contents",
     "start": "What are you writing today?",
-    "startText": "Pick something from the list, or start something new.",
     "dropOther": "Drop here to move to another notebook",
     "search": "Search notebooks, folders and notes",
     "sort": "Sort",
@@ -7354,6 +7347,13 @@
       "off": "Got it, keep them here only",
       "connect": "Connect a cloud in settings",
       "done": "From now on the notebooks are saved to the cloud too"
+    },
+    "startNew": "Start here, or drag files here from your computer.",
+    "emptyHere": "Nothing here yet. Add something, or drag files and notes here.",
+    "up": "To the folder above",
+    "insideViews": {
+      "grid": "Folders and pages",
+      "list": "List"
     }
   }
 }

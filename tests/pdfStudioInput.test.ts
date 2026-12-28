@@ -55,7 +55,7 @@ describe("taps with two and three fingers", () => {
     const gone = new TapGesture(); land(gone, 2); gone.cancel(); expect(leave(gone, 2, 100)).toBeNull();
   });
   it("starts clean after something that was not a tap", () => { const g = new TapGesture(); land(g, 2); g.move(0, 0, 0); leave(g, 2, 100); g.down(5, 10, 10, 1000); g.down(6, 90, 10, 1010); expect(g.maybe).toBe(true); expect(g.up(5, 1080)).toBeNull(); expect(g.up(6, 1090)).toBe("undo"); });
-  it("a pinch says how much and where", () => { const p = pinch({ x: 0, y: 0 }, { x: 100, y: 0 }, { x: -50, y: 0 }, { x: 150, y: 0 }); expect(p.scale).toBe(2); expect(p.x).toBe(50); expect(p.dx).toBe(0); expect(clampZoom(9)).toBe(3); expect(clampZoom(0.1)).toBe(0.5); });
+  it("a pinch says how much and where", () => { const p = pinch({ x: 0, y: 0 }, { x: 100, y: 0 }, { x: -50, y: 0 }, { x: 150, y: 0 }); expect(p.scale).toBe(2); expect(p.x).toBe(50); expect(p.dx).toBe(0); expect(clampZoom(9)).toBe(5); expect(clampZoom(0.1)).toBe(0.5); });
 });
 
 describe("where the tools stand", () => {

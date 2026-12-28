@@ -10,7 +10,7 @@ import { decodePDFRawStream, PDFArray, PDFDict, PDFDocument, PDFHexString, PDFNa
 import { placeOn } from "../../study/pdfPlace";
 import type { Paint, Seg } from "./ink";
 import { inkPaint } from "./ink";
-import { cleanDoc, isDark, onDark, type Assets, type Doc, type Obj, type Page } from "./model";
+import { cleanDoc, isDark, lookOfPage, onDark, type Assets, type Doc, type Obj, type Page } from "./model";
 import { paper, shapePaint } from "./shapes";
 
 export const STATE = "havruta-annotations-v1";
@@ -93,7 +93,7 @@ export async function readPdf(bytes: Uint8Array): Promise<Opened> {
   for (const [, o] of pdf.context.enumerateIndirectObjects()) if (o instanceof PDFRawStream && o.dict.has(IMG)) { const id = o.dict.lookup(IMG); if (id instanceof PDFHexString) assets[id.decodeText()] = o.contents.slice(); }
   const drawn = strip(pdf);
   // A page whose drawing another program melted into the page keeps it there, and its marks are not added a second time.
-  doc = { ...doc, pages: doc.pages.map((p, i) => ({ ...p, src: p.src === null && drawn[i] ? null : i, ...(p.src === null && drawn[i] ? {} : { tpl: undefined, fine: undefined, tint: undefined }), rot: 0, objs: drawn[i] ? p.objs.filter((o) => o.k !== "img" || assets[o.a]) : [] })) };
+  doc = { ...doc, pages: doc.pages.map((p, i) => ({ ...p, src: p.src === null && drawn[i] ? null : i, ...(p.src === null && drawn[i] ? {} : { tpl: undefined, gap: undefined, fine: undefined, tint: undefined }), rot: 0, objs: drawn[i] ? p.objs.filter((o) => o.k !== "img" || assets[o.a]) : [] })) };
   return { base: await pdf.save({ updateFieldAppearances: false }), doc, assets };
 }
 
@@ -132,7 +132,7 @@ export async function bakePdf({ base, doc, assets, rasters }: BakeIn): Promise<U
 
 function draw(pdf: PDFDocument, leaf: PDFPageLeaf, p: Page, i: number, jpg: Map<string, PDFRef>, png: Map<string, PDFRef>) {
   const l = new Layer(), cx = pdf.context;
-  if (p.src === null) for (const x of paper({ tpl: p.tpl ?? "blank", fine: p.fine, tint: p.tint }, p.w, p.h)) l.paint(x);
+  if (p.src === null) for (const x of paper(lookOfPage(p), p.w, p.h)) l.paint(x);
   const night = p.src === null && isDark(p.tint);
   for (const o of p.objs) one(l, night ? onDark(o) : o, jpg, png);
   if (!l.out.length && p.src !== null) return;

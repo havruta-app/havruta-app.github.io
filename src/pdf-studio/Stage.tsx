@@ -15,37 +15,39 @@ import { PDF_TEXT_CSS } from "../study/pdfjs";
 import { toast } from "../components/fx";
 import { drawObj, light, onDark } from "./engine/draw";
 import { BarrelSwitch, clampZoom, draws, penSeen, PX, realPressure, TapGesture, ZOOM_MIN } from "./engine/gestures";
-import { Stroke, straight, type InkLook, type Sample } from "./engine/ink";
+import { nearLine, Stroke, straight, type InkLook, type Sample } from "./engine/ink";
 import { expected, LiveInk, LiveLayer, onSpot, passed, spotOf, type Spot } from "./engine/live";
 import { erase, lassoed, newId, setObjs, topAt, type Ink, type Move, type Obj, type Shape } from "./engine/model";
 import { along, edgeAt, type Rule } from "./engine/ruler";
 import { adjust, dragShape, snap } from "./engine/shapes";
+import { Ic } from "./icons";
 import { PageView, type PageApi } from "./PageView";
 import { hlNow, isGraph, lookOf, penNow, prefs, setPrefs, type Flow, type Tool } from "./prefs";
-import { nightPage } from "./render";
+import { needsPart, nightPage, type Win } from "./render";
 import { Ruler, RULER } from "./Ruler";
 import type { Session, View } from "./session";
 
 export type Fit = "width" | "page" | null;
 export interface Sel { page: string; ids: string[] }
 export interface StageApi {
-  go: (i: number, y?: number) => void; zoom: (z: number) => void; fit: (f: Fit) => void;
+  go: (i: number, y?: number, smooth?: boolean) => void; zoom: (z: number) => void; fit: (f: Fit) => void;
   /** Where something new should go: the page in the middle of the screen and the point on it. */ middle: () => { page: string; x: number; y: number };
   /** Takes marks off the page while they are being moved: the page shows only `rest`. */ lift: (page: string, rest: Obj[]) => void;
   /** Draws them over it, moved. */ live: (page: string, objs: Obj[], m?: Move) => void; /** Everything back as it is in the file. */ drop: (page: string) => void;
   /** The picture of a page as the file shows it. */ base: (page: string) => HTMLCanvasElement | null;
 }
 const DRAWS: Tool[] = ["pen", "hl", "eraser", "white", "shape", "lasso", "snip"];
-const GAP = 14, HOLD_MS = 380;
-interface Act { tool: Tool; page: PageApi; id: number; /** Measured when the pen came down. */ spot: Spot; ink?: LiveInk; /** The time of the last point that was read. */ last: number; ahead: PointerEvent[]; /** An edge of the ruler. */ edge?: NonNullable<ReturnType<typeof edgeAt>>; from?: { o: Shape; x: number; y: number }; x0: number; y0: number; x: number; y: number; stroke?: Stroke; c?: string; loop?: number[]; work?: Obj[]; snapped?: Shape; hold?: number; hx: number; hy: number; shift: boolean; touch: boolean }
+const GAP = 14, HOLD_MS = 380, /** Pulling this far past the last page adds one. */ PULL = 110, PULL_WHEEL = 700, END = 118;
+interface Act { tool: Tool; page: PageApi; id: number; /** Measured when the pen came down. */ spot: Spot; ink?: LiveInk; /** The time of the last point that was read. */ last: number; ahead: PointerEvent[]; /** An edge of the ruler. */ edge?: NonNullable<ReturnType<typeof edgeAt>>; from?: { o: Shape; x: number; y: number }; x0: number; y0: number; x: number; y: number; stroke?: Stroke; c?: string; loop?: number[]; work?: Obj[]; snapped?: Shape; /** A marker that was held: from now on a straight line. */ level?: boolean; /** The part of the page on the screen. */ win?: Win; hold?: number; hx: number; hy: number; shift: boolean; touch: boolean }
 
-export function Stage({ s, view, tool, sel, setSel, hide, onPage, onZoom, onTap, onSnip, onEdit, children, api, reading, over, night, flow, rtl, ruler, onRuler, onTouch }: {
+export function Stage({ s, view, tool, sel, setSel, hide, onPage, onZoom, onTap, onSnip, onEdit, children, api, reading, over, night, flow, rtl, ruler, onRuler, onTouch, onMore }: {
   s: Session; view: View; tool: Tool; sel: Sel | null; setSel: (s: Sel | null) => void; hide?: string; reading: boolean; night: boolean;
   onPage: (i: number) => void; onZoom: (z: number, fit: Fit) => void; /** A tap with a tool that puts something down (or the hand). */ onTap: (page: string, x: number, y: number) => void;
   onSnip: (page: string, r: [number, number, number, number]) => void; onEdit: (page: string, o: Obj) => void;
   /** What lies over a page: the selection, an open editor, search results. */ children: (page: string, px: number) => ReactNode; over?: ReactNode; api: Ref<StageApi>;
-  flow: Flow; /** Pages beside each other start on the right. */ rtl: boolean; ruler: boolean; onRuler: () => void; /** Something came down on the pages: open windows close. */ onTouch: () => void;
+  flow: Flow; /** Pages beside each other start on the right. */ rtl: boolean; ruler: boolean; onRuler: () => void; /** Something came down on the pages: open windows close. */ onTouch: () => void; /** The last page was pulled up: one more like it. */ onMore: () => void;
 }) {
+  const more = !reading;
   const { t } = useTranslation(), doc = view.history.doc, pages = doc.pages;
   const box = useRef<HTMLDivElement>(null), live = useRef<LiveLayer | null>(null), tip = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<[number, number]>([0, 0]), [zoom, setZoom] = useState(1), [fit, setFit] = useState<Fit>("width"), [range, setRange] = useState<[number, number]>([0, 1]);
@@ -63,12 +65,12 @@ export function Stage({ s, view, tool, sel, setSel, hide, onPage, onZoom, onTap,
     if (flow === "2") {
       const row = 2 * wide * px + GAP, W = Math.max(size[0], row + 2 * pad), mid = W / 2;
       for (let i = 0; i < pages.length; i += 2) { const two = pages.slice(i, i + 2); two.forEach((g, j) => at.push({ top: y, left: (j === 1) !== rtl ? mid + GAP / 2 : mid - GAP / 2 - g.w * px })); y += Math.max(...two.map((g) => g.h)) * px + GAP; }
-      return { W, H: y + 72, at };
+      return { W, H: y + (more ? END : 72), at };
     }
     const W = Math.max(size[0], wide * px + 2 * pad);
     for (const g of pages) { at.push({ top: y, left: (W - g.w * px) / 2 }); y += g.h * px + GAP; }
-    return { W, H: y + 72, at };
-  }, [pages, px, size, wide, pad, flow, rtl]);
+    return { W, H: y + (more ? END : 72), at };
+  }, [pages, px, size, wide, pad, flow, rtl, more]);
   const L = useRef(lay); L.current = lay;
   const st = useRef({ px, zoom, pages, tool, sel, view, flow }); st.current = { px, zoom, pages, tool, sel, view, flow };
   const minZoom = Math.min(ZOOM_MIN, size[0] ? (size[0] - 2 * pad) / (wide * PX) : 1);
@@ -111,23 +113,32 @@ export function Stage({ s, view, tool, sel, setSel, hide, onPage, onZoom, onTap,
     if (c !== cur.current) { cur.current = c; onPage(c); }
   };
   useEffect(() => { look.current(); }, [size, pages.length, flow]);
+  /** The part of page `i` that is on the screen, with a little around it. */
+  const seen = (i: number): Win | undefined => {
+    const el = box.current!, a = L.current.at[i], g = st.current.pages[i], k = st.current.px, m = 48; if (!a || !g || !needsPart(g, k)) return undefined;
+    const x = Math.max(0, (el.scrollLeft - a.left - m) / k), y = Math.max(0, (el.scrollTop - a.top - m) / k), r = Math.min(g.w, (el.scrollLeft + el.clientWidth - a.left + m) / k), b = Math.min(g.h, (el.scrollTop + el.clientHeight - a.top + m) / k);
+    return r - x > 1 && b - y > 1 ? { x, y, w: r - x, h: b - y } : undefined;
+  };
+  // Zoomed in far: what is on the screen is drawn sharp once the page stands still.
+  const [parts, setParts] = useState<Record<string, Win>>({}), still = useRef(0), sharpen = (ms: number) => { clearTimeout(still.current); still.current = window.setTimeout(() => { if (act.current) return sharpen(200); const n: Record<string, Win> = {}; st.current.pages.forEach((g, i) => { const v = seen(i); if (v) n[g.id] = v; }); setParts((was) => (JSON.stringify(was) === JSON.stringify(n) ? was : Object.fromEntries(Object.entries(n).map(([id, v]) => [id, JSON.stringify(was[id]) === JSON.stringify(v) ? was[id] : v])))); }, ms); };
+  useEffect(() => { sharpen(170); return () => clearTimeout(still.current); }, [px, lay, size]); // eslint-disable-line react-hooks/exhaustive-deps
   const goTo = (i: number, y = 0, smooth = false) => { const el = box.current!, a = L.current.at[Math.max(0, Math.min(L.current.at.length - 1, i))]; if (a) el.scrollTo({ top: a.top + y * st.current.px - (y ? el.clientHeight / 3 : st.current.flow === "h" ? a.top : 8), ...(a.cell !== undefined ? { left: a.cell } : {}), behavior: smooth ? "smooth" : "auto" }); };
   /** Pages that turn to the side come to rest on one page, as long as it is not larger than the screen. */
   const rest = useRef(0), calm = (dir = 0) => { const el = box.current; if (!el || st.current.flow !== "h" || fg.current.mode || act.current) return; const { at } = L.current, i = Math.max(0, Math.min(at.length - 1, cur.current + dir)), a = at[i]; if (st.current.pages[i].w * st.current.px > el.clientWidth) return; if (Math.abs(el.scrollLeft - a.cell!) > 1) el.scrollTo({ left: a.cell, behavior: "smooth" }); };
-  const scrolled = () => { look.current(); if (act.current) act.current.spot = spotOf(act.current.page.el.getBoundingClientRect(), act.current.page.page.w); clearTimeout(rest.current); if (flow === "h") rest.current = window.setTimeout(() => calm(), 140); };
+  const scrolled = () => { look.current(); sharpen(140); if (act.current) act.current.spot = spotOf(act.current.page.el.getBoundingClientRect(), act.current.page.page.w); clearTimeout(rest.current); if (flow === "h") rest.current = window.setTimeout(() => calm(), 140); };
 
   const apis = useRef(new Map<string, PageApi>()), reg = useCallback((id: string, a: PageApi | null) => { if (a) apis.current.set(id, a); else apis.current.delete(id); }, []);
 
   /* ---------- the canvas over the page in use ---------- */
-  const on = useCallback((a: PageApi) => {
-    const k = Math.min(window.devicePixelRatio || 1, 2, 4096 / Math.max(a.page.w, a.page.h) / st.current.px) * st.current.px;
-    return (live.current ??= new LiveLayer()).open(a.el, a.page.w, a.page.h, k);
-  }, []);
+  const on = useCallback((a: PageApi, v = seen(st.current.pages.findIndex((g) => g.id === a.page.id))) => {
+    const k = Math.min(window.devicePixelRatio || 1, 2, ...(v ? [] : [4096 / Math.max(a.page.w, a.page.h) / st.current.px])) * st.current.px;
+    return (live.current ??= new LiveLayer()).open(a.el, a.page.w, a.page.h, k, v);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const off = useCallback(() => live.current?.close(), []);
   const pics = useCallback((a: string) => s.pics.get(a), [s]);
 
   useImperativeHandle(api, () => ({
-    go: (i, y = 0) => goTo(i, y), base: (id) => apis.current.get(id)?.base() ?? null,
+    go: (i, y = 0, smooth) => goTo(i, y, smooth), base: (id) => apis.current.get(id)?.base() ?? null,
     zoom: (z) => zoomAt(z), fit: (f) => { setFit(f); },
     middle: () => { const el = box.current!, g = st.current.pages[cur.current], a = L.current.at[cur.current], k = st.current.px, c = (v: number, m: number) => Math.min(m - 20, Math.max(20, v)); return { page: g.id, x: c((el.scrollLeft + el.clientWidth / 2 - a.left) / k, g.w), y: c((el.scrollTop + el.clientHeight / 2 - a.top) / k, g.h) }; },
     lift: (id, rest) => apis.current.get(id)?.paint(rest),
@@ -146,14 +157,14 @@ export function Stage({ s, view, tool, sel, setSel, hide, onPage, onZoom, onTap,
   const lookNow = (a: Act): InkLook => { const q = prefs(); return a.tool === "hl" ? lookOf(hlNow(q)) : a.tool === "white" ? { pen: "white", c: a.c!, w: q.whiteW } : lookOf(penNow(q)); };
   const inkNow = (a: Act, pts: number[]): Ink => { const l = lookNow(a), sh = l.pen === "pencil" ? a.stroke!.shade : 0; return { id: "live", k: "ink", ...l, ...(sh ? { sh } : {}), pts }; };
   const shapeNow = (a: Act): Shape => { const q = prefs(), white = a.tool === "white", g = !white && isGraph(q.shape) ? q.shape : null, s: Shape["s"] = white ? "rect" : g ? "axes" : (q.shape as Shape["s"]); return { id: "live", k: "shape", s, ...(g ? { g } : {}), ...dragShape(s, a.x0, a.y0, a.x, a.y, a.shift), rot: 0, c: white ? a.c! : q.c, lw: white ? 0 : q.lw, ...(white ? { white: true } : { ...(q.line === "solid" ? {} : q.line === "dot" ? { dash: true, dot: true } : { dash: true }), ...(q.fill && !["line", "arrow", "double", "axes", "q4", "d3", "sin", "cos", "parab", "elbow"].includes(q.shape) ? { fill: q.c } : {}) }) }; };
-  const lineOnly = (a: Act) => !!a.edge || (a.tool === "hl" && (prefs().hlLine || a.shift));
+  const lineOnly = (a: Act) => !!a.edge || (a.tool === "hl" && (prefs().hlLine || a.shift || !!a.level));
   const ptsOf = (a: Act) => (a.edge ? [a.x0, a.y0, 0.5, a.x, a.y, 0.5] : lineOnly(a) ? straight(a.x0, a.y0, a.x, a.y) : a.stroke!.pts);
   /** The pen's line up to where it is now, at once: not on the next frame. */
   const ink = (a: Act) => { if (lineOnly(a)) a.ink!.line(ptsOf(a)); else { const at = a.last; a.ink!.draw(a.ahead.filter((e) => e.timeStamp > at).map((e) => { const [x, y] = onSpot(a.spot, e); return { x, y }; })); } };
   const draw = () => {
     frame.current = 0; const a = act.current; if (!a) return;
     if (a.work) { a.page.paint(a.work); return; }
-    const [cx] = on(a.page), night = nightPage(a.page.page); live.current!.soft(null);
+    const [cx] = on(a.page, a.win), night = nightPage(a.page.page); live.current!.soft(null);
     if (a.snapped) drawObj(cx, night ? onDark(a.snapped) : a.snapped, pics);
     else if (a.loop) { cx.strokeStyle = "#4f6bed"; cx.fillStyle = "rgba(79,107,237,.08)"; cx.lineWidth = 1.4 / st.current.px; cx.setLineDash([5 / st.current.px, 4 / st.current.px]); cx.beginPath(); for (let i = 0; i < a.loop.length; i += 2) cx.lineTo(a.loop[i], a.loop[i + 1]); cx.fill(); cx.stroke(); cx.setLineDash([]); }
     else if (a.tool === "snip") { const [x, y, w, h] = [Math.min(a.x0, a.x), Math.min(a.y0, a.y), Math.abs(a.x - a.x0), Math.abs(a.y - a.y0)]; cx.fillStyle = "rgba(15,23,42,.35)"; cx.fillRect(0, 0, a.page.page.w, a.page.page.h); cx.clearRect(x, y, w, h); cx.strokeStyle = "#4f6bed"; cx.lineWidth = 1.5 / st.current.px; cx.strokeRect(x, y, w, h); }
@@ -172,19 +183,20 @@ export function Stage({ s, view, tool, sel, setSel, hide, onPage, onZoom, onTap,
   };
   const pulse = (a: Act) => { const i = document.createElement("i"), g = a.page.el.getBoundingClientRect(), k = g.width / a.page.page.w; i.className = "ps-pulse"; i.style.transform = `translate(${a.x * k}px, ${a.y * k}px)`; a.page.el.append(i); setTimeout(() => i.remove(), 500); };
   const wait = (a: Act) => {
-    clearTimeout(a.hold); if (a.tool !== "pen" || !prefs().snap || a.snapped || a.edge) return;
+    clearTimeout(a.hold); if (!["pen", "hl"].includes(a.tool) || !prefs().snap || a.snapped || a.edge) return;
+    if (a.tool === "hl") { if (!lineOnly(a)) a.hold = window.setTimeout(() => { if (act.current !== a || !nearLine(a.stroke!.pts, prefs().hlW)) return; a.level = true; on(a.page, a.win); ink(a); pulse(a); navigator.vibrate?.(8); }, HOLD_MS); return; }
     a.hold = window.setTimeout(() => { if (act.current !== a || a.stroke!.pts.length < 12) return; const q = prefs(), f = snap(a.stroke!.pts, q.c, Math.max(0.8, q.w)); if (f) { a.snapped = f; a.from = { o: f, x: a.x, y: a.y }; pulse(a); navigator.vibrate?.(8); soon(); } }, HOLD_MS);
   };
   const start = (e: PointerEvent, a: PageApi, tl: Tool) => {
     const r = a.el.getBoundingClientRect(), spot = spotOf(r, a.page.w); let [x, y] = onSpot(spot, e), edge: Act["edge"];
     if (ruler && ["pen", "hl"].includes(tl)) { const b = box.current!.getBoundingClientRect(), k = spot.k, q = rule.current; edge = edgeAt({ x: (q.x + b.left - spot.left) / k, y: (q.y + b.top - spot.top) / k, deg: q.deg, half: q.half / k }, x, y, 16 / k) ?? undefined; if (edge) [x, y] = along(edge, x, y); }
-    const n: Act = { tool: tl, page: a, id: e.pointerId, spot, edge, last: e.timeStamp, ahead: [], x0: x, y0: y, x, y, hx: e.clientX, hy: e.clientY, shift: e.shiftKey, touch: e.pointerType === "touch" };
+    const n: Act = { tool: tl, page: a, id: e.pointerId, spot, edge, last: e.timeStamp, ahead: [], x0: x, y0: y, x, y, hx: e.clientX, hy: e.clientY, win: seen(st.current.pages.findIndex((g) => g.id === a.page.id)), shift: e.shiftKey, touch: e.pointerType === "touch" };
     if (sel) setSel(null);
-    if (tl === "pen" || tl === "hl" || (tl === "white" && prefs().white === "brush")) { n.stroke = new Stroke(tl === "pen" ? prefs().pen : tl, 0.55 / st.current.px * PX); n.stroke.add({ x, y, t: e.timeStamp, p: realPressure(e), tiltX: e.tiltX, tiltY: e.tiltY }); }
+    if (tl === "pen" || tl === "hl" || (tl === "white" && prefs().white === "brush")) { n.stroke = new Stroke(tl === "pen" ? prefs().pen : tl, 0.55 / st.current.px * PX, prefs().feel / 50); n.stroke.add({ x, y, t: e.timeStamp, p: realPressure(e), tiltX: e.tiltX, tiltY: e.tiltY }); }
     if (tl === "white") n.c = prefs().whitePick ? paperAt(a, x, y) : "#ffffff";
     if (tl === "lasso") n.loop = [x, y];
     act.current = n; box.current!.parentElement!.toggleAttribute("data-inking", true);
-    if (n.stroke) { const l = lookNow(n), dark = nightPage(a.page), q = dark && l.pen !== "white" ? { ...l, c: light(l.c), dark } : l, [body, end] = on(a); live.current!.soft(q, night); n.ink = new LiveInk(body, end, n.stroke, q); ink(n); box.current!.addEventListener("pointerrawupdate", raw.current as EventListener); }
+    if (n.stroke) { const l = lookNow(n), dark = nightPage(a.page), q = dark && l.pen !== "white" ? { ...l, c: light(l.c), dark } : l, [body, end] = on(a, n.win); live.current!.soft(q, night); n.ink = new LiveInk(body, end, n.stroke, q); ink(n); box.current!.addEventListener("pointerrawupdate", raw.current as EventListener); }
     else if (tl === "eraser") { n.work = a.page.objs; rub(n, x, y); } else soon();
     wait(n);
   };
@@ -236,7 +248,7 @@ export function Stage({ s, view, tool, sel, setSel, hide, onPage, onZoom, onTap,
     const w = tl === "pen" ? Math.max(3, q.w * px) : tl === "hl" ? q.hlW * px : tl === "white" ? (q.white === "rect" ? 4 : q.whiteW * px) : q.eraser === "part" ? (q.eraserW / Math.max(1, zoom)) * px : 12, r = origin.current;
     const lean = Math.min(1, Math.hypot(e.tiltX || 0, e.tiltY || 0) / 60), flat = tl === "pen" && q.pen === "calli" ? 0.3 : tl === "pen" && q.pen === "fountain" ? 1 - lean * 0.55 : 1;
     el.hidden = false; el.dataset.rub = tl === "eraser" || tl === "white" ? "1" : ""; el.style.setProperty("--c", tl === "hl" ? q.hlC : tl === "pen" ? q.c : "transparent");
-    el.style.width = el.style.height = `${w}px`; el.style.transform = `translate(${e.clientX - r.left - w / 2}px, ${e.clientY - r.top - w / 2}px) rotate(${Math.atan2(e.tiltY || 0, e.tiltX || 0)}rad) scaleX(${flat})`;
+    el.style.width = el.style.height = `${w}px`; el.style.transform = `translate(${e.clientX - r.left - w / 2}px, ${e.clientY - r.top - w / 2}px) rotate(${tl === "pen" && q.pen === "calli" ? Math.PI / 4 : Math.atan2(e.tiltY || 0, e.tiltX || 0)}rad) scaleX(${flat})`;
   };
   h.current.down = (e) => {
     if (!mine(e)) return; onTouch(); measure();
@@ -264,9 +276,22 @@ export function Stage({ s, view, tool, sel, setSel, hide, onPage, onZoom, onTap,
     if (e.type === "pointercancel") { if (act.current?.id === e.pointerId) drop(); } else end(e);
     if (e.pointerType === "pen") { penDown.current = false; barrel.current.reset(); }
   };
-  h.current.wheel = (e) => { if (!e.ctrlKey && !e.metaKey) { const el = box.current!; if (flow === "h" && !e.shiftKey && Math.abs(e.deltaY) > Math.abs(e.deltaX) && el.scrollHeight <= el.clientHeight + 1) { e.preventDefault(); el.scrollLeft += e.deltaY * (rtl ? -1 : 1); } return; } e.preventDefault(); if (prefs().lock) return; const r = box.current!.getBoundingClientRect(); zoomAt(st.current.zoom * Math.exp(-Math.max(-60, Math.min(60, e.deltaY)) * (Math.abs(e.deltaY) < 20 ? 0.012 : 0.004)), e.clientX - r.left, e.clientY - r.top); };
+  h.current.wheel = (e) => { if (!e.ctrlKey && !e.metaKey) { wheelPull(e); const el = box.current!; if (flow === "h" && !e.shiftKey && Math.abs(e.deltaY) > Math.abs(e.deltaX) && el.scrollHeight <= el.clientHeight + 1) { e.preventDefault(); el.scrollLeft += e.deltaY * (rtl ? -1 : 1); } return; } e.preventDefault(); if (prefs().lock) return; const r = box.current!.getBoundingClientRect(); zoomAt(st.current.zoom * Math.exp(-Math.max(-60, Math.min(60, e.deltaY)) * (Math.abs(e.deltaY) < 20 ? 0.012 : 0.004)), e.clientX - r.left, e.clientY - r.top); };
 
-  const taps = useRef(new TapGesture()), fg = useRef<{ mode: "" | "pan" | "pinch" | "done"; x: number; y: number; vx: number; vy: number; t: number; d: number; z: number; raf: number }>({ mode: "", x: 0, y: 0, vx: 0, vy: 0, t: 0, d: 1, z: 1, raf: 0 });
+  /* ---------- one more page: the last one is pulled further ---------- */
+  const pulled = useRef({ by: 0, need: PULL, at: 0, open: false, done: false }), pullEl = useRef<HTMLDivElement>(null);
+  const showPull = () => { const p = pulled.current, el = pullEl.current; if (!el) return; const k = Math.min(1, p.by / p.need); el.hidden = k < 0.08; el.style.setProperty("--k", String(k)); el.toggleAttribute("data-ready", k >= 1); };
+  const atEnd = () => { const el = box.current!; return more && (flow !== "h" ? el.scrollTop + el.clientHeight >= el.scrollHeight - 2 : rtl ? el.scrollLeft <= 2 : el.scrollLeft + el.clientWidth >= el.scrollWidth - 2); };
+  /** `by`: how far the hand went on, in the direction of the next page. */
+  const pull = (by: number, need = PULL) => { const p = pulled.current; if (!p.by && by <= 0) return; p.need = need; p.by = atEnd() ? Math.max(0, p.by + by) : 0; showPull(); };
+  const letGo = (add: boolean) => { const p = pulled.current, yes = add && p.by >= p.need; p.by = 0; showPull(); if (yes) onMore(); return yes; };
+  const wheelPull = (e: WheelEvent) => { // only a new turn of the wheel counts, not the end of the one that got here
+    const p = pulled.current, by = flow === "h" ? (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX * (rtl ? -1 : 1) : e.deltaY) : e.deltaY, quiet = e.timeStamp - p.at > 260; p.at = e.timeStamp;
+    if (quiet) { p.open = atEnd(); p.done = false; p.by = 0; } if (!p.open || p.done) return; pull(e.deltaMode ? by * 30 : by, PULL_WHEEL); clearTimeout(rested.current);
+    if (p.by >= p.need) { p.done = true; letGo(true); } else rested.current = window.setTimeout(() => letGo(false), 700);
+  }, rested = useRef(0);
+
+  const taps = useRef(new TapGesture()), fg = useRef<{ mode: "" | "pan" | "pinch" | "done"; x: number; y: number; vx: number; vy: number; t: number; d: number; z: number; raf: number; /** Where the middle of the fingers was. */ px: number; py: number }>({ mode: "", px: 0, py: 0, x: 0, y: 0, vx: 0, vy: 0, t: 0, d: 1, z: 1, raf: 0 });
   const fingers = (l: TouchList) => [...l].filter((f) => (f as Touch & { touchType?: string }).touchType !== "stylus");
   h.current.ts = (e) => {
     const g = fg.current, draw = DRAWS.includes(tool); cancelAnimationFrame(g.raf);
@@ -278,11 +303,13 @@ export function Stage({ s, view, tool, sel, setSel, hide, onPage, onZoom, onTap,
     if (f.length === 1) { g.mode = draw && prefs().penOnly ? "pan" : ""; g.x = f[0].clientX; g.y = f[0].clientY; g.vx = g.vy = 0; g.t = e.timeStamp; }
     else if (f.length === 2) { if (act.current?.touch) drop(); g.mode = "pinch"; g.d = Math.hypot(f[0].clientX - f[1].clientX, f[0].clientY - f[1].clientY) || 1; g.z = st.current.zoom; g.x = (f[0].clientX + f[1].clientX) / 2; g.y = (f[0].clientY + f[1].clientY) / 2; }
     else g.mode = "done";
+    pulled.current.by = 0; showPull(); g.px = f.reduce((a, c) => a + c.clientX, 0) / f.length; g.py = f.reduce((a, c) => a + c.clientY, 0) / f.length;
   };
   h.current.tm = (e) => {
     const g = fg.current, f = fingers(e.touches), el = box.current!; for (const c of f) taps.current.move(c.identifier, c.clientX, c.clientY);
     if (!mine(e)) return; if (e.cancelable && (g.mode || DRAWS.includes(tool))) e.preventDefault();
     if (penDown.current) return;
+    if (f.length && g.mode !== "done" && !act.current) { const mx = f.reduce((a, c) => a + c.clientX, 0) / f.length, my = f.reduce((a, c) => a + c.clientY, 0) / f.length; pull(flow === "h" ? (mx - g.px) * (rtl ? 1 : -1) : g.py - my); g.px = mx; g.py = my; }
     if (g.mode === "pan" && f.length === 1) {
       const dx = prefs().lockX && prefs().lock && flow !== "h" ? 0 : f[0].clientX - g.x, dy = f[0].clientY - g.y, dt = Math.max(1, e.timeStamp - g.t); el.scrollLeft -= dx; el.scrollTop -= dy;
       g.vx = g.vx * 0.6 + (dx / dt) * 0.4; g.vy = g.vy * 0.6 + (dy / dt) * 0.4; g.x = f[0].clientX; g.y = f[0].clientY; g.t = e.timeStamp;
@@ -295,6 +322,7 @@ export function Stage({ s, view, tool, sel, setSel, hide, onPage, onZoom, onTap,
   h.current.te = (e) => {
     const g = fg.current, left = fingers(e.touches);
     for (const c of fingers(e.changedTouches)) { const did = e.type === "touchcancel" ? null : taps.current.up(c.identifier, e.timeStamp); if (e.type === "touchcancel") taps.current.cancel(); if (did === "undo") s.undo(); else if (did === "redo") s.redo(); }
+    if (letGo(e.type === "touchend" && !left.length)) { g.mode = ""; return; }
     if (flow === "h" && g.mode === "pan" && !left.length) { g.mode = ""; const flick = e.timeStamp - g.t < 60 && Math.abs(g.vx) > 0.35 && Math.abs(g.vx) > Math.abs(g.vy), el = box.current!, off = el.scrollLeft - (L.current.at[cur.current].cell ?? 0); calm(flick && Math.abs(off) < el.clientWidth / 2 && (off > 0) === (g.vx < 0) ? (g.vx < 0) !== rtl ? 1 : -1 : 0); return; }
     if (g.mode === "pan" && !left.length && e.timeStamp - g.t < 60) { // the page goes on a little after a flick
       const el = box.current!; let { vx, vy } = g, at = performance.now();
@@ -327,11 +355,13 @@ export function Stage({ s, view, tool, sel, setSel, hide, onPage, onZoom, onTap,
         <div className="ps-sheet" style={{ width: lay.W, height: lay.H }}>
           {pages.map((g, i) => i >= range[0] && i <= range[1] && (
             <div key={g.id} className="ps-slot" style={{ top: lay.at[i].top, left: lay.at[i].left }}>
-              <PageView s={s} page={g} n={i + 1} px={px} tick={view.tick} text={textOn} hide={hide} reg={reg}>{children(g.id, px)}</PageView>
+              <PageView s={s} page={g} n={i + 1} px={px} part={parts[g.id]} tick={view.tick} text={textOn} hide={hide} reg={reg}>{children(g.id, px)}</PageView>
             </div>))}
+          {more && flow !== "h" && <button type="button" data-ui className="ps-more" style={{ top: lay.H - END + 14 }} onClick={onMore}><Ic n="plus" /> {t("pdfst.more1")}</button>}
         </div>
       </div>
       <div ref={tip} hidden className="ps-tip" aria-hidden />
+      <div ref={pullEl} hidden className="ps-pull" data-side={flow === "h" ? (rtl ? "left" : "right") : undefined} data-testid="ps-pull" aria-hidden><i><Ic n="plus" /></i><span>{t("pdfst.pullMore")}</span><b>{t("pdfst.pullDrop")}</b></div>
       {ruler && !reading && <Ruler at={rule} onClose={onRuler} />}
       {over}
     </div>

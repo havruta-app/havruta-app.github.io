@@ -112,7 +112,7 @@ export function NoteEditor({ note, all, options, nameOf, onOpen, onNew, compact,
   return (
     <section className="note min-w-0 space-y-3" data-editor={note.id} aria-label={title}>
       <div className="nb-top">
-        {!compact && <button type="button" onClick={onList} className="act lg:hidden"><AppIcon n="prev" /> {t("notes.toList")}</button>}
+        {!compact && <button type="button" onClick={onList} className="act"><AppIcon n="prev" /> {t("notes.toList")}</button>}
         {!compact && onUnfold && <button type="button" onClick={onUnfold} aria-label={t("notes.showList")} title={t("notes.showList")} className="hidden min-h-9 min-w-9 rounded-lg text-slate-500 hover:bg-slate-100 lg:block"><AppIcon n="panel" /></button>}
         <input value={title} dir="auto" autoFocus={fresh} onFocus={(e) => { nameAt.current = titled(title); if (fresh && title === t("notes.untitled")) e.target.select(); }} onChange={(e) => setTitle(e.target.value)} onBlur={() => void named()} onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); page.current?.focus(); } }} aria-label={t("notes.title")} className="note-title min-w-0 flex-1 bg-transparent font-bold outline-none" />
         <div role="group" data-modes aria-label={t("notes.view")} className="nb-modes">

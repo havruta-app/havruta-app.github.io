@@ -23,23 +23,20 @@ export const iconOf = (x: Item) => (x.kind === "note" ? (x.note.pinToCheatSheet 
 const OPEN = "havruta.notes.open";
 const readOpen = (): string[] => { try { const x = JSON.parse(localStorage.getItem(OPEN) ?? "[]") as unknown; return Array.isArray(x) ? x.filter((s): s is string => typeof s === "string") : []; } catch { return []; } };
 
-export function BookTree({ book, nameOf, sel, folder, q, pinned, onShow, onFolder, onNote, onMove, onFiles }: {
+export interface TreeProps {
   book: Book; nameOf: (book: string) => string; sel: string | null; /** Where new things go. */ folder: string; q: string; pinned: boolean;
   onShow: (x: Item) => void; onFolder: (path: string) => void; onNote: (folder: string) => void; onMove: (x: Thing, name: string) => void; onFiles: (files: File[], book: string, folder: string) => void;
-}) {
-  const { t, i18n } = useTranslation(), [open, setOpen] = useState(() => new Set(readOpen())), [menu, setMenu] = useState<Menu | null>(null), [naming, setNaming] = useState<string | null>(null), held = useHeld();
-  const items = useMemo(() => itemsOf(book), [book]), when = useMemo(() => new Intl.DateTimeFormat(i18n.language, { dateStyle: "short" }), [i18n.language]);
-  const keep = (n: Set<string>) => { setOpen(n); try { localStorage.setItem(OPEN, JSON.stringify([...n].slice(-300))); } catch { /* not remembered */ } };
-  const key = (path: string) => `${book.id}/${path}`, flip = (path: string, on = !open.has(key(path))) => { const n = new Set(open); if (on) n.add(key(path)); else n.delete(key(path)); keep(n); };
-  const { target } = useDrop({ nameOf, onFiles, onHover: (k) => { const [b, path] = k.split("\n"); if (b === book.id && path) flip(path, true); } });
-  // The folders on the way to the open item, or to a folder that was just made, are open.
-  const here = items.find((x) => x.id === sel)?.folder ?? "";
-  useEffect(() => { const n = new Set(open); for (const start of [here, parentOf(folder)]) for (let p = start; p; p = parentOf(p)) n.add(key(p)); if (n.size !== open.size) keep(n); }, [here, sel, folder]); // eslint-disable-line react-hooks/exhaustive-deps
+}
+/** Where words are looked for in a notebook, and how much each place counts. */
+export const textsOf = (x: Item): [string, number][] => (x.kind === "note" ? [[x.title, 5], [(x.note.body.match(/^#{1,6} .+$/gm) ?? []).join(" "), 2], [`${x.note.tags.join(" ")} ${x.note.unit ?? ""} ${x.folder}`, 2], [x.note.body, 1]] : [[x.title, 5], [x.folder, 2]]);
 
+/** What can be done with a folder or an item: its menu, and changing its name where it stands. For the list and for the sheets. */
+export function useActs({ book, folder, onShow, onFolder, onNote, onMove }: TreeProps, hook: { /** A folder has to be seen. */ reveal?: (path: string) => void; renamed?: (from: string, to: string) => void; /** A new folder is chosen, for what comes next. */ choose?: boolean } = {}) {
+  const { t } = useTranslation(), [menu, setMenu] = useState<Menu | null>(null), [naming, setNaming] = useState<string | null>(null);
   const failed = (e: unknown) => toast(t(e instanceof Linked ? "books.linked" : "books.failed"), 6000);
   const rename = async (x: Item | string, name: string) => {
     setNaming(null); const to = name.trim();
-    if (typeof x === "string") { if (to && to !== lastOf(x)) try { const p = await renameFolder(book.id, x, to), n = new Set(open); if (n.has(key(x))) { n.add(key(p)); keep(n); } if (folder === x) onFolder(p); } catch (e) { failed(e); } return; }
+    if (typeof x === "string") { if (to && to !== lastOf(x)) try { const p = await renameFolder(book.id, x, to); hook.renamed?.(x, p); if (folder === x) onFolder(p); } catch (e) { failed(e); } return; }
     if (!to || to === x.title) return;
     if (x.kind === "note") { await db.notes.update(x.id, { title: to, updatedAt: Date.now() }); await renameLinks(x.id, x.title, to); diskSoon(x.id); } else await renameFile(x.file, to);
   };
@@ -56,11 +53,25 @@ export function BookTree({ book, nameOf, sel, folder, q, pinned, onShow, onFolde
     toast(t(f.source === "folder" ? "myNotes.deletedFolder" : "myNotes.deleted"), 8000, was && { label: t("dnd.undo"), run: () => void db.myFiles.put(was) });
   };
   const folderMenu = (path: string): MenuItem[] => [
-    { icon: "plus", label: t("notes.newHere"), run: () => { flip(path, true); onNote(path); } }, { icon: "folder", label: t("notes.newFolder"), run: () => void newFolder(book.id, path, t("books.folderName")).then((p) => { flip(path, true); onFolder(p); setNaming(`/${p}`); }) },
+    { icon: "plus", label: t("notes.newHere"), run: () => { hook.reveal?.(path); onNote(path); } }, { icon: "folder", label: t("notes.newFolder"), run: () => void newFolder(book.id, path, t("books.folderName")).then((p) => { hook.reveal?.(path); onFolder(hook.choose ? p : path); setNaming(`/${p}`); }) },
     { icon: "pencil", label: t("notes.rename"), run: () => setNaming(`/${path}`) }, { icon: "folderOpen", label: t("books.moveTo"), run: () => onMove({ kind: "folder", book: book.id, path }, lastOf(path)) },
     { icon: "trash", label: t("books.removeFolder"), run: () => void dissolveFolder(book.id, path).then(() => { if (folder === path) onFolder(parentOf(path)); toast(t("books.folderRemoved")); }, failed) },
   ];
   const keys = (id: string) => (e: React.KeyboardEvent) => { if (e.key === "F2") { e.preventDefault(); setNaming(id); } };
+  return { menu, closeMenu: () => setMenu(null), naming, more, itemMenu, folderMenu, rename, keys };
+}
+
+export function BookTree(p: TreeProps) {
+  const { book, nameOf, sel, folder, q, pinned, onShow, onFolder, onFiles } = p, { t, i18n } = useTranslation(), [open, setOpen] = useState(() => new Set(readOpen())), held = useHeld();
+  const items = useMemo(() => itemsOf(book), [book]), when = useMemo(() => new Intl.DateTimeFormat(i18n.language, { dateStyle: "short" }), [i18n.language]);
+  const keep = (n: Set<string>) => { setOpen(n); try { localStorage.setItem(OPEN, JSON.stringify([...n].slice(-300))); } catch { /* not remembered */ } };
+  const key = (path: string) => `${book.id}/${path}`, flip = (path: string, on = !open.has(key(path))) => { const n = new Set(open); if (on) n.add(key(path)); else n.delete(key(path)); keep(n); };
+  const { target } = useDrop({ nameOf, onFiles, onHover: (k) => { const [b, path] = k.split("\n"); if (b === book.id && path) flip(path, true); } });
+  // The folders on the way to the open item, or to a folder that was just made, are open.
+  const here = items.find((x) => x.id === sel)?.folder ?? "";
+  useEffect(() => { const n = new Set(open); for (const start of [here, parentOf(folder)]) for (let p = start; p; p = parentOf(p)) n.add(key(p)); if (n.size !== open.size) keep(n); }, [here, sel, folder]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const { menu, closeMenu, naming, more, itemMenu, folderMenu, rename, keys } = useActs(p, { choose: true, reveal: (path) => flip(path, true), renamed: (a, b) => { const n = new Set(open); if (n.has(key(a))) { n.add(key(b)); keep(n); } } });
   const row = (x: Item, where?: string) => (
     <li key={x.id} className="nt-row" data-on={x.id === sel || undefined} {...(naming === x.id || (x.kind === "file" && x.file.source === "folder") ? {} : drag({ kind: x.kind, id: x.id, book: book.id, folder: x.folder }, x.title))}>
       {naming === x.id ? <Naming icon={iconOf(x)} name={x.title} label={t("notes.rename")} onDone={(v) => void rename(x, v)} /> : <>
@@ -81,7 +92,7 @@ export function BookTree({ book, nameOf, sel, folder, q, pinned, onShow, onFolde
       {items.filter((x) => x.folder === at).map((x) => row(x))}
     </ul>);
   const list = pinned ? items.filter((x) => x.kind === "note" && x.note.pinToCheatSheet) : items;
-  const hits = q.trim() ? searchTexts(q, list, (x) => (x.kind === "note" ? [[x.title, 5], [(x.note.body.match(/^#{1,6} .+$/gm) ?? []).join(" "), 2], [`${x.note.tags.join(" ")} ${x.note.unit ?? ""} ${x.folder}`, 2], [x.note.body, 1]] : [[x.title, 5], [x.folder, 2]]), (x) => x.at).list : list;
+  const hits = q.trim() ? searchTexts(q, list, textsOf, (x) => x.at).list : list;
 
   return (
     <div className="nt" data-tree onContextMenu={(e) => { const b = (e.target as HTMLElement).closest(".nt-row")?.querySelector<HTMLElement>(".nt-more"); if (b) { e.preventDefault(); b.click(); } }}>
@@ -90,13 +101,13 @@ export function BookTree({ book, nameOf, sel, folder, q, pinned, onShow, onFolde
           {items.length || book.folders.length ? branch("") : <p className="rounded-xl border border-dashed border-slate-300 p-4 text-center text-xs text-slate-500">{t("books.emptyBook")}</p>}
           {held && held.book === book.id && (held.kind === "folder" ? parentOf(held.path) : held.folder) !== "" && <p className="nt-top" data-top><AppIcon n="notebook" /> {t("books.toTop")}</p>}
         </div>)}
-      {menu && <PopMenu {...menu} onClose={() => setMenu(null)} />}
+      {menu && <PopMenu {...menu} onClose={closeMenu} />}
     </div>
   );
 }
 
 /** A name being changed where it stands. Enter or a click elsewhere keeps it, Escape does not. */
-function Naming({ icon, name, label, onDone }: { icon: string; name: string; label: string; onDone: (v: string) => void }) {
+export function Naming({ icon, name, label, onDone }: { icon: string; name: string; label: string; onDone: (v: string) => void }) {
   const [v, setV] = useState(name), done = useRef(false), end = (x: string) => { if (done.current) return; done.current = true; onDone(x); };
   return <span className="nt-name"><AppIcon n={icon} /><Input autoFocus data-naming dir="auto" value={v} maxLength={120} aria-label={label} onFocus={(e) => e.target.select()} onChange={(e) => setV(e.target.value)} onBlur={() => end(v)} onKeyDown={(e) => { if (e.nativeEvent.isComposing) return; if (e.key === "Enter") { e.preventDefault(); end(v); } if (e.key === "Escape") { e.stopPropagation(); end(name); } }} /></span>;
 }

@@ -30,7 +30,7 @@ describe("ink", () => {
     expect(hard.pts[hard.pts.length - 1]).toBeGreaterThan(0.85);
   });
   it("a fountain pen narrows at both ends", () => {
-    expect(radius("fountain", 4, 0.5, 0, 100)).toBeLessThan(radius("fountain", 4, 0.5, 50, 50) * 0.3);
+    expect(radius("fountain", 4, 0.5, 0, 100)).toBeLessThan(radius("fountain", 4, 0.5, 50, 50) * 0.85);
     expect(radius("fountain", 4, 0.5, 100, 1)).toBeLessThan(radius("fountain", 4, 0.5, 50, 50));
   });
   it("a leaning nib is thin along the way it leans and full across it", () => { expect(nib(1, 0, 50, 0)).toBeLessThan(0.5); expect(nib(0, 1, 50, 0)).toBeCloseTo(1); expect(nib(1, 0)).toBe(1); });

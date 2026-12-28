@@ -7,6 +7,10 @@ type File = { id: string; name: string; dir?: string; courseId: string; notebook
 const notes = async (page: Page) => (await demoTable<Note>(page, "notes")).filter((n) => !n.deleted), files = (page: Page) => demoTable<File>(page, "myFiles");
 const add = async (page: Page, what: string) => { await page.locator("[data-add]").click(); await page.getByRole("menuitem", { name: what }).click(); };
 const folder = async (page: Page, name: string) => { await add(page, "תיקייה חדשה"); await page.locator("[data-naming]").fill(name); await page.keyboard.press("Enter"); await expect(page.locator(`[data-folder$="${name}"]`)).toBeVisible(); };
+/** Into a folder of the open notebook. */
+const into = async (page: Page, path: string) => { await page.locator(`[data-inside] [data-folder="${path}"]`).click(); await expect(page.locator("[data-notebook] h1")).toHaveText(path.split("/").pop()!); };
+/** The list beside an open note, as someone who called it once has it. */
+const withList = (page: Page) => page.addInitScript(() => localStorage.setItem("havruta.notes.list", "1"));
 const typeNote = async (page: Page, title: string, text: string) => { await add(page, "פתק חדש"); await page.getByRole("textbox", { name: "כותרת הפתק" }).fill(title); await page.keyboard.press("Enter"); await page.keyboard.type(text); await expect.poll(async () => (await notes(page)).find((n) => n.title === title)?.body).toBe(text); };
 const newBook = async (page: Page, name: string) => { if (page.viewportSize()!.width < 768) { await page.locator("[data-fab]").click(); await page.getByRole("menuitem", { name: "מחברת חדשה" }).click(); } else await page.locator("[data-new-book]").click(); await page.getByRole("dialog").getByRole("textbox").fill(name); await page.getByRole("dialog").getByRole("button", { name: "יצירת המחברת" }).click(); await expect(page.locator("[data-notebook] h1")).toHaveText(name); };
 const drag = (page: Page, from: Locator, to: Locator) => from.dragTo(to, { sourcePosition: { x: 30, y: 12 }, targetPosition: { x: 40, y: 12 } }).then(() => page.waitForTimeout(150));
@@ -27,7 +31,7 @@ for (const width of [375, 1440]) test(`the menu opens the shelf, and a notebook 
   const note = (await notes(page)).find((n) => n.id === "demo-note-2")!, card = page.locator(`[data-book="${note.courseId}"]`);
   await card.locator("a").click(); await expect(page).toHaveURL(new RegExp(`#/notebooks/${encodeURIComponent(note.courseId).replace(/%/g, "%")}`)); await expect(page.locator("[data-notebook]")).toBeVisible(); await expect(page.locator("[data-parts]")).toHaveCount(0);
   await page.locator('[data-note="demo-note-2"]').click(); await expect(page.locator('[data-editor="demo-note-2"]')).toBeVisible(); await expectNoOverflow(page, "notebook");
-  if (width < 1024) { await page.goBack(); await expect(page.locator("[data-to-course]")).toBeVisible(); }
+  await expect(page.locator("[data-tree]")).toHaveCount(0); await page.goBack(); await expect(page.locator("[data-to-course]")).toBeVisible();
   await page.locator("[data-to-course]").click(); await expect(page).toHaveURL(/#\/course\//);
   // and back from the course, by its own button
   await go(page, `#/course/${encodeURIComponent(note.courseId)}?tab=notes`); await page.getByRole("link", { name: "פתח מחברת הקורס ↗" }).click(); await expect(page.locator("[data-notebook]")).toBeVisible();
@@ -62,10 +66,10 @@ test("the shelf: search inside, filters, pin, color, rename, list and delete", a
 });
 
 test("a notebook, a folder in a folder, a note and a page reach the folder at once, and dragging moves them there too", async ({ page, errors }) => {
-  await computer(page); await page.setViewportSize({ width: 1440, height: 900 }); await enterDemo(page); await go(page, "#/notebooks");
+  await withList(page);   await computer(page); await page.setViewportSize({ width: 1440, height: 900 }); await enterDemo(page); await go(page, "#/notebooks");
   await page.locator("[data-sync-pill]").click(); await page.getByRole("button", { name: "חבר תיקייה במחשב" }).click(); await expect(page.locator('[data-disk="on"]')).toBeVisible(); await page.keyboard.press("Escape");
   await newBook(page, "סמינר"); await expect.poll(() => paths(page)).toContain("סמינר/");
-  await folder(page, "פרק א"); await folder(page, "טיוטות"); await expect.poll(() => paths(page)).toContain("סמינר/פרק א/טיוטות/");
+  await folder(page, "פרק א"); await into(page, "פרק א"); await folder(page, "טיוטות"); await into(page, "פרק א/טיוטות"); await expect.poll(() => paths(page)).toContain("סמינר/פרק א/טיוטות/");
   await typeNote(page, "מבוא", "שורה"); expect((await notes(page)).find((n) => n.title === "מבוא")!.folder).toBe("פרק א/טיוטות"); await expect.poll(() => read(page, "סמינר/פרק א/טיוטות/מבוא.md")).toBe("שורה");
   await expect(page.locator("[data-editor]").getByRole("status").filter({ hasText: "נשמר בתיקייה" })).toBeVisible();
   // a page to write on: the file is there before the first stroke
@@ -88,9 +92,9 @@ test("a notebook, a folder in a folder, a note and a page reach the folder at on
 });
 
 test("what changes in the folder outside comes back in place: new, moved, renamed and edited", async ({ page, errors }) => {
-  await computer(page); await page.setViewportSize({ width: 1440, height: 900 }); await enterDemo(page); await go(page, "#/notebooks");
+  await withList(page);   await computer(page); await page.setViewportSize({ width: 1440, height: 900 }); await enterDemo(page); await go(page, "#/notebooks");
   await page.locator("[data-sync-pill]").click(); await page.getByRole("button", { name: "חבר תיקייה במחשב" }).click(); await expect(page.locator('[data-disk="on"]')).toBeVisible(); await page.keyboard.press("Escape");
-  await newBook(page, "סמינר"); await folder(page, "א"); await typeNote(page, "אחד", "טקסט ראשון"); await expect.poll(() => read(page, "סמינר/א/אחד.md")).toBe("טקסט ראשון"); const id = (await notes(page)).find((n) => n.title === "אחד")!.id;
+  await newBook(page, "סמינר"); await folder(page, "א"); await into(page, "א"); await typeNote(page, "אחד", "טקסט ראשון"); await expect.poll(() => read(page, "סמינר/א/אחד.md")).toBe("טקסט ראשון"); const id = (await notes(page)).find((n) => n.title === "אחד")!.id;
   // In the Explorer: the note into a new folder under a new name, a new file beside it.
   await page.evaluate(async () => { const d = await (await (await navigator.storage.getDirectory()).getDirectoryHandle("Havruta-Notes")).getDirectoryHandle("סמינר"), a = await d.getDirectoryHandle("א"), b = await d.getDirectoryHandle("ב", { create: true }), put = async (n: string, x: string) => { const w = await (await b.getFileHandle(n, { create: true })).createWritable(); await w.write(x); await w.close(); }; await put("שונה.md", await (await (await a.getFileHandle("אחד.md")).getFile()).text()); await a.removeEntry("אחד.md"); await put("מבחוץ.md", "נכתב בחוץ"); });
   await page.locator("[data-sync-now]").click(); await expect.poll(async () => (await notes(page)).find((n) => n.id === id), { timeout: 15_000 }).toMatchObject({ title: "שונה", folder: "ב", body: "טקסט ראשון" });
@@ -101,7 +105,7 @@ test("what changes in the folder outside comes back in place: new, moved, rename
 });
 
 test("switching fast between notes while typing never mixes them", async ({ page, errors }) => {
-  await page.setViewportSize({ width: 1440, height: 900 }); await enterDemo(page); await go(page, "#/notebooks"); await newBook(page, "מהיר");
+  await withList(page);   await page.setViewportSize({ width: 1440, height: 900 }); await enterDemo(page); await go(page, "#/notebooks"); await newBook(page, "מהיר");
   for (const n of ["א1", "ב2", "ג3"]) await typeNote(page, n, `${n}:`);
   for (let i = 0; i < 12; i++) { const n = ["א1", "ב2", "ג3"][i % 3]; await page.locator("[data-tree] [data-note]", { hasText: n }).click(); await expect(page.getByRole("textbox", { name: "כותרת הפתק" })).toHaveValue(n); await page.locator("[data-rich]").click(); await page.keyboard.press("ControlOrMeta+End"); await page.keyboard.type(n[1]); }
   await page.waitForTimeout(900);
@@ -115,18 +119,18 @@ test("a page copied from the web, with everything such pages have, is clean and 
 });
 
 test("files of the course are copied into the notebook to write on", async ({ page, errors }) => {
-  await page.setViewportSize({ width: 1440, height: 900 }); await enterDemo(page); const c = (await demoTable<{ id: string }>(page, "courses")).map((x) => x.id).sort()[0]; await go(page, `#/notebooks/${encodeURIComponent(c)}`); await folder(page, "מצגות");
+  await page.setViewportSize({ width: 1440, height: 900 }); await enterDemo(page); const c = (await demoTable<{ id: string }>(page, "courses")).map((x) => x.id).sort()[0]; await go(page, `#/notebooks/${encodeURIComponent(c)}`); await folder(page, "מצגות"); await into(page, "מצגות");
   await add(page, "ייבא מחומרי הקורס"); const box = page.getByRole("dialog"), first = box.locator("[data-course-files] label", { hasText: ".pdf" }).first(); await expect(first).toBeVisible(); await first.locator("input").check(); await box.getByRole("button", { name: /^העתקת/ }).click();
   await expect.poll(async () => (await files(page)).some((f) => f.dir === "מצגות" && f.courseId === c), { timeout: 20_000 }).toBe(true); await expect(page.locator(".nb-studio .ps")).toBeVisible({ timeout: 20_000 }); expect(errors).toEqual([]);
 });
 
 test("phone: files are moved from the menu, and a page opens in the studio and comes back", async ({ page, errors }) => {
   await page.setViewportSize({ width: 375, height: 812 }); await enterDemo(page); await go(page, "#/notebooks"); await newBook(page, "טלפון"); await folder(page, "כאן");
-  await page.getByRole("button", { name: "לראש המחברת" }).click(); await typeNote(page, "נייד", "טקסט"); await page.getByRole("button", { name: "כל הפתקים" }).click();
+  await typeNote(page, "נייד", "טקסט"); await page.getByRole("button", { name: "כל הפתקים" }).click();
   await page.getByRole("button", { name: "פעולות: נייד" }).click(); await page.getByRole("menuitem", { name: "העברה אל…" }).click(); await page.getByRole("dialog").getByRole("combobox").nth(1).selectOption("כאן"); await page.getByRole("dialog").getByRole("button", { name: "העברה", exact: true }).click();
   await expect.poll(async () => (await notes(page)).find((n) => n.title === "נייד")!.folder).toBe("כאן"); await expectNoOverflow(page, "notebook on a phone");
   await add(page, "דף כתיבה / PDF חדש"); await page.getByRole("dialog").getByRole("button", { name: "פתיחת הדף" }).click(); await expect(page).toHaveURL(/#\/pdf\/f\//); await expect(page.locator(".ps")).toBeVisible({ timeout: 20_000 });
-  await page.goBack(); await expect(page.locator("[data-notebook]")).toBeVisible(); await expect(page.locator('[data-kind="canvas"]')).toBeVisible(); expect(errors).toEqual([]);
+  await page.goBack(); await expect(page.locator("[data-notebook]")).toBeVisible(); await expect(page.locator('[data-kind="canvas"] img[data-shot]')).toBeVisible({ timeout: 15_000 }); expect(errors).toEqual([]);
 });
 
 test("in split view the notebook stays in its half", async ({ page, errors }) => {
@@ -134,4 +138,18 @@ test("in split view the notebook stays in its half", async ({ page, errors }) =>
   await page.keyboard.press("Alt+Backslash"); await settle(page, 600); await expectNoOverflow(page, "split notebook"); await expect(page.locator("[data-notebook]").first()).toBeVisible();
   await add(page, "דף כתיבה / PDF חדש"); await page.getByRole("dialog").getByRole("button", { name: "פתיחת הדף" }).click(); await expect(page.locator(".nb-studio .ps")).toBeVisible({ timeout: 20_000 }); await expectNoOverflow(page, "split page"); const st = (await page.locator(".nb-studio").boundingBox())!; expect(st.y + st.height, "all of the studio is on the screen").toBeLessThanOrEqual(900); expect(errors).toEqual([]);
   expect(await page.locator("[data-side]:has(.nb-studio)").evaluate((e) => e.scrollHeight - e.clientHeight), "the half does not scroll under the studio").toBeLessThanOrEqual(1);
+});
+
+/** By the middle of a sheet: its menu is in the corner. */
+const pull = (from: Locator, to: Locator) => from.dragTo(to, { sourcePosition: { x: 70, y: 110 } });
+test("a notebook opens as folders and sheets: into a folder and back, a picture of the page that was left, and no list at the side", async ({ page, errors }) => {
+  await page.setViewportSize({ width: 1180, height: 820 }); await enterDemo(page); const n = (await notes(page)).find((x) => x.id === "demo-note-lec5")!; await go(page, `#/notebooks/${encodeURIComponent(n.courseId)}`);
+  const inside = page.locator("[data-inside]"); await expect(inside).toBeVisible(); await expect(page.locator(".nb-side")).toHaveCount(0); await expect(inside.locator("[data-folder]").first()).toBeVisible(); await expect(inside.locator('[data-note="demo-note-lec5"]')).toHaveCount(0);
+  await into(page, "הרצאות"); await expect(page).toHaveURL(/[?]in=/); await expect(inside.locator('[data-note="demo-note-lec5"] .bg-note')).toContainText("ייצוג גרף"); await expectNoOverflow(page, "in a folder");
+  await folder(page, "שבוע 1"); await into(page, "הרצאות/שבוע 1"); await expect(inside).toContainText("אין כאן עדיין כלום"); await page.goBack(); await expect(page.locator("[data-notebook] h1")).toHaveText("הרצאות");
+  await pull(inside.locator('[data-note="demo-note-lec5"]'), inside.locator('[data-folder="הרצאות/שבוע 1"]')); await expect.poll(async () => (await notes(page)).find((x) => x.id === "demo-note-lec5")!.folder).toBe("הרצאות/שבוע 1");
+  await into(page, "הרצאות/שבוע 1"); await pull(inside.locator('[data-note="demo-note-lec5"]'), page.locator('[data-step=""]')); await expect.poll(async () => (await notes(page)).find((x) => x.id === "demo-note-lec5")!.folder ?? "").toBe("");
+  await page.locator("[data-up]").click(); await expect(page.locator("[data-notebook] h1")).toHaveText("הרצאות"); await page.locator("[data-up]").click(); await expect(inside.locator('[data-note="demo-note-lec5"]')).toBeVisible();
+  await page.getByPlaceholder("חיפוש במחברת").fill("ערימות"); await expect(inside.locator("[data-note]")).not.toHaveCount(0); await page.getByPlaceholder("חיפוש במחברת").fill("");
+  await page.getByRole("button", { name: "רשימה", exact: true }).click(); await expect(page.locator("[data-tree]")).toBeVisible(); await expect(inside).toHaveCount(0); expect(errors).toEqual([]);
 });

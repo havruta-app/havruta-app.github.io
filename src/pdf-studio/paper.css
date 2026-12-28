@@ -11,3 +11,6 @@
 .ps-close button { min-height: 2.1rem; padding-inline: .9rem; border-radius: 99px; font-size: .82rem; }
 .ps-close [aria-checked="true"] { background: var(--surface, #fff); font-weight: 600; box-shadow: 0 1px 3px rgb(15 23 42 / .18); }
 html.dark .ps-close [aria-checked="true"] { background: rgb(255 255 255 / .16); }
+.ps-gap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem 1rem; }
+.ps-gap label { flex: 1 1 15rem; display: grid; grid-template-columns: auto 1fr 4rem; align-items: center; gap: .75rem; font-size: .85rem; } .ps-gap input { width: 100%; min-height: 2.75rem; accent-color: var(--color-brand-600); } .ps-gap b { font-weight: 600; text-align: end; }
+.ps-gap .ps-close button { min-width: 2.5rem; padding-inline: .5rem; }

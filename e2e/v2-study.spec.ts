@@ -63,6 +63,7 @@ test("split study from the notebook: a quote survives closing at once", async ({
   await page.addInitScript(() => localStorage.setItem("havruta.notes.mode", "raw"));
   await enterDemo(page);
   await go(page, `#/notebooks/${encodeURIComponent(await course(page))}`);
+  await page.locator("[data-inside] [data-note]").first().click();
   const study = async () => { await page.getByRole("button", { name: /^אפשרויות/ }).click(); await page.getByRole("menuitem", { name: "לימוד עם PDF לצד המחברת" }).click(); };
   await study();
   await expect(page.getByRole("dialog")).toBeVisible();

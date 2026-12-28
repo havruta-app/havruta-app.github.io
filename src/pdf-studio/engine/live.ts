@@ -8,7 +8,7 @@
  * Both are drawn solid; a marker or a pencil gets its softness from the element around the two canvases, so pieces that
  * lie on each other do not get darker. Knows nothing about the page or React; tests/samsungStudio.test.ts.
  */
-import { piece, radius, type InkLook, type Nib, type Sample, type Stroke } from "./ink";
+import { piece, radius, stepsOf, type InkLook, type Nib, type Sample, type Stroke } from "./ink";
 
 /** What is needed of a canvas. */
 export type Pad = Pick<CanvasRenderingContext2D, "save" | "restore" | "setTransform" | "clearRect" | "beginPath" | "moveTo" | "lineTo" | "bezierCurveTo" | "stroke" | "fill" | "arc"> & { lineWidth: number; lineCap: CanvasLineCap; lineJoin: CanvasLineJoin; strokeStyle: unknown; fillStyle: unknown };
@@ -44,17 +44,23 @@ export class LiveInk {
     this.wipe(); const m = tail.length / 3, t = this.tip;
     if (m < 2) { t.beginPath(); t.arc(tail[0], tail[1], radius(this.nib, this.look.w, tail[2]), 0, 7); t.fill(); }
     else if (this.even) { t.lineWidth = this.look.w; t.beginPath(); t.moveTo(tail[first * 3], tail[first * 3 + 1]); for (let i = first; i < m - 1; i++) { const s = piece(tail, i); t.bezierCurveTo(s[1], s[2], s[3], s[4], s[5], s[6]); } t.stroke(); }
-    else { let w = this.way; for (let i = first; i < m - 1; i++) w = this.wide(t, tail, i, w); }
+    else { let w = this.way; for (let i = first; i < m - 1; i++) w = this.wide(t, tail, i, w, i === m - 2); }
     this.mark(tail);
   }
-  /** One piece of a line whose width changes. */
-  private wide(c: Pad, pts: number[], i: number, way: number): number {
-    const s = piece(pts, i), x0 = pts[i * 3], y0 = pts[i * 3 + 1], p0 = pts[i * 3 + 2], p1 = pts[i * 3 + 5], { w } = this.look, steps = Math.max(1, Math.min(16, Math.ceil(Math.hypot(s[5] - x0, s[6] - y0) / Math.max(1, w * 0.4)))); let x = x0, y = y0;
+  /** One piece of a line whose width changes: its two edges, and a round joint at every step (a little inside, so that the edges stay even). The same shape as outlineOf, in one path. */
+  private wide(c: Pad, pts: number[], i: number, way: number, last = false): number {
+    const s = piece(pts, i), x0 = pts[i * 3], y0 = pts[i * 3 + 1], p0 = pts[i * 3 + 2], p1 = pts[i * 3 + 5], { w } = this.look, steps = stepsOf(x0, y0, s, w);
+    /** Across the way the line goes at `t`. */
+    const across = (t: number): [number, number] => { const u = 1 - t, dx = u * u * (s[1] - x0) + 2 * u * t * (s[3] - s[1]) + t * t * (s[5] - s[3]), dy = u * u * (s[2] - y0) + 2 * u * t * (s[4] - s[2]) + t * t * (s[6] - s[4]), l = Math.hypot(dx, dy); return l > 1e-6 ? [-dy / l, dx / l] : [-(s[6] - y0) / (Math.hypot(s[5] - x0, s[6] - y0) || 1), (s[5] - x0) / (Math.hypot(s[5] - x0, s[6] - y0) || 1)]; };
+    let x = x0, y = y0, r = radius(this.nib, w, p0, way), n = across(0); c.beginPath(); if (!way) { c.moveTo(x + r, y); c.arc(x, y, r, 0, 7); }
     for (let k = 1; k <= steps; k++) {
-      const t = k / steps, u = 1 - t, nx = u ** 3 * x0 + 3 * u * u * t * s[1] + 3 * u * t * t * s[3] + t ** 3 * s[5], ny = u ** 3 * y0 + 3 * u * u * t * s[2] + 3 * u * t * t * s[4] + t ** 3 * s[6];
-      way += Math.hypot(nx - x, ny - y); c.lineWidth = 2 * radius(this.nib, w, p0 + (p1 - p0) * t, way); c.beginPath(); c.moveTo(x, y); c.lineTo(nx, ny); c.stroke(); x = nx; y = ny;
+      const t = k / steps, u = 1 - t, nx = u ** 3 * x0 + 3 * u * u * t * s[1] + 3 * u * t * t * s[3] + t ** 3 * s[5], ny = u ** 3 * y0 + 3 * u * u * t * s[2] + 3 * u * t * t * s[4] + t ** 3 * s[6], m = across(t);
+      way += Math.hypot(nx - x, ny - y); const q = radius(this.nib, w, p0 + (p1 - p0) * t, way);
+      // All turn the same way round, so where they overlap the path stays full.
+      c.moveTo(x - n[0] * r, y - n[1] * r); c.lineTo(nx - m[0] * q, ny - m[1] * q); c.lineTo(nx + m[0] * q, ny + m[1] * q); c.lineTo(x + n[0] * r, y + n[1] * r);
+      const j = last && k === steps ? q : q * 0.94; c.moveTo(nx + j, ny); c.arc(nx, ny, j, 0, 7); x = nx; y = ny; r = q; n = m;
     }
-    return way;
+    c.fill(); return way;
   }
   /** A straight line in place of the freehand one (a ruler, a straight marker): only on the tip, as all of it moves. */
   line(pts: number[]) { this.wipe(); const t = this.tip; t.lineWidth = 2 * radius(this.nib, this.look.w, 0.5); t.beginPath(); t.moveTo(pts[0], pts[1]); t.lineTo(pts[pts.length - 3], pts[pts.length - 2]); t.stroke(); this.mark(pts); }
@@ -72,11 +78,11 @@ export class LiveLayer {
     // Never `desynchronized`: such a canvas may be handed to the screen by itself, and there its empty part is black instead of clear.
     this.cx = this.c.map((c) => c.getContext("2d", { alpha: true })!);
   }
-  /** Clean, over this element, in points. `k`: canvas pixels for a point. */
-  open(over: HTMLElement, w: number, h: number, k: number): [CanvasRenderingContext2D, CanvasRenderingContext2D] {
+  /** Clean, over this element, in points. `k`: canvas pixels for a point. `v`: only this part of the page, when it is zoomed in far. */
+  open(over: HTMLElement, w: number, h: number, k: number, v: { x: number; y: number; w: number; h: number } = { x: 0, y: 0, w, h }): [CanvasRenderingContext2D, CanvasRenderingContext2D] {
     if (this.el.parentElement !== over) over.append(this.el);
-    const W = Math.round(w * k), H = Math.round(h * k);
-    this.c.forEach((c, i) => { if (c.width !== W || c.height !== H) { c.width = W; c.height = H; } else { this.cx[i].setTransform(1, 0, 0, 1, 0, 0); this.cx[i].clearRect(0, 0, W, H); } this.cx[i].setTransform(W / w, 0, 0, W / w, 0, 0); this.cx[i].setLineDash([]); });
+    const W = Math.round(v.w * k), H = Math.round(v.h * k), q = W / v.w; Object.assign(this.el.style, { left: `${(v.x / w) * 100}%`, top: `${(v.y / h) * 100}%`, width: `${(v.w / w) * 100}%`, height: `${(v.h / h) * 100}%` });
+    this.c.forEach((c, i) => { if (c.width !== W || c.height !== H) { c.width = W; c.height = H; } else { this.cx[i].setTransform(1, 0, 0, 1, 0, 0); this.cx[i].clearRect(0, 0, W, H); } this.cx[i].setTransform(q, 0, 0, q, -v.x * q, -v.y * q); this.cx[i].setLineDash([]); });
     this.el.hidden = false; return [this.cx[0], this.cx[1]];
   }
   /** A marker darkens what is under it, and a pencil is soft. `flip`: the page is shown with its light turned over. */

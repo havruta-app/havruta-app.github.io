@@ -99,16 +99,16 @@ test("selected text becomes a flashcard that leads back to its note", async ({ p
 for (const width of [375, 1440]) test(`files: folder, move, copy, open and save, ${width}px`, async ({ page, errors }) => {
   await page.setViewportSize({ width, height: 860 }); await enterDemo(page);
   const c = (await notes(page)).find((n) => n.id === "demo-note-2")!.courseId; await go(page, `#/notebooks/${encodeURIComponent(c)}`);
-  const list = page.getByRole("complementary", { name: "תוכן המחברת" });
+  const list = page.locator("[data-notebook]"), into = () => list.locator('[data-inside] [data-folder="סיכומים"]').click();
   await add(page, "תיקייה חדשה"); await list.locator("[data-naming]").fill("סיכומים"); await page.keyboard.press("Enter");
   await expect(list.locator('[data-folder="סיכומים"]')).toBeVisible();
   await list.getByRole("button", { name: "פעולות: BFS" }).click(); await page.getByRole("menuitem", { name: "העברה אל…" }).click();
   await page.getByRole("dialog").getByRole("combobox").nth(1).selectOption("סיכומים"); await page.getByRole("dialog").getByRole("button", { name: "העברה", exact: true }).click();
   await expect.poll(async () => (await notes(page)).find((n) => n.id === "demo-note-2")?.folder).toBe("סיכומים");
-  if ((await list.locator('[data-folder="סיכומים"]').getAttribute("aria-expanded")) === "false") await list.locator('[data-folder="סיכומים"]').click();
+  await into();
   await list.getByRole("button", { name: "פעולות: BFS" }).click(); await page.getByRole("menuitem", { name: "שכפול" }).click();
   await expect.poll(async () => (await notes(page)).some((n) => n.title === "BFS (2)" && n.folder === "סיכומים")).toBe(true);
-  if (width < 1024) await page.getByRole("button", { name: "כל הפתקים" }).click();
+  await page.getByRole("button", { name: "כל הפתקים" }).click();
   await list.locator('input[type="file"]').setInputFiles({ name: "מבחוץ.md", mimeType: "text/markdown", buffer: Buffer.from("# שלום\n\nטקסט") });
   await expect(page.getByRole("textbox", { name: "כותרת הפתק" })).toHaveValue("מבחוץ"); await expect(page.locator("[data-rich] h1")).toHaveText("שלום");
   const down = page.waitForEvent("download"); await page.getByRole("button", { name: /שמירה כקובץ/ }).click(); expect((await down).suggestedFilename()).toBe("מבחוץ.md");
@@ -116,7 +116,7 @@ for (const width of [375, 1440]) test(`files: folder, move, copy, open and save,
 });
 
 test("what is typed right after \"new note\" goes to the new note, and the open one stays as it was", async ({ page, errors }) => {
-  await page.setViewportSize({ width: 1440, height: 900 }); await enterDemo(page); await openNote(page); const was = (await notes(page)).find((n) => n.id === "demo-note-2")!;
+  await page.addInitScript(() => localStorage.setItem("havruta.notes.list", "1")); await page.setViewportSize({ width: 1440, height: 900 }); await enterDemo(page); await openNote(page); const was = (await notes(page)).find((n) => n.id === "demo-note-2")!;
   // The click and what is on the screen in the same moment, before the database had time to answer.
   const left = await page.evaluate(async () => { [...document.querySelectorAll("aside button")].find((b) => b.hasAttribute("data-add"))!.dispatchEvent(new MouseEvent("click", { bubbles: true })); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); document.querySelector<HTMLElement>("[role=menuitem]")!.click(); await Promise.resolve(); return document.querySelector<HTMLInputElement>('section.note input')?.value ?? ""; });
   expect(left).not.toBe(was.title);
@@ -126,6 +126,7 @@ test("what is typed right after \"new note\" goes to the new note, and the open 
 });
 
 test("a folder on the computer: files come in, changes go out, and a clash waits for a choice", async ({ page, errors }) => {
+  await page.addInitScript(() => localStorage.setItem("havruta.notes.list", "1"));
   // A real directory of the browser's own file system stands in for the one a person would pick.
   await page.addInitScript(() => {
     const D = FileSystemDirectoryHandle.prototype as unknown as Record<string, unknown>; D.queryPermission = async () => (localStorage.getItem("t.locked") ? "prompt" : "granted"); D.requestPermission = async () => { localStorage.removeItem("t.locked"); return "granted"; };

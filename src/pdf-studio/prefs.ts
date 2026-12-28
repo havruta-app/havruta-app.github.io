@@ -15,6 +15,7 @@ export type Line = "solid" | "dash" | "dot";
 export type Flow = "v" | "h" | "2";
 export interface Prefs {
   pen: Pen; c: string; w: number; /** How solid a pencil and a marker are. */ pencilA: number; hlA: number; /** Colours picked by hand, the last one first. */ recent: string[];
+  /** How much pressing changes the width of a fountain pen, 0–100. */ feel: number;
   hlC: string; hlW: number; /** The marker always draws a straight line. */ hlLine: boolean;
   eraser: "stroke" | "part"; eraserW: number; /** Only the marker is erased. */ hlOnly: boolean;
   white: "brush" | "rect"; whiteW: number; /** Take the page's own colour instead of white. */ whitePick: boolean;
@@ -22,7 +23,7 @@ export interface Prefs {
   fs: number; textC: string; bold: boolean; italic: boolean; bg: boolean; border: boolean; noteC: string;
   favs: Fav[]; /** The pinned pens stand open at the edge. */ favOpen: boolean;
   pick: "free" | "rect"; /** What is only partly inside is chosen too. */ partly: boolean;
-  /** The zoom stays as it is, and maybe the page does not move sideways either. */ lock: boolean; lockX: boolean; flow: Flow; /** The writing area goes from right to left. */ padRtl: boolean;
+  /** The zoom stays as it is, and maybe the page does not move sideways either. */ lock: boolean; lockX: boolean; flow: Flow;
   /** The small pages fill the screen. */ sorter: boolean;
   penOnly: boolean; /** Fingers were already switched off once by a first touch of a pen. */ penAsked: boolean;
   barrel: "eraser" | "lasso"; dock: Dock; night: boolean;
@@ -33,10 +34,10 @@ export const PAPER = ["#fef08a", "#bbf7d0", "#bae6fd", "#fbcfe8"];
 export const PEN_SIZES = [0.8, 1.2, 1.8, 2.8, 4.5], HL_SIZES = [6, 10, 14, 20, 28], RUB_SIZES = [6, 12, 22, 32, 44];
 export const FAVS_MAX = 8;
 export const DEFAULTS: Prefs = {
-  pen: "ball", c: INK[0], w: 1.2, pencilA: 1, hlA: 0.85, recent: [], hlC: MARKER[0], hlW: 12, hlLine: false, eraser: "stroke", eraserW: 12, hlOnly: false, white: "brush", whiteW: 14, whitePick: false,
+  pen: "ball", c: INK[0], w: 1.2, pencilA: 1, hlA: 0.85, recent: [], feel: 35, hlC: MARKER[0], hlW: 12, hlLine: false, eraser: "stroke", eraserW: 12, hlOnly: false, white: "brush", whiteW: 14, whitePick: false,
   shape: "rect", lw: 1.6, line: "solid", fill: false, snap: true, fs: 14, textC: INK[0], bold: false, italic: false, bg: false, border: false, noteC: PAPER[0],
   favs: [{ pen: "ball", c: INK[0], w: 0.8 }, { pen: "ball", c: INK[1], w: 1.8 }, { pen: "ball", c: INK[2], w: 0.8 }, { pen: "fountain", c: INK[0], w: 1.8 }, { pen: "hl", c: MARKER[0], w: 12 }],
-  favOpen: true, pick: "free", partly: false, lock: false, lockX: false, flow: "v", padRtl: true, sorter: false,
+  favOpen: true, pick: "free", partly: false, lock: false, lockX: false, flow: "v", sorter: false,
   penOnly: false, penAsked: false, barrel: "eraser", dock: "top", night: false,
 };
 export const KEY = "havruta.pdfstudio";
@@ -52,7 +53,7 @@ export function load(): Prefs {
   p.pen = choice(PENS, p.pen, "ball"); p.line = choice(["solid", "dash", "dot"] as const, raw.line, (raw as { dash?: boolean }).dash === true ? "dash" : "solid"); p.flow = choice(["v", "h", "2"] as const, p.flow, "v"); p.pick = choice(["free", "rect"] as const, p.pick, "free");
   p.shape = choice([...SHAPES, ...GRAPHS], p.shape, "rect"); p.eraser = choice(["stroke", "part"] as const, p.eraser, "stroke"); p.white = choice(["brush", "rect"] as const, p.white, "brush");
   for (const k of ["pencilA", "hlA"] as const) p[k] = Math.min(1, Math.max(0.15, p[k]));
-  p.recent = Array.isArray(raw.recent) ? raw.recent.filter(hex).slice(0, 5) : [];
+  p.feel = Math.min(100, Math.max(0, p.feel)); p.recent = Array.isArray(raw.recent) ? raw.recent.filter(hex).slice(0, 5) : [];
   const good = (f: Fav) => !!f && [...PENS, "hl"].includes(f.pen) && hex(f.c) && typeof f.w === "number";
   p.favs = Array.isArray(raw.favs) && raw.favs.every(good) ? raw.favs.slice(0, FAVS_MAX) : DEFAULTS.favs;
   return p;

@@ -39,10 +39,10 @@ for (const [width, lang, dark] of [[375, "he", false], [1440, "he", true], [375,
     await expect(page.locator("#cheat-sheet")).toContainText("מופיע במבחן");
     await settle(page, 500); await shot("5sheet");
     await page.getByRole("button", { name: he ? "חזרה לפתקים" : /Back to/ }).click();
-    const notes = await demoTable<{ title: string; body: string }>(page, "notes");
+    const notes = await demoTable<{ id: string; title: string; body: string }>(page, "notes");
     const main = notes.find((n) => n.title.startsWith("מבני נתונים") && n.body.includes("השבוע"))!, sub = notes.find((n) => n.title === "עצי חיפוש" && n.body.includes("[!toggle]"))!;
     expect(main.body).toContain("[[עצי חיפוש]]"); expect(sub.body).not.toMatch(/<\/?(details|summary|aside)/);
-    await page.getByRole("complementary").locator("[data-note]", { hasText: "עצי חיפוש" }).last().click();
+    await page.locator(`[data-inside] [data-note="${sub.id}"]`).click();
     await page.getByRole("button", { name: he ? "קריאה" : "Read", exact: true }).click();
     await expect(page.locator("details.md-toggle summary").first()).toBeVisible();
     await page.locator("details.md-toggle summary").first().click();
@@ -69,7 +69,7 @@ for (const [width, lang, dark] of [[375, "he", true], [1440, "en", false]] as co
   await page.keyboard.press("Escape");
   const course = encodeURIComponent((await demoTable<{ courseId: string }>(page, "notes"))[0].courseId);
   await go(page, `#/notebooks/${course}`);
-  if (width < 1024) await page.getByRole("complementary", { name: he ? "תוכן המחברת" : "Notebook contents" }).locator("[data-note]").first().click();
+  await page.locator("[data-inside] [data-note]").first().click();
   await page.getByRole("button", { name: he ? "העתקה ל-Notion" : "Copy for Notion" }).click();
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toMatch(/^# /);
   await go(page, `#/course/${course}`);

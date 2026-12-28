@@ -1,5 +1,5 @@
 /** The ruler on the screen, and levelling handwriting that climbs. Pure; tests/samsungStudio.test.ts. */
-import { boxOf, round, transform, unionBox, type Ink, type Obj } from "./model";
+import { boxOf, transform, unionBox, type Ink, type Obj } from "./model";
 
 /** The middle of the ruler, its angle in degrees (clockwise) and half its width, all in one unit. */
 export interface Rule { x: number; y: number; deg: number; half: number }
@@ -37,15 +37,3 @@ export function level(list: Obj[]): Obj[] {
   const deg = slant(list), u = unionBox(list); if (!u || Math.abs(deg) < 0.25) return list;
   return list.map((o) => transform(o, { deg: -deg, cx: (u[0] + u[2]) / 2, cy: (u[1] + u[3]) / 2 }));
 }
-
-/** The part of a page that the enlarged writing area shows, in points. */
-export interface Region { x: number; y: number; w: number; h: number }
-const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(Math.max(a, b), v));
-/** The next stretch of the line: to the left when writing Hebrew. At the end of the line, the start of the next one. */
-export function advance(r: Region, pw: number, ph: number, rtl: boolean, row = r.h * 0.8): Region {
-  const end = rtl ? r.x <= 0.5 : r.x + r.w >= pw - 0.5; if (end) return nextLine(r, pw, ph, rtl, row);
-  return { ...r, x: round(clamp(r.x + (rtl ? -1 : 1) * r.w * 0.7, 0, pw - r.w)) };
-}
-export const nextLine = (r: Region, pw: number, ph: number, rtl: boolean, row = r.h * 0.8): Region => ({ ...r, x: round(rtl ? Math.max(0, pw - r.w) : 0), y: round(clamp(r.y + row, 0, ph - r.h)) });
-/** Did the writing get to where the frame should move on? */
-export const nearEnd = (r: Region, x: number, rtl: boolean) => (rtl ? x < r.x + r.w * 0.2 : x > r.x + r.w * 0.8);
