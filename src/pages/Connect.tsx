@@ -316,15 +316,13 @@ export function Connect() {
   // One click with the extension is the way on a computer. Everything else waits, folded, below it.
   const extFirst = !noKey && !blocked && !linkFirst && family !== "other";
   const [other, setOther] = useState(() => linkStarted || (!store && !hasExtension()));
-  // Firefox has no store page yet: a promise of one click with no button under it helps nobody, so the link comes first there.
-  const later = extFirst && !hasExt && family === "firefox" && !store;
-  const open = !extFirst || later || other;
+  const open = !extFirst || other;
   const host = (() => { try { return new URL(siteUrl).host; } catch { return ""; } })();
 
   const extPanel = (
       <section aria-labelledby="ext-install" className="space-y-3 rounded-2xl border border-brand-100 bg-brand-50 p-5">
         <div>
-          <h2 id="ext-install" className="text-lg font-bold text-slate-900">{t(later ? "connect.ext.later" : "connect.ext.title")}</h2>
+          <h2 id="ext-install" className="text-lg font-bold text-slate-900">{t("connect.ext.title")}</h2>
           <p className="text-sm text-slate-600">{t("connect.ext.body")}</p>
         </div>
         <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm font-medium text-slate-700">
@@ -393,7 +391,7 @@ export function Connect() {
           <p className="text-sm text-slate-700">{t("connect.signFirst.body")}</p>
           <Button type="button" className="min-h-12 w-full text-base" onClick={() => { window.open(`${site}${inst?.ssoWantsUrl}${encodeURIComponent(`${site}/my/`)}`, "_blank", "noopener"); setSignIn("opened"); }}>{t("connect.signFirst.open")}</Button>
         </section>}
-        {extFirst && !later && signIn !== "ask" && signIn !== "opened" && (hasExt ? (
+        {extFirst && signIn !== "ask" && signIn !== "opened" && (hasExt ? (
           <section data-ext-ready className="space-y-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-5">
             <p role="status" className="font-semibold text-emerald-800"><AppIcon n="checkCircle" /> {t("connect.ext.ready")}</p>
             <Button type="button" className="min-h-12 w-full text-base md:min-h-12" onClick={viaExtension} disabled={busy || noAddress}><AppIcon n="cap" /> {t("connect.viaUniversity")}</Button>
@@ -402,7 +400,7 @@ export function Connect() {
           </section>
         ) : extPanel)}
         {onPhone() && <button type="button" onClick={() => setSend(true)} className="min-h-11 w-full rounded-lg border border-slate-200 px-3 text-start text-sm font-medium text-brand-700 hover:bg-slate-50"><AppIcon n="send" /> {t("bridge.connectHint")}</button>}
-        {extFirst && !later && <button type="button" data-connect-other aria-expanded={open} onClick={() => setOther(!other)}
+        {extFirst && <button type="button" data-connect-other aria-expanded={open} onClick={() => setOther(!other)}
           className="flex min-h-11 w-full items-center gap-2 border-t border-slate-100 pt-2 text-start text-sm font-medium text-slate-600 hover:text-slate-900">
           <span className="min-w-0 flex-1">{t("connect.ext.other")}</span><AppIcon n="chevron" className={`transition ${open ? "rotate-180" : ""}`} /></button>}
         {open && <>
@@ -414,7 +412,6 @@ export function Connect() {
             </div>
           )}
           {!linkFirst && linkLogin}
-          {later && extPanel}
           {!noKey && <div>
             <span className="text-sm font-medium text-slate-700">{t("connect.otherMethods")}</span>
             {canPassword && <Tabs value={method} onChange={setMethod} items={[{ id: "password", label: t("connect.password") }, { id: "token", label: t("connect.token") }]} />}

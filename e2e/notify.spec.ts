@@ -14,6 +14,19 @@ for (const lang of ["he", "en"] as const) test(`computer (${lang}): a link opens
   void errors;
 });
 
+test.describe("Firefox", () => {
+  test.use({ userAgent: "Mozilla/5.0 (X11; Linux x86_64; rv:142.0) Gecko/20100101 Firefox/142.0", viewport: { width: 1280, height: 900 } });
+  test("the settings offer the extension from Firefox's own store", async ({ page, errors }) => {
+    await enterDemo(page, { lang: "en" });
+    await go(page, "#/settings#set-reminders");
+    const cta = page.locator('[data-notify="remind"]').getByRole("link", { name: "Install from Firefox Add-ons" });
+    await expect(cta).toHaveAttribute("href", "https://addons.mozilla.org/addon/havruta-moodle-connector/");
+    await expect(cta).toHaveAttribute("rel", "noopener noreferrer");
+    if (process.env.SHOTS) await page.locator('[data-notify="remind"]').screenshot({ path: `${process.env.SHOTS}/notify-ff.png` });
+    void errors;
+  });
+});
+
 test.describe("phone", () => {
   test.use({ userAgent: PHONE, viewport: { width: 375, height: 812 } });
   test("shows only what a phone can do, and connects nothing in the demo", async ({ page, errors }) => {

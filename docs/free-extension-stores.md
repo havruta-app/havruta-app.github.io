@@ -4,9 +4,9 @@
 |---|---|---|
 | Chrome Web Store | 0.12.1 באוויר (אושרה 26.12.2026) | https://chromewebstore.google.com/detail/edfgefcgefdhhhpdjkkhpiklbkmcogjo |
 | Edge Add-ons | 0.12.1 באוויר (אושרה 25.12.2026) | https://microsoftedge.microsoft.com/addons/detail/iaeccconmecafdjdhommklnacieoopig |
-| Firefox Add-ons | 0.12.1 בבדיקה (25.12.2026) | |
+| Firefox Add-ons | 0.12.1 באוויר (אושרה 28.12.2026) | https://addons.mozilla.org/addon/havruta-moodle-connector/ |
 
-כל הקישורים נמצאים בקובץ אחד: `src/moodle/extensionLinks.ts`. כשחנות מאשרת, שמים שם את הכתובת והכפתור מופיע לבד. כשעדכון גרסה מאושר, מעלים שם את הגרסה של אותה חנות ב-`STORE_VERSIONS`.
+כל הקישורים נמצאים בקובץ אחד: `src/moodle/extensionLinks.ts`. כשעדכון גרסה מאושר, מעלים שם את הגרסה של אותה חנות ב-`STORE_VERSIONS`.
 
 שתי חבילות, שתיהן נבנות ב-`npm run build` (סקריפט `tools/pack-extension.mjs`, מאותו קוד בדיוק). הגרסה נמצאת ב-`extension/manifest.json`:
 - **Chrome / Edge / Brave:** https://havruta-app.github.io/havruta-extension.zip (`background.service_worker`, בלי הגדרות Firefox).
@@ -65,15 +65,15 @@
 
 **הצהרת מידע (Firefox בלבד):** ב-`manifest.json` כתוב `required: none`, ו-`optional: websiteContent` להתראות לטלפון. Firefox מבקש את ההסכמה רק כשהסטודנט מחבר טלפון.
 
-## אחרי האישור
+## אחרי אישור של עדכון
 
-שמים את כתובת העמוד בחנות ב-`EDGE_ADDONS_URL` או ב-`FIREFOX_ADDONS_URL` (`src/moodle/extensionLinks.ts`).
+שלוש החנויות באוויר, והכתובות כבר ב-`src/moodle/extensionLinks.ts`. אחרי כל עדכון שאושר מעלים את הגרסה של אותה חנות ב-`STORE_VERSIONS`.
 
 ## התקנה ידנית בלי חנות (Load unpacked)
 
-למפתחים, ל-Firefox ולרשתות שחוסמות את החנות. באתר היא מקופלת מתחת לכפתור החנות ("התקנה ידנית / מפתחים"): שלושה צעדים עם ציורים, כפתור הורדה, כפתור העתקה של כתובת עמוד התוספים (`chrome://extensions`, `edge://extensions`, `brave://extensions`), ובדיקה חיה שמזהה לבד שהתוסף הותקן. אם מותקן גם העותק מהחנות, מסירים אותו קודם.
+למפתחים ולרשתות שחוסמות את החנות. באתר היא מקופלת מתחת לכפתור החנות ("התקנה ידנית / מפתחים"): שלושה צעדים עם ציורים, כפתור הורדה, כפתור העתקה של כתובת עמוד התוספים (`chrome://extensions`, `edge://extensions`, `brave://extensions`), ובדיקה חיה שמזהה לבד שהתוסף הותקן. אם מותקן גם העותק מהחנות, מסירים אותו קודם.
 מ-0.6.0 התוסף נכנס מיד גם ללשוניות חברותא שכבר פתוחות (בלי לרענן את הדף).
-ב-Firefox: `about:debugging#/runtime/this-firefox` ← "Load Temporary Add-on" ← בוחרים את ה-zip. ההתקנה זמנית עד סגירת הדפדפן, עד שהחנות של Firefox תאשר.
+ב-Firefox: `about:debugging#/runtime/this-firefox` ← "Load Temporary Add-on" ← בוחרים את ה-zip. ההתקנה זמנית, עד סגירת הדפדפן. להתקנה קבועה מתקינים מהחנות.
 
 ## מה התוסף יודע לטפל בו (0.6.0)
 - הפניה של Moodle ל-`<scheme>://token=…` (גם scheme שהמוסד כופה).

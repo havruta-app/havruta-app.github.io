@@ -44,14 +44,25 @@ for (const v of [{ lang: "he", w: 1280, cta: "התקן תוסף מ-Chrome Web St
 
 test.describe("Firefox", () => {
   test.use({ userAgent: "Mozilla/5.0 (X11; Linux x86_64; rv:142.0) Gecko/20100101 Firefox/142.0" });
-  test("says the store is coming, with the manual package and the link login", async ({ page }) => {
-    await toConnect(page, "en");
-    await expect(page.getByText(/coming soon to the Firefox store/)).toBeVisible();
-    await expect(page.locator("#link-login")).toBeVisible(); // nothing to install in one click yet, so the other way is open
-    await expect(page.locator(`a[href="${STORE}"]`)).toHaveCount(0);
-    await page.getByText("Manual / Developer install (ZIP)").click();
-    await expect(page.locator('a[href$=".zip"]')).toHaveAttribute("href", "./havruta-extension-firefox.zip");
-  });
+  for (const v of [{ lang: "he", w: 1280, cta: "התקן תוסף מ-Firefox Add-ons", manual: "התקנה ידנית / מפתחים (ZIP)" }, { lang: "en", w: 375, cta: "Install from Firefox Add-ons", manual: "Manual / Developer install (ZIP)" }] as const) {
+    test(`one click from Firefox Add-ons, the ZIP folded away (${v.lang}, ${v.w}px)`, async ({ page }) => {
+      await page.setViewportSize({ width: v.w, height: 900 });
+      await toConnect(page, v.lang);
+      const cta = page.getByRole("link", { name: v.cta });
+      await expect(cta).toHaveAttribute("href", "https://addons.mozilla.org/addon/havruta-moodle-connector/");
+      await expect(cta).toHaveAttribute("target", "_blank");
+      await expect(cta).toHaveAttribute("rel", "noopener noreferrer");
+      await expect(page.getByText(/coming soon|בקרוב/i)).toHaveCount(0);
+      await expect(page.locator(`a[href="${STORE}"]`)).toHaveCount(0);
+      await expect(page.locator("#link-login")).toHaveCount(0); // folded, like in Chrome and Edge
+      const zip = page.locator('a[href$=".zip"]');
+      await expect(zip).toBeHidden();
+      expect(await fits(page)).toBe(true);
+      if (process.env.EXT_SHOTS) await page.screenshot({ path: `${process.env.EXT_SHOTS}/ff-${v.lang}.png` });
+      await page.getByText(v.manual).click();
+      await expect(zip).toHaveAttribute("href", "./havruta-extension-firefox.zip");
+    });
+  }
 });
 
 test.describe("phone", () => {

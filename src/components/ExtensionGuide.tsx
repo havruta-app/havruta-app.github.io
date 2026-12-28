@@ -41,7 +41,7 @@ function StepArt({ n }: { n: 1 | 2 | 3 }) {
   );
 }
 
-/** Installing from a ZIP, for developers, Firefox (until its store) and networks that block the store. */
+/** Installing from a ZIP, for developers and networks that block the store. */
 function ManualInstall({ onInstall }: { onInstall?: () => void }) {
   const { t } = useTranslation();
   const [browser, setBrowser] = useState<Browser>(guessBrowser);
@@ -123,7 +123,7 @@ export function ExtensionGuide({ onDetected, onInstall, needs = "0.1.0", bare }:
         {!(old && !inStore) && <a href={store.url} target="_blank" rel="noopener noreferrer" onClick={() => { setClicked(true); onInstall?.(); }}
           className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand-700 px-4 py-2 text-center text-base font-semibold text-white hover:bg-brand-800"><AppIcon n="puzzle" /> {t(`extGuide.install.${store.id}`)}</a>}
         {!old && <p className="text-xs text-slate-600">{t(store.id === "chrome" ? "extGuide.works" : "extGuide.worksOther")}</p>}
-      </>) : <p className="text-sm text-slate-700">{t(isTestSite() ? "extGuide.testSite" : "extGuide.ffSoon")}</p>}
+      </>) : <p className="text-sm text-slate-700">{t("extGuide.testSite")}</p>}
       {old && inStore && <p className="text-xs text-slate-600">{t("extGuide.updateReady")}</p>}
       {store && !inStore && <p className="text-xs text-amber-800">{t("extGuide.notInStore", { needs, store: storeVersion(family) })}</p>}
       {!old && (store || clicked) && <p aria-live="polite" className="flex items-center gap-2 text-xs text-slate-500">

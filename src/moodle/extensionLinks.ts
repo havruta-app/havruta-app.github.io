@@ -1,13 +1,11 @@
 /**
  * Where the browser extension is installed from. The only place in the app with these addresses.
- * When a store approves the extension, put its address here: the buttons appear by themselves.
  */
 import { extensionOutdated } from "./extension";
 
 export const CHROME_WEB_STORE_URL = "https://chromewebstore.google.com/detail/edfgefcgefdhhhpdjkkhpiklbkmcogjo";
 export const EDGE_ADDONS_URL: string = "https://microsoftedge.microsoft.com/addons/detail/iaeccconmecafdjdhommklnacieoopig";
-/** In review. */
-export const FIREFOX_ADDONS_URL: string = "";
+export const FIREFOX_ADDONS_URL: string = "https://addons.mozilla.org/addon/havruta-moodle-connector/";
 /** The version live in each store. Raise it once that store approves an update: features that need a newer one say so until then. */
 export const STORE_VERSIONS: Record<Store["id"], string> = { chrome: "0.12.1", edge: "0.12.1", firefox: "0.12.1" };
 /** The first version that works where Moodle gives the key only right after a login (Haifa): it logs in again by itself. */
@@ -31,7 +29,7 @@ export function browserFamily(ua = navigator.userAgent, touchPoints = navigator.
 
 export type Store = { id: "chrome" | "edge" | "firefox"; url: string };
 
-/** The one-click store for this browser, or null when there is none yet. */
+/** The one-click store for this browser, or null where the extension can't be installed from one (phones, Safari, the test site). */
 export function storeFor(family: BrowserFamily, urls = { chrome: CHROME_WEB_STORE_URL, edge: EDGE_ADDONS_URL, firefox: FIREFOX_ADDONS_URL }): Store | null {
   if (isTestSite()) return null;
   if (family === "firefox") return urls.firefox ? { id: "firefox", url: urls.firefox } : null;

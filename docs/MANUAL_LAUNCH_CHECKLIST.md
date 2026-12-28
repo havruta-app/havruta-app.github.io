@@ -54,11 +54,10 @@ When a friend tries, ask them to press **Settings → Moodle check → Copy repo
 The extension is optional (connecting without it works on desktop, and phones pair by QR).
 
 1. **Chrome Web Store**: ✅ live, version 0.12.1: https://chromewebstore.google.com/detail/edfgefcgefdhhhpdjkkhpiklbkmcogjo
-   - After each approved update raise `STORE_VERSIONS.chrome` in `src/moodle/extensionLinks.ts`.
 2. **Edge Add-ons**: ✅ live, version 0.12.1: https://microsoftedge.microsoft.com/addons/detail/iaeccconmecafdjdhommklnacieoopig
-3. **Firefox Add-ons**: 0.12.1 in review since December 25, 2026.
+3. **Firefox Add-ons**: ✅ live, version 0.12.1 (approved December 28, 2026): https://addons.mozilla.org/addon/havruta-moodle-connector/
 
-When Firefox approves it, put the address in `FIREFOX_ADDONS_URL` (same file) and the button appears.
+After each approved update raise that store's version in `STORE_VERSIONS` (`src/moodle/extensionLinks.ts`).
 
 ## 6. Google Calendar sync scope
 

@@ -5,7 +5,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { getKV, setKV } from "../db/db";
 import { checkReminders, enable, reminderSettings } from "../reminders";
 import { isDemo } from "../demo/mode";
-import { browserFamily } from "../moodle/extensionLinks";
+import { browserFamily, storeFor } from "../moodle/extensionLinks";
 import type { ExtStatus } from "../reminders/viaExtension";
 import { Alert, Button, Card, Input, formatDate } from "./ui";
 import { AppIcon, type IconName } from "./ui/AppIcons";
@@ -31,7 +31,7 @@ function Row({ id, icon, state, children, action }: { id: string; icon: IconName
 
 export default function NotifyCenter() {
   const { t, i18n } = useTranslation();
-  const computer = browserFamily() !== "other";
+  const computer = browserFamily() !== "other", store = storeFor(browserFamily());
   const kv = useLiveQuery(async () => ({
     open: (await reminderSettings()).enabled && typeof Notification !== "undefined" && Notification.permission === "granted",
     remind: await getKV("remind.ext", false), watch: await getKV("remind.watch", false), phone: await getKV("remind.phone", false), last: await getKV("gcal.lastSync", 0), since: await getKV("push.since", 0),
@@ -77,7 +77,9 @@ export default function NotifyCenter() {
           {cal.last > 0 && <p className="mt-1">{cal.changed ? t("notify.calendar.behind", { count: cal.changed }) : t("notify.calendar.fresh", { date: formatDate(cal.last, i18n.language) })}</p>}
         </Row>
         {computer ? <>
-          <Row id="remind" icon="clock" state={kv.remind ? "on" : "off"} action={toggle("remind")}>{t("notify.remind.body")}{needs}</Row>
+          <Row id="remind" icon="clock" state={kv.remind ? "on" : "off"} action={toggle("remind")}>{t("notify.remind.body")}{needs}
+            {needs && store && <a href={store.url} target="_blank" rel="noopener noreferrer" className="act mt-1">{t(`extGuide.install.${store.id}`)}</a>}
+          </Row>
           <Row id="watch" icon="search" state={kv.watch ? "on" : "off"} action={toggle("watch")}>
             {t("notify.watch.body")}{needs}
             {kv.watch && ext && ext !== "none" && <p className="mt-1">{ext.checkedAt ? t("notify.watch.checked", { date: formatDate(ext.checkedAt, i18n.language) }) : t(ext.watching ? "notify.watch.soon" : "notify.watch.nothing")}</p>}

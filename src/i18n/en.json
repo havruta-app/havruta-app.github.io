@@ -233,8 +233,7 @@
       "safe": "Your password stays with the university",
       "ready": "Extension active · one-click sign-in",
       "other": "Connect without the extension: copy a link or a token",
-      "later": "Coming soon: connect in one click",
-      "elsewhere": "One click in Chrome or Edge",
+      "elsewhere": "One click in Chrome, Edge or Firefox",
       "elsewhereBody": "There, an extension connects your Moodle for you. You can also go on here by copying a link.",
       "copyAddress": "Copy the address"
     },
@@ -2687,7 +2686,7 @@
     "s3": "Click \"Load unpacked\" and pick the folder",
     "s3b": "Pick the folder from step 1. That's it, the extension is installed.",
     "s3ff": "Click \"Load Temporary Add-on\" and pick the ZIP",
-    "s3ffb": "In Firefox it stays until you close the browser. The permanent version comes once Firefox's store approves it.",
+    "s3ffb": "In Firefox, an extension installed by hand stays until you close the browser. For a permanent one, install it from the store.",
     "waiting": "Waiting for the extension… this page notices it by itself when you're done.",
     "found": "The extension is installed and connected. You can log in with your institution's SSO.",
     "install": {
@@ -2698,8 +2697,7 @@
     "works": "Free. Works in Chrome, Edge, Brave and Arc. In the store press \"Add to Chrome\"; updates arrive by themselves.",
     "worksOther": "Free, and updates arrive by themselves.",
     "refresh": "Installed it and the page hasn't noticed yet? Wait a few seconds, then refresh the page if needed.",
-    "ffSoon": "The extension is coming soon to the Firefox store. Until then you can connect without it, by copying the link, or install the manual package.",
-    "computerOnly": "The extension is installed on a computer, in Chrome, Edge, Brave or Arc.",
+    "computerOnly": "The extension is installed on a computer, in Chrome, Edge, Firefox, Brave or Arc.",
     "manual": "Manual / Developer install (ZIP)",
     "manualNote": "If you installed the extension from the store, remove it before installing by hand, so that two copies do not run together.",
     "notInStore": "This needs version {{needs}} of the extension. The store has {{store}} for now, and the extension will update by itself once the new one is approved. Until then you can install it by hand.",
@@ -6533,7 +6531,7 @@
     "steps": {
       "install": {
         "title": "Open on the computer and add the extension",
-        "body": "One click in the Chrome Web Store."
+        "body": "One click in your browser's extension store."
       },
       "login": {
         "title": "Sign in to Moodle",

@@ -130,6 +130,6 @@
 
 - [ ] **Google Drive:** בדיקה שהאפליקציה ב-Google Cloud במצב **In production** (Google Auth Platform ← Audience). במצב Testing, רק משתמשי בדיקה יכולים להתחבר.
 - [ ] **Dropbox:** הוספת ההרשאה `sharing.write`, אם רוצים צירוף קבצים מ-Dropbox. עד 500 משתמשים אין צורך באישור.
-- [ ] **תוסף הדפדפן (לא חובה):** לפרסם בחינם ב-Edge Add-ons וב-Firefox Add-ons (ראו `docs/free-extension-stores.md`).
+- [x] **תוסף הדפדפן (לא חובה):** באוויר ב-Chrome Web Store, ב-Edge Add-ons וב-Firefox Add-ons (ראו `docs/free-extension-stores.md`).
 - [ ] **בדיקה בטלפון:** לפתוח את הקישור, להוסיף למסך הבית ולוודא שהאייקון ושם "חברותא" מופיעים.
 - [ ] **שם משתמש:** לבדוק שהשם פנוי באינסטגרם ובטיקטוק, למשל `havruta.app` או `chavruta.study`.

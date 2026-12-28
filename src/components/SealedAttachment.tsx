@@ -1,8 +1,13 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Attachment } from "../db/db";
 import { SEALED_LIMIT, directUrls, openSealed, openedBlob, viaExtensionUrl, type Opened } from "../social/sealedFile";
+import { browserFamily } from "../moodle/extensionLinks";
 import { AppIcon } from "./ui/AppIcons";
+
+const ExtensionGuide = lazy(() => import("./ExtensionGuide").then((m) => ({ default: m.ExtensionGuide })));
+/** The first extension version that brings these files. */
+const OPENS_SEALED = "0.10.0";
 
 const formatSize = (n: number) => (n > 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 
@@ -12,7 +17,7 @@ export function SealedAttachment({ a }: { a: Attachment & { sealed: NonNullable<
   const [state, setState] = useState<"idle" | "busy" | "manual" | "done" | "error">("idle");
   const [err, setErr] = useState("");
   const [view, setView] = useState<{ url: string; inline: boolean; name: string; type: string } | null>(null);
-  const [oldExt, setOldExt] = useState(false);
+  const [needsExt, setNeedsExt] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
   useEffect(() => () => { if (view) URL.revokeObjectURL(view.url); }, [view]);
 
@@ -39,8 +44,8 @@ export function SealedAttachment({ a }: { a: Attachment & { sealed: NonNullable<
     const drive = viaExtensionUrl(a.url);
     if (drive) try {
       const x = await import("../moodle/extension");
-      const has = await x.detectExtension(), old = has && x.extensionOutdated(x.extensionVersion(), "0.10.0");
-      setOldExt(old);
+      const has = await x.detectExtension(), old = has && x.extensionOutdated(x.extensionVersion(), OPENS_SEALED);
+      setNeedsExt(!has || old);
       if (has && !old) {
         // The first time, the extension's own page asks for this one address.
         await x.requestFileAccess(new URL(drive).origin, 3 * 60_000, "cloud");
@@ -62,12 +67,15 @@ export function SealedAttachment({ a }: { a: Attachment & { sealed: NonNullable<
       {state === "manual" && (
         <div className="max-w-md rounded-lg border border-slate-200 bg-white p-2 text-xs text-slate-700">
           <p>{t("sealed.manual")}</p>
-          {oldExt && <p className="mt-1 text-slate-500"><AppIcon n="puzzle" /> {t("sealed.newer")}</p>}
           <div className="mt-1 flex flex-wrap gap-2">
             <a href={a.url} target="_blank" rel="noopener noreferrer nofollow" className="act">1. {t("sealed.download")}</a>
             <button type="button" className="act" onClick={() => picker.current?.click()}>2. {t("sealed.pick")}</button>
             <input ref={picker} type="file" accept=".hvenc,application/octet-stream" hidden onChange={(e) => fromFile(e.target.files?.[0])} />
           </div>
+          {needsExt && browserFamily() !== "other" && <div className="mt-2 space-y-2">
+            <p className="text-slate-500"><AppIcon n="puzzle" /> {t("sealed.newer")}</p>
+            <Suspense fallback={null}><ExtensionGuide needs={OPENS_SEALED} /></Suspense>
+          </div>}
         </div>
       )}
       {state === "error" && <p className="text-xs text-red-700"><AppIcon n="alert" /> {err}</p>}
