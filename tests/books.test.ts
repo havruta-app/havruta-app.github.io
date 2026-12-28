@@ -58,7 +58,7 @@ describe("notebooks and folders", () => {
     await db.delete(); const old = new Dexie(db.name); old.version(14).stores({ notes: "id, courseId, updatedAt", myFiles: "id, courseId, addedAt, path", kv: "key", flashcards: "id, courseId, due" }); await old.open();
     const n = { id: "n1", courseId: "ds", title: "א", body: "[[ב]]", tags: ["t"], folder: "L/1", versions: [{ at: 1, body: "v" }], createdAt: 1, updatedAt: 1 }, f = { ...pdf("aaaaaaaa"), blob: undefined };
     await old.table("notes").bulkPut([n, { ...n, id: "n2", title: "ב", body: "" }]); await old.table("myFiles").put(f); await old.table("kv").put({ key: "notes.folders", value: { ds: ["E"] }, updatedAt: 1 }); await old.table("flashcards").put({ id: "c", courseId: "ds", due: 1, sourceNoteId: "n1" }); old.close();
-    await db.open(); expect(db.verno).toBe(15); expect(await db.notes.get("n1")).toEqual(n); expect((await db.myFiles.get("aaaaaaaa"))!.name).toBe(f.name); expect((await notesIn("ds")).length).toBe(2); expect(await folderPaths("ds")).toEqual(["E", "L", "L/1"]);
+    await db.open(); expect(db.verno).toBe(16); expect(await db.notes.get("n1")).toEqual(n); expect((await db.myFiles.get("aaaaaaaa"))!.name).toBe(f.name); expect((await notesIn("ds")).length).toBe(2); expect(await folderPaths("ds")).toEqual(["E", "L", "L/1"]);
     const all = await db.notes.toArray(); expect(linksTo(all, all[1]).map((x) => x.id)).toEqual(["n1"]); expect((await db.flashcards.get("c"))!.sourceNoteId).toBe("n1"); expect(await db.notebooks.count()).toBe(0);
   });
   it("notebooks travel with the backup, and an older backup without them is accepted", async () => {

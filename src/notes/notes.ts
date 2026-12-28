@@ -20,6 +20,10 @@ export interface Note {
   createdAt: number;
   updatedAt: number;
   deleted?: boolean;
+  /** This is the other version of a note that was written on two devices at once (sync/merge.ts): of which note, from which device, and when it was found. */
+  conflictOf?: string; conflictDeviceName?: string; conflictDeviceId?: string; conflictDetectedAt?: number;
+  /** The device whose version stayed in the note itself. */
+  conflictKeptName?: string; conflictKeptId?: string;
 }
 
 export const MAX_VERSIONS = 20;
