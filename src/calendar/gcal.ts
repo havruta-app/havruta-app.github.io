@@ -11,7 +11,8 @@ import { termAt, termDates } from "../schedule/semesterDates";
 
 export const GCAL_SCOPE = "https://www.googleapis.com/auth/calendar.app.created";
 const API = "https://www.googleapis.com/calendar/v3";
-const CAL_KEY = "gcal.calendarId";
+/** Our calendar in Google. It travels with the backup and with the pairing QR: the narrow permission we ask for cannot list calendars, so a device that does not know it would make another. */
+export const CAL_KEY = "gcal.calendarId";
 const IDS_KEY = "gcal.eventIds";
 export const GCAL_NAME = "חברותא (Havruta)";
 
@@ -93,7 +94,7 @@ export async function patient(send: () => Promise<Response>, waitMs = 800): Prom
   }
 }
 
-async function calendarId(token: string, tz: string): Promise<string> {
+async function calendarId(token: string, tz: string, onCreated?: () => Promise<unknown>): Promise<string> {
   const saved = await getKV<string>(CAL_KEY, "");
   if (saved) {
     const r = await patient(() => call(token, `/calendars/${encodeURIComponent(saved)}`));
@@ -105,6 +106,7 @@ async function calendarId(token: string, tz: string): Promise<string> {
   const id = (await r.json()).id as string;
   await setKV(CAL_KEY, id);
   await setKV(IDS_KEY, []);
+  await onCreated?.().catch((e) => console.warn("calendar id", e)); // the calendar itself is fine
   return id;
 }
 
@@ -138,9 +140,9 @@ export async function calendarState(): Promise<{ last: number; changed: number }
 }
 
 /** Push everything for the next ~4 months. Returns how many events were written and removed. */
-export async function syncToGoogle(token: string, opts: { deadlinePrefix: string; onProgress?: (done: number, total: number) => void }): Promise<{ written: number; removed: number; failed: number }> {
+export async function syncToGoogle(token: string, opts: { deadlinePrefix: string; /** Right after a new calendar was made: the moment to tell the other devices. */ onCreated?: () => Promise<unknown>; onProgress?: (done: number, total: number) => void }): Promise<{ written: number; removed: number; failed: number }> {
   const s = await gather(opts.deadlinePrefix), { tz, events } = s;
-  const cal = encodeURIComponent(await calendarId(token, tz));
+  const cal = encodeURIComponent(await calendarId(token, tz, opts.onCreated));
   const ids = await Promise.all(events.map((e) => eventId(e.key)));
   let done = 0, written = 0;
   const failed: string[] = [];

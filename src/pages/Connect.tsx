@@ -43,12 +43,14 @@ const intoView = (el: HTMLElement | null) => el?.scrollIntoView({ block: "center
 export function Connect() {
   const [FIRST] = useState(() => INSTITUTIONS.find((i) => i.id === pickedOnMap()) ?? INSTITUTIONS.find((i) => i.id === `il-${cameFrom()}`) ?? INSTITUTIONS[0]);
   const byAddress = pickedOnMap() === "custom";
+  // Nothing says where they study: ask first, instead of showing the steps of some other university.
+  const [picked, setPicked] = useState(() => byAddress || FIRST.id === pickedOnMap() || FIRST.id === `il-${cameFrom()}` || hasReconnect() || !!pendingLinkLogin());
   const { t, i18n } = useTranslation();
   const [send, setSend] = useState(false);
   const lang = i18n.language as "he" | "en";
   const [instId, setInstId] = useState(byAddress ? "custom" : FIRST.id);
   const inst = INSTITUTIONS.find((i) => i.id === instId);
-  // On a phone the easier way comes first, once: from a computer, or a code or backup from it. Connecting here stays one tap away.
+  // On a phone, once: go on here, or use a computer (or a code or backup from it).
   const [bridge, setBridge] = useState(() => onPhone() && !staysOnPhone() && !hasReconnect() && (byAddress || !FIRST.passwordFirst));
   const [join, setJoin] = useState(false); // a backup was found: its code is asked for here
   const google = useLiveQuery(() => gdrive.available(), [], false);
@@ -127,7 +129,7 @@ export function Connect() {
   const onInstall = () => { step("connect-install", instName); track("onboarding", "desktop-extension-click"); };
 
   function choose(id: string) {
-    setInstId(id); setSignIn("");
+    setInstId(id); setSignIn(""); setPicked(true);
     const i = INSTITUTIONS.find((x) => x.id === id);
     setSiteUrl(i ? resolveBaseUrl(i) : "https://");
     setMethod(i?.auth.includes("password") ? "password" : "token");
@@ -351,7 +353,8 @@ export function Connect() {
       <form onSubmit={submit} className="space-y-4">
         <h1 className="text-2xl font-extrabold">{t("connect.title")}</h1>
         <Field label={t("connect.institution")}>
-          <Select value={instId} onChange={(e) => { choose(e.target.value); step("connect-pick", e.target.value); }}>
+          <Select value={picked ? instId : ""} onChange={(e) => { choose(e.target.value); step("connect-pick", e.target.value); }}>
+            {!picked && <option value="" disabled>{t("connect.pickFirst")}</option>}
             {byCountry.map(([country, list]) => (
               <optgroup key={country} label={country === "XX" ? "Demo" : new Intl.DisplayNames([lang], { type: "region" }).of(country) ?? country}>
                 {list.map((i) => <option key={i.id} value={i.id}>{i.name[lang]}{i.verified ? "" : ` (${t("connect.experimental")})`}</option>)}
@@ -360,6 +363,7 @@ export function Connect() {
             <option value="custom">{t("connect.custom")}</option>
           </Select>
         </Field>
+        {picked ? <>
         {inst?.verified && !editUrl && siteUrl === resolveBaseUrl(inst) ? (
           <div className="-mt-2 text-xs text-slate-500">
             <p><bdi dir="ltr">{host}</bdi> · <button type="button" className="act" onClick={() => setEditUrl(true)}>{t("connect.changeUrl")}</button></p>
@@ -438,6 +442,7 @@ export function Connect() {
           <Button type="button" variant="ghost" onClick={() => go("courses")}>{t("connect.solo")}</Button>
         </div>
         {passwordFirst && linkLogin}
+        </> : <Button type="button" variant="ghost" onClick={() => go("courses")}>{t("connect.solo")}</Button>}
         {!isDemo() && <div className="border-t border-slate-100 pt-3 text-sm">
           <p className="text-slate-600">{t("pair.connectHint")} {onPhone()
             ? <button type="button" onClick={() => { setBridge(true); scrollTo(0, 0); }} className="act"><AppIcon n="qr" /> {t("bridge.scanLink")}</button>

@@ -5,5 +5,5 @@ import Bridge, { linkOnly, phoneIsFine } from "./Bridge";
 
 export default function ToComputer({ onClose, onHere, institution }: { onClose: () => void; onHere?: () => void; institution?: string }) {
   const { t } = useTranslation();
-  return <Modal title={t(!phoneIsFine(institution) && linkOnly(institution) ? "bridge.titleLink" : "bridge.title")} onClose={onClose}><Bridge inDialog institution={institution} onHere={onHere} /></Modal>;
+  return <Modal title={t(onHere ? "bridge.titleHere" : !phoneIsFine(institution) && linkOnly(institution) ? "bridge.titleLink" : "bridge.title")} onClose={onClose}><Bridge inDialog institution={institution} onHere={onHere} /></Modal>;
 }

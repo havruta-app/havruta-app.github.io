@@ -5,7 +5,8 @@ Havruta has no server. Everything runs in the student's browser, and the only pa
 ## 1. The vault (tokens and keys on the device)
 
 - **What it holds:** Moodle tokens (`moodle:<account>`), AI keys (`llm:*`), the Nostr identity (`nostr:sk`), the TURN password (`turn`) and, on the owner's device only, the admin key (`admin-nostr-sk`).
-- **How:** a random AES-GCM-256 data key encrypts every secret. That key is wrapped with a key derived from the PIN by PBKDF2-SHA256 (310,000 iterations, random salt). The PIN is never stored. The data key is held in memory only while the vault is open.
+- **How:** a random AES-GCM-256 data key encrypts every secret. That key is wrapped with a key derived from the PIN by PBKDF2-SHA256 (310,000 iterations, random salt). The PIN is never stored. The data key is held in memory only while the vault is open, unless the student chose the next option.
+- **Remember on this device (optional, off by default):** the data key is also stored in IndexedDB (`vault.device`), sealed with a non-extractable AES-GCM key that the browser keeps for this site. A reload then opens without the PIN. It gives up the protection against someone who holds the unlocked device or copies the whole browser profile. "Log out" clears it at once (a flag in `localStorage` decides, so a closed page cannot leave it on), and the next entry needs the PIN. It never goes into a backup or a QR.
 - **Recovery key (optional):** wraps the same data key a second time under a random recovery code. The code is shown once and never stored.
 - **Not protected against:** malware or a malicious extension on the unlocked device, and a weak PIN against someone who copies the IndexedDB files and tries PINs offline.
 
@@ -16,7 +17,8 @@ Havruta has no server. Everything runs in the student's browser, and the only pa
 - **Vault backup (optional):** the encrypted vault blob, which still needs the PIN to open.
 - **Not sealed:** everything else, including each group's symmetric key, is plain JSON in the student's own cloud folder. Whoever opens that cloud account can read it.
 - **Two devices, two codes:** a vault is recognised by its first salt (`meta.id`). When the cloud holds a vault or sealed grades made with another code, sync leaves both exactly as they are and shows `JoinVault`: entering that code re-seals this device's secrets under the shared key (`adopt` in `src/crypto/vaultJoin.ts`). Replacing them needs an explicit confirmation.
-- **Never in a backup:** the admin key (`admin-*`), device-local settings (cloud sign-in, reminder state, pairing nonces).
+- **Google sign-in:** the access Google gives for about an hour is kept in the vault as `device:gdrive-access`, so a refresh does not open Google's window again. It never leaves the device, is dropped on disconnect or when Google refuses it, and there is no longer-lived key.
+- **Never in a backup:** the admin key (`admin-*`), short sign-ins (`device:*`), device-local settings (cloud sign-in, reminder state, pairing nonces).
 - **Merge safety:** tombstones stop deleted items from coming back. A backup from a newer schema version is refused rather than merged.
 
 ## 3. Pairing a phone (QR)

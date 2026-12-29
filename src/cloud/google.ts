@@ -5,7 +5,7 @@
  */
 import { GCAL_SCOPE, syncToGoogle } from "../calendar/gcal";
 import { setActiveProvider, syncNow } from ".";
-import { adoptToken, DRIVE_SCOPE, gdrive, googleToken } from "./gdrive";
+import { adoptToken, DRIVE_SCOPE, forget, gdrive, googleToken } from "./gdrive";
 
 export type GoogleStep = "signin" | "backup" | "calendar";
 export interface GoogleResult { account: string; pulled: boolean; foreign: boolean; /** How many events were written. */ events: number | "denied" | "failed" }
@@ -22,7 +22,7 @@ export async function connectGoogle(o: { deadlinePrefix: string; again?: boolean
   if (r.scope.includes(GCAL_SCOPE)) {
     o.onStep?.("calendar");
     // The backup is already safe: a calendar hiccup must not look like the whole thing failed.
-    try { events = (await syncToGoogle(r.token, { deadlinePrefix: o.deadlinePrefix })).written; } catch (e) { events = "failed"; console.warn("calendar", e); }
+    try { events = (await syncToGoogle(r.token, { deadlinePrefix: o.deadlinePrefix, onCreated: () => syncNow(gdrive) })).written; } catch (e) { events = "failed"; if (/GCAL_40[13]/.test((e as Error).message)) await forget(); console.warn("calendar", e); }
   }
   return { account, pulled, foreign: !!foreign, events };
 }

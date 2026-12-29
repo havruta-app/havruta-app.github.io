@@ -1,7 +1,7 @@
 /**
- * From the phone to the computer. Most people meet Havruta on a phone, but the extension that connects Moodle in one
- * click lives in a computer's browser. This card gets the address there and brings the result back here (QR, or the
- * backup in Google Drive). It never blocks: the demo and connecting from the phone are always one tap away.
+ * Connecting from a phone: go on right here (one copied link, or a password), or use a computer, where the extension does
+ * it in one click. For the second, this card gets the address there and brings the result back here (QR, or the backup in
+ * Google Drive). Opened as "send to my computer" (no onHere) it shows only the computer.
  */
 import { lazy, Suspense, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -59,9 +59,17 @@ export default function Bridge({ onHere, onDemo, onRestore, inDialog, institutio
   }
   return (
     <div data-bridge className="space-y-5">
-      {!inDialog && <h1 className="text-balance text-2xl font-extrabold leading-tight text-slate-900">{t(copyOnly ? "bridge.titleLink" : "bridge.title")}</h1>}
-      <p className="text-sm leading-relaxed text-slate-600">{t(fine ? "bridge.whyEither" : copyOnly ? "bridge.whyLink" : "bridge.why")}</p>
-      {fine && onHere && <Button className="min-h-12 w-full text-base" onClick={onHere}><AppIcon n="key" /> {t("bridge.hereNow")}</Button>}
+      {!inDialog && <h1 className="text-balance text-2xl font-extrabold leading-tight text-slate-900">{t(onHere ? "bridge.titleHere" : copyOnly ? "bridge.titleLink" : "bridge.title")}</h1>}
+      {onHere ? <>
+        <div className="space-y-2">
+          <Button className="min-h-12 w-full text-base" onClick={onHere}><AppIcon n={fine ? "key" : "phone"} /> {t("bridge.hereNow")}</Button>
+          <p className="text-sm leading-relaxed text-slate-600">{t(fine ? "bridge.whyEither" : "bridge.hereHow")}{!fine && !from(institution) && ` ${t("bridge.hereNote")}`}</p>
+        </div>
+        <div className="border-t border-slate-100 pt-4">
+          <h2 className="font-bold text-slate-900">{t("bridge.nearby")}</h2>
+          <p className="text-sm leading-relaxed text-slate-600">{t(copyOnly ? "bridge.whyLink" : "bridge.why")}</p>
+        </div>
+      </> : <p className="text-sm leading-relaxed text-slate-600">{t(fine ? "bridge.whyEither" : copyOnly ? "bridge.whyLink" : "bridge.why")}</p>}
       <ol className="relative space-y-4">
         {steps(copyOnly).map(([icon, k], i) => (
           <li key={k} className="relative flex gap-3">
@@ -73,7 +81,7 @@ export default function Bridge({ onHere, onDemo, onRestore, inDialog, institutio
       </ol>
       <div className="flex gap-2">
         <a href={whatsappUrl(`${t("bridge.message")}\n${link}`)} target="_blank" rel="noopener noreferrer" onClick={() => count("whatsapp")}
-          className={`flex min-h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-xl px-3 py-2 text-center text-[15px] font-semibold leading-snug transition active:scale-[0.98] ${fine ? "border border-slate-200 text-slate-800" : "bg-brand-700 text-white hover:bg-brand-800"}`}><AppIcon n="chat" /> {t("bridge.whatsapp")}</a>
+          className={`flex min-h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-xl px-3 py-2 text-center text-[15px] font-semibold leading-snug transition active:scale-[0.98] ${onHere || fine ? "border border-slate-200 text-slate-800" : "bg-brand-700 text-white hover:bg-brand-800"}`}><AppIcon n="chat" /> {t("bridge.whatsapp")}</a>
         <button type="button" onClick={() => void pass()} aria-label={t(canShare ? "bridge.share" : "bridge.copy")} title={t(canShare ? "bridge.share" : "bridge.copy")}
           className="grid min-h-12 w-12 shrink-0 place-items-center rounded-xl border border-slate-200 text-lg text-slate-700 transition hover:bg-slate-50 active:scale-[0.98]"><AppIcon n={canShare ? "send" : "copy"} /></button>
       </div>
@@ -86,11 +94,7 @@ export default function Bridge({ onHere, onDemo, onRestore, inDialog, institutio
             className="flex min-h-12 w-full items-center gap-3 rounded-xl border border-slate-200 px-3.5 text-start text-sm font-semibold text-slate-800 transition hover:bg-slate-50 disabled:opacity-60"><AppIcon n="cloud" className="text-xl text-brand-700" /><span className="min-w-0 flex-1">{t(busy ? "common.loading" : "bridge.restore")}</span></button>}
         </div>
       )}
-      <div className="flex flex-col items-center border-t border-slate-100 pt-2 text-center">
-        {onDemo && <button type="button" className={quiet} onClick={onDemo}>{t("bridge.demo")}</button>}
-        {onHere && !fine && <button type="button" className={quiet} onClick={onHere}>{t("bridge.here")}</button>}
-        {onHere && !fine && !from(institution) && <p className="text-xs text-slate-500">{t("bridge.hereNote")}</p>}
-      </div>
+      {onDemo && <div className="border-t border-slate-100 pt-2 text-center"><button type="button" className={quiet} onClick={onDemo}>{t("bridge.demo")}</button></div>}
     </div>
   );
 }

@@ -57,7 +57,8 @@ if (isMsalReturn()) {
   if (isDemo() || !isFirstVisit) void import("./pages/Dashboard").catch(() => {});
   // Demo mode opens its own vault and sample data before the first screen.
   const demoReady = isDemo() ? import("./demo/seed").then((m) => m.startDemo(localStorage.getItem("havruta.lang") ?? "he")).catch((e) => console.error("demo", e)) : Promise.resolve();
-  void Promise.all([i18nCore, demoReady]).then(() => createRoot(document.getElementById("root")!).render(
+  const opened = isDemo() ? false : vault.resume(); // "remember on this device"
+  void Promise.all([i18nCore, demoReady, opened]).then(() => createRoot(document.getElementById("root")!).render(
     <StrictMode>
       <ErrorBoundary><App /></ErrorBoundary>
     </StrictMode>,

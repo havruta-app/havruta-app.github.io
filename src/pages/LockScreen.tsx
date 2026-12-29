@@ -1,4 +1,4 @@
-import { tourIsDue, tourOnFirstEntry } from "../tour/state";
+import { tourOnFirstEntry } from "../tour/state";
 import "../components/halo.css";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -32,6 +32,7 @@ export function LockScreen() {
   const [err, setErr] = useState("");
   const [shake, setShake] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [remember, setRemember] = useState(vault.wantsRemember);
   const [restorable, setRestorable] = useState<CloudProvider[]>([]);
   const [showRestore, setShowRestore] = useState(false);
   const [started, setStarted] = useState(() => !!pendingPair()); // came with a code from the computer: nothing to explain
@@ -70,12 +71,13 @@ export function LockScreen() {
       } else {
         if (name.trim()) await setKV("settings.displayName", name.trim().slice(0, 60));
         const next = way.current === "moodle" && !location.hash.replace(/^#\/?/, "") ? "#/connect" : "";
-        tourOnFirstEntry(next);
-        if (next && !tourIsDue()) location.hash = next; // otherwise the short tour comes first and leads there
+        tourOnFirstEntry(); // the tour waits on the home screen: connecting comes first
+        if (next) location.hash = next;
         await vault.create(pin);
         confetti();
         toast(name.trim() ? t("lock.welcomeName", { name: name.trim() }) : t("lock.welcome"), 3200);
       }
+      if (!(await vault.remember(remember))) toast(t("lock.rememberFailed"), 5000);
     } catch (e) {
       fail(errMsg(e) === "BAD_PIN" ? t("lock.bad") : errMsg(e));
     } finally {
@@ -158,6 +160,10 @@ export function LockScreen() {
             </Field>
           )}
           {!exists && <Field label={t("lock.displayName")} hint={t("lock.displayNameHint")}><Input autoComplete="nickname" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} /></Field>}
+          <label className="flex min-h-11 cursor-pointer items-start gap-3 text-sm">
+            <input type="checkbox" className="mt-1 h-4 w-4 shrink-0" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+            <span><b className="block font-medium text-slate-800">{t("lock.remember")}</b><span className="text-xs text-slate-600">{t("lock.rememberHint")}</span></span>
+          </label>
           {err && <Alert tone="error">{err}</Alert>}
           <Button type="submit" disabled={busy} className="shine w-full !py-3 text-base transition active:scale-[0.98]">
             {busy ? <span className="inline-flex items-center gap-2"><span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />{t("common.loading")}</span> : exists ? t("lock.unlock") : t("lock.create")}

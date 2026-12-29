@@ -3,6 +3,8 @@
  * Scope drive.file: the app sees only files it created itself, in a visible "Havruta" folder.
  */
 import { stopOr } from "../util/timeout";
+import { parseJson } from "../lib/safe";
+import { secrets } from "./secrets";
 import { db, getKV, setKV } from "../db/db";
 import { errorTag } from "./errors";
 import { CloudConflict, CloudNotConfigured, safeFileName, type CloudFile, type CloudProvider } from "./types";
@@ -12,11 +14,27 @@ const API = "https://www.googleapis.com/drive/v3";
 const UPLOAD = "https://www.googleapis.com/upload/drive/v3";
 const ACCOUNT = "cloud.gdrive.account";
 const FOLDER_MIME = "application/vnd.google-apps.folder";
-let access: { token: string; exp: number } | null = null;
+interface Access { token: string; exp: number; /** What it allows; Drive when missing. */ scope?: string }
+let access: Access | null = null;
+/**
+ * Google opens a window for every new access, about once an hour, and offers no way around it without a server. So the
+ * hour is used in full: the access is kept in the vault (sealed, this device only) and a refresh does not ask again.
+ */
+const KEPT = "device:gdrive-access";
+const fresh = (a: Access | null): a is Access => !!a && typeof a.token === "string" && a.exp > Date.now() + 60_000;
+async function current(): Promise<Access | null> {
+  if (!access) {
+    const kept = parseJson<Access | null>(await secrets.get(KEPT).catch(() => null), null);
+    access ??= fresh(kept) ? kept : null; // a sign-in that finished meanwhile wins
+  }
+  return fresh(access) ? access : null;
+}
+/** Google refused it before its time (the permission was taken back): the next click asks again. */
+export async function forget() { access = null; await secrets.remove(KEPT).catch(() => {}); }
 
 interface TokenResponse { access_token?: string; expires_in?: number; error?: string; /** What was really allowed. */ scope?: string }
 interface GisWindow { google?: { accounts: { oauth2: {
-  initTokenClient(cfg: { client_id: string; scope: string; callback: (r: TokenResponse) => void; error_callback?: (e: { type: string }) => void }): { requestAccessToken(o?: { prompt?: string }): void };
+  initTokenClient(cfg: { client_id: string; scope: string; callback: (r: TokenResponse) => void; login_hint?: string; error_callback?: (e: { type: string }) => void }): { requestAccessToken(o?: { prompt?: string }): void };
   revoke(token: string, done?: () => void): void;
 } } } }
 const gis = () => (window as unknown as GisWindow).google?.accounts.oauth2;
@@ -40,21 +58,32 @@ function loadGis(): Promise<void> {
 }
 
 /** Needs a click when no valid token is cached (Google opens a small window). */
-async function requestToken(prompt: "" | "select_account"): Promise<string> {
-  const r = await googleToken(DRIVE_SCOPE, prompt);
-  access = r;
+async function requestToken(): Promise<string> {
+  const r = await googleToken(DRIVE_SCOPE);
+  await keep(r);
   return r.token;
 }
+async function keep(r: Access) {
+  access = { token: r.token, exp: r.exp, scope: r.scope };
+  await secrets.set(KEPT, JSON.stringify(access)).catch(() => {}); // then it lasts until the page closes
+}
 
-/** A Google access token for one scope (Drive backup, Calendar sync…). Opens Google's small window. */
+/** A Google access token for these scopes. Opens Google's small window, unless the access at hand already allows them. */
 export async function googleToken(scope: string, prompt: "" | "select_account" = ""): Promise<{ token: string; exp: number; scope: string }> {
   const clientId = await googleClientId();
   if (!clientId) throw new CloudNotConfigured("gdrive");
+  if (!prompt) {
+    const a = await current(), has = (a?.scope ?? DRIVE_SCOPE).split(" ");
+    if (a && scope.split(" ").every((s) => has.includes(s))) return { token: a.token, exp: a.exp, scope: a.scope ?? DRIVE_SCOPE };
+  }
+  // The account in use, so Google does not stop to ask which one.
+  const account = prompt ? "" : (await getKV<string | null>(ACCOUNT, null)) ?? "";
   await loadGis();
   return new Promise((resolve, reject) => {
     gis()!.initTokenClient({
       client_id: clientId,
       scope,
+      ...(account.includes("@") ? { login_hint: account } : {}),
       callback: (r) => {
         if (!r.access_token) return reject(new Error(r.error ?? "GOOGLE_AUTH_FAILED"));
         resolve({ token: r.access_token, exp: Date.now() + (r.expires_in ?? 3600) * 1000, scope: r.scope ?? scope });
@@ -68,8 +97,8 @@ export async function googleToken(scope: string, prompt: "" | "select_account" =
 const forgetFolders = () => db.kv.where("key").startsWith("cloud.gdrive.folder.").delete();
 
 /** Signed in: remember this access for the next hour, and whose Drive it is. */
-export async function adoptToken(r: { token: string; exp: number }): Promise<string> {
-  access = r;
+export async function adoptToken(r: Access): Promise<string> {
+  await keep(r);
   let label = "Google Drive";
   try {
     const me = await (await api(`${API}/about?fields=user(emailAddress,displayName)`)).json();
@@ -84,13 +113,12 @@ export async function adoptToken(r: { token: string; exp: number }): Promise<str
 export const warmGoogle = () => { void googleClientId().then((id) => (id ? loadGis() : undefined)).catch(() => {}); };
 
 async function token(): Promise<string> {
-  if (access && access.exp > Date.now() + 60_000) return access.token;
-  return requestToken("");
+  return (await current())?.token ?? requestToken();
 }
 
 async function api(url: string, init: RequestInit = {}) {
   const res = await fetch(url, { ...init, signal: stopOr(init.signal, init.body instanceof Blob ? 30 * 60_000 : 120_000), headers: { ...(init.headers ?? {}), authorization: `Bearer ${await token()}` } });
-  if (res.status === 401) { access = null; }
+  if (res.status === 401) await forget();
   return res;
 }
 
@@ -167,13 +195,14 @@ export const gdrive: CloudProvider = {
     return adoptToken(await googleToken(DRIVE_SCOPE, "select_account"));
   },
   async disconnect() {
-    if (access) gis()?.revoke(access.token);
-    access = null;
+    const a = await current();
+    if (a) { if (gis()) gis()!.revoke(a.token); else void fetch(`https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(a.token)}`, { method: "POST" }).catch(() => {}); }
+    await forget();
     await setKV(ACCOUNT, null);
     await forgetFolders();
   },
   // Google's token model has no refresh token in the browser: background sync only while a token is fresh.
-  silentReady: async () => !!access && access.exp > Date.now() + 60_000,
+  silentReady: async () => !!(await current()),
   async read<T>(name: string): Promise<CloudFile<T> | null> {
     const folder = await findOrCreateFolder("Havruta");
     const f = await findFile(name, folder);

@@ -1,6 +1,6 @@
 /** One student, several devices, one cloud: recognising a vault, and joining two that were made with different codes. */
 import { db, getKV } from "../db/db";
-import { editSecrets, internals, isDeviceOnlySecret, open, seal, type Sealed, type VaultBlob, type VaultMeta } from "./vault";
+import { editSecrets, internals, isDeviceOnlySecret, open, seal, vault, type Sealed, type VaultBlob, type VaultMeta } from "./vault";
 
 const isSealed = (v: unknown): v is Sealed => !!v && typeof v === "object" && Object.keys(v).length === 2 && typeof (v as Sealed).iv === "string" && typeof (v as Sealed).ct === "string";
 
@@ -55,4 +55,5 @@ export async function adopt(blob: VaultBlob, pin: string) {
     await db.kv.bulkPut([...again, { key: "vault.secrets", value: secrets, updatedAt: Date.now() }, { key: "vault.meta", value: next.meta, updatedAt: Date.now() }]);
   });
   await internals.start(raw);
+  if (vault.remembered()) await vault.remember(true); // another data key now
 }

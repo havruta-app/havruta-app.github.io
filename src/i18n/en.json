@@ -61,12 +61,12 @@
     "slow": "This is taking longer than usual. Wait a moment or reload; your data is saved on this device."
   },
   "lock": {
-    "createTitle": "Create your vault",
-    "createBody": "Your Moodle tokens and AI keys are encrypted on this device with a PIN only you know. We can't recover it.",
+    "createTitle": "Choose your code",
+    "createBody": "The code encrypts your Moodle connection and AI keys on this device. Only you know it. So you're never locked out, you can make a recovery key later in Settings.",
     "unlockTitle": "Unlock Havruta",
     "pin": "PIN or passphrase (6+ characters)",
     "confirm": "Confirm PIN",
-    "create": "Create vault",
+    "create": "Continue",
     "unlock": "Unlock",
     "mismatch": "PINs don't match",
     "tooShort": "At least 6 characters",
@@ -93,7 +93,10 @@
       "3": "Strong code",
       "4": "Very strong code"
     },
-    "forgot": "Forgot your code?"
+    "forgot": "Forgot your code?",
+    "remember": "Remember me on this device",
+    "rememberHint": "Havruta opens without the code. Only for a device of your own: whoever opens it will also see your grades. \"Log out\" brings the code back.",
+    "rememberFailed": "This browser can't remember you, so the code will be needed next time too."
   },
   "dash": {
     "noAccounts": "No institution connected yet.",
@@ -117,7 +120,7 @@
     "synced_one": "Synced. 1 course up to date",
     "synced_other": "Synced. {{count}} courses up to date",
     "emptyTitle": "Let's connect your courses",
-    "emptyHint": "Takes under a minute and needs no install: sign in to Moodle and copy one link. Connect your phone later from the computer with one QR scan.",
+    "emptyHint": "Sign in to your institution's Moodle, from your phone or a computer, and your courses, deadlines and grades arrive here.",
     "connectShort": "Institution",
     "courseCount_one": "1 course",
     "courseCount_other": "{{count}} courses",
@@ -239,7 +242,8 @@
     },
     "changeUrl": "Change address",
     "solo": "Work without Moodle",
-    "demo": "The demo doesn't connect to a real Moodle. Leave the demo at the top, then go on from here."
+    "demo": "The demo doesn't connect to a real Moodle. Leave the demo at the top, then go on from here.",
+    "pickFirst": "Where do you study?"
   },
   "course": {
     "materials": "Materials",
@@ -4456,7 +4460,11 @@
     "rings": "Your phone will ring before deadlines and exams at the times you chose in Settings.",
     "ringsEdit": "Change the times",
     "classRing": "Also ring 15 minutes before every class",
-    "someFailed": "{{n}} were not written because Google did not answer. Try again in a minute."
+    "someFailed": "{{n}} were not written because Google did not answer. Try again in a minute.",
+    "askTitle": "Already synced a calendar from another device?",
+    "askBody": "This device has no Havruta calendar yet. If Google already has one, creating it here adds a second and everything shows twice. To go on with the existing one, connect the same cloud on both devices.",
+    "askNew": "First time, create a calendar",
+    "askCloud": "Connect the same cloud"
   },
   "examHub": {
     "tab": "Exam hub",
@@ -6188,7 +6196,6 @@
     "scan": "Already connected on desktop? Scan QR",
     "restore": "Restore from Google Drive",
     "demo": "Try the demo first",
-    "here": "Continue on this phone without a computer (standalone / token)",
     "connectHint": "Easier on a computer. Send myself the link",
     "scanSteps": {
       "show": "On the computer: Settings → Devices, cloud and backup → \"Show QR to connect your phone\".",
@@ -6204,7 +6211,10 @@
     "whyLink": "Connecting Moodle is easiest on a computer. Then everything moves to your phone.",
     "titleLink": "It's easiest to start on your computer",
     "hereNote": "At Ben-Gurion University a username and password are enough.",
-    "stopCamera": "Close the camera"
+    "stopCamera": "Close the camera",
+    "titleHere": "How would you like to connect Moodle?",
+    "hereHow": "Sign in to Moodle as usual, copy one link and paste it here. Nothing to install.",
+    "nearby": "Is a computer nearby?"
   },
   "gsync": {
     "title": "Connect Google for Sync & Calendar",

@@ -7,7 +7,7 @@ When the owner hands over a spec to run autonomously, don't stop for small quest
 
 ## Architecture (do not break)
 - 100% in the browser. No server, no database of ours, no secrets in the bundle. Anything "server-side" is either the user's own cloud, a public Nostr relay, or a static file on the `data` branch.
-- Local-first: Dexie / IndexedDB (`src/db/db.ts`, versioned schema; add a new `version(n)`, never edit an old one). Moodle tokens, AI keys and the admin key live in the encrypted vault (`src/crypto/`, PBKDF2 → AES-GCM-256, PIN never stored).
+- Local-first: Dexie / IndexedDB (`src/db/db.ts`, versioned schema; add a new `version(n)`, never edit an old one). Moodle tokens, AI keys and the admin key live in the encrypted vault (`src/crypto/`, PBKDF2 → AES-GCM-256, PIN never stored). "Remember me on this device" is a choice, off by default (`vault.remember`/`resume`); logging out clears it.
 - Moodle: multi-institution (`src/moodle/institutions.ts`), Moodle Mobile web service token, via a link, the browser extension (`extension/`) or phone pairing (QR).
 - AI is BYOK only (Claude / OpenAI / Gemini, `src/llm/`), quiet and contextual, never pushy.
 - Cloud backup is the user's choice: Google Drive, Dropbox, OneDrive, local folder (`src/cloud/`). Grades are sealed in backups.

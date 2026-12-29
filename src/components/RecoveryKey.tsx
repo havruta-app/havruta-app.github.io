@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useLiveQuery } from "dexie-react-hooks";
 import { vault } from "../crypto/vault";
 import { db } from "../db/db";
+import { isDemo } from "../demo/mode";
 import { Alert, Button, Card } from "./ui";
 import { AppIcon } from "./ui/AppIcons";
 
@@ -14,6 +15,7 @@ export function RecoveryKeyCard() {
   const [code, setCode] = useState("");
   const [saved, setSaved] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [stay, setStay] = useState(vault.remembered), [failed, setFailed] = useState(false);
 
   async function create() {
     if (has && !confirm(t("recovery.replaceConfirm"))) return;
@@ -29,6 +31,11 @@ export function RecoveryKeyCard() {
 
   return (
     <Card className="space-y-3">
+      <label className="flex min-h-11 cursor-pointer items-start gap-3 border-b border-slate-100 pb-3 text-sm">
+        <input type="checkbox" className="mt-1 h-4 w-4 shrink-0" checked={stay} disabled={isDemo()} onChange={async (e) => { const on = e.target.checked, ok = await vault.remember(on); setStay(on && ok); setFailed(!ok); }} />
+        <span><b className="block font-semibold text-slate-900">{t("lock.remember")}</b><span className="text-slate-600">{t("lock.rememberHint")}</span></span>
+      </label>
+      {failed && <Alert tone="warn">{t("lock.rememberFailed")}</Alert>}
       <h2 className="font-semibold"><AppIcon n="key" /> {t("recovery.title")}</h2>
       <p className="text-sm text-slate-600">{t("recovery.intro")}</p>
       {code && !saved ? (

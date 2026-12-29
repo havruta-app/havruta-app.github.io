@@ -16,7 +16,7 @@ test("the demo opens with the tour, again at the next entry, but not on a refres
   await expect(tour).toBeVisible({ timeout: 20_000 });
 });
 
-test("a new Havruta starts with a short tour, once", async ({ page, errors }) => {
+test("a new Havruta connects first, and the short tour waits on the home screen, once", async ({ page, errors }) => {
   void errors;
   await page.addInitScript(() => localStorage.setItem("havruta.lang", "he"));
   await page.goto("./");
@@ -24,12 +24,15 @@ test("a new Havruta starts with a short tour, once", async ({ page, errors }) =>
   for (const i of [0, 1]) await page.locator('input[autocomplete="new-password"]').nth(i).fill("sod-1234-x");
   await page.locator("form button:not([type=button])").first().click();
   const card = page.locator("[aria-labelledby=tour-title]");
+  await expect(page).toHaveURL(/#\/connect$/, { timeout: 20_000 }); // they had asked to connect their Moodle
+  await page.waitForTimeout(1200);
+  await expect(card).toHaveCount(0);
+  await page.evaluate(() => { location.hash = "#/"; });
   await expect(card).toHaveAttribute("data-tour-step", "1/13", { timeout: 20_000 });
   for (let i = 0; i < 12; i++) await card.getByRole("button", { name: "הבא", exact: true }).click();
   await expect(card).toContainText("עכשיו מביאים את הקורסים");
   await card.getByRole("button", { name: "סיום" }).click();
   await expect(card).toHaveCount(0);
-  await expect(page).toHaveURL(/#\/connect$/); // they had asked to connect their Moodle
   expect(await page.evaluate(() => localStorage.getItem("havruta.tour.due"))).toBeNull();
 });
 

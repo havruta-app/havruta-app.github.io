@@ -375,7 +375,7 @@ export default function App() {
         {palette && <Suspense fallback={null}><CommandPalette onClose={closePalette} /></Suspense>}
         {importing && unlocked && <Suspense fallback={null}><ImportDialog onDone={() => setImporting(false)} /></Suspense>}
         {unlocked && <Suspense fallback={null}><Shortcuts /></Suspense>}
-        {unlocked && <Suspense fallback={null}><div className="has-[div]:pt-4"><InstallBanner /></div></Suspense>}
+        {unlocked && !tour && route[0] !== "connect" && <Suspense fallback={null}><div className="has-[div]:pt-4"><InstallBanner /></div></Suspense>}
         <UpdateBanner />
         {home && since && !tour && <Suspense fallback={null}><WhatsNew since={since} onDone={() => setSince(null)} /></Suspense>}
         {unlocked && <Suspense fallback={null}><AnnouncementBanner /><LockNotice /></Suspense>}
