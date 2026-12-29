@@ -61,7 +61,7 @@ export const PIN = "sod-1234-x";
 export async function fresh(page: Page) {
   await page.goto("./#/connect"); const pin = page.locator('input[autocomplete="new-password"]'), begin = page.getByRole("button", { name: /חברו את ה/ }).first();
   await expect(pin.first().or(begin).first()).toBeVisible({ timeout: 20_000 }); if (!(await pin.first().isVisible())) await begin.click();
-  const here = page.getByRole("button", { name: /המשיכו מהטלפון/ }); await expect(pin.first().or(here).first()).toBeVisible(); if (await here.isVisible()) await here.click();
+  const here = page.getByRole("button", { name: /להתחבר עכשיו מהטלפון/ }); await expect(pin.first().or(here).first()).toBeVisible(); if (await here.isVisible()) await here.click();
   await pin.first().fill(PIN); await pin.nth(1).fill(PIN); await pin.nth(1).press("Enter"); await expect(pin).toHaveCount(0, { timeout: 20_000 });
 }
 /** A first device: a new code, and Dropbox connected in Settings. */
@@ -76,9 +76,9 @@ export async function unlock(page: Page, pin = PIN) { const f = page.locator('in
 /** Another device: restores from Dropbox with the same code, and is given a name. */
 export async function another(page: Page, name: string, office = false) {
   await page.goto("./"); await expect(page.locator("#main")).toBeVisible({ timeout: 20_000 }); await put(page, "kv", [KEY]); await page.goto("./#/connect"); await page.reload();
-  const begin = page.getByRole("button", { name: /חברו את ה/ }).first(), other = page.getByRole("button", { name: "שחזור מהענן שלי" }).or(page.getByRole("button", { name: /המשיכו מהטלפון/ })).first();
+  const begin = page.getByRole("button", { name: /חברו את ה/ }).first(), other = page.getByRole("button", { name: "שחזור מהענן שלי" }).or(page.getByRole("button", { name: /להתחבר עכשיו מהטלפון/ })).first();
   await expect(begin.or(other).first()).toBeVisible({ timeout: 20_000 }); if (await begin.isVisible()) await begin.click(); await expect(other).toBeVisible();
-  const here = page.getByRole("button", { name: /המשיכו מהטלפון/ }); if (await here.isVisible()) await here.click();
+  const here = page.getByRole("button", { name: /להתחבר עכשיו מהטלפון/ }); if (await here.isVisible()) await here.click();
   const restore = page.getByRole("button", { name: "שחזור מהענן שלי" }); if (await restore.isVisible()) await restore.click(); await page.getByRole("button", { name: "Dropbox" }).click();
   const setup = page.locator("[data-device-setup]"); await expect(setup).toBeVisible({ timeout: 20_000 }); await setup.getByLabel("שם המכשיר").fill(name); if (office) await setup.getByRole("checkbox").click();
   await unlock(page); await expect(page.locator('[data-sync-pill="synced"]:visible').first()).toBeVisible({ timeout: 20_000 });

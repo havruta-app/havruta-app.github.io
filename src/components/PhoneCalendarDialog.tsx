@@ -18,6 +18,7 @@ export default function PhoneCalendarDialog({ onClose }: { onClose: () => void }
   const { t, i18n } = useTranslation();
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<Msg>(null);
+  const [ask, setAsk] = useState(false); // no calendar is known here: another device may have made one
   const [, rerender] = useReducer((x: number) => x + 1, 0);
   useEffect(() => onInstallChange(rerender), []);
   const box = useRef<HTMLDivElement>(null);
@@ -27,14 +28,23 @@ export default function PhoneCalendarDialog({ onClose }: { onClose: () => void }
   const ios = isIOS();
   const android = /android/i.test(navigator.userAgent);
 
-  async function google() {
-    setMsg(null);
+  async function google(sure = false) {
+    setMsg(null); setAsk(false);
     if (isDemo()) { setMsg({ tone: "info", text: t("phonecal.demo") }); return; }
+    // The backup may know the calendar another device made. When it can't be read right now, ask before making a second one.
+    const cloud = await import("../cloud"), p = await cloud.activeProvider();
+    const reads = !!p && !!(await p.connected()) && (await p.silentReady());
+    const look = !sure && !(await getKV("gcal.calendarId", ""));
+    const drive = await cloud.PROVIDERS.find((x) => x.id === "gdrive")!.connected(), both = !!drive && p?.id === "gdrive"; // one Google window for both, and then the backup can be read
+    if (look && !reads && !both) { setAsk(true); return; }
     setBusy(t("phonecal.connecting"));
     try {
-      const [{ DRIVE_SCOPE, gdrive, googleAccess, googleToken, refused }, gcal] = await Promise.all([import("../cloud/gdrive"), import("../calendar/gcal")]);
-      const { token } = await ((await gdrive.connected()) ? googleAccess(`${DRIVE_SCOPE} ${gcal.GCAL_SCOPE}`) : googleToken(gcal.GCAL_SCOPE));
-      const r = await gcal.syncToGoogle(token, { deadlinePrefix: t("remind.calPrefix"), onProgress: (d, n) => setBusy(t("phonecal.progress", { done: d, total: n })) }).catch(async (e) => { if ((e as Error).message === "GCAL_401") await refused(token); throw e; });
+      const [{ DRIVE_SCOPE, googleAccess, googleToken, refused }, gcal] = await Promise.all([import("../cloud/gdrive"), import("../calendar/gcal")]);
+      const { token, scope } = await (drive ? googleAccess(`${DRIVE_SCOPE} ${gcal.GCAL_SCOPE}`) : googleToken(gcal.GCAL_SCOPE));
+      if (!scope.includes(gcal.GCAL_SCOPE)) throw new Error("GCAL_403");
+      const save = async () => (reads || both ? (await cloud.syncNow(p!)).foreign : false);
+      if (look && (await save().catch((e) => { console.warn("calendar id", e); return true; })) && !(await getKV("gcal.calendarId", ""))) { setAsk(true); return; }
+      const r = await gcal.syncToGoogle(token, { deadlinePrefix: t("remind.calPrefix"), onCreated: save, onProgress: (d, n) => setBusy(t("phonecal.progress", { done: d, total: n })) }).catch(async (e) => { if ((e as Error).message === "GCAL_401") await refused(token); throw e; });
       track("gcal-sync");
       setMsg({ tone: r.failed ? "info" : "success", text: t("phonecal.done", { count: r.written }) + (r.failed ? ` ${t("phonecal.someFailed", { n: r.failed })}` : "") });
     } catch (e) {
@@ -69,6 +79,14 @@ export default function PhoneCalendarDialog({ onClose }: { onClose: () => void }
           <label className="flex min-h-9 items-center gap-2 text-sm">
             <input type="checkbox" checked={classMin > 0} onChange={(e) => void setKV("gcal.classMin", e.target.checked ? 15 : 0)} /> {t("phonecal.classRing")}
           </label>
+          {ask && <div data-cal-ask role="status" className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+            <p className="font-semibold">{t("phonecal.askTitle")}</p>
+            <p>{t("phonecal.askBody")}</p>
+            <div className="flex flex-wrap gap-2">
+              <Button onClick={() => void google(true)}>{t("phonecal.askNew")}</Button>
+              <a href="#/settings#set-google" onClick={onClose} className="act inline-flex min-h-11 items-center rounded-xl px-3">{t("phonecal.askCloud")}</a>
+            </div>
+          </div>}
           {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
           <p className="text-xs text-slate-500">{t("phonecal.gPrivacy")}</p>
         </section>

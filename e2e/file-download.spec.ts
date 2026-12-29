@@ -25,7 +25,7 @@ async function connect(page: Page) {
   await prepare(page, { lang: "en" }); await page.goto("./#/connect");
   const pin = page.getByLabel("PIN or passphrase (6+ characters)"), begin = page.getByRole("button", { name: /connect moodle/i }).first();
   await pin.or(begin).first().waitFor(); if (!(await pin.isVisible())) await begin.click();
-  await pin.fill("test-pin-1"); await page.getByLabel("Confirm PIN").fill("test-pin-1"); await page.getByRole("button", { name: "Create vault" }).click();
+  await pin.fill("test-pin-1"); await page.getByLabel("Confirm PIN").fill("test-pin-1"); await page.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(pin).toBeHidden({ timeout: 20_000 }); await settle(page);
   if (!page.url().endsWith("#/connect")) await go(page, "#/connect");
   await page.locator("select").filter({ hasText: "Other Moodle site" }).selectOption({ label: "Other Moodle site…" });

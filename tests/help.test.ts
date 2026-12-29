@@ -22,6 +22,7 @@ describe("help search", () => {
   it("finds the right article in Hebrew, with prefixes and slang", () => {
     expect(top(he, "איך מתחברים למודל")).toBe("connect");
     expect(top(he, "שכחתי את הקוד")).toBe("pin");
+    expect(top(he, "להיכנס בלי קוד כל פעם")).toBe("pin");
     expect(top(he, "איך אני מסתיר קורס")).toBe("hide-course");
     expect(top(he, "איפה ההקלטות של ההרצאה")).toBe("recordings");
     expect(top(he, "מבחנים משנים קודמות")).toBe("exams");

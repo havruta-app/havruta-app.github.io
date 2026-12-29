@@ -1,5 +1,6 @@
 /** Who this device is, among the student's devices: an id made here once, a name it can be told by, and whether it is a shared computer. */
 import { db } from "../db/db";
+import { vault } from "../crypto/vault";
 import type { DeviceType } from "./manifest";
 
 export async function getMeta<T>(key: string, none: T): Promise<T> { return ((await db.syncMeta.get(key))?.value as T | undefined) ?? none; }
@@ -54,4 +55,5 @@ export async function describe(o: { name?: string; officeMode?: boolean; type?: 
     if (o.lockAfter) await db.syncMeta.put({ key: "lockAfter", value: o.lockAfter });
     if (o.name !== undefined || o.officeMode !== undefined || o.type) await db.syncMeta.put({ key: "deviceEditedAt", value: now });
   });
+  if (o.officeMode) await vault.remember(false); // others use it: the code every time
 }

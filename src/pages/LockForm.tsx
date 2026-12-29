@@ -1,7 +1,8 @@
-import { tourIsDue, tourOnFirstEntry } from "../tour/state";
+import { tourOnFirstEntry } from "../tour/state";
 import "../components/halo.css";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useLiveQuery } from "dexie-react-hooks";
 import { vault } from "../crypto/vault";
 import { Alert, Button, Field, Input, errMsg } from "../components/ui";
 import type { CloudProvider } from "../cloud";
@@ -30,6 +31,8 @@ export default function LockForm({ had, way, startBridge, onAbout }: { had: bool
   const [err, setErr] = useState("");
   const [shake, setShake] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [remember, setRemember] = useState(vault.wantsRemember);
+  const office = useLiveQuery(async () => !!(await db.syncMeta.get("officeMode"))?.value, [], false); // others use this computer: never remembered
   const [restorable, setRestorable] = useState<CloudProvider[]>([]);
   const [showRestore, setShowRestore] = useState(false);
   const [bridge, setBridge] = useState(startBridge); // on a phone, before connecting Moodle: "easier on a computer"
@@ -64,6 +67,7 @@ export default function LockForm({ had, way, startBridge, onAbout }: { had: bool
       if (exists) {
         let old = false;
         if (fresh) await (await import("../sync/join")).openWithNew(pin).catch(async (e) => { if (!/^(BAD_PIN|NEEDS_OLD)$/.test(errMsg(e))) throw e; await vault.unlock(pin); old = true; }); else await vault.unlock(pin);
+        if (!office && !(await vault.remember(remember))) toast(t("lock.rememberFailed"), 5000);
         if (old) { toast(t("lock.oldStill"), 9000); return; }
         void cloud.current?.finishRestore(); // a backup just restored: its courses follow
         const who = await getKV<string>("settings.displayName", "");
@@ -71,9 +75,10 @@ export default function LockForm({ had, way, startBridge, onAbout }: { had: bool
       } else {
         if (name.trim()) await setKV("settings.displayName", name.trim().slice(0, 60));
         const next = way === "moodle" && !location.hash.replace(/^#\/?/, "") ? "#/connect" : "";
-        tourOnFirstEntry(next);
-        if (next && !tourIsDue()) location.hash = next; // otherwise the short tour comes first and leads there
+        tourOnFirstEntry(); // the tour waits on the home screen: connecting comes first
+        if (next) location.hash = next;
         await vault.create(pin);
+        if (!office && !(await vault.remember(remember))) toast(t("lock.rememberFailed"), 5000);
         confetti();
         toast(name.trim() ? t("lock.welcomeName", { name: name.trim() }) : t("lock.welcome"), 3200);
       }
@@ -159,6 +164,10 @@ export default function LockForm({ had, way, startBridge, onAbout }: { had: bool
           )}
           {!exists && <Field label={t("lock.displayName")} hint={t("lock.displayNameHint")}><Input autoComplete="nickname" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} /></Field>}
           {joining && <Suspense fallback={null}><DeviceSetup /></Suspense>}
+          {!office && <label className="flex min-h-11 cursor-pointer items-start gap-3 text-sm">
+            <input type="checkbox" className="mt-1 h-4 w-4 shrink-0" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+            <span><b className="block font-medium text-slate-800">{t("lock.remember")}</b><span className="text-xs text-slate-600">{t("lock.rememberHint")}</span></span>
+          </label>}
           {err && <Alert tone="error">{err}</Alert>}
           <Button type="submit" disabled={busy} className="shine w-full !py-3 text-base transition active:scale-[0.98]">
             {busy ? <span className="inline-flex items-center gap-2"><span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />{t("common.loading")}</span> : exists ? t("lock.unlock") : t("lock.create")}

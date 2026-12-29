@@ -5,7 +5,8 @@ Havruta has no server. Everything runs in the student's browser, and the only pa
 ## 1. The vault (tokens and keys on the device)
 
 - **What it holds:** Moodle tokens (`moodle:<account>`), AI keys (`llm:*`), the Nostr identity (`nostr:sk`), the TURN password (`turn`) the Dropbox sign-in (`cloud:dropbox:refresh`) and, on the owner's device only, the admin key (`admin-nostr-sk`).
-- **How:** a random AES-GCM-256 data key encrypts every secret. That key is wrapped with a key derived from the PIN by PBKDF2-SHA256 (310,000 iterations, random salt). The PIN is never stored. The data key is held in memory only while the vault is open.
+- **How:** a random AES-GCM-256 data key encrypts every secret. That key is wrapped with a key derived from the PIN by PBKDF2-SHA256 (310,000 iterations, random salt). The PIN is never stored. The data key is held in memory only while the vault is open, unless the student chose the next option.
+- **Remember on this device (optional, off by default):** the data key is also stored in IndexedDB (`vault.device`), sealed with a non-extractable AES-GCM key that the browser keeps for this site. A reload then opens without the PIN. It gives up the protection against someone who holds the unlocked device or copies the whole browser profile. Not offered in office mode. "Log out" clears it at once (a flag in `localStorage` decides, so a closed page cannot leave it on), and the next entry needs the PIN. It never goes into a backup or a QR.
 - **Recovery key (optional):** wraps the same data key a second time under a random recovery code. The code is shown once and never stored.
 - **Not protected against:** malware or a malicious extension on the unlocked device, and a weak PIN against someone who copies the IndexedDB files and tries PINs offline.
 

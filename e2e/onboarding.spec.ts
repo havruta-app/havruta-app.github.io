@@ -13,7 +13,7 @@ for (const [lang, width] of [["he", 375], ["en", 360]] as const) test.describe(`
   test.use({ viewport: { width, height: 780 }, screen: { width, height: 780 }, hasTouch: true, isMobile: true,
     userAgent: "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36" });
 
-  test("connecting Moodle offers the computer first, and still lets them go on here", async ({ page, errors }) => {
+  test("connecting Moodle goes on from the phone, with the computer as a second way", async ({ page, errors }) => {
     void errors;
     await start(page, lang);
     await page.goto("./");
@@ -31,9 +31,16 @@ for (const [lang, width] of [["he", 375], ["en", 360]] as const) test.describe(`
     await expectNoOverflow(page, "scan");
     // Not configured in this build, so it isn't offered.
     await expect(box.getByRole("button", { name: /Google Drive/ })).toHaveCount(0);
-    await box.getByRole("button", { name: /המשיכו מהטלפון|Continue on this phone/ }).click();
+    await box.getByRole("button", { name: /להתחבר עכשיו מהטלפון|Connect now from this phone/ }).click();
     await newVault(page);
-    await expect(page.locator("#link-login")).toBeVisible({ timeout: 15_000 }); // straight to connecting, not asked again
+    // Straight to connecting: no tour or install strip over it, and no university chosen for them.
+    const uni = page.locator("select").filter({ has: page.locator("option[value=custom]") });
+    await expect(uni).toHaveValue("", { timeout: 15_000 });
+    await expect(page.locator("#link-login")).toHaveCount(0);
+    await expectNoOverflow(page, "where do you study");
+    await uni.selectOption("il-technion");
+    await expect(page.locator("#link-login")).toBeVisible();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(page.locator("[data-bridge]")).toHaveCount(0);
   });
 
@@ -154,6 +161,29 @@ test.describe("a computer", () => {
     await expect(page.locator('[data-sync-pill="synced"]:visible')).toBeAttached({ timeout: 15_000 }); expect(await opts()).toEqual([{ prompt: "", login_hint: "student@example.com" }]);
   });
 
+  test("a second calendar in Google is never made without asking", async ({ page, context, errors }) => {
+    void errors;
+    const g = await fakeGoogle(context, CAL);
+    await start(page);
+    await page.goto("./");
+    await page.getByRole("button", { name: /חברו את ה/ }).first().click();
+    await newVault(page);
+    await setClient(page);
+    await page.evaluate(() => { location.hash = "#/calendar"; });
+    await page.locator("#main [aria-haspopup=menu]").first().click();
+    await page.getByText("בטלפון וב-Google").first().click();
+    const box = page.locator("[aria-labelledby=pc-title]");
+    await box.getByRole("button", { name: "סנכרון ל-Google Calendar" }).click();
+    await expect(box.locator("[data-cal-ask]")).toContainText("כבר סנכרנתם יומן ממכשיר אחר?");
+    expect(g.events).toEqual([]);
+    await box.getByRole("button", { name: "זו הפעם הראשונה, ליצור יומן" }).click();
+    await expect.poll(() => g.events.filter((e) => e.endsWith("/calendars")).length, { timeout: 15_000 }).toBe(1);
+    await box.getByRole("button", { name: "סנכרון מחדש" }).click(); // known now: no question, no other calendar
+    await expect(box.getByRole("button", { name: "סנכרון מחדש" })).toBeEnabled();
+    await expect(box.locator("[data-cal-ask]")).toHaveCount(0);
+    expect(g.events.filter((e) => e.endsWith("/calendars"))).toHaveLength(1);
+  });
+
   test("where Google is not set up, a calm note and no button", async ({ page, errors }) => {
     void errors;
     await start(page);
@@ -164,6 +194,42 @@ test.describe("a computer", () => {
     await expect(page.locator("[data-google-sync]")).toContainText("לא מוגדר בעותק הזה");
     await expect(page.locator("[data-google-sync] button")).toHaveCount(0);
   });
+});
+
+test("remembered on this device: a refresh opens, and logging out brings the code back", async ({ page, errors }) => {
+  void errors;
+  await start(page);
+  await page.goto("./");
+  await page.getByRole("button", { name: /חברו את ה/ }).first().click();
+  const box = page.getByRole("checkbox", { name: /לזכור אותי במכשיר הזה/ });
+  await expect(box).not.toBeChecked();
+  await box.check();
+  await newVault(page);
+  await expect.poll(() => page.evaluate(() => Object.keys(localStorage).some((k) => k.startsWith("havruta.remember.") && localStorage.getItem(k) === "on"))).toBe(true);
+  await page.reload();
+  await expect(page.locator("select").filter({ has: page.locator("option[value=custom]") })).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator('input[autocomplete="current-password"]')).toHaveCount(0);
+  await page.getByRole("button", { name: "תצוגה, שפה והתנתקות" }).click();
+  await page.getByRole("button", { name: "התנתקות", exact: true }).click();
+  const code = page.locator('input[autocomplete="current-password"]');
+  await expect(code).toBeVisible();
+  await page.reload();
+  await expect(code).toBeVisible({ timeout: 20_000 });
+  await expect(box).toBeChecked();
+});
+
+test("installed as an app, pulling down does not reload; in a tab nothing changes", async ({ page, playwright, baseURL }, info) => {
+  const pull = (p: Page) => p.evaluate(() => [document.documentElement, document.body].map((e) => getComputedStyle(e).overscrollBehaviorY));
+  await start(page);
+  await page.goto("./");
+  await page.waitForTimeout(3000);
+  expect(await pull(page)).toEqual(["auto", "auto"]);
+  const app = await playwright.chromium.launchPersistentContext(info.outputPath("profile"), { channel: "chromium", args: [`--app=${baseURL}`], ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}) });
+  try {
+    const win = app.pages().find((p) => p.url().startsWith(baseURL!)) ?? await app.waitForEvent("page");
+    await expect.poll(() => win.evaluate(() => matchMedia("(display-mode: standalone)").matches)).toBe(true);
+    await expect.poll(() => pull(win), { timeout: 15_000 }).toEqual(["none", "none"]);
+  } finally { await app.close(); }
 });
 
 test("without the picture a glowing pair stands in", async ({ page }) => {

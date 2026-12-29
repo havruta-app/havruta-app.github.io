@@ -22,7 +22,7 @@ export async function connectGoogle(o: { deadlinePrefix: string; again?: boolean
   if (r.scope.includes(GCAL_SCOPE)) {
     o.onStep?.("calendar");
     // The backup is already safe: a calendar hiccup must not look like the whole thing failed.
-    try { events = (await syncToGoogle(r.token, { deadlinePrefix: o.deadlinePrefix })).written; } catch (e) { events = "failed"; if ((e as Error).message === "GCAL_401") await refused(r.token); console.warn("calendar", e); }
+    try { events = (await syncToGoogle(r.token, { deadlinePrefix: o.deadlinePrefix, onCreated: () => syncNow(gdrive) })).written; } catch (e) { events = "failed"; if ((e as Error).message === "GCAL_401") await refused(r.token); console.warn("calendar", e); }
   }
   return { account, pulled, foreign: !!foreign, events };
 }

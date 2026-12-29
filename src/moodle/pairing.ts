@@ -12,6 +12,7 @@
  * code offline; PBKDF2 makes each guess slow, and Moodle tokens can be revoked in Moodle
  * (Preferences → Security keys). Keys are off by default for this reason.
  */
+import { CAL_KEY } from "../calendar/gcal";
 import { getKV, setKV } from "../db/db";
 
 const ITER = 250_000;
@@ -90,7 +91,7 @@ export { capturePairLink, clearPair, notePairTry, pendingPair, storePairLink } f
 export const PREF_KEYS = [
   "settings.displayName", "settings.llm", "settings.relays", "settings.proxyUrl", "settings.autoSync",
   "settings.googleClientId", "settings.dropboxAppKey", "settings.msalClientId",
-  "reminders.enabled", "reminders.offsets", "dash.collapsed", "dash.upcomingFilter", "grades.meta", "grades.degreeTarget",
+  "reminders.enabled", "reminders.offsets", "dash.collapsed", "dash.upcomingFilter", "grades.meta", "grades.degreeTarget", CAL_KEY,
 ] as const;
 const KEY_NAMES = /^(llm:(anthropic|openai|gemini)|turn)$/;
 
@@ -168,7 +169,7 @@ export async function applyExtras(b: PairExtras) {
   const { db } = await import("../db/db");
   const { vault } = await import("../crypto/vault");
   if (b.prefs) {
-    for (const k of PREF_KEYS) if (k in b.prefs.kv) await setKV(k, b.prefs.kv[k]);
+    for (const k of PREF_KEYS) if (k in b.prefs.kv && !(k === CAL_KEY && (await getKV(k, "")))) await setKV(k, b.prefs.kv[k]); // a calendar this device already fills stays its own
     if (b.prefs.lang === "he" || b.prefs.lang === "en") localStorage.setItem("havruta.lang", b.prefs.lang);
     type Slot = { id: string; updatedAt: number };
     const rows = (b.prefs.classes ?? []).filter((c): c is Slot => !!c && typeof (c as Slot).id === "string" && typeof (c as Slot).updatedAt === "number");

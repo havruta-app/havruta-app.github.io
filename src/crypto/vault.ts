@@ -1,7 +1,8 @@
 /**
  * Zero-knowledge local vault: PBKDF2(SHA-256, 310k) wraps a random AES-GCM-256 data key.
  * Secrets (Moodle tokens, AI API keys) are stored only as encrypted blobs.
- * The data key lives in memory while unlocked and is never stored in readable form.
+ * The data key lives in memory while unlocked and is never stored in readable form. If the student chose "remember on
+ * this device", it is also kept encrypted with a key the browser holds and never hands out (see "remember" below).
  */
 import { db, getKV, setKV } from "../db/db";
 
@@ -76,9 +77,29 @@ async function unwrapWithSecret(secret: string, w: { salt: string; iterations: n
 }
 
 async function startSession(raw: Uint8Array<ArrayBuffer>) {
-  sessionRaw = raw;
   sessionKey = await importDataKey(raw);
+  sessionRaw = raw;
   notify();
+}
+
+/**
+ * "Remember on this device": the data key, sealed with a non-extractable key that only this browser profile can use, so
+ * a reload opens without the code. "vault.device" never goes into a backup (isDeviceLocalKey). The flag in localStorage
+ * is what counts: locking clears it at once, even if the page closes before the database is written.
+ */
+const DEVICE = "vault.device";
+interface DeviceKey { id: string; key: CryptoKey; sealed: Sealed }
+const vaultId = (m: VaultMeta) => m.id ?? m.salt;
+const flagName = () => `havruta.remember.${db.name}`;
+const flag = () => { try { return localStorage.getItem(flagName()); } catch { return null; } };
+const setFlag = (v: "on" | "locked" | null) => { try { if (v) localStorage.setItem(flagName(), v); else localStorage.removeItem(flagName()); } catch { /* storage is blocked: nothing is remembered */ } };
+/** An office or public computer (sync/office.ts) always asks for the code. */
+const shared = async () => !!(await db.syncMeta.get("officeMode"))?.value;
+/** The code is needed again. `v` "locked" keeps the choice itself, so the box comes ticked next time. */
+function dropDevice(v: "locked" | null) {
+  if (v && !flag()) return;
+  setFlag(v);
+  void db.kv.delete(DEVICE).catch(() => {});
 }
 
 /** Recovery keys: 25 characters from an alphabet without look-alikes (O/0, I/1), shown in groups of five. */
@@ -167,7 +188,44 @@ export const vault = {
     await startSession(raw);
   },
 
-  lock() { sessionKey = null; sessionRaw = null; notify(); },
+  lock() { dropDevice("locked"); sessionKey = null; sessionRaw = null; notify(); },
+
+  /** Opens by itself on this device now. */
+  remembered: () => flag() === "on",
+  /** Chose it before; a lock since then asks for the code once. */
+  wantsRemember: () => flag() !== null,
+
+  /** Needs the vault open. False when this browser can't keep such a key (some private windows). */
+  async remember(on: boolean): Promise<boolean> {
+    if (!on) { dropDevice(null); return true; }
+    const meta = await getKV<VaultMeta | null>("vault.meta", null);
+    if (!sessionRaw || !meta) throw new Error("LOCKED");
+    if (await shared()) { dropDevice(null); return false; }
+    const raw = sessionRaw;
+    try {
+      const key = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+      await setKV(DEVICE, { id: vaultId(meta), key, sealed: await seal(key, b64.encode(raw)) } satisfies DeviceKey);
+      if (sessionRaw !== raw) { dropDevice("locked"); return false; } // locked meanwhile
+      setFlag("on");
+      return flag() === "on";
+    } catch { dropDevice(null); return false; }
+  },
+
+  /** At start: opens a remembered vault. Anything unexpected just leaves the lock screen. */
+  async resume(): Promise<boolean> {
+    if (sessionKey || flag() !== "on") return !!sessionKey;
+    try {
+      const [meta, d] = await Promise.all([getKV<VaultMeta | null>("vault.meta", null), getKV<DeviceKey | null>(DEVICE, null)]);
+      if (!meta || !d || d.id !== vaultId(meta) || (await shared())) { dropDevice(null); return false; }
+      const raw = b64.decode(await open(d.key, d.sealed));
+      // The code may have been replaced just before the page closed: a key that no longer fits must not open anything.
+      const one = Object.values(await getKV<Record<string, Sealed>>("vault.secrets", {}))[0];
+      if (one) await open(await importDataKey(raw), one);
+      if (flag() !== "on") return false; // locked in another tab while this one was opening
+      await startSession(raw);
+      return true;
+    } catch { dropDevice("locked"); return false; }
+  },
 
   async set(name: string, value: string) {
     if (!sessionKey) throw new Error("LOCKED");
@@ -222,6 +280,7 @@ export const vault = {
     const local = await getKV<Record<string, Sealed>>("vault.secrets", {});
     const keep = Object.fromEntries(Object.entries(local).filter(([k]) => isDeviceOnlySecret(k)));
     await setKV("vault.secrets", { ...Object.fromEntries(Object.entries(blob.secrets).filter(([k]) => !isDeviceOnlySecret(k))), ...keep });
+    dropDevice(null);
     sessionKey = null;
     sessionRaw = null;
     notify();
@@ -230,11 +289,15 @@ export const vault = {
   async wipe() {
     await db.kv.bulkDelete(["vault.meta", "vault.secrets"]);
     globalThis.localStorage?.removeItem("havruta.account");
+    dropDevice(null);
     sessionKey = null;
     sessionRaw = null;
     notify();
   },
 };
 
+/** The vault goes on with another data key (joined another device's, or the code was replaced): what is remembered follows. */
+async function startAgain(raw: Uint8Array<ArrayBuffer>) { const kept = vault.remembered(); await startSession(raw); if (kept) await vault.remember(true); }
+
 /** For vaultJoin.ts and sync/ only (loaded with the cloud code, not with the first screen). */
-export const internals = { key: () => sessionKey, raw: () => sessionRaw, wrapWithSecret, start: startSession, unwrapWithSecret, upgradeV1, importDataKey };
+export const internals = { key: () => sessionKey, raw: () => sessionRaw, wrapWithSecret, start: startAgain, unwrapWithSecret, upgradeV1, importDataKey };

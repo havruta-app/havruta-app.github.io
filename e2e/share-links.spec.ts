@@ -10,13 +10,13 @@ test.describe("on a phone", () => {
     await expect(tour).toBeVisible({ timeout: 25_000 });
     await tour.getByRole("button", { name: "דלג" }).click();
     await page.getByRole("button", { name: "חיבור ה-Moodle שלי" }).click();
-    const box = page.getByRole("dialog", { name: /ההתקנה הכי מהירה מתחילה במחשב/ });
+    const box = page.getByRole("dialog", { name: "איך נוח לכם לחבר את ה-Moodle?" });
     const wa = decodeURIComponent((await box.getByRole("link", { name: /וואטסאפ/ }).getAttribute("href"))!);
     expect(wa).toMatch(/^https:\/\/wa\.me\/\?text=/); expect(wa).toContain("https://havruta-app.github.io/technion");
     await expect(box.getByRole("button", { name: /העתקת הקישור|שיתוף הקישור/ })).toBeVisible();
     await expectNoOverflow(page, "send to computer");
     if (process.env.SHARE_SHOT) await page.screenshot({ path: process.env.SHARE_SHOT });
-    await box.getByRole("button", { name: /המשיכו מהטלפון בלי מחשב/ }).click();
+    await box.getByRole("button", { name: "להתחבר עכשיו מהטלפון" }).click();
     await expect(page.getByRole("button", { name: /חברו את ה-Moodle/ }).first()).toBeVisible({ timeout: 20_000 });
   });
   test("Ben-Gurion on a phone: from the computer first, and never a password field for the university", async ({ page, errors }) => {
@@ -34,7 +34,7 @@ test.describe("on a phone", () => {
     await expect(card).toHaveAttribute("data-tour-step", /^1\//, { timeout: 25_000 });
     for (let i = 0; i < 40 && !(await card.getByRole("button", { name: "סיום" }).isVisible()); i++) await card.getByRole("button", { name: "הבא", exact: true }).click();
     await card.getByRole("button", { name: "לחבר את הקורסים שלי" }).click();
-    await expect(page.getByRole("dialog", { name: /ההתקנה הכי מהירה/ }).getByRole("link", { name: /וואטסאפ/ })).toHaveAttribute("href", /havruta-app\.github\.io%2Fmsc$/);
+    await expect(page.getByRole("dialog", { name: "איך נוח לכם לחבר את ה-Moodle?" }).getByRole("link", { name: /וואטסאפ/ })).toHaveAttribute("href", /havruta-app\.github\.io%2Fmsc$/);
   });
 });
 

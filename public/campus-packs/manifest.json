@@ -3,12 +3,12 @@
   "packs": {
     "technion": {
       "status": "ok",
-      "lastSuccessAt": "2026-12-23",
+      "lastSuccessAt": "2026-12-28",
       "courses": 1915
     },
     "tau": {
       "status": "ok",
-      "lastSuccessAt": "2026-12-23",
+      "lastSuccessAt": "2026-12-28",
       "courses": 1575
     },
     "huji": {

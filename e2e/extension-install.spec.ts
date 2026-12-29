@@ -8,7 +8,9 @@ async function toConnect(page: Page, lang: "he" | "en") {
   await expect(pin.first().or(begin)).toBeVisible();
   if (!(await pin.first().isVisible())) await begin.click();
   await pin.first().fill("test-pin-1"); await pin.nth(1).fill("test-pin-1"); await pin.nth(1).press("Enter");
-  await expect(page.locator("select").filter({ has: page.locator("option[value=custom]") })).toBeVisible();
+  const uni = page.locator("select").filter({ has: page.locator("option[value=custom]") });
+  await expect(uni).toHaveValue(""); // nobody is assumed to study anywhere
+  await uni.selectOption("il-tau");
 }
 const fits = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 

@@ -43,7 +43,7 @@ async function student(page: Page, cfg: Cfg, lang: "he" | "en" = "en", drafts: n
   await pin.or(start).first().waitFor();
   if (!(await pin.isVisible())) await start.click();
   await pin.fill("test-pin-1"); await page.getByLabel("Confirm PIN").fill("test-pin-1");
-  await page.getByRole("button", { name: "Create vault" }).click();
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(pin).toBeHidden({ timeout: 20_000 });
   await settle(page);
   if (!page.url().endsWith("#/connect")) await go(page, "#/connect");
