@@ -1,6 +1,6 @@
 /** Settings: six categories, rows that open, a search, and every older link still landing on its row. */
 import { enterDemo, expect, expectNoOverflow, go, settle, test } from "./fixtures";
-import { Bench, first, toFold } from "./syncBench";
+import { all, Bench, first, fresh, toFold } from "./syncBench";
 
 const CATS = ["general", "moodle", "sync", "reminders", "tools", "data"];
 const shot = (page: import("@playwright/test").Page, n: string) => process.env.SHOTS ? page.screenshot({ path: `${process.env.SHOTS}/${n}.png`, fullPage: true }) : null;
@@ -54,4 +54,32 @@ test("a browser that fills a saved name by itself doesn't start a search, and th
   await toFold(page, "ai"); await expect(page.locator("#set-ai-body [data-secret]")).toBeVisible(); await expect(page.locator("#set-ai-body [data-secret]")).toHaveCSS("-webkit-text-security", "disc");
   await expect(page.locator("#set-ai-body input[type=password]")).toHaveCount(0);
   await q.fill("מצב לילה"); await expect(page.locator("[data-settings-hits]")).toBeVisible(); expect(errors).toEqual([]);
+});
+
+/** A phone with a code and no cloud. It must say that it is a phone: on a computer the look at the battery hides a write inside a live query. */
+async function newPhone(browser: import("@playwright/test").Browser) {
+  const context = await browser.newContext({ viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true, serviceWorkers: "block", userAgent: "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36" }), page = await context.newPage(), bad: string[] = [];
+  await context.route(/^https:\/\/(?!localhost)/, (r) => r.abort()); await context.routeWebSocket(/^wss:/, () => {}); await context.addInitScript(() => { localStorage.setItem("havruta.lang", "he"); sessionStorage.setItem("havruta.tour.seen", "1"); });
+  page.on("pageerror", (e) => bad.push(e.message)); page.on("console", (m) => { if (/page crashed|liveQuery context|ReadOnlyError/.test(m.text())) bad.push(m.text()); });
+  const whole = async (at: string) => { await settle(page, 350); expect(bad, at).toEqual([]); };
+  await fresh(page); return { context, page, whole };
+}
+test("a phone that never synced: every row of the settings opens", async ({ browser }) => {
+  test.setTimeout(60_000); const { context, page, whole } = await newPhone(browser); await go(page, "#/settings");
+  // The very first look at the devices, before anything gave this one its id.
+  await page.locator("[data-cat=sync]").click(); await expect(page.locator('[data-device="this"]')).toBeVisible({ timeout: 10_000 }); await whole("sync");
+  const ids = (await all<{ key: string; value: unknown }>(page, "syncMeta")).filter((r) => r.key === "deviceId"); expect(ids).toHaveLength(1);
+  for (const c of CATS) {
+    await page.locator(`[data-cat=${c}]`).click(); await expect(page.locator(`[data-settings-cat=${c}]`)).toBeVisible();
+    for (;;) { const shut = page.locator("[data-settings-cat] h2 > button[aria-expanded=false]").first(); if (!(await shut.count())) break; await shut.click(); }
+    await whole(c);
+  }
+  expect((await all<{ key: string; value: unknown }>(page, "syncMeta")).filter((r) => r.key === "deviceId")).toEqual(ids);
+  await context.close();
+});
+
+test("a phone that never synced: every screen opens", async ({ browser }) => {
+  test.setTimeout(60_000); const { context, page, whole } = await newPhone(browser);
+  for (const to of ["", "calendar", "campus", "cards", "courses", "degree", "focus", "free", "grades", "groups", "guides", "hours", "mail", "messages", "miluim", "new", "news", "notebooks", "notes", "pdf", "recordings", "schedule"]) { await page.evaluate((h) => { location.hash = h; }, `#/${to}`); await whole(to || "home"); }
+  await context.close();
 });

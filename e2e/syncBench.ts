@@ -57,12 +57,16 @@ export const all = <T,>(page: Page, table: string): Promise<T[]> => page.evaluat
 const KEY = { key: "settings.dropboxAppKey", value: "app", updatedAt: 1 };
 export const PIN = "sod-1234-x";
 
-/** A first device: a new code, and Dropbox connected in Settings. */
-export async function first(page: Page) {
+/** A person who only chose a code. */
+export async function fresh(page: Page) {
   await page.goto("./#/connect"); const pin = page.locator('input[autocomplete="new-password"]'), begin = page.getByRole("button", { name: /חברו את ה/ }).first();
   await expect(pin.first().or(begin).first()).toBeVisible({ timeout: 20_000 }); if (!(await pin.first().isVisible())) await begin.click();
+  const here = page.getByRole("button", { name: /המשיכו מהטלפון/ }); await expect(pin.first().or(here).first()).toBeVisible(); if (await here.isVisible()) await here.click();
   await pin.first().fill(PIN); await pin.nth(1).fill(PIN); await pin.nth(1).press("Enter"); await expect(pin).toHaveCount(0, { timeout: 20_000 });
-  await put(page, "kv", [KEY]); await page.goto("./#/settings"); await page.reload(); await unlock(page);
+}
+/** A first device: a new code, and Dropbox connected in Settings. */
+export async function first(page: Page) {
+  await fresh(page); await put(page, "kv", [KEY]); await page.goto("./#/settings"); await page.reload(); await unlock(page);
   await page.evaluate(() => { sessionStorage.setItem("havruta.scrollTo", "set-cloud"); location.hash = "#/"; location.hash = "#/settings"; });
   const box = page.locator("#set-cloud"); await box.getByRole("radio", { name: /Dropbox/ }).click(); await box.getByRole("button", { name: /התחברות ל/ }).click();
   await expect(box.getByText(/מחובר:/).first()).toBeVisible({ timeout: 20_000 }); if (!(await page.locator("[data-sync-pill]").count())) await box.getByRole("button", { name: "סנכרון עכשיו" }).click();

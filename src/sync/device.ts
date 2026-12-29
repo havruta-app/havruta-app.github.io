@@ -28,6 +28,9 @@ export interface Me { id: string; name: string; type: DeviceType; officeMode: bo
 export const OFFICE_MINUTES = [5, 10, 15] as const;
 const newId = () => [...crypto.getRandomValues(new Uint8Array(12))].map((b) => (b % 36).toString(36)).join("");
 
+/** Has this device its id already? Until then `me()` writes one, and a live query may only read. */
+export const isKnown = async () => !!(await getMeta("deviceId", "")) && !!(await getMeta("deviceType", ""));
+
 /** `named`: what to call it before the student does. */
 export async function me(named: (type: DeviceType, office: boolean) => string): Promise<Me> {
   const [id, name, type, officeMode, editedAt, lockAfter] = await Promise.all([getMeta("deviceId", ""), getMeta("deviceName", ""), getMeta<DeviceType | "">("deviceType", ""), getMeta("officeMode", false), getMeta<number | undefined>("deviceEditedAt", undefined), getMeta("lockAfter", 10)]);

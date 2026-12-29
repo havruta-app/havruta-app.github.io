@@ -12,7 +12,7 @@ import { lockAll } from "./office";
 import { db, getKV } from "../db/db";
 import Clashes, { countClashes } from "./Clashes";
 import { CLASH_PREF, type ClashPref } from "./ConflictBar";
-import { getMeta, OFFICE_MINUTES, setMeta } from "./device";
+import { getMeta, OFFICE_MINUTES, setMeta, isKnown } from "./device";
 import { finishCode, newCode, removeDevice, renameDevice, setThisDevice } from "./devices";
 import { waitingCount } from "./local";
 import { behind, emptyManifest, type DeviceRow, type DeviceType, type Manifest } from "./manifest";
@@ -31,7 +31,10 @@ const TONE: Record<DeviceState, string> = { synced: "text-emerald-700", waiting:
 
 export default function MyDevices() {
   const { t, i18n } = useTranslation(), online = useOnline(), [err, setErr] = useState(""), [busy, setBusy] = useState(""), [gone, setGone] = useState("");
+  // A device that never synced gets its id here, and the query below sees it and runs again.
+  useEffect(() => { void thisDevice().catch((e) => console.warn("this device", e)); }, []);
   const data = useLiveQuery(async () => {
+    if (!(await isKnown())) return null;
     const [me, m, pending, active] = await Promise.all([thisDevice(), getMeta<Manifest | null>("manifest", null), waitingCount(db), getKV<string | null>("cloud.active", null)]);
     return { me, m: m ?? emptyManifest(), pending, cloud: !!active && active !== "folder" };
   }, []);
