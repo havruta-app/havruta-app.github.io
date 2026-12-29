@@ -6,6 +6,7 @@ import { db } from "../../db/db";
 import { KIND_ICON, titleFromName } from "../../notes/myFiles";
 import { diskSoon } from "../../notes/disk";
 import { cleanFolder, duplicateNote, giveFile, lastOf, parentOf, renameLinks } from "../../notes/tree";
+import { passes, sorted, stamp, type Only, type Sort } from "../../notes/order";
 import { searchTexts } from "../../search/fuzzy";
 import { toast } from "../fx";
 import type { MenuItem } from "../OverflowMenu";
@@ -24,7 +25,7 @@ const OPEN = "havruta.notes.open";
 const readOpen = (): string[] => { try { const x = JSON.parse(localStorage.getItem(OPEN) ?? "[]") as unknown; return Array.isArray(x) ? x.filter((s): s is string => typeof s === "string") : []; } catch { return []; } };
 
 export interface TreeProps {
-  book: Book; nameOf: (book: string) => string; sel: string | null; /** Where new things go. */ folder: string; q: string; pinned: boolean;
+  book: Book; nameOf: (book: string) => string; sel: string | null; /** Where new things go. */ folder: string; q: string; pinned: boolean; sort: Sort; /** Only one kind of thing, from this folder and from those inside it. */ only: Only;
   onShow: (x: Item) => void; onFolder: (path: string) => void; onNote: (folder: string) => void; onMove: (x: Thing, name: string) => void; onFiles: (files: File[], book: string, folder: string) => void;
 }
 /** Where words are looked for in a notebook, and how much each place counts. */
@@ -62,8 +63,8 @@ export function useActs({ book, folder, onShow, onFolder, onNote, onMove }: Tree
 }
 
 export function BookTree(p: TreeProps) {
-  const { book, nameOf, sel, folder, q, pinned, onShow, onFolder, onFiles } = p, { t, i18n } = useTranslation(), [open, setOpen] = useState(() => new Set(readOpen())), held = useHeld();
-  const items = useMemo(() => itemsOf(book), [book]), when = useMemo(() => new Intl.DateTimeFormat(i18n.language, { dateStyle: "short" }), [i18n.language]);
+  const { book, nameOf, sel, folder, q, pinned, sort, only, onShow, onFolder, onFiles } = p, { t, i18n } = useTranslation(), [open, setOpen] = useState(() => new Set(readOpen())), held = useHeld();
+  const items = useMemo(() => sorted(itemsOf(book), sort, new Intl.Collator(i18n.language, { numeric: true })), [book, sort, i18n.language]), when = useMemo(() => stamp(i18n.language, { dateStyle: "short" }), [i18n.language]);
   const keep = (n: Set<string>) => { setOpen(n); try { localStorage.setItem(OPEN, JSON.stringify([...n].slice(-300))); } catch { /* not remembered */ } };
   const key = (path: string) => `${book.id}/${path}`, flip = (path: string, on = !open.has(key(path))) => { const n = new Set(open); if (on) n.add(key(path)); else n.delete(key(path)); keep(n); };
   const { target } = useDrop({ nameOf, onFiles, onHover: (k) => { const [b, path] = k.split("\n"); if (b === book.id && path) flip(path, true); } });
@@ -76,7 +77,7 @@ export function BookTree(p: TreeProps) {
     <li key={x.id} className="nt-row" data-on={x.id === sel || undefined} {...(naming === x.id || (x.kind === "file" && (x.file.far || x.file.source === "folder")) ? {} : drag({ kind: x.kind, id: x.id, book: book.id, folder: x.folder }, x.title))}>
       {naming === x.id ? <Naming icon={iconOf(x)} name={x.title} label={t("notes.rename")} onDone={(v) => void rename(x, v)} /> : <>
         <button type="button" {...(x.kind === "note" ? { "data-note": x.id } : { "data-file": x.id })} data-kind={kindOf(x)} onClick={() => onShow(x)} onKeyDown={keys(x.id)} aria-current={x.id === sel ? "true" : undefined} className="nt-name">
-          <AppIcon n={iconOf(x)} /><span className="min-w-0 flex-1"><bdi className="block truncate">{x.title}</bdi><small className="block truncate">{where || [t(`books.kind.${kindOf(x)}`), x.kind === "note" ? x.note.unit : x.file.far ? t("devices.far.inCloud") : x.file.source === "folder" ? t("myNotes.fromFolder") : "", when.format(x.at)].filter(Boolean).join(" · ")}</small></span>
+          <AppIcon n={iconOf(x)} /><span className="min-w-0 flex-1"><bdi className="block truncate">{x.title}</bdi><small className="block truncate">{where || [t(`books.kind.${kindOf(x)}`), x.kind === "note" ? x.note.unit : x.file.far ? t("devices.far.inCloud") : x.file.source === "folder" ? t("myNotes.fromFolder") : "", when(x.at)].filter(Boolean).join(" · ")}</small></span>
         </button>{!(x.kind === "file" && x.file.far) && more(t("notes.fileMenu", { title: x.title }), () => itemMenu(x))}</>}
     </li>);
   const kids = useMemo(() => { const m = new Map<string, string[]>(), c = new Intl.Collator(i18n.language, { numeric: true }); for (const f of book.folders) m.set(parentOf(f), [...(m.get(parentOf(f)) ?? []), f]); for (const l of m.values()) l.sort((a, b) => c.compare(lastOf(a), lastOf(b))); return m; }, [book, i18n.language]);
@@ -91,12 +92,12 @@ export function BookTree(p: TreeProps) {
         </li>); })}
       {items.filter((x) => x.folder === at).map((x) => row(x))}
     </ul>);
-  const list = pinned ? items.filter((x) => x.kind === "note" && x.note.pinToCheatSheet) : items;
+  const now = Date.now(), list = items.filter((x) => (!pinned || (x.kind === "note" && x.note.pinToCheatSheet)) && passes(x, only, now));
   const hits = q.trim() ? searchTexts(q, list, textsOf, (x) => x.at).list : list;
 
   return (
     <div className="nt" data-tree onContextMenu={(e) => { const b = (e.target as HTMLElement).closest(".nt-row")?.querySelector<HTMLElement>(".nt-more"); if (b) { e.preventDefault(); b.click(); } }}>
-      {q.trim() || pinned ? (hits.length ? <ul className="nt-list">{hits.map((x) => row(x, x.folder.replace(/\//g, " / ")))}</ul> : <p className="nt-none">{t("notes.noneFound")}</p>) : (
+      {q.trim() || pinned || only !== "all" ? (hits.length ? <ul className="nt-list">{hits.map((x) => row(x, only === "all" ? x.folder.replace(/\//g, " / ") : [x.folder.replace(/\//g, " / "), when(x.at)].filter(Boolean).join(" · ")))}</ul> : <p className="nt-none">{t("notes.noneFound")}</p>) : (
         <div className="nt-root nt-drop" data-root {...target(book.id, "")}>
           {items.length || book.folders.length ? branch("") : <p className="rounded-xl border border-dashed border-slate-300 p-4 text-center text-xs text-slate-500">{t("books.emptyBook")}</p>}
           {held && held.book === book.id && (held.kind === "folder" ? parentOf(held.path) : held.folder) !== "" && <p className="nt-top" data-top><AppIcon n="notebook" /> {t("books.toTop")}</p>}

@@ -19,11 +19,12 @@ import { isSplit } from "../../workspace/workspaceStore";
 import { toast } from "../fx";
 import { WikiContext } from "../Markdown";
 import { OverflowMenu, type MenuItem } from "../OverflowMenu";
-import { Button, Input } from "../ui";
+import { Button, Input, Select } from "../ui";
 import { AppIcon, IconBadge } from "../ui/AppIcons";
 import { BookLook, bookVars, CourseFiles, LinkBook, MoveThing, NewPage, RemoveBook, RenameBook } from "./BookDialogs";
 import { BookGrid } from "./BookGrid";
-import { BookTree, type Item } from "./BookTree";
+import { choices, SORTS, type Only, type Sort } from "../../notes/order";
+import { BookTree, itemsOf, type Item } from "./BookTree";
 import { patchBook } from "../../notes/books";
 import { RenewBar, SyncPill, useDiskWatch } from "./DiskBar";
 import { Nudge } from "./Nudge";
@@ -37,7 +38,7 @@ const Viewer = lazy(() => import("../MyNotes").then((m) => ({ default: m.Viewer 
 const NotionImport = lazy(() => import("../NotionImportModal"));
 const StudyStudio = lazy(() => import("../StudyStudio"));
 
-const VIEW = "havruta.books.inside";
+const VIEW = "havruta.books.inside", SORT = "havruta.books.insideSort";
 type Ask = "rename" | "look" | "link" | "remove" | "page" | "course" | "notion" | "study" | null;
 /** Opens the name of a folder that was just made. */
 const nameIt = (p: string) => void setTimeout(() => document.querySelector<HTMLElement>(`[data-folder="${CSS.escape(p)}"]`)?.dispatchEvent(new KeyboardEvent("keydown", { key: "F2", bubbles: true })), 120);
@@ -45,14 +46,14 @@ const wait = <div className="h-60 animate-pulse rounded-2xl bg-slate-100" />;
 
 const FarFile = lazy(() => import("../../sync/FarFile"));
 export default function Workspace({ shelf, id, item, into, naming, sheet: wantSheet, nav }: { shelf: Shelf; id: string; item: string | null; /** A folder that was asked for from the shelf, and whether it was just made and needs a name. */ into: string | null; naming?: boolean; sheet: boolean; /** `push`: Back returns to where we are now. */ nav: (hash: string, push?: boolean) => void }) {
-  const { t } = useTranslation(), book = shelf.byId.get(id), narrow = useNarrow(1024), tiny = useNarrow(480), tablet = useNarrow(1280);
+  const { t } = useTranslation(), book = shelf.byId.get(id), narrow = useNarrow(1024), tiny = useNarrow(480), small = useNarrow(640), tablet = useNarrow(1280);
   /** A phone or a tablet: the studio takes all of the screen. In half a split screen it opens in its place. */
   const alone = () => tablet && !isSplit();
   useDiskWatch(); useEffect(() => { void recoverNotes().catch(() => 0); }, []);
   const [q, setQ] = useState(""), [pin, setPin] = useState(false), [ask, setAsk] = useState<Ask>(null), [moving, setMoving] = useState<{ x: Thing; name: string } | null>(null), [menu, setMenu] = useState<Menu | null>(null), [sheet, setSheet] = useState(wantSheet), [fresh, setFresh] = useState("");
   useEffect(() => { if (wantSheet) { setSheet(true); nav(bookHref(id, item ?? undefined)); } }, [wantSheet]); // eslint-disable-line react-hooks/exhaustive-deps -- asked for once, then out of the address
   const [foldedPref, setFolded] = useState(() => localStorage.getItem("havruta.notes.list") !== "1"), fold = (x: boolean) => { setFolded(x); localStorage.setItem("havruta.notes.list", x ? "0" : "1"); };
-  const [view, setView] = useState(() => (localStorage.getItem(VIEW) === "list" ? "list" : "grid")), grid = view === "grid", inHref = (path: string) => `${bookHref(id)}${path ? `?in=${encodeURIComponent(path)}` : ""}`;
+  const [view, setView] = useState(() => (localStorage.getItem(VIEW) === "list" ? "list" : "grid")), grid = view === "grid", [sort, setSort] = useState<Sort>(() => SORTS.find((s) => s === localStorage.getItem(SORT)) ?? "newest"), [wish, setOnly] = useState<Only>("all"), inHref = (path: string) => `${bookHref(id)}${path ? `?in=${encodeURIComponent(path)}` : ""}`;
   const pushed = useRef(false), seen = useRef(""), making = useRef(new Set<string>()), picker = useRef<HTMLInputElement>(null), held = useHeld();
   const { target: drop } = useDrop({ nameOf: (b) => shelf.byId.get(b)?.title ?? "", onFiles: (l, b, f) => void bring(l, b, f) });
 
@@ -64,7 +65,7 @@ export default function Workspace({ shelf, id, item, into, naming, sheet: wantSh
   const was = useRef(sel); useEffect(() => { if (was.current !== sel) { was.current = sel; if (sel) setPicked(null); } }, [sel]);
   useEffect(() => { if (item) return; if (into !== null && naming) { nav(inHref(parentOf(into))); nameIt(into); } else setPicked(into ?? ""); }, [into, item]); // eslint-disable-line react-hooks/exhaustive-deps
   /** Into a folder, or out of it. Back returns. */
-  const enter = (path: string) => { setQ(""); setPin(false); nav(inHref(path), true); }; const choose = item || !grid ? setPicked : enter;
+  const enter = (path: string) => { setQ(""); setPin(false); setOnly("all"); nav(inHref(path), true); }; const choose = item || !grid ? setPicked : enter;
 
   const show = useCallback((to: string) => { if (!item) { pushed.current = true; nav(bookHref(id, to), true); } else nav(bookHref(id, to)); }, [item, id, nav]);
   const toList = () => { if (pushed.current) { pushed.current = false; history.back(); } else nav(inHref(here)); };
@@ -118,7 +119,9 @@ export default function Workspace({ shelf, id, item, into, naming, sheet: wantSh
       <Suspense fallback={wait}>{file.far ? <FarFile key={file.id} id={file.id} name={file.name} /> : file.kind === "pdf" ? (tiny ? <div className="rounded-2xl bg-slate-50 p-6 text-center"><p className="mb-3 break-words font-medium" dir="auto">{file.name}</p><Button onClick={() => openStudio(fileHref(file.id))}><AppIcon n="pencil" /> {t("pdfst.openHere")}</Button></div> : <Studio key={file.id} id={file.id} onBack={toList} chip={lastOf(cleanFolder(file.dir)) || book.title} onChip={toList} lead={folded && !narrow ? <button type="button" className="ps-h" onClick={() => fold(false)} aria-label={t("notes.showList")} title={t("notes.showList")}><AppIcon n="panel" /></button> : undefined} onOpen={(n) => nav(bookHref(id, n))} />)
         : other && <Viewer key={other.id} f={other} onDelete={() => { if (confirm(t("myNotes.confirmDelete", { name: other.name }))) { nav(bookHref(id)); void db.myFiles.delete(other.id).then(() => diskSoon("", 60)); } }} onToNote={(title, body) => void create(title, body, cleanFolder(other.dir))} />}</Suspense></div>
     : wait;
-  const kit = { book, nameOf, sel, folder, q, pinned: pin && book.notes.some((n) => n.pinToCheatSheet), onShow: openItem, onFolder: choose, onNote: (f: string) => void create(undefined, "", f), onMove: (x: Thing, name: string) => setMoving({ x, name }), onFiles: (l: File[], b: string, f: string) => void bring(l, b, f) };
+  // What can be asked for is what is really here: in this folder and in those inside it, or in all of the notebook.
+  const pinned = pin && book.notes.some((n) => n.pinToCheatSheet), at = grid && !q.trim() && !pinned ? folder : "", kinds = item ? [] : choices(itemsOf(book).filter((x) => (!at || x.folder === at || x.folder.startsWith(`${at}/`)) && (!pinned || (x.kind === "note" && x.note.pinToCheatSheet))), Date.now()), only = kinds.includes(wish) ? wish : "all";
+  const kit = { book, nameOf, sel, folder, q, pinned, sort, only, onShow: openItem, onFolder: choose, onNote: (f: string) => void create(undefined, "", f), onMove: (x: Thing, name: string) => setMoving({ x, name }), onFiles: (l: File[], b: string, f: string) => void bring(l, b, f) };
   const badge = course && <p className="nb-course">{book.extra && <span className="nb-badge"><AppIcon n="cap" /> <bdi>{shelf.byId.get(course.id)?.title ?? course.shortname}</bdi></span>} <a href={`#/course/${encodeURIComponent(course.id)}`} data-to-course>{t("books.toCourse")}</a></p>;
   const search = <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("books.searchIn")} aria-label={t("books.searchIn")} className={item ? undefined : "bk-search"} />;
   const pins = book.notes.some((n) => n.pinToCheatSheet) && <button type="button" aria-pressed={pin} onClick={() => setPin(!pin)} className={item ? `min-h-9 rounded-full px-3 text-xs ring-1 ${pin ? "nb-on ring-transparent" : "bg-white ring-slate-200"}` : "bk-toggle"}><AppIcon n="pin" /> <span>{t("notes.pinnedOnly")}</span></button>;
@@ -130,10 +133,11 @@ export default function Workspace({ shelf, id, item, into, naming, sheet: wantSh
   const table = <div className="nb-table">
     <header className="nb-bar">
       {up === null ? <a href="#/notebooks" className="bk-round" data-all-books aria-label={t("tools.allBooks")} title={t("tools.allBooks")}><AppIcon n="prev" /></a> : <button type="button" className="bk-round" data-up onClick={() => enter(up)} aria-label={t("books.up")} title={t("books.up")}><AppIcon n="prev" /></button>}
-      <i aria-hidden className="nb-spine" /><div className="min-w-0 flex-1">{grid && folder && <Steps book={id} title={book.title} folder={folder} nameOf={nameOf} onGo={enter} />}<h1 className="min-w-0 break-words" dir="auto">{grid && folder ? lastOf(folder) : book.title}</h1>{!(grid && folder) && badge}</div>
+      <i aria-hidden className="nb-spine" /><div className="min-w-0 flex-1">{grid && folder && <Steps book={id} title={book.title} folder={folder} nameOf={nameOf} onGo={enter} />}<h1 className="min-w-0 break-words" dir="auto">{grid && folder ? lastOf(folder) : book.title}</h1>{small ? <div className="flex flex-wrap items-center gap-x-3">{!(grid && folder) && badge}<SyncPill /></div> : !(grid && folder) && badge}</div>
       {options2}
     </header>
-    <div className="nb-tools">{search}{pins}<div role="group" aria-label={t("books.view")} className="bk-views">{(["grid", "list"] as const).map((v) => <button key={v} type="button" aria-pressed={view === v} aria-label={t(`books.insideViews.${v}`)} title={t(`books.insideViews.${v}`)} onClick={() => { setView(v); localStorage.setItem(VIEW, v); }}><AppIcon n={v === "grid" ? "grid" : "menu"} /></button>)}</div><SyncPill /></div>
+    <div className="nb-tools">{search}{!empty && <Select value={sort} data-sort onChange={(e) => { const s = e.target.value as Sort; setSort(s); localStorage.setItem(SORT, s); }} aria-label={t("books.sort")} className="bk-sort">{SORTS.map((s) => <option key={s} value={s}>{t(`books.inSorts.${s}`)}</option>)}</Select>}{pins}<div role="group" aria-label={t("books.view")} className="bk-views">{(["grid", "list"] as const).map((v) => <button key={v} type="button" aria-pressed={view === v} aria-label={t(`books.insideViews.${v}`)} title={t(`books.insideViews.${v}`)} onClick={() => { setView(v); localStorage.setItem(VIEW, v); }}><AppIcon n={v === "grid" ? "grid" : "menu"} /></button>)}</div>{!small && <SyncPill />}
+      {kinds.length > 0 && <div role="group" aria-label={t("books.filter")} className="bk-filters" data-kinds>{kinds.map((k) => <button key={k} type="button" data-only={k} aria-pressed={only === k} onClick={() => setOnly(k)}>{t(k === "all" || k === "recent" ? `books.filters.${k}` : `books.types.${k}`)}</button>)}</div>}</div>
     {empty ? <div className="nb-empty nt-drop" {...drop(id, "")}><IconBadge n="notebook" tone="mint" size={56} /><h2 className="text-lg font-bold">{t("books.start")}</h2><p className="text-sm text-slate-600">{t("books.startNew")}</p>
       <div className="flex flex-wrap justify-center gap-2">{add.map((x) => <button key={x.label} type="button" className="act" onClick={x.run}><AppIcon n={x.icon} /> {x.label}</button>)}</div></div>
       : grid ? <div className="nt-drop nb-floor" {...drop(id, folder)}><BookGrid {...kit} bare={<div className="flex flex-wrap justify-center gap-2">{add.map((x) => <button key={x.label} type="button" className="act" onClick={x.run}><AppIcon n={x.icon} /> {x.label}</button>)}</div>} /></div> : <div className="nb-listing">{chosen}<BookTree {...kit} /></div>}

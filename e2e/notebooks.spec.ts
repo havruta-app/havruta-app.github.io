@@ -153,3 +153,24 @@ test("a notebook opens as folders and sheets: into a folder and back, a picture 
   await page.getByPlaceholder("חיפוש במחברת").fill("ערימות"); await expect(inside.locator("[data-note]")).not.toHaveCount(0); await page.getByPlaceholder("חיפוש במחברת").fill("");
   await page.getByRole("button", { name: "רשימה", exact: true }).click(); await expect(page.locator("[data-tree]")).toBeVisible(); await expect(inside).toHaveCount(0); expect(errors).toEqual([]);
 });
+
+for (const [width, lang] of [[375, "he"], [1440, "he"], [360, "en"]] as const) test(`order and kinds inside a notebook and its folders, ${width}px ${lang}`, async ({ page, errors }) => {
+  await page.setViewportSize({ width, height: 860 }); await enterDemo(page, { lang }); await go(page, "#/notebooks/general");
+  const day = 864e5, ago = [0, 1, 2, 40, 3], names = ["הרצאה 10.pdf", "הרצאה 2.pptx", "תרגיל.docx", "טבלה.xlsx", "ישן.pptx"], dirs = ["", "", "שבוע 1", "שבוע 1/תרגולים", "שבוע 1/תרגולים"];
+  await page.evaluate(async ({ ago, names, dirs, day }) => { const d: IDBDatabase = await new Promise((ok) => { const q = indexedDB.open("HavrutaDemoDB"); q.onsuccess = () => ok(q.result); });
+    await new Promise<void>((ok) => { const x = d.transaction(["myFiles", "notes"], "readwrite"), s = x.objectStore("myFiles"), n = x.objectStore("notes"); n.openCursor().onsuccess = (e) => { const c = (e.target as IDBRequest<IDBCursorWithValue | null>).result; if (c) { if (c.value.courseId === "general") c.delete(); c.continue(); } };
+      s.openCursor().onsuccess = (e) => { const c = (e.target as IDBRequest<IDBCursorWithValue | null>).result; if (c) { if (c.value.courseId === "general") c.delete(); c.continue(); return; } names.forEach((name, i) => s.put({ id: `f${i}`, courseId: "general", name, dir: dirs[i], mime: "", kind: /pdf$/.test(name) ? "pdf" : "office", size: 3, blob: new Blob(["abc"]), source: "import", addedAt: Date.now() - ago[i] * day - 1000 })); }; x.oncomplete = () => ok(); }); d.close(); }, { ago, names, dirs, day });
+  await page.reload(); await settle(page); if (!(await page.locator("[data-notebook]").count())) await go(page, "#/notebooks/general");
+  const shown = () => page.locator("[data-file]").evaluateAll((l) => l.map((x) => (x as HTMLElement).dataset.file)), sort = page.locator("[data-sort]"), only = (k: string) => page.locator(`[data-only="${k}"]`);
+  await expect.poll(shown).toEqual(["f0", "f1"]); await expectNoOverflow(page, "table"); expect(await page.locator("[data-only]").evaluateAll((l) => l.map((x) => (x as HTMLElement).dataset.only))).toEqual(["all", "recent", "pdf", "slides", "doc", "sheet"]);
+  await sort.selectOption("oldest"); await expect.poll(shown).toEqual(["f1", "f0"]); await sort.selectOption("name"); await expect.poll(shown).toEqual(["f1", "f0"]);
+  // One kind, also from the folders inside, with the folder it is in.
+  await only("slides").click(); await expect(only("slides")).toHaveAttribute("aria-pressed", "true"); await expect.poll(shown).toEqual(["f1", "f4"]); await expect(page.locator("[data-folders]")).toHaveCount(0); await expect(page.locator('[data-file="f4"]')).toContainText("שבוע 1 / תרגולים"); await expectNoOverflow(page, "slides");
+  await only("recent").click(); await expect.poll(async () => (await shown()).length).toBe(4); await only("all").click(); await expect(page.locator("[data-folders] > li")).toHaveCount(1);
+  // Inside a folder: only what is in it is offered, and the order is kept.
+  await into(page, "שבוע 1"); await expect(sort).toHaveValue("name"); await expect.poll(shown).toEqual(["f2"]); await expect(only("pdf")).toHaveCount(0); await only("sheet").click(); await expect.poll(shown).toEqual(["f3"]);
+  await only("all").click(); await into(page, "שבוע 1/תרגולים"); await sort.selectOption("newest"); await expect.poll(shown).toEqual(["f4", "f3"]); await sort.selectOption("oldest"); await expect.poll(shown).toEqual(["f3", "f4"]);
+  // The list view, and after a refresh.
+  await page.locator(".nb-tools .bk-views button").nth(1).click(); await only("slides").click(); await expect.poll(shown).toEqual(["f4", "f1"]); await expectNoOverflow(page, "list");
+  await page.reload(); await settle(page); await expect(sort).toHaveValue("oldest"); await expect(only("all")).toHaveAttribute("aria-pressed", "true"); expect(errors).toEqual([]);
+});

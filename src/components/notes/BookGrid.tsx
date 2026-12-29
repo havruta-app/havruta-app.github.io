@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { thumbOf } from "../../notes/thumbs";
 import { lastOf, parentOf } from "../../notes/tree";
+import { passes, sorted, stamp } from "../../notes/order";
 import { searchTexts } from "../../search/fuzzy";
 import { Markdown, StillContext } from "../Markdown";
 import { AppIcon } from "../ui/AppIcons";
@@ -25,12 +26,12 @@ export function tonesOf(paths: string[]): Map<string, Preset> {
 }
 
 export function BookGrid(p: TreeProps & { /** What to do in an empty folder. */ bare: ReactNode }) {
-  const { book, folder, q, pinned, onShow, onFolder } = p, { t, i18n } = useTranslation(), items = useMemo(() => itemsOf(book), [book]);
-  const act = useActs(p), { target } = useDrop({ nameOf: p.nameOf, onFiles: p.onFiles }), when = useMemo(() => new Intl.DateTimeFormat(i18n.language === "he" ? "he-IL" : "en-GB", { day: "numeric", month: "short" }), [i18n.language]), coll = useMemo(() => new Intl.Collator(i18n.language, { numeric: true }), [i18n.language]);
+  const { book, folder, q, pinned, sort, only, onShow, onFolder } = p, { t, i18n } = useTranslation(), items = useMemo(() => itemsOf(book), [book]);
+  const act = useActs(p), { target } = useDrop({ nameOf: p.nameOf, onFiles: p.onFiles }), when = useMemo(() => stamp(i18n.language, { day: "numeric", month: "short" }), [i18n.language]), coll = useMemo(() => new Intl.Collator(i18n.language, { numeric: true }), [i18n.language]);
   const kids = useMemo(() => book.folders.filter((f) => parentOf(f) === folder).sort((a, b) => coll.compare(lastOf(a), lastOf(b))), [book, folder, coll]);
-  const looking = !!q.trim(), all = pinned ? items.filter((x) => x.kind === "note" && x.note.pinToCheatSheet) : items;
-  const list = looking ? searchTexts(q, all, textsOf, (x) => x.at).list : pinned ? all : items.filter((x) => x.folder === folder);
-  const dirs = looking ? book.folders.filter((f) => lastOf(f).toLowerCase().includes(q.trim().toLowerCase())) : pinned ? [] : kids;
+  const looking = !!q.trim(), some = only !== "all", flat = looking || pinned || some, now = Date.now(), all = useMemo(() => sorted(items.filter((x) => (!pinned || (x.kind === "note" && x.note.pinToCheatSheet)) && passes(x, only, now)), sort, coll), [items, pinned, only, sort, coll]); // eslint-disable-line react-hooks/exhaustive-deps
+  const list = looking ? searchTexts(q, all, textsOf, (x) => x.at).list : pinned ? all : all.filter((x) => x.folder === folder || (some && (!folder || x.folder.startsWith(`${folder}/`))));
+  const dirs = some ? [] : looking ? book.folders.filter((f) => lastOf(f).toLowerCase().includes(q.trim().toLowerCase())) : pinned ? [] : kids;
   const tones = tonesOf(dirs), more = (label: string, make: () => Parameters<typeof act.more>[1] extends () => infer R ? R : never) => <span className="bg-more">{act.more(label, make)}</span>;
   const inside = (path: string) => { const n = book.folders.filter((f) => parentOf(f) === path).length, m = items.filter((x) => x.folder === path || x.folder.startsWith(`${path}/`)).length; return [n ? t("books.folders", { count: n }) : "", m || !n ? t("books.items", { count: m }) : ""].filter(Boolean).join(" · "); };
 
@@ -45,10 +46,10 @@ export function BookGrid(p: TreeProps & { /** What to do in an empty folder. */ 
       {list.length > 0 && <ul className="bg-grid" data-sheets>{list.map((x) => { const on = act.naming === x.id, fixed = x.kind === "file" && (x.file.far || x.file.source === "folder"); return (
         <li key={x.id} {...(on || fixed ? {} : drag({ kind: x.kind, id: x.id, book: book.id, folder: x.folder }, x.title))}>
           <button type="button" tabIndex={on ? -1 : undefined} {...(x.kind === "note" ? { "data-note": x.id } : { "data-file": x.id })} data-kind={kindOf(x)} aria-label={x.title || t("tools.untitled")} className="bg-open" onClick={() => onShow(x)} onKeyDown={act.keys(x.id)}>
-            <Sheet x={x} />{!on && <><span className="bg-title">{x.kind === "note" && x.note.pinToCheatSheet && <AppIcon n="pin" />}<bdi>{x.title || t("tools.untitled")}</bdi></span><small>{looking || pinned ? x.folder.replace(/\//g, " / ") || t("books.top") : when.format(x.at)}</small></>}</button>
+            <Sheet x={x} />{!on && <><span className="bg-title">{x.kind === "note" && x.note.pinToCheatSheet && <AppIcon n="pin" />}<bdi>{x.title || t("tools.untitled")}</bdi></span><small>{[(some || !flat) && when(x.at), flat && (x.folder.replace(/\//g, " / ") || (!some && t("books.top")))].filter(Boolean).join(" · ")}</small></>}</button>
           {on ? <div className="bg-naming"><Naming icon={iconOf(x)} name={x.title} label={t("notes.rename")} onDone={(v) => void act.rename(x, v)} /></div> : !(x.kind === "file" && x.file.far) && more(t("notes.fileMenu", { title: x.title }), () => act.itemMenu(x))}
         </li>); })}</ul>}
-      {!dirs.length && !list.length && <div className="bg-none"><p>{t(looking || pinned ? "notes.noneFound" : "books.emptyHere")}</p>{!looking && !pinned && p.bare}</div>}
+      {!dirs.length && !list.length && <div className="bg-none"><p>{t(flat ? "notes.noneFound" : "books.emptyHere")}</p>{!flat && p.bare}</div>}
       {act.menu && <PopMenu {...act.menu} onClose={act.closeMenu} />}
     </div>
   );

@@ -7380,6 +7380,23 @@
     "sort": "Sort",
     "view": "View",
     "filter": "Filter",
+    "inSorts": {
+      "newest": "Newest first",
+      "oldest": "Oldest first",
+      "name": "By name",
+      "type": "By file type"
+    },
+    "types": {
+      "note": "Notes",
+      "canvas": "Written pages",
+      "pdf": "PDF",
+      "slides": "Slides",
+      "doc": "Documents",
+      "sheet": "Spreadsheets",
+      "image": "Pictures",
+      "code": "Code",
+      "other": "Other"
+    },
     "sorts": {
       "edited": "Last edited",
       "name": "By name",
