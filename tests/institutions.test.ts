@@ -12,7 +12,7 @@ describe("institution addresses", () => {
   it("moves to the next year by itself every September", () => {
     const on = (id: string, d: Date) => resolveBaseUrl(institutionById(id)!, academicYY(d));
     expect([new Date(2027, 7, 20), new Date(2027, 9, 20)].map((d) => [on("il-runi", d), on("il-huji", d)])).toEqual([["https://moodle.runi.ac.il/2027", "https://moodle.huji.ac.il/2026-27"], ["https://moodle.runi.ac.il/2028", "https://moodle.huji.ac.il/2027-28"]]);
-    expect([institutionById("il-runi")!.verified, institutionById("il-ariel")!.baseUrl, institutionById("il-ono")!.baseUrl]).toEqual([true, "", ""]);
+    expect([institutionById("il-runi")!.verified, institutionById("il-ariel")!.baseUrl, institutionById("il-ono")]).toEqual([true, "", undefined]);
   });
   it("reads the year back from the address", () => {
     expect([siteYear("il-huji", "https://moodle.huji.ac.il/2025-26/"), siteYear("il-runi", "https://moodle.runi.ac.il/2027"), siteYear("il-huji", "https://moodle.huji.ac.il")]).toEqual(["2025", "2027", null]);
