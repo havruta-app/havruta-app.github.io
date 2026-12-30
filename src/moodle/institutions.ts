@@ -32,6 +32,8 @@ export interface Institution {
   sessionOnly?: boolean;
   /** The institution's own video portal (usually Panopto), opened with the browser's university sign-in. Only addresses we know; otherwise it is found from course links. */
   videoPortal?: string;
+  /** i18n key under "inst." for a problem at the institution right now, shown on the connect screen. Remove it once it is over. */
+  alert?: string;
   /** i18n key under "inst." for a short note shown under the Moodle address */
   notes?: string;
   /** Day this entry was last confirmed against the live site (YYYY-MM-DD). */
@@ -65,7 +67,7 @@ export const INSTITUTIONS: Institution[] = [
   { id: "il-huji", name: { he: "האוניברסיטה העברית", en: "Hebrew University" }, country: "IL", baseUrl: "https://moodle.huji.ac.il/{yyyy}-{yy+1}", rotatesYearly: true, auth: ["sso", "manual-token"], verified: true, notes: "hujiYearly", lastVerifiedAt: "2026-12-27" },
   // Set up exactly like Haifa: a key only right after a university login, which the extension makes by itself.
   { id: "il-bgu", name: { he: "אוניברסיטת בן-גוריון", en: "Ben-Gurion University" }, country: "IL", baseUrl: "https://moodle.bgu.ac.il/moodle", auth: ["sso", "manual-token"], launchNeedsRelogin: true, ssoWantsUrl: "/auth/saml2/login.php?passive=off&wants=", verified: true, lastVerifiedAt: "2026-12-27" },
-  { id: "il-haifa", name: { he: "אוניברסיטת חיפה", en: "University of Haifa" }, country: "IL", baseUrl: "https://mw{yy}.haifa.ac.il", rotatesYearly: true, auth: ["sso", "manual-token"], launchNeedsRelogin: true, ssoWantsUrl: "/auth/saml2/login.php?passive=off&wants=", verified: true, notes: "yearlyPassword" },
+  { id: "il-haifa", name: { he: "אוניברסיטת חיפה", en: "University of Haifa" }, country: "IL", baseUrl: "https://mw{yy}.haifa.ac.il", rotatesYearly: true, auth: ["sso", "manual-token"], launchNeedsRelogin: true, ssoWantsUrl: "/auth/saml2/login.php?passive=off&wants=", verified: true, notes: "yearlyPassword", alert: "haifaBlocked" },
   { id: "il-biu", name: { he: "אוניברסיטת בר-אילן", en: "Bar-Ilan University" }, country: "IL", baseUrl: "https://lemida.biu.ac.il", auth: ["sso", "manual-token"], verified: false },
   { id: "il-braude", name: { he: "המכללה להנדסה בראודה", en: "Braude College of Engineering" }, country: "IL", baseUrl: "https://moodle27.braude.ac.il", auth: ["sso", "manual-token"], verified: true },
   { id: "il-openu", name: { he: "האוניברסיטה הפתוחה", en: "Open University of Israel" }, country: "IL", baseUrl: "https://opal.openu.ac.il", auth: ["session"], sessionOnly: true, verified: true, notes: "session", lastVerifiedAt: "2026-12-27" },

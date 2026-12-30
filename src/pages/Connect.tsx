@@ -379,6 +379,7 @@ export function Connect() {
           </Field>
           <AddressCheck siteUrl={siteUrl} onCanonical={setSiteUrl} />
         </>}
+        {inst?.alert && <Alert tone="error">{t(`inst.${inst.alert}`)}</Alert>}
         {silent && (
           <div data-no-answer role="status"><Alert tone="warn">
             <p>{t("connect.noAnswer")}</p>
