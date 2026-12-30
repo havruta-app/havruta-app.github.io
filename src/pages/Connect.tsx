@@ -375,6 +375,7 @@ export function Connect() {
           </Field>
           <AddressCheck siteUrl={siteUrl} onCanonical={setSiteUrl} />
         </>}
+        {inst?.alert && <Alert tone="error">{t(`inst.${inst.alert}`)}</Alert>}
         {inst && !inst.verified && (
           <Alert tone="info"><AppIcon n="flask" /> {t("connect.unverifiedNote")}{" "}
             {vault.isUnlocked() && <button type="button" className="act" onClick={() => dispatchEvent(new Event("havruta:feedback-open"))}>{t("connect.unverifiedReport")}</button>}
