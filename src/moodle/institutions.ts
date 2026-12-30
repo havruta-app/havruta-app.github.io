@@ -63,7 +63,7 @@ export const INSTITUTIONS: Institution[] = [
   { id: "il-technion", name: { he: "הטכניון", en: "Technion" }, country: "IL", baseUrl: "https://moodle{yy}.technion.ac.il", rotatesYearly: true, auth: ["sso", "manual-token"], verified: true, notes: "yearly",
     // Short names look like "00440268.200": the 8-digit course number, then a term code.
     canonicalCodeRules: [/\.\d{3}$/] },
-  { id: "il-huji", name: { he: "האוניברסיטה העברית", en: "Hebrew University" }, country: "IL", baseUrl: "https://moodle.huji.ac.il", auth: ["sso", "manual-token"], verified: true, notes: "hujiYearly" },
+  { id: "il-huji", name: { he: "האוניברסיטה העברית", en: "Hebrew University" }, country: "IL", baseUrl: "https://moodle.huji.ac.il/2025-26", auth: ["sso", "manual-token"], verified: true, notes: "hujiYearly" },
   { id: "il-bgu", name: { he: "אוניברסיטת בן-גוריון", en: "Ben-Gurion University" }, country: "IL", baseUrl: "https://moodle.bgu.ac.il/moodle", auth: ["password", "sso", "manual-token"], passwordFirst: true, launchNeedsRelogin: true, ssoWantsUrl: "/auth/saml2/login.php?passive=off&wants=", verified: true, lastVerifiedAt: "2026-12-23" },
   { id: "il-haifa", name: { he: "אוניברסיטת חיפה", en: "University of Haifa" }, country: "IL", baseUrl: "https://mw{yy}.haifa.ac.il", rotatesYearly: true, auth: ["sso", "manual-token"], launchNeedsRelogin: true, ssoWantsUrl: "/auth/saml2/login.php?passive=off&wants=", verified: true, notes: "yearlyPassword", alert: "haifaBlocked" },
   { id: "il-biu", name: { he: "אוניברסיטת בר-אילן", en: "Bar-Ilan University" }, country: "IL", baseUrl: "https://lemida.biu.ac.il", auth: ["sso", "manual-token"], verified: false },
@@ -73,7 +73,6 @@ export const INSTITUTIONS: Institution[] = [
   { id: "il-runi", name: { he: "אוניברסיטת רייכמן", en: "Reichman University" }, country: "IL", baseUrl: "https://moodle.runi.ac.il", auth: ["sso", "manual-token"], verified: false },
   { id: "il-afeka", name: { he: "אפקה, המכללה להנדסה", en: "Afeka College of Engineering" }, country: "IL", baseUrl: "https://moodle.afeka.ac.il", auth: ["sso", "manual-token"], verified: false },
   { id: "il-colman", name: { he: "המכללה למינהל", en: "College of Management" }, country: "IL", baseUrl: "https://moodle.colman.ac.il", auth: ["sso", "manual-token"], verified: false },
-  { id: "il-ono", name: { he: "הקריה האקדמית אונו", en: "Ono Academic College" }, country: "IL", baseUrl: "https://moodle.ono.ac.il", auth: ["sso", "manual-token"], verified: false },
   { id: "uk-ou", name: { he: "The Open University (UK)", en: "The Open University (UK)" }, country: "GB", baseUrl: "https://learn2.open.ac.uk", auth: ["sso", "manual-token"], verified: false },
   { id: "es-ub", name: { he: "Universitat de Barcelona", en: "Universitat de Barcelona" }, country: "ES", baseUrl: "https://campusvirtual.ub.edu", auth: ["sso", "manual-token"], verified: false },
   { id: "de-tud", name: { he: "TU Darmstadt", en: "TU Darmstadt" }, country: "DE", baseUrl: "https://moodle.tu-darmstadt.de", auth: ["sso", "manual-token"], verified: false },
