@@ -10,7 +10,7 @@ import { AddressCheck } from "../components/AddressCheck";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { StuckHelp } from "../components/StuckHelp";
-import { INSTITUTIONS, moodleRoot, pickedOnMap, resolveBaseUrl, accountLabel } from "../moodle/institutions";
+import { INSTITUTIONS, institutionAt, moodleRoot, pickedOnMap, resolveBaseUrl, siteKey, accountLabel } from "../moodle/institutions";
 import { connectAccount, connectSession, syncAccount } from "../moodle/sync";
 import { probe, type Capabilities } from "../moodle/capabilities";
 import { MoodleError } from "../moodle/client";
@@ -25,7 +25,7 @@ import { track } from "../usageLazy";
 import { isDemo } from "../demo/mode";
 import { onPhone, stayOnPhone, staysOnPhone } from "../lib/phone";
 import { useLiveQuery } from "dexie-react-hooks";
-import { getKV, setKV } from "../db/db";
+import { db, getKV, setKV } from "../db/db";
 import { gdrive } from "../cloud/gdrive";
 import type { SessionLogin } from "../moodle/extensionBridge";
 import { AppIcon } from "../components/ui/AppIcons";
@@ -50,14 +50,15 @@ export function Connect() {
   const [send, setSend] = useState(false);
   const lang = i18n.language as "he" | "en";
   const [instId, setInstId] = useState(byAddress ? "custom" : FIRST.id);
-  const inst = INSTITUTIONS.find((i) => i.id === instId);
+  const [siteUrl, setSiteUrl] = useState(byAddress ? "https://" : resolveBaseUrl(FIRST) || "https://");
+  // The address decides whose site it is: one changed to another college's is never kept under the picked name.
+  const inst = institutionAt(instId, siteUrl);
   // On a phone, once: go on here, or use a computer (or a code or backup from it).
   const [bridge, setBridge] = useState(() => onPhone() && !staysOnPhone() && !hasReconnect());
   const [join, setJoin] = useState(false); // a backup was found: its code is asked for here
   const google = useLiveQuery(() => gdrive.available(), [], false);
   const [editUrl, setEditUrl] = useState(false);
   const [done, setDone] = useState<number | null>(null); // connected: how many courses, shown with "bring it to the phone"
-  const [siteUrl, setSiteUrl] = useState(byAddress ? "https://" : resolveBaseUrl(FIRST) || "https://");
   const [method, setMethod] = useState<"password" | "token">("token");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -251,18 +252,21 @@ export function Connect() {
 
   async function connect(cred: { token: string } | { username: string; password: string } | SessionLogin, site = siteUrl) {
     setBusy(true); setMsg(null); setStage("checking");
-    const instId = inst?.id ?? "custom";
-    track("connect-start", instId);
+    const url = site.trim().replace(/\/+$/, "");
+    // By the address being connected: a pasted link may belong to another site than the one on the screen.
+    const found = institutionAt(inst?.id ?? "custom", url), name = found?.id ?? "custom";
+    track("connect-start", name);
     try {
-      const url = site.trim().replace(/\/+$/, "");
-      const id = inst?.id ?? `custom-${new URL(url).hostname}`;
+      // A site already added by its address keeps that identity, so its courses and groups stay the same ones.
+      const own = await db.accounts.filter((a) => a.institutionId.startsWith("custom-") && siteKey(a.siteUrl) === siteKey(url)).first();
+      const id = own?.institutionId ?? found?.id ?? `custom-${new URL(url).hostname}`;
       const acc = await ("user" in cred ? connectSession(id, cred) : connectAccount(id, url, cred));
       setPassword("");
       setMsg({ tone: "success", text: t("connect.success", { name: acc.fullname }) });
       setStage("courses");
       // Through the browser's login: on to the app once courses and deadlines are in; the rest arrives behind the scenes.
       const n = await new Promise<number>((done, fail) => { syncAccount(acc, (s) => { if ((STAGES as readonly string[]).includes(s)) setStage(s as Stage); }, done).then(done, fail); });
-      track("connect-ok", instId);
+      track("connect-ok", name);
       confetti({ y: 0.3 });
       const here = location.hash.startsWith("#/connect"), offer = here && !onPhone() && (await offerGoogle());
       if (acc.authMode) toast(`${t("connect.found", { count: n })} ${t("session.more")}`, 6000);
@@ -270,7 +274,7 @@ export function Connect() {
       if (offer) setDone(n);
       else if (here) go(""); // not if they already went on to a course while it finished
     } catch (e) {
-      track("connect-fail", instId);
+      track("connect-fail", name);
       setMsg(isDemo() ? { tone: "info", text: t("connect.demo") } : { tone: "error", text: e instanceof MoodleError && e.code === "cors" ? t("connect.cors") : errMsg(e) });
     } finally {
       setBusy(false); setStage(null);
@@ -353,7 +357,7 @@ export function Connect() {
       <form onSubmit={submit} className="space-y-4">
         <h1 className="text-2xl font-extrabold">{t("connect.title")}</h1>
         <Field label={t("connect.institution")}>
-          <Select value={picked ? instId : ""} onChange={(e) => { choose(e.target.value); step("connect-pick", e.target.value); }}>
+          <Select value={picked ? inst?.id ?? "custom" : ""} onChange={(e) => { choose(e.target.value); step("connect-pick", e.target.value); }}>
             {!picked && <option value="" disabled>{t("connect.pickFirst")}</option>}
             {byCountry.map(([country, list]) => (
               <optgroup key={country} label={country === "XX" ? "Demo" : new Intl.DisplayNames([lang], { type: "region" }).of(country) ?? country}>
@@ -371,7 +375,7 @@ export function Connect() {
           </div>
         ) : <>
           <Field label={t("connect.siteUrl")} hint={inst && !inst.verified && inst.baseUrl ? <><AppIcon n="alert" /> {t("common.unverified")}</> : inst?.notes ? t(`inst.${inst.notes}`, { defaultValue: inst.notes }) : undefined}>
-            <Input dir="ltr" type="url" required value={siteUrl} onChange={(e) => setSiteUrl(e.target.value)} onFocus={() => setTyping(true)} onBlur={() => { setTimeout(() => setTyping(false), 250); setSiteUrl(moodleRoot(siteUrl)); }} />
+            <Input dir="ltr" type="url" required value={siteUrl} onChange={(e) => { setEditUrl(true); setSiteUrl(e.target.value); }} onFocus={() => setTyping(true)} onBlur={() => { setTimeout(() => setTyping(false), 250); setSiteUrl(moodleRoot(siteUrl)); }} />
           </Field>
           <AddressCheck siteUrl={siteUrl} onCanonical={setSiteUrl} />
         </>}
@@ -449,7 +453,7 @@ export function Connect() {
               onChange={(e) => { const v = e.target.value; if (v.length > 30) { if (storePairLink(v)) location.reload(); else setMsg({ tone: "error", text: t("pair.pasteBad") }); } }} />
           </details>
         </div>}
-        <div className="border-t border-slate-100 pt-3 text-center"><StuckHelp institution={instId} method={hasExt ? "extension" : linkStarted ? "copy-link" : usePassword ? "password" : "browser"} /></div>
+        <div className="border-t border-slate-100 pt-3 text-center"><StuckHelp institution={inst?.id ?? "custom"} method={hasExt ? "extension" : linkStarted ? "copy-link" : usePassword ? "password" : "browser"} /></div>
       </form>
     </Card>
     </>

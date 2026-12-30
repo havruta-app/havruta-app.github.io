@@ -67,6 +67,7 @@ export const INSTITUTIONS: Institution[] = [
   { id: "il-bgu", name: { he: "אוניברסיטת בן-גוריון", en: "Ben-Gurion University" }, country: "IL", baseUrl: "https://moodle.bgu.ac.il/moodle", auth: ["sso", "manual-token"], launchNeedsRelogin: true, ssoWantsUrl: "/auth/saml2/login.php?passive=off&wants=", verified: true, lastVerifiedAt: "2026-12-27" },
   { id: "il-haifa", name: { he: "אוניברסיטת חיפה", en: "University of Haifa" }, country: "IL", baseUrl: "https://mw{yy}.haifa.ac.il", rotatesYearly: true, auth: ["sso", "manual-token"], launchNeedsRelogin: true, ssoWantsUrl: "/auth/saml2/login.php?passive=off&wants=", verified: true, notes: "yearlyPassword" },
   { id: "il-biu", name: { he: "אוניברסיטת בר-אילן", en: "Bar-Ilan University" }, country: "IL", baseUrl: "https://lemida.biu.ac.il", auth: ["sso", "manual-token"], verified: false },
+  { id: "il-braude", name: { he: "המכללה להנדסה בראודה", en: "Braude College of Engineering" }, country: "IL", baseUrl: "https://moodle.braude.ac.il", auth: ["sso", "manual-token"], verified: true },
   { id: "il-openu", name: { he: "האוניברסיטה הפתוחה", en: "Open University of Israel" }, country: "IL", baseUrl: "https://opal.openu.ac.il", auth: ["session"], sessionOnly: true, verified: true, notes: "session", lastVerifiedAt: "2026-12-27" },
   // Its address (moodlearn.ariel.ac.il) is refused by the university's firewall, also from homes in Israel.
   { id: "il-ariel", name: { he: "אוניברסיטת אריאל", en: "Ariel University" }, country: "IL", baseUrl: "", auth: ["sso", "manual-token"], verified: false, notes: "noAddress" },
@@ -107,6 +108,27 @@ export function siteKey(siteUrl: string): string {
     const u = new URL(siteUrl);
     return `${u.host.toLowerCase().replace(/^www\./, "")}${u.pathname.replace(/\/+$/, "").toLowerCase()}`;
   } catch { return siteUrl.trim().toLowerCase().replace(/\/+$/, ""); }
+}
+
+/** The institution's own part of a host name: "moodle.haifa.ac.il" → "haifa.ac.il", "campusvirtual.ub.edu" → "ub.edu". */
+function siteDomain(url: string): string {
+  try {
+    const parts = new URL(url).hostname.toLowerCase().split(".");
+    return parts.length < 2 ? "" : parts.slice(/^(ac|co|edu|org)$/.test(parts[parts.length - 2]) ? -3 : -2).join(".");
+  } catch { return ""; }
+}
+
+/**
+ * Whose site this address is. The picked institution only while the address is under its domain (or not yet a whole
+ * one); otherwise the known institution it is under; otherwise none, and it is a site of its own.
+ */
+export function institutionAt(pickedId: string, siteUrl: string): Institution | undefined {
+  const picked = institutionById(pickedId), domain = siteDomain(siteUrl.trim());
+  if (!domain) return picked;
+  const owns = (i: Institution) => siteDomain(resolveBaseUrl(i)) === domain;
+  // A picked institution with no address of its own (baseUrl "") keeps whatever is typed, unless another one owns it.
+  if (picked && owns(picked)) return picked;
+  return INSTITUTIONS.find(owns) ?? (picked && !picked.baseUrl ? picked : undefined);
 }
 
 /**
